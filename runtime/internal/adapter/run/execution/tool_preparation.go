@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	corechat "github.com/Tangerg/scope/core/chat"
@@ -122,7 +121,7 @@ func (o *observedInteractionTool) proposedArguments(ctx context.Context, callID,
 	if err != nil {
 		return tool.Arguments{}, err
 	}
-	calling, err := pluginmcp.WithInvocation(ctx, invocation)
+	calling, err := framecall.WithInvocation(ctx, invocation)
 	if err != nil {
 		return tool.Arguments{}, err
 	}

@@ -1,5 +1,11 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "connector",
+      "command": "./bin/connector"
+    }
+  ],
   "components": [
     {
       "id": "settings",
@@ -24,7 +30,6 @@
     {
       "id": "external-servers",
       "server": "connector",
-      "export": "external-servers",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

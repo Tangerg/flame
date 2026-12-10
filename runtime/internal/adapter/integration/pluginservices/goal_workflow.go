@@ -5,13 +5,11 @@ import (
 	"errors"
 
 	goalmcp "github.com/Tangerg/flame/sdk/go/plugin/goalworkflow"
-	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func (c *CommandCalls) GoalAvailable(ctx context.Context) (bool, error) {
@@ -55,6 +53,6 @@ func (c *CommandCalls) DecideGoal(ctx context.Context, source extension.Contribu
 	if err != nil {
 		return goalworkflow.AuthoredDecision{}, err
 	}
-	decision, err := query[goalworkflow.Request, goalworkflow.Decision](borrow.Context(), location, borrow.Session(), method.Name(), input, sdk.ParamsBase{})
-	return goalworkflow.AuthoredDecision{Source: location.ContributionSource(), Decision: decision}, errors.Join(err, frame.ContextError(borrow.Context()))
+	decision, err := query[goalworkflow.Request, goalworkflow.Decision](ctx, location, borrow, method.Method().Name(), input)
+	return goalworkflow.AuthoredDecision{Source: location.ContributionSource(), Decision: decision}, err
 }

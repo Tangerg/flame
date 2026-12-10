@@ -10,10 +10,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -78,20 +76,17 @@ type watcher struct {
 	store        *store
 	host         *runHost
 	namespace    string
+	setup        backend.Setup
 	target       framecall.Target
 	contribution string
 }
 
-func newWatcher(store *store, host *runHost, namespace string, target framecall.Target, contribution string) *watcher {
-	return &watcher{store: store, host: host, namespace: namespace, target: target, contribution: contribution, status: filewatch.Status{Phase: filewatch.Inactive}}
-}
-
-func (w *watcher) background(lifetime context.Context, release func() error) (*pluginmcp.Background, error) {
-	return pluginmcp.NewBackground(lifetime, pluginmcp.BackgroundConfig{
-		Prepare: func(ctx context.Context) error { return pluginstorage.BindRuntimeTarget(ctx, w.store.db, w.namespace) },
-		Run:     w.run,
-		Release: release,
-	})
+func newWatcher(store *store, host *runHost, namespace string, setup backend.Setup, contribution string) (*watcher, error) {
+	invocation, err := setup.BackgroundInvocation()
+	if err != nil {
+		return nil, err
+	}
+	return &watcher{store: store, host: host, namespace: namespace, setup: setup, target: invocation.Target, contribution: contribution, status: filewatch.Status{Phase: filewatch.Inactive}}, nil
 }
 
 func (w *watcher) snapshot() filewatch.Status {
@@ -126,8 +121,8 @@ func (w *watcher) dispatchFailing() bool {
 	return w.status.DispatchError != ""
 }
 
-func (w *watcher) invocation() framecall.Invocation {
-	return framecall.Invocation{ID: uuid.NewString(), Origin: extension.Automatic, Target: w.target}
+func (w *watcher) invocation() (framecall.Invocation, error) {
+	return w.setup.BackgroundInvocation()
 }
 
 const maxRetry = 30 * time.Second
@@ -136,6 +131,11 @@ const maxRetry = 30 * time.Second
 // Run changes. Only a failed read or admission retries on a clock, because
 // nothing announces that its cause cleared.
 func (w *watcher) run(ctx context.Context) {
+	watch, err := w.setup.Background(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, "filewatch: start background work", "error", err)
+		return
+	}
 	loop := &observationLoop{watcher: w}
 	defer w.observationStatus(0, filewatch.Inactive, nil)
 	defer func() { loop.stream.close() }()
@@ -146,7 +146,7 @@ func (w *watcher) run(ctx context.Context) {
 		default:
 		}
 	}
-	go w.host.client.WatchRuntimeTopics(ctx, []protocol.RuntimeTopic{protocol.TopicPluginDataChanged, protocol.TopicRunsChanged}, func(event protocol.RuntimeEvent) {
+	go w.host.client.WatchRuntimeTopics(watch, []protocol.RuntimeTopic{protocol.TopicPluginDataChanged, protocol.TopicRunsChanged}, func(event protocol.RuntimeEvent) {
 		if event.Type != protocol.RuntimeRunsChanged {
 			signal(configured)
 		}
@@ -235,7 +235,7 @@ func (l *observationLoop) refresh(ctx context.Context) {
 		l.fail(ctx, err)
 		return
 	}
-	invocation, err := pluginmcp.WithInvocation(ctx, l.watcher.invocation())
+	invocation, err := l.watcher.setup.Background(ctx)
 	if err == nil {
 		l.stream, err = openStream(invocation, l.watcher.host, l.generation, trigger)
 	}
@@ -320,11 +320,15 @@ func (w *watcher) captureNotice(ctx context.Context, configuration filewatch.Con
 			return filewatch.Observation{}, false, err
 		}
 	}
-	capture := filewatch.Capture{Generation: generation, Sequence: event.Sequence, Revision: configuration.Revision(), Kind: kind, Paths: paths, ObservedAt: time.Now(), Trigger: draft, SessionID: sessionID, RunID: runID, Invocation: w.invocation()}
+	invocation, err := w.invocation()
+	if err != nil {
+		return filewatch.Observation{}, false, err
+	}
+	capture := filewatch.Capture{Generation: generation, Sequence: event.Sequence, Revision: configuration.Revision(), Kind: kind, Paths: paths, ObservedAt: time.Now(), Trigger: draft, SessionID: sessionID, RunID: runID, Invocation: invocation}
 	if draft.CapturePartitions {
 		read, cancel := context.WithTimeout(ctx, triggerAdmissionTimeout)
 		defer cancel()
-		read, err = pluginmcp.WithInvocation(read, capture.Invocation)
+		read, err = framecall.WithInvocation(read, capture.Invocation)
 		if err != nil {
 			return filewatch.Observation{}, false, err
 		}
@@ -356,7 +360,7 @@ func (w *watcher) reconcile(ctx context.Context) {
 			continue
 		}
 		admission, cancel := context.WithTimeout(ctx, triggerAdmissionTimeout)
-		admission, err := pluginmcp.WithInvocation(admission, capture.Invocation)
+		admission, err := framecall.WithInvocation(admission, capture.Invocation)
 		if err == nil {
 			var runID identity.RunID
 			runID, err = w.host.Admit(admission, w.namespace, observation)
@@ -377,7 +381,7 @@ func (w *watcher) reconcile(ctx context.Context) {
 }
 
 func (w *watcher) notify(ctx context.Context) {
-	invocation, err := pluginmcp.WithInvocation(ctx, w.invocation())
+	invocation, err := w.setup.Background(ctx)
 	if err == nil {
 		err = w.host.Notify(invocation, w.contribution)
 	}

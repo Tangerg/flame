@@ -1,55 +1,37 @@
 package bootstrap
 
 import (
-	"bytes"
-	"net/http"
-	"os"
+	"context"
+	"errors"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
+	frame "github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+// Activation binds the private database to the verified Runtime store; a manual
+// trigger verifies it again before it captures work.
 func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
-	source := filepath.Join(disttest.TempDirectory(t), "schedules-manual")
-	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, "schedules"))); err != nil {
-		t.Fatal(err)
-	}
-	declaration := filepath.Join(source, "io.github.tangerg.flame", "declaration.json")
-	content, err := os.ReadFile(declaration)
-	if err != nil {
-		t.Fatal(err)
-	}
-	background := []byte("\"background\": true")
-	if bytes.Count(content, background) != 1 {
-		t.Fatal("the Schedules release has no unique background contribution")
-	}
-	if err := os.WriteFile(declaration, bytes.Replace(content, background, []byte("\"background\": false"), 1), 0600); err != nil {
-		t.Fatal(err)
-	}
-	authorPluginPackage(t, source)
-
 	cfg := testRuntimeConfig(t)
 	var unavailable atomic.Bool
 	var withheld atomic.Int64
-	method := runtimehttp.Contract().Headers.Method
-	r := poMCPOpenWithCallbackRPC(t, cfg, func(rpc http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-			if unavailable.Load() && request.Header.Get(method) == "runtime.discover" {
+	r := poMCPOpenWithHostFault(t, cfg, func(next hostEndpoint) hostEndpoint {
+		return hostEndpointFunc(func(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+			if unavailable.Load() && invocation.Member() == "runtime.discover" {
 				withheld.Add(1)
-				http.Error(w, "Runtime discovery is unavailable", http.StatusServiceUnavailable)
-				return
+				return framevalue.JSON{}, errors.New("Runtime discovery is unavailable")
 			}
-			rpc.ServeHTTP(w, request)
+			return next.InvokeFrame(ctx, invocation, emit)
 		})
 	})
-	installed := poMCPActivate(r, source)
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	server := &protocol.MCPServerID{
 		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
 		Name:   "schedules",
@@ -75,12 +57,12 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	var captured, bound int
-	if err := db.QueryRowContext(t.Context(), "SELECT (SELECT COUNT(*) FROM manual_firings), (SELECT COUNT(*) FROM runtime_target)").Scan(&captured, &bound); err != nil {
+	var captured int
+	if err := db.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM manual_firings").Scan(&captured); err != nil {
 		t.Fatal(err)
 	}
-	if captured != 0 || bound != 0 {
-		t.Fatalf("unverified Runtime left captured work or a binding: captures=%d bindings=%d", captured, bound)
+	if captured != 0 {
+		t.Fatalf("unverified Runtime left captured work: captures=%d", captured)
 	}
 
 	unavailable.Store(false)

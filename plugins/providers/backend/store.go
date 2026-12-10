@@ -6,11 +6,11 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"sync"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
@@ -98,13 +98,8 @@ func constructClient(ctx context.Context, kind clientKind, input modelprovider.O
 
 // Commands never publish into the in-memory cache, so a close cannot be overtaken
 // by a late publication of the client it retired.
-func openClient[R any](ctx context.Context, s *store, method string, kind clientKind, command pluginmcp.Command[modelprovider.Open], project func(modelprovider.Handle, *client, modelprovider.Open) R) (R, error) {
-	var zero R
-	input, err := command.RequestInput()
-	if err != nil {
-		return zero, err
-	}
-	return pluginstorage.Command(ctx, s.db, method, string(command.ID), input, nil, func(ctx context.Context, input modelprovider.Open) (pluginstorage.CommandPlan[R], error) {
+func openClient[R any](ctx context.Context, s *store, kind clientKind, invocation frame.Invocation, project func(modelprovider.Handle, *client, modelprovider.Open) R) (R, error) {
+	return pluginstorage.Command(ctx, s.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil, func(ctx context.Context, input modelprovider.Open) (pluginstorage.CommandPlan[R], error) {
 		construction, err := prepareClient(ctx, kind, input)
 		if err != nil {
 			return pluginstorage.CommandPlan[R]{}, err
@@ -136,12 +131,8 @@ func (c clientConstruction) insert(ctx context.Context, db sqlite.Database) erro
 	return err
 }
 
-func (s *store) reopenChat(ctx context.Context, method, originalMethod string, command pluginmcp.Command[modelprovider.Reopen]) (modelprovider.Chat, error) {
-	input, err := command.RequestInput()
-	if err != nil {
-		return modelprovider.Chat{}, err
-	}
-	return pluginstorage.Command(ctx, s.db, method, string(command.ID), input, nil, func(ctx context.Context, input modelprovider.Reopen) (pluginstorage.CommandPlan[modelprovider.Chat], error) {
+func (s *store) reopenChat(ctx context.Context, originalMethod string, invocation frame.Invocation) (modelprovider.Chat, error) {
+	return pluginstorage.Command(ctx, s.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil, func(ctx context.Context, input modelprovider.Reopen) (pluginstorage.CommandPlan[modelprovider.Chat], error) {
 		if err := input.Validate(); err != nil {
 			return pluginstorage.CommandPlan[modelprovider.Chat]{}, err
 		}
@@ -163,7 +154,7 @@ func (s *store) reopenChat(ctx context.Context, method, originalMethod string, c
 	})
 }
 
-func (s *store) originalChat(ctx context.Context, originalMethod string, originalID pluginmcp.CommandID) (modelprovider.Chat, modelprovider.Open, error) {
+func (s *store) originalChat(ctx context.Context, originalMethod string, originalID pluginsdk.CommandID) (modelprovider.Chat, modelprovider.Open, error) {
 	var storedMethod, snapshot string
 	var reply []byte
 	if err := s.db.Executor(ctx).QueryRowContext(ctx, `SELECT method,business_input_json,reply FROM commands WHERE id=?`, originalID).Scan(&storedMethod, &snapshot, &reply); err != nil {
@@ -172,7 +163,7 @@ func (s *store) originalChat(ctx context.Context, originalMethod string, origina
 	if storedMethod != originalMethod || len(reply) == 0 {
 		return modelprovider.Chat{}, modelprovider.Open{}, errors.New("model provider: original chat construction is unconfirmed")
 	}
-	original, err := pluginmcp.DecodeReply[modelprovider.Chat](reply)
+	original, err := pluginsdk.DecodeReply[modelprovider.Chat](reply)
 	if err != nil || original.Original != originalID {
 		return modelprovider.Chat{}, modelprovider.Open{}, errors.New("model provider: original chat construction was refused")
 	}
@@ -244,13 +235,9 @@ func (s *store) acquire(ctx context.Context, handle modelprovider.Handle, kind c
 	return entry, entry.calls.RUnlock, nil
 }
 
-func (s *store) closeClient(ctx context.Context, method string, command pluginmcp.Command[modelprovider.Handle]) (struct{}, error) {
-	input, err := command.RequestInput()
-	if err != nil {
-		return struct{}{}, err
-	}
+func (s *store) closeClient(ctx context.Context, invocation frame.Invocation, closing modelprovider.Handle) (struct{}, error) {
 	s.mu.Lock()
-	if entry := s.clients[command.Input.ID]; entry != nil {
+	if entry := s.clients[closing.ID]; entry != nil {
 		// Join this handle before opening a write transaction so other calls can settle.
 		s.mu.Unlock()
 		entry.calls.Lock()
@@ -261,9 +248,9 @@ func (s *store) closeClient(ctx context.Context, method string, command pluginmc
 	if s.retired {
 		return struct{}{}, errClientStoreRetired
 	}
-	result, err := pluginstorage.Command(ctx, s.db, method, string(command.ID), input, nil, func(_ context.Context, handle modelprovider.Handle) (pluginstorage.CommandPlan[struct{}], error) {
+	result, err := pluginstorage.Command(ctx, s.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil, func(_ context.Context, handle modelprovider.Handle) (pluginstorage.CommandPlan[struct{}], error) {
 		if err := handle.Validate(); err != nil {
-			return pluginstorage.CommandPlan[struct{}]{}, &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "model provider: invalid handle"}
+			return pluginstorage.CommandPlan[struct{}]{}, &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "model provider: invalid handle"}
 		}
 		return pluginstorage.NewCommandPlan(struct{}{}, func(ctx context.Context) error {
 			_, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE clients SET snapshot=NULL WHERE id=?`, handle.ID)
@@ -271,7 +258,7 @@ func (s *store) closeClient(ctx context.Context, method string, command pluginmc
 		})
 	})
 	if err == nil {
-		delete(s.clients, command.Input.ID)
+		delete(s.clients, closing.ID)
 	}
 	return result, err
 }
@@ -291,7 +278,7 @@ func (s *store) Close() error {
 	return s.db.Close()
 }
 
-func chatProjection(handle modelprovider.Handle, client *client, input modelprovider.Open, original pluginmcp.CommandID) modelprovider.Chat {
+func chatProjection(handle modelprovider.Handle, client *client, input modelprovider.Open, original pluginsdk.CommandID) modelprovider.Chat {
 	result := modelprovider.Chat{Handle: handle, Original: original, Provider: input.Connection.Provider, Model: input.Model, Streaming: client.stream != nil, TokenCounting: client.count != nil}
 	if metadata, ok := catalog.LookupModel(input.Connection.Provider, input.Model); ok {
 		cloned := metadata.Clone()

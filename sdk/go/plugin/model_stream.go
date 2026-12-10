@@ -2,100 +2,79 @@ package plugin
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"iter"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func ModelStreamMethod() (*pluginmcp.StreamingMethod[chat.Request, chat.ResponseDelta, ModelResult], error) {
-	return pluginmcp.NewStreamingMethod[chat.Request, chat.ResponseDelta, ModelResult](frame.MethodConfig{
+func ModelStreamMethod() (frame.TypedStreamingMethod[chat.Request, chat.ResponseDelta, ModelResult], error) {
+	return frame.NewTypedStreamingMethod[chat.Request, chat.ResponseDelta, ModelResult](frame.MethodConfig{
 		Name: "flame.model/stream.v1", Kind: frame.Command, Target: extension.ScopeCall,
 		Description: "Consume the captured model's canonical stream and final outcome.",
 	})
 }
 
-func StreamModel(ctx context.Context, ref pluginmcp.CallbackRef, id pluginmcp.CommandID, request *chat.Request) iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error] {
+func StreamModel(ctx context.Context, host frame.Service, id string, request *chat.Request, receive frame.Send[chat.ResponseDelta]) (*chat.Response, error) {
+	if err := request.Validate(); err != nil {
+		return nil, err
+	}
 	method, err := ModelStreamMethod()
-	if err == nil {
-		err = request.Validate()
-	}
 	if err != nil {
-		return func(yield func(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error) bool) {
-			yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, err)
-		}
+		return nil, err
 	}
-	return pluginmcp.StreamHost(ctx, ref, method, id, *request.Clone())
+	result, err := method.Command(ctx, host, id, *request.Clone(), receive)
+	if err != nil {
+		return nil, err
+	}
+	return modelOutcome(result)
 }
 
-func NewModelStreamCallback(stream func(context.Context, pluginmcp.Command[chat.Request]) iter.Seq2[*chat.ResponseDelta, error]) (pluginmcp.Callback, error) {
+func ModelStreamImplementation(stream func(context.Context, string, chat.Request) iter.Seq2[*chat.ResponseDelta, error]) (frame.Implementation, error) {
 	if stream == nil {
-		return pluginmcp.Callback{}, errors.New("plugin: model stream owner is required")
+		return frame.Implementation{}, errors.New("plugin: model stream owner is required")
 	}
 	method, err := ModelStreamMethod()
 	if err != nil {
-		return pluginmcp.Callback{}, err
+		return frame.Implementation{}, err
 	}
-	return pluginmcp.NewStreamingCallback(method, func(ctx context.Context, command pluginmcp.Command[chat.Request]) iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error] {
-		return func(yield func(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error) bool) {
-			if err := (*chat.Request)(&command.Input).Validate(); err != nil {
-				yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, err)
-				return
-			}
-			command.Input = *command.Input.Clone()
-			ctx, err := modelCallContext(ctx, string(command.ID))
-			if err != nil {
-				yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, err)
-				return
-			}
-			modelStreamResult(ctx, func() iter.Seq2[*chat.ResponseDelta, error] { return stream(ctx, command) })(yield)
+	return method.ImplementCommand(func(ctx context.Context, id string, request chat.Request, send frame.Send[chat.ResponseDelta]) (ModelResult, error) {
+		if err := request.Validate(); err != nil {
+			return ModelResult{}, err
 		}
+		request = *request.Clone()
+		ctx, err := modelCallContext(ctx, id)
+		if err != nil {
+			return ModelResult{}, err
+		}
+		return modelStreamResult(ctx, stream(ctx, id, request), send)
 	})
 }
 
-func modelStreamResult(ctx context.Context, source func() iter.Seq2[*chat.ResponseDelta, error]) iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error] {
-	return func(yield func(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error) bool) {
-		var accumulated chat.ResponseAccumulator
-		var failure error
-		capacity, ok := pluginmcp.StreamCapacity(ctx)
-		if !ok || capacity <= 0 {
-			yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, errors.New("plugin: model stream response capacity is required"))
-			return
-		}
-		var consumed int64
-		for delta, err := range source() {
-			if err != nil {
-				failure = err
-				break
-			}
-			encoded, err := json.Marshal(delta)
-			if err != nil || int64(len(encoded)) > capacity-consumed {
-				failure = errors.Join(err, errors.New("plugin: model stream aggregate capacity exceeded"))
-				break
-			}
-			consumed += int64(len(encoded))
-			if err := accumulated.Add(delta); err != nil {
-				failure = err
-				break
-			}
-			if !yield(pluginmcp.StreamChunk[ModelResult](*delta.Clone()), nil) {
-				return
-			}
-		}
-		response, err := accumulated.Response()
-		if failure == nil {
-			failure = err
-		}
-		result, err := modelResult(response, failure)
+// A model failure after some chunks still settles with the partial response, so
+// the consumer can reconcile what it already received.
+func modelStreamResult(ctx context.Context, source iter.Seq2[*chat.ResponseDelta, error], send frame.Send[chat.ResponseDelta]) (ModelResult, error) {
+	var accumulated chat.ResponseAccumulator
+	var failure error
+	for delta, err := range source {
 		if err != nil {
-			yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, err)
-			return
+			failure = err
+			break
 		}
-		yield(pluginmcp.StreamResult[chat.ResponseDelta](result), nil)
+		if err := accumulated.Add(delta); err != nil {
+			failure = err
+			break
+		}
+		if err := send(ctx, *delta.Clone()); err != nil {
+			return ModelResult{}, err
+		}
 	}
+	response, err := accumulated.Response()
+	if failure == nil {
+		failure = err
+	}
+	return modelResult(response, failure)
 }

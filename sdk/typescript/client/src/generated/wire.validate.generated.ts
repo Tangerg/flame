@@ -3000,13 +3000,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["name", "type"]),
       fields({
         name: absent(),
-        type: literal("mcp"),
-      }, ["type"]),
-      fields({
-        type: literal("mcpServer"),
-      }, ["name", "type"]),
-      fields({
-        name: absent(),
         type: literal("skills"),
       }, ["type"]),
       fields({
@@ -3015,7 +3008,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   PluginComponentChange: enumOf(["enable", "disable"]),
-  PluginComponentType: enumOf(["manifestField", "flameExtension", "extensionField", "contribution", "mcp", "mcpServer", "skills", "skill"]),
+  PluginComponentType: enumOf(["manifestField", "flameExtension", "extensionField", "contribution", "skills", "skill"]),
   PluginComposition: object({
     contract: allOf([text(), minLength(1)]),
     members: allOf([array(ref(() => CHECKS.PluginCompositionMember)), uniqueItems()]),
@@ -3028,12 +3021,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     afterRun: flag(),
     background: flag(),
     contract: allOf([text(), minLength(1)]),
-    export: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     requires: array(ref(() => CHECKS.PluginRequirement)),
     selectionRoles: array(text()),
     server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-  }, ["contract", "export", "id", "requires", "server"]),
+  }, ["contract", "id", "requires", "server"]),
   PluginDiagnostic: object({
     code: ref(() => CHECKS.PluginDiagnosticCode),
     component: ref(() => CHECKS.PluginComponent),

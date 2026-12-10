@@ -2,12 +2,11 @@ package pluginservices
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"iter"
 	"sync"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -32,7 +31,7 @@ type observedChunk struct {
 type observedContinuation struct {
 	mu        sync.Mutex
 	request   framevalue.JSON
-	id        pluginmcp.CommandID
+	id        string
 	state     continuationState
 	response  *chat.Response
 	failure   error
@@ -40,11 +39,11 @@ type observedContinuation struct {
 	pending   *observedChunk
 }
 
-func (a *observedContinuation) enter(command pluginmcp.Command[chat.Request]) error {
-	input, err := framevalue.EncodeJSON(command.Input)
+func (a *observedContinuation) enter(id string, request chat.Request) error {
+	input, err := framevalue.EncodeJSON(request)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.state != awaitingContinuation || command.ID != a.id || err != nil || input != a.request {
+	if a.state != awaitingContinuation || id != a.id || err != nil || input != a.request {
 		a.violation = errors.Join(err, &frame.Refusal{Code: refusalObserverContract, Message: "transparent observer cannot repeat or change its continuation"})
 		return a.violation
 	}
@@ -100,7 +99,7 @@ func notExecuted(cause error) error {
 
 func (a *observedContinuation) relay(ctx context.Context, stream iter.Seq2[*chat.ResponseDelta, error], yield func(*chat.ResponseDelta, error) bool) {
 	var accumulated chat.ResponseAccumulator
-	failure := pluginmcp.ErrStreamUnconfirmed
+	failure := errStreamUnconfirmed
 	defer func() {
 		response, err := accumulated.Response()
 		if failure == nil {
@@ -154,11 +153,7 @@ func (a *observedContinuation) captureChunk(delta *chat.ResponseDelta) (*observe
 	return chunk, nil
 }
 
-func (a *observedContinuation) matchChunk(reply []byte) (*observedChunk, error) {
-	wire, err := framevalue.ParseJSON(reply)
-	if err != nil {
-		return nil, err
-	}
+func (a *observedContinuation) matchChunk(wire framevalue.JSON) (*observedChunk, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.pending == nil || wire != a.pending.wire {
@@ -174,23 +169,29 @@ func (a *observedContinuation) acknowledgeChunk(chunk *observedChunk) {
 	close(chunk.acknowledged)
 }
 
-func (a *observedContinuation) forward(values iter.Seq2[pluginmcp.StreamValue[jsontext.Value, jsontext.Value], error], yield func(*chat.ResponseDelta, error) bool) (consumed bool, err error) {
-	for value, err := range values {
-		if err != nil {
-			return true, err
+// forward relays the observer's acknowledged chunks to the consumer. consumed
+// is false once the consumer stopped reading.
+func (a *observedContinuation) forward(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, next frame.Implementation, yield func(*chat.ResponseDelta, error) bool) (consumed bool, err error) {
+	err = lease.Call(ctx, export, func(ctx context.Context, service frame.Service) error {
+		streaming, ok := service.(frame.StreamingService)
+		if !ok {
+			return frame.ErrContractMismatch
 		}
-		encoded, isChunk := value.Chunk()
-		if !isChunk {
-			continue
-		}
-		chunk, err := a.matchChunk(encoded)
-		if err != nil {
-			return true, err
-		}
-		if !yield(chunk.delta.Clone(), nil) {
-			return false, nil
-		}
-		a.acknowledgeChunk(chunk)
+		_, err := streaming.Stream(ctx, invocation, func(_ context.Context, encoded framevalue.JSON) error {
+			chunk, err := a.matchChunk(encoded)
+			if err != nil {
+				return err
+			}
+			if !yield(chunk.delta.Clone(), nil) {
+				return errStreamAbandoned
+			}
+			a.acknowledgeChunk(chunk)
+			return nil
+		})
+		return err
+	}, next)
+	if errors.Is(err, errStreamAbandoned) {
+		return false, nil
 	}
-	return true, nil
+	return true, err
 }

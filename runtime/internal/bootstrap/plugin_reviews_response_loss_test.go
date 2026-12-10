@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -13,22 +12,17 @@ import (
 	"reflect"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -41,18 +35,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build response-loss fixture: %s, %v", output, err)
 	}
-	manifest, err := json.Marshal(map[string]any{
-		"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-		"mcpServers": map[string]any{"reviews": map[string]any{
-			"type": "stdio", "command": "./bin/response-loss", "args": []string{evidence, "./bin/reviews", method, "", "response"},
-		}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "mcp.json"), manifest, 0600); err != nil {
-		t.Fatal(err)
-	}
+	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "command": "./bin/response-loss", "args": []string{evidence, "./bin/reviews", method, "", "response"}})
 	authorPluginPackage(t, source)
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
@@ -87,11 +70,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	if err := json.Unmarshal(encoded, &captured); err != nil {
 		t.Fatal(err)
 	}
-	committed, err := pluginmcp.DecodeReply[jsontext.Value](captured.Response.Result)
-	if err != nil {
-		t.Fatal(err)
-	}
-	expected, err := framevalue.ParseJSON(committed)
+	expected, err := framevalue.ParseJSON(captured.Response.Result)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,127 +163,6 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	r.must(delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, "select-after-receipt")
 }
 
-func TestReviewCapabilityCommittedResponseLossRestoresOriginalExportWithoutResending(t *testing.T) {
-	source := reviewExamplePackage(t)
-	probe := filepath.Join(source, "bin", "response-loss")
-	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-s -w", "-o", probe, "./testdata/managed-message-loss")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build transport probe: %s, %v", output, err)
-	}
-	data, err := os.ReadFile(filepath.Join(source, "io.github.tangerg.flame", "contracts", "capability.generated.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	contract, err := plugincontract.ParseCapability(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var method string
-	for _, descriptor := range contract.Descriptor().Methods {
-		if descriptor.Kind == frame.Command {
-			if method != "" {
-				t.Fatal("fixture requires one mutation")
-			}
-			method = descriptor.Name
-		}
-	}
-	if method == "" {
-		t.Fatal("fixture has no mutation")
-	}
-	privateData := t.TempDir()
-	evidence := filepath.Join(t.TempDir(), "committed.json")
-	guard := filepath.Join(t.TempDir(), "unexpected-mutation.json")
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
-	connect := func(path, stage string) *sdk.ClientSession {
-		t.Helper()
-		command := exec.CommandContext(ctx, probe, path, filepath.Join(source, "bin", "reviews"), method, "", stage)
-		command.Env = append(os.Environ(), "PLUGIN_DATA="+privateData)
-		client := sdk.NewClient(&sdk.Implementation{Name: "capability-recovery-test"}, nil)
-		if err := pluginmcp.RegisterClient(client); err != nil {
-			t.Fatal(err)
-		}
-		session, err := client.Connect(ctx, &sdk.CommandTransport{Command: command}, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = session.Close() })
-		if err := pluginmcp.SetUp(ctx, session, []pluginmcp.SetupContribution{}, sdk.ParamsBase{}); err != nil {
-			t.Fatal(err)
-		}
-		if err := pluginmcp.Activate(ctx, session); err != nil {
-			t.Fatal(err)
-		}
-		return session
-	}
-	session := connect(evidence, "response")
-	bound, err := pluginmcp.ResolveCapability(ctx, session, "reviews", contract)
-	if err != nil {
-		t.Fatal(err)
-	}
-	write, err := bound.Method(method)
-	if err != nil {
-		t.Fatal(err)
-	}
-	input, err := framevalue.ParseJSON([]byte(`{"id":"example-review","expectedRevision":1,"status":"resolved"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := write.Invoke(ctx, "original-command", input); err == nil {
-		t.Fatal("lost acknowledgement became known success")
-	} else if _, known := errors.AsType[*frame.Refusal](err); known {
-		t.Fatalf("lost observation became a business refusal: %v", err)
-	}
-	_ = session.Close()
-	encoded, err := os.ReadFile(evidence)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var captured struct {
-		Response struct {
-			Result jsontext.Value `json:"result"`
-		} `json:"response"`
-	}
-	if err := json.Unmarshal(encoded, &captured); err != nil {
-		t.Fatal(err)
-	}
-	accepted, err := pluginmcp.DecodeReply[jsontext.Value](captured.Response.Result)
-	if err != nil {
-		t.Fatal(err)
-	}
-	expected, err := framevalue.ParseJSON(accepted)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var outcome struct {
-		Type   string `json:"type"`
-		Review struct {
-			Revision int64 `json:"revision"`
-		} `json:"review"`
-	}
-	if err := json.Unmarshal(accepted, &outcome); err != nil || outcome.Type != "updated" || outcome.Review.Revision != 2 {
-		t.Fatalf("probe did not witness committed business evidence: %s, %v", accepted, err)
-	}
-	restarted := connect(guard, "request")
-	original, err := pluginmcp.NewCapabilityBinding(restarted, "reviews", contract)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lookup, err := original.Method(method)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if recovered, found, err := lookup.ReadReceipt(ctx, "original-command", input); err != nil || !found || recovered != expected {
-		t.Fatalf("original export recovery = %s, %t, %v", recovered, found, err)
-	}
-	if _, found, err := lookup.ReadReceipt(ctx, "never-admitted", input); err != nil || found {
-		t.Fatalf("missing receipt became success: %t, %v", found, err)
-	}
-	if _, err := os.Stat(guard); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("recovery attempted to resend the mutation: %v", err)
-	}
-}
-
 func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *testing.T) {
 	source := reviewExamplePackage(t)
 	evidencePath := filepath.Join(t.TempDir(), "lost-response.json")
@@ -312,50 +170,8 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build transport probe: %s, %v", output, err)
 	}
-	manifest, err := json.Marshal(map[string]any{
-		"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-		"mcpServers": map[string]any{"reviews": map[string]any{
-			"type": "stdio", "command": "./bin/response-loss", "args": []string{evidencePath, "./bin/reviews", "tools/call", "update_review", "response"},
-		}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "mcp.json"), manifest, 0600); err != nil {
-		t.Fatal(err)
-	}
+	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "command": "./bin/response-loss", "args": []string{evidencePath, "./bin/reviews", "call", "update_review", "response"}})
 	authorPluginPackage(t, source)
-	metadata, err := os.ReadFile(filepath.Join(source, "io.github.tangerg.flame", "contracts", "methods.generated.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var methods []struct {
-		Name string           `json:"name"`
-		Kind frame.MethodKind `json:"kind"`
-	}
-	if err := json.Unmarshal(metadata, &methods); err != nil {
-		t.Fatal(err)
-	}
-	var updateMethod string
-	for _, method := range methods {
-		if method.Kind == frame.Command {
-			if updateMethod != "" {
-				t.Fatal("receipt fixture requires one declared mutation")
-			}
-			updateMethod = method.Name
-		}
-	}
-	if updateMethod == "" {
-		t.Fatal("backend contract does not declare its mutation")
-	}
-	capabilityData, err := os.ReadFile(filepath.Join(source, "io.github.tangerg.flame", "contracts", "capability.generated.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	contract, err := plugincontract.ParseCapability(capabilityData)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var modelCalls atomic.Int32
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
@@ -454,27 +270,22 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 		DataDirectory string `json:"dataDirectory"`
 		Request       struct {
 			Params struct {
-				Meta      sdk.Meta       `json:"_meta"`
-				Name      string         `json:"name"`
-				Arguments jsontext.Value `json:"arguments"`
+				CommandID  string               `json:"commandID"`
+				Invocation framecall.Invocation `json:"invocation"`
 			} `json:"params"`
 		} `json:"request"`
 		Response struct {
-			Result sdk.CallToolResult `json:"result"`
+			Result pluginsdk.ToolResult `json:"result"`
 		} `json:"response"`
 	}
 	if err := json.Unmarshal(encoded, &evidence); err != nil {
 		t.Fatal(err)
 	}
-	var invocation framecall.Invocation
-	if err := json.Unmarshal(evidence.Request.Params.Meta[pluginmcp.InvocationMetadataKey], &invocation); err != nil {
-		t.Fatal(err)
-	}
-	identity := invocation.ID
+	invocation := evidence.Request.Params.Invocation
 	if invocation.Origin != extension.Model || invocation.Parent == "" || invocation.Target.Scope != extension.ScopeInstallation {
 		t.Fatalf("calling-owner evidence was lost: %+v", invocation)
 	}
-	if identity == "" || identity == "provider-reused" || evidence.Response.Result.IsError || evidence.Response.Result.StructuredContent == nil {
+	if invocation.ID == "" || invocation.ID == "provider-reused" || evidence.Request.Params.CommandID == "" || evidence.Response.Result.IsError {
 		t.Fatalf("probe did not witness the canonical committed invocation: %s", encoded)
 	}
 	dataRoot, err := filepath.EvalSymlinks(cfg.stores.DataDirectory)
@@ -489,105 +300,29 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 	if err != nil || !filepath.IsLocal(relative) || relative == "." {
 		t.Fatal("backend data escaped the isolated Runtime")
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, filepath.Join(source, "bin", "reviews"))
-	command.Env = append(os.Environ(), "PLUGIN_DATA="+evidence.DataDirectory)
-	mcpClient := sdk.NewClient(&sdk.Implementation{Name: "receipt-recovery-test", Version: "1"}, nil)
-	if err := pluginmcp.RegisterClient(mcpClient); err != nil {
-		t.Fatal(err)
+	cfg.stores = openTestStores(t, cfg.stores.DataDirectory)
+	runtime = poMCPOpen(t, cfg)
+	restored := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
+	if !reflect.DeepEqual(restored.Outcome, finished.Outcome) || modelCalls.Load() != 2 {
+		t.Fatalf("restart invented settlement of an unobserved effect: %+v", restored)
 	}
-	backend, err := mcpClient.Connect(ctx, &sdk.CommandTransport{Command: command}, nil)
-	if err != nil {
-		t.Fatal(err)
+	contribution := installed.Selected.Contributions[0]
+	read := protocol.CallPluginRequest{
+		Route: protocol.PluginCallRoute{
+			InstallationID: installed.ID, Digest: installed.Selected.Digest, Contribution: contribution.ID, Contract: contribution.Contract,
+			Method: "io.github.tangerg.flame.examples/reviews.list",
+			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
+		},
+		Input: `{}`,
 	}
-	t.Cleanup(func() {
-		if err := backend.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	if err := pluginmcp.SetUp(ctx, backend, []pluginmcp.SetupContribution{}, sdk.ParamsBase{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := pluginmcp.Activate(ctx, backend); err != nil {
-		t.Fatal(err)
-	}
-	bound, err := pluginmcp.NewCapabilityBinding(backend, "reviews", contract)
-	if err != nil {
-		t.Fatal(err)
-	}
-	original, err := bound.Method(updateMethod)
-	if err != nil {
-		t.Fatal(err)
-	}
-	input, err := framevalue.ParseJSON(evidence.Request.Params.Arguments)
-	if err != nil {
-		t.Fatal(err)
-	}
-	recovered, found, err := original.ReadReceipt(ctx, pluginmcp.CommandID(identity), input)
-	if err != nil || !found {
-		t.Fatalf("read-only lookup did not recover the committed receipt: %+v, %t, %v", recovered, found, err)
-	}
-	result := jsontext.Value(recovered.Bytes())
-	expected, err := json.Marshal(evidence.Response.Result.StructuredContent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	expectedResult := jsontext.Value(expected)
-	if err := expectedResult.Format(jsontext.ReorderRawObjects(true)); err != nil {
-		t.Fatal(err)
-	}
-	if err := result.Format(jsontext.ReorderRawObjects(true)); err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(result, expectedResult) {
-		t.Fatalf("receipt changed the original business evidence: %s, want %s", result, expectedResult)
-	}
-	if _, found, err := original.ReadReceipt(ctx, "never-dispatched", input); err != nil || found {
-		t.Fatalf("absent receipt became mutation evidence: %t, %v", found, err)
-	}
-	var inspectedMetadata sdk.Meta
-	if err := inspectedMetadata.Set(pluginmcp.InvocationMetadataKey, framecall.Invocation{ID: "new-inspected-call", Origin: extension.Model, Parent: invocation.Parent, Target: invocation.Target}); err != nil {
-		t.Fatal(err)
-	}
-	stale, err := backend.CallTool(ctx, &sdk.CallToolParams{Name: evidence.Request.Params.Name, Arguments: evidence.Request.Params.Arguments, Meta: inspectedMetadata})
-	if err != nil || !stale.IsError {
-		t.Fatalf("a replacement call bypassed the original revision: %+v, %v", stale, err)
-	}
-	encoded, err = json.Marshal(stale.StructuredContent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var conflict struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(encoded, &conflict); err != nil || conflict.Type != "revisionConflict" {
-		t.Fatalf("replacement call did not report the revision conflict: %s, %v", encoded, err)
-	}
-	listed, err := backend.CallTool(ctx, &sdk.CallToolParams{Name: "list_reviews", Arguments: map[string]any{}})
-	if err != nil || listed.IsError {
-		t.Fatalf("current backend read: %+v, %v", listed, err)
-	}
-	encoded, err = json.Marshal(listed.StructuredContent)
-	if err != nil {
-		t.Fatal(err)
-	}
+	reply := runtime.must(delivery.PluginsCall, read, "").(*protocol.CallPluginResponse)
 	var current struct {
 		Reviews []struct {
 			Revision int64  `json:"revision"`
 			Status   string `json:"status"`
 		} `json:"reviews"`
 	}
-	if err := json.Unmarshal(encoded, &current); err != nil || len(current.Reviews) != 1 || current.Reviews[0].Revision != 2 || current.Reviews[0].Status != "resolved" {
-		t.Fatalf("recovery advanced the review again: %s, %v", encoded, err)
-	}
-	if err := backend.Close(); err != nil {
-		t.Fatal(err)
-	}
-	cfg.stores = openTestStores(t, cfg.stores.DataDirectory)
-	runtime = poMCPOpen(t, cfg)
-	restored := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if !reflect.DeepEqual(restored.Outcome, finished.Outcome) || modelCalls.Load() != 2 {
-		t.Fatalf("restart invented settlement of an unobserved effect: %+v", restored)
+	if err := json.Unmarshal([]byte(reply.Output), &current); err != nil || reply.Failure != nil || len(current.Reviews) != 1 || current.Reviews[0].Revision != 2 || current.Reviews[0].Status != "resolved" {
+		t.Fatalf("the lost update did not commit exactly once: %+v, %v", reply, err)
 	}
 }

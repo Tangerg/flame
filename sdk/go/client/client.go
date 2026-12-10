@@ -7,8 +7,7 @@ import (
 	"net/http"
 	"sync"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/httpguard"
 )
 
@@ -35,7 +34,7 @@ type RemoteConfig struct {
 type Client struct {
 	endpoint        string
 	token           string
-	callbackCall    string
+	runtime         frame.Service
 	http            *http.Client
 	maxMessageBytes int
 	mu              sync.Mutex
@@ -89,27 +88,6 @@ func connect(ctx context.Context, cfg RemoteConfig, transport *http.Transport) (
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
-	return client, nil
-}
-
-func ConnectCallback(ctx context.Context, ref pluginmcp.CallbackRef) (*Client, error) {
-	if err := ref.Validate(); err != nil {
-		return nil, err
-	}
-	limit := int(ref.MaxResponseBytes)
-	if int64(limit) != ref.MaxResponseBytes {
-		return nil, errors.New("runtime: callback message capacity is not representable")
-	}
-	transport, err := cloneDefaultTransport()
-	if err != nil {
-		return nil, err
-	}
-	transport.Proxy = nil
-	client, err := connect(ctx, RemoteConfig{Endpoint: ref.Endpoint, Token: ref.Credential, MaxMessageBytes: limit}, transport)
-	if err != nil {
-		return nil, err
-	}
-	client.callbackCall = ref.Call
 	return client, nil
 }
 

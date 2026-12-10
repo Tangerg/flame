@@ -22,7 +22,6 @@ func (c *connections) observeSessionEnd(session *sdk.ClientSession, owned *owned
 		}
 		configured.retiring = retiring
 		configured.markFailed(mcpserver.FailureConnection, owned.ended)
-		configured.resume = owned.managed
 		c.publishToolsLocked(configured.id)
 	}
 }

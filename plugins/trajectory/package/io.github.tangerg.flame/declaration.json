@@ -1,6 +1,14 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
-  "onDemandServers": ["trajectory"],
+  "managedBackends": [
+    {
+      "id": "trajectory",
+      "command": "./bin/trajectory"
+    }
+  ],
+  "onDemandServers": [
+    "trajectory"
+  ],
   "contributes": {
     "themes": [
       {
@@ -65,19 +73,16 @@
     {
       "id": "continuity-compaction",
       "server": "trajectory",
-      "export": "compaction",
       "contract": "io.github.tangerg.flame/compaction-contract/capability.generated.json"
     },
     {
       "id": "markdown-export",
       "server": "trajectory",
-      "export": "markdown",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     },
     {
       "id": "session-title",
       "server": "trajectory",
-      "export": "session-title",
       "contract": "io.github.tangerg.flame/title-contract/capability.generated.json"
     }
   ],

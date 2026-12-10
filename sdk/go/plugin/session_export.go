@@ -6,10 +6,9 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -47,12 +46,12 @@ func (d DocumentIdentity) Read(source []byte, r DocumentRange) (string, error) {
 	return base64.StdEncoding.EncodeToString(source[r.Offset:min(r.Offset+SessionDocumentChunkBytes, d.Bytes)]), nil
 }
 
-func ReadDocumentRangeMethod() (*pluginmcp.Method[DocumentRange, string], error) {
-	return pluginmcp.NewMethod[DocumentRange, string](frame.MethodConfig{Name: "flame.session-document/read-range.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read a base64 range of the original immutable session document for this call."})
+func ReadDocumentRangeMethod() (frame.TypedMethod[DocumentRange, string], error) {
+	return frame.NewTypedMethod[DocumentRange, string](frame.MethodConfig{Name: "flame.session-document/read-range.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read a base64 range of the original immutable session document for this call."})
 }
 
-func RenderSessionMarkdownMethod() (*pluginmcp.StreamingMethod[DocumentIdentity, string, DocumentIdentity], error) {
-	return pluginmcp.NewStreamingMethod[DocumentIdentity, string, DocumentIdentity](frame.MethodConfig{Name: "flame.session-markdown/render.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession), Description: "Render a coherent session snapshot into ordered Markdown fragments and report the completed document identity."})
+func RenderSessionMarkdownMethod() (frame.TypedStreamingMethod[DocumentIdentity, string, DocumentIdentity], error) {
+	return frame.NewTypedStreamingMethod[DocumentIdentity, string, DocumentIdentity](frame.MethodConfig{Name: "flame.session-markdown/render.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession), Description: "Render a coherent session snapshot into ordered Markdown fragments and report the completed document identity."})
 }
 
 func SessionMarkdownContract() (*plugincontract.Capability, error) {

@@ -37,8 +37,6 @@ var pluginComponentKinds = wireVocabulary[plugin.ComponentKind, protocol.PluginC
 	{plugin.ComponentFlameExtension, protocol.PluginComponentFlameExtension},
 	{plugin.ComponentExtensionField, protocol.PluginComponentExtensionField},
 	{plugin.ComponentContribution, protocol.PluginComponentContribution},
-	{plugin.ComponentMCP, protocol.PluginComponentMCP},
-	{plugin.ComponentMCPServer, protocol.PluginComponentMCPServer},
 	{plugin.ComponentSkills, protocol.PluginComponentSkills},
 	{plugin.ComponentSkill, protocol.PluginComponentSkill},
 }
@@ -160,7 +158,7 @@ func presentClientComponent(value plugin.ClientComponent) protocol.PluginClientC
 }
 
 func presentContribution(value plugin.Contribution) protocol.PluginContribution {
-	presented := protocol.PluginContribution{SelectionRoles: value.SelectionRoles(), Background: value.Background, AfterRun: value.AfterRun, ID: value.ID.String(), Server: value.Server.String(), Export: value.Export, Contract: string(value.Contract.Bytes()), Requires: []protocol.PluginRequirement{}}
+	presented := protocol.PluginContribution{SelectionRoles: value.SelectionRoles(), Background: value.Background, AfterRun: value.AfterRun, ID: value.ID.String(), Server: value.Server.String(), Contract: string(value.Contract.Bytes()), Requires: []protocol.PluginRequirement{}}
 	for _, requirement := range value.Requires {
 		presented.Requires = append(presented.Requires, protocol.PluginRequirement{ID: requirement.ID.String(), Contract: string(requirement.Contract.Bytes()), Optional: requirement.Optional})
 	}

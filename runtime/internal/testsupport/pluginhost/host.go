@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
@@ -20,7 +19,7 @@ func New(t testing.TB, store *persistence.Bundle) *plugins.FrameworkDefinitions 
 	}
 	host, err := framehost.New(context.Background(), framehost.Config{
 		Authority: store.Frame,
-		Drivers:   []framehost.Driver{refusalDriver{pluginmcp.ProcessProfile}, refusalDriver{framehost.BrowserJS}, refusalDriver{framehost.StaticResource}},
+		Drivers:   []framehost.Driver{refusalDriver{framehost.LocalProcess}, refusalDriver{framehost.BrowserJS}, refusalDriver{framehost.StaticResource}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +35,7 @@ func New(t testing.TB, store *persistence.Bundle) *plugins.FrameworkDefinitions 
 	if err != nil {
 		t.Fatal(err)
 	}
-	definitions, err := plugins.NewFrameworkDefinitions(host, pluginmcp.ProcessProfile)
+	definitions, err := plugins.NewFrameworkDefinitions(host, refusalDriver{}.Prepare)
 	if err != nil {
 		t.Fatal(err)
 	}

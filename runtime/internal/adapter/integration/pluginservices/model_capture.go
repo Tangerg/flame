@@ -14,8 +14,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
@@ -107,7 +107,7 @@ func (o *CallComposition) resolveActivations(ctx context.Context, bindings []plu
 			// Starting a backend enters Frame admission. Recheck the selected
 			// activation under that boundary once startup is complete.
 			var err error
-			activation, err = o.calls.pool.AwaitInstallationActivation(ctx, binding.ServerID)
+			activation, err = o.calls.backends.Activation(ctx, binding.ServerID)
 			if err != nil {
 				return nil, err
 			}
@@ -133,7 +133,7 @@ func (o *CallComposition) validateActivationsUnder(ctx context.Context, activati
 }
 
 func (o *CallComposition) Pending(bindings []plugins.ContributionBinding) bool {
-	for _, status := range o.calls.pool.Statuses() {
+	for _, status := range o.calls.backends.Statuses() {
 		if status.State == mcpserver.ConnectionConnecting && slices.ContainsFunc(bindings, func(binding plugins.ContributionBinding) bool { return binding.ServerID == status.Server }) {
 			return true
 		}
@@ -175,14 +175,14 @@ type modelCapture struct {
 }
 
 func (c *modelCapture) enter(ctx context.Context) (context.Context, func(), string, error) {
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil || invocation.Target.Scope != extension.ScopeCall {
-		return nil, nil, "", errors.Join(err, errors.New("model composition: model call identity is required"))
+	invocation, found := framecall.InvocationFrom(ctx)
+	if !found || invocation.Target.Scope != extension.ScopeCall {
+		return nil, nil, "", errors.New("model composition: model call identity is required")
 	}
 	c.mu.Lock()
 	if c.closed || c.lifetime.Err() != nil {
 		c.mu.Unlock()
-		return nil, nil, "", errors.Join(pluginmcp.ErrStaleCall, frame.ContextError(c.lifetime))
+		return nil, nil, "", errors.Join(errUseClosed, frame.ContextError(c.lifetime))
 	}
 	c.active.Add(1)
 	c.mu.Unlock()
@@ -295,7 +295,7 @@ func (c *modelCapture) close() error {
 	}
 	c.closed = true
 	c.mu.Unlock()
-	c.cancel(pluginmcp.ErrStaleCall)
+	c.cancel(errUseClosed)
 	c.active.Wait()
 	c.err = c.release()
 	o := c.owner

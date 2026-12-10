@@ -1,7 +1,11 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
   "managedBackends": [
-    { "id": "computer", "runtime": "node", "entry": "backend/start.mjs" }
+    {
+      "id": "computer",
+      "runtime": "node",
+      "entry": "backend/start.mjs"
+    }
   ],
   "inputs": [
     {
@@ -41,7 +45,6 @@
     {
       "id": "computer-control",
       "server": "computer",
-      "export": "control",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

@@ -4,8 +4,9 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+
 	"github.com/Tangerg/flame/sdk/go/model"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -50,7 +51,7 @@ func (p *Profile) UnmarshalJSON(data []byte) error {
 
 type chatProjection struct {
 	Handle
-	Original      pluginmcp.CommandID `json:"original"`
+	Original      pluginsdk.CommandID `json:"original"`
 	Provider      string              `json:"provider"`
 	Model         string              `json:"model"`
 	Streaming     bool                `json:"streaming"`

@@ -4,17 +4,16 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-func ReviewMethod() (*pluginmcp.Method[planworkflow.Document, string], error) {
-	return pluginmcp.NewMethod[planworkflow.Document, string](frame.MethodConfig{Name: "flame.plan-workflow/review.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Prepare the human review of one exact immutable plan."})
+func ReviewMethod() (frame.TypedMethod[planworkflow.Document, string], error) {
+	return frame.NewTypedMethod[planworkflow.Document, string](frame.MethodConfig{Name: "flame.plan-workflow/review.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Prepare the human review of one exact immutable plan."})
 }
 
-func AuthorMethod() (*pluginmcp.Method[planworkflow.Proposal, planworkflow.Decision], error) {
-	return pluginmcp.NewMethod[planworkflow.Proposal, planworkflow.Decision](frame.MethodConfig{Name: "flame.plan-workflow/author.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Admit a complete checklist and issue its immutable version."})
+func AuthorMethod() (frame.TypedMethod[planworkflow.Proposal, planworkflow.Decision], error) {
+	return frame.NewTypedMethod[planworkflow.Proposal, planworkflow.Decision](frame.MethodConfig{Name: "flame.plan-workflow/author.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Admit a complete checklist and issue its immutable version."})
 }
 
 func Contract() (*plugincontract.Capability, error) {

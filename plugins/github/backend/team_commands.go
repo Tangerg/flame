@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 const (
@@ -25,44 +25,33 @@ const (
 )
 
 func requireTeamOwner(ctx context.Context) error {
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return err
-	}
-	if invocation.Origin != extension.Human {
-		return refused(refusalNotAllowed, "a person must manage team access")
-	}
-	return nil
+	return requirePerson(ctx, "a person must manage team access")
 }
 
-func registerTeamQuery[P, R any](backend *pluginmcp.Backend, method *pluginmcp.Method[P, R], handle func(context.Context, P) (R, error)) error {
-	return method.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[P]) (R, error) {
+func teamQuery[P, R any](method frame.TypedMethod[P, R], handle func(context.Context, P) (R, error)) (frame.Implementation, error) {
+	return implementQuery(method, func(ctx context.Context, input P) (R, error) {
 		var zero R
 		if err := requireTeamOwner(ctx); err != nil {
 			return zero, err
 		}
-		return handle(ctx, command.Input)
+		return handle(ctx, input)
 	})
 }
 
-func registerTeamGrant(backend *pluginmcp.Backend, c *connector, method *pluginmcp.Method[wire.TeamGrantInput, wire.TeamGrant]) error {
-	return method.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.TeamGrantInput]) (wire.TeamGrant, error) {
+func teamGrant(c *connector, method frame.TypedMethod[wire.TeamGrantInput, wire.TeamGrant]) (frame.Implementation, error) {
+	return implementCommand(method, func(ctx context.Context, invocation frame.Invocation, input wire.TeamGrantInput) (wire.TeamGrant, error) {
 		var zero wire.TeamGrant
 		if err := requireTeamOwner(ctx); err != nil {
 			return zero, err
 		}
-		input, err := command.RequestInput()
-		if err != nil {
-			return zero, err
-		}
-		prepared, original, err := pluginstorage.AdmitCommand(ctx, c.store.db, method.Name(), string(command.ID), input, nil)
+		prepared, original, err := pluginstorage.AdmitCommand(ctx, c.store.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil)
 		if err != nil {
 			return zero, err
 		}
 		if prepared == nil {
-			return pluginmcp.DecodeReply[wire.TeamGrant](original)
+			return pluginsdk.DecodeReply[wire.TeamGrant](original)
 		}
-		plan, decisionErr := c.prepareTeamGrant(ctx, command.Input)
+		plan, decisionErr := c.prepareTeamGrant(ctx, input)
 		grant, err := pluginstorage.CompleteCommand(ctx, prepared, classify, func(context.Context) (pluginstorage.CommandPlan[wire.TeamGrant], error) {
 			return plan, decisionErr
 		})
@@ -73,17 +62,12 @@ func registerTeamGrant(backend *pluginmcp.Backend, c *connector, method *pluginm
 	})
 }
 
-func registerTeamRevoke(backend *pluginmcp.Backend, c *connector, method *pluginmcp.Method[wire.TeamGrantRef, wire.TeamGrant]) error {
-	return method.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.TeamGrantRef]) (wire.TeamGrant, error) {
-		var zero wire.TeamGrant
+func teamRevoke(c *connector, method frame.TypedMethod[wire.TeamGrantRef, wire.TeamGrant]) (frame.Implementation, error) {
+	return implementCommand(method, func(ctx context.Context, invocation frame.Invocation, _ wire.TeamGrantRef) (wire.TeamGrant, error) {
 		if err := requireTeamOwner(ctx); err != nil {
-			return zero, err
+			return wire.TeamGrant{}, err
 		}
-		raw, err := command.RequestInput()
-		if err != nil {
-			return zero, err
-		}
-		result, err := pluginstorage.Command(ctx, c.store.db, method.Name(), string(command.ID), raw, classify, c.revokeTeamWork)
+		result, err := pluginstorage.Command(ctx, c.store.db, invocation.Member(), invocation.CommandID(), invocation.Input(), classify, c.revokeTeamWork)
 		if err == nil {
 			c.noticeTeamChange()
 		}
@@ -134,15 +118,10 @@ func (c *connector) prepareTeamGrant(ctx context.Context, input wire.TeamGrantIn
 	default:
 		return plan, refused(refusalInvalidRequest, "choose a project role")
 	}
-	ref, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return plan, err
+	host := c.runtime
+	if host == nil {
+		return plan, refused(refusalNotAllowed, "team sharing requires an installed Runtime connection")
 	}
-	host, err := runtimeclient.ConnectCallback(ctx, ref)
-	if err != nil {
-		return plan, err
-	}
-	defer func() { err = errors.Join(err, host.Close()) }()
 	work, err := c.teamWork(ctx, host, input.ProjectID, input.DeliveryID)
 	if err != nil {
 		return plan, err

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -13,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 
@@ -21,7 +21,6 @@ import (
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 type installedCall struct {
@@ -38,7 +37,10 @@ func (c *CommandCalls) RetireCommand(ctx context.Context, id string) error {
 	return c.routing.Retire(ctx, id)
 }
 
-func (c *CommandCalls) Prepare(_ context.Context, request plugins.CallRequest) (plugins.Call, error) {
+func (c *CommandCalls) Prepare(ctx context.Context, request plugins.CallRequest) (plugins.Call, error) {
+	if err := admitCaller(ctx); err != nil {
+		return nil, err
+	}
 	if request.Contract != nil && request.Contract.Config().Reference == runmaintenance.Reference {
 		return nil, fmt.Errorf("%w: completed Run work is dispatched by Runtime", plugin.ErrInvalid)
 	}
@@ -47,6 +49,15 @@ func (c *CommandCalls) Prepare(_ context.Context, request plugins.CallRequest) (
 		return nil, err
 	}
 	return &installedCall{calls: c, request: request, method: method}, nil
+}
+
+// Runtime mediates no calls between backends: a backend reaches its
+// collaborators through its own Frame imports.
+func admitCaller(ctx context.Context) error {
+	if _, managed := operation.ActorFrom(ctx); managed {
+		return fmt.Errorf("%w: a backend calls collaborators through its own imports", plugin.ErrInvalid)
+	}
+	return nil
 }
 
 func (c *CommandCalls) Resolve(ctx context.Context, installation identity.InstallationID, digest framevalue.Digest, contribution plugin.ContributionID) ([]plugins.Collaborator, error) {
@@ -60,13 +71,7 @@ func (c *CommandCalls) ResolvePoint(ctx context.Context, contract *plugincontrac
 func (c *installedCall) Kind() frame.MethodKind { return c.method.Kind() }
 
 func (c *installedCall) resolve(ctx context.Context) (plugins.ContributionBinding, error) {
-	r := c.request
-	if actor, managed := operation.ActorFrom(ctx); managed {
-		if !actor.Allows(plugin.Dependency{InstallationID: r.Installation, Digest: r.Digest}, r.Contribution, r.Contract.Identity()) {
-			return plugins.ContributionBinding{}, fmt.Errorf("%w: plugin call is outside the activation's captured requirements", plugin.ErrInvalid)
-		}
-	}
-	return c.calls.resolveContribution(ctx, r)
+	return c.calls.resolveContribution(ctx, c.request)
 }
 
 func (c *CommandCalls) resolveContribution(ctx context.Context, r plugins.CallRequest) (plugins.ContributionBinding, error) {
@@ -91,7 +96,7 @@ func (c *CommandCalls) resolveContribution(ctx context.Context, r plugins.CallRe
 	if err != nil {
 		return plugins.ContributionBinding{}, err
 	}
-	return plugins.ContributionBinding{InstallationID: r.Installation, Digest: r.Digest, ContributionID: contribution.ID, ServerID: id, ServerName: contribution.Server, Export: contribution.Export, Contract: contribution.Contract}, nil
+	return plugins.ContributionBinding{InstallationID: r.Installation, Digest: r.Digest, ContributionID: contribution.ID, ServerID: id, ServerName: contribution.Server, Contract: contribution.Contract}, nil
 }
 
 func (c *installedCall) accepts(record plugin.CommandBinding) error {
@@ -110,29 +115,30 @@ func (c *installedCall) route() commandRoute {
 
 func (c *installedCall) Invoke(ctx context.Context) (framevalue.JSON, error) {
 	if c.Kind() == frame.Command {
-		reply, err := invokeRawCommand(ctx, c.calls, c.route(), framevalue.JSON.Validate, func(ctx context.Context, binding plugins.ContributionBinding, session *sdk.ClientSession) (sdk.ParamsBase, func() error, error) {
-			metadata, release, err := c.calls.pool.OpenRPC(ctx, binding.ServerID, session)
-			if err != nil {
-				return metadata, nil, err
-			}
-			return metadata, func() error { release(); return nil }, nil
-		})
+		reply, err := invokeRawCommand(ctx, c.calls, c.route(), framevalue.JSON.Validate)
 		return reply.value, err
 	}
 	ctx, query, err := c.openQuery(ctx)
 	if err != nil {
 		return framevalue.JSON{}, err
 	}
-	defer query.release()
-	return query.method.InvokeWithMetadata(ctx, "", c.request.Input, query.metadata)
+	defer func() { _ = query.lease.Close() }()
+	invocation, err := frame.NewQueryInvocation(c.request.Method, c.request.Input)
+	if err != nil {
+		return framevalue.JSON{}, err
+	}
+	var result framevalue.JSON
+	err = query.lease.Call(ctx, query.location.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+		var err error
+		result, err = service.Invoke(ctx, invocation)
+		return err
+	})
+	return result, err
 }
 
 type openedQuery struct {
 	location plugins.ContributionBinding
-	session  *sdk.ClientSession
-	method   *pluginmcp.Binding
-	metadata sdk.ParamsBase
-	release  func()
+	lease    *backend.Lease
 }
 
 func (c *installedCall) openQuery(ctx context.Context) (context.Context, openedQuery, error) {
@@ -140,50 +146,18 @@ func (c *installedCall) openQuery(ctx context.Context) (context.Context, openedQ
 	if err != nil {
 		return ctx, openedQuery{}, err
 	}
-	borrowed, err := c.calls.pool.BorrowSession(ctx, location.ServerID)
-	if err != nil {
-		return ctx, openedQuery{}, err
-	}
-	fail := func(err error) (context.Context, openedQuery, error) {
-		_ = borrowed.Close()
-		return ctx, openedQuery{}, err
-	}
-	ctx = borrowed.Context()
-	session := borrowed.Session()
-	exported, err := pluginmcp.ResolveCapability(ctx, session, location.Export, c.request.Contract)
-	if err != nil {
-		return fail(err)
-	}
-	method, err := exported.Method(c.request.Method)
-	if err != nil {
-		return fail(err)
-	}
-	if err := validateInput(ctx, method, c.request.Input); err != nil {
-		return fail(err)
-	}
 	invocation, err := operation.Capture(ctx, c.request.Target)
 	if err != nil {
-		return fail(err)
+		return ctx, openedQuery{}, err
 	}
-	if ctx, err = pluginmcp.WithInvocation(ctx, invocation); err != nil {
-		return fail(err)
+	if ctx, err = framecall.WithInvocation(ctx, invocation); err != nil {
+		return ctx, openedQuery{}, err
 	}
-	metadata, release, err := c.calls.pool.OpenRPC(ctx, location.ServerID, session)
+	lease, err := c.calls.backends.Borrow(ctx, location.ServerID)
 	if err != nil {
-		return fail(err)
+		return ctx, openedQuery{}, err
 	}
-	return ctx, openedQuery{
-		location: location, session: session, method: method, metadata: metadata,
-		release: func() { release(); _ = borrowed.Close() },
-	}, nil
-}
-
-func validateInput(ctx context.Context, binding *pluginmcp.Binding, input framevalue.JSON) error {
-	err := binding.ValidateInput(ctx, input)
-	if errors.Is(err, pluginmcp.ErrInvalidInput) {
-		return errors.Join(plugin.ErrInvalid, err)
-	}
-	return err
+	return ctx, openedQuery{location: location, lease: lease}, nil
 }
 
 type callDelivery uint8

@@ -7,12 +7,13 @@ import (
 	"github.com/Tangerg/flame/plugins/feedback/backend/observation"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func prepareFeedback(in extension.FeedbackDraft) (framevalue.JSON, error) {
@@ -26,35 +27,31 @@ func prepareFeedback(in extension.FeedbackDraft) (framevalue.JSON, error) {
 	return in.Payload, nil
 }
 
-func newServer(db framesqlite.Database) (*sdk.Server, error) {
+func newUnit(db framesqlite.Database) (backend.Unit, error) {
 	contract, err := plugin.FeedbackContract()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
 	prepareMethod, err := plugin.PrepareFeedbackMethod()
 	if err != nil {
-		return nil, err
-	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.feedback", Version: "2.0.0"}, nil)
-	backend, err := pluginmcp.NewBackend(server)
-	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
 	classify := func(err error) (string, bool) { return "invalid_feedback", errors.Is(err, observation.ErrInvalid) }
-	if err := errors.Join(pluginstorage.RegisterReceipts(backend, db), pluginstorage.RegisterCommand(backend, db, prepareMethod, classify, func(_ context.Context, _ *sdk.ServerSession, in extension.FeedbackDraft) (pluginstorage.CommandPlan[framevalue.JSON], error) {
+	prepare, err := pluginstorage.CommandImplementation(db, prepareMethod, classify, func(_ context.Context, in extension.FeedbackDraft) (pluginstorage.CommandPlan[framevalue.JSON], error) {
 		signal, err := prepareFeedback(in)
 		if err != nil {
 			return pluginstorage.CommandPlan[framevalue.JSON]{}, err
 		}
 		return pluginstorage.NewCommandPlan(signal, nil)
-	})); err != nil {
-		return nil, err
+	})
+	if err != nil {
+		return backend.Unit{}, err
 	}
-	if err := backend.BindCapability("feedback", contract); err != nil {
-		return nil, err
-	}
-	if err := backend.Publish(); err != nil {
-		return nil, err
-	}
-	return server, nil
+	return backend.Unit{
+		Name:          "feedback",
+		Contributions: map[string]*plugincontract.Capability{"feedback": contract},
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			return backend.Prepared{Contributions: map[string][]frame.Implementation{"feedback": {prepare}}, Receipts: pluginstorage.Receipts(db)}, nil
+		},
+	}, nil
 }

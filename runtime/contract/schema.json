@@ -7859,28 +7859,6 @@
           "properties": {
             "name": false,
             "type": {
-              "const": "mcp"
-            }
-          },
-          "required": [
-            "type"
-          ]
-        },
-        {
-          "properties": {
-            "type": {
-              "const": "mcpServer"
-            }
-          },
-          "required": [
-            "name",
-            "type"
-          ]
-        },
-        {
-          "properties": {
-            "name": false,
-            "type": {
               "const": "skills"
             }
           },
@@ -7915,8 +7893,6 @@
         "flameExtension",
         "extensionField",
         "contribution",
-        "mcp",
-        "mcpServer",
         "skills",
         "skill"
       ]
@@ -7971,10 +7947,6 @@
           "type": "string",
           "minLength": 1
         },
-        "export": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9._-]{0,63}$"
-        },
         "id": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9._-]{0,63}$"
@@ -7998,7 +7970,6 @@
       },
       "required": [
         "contract",
-        "export",
         "id",
         "requires",
         "server"

@@ -8,7 +8,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/skill"
@@ -16,7 +15,6 @@ import (
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 const reviewsSchema = `CREATE TABLE IF NOT EXISTS reviews (
@@ -33,53 +31,43 @@ func staleReview() error {
 	return &frame.Refusal{Code: skilllearning.StaleReview, Message: "the proposal is no longer available for this decision"}
 }
 
-func registerReviews(server *pluginmcp.Backend, db framesqlite.Database) error {
+func reviewMethods(db framesqlite.Database) ([]frame.Implementation, error) {
 	propose, e1 := skilllearning.ProposeMethod()
 	queue, e2 := skilllearning.QueueMethod()
 	approve, e3 := skilllearning.ApproveMethod()
 	confirm, e4 := skilllearning.ConfirmMethod()
 	reject, e5 := skilllearning.RejectMethod()
 	if err := errors.Join(e1, e2, e3, e4, e5); err != nil {
-		return err
+		return nil, err
 	}
 	reviews := reviewQueue{db: db}
-	return errors.Join(
-		reviewCommand(server, db, propose, reviews.stage),
-		queue.RegisterServer(server, nil, func(ctx context.Context, _ *sdk.ServerSession, cmd pluginmcp.Command[skilllearning.Libraries]) (skilllearning.Queue, error) {
-			return reviews.pending(ctx, cmd.Input)
-		}),
-		reviewCommand(server, db, approve, reviews.authorize),
-		reviewCommand(server, db, confirm, reviews.confirm),
-		reviewCommand(server, db, reject, reviews.reject),
-	)
+	staging, e1 := reviewCommand(db, propose, reviews.stage)
+	pending, e2 := queue.ImplementQuery(reviews.pending)
+	approving, e3 := reviewCommand(db, approve, reviews.authorize)
+	confirming, e4 := reviewCommand(db, confirm, reviews.confirm)
+	rejecting, e5 := reviewCommand(db, reject, reviews.reject)
+	return []frame.Implementation{staging, pending, approving, confirming, rejecting}, errors.Join(e1, e2, e3, e4, e5)
 }
 
-func reviewCommand[P, R any](server *pluginmcp.Backend, db framesqlite.Database, method *pluginmcp.Method[P, R], prepare func(context.Context, *sdk.ServerSession, P) (pluginstorage.CommandPlan[R], error)) error {
-	return method.RegisterServer(server, nil, func(ctx context.Context, session *sdk.ServerSession, command pluginmcp.Command[P]) (R, error) {
+// A review command is its own calling owner, so its receipt and its invocation
+// share one identity.
+func reviewCommand[P, R any](db framesqlite.Database, method frame.TypedMethod[P, R], prepare func(context.Context, P) (pluginstorage.CommandPlan[R], error)) (frame.Implementation, error) {
+	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ P) (R, error) {
 		var zero R
-		inv, err := pluginmcp.InvocationFromContext(ctx)
-		if err != nil {
-			return zero, err
-		}
-		if inv.ID != string(command.ID) {
+		caller, found := framecall.InvocationFrom(ctx)
+		if !found || caller.ID != invocation.CommandID() {
 			return zero, frame.ErrConflict
 		}
-		input, err := command.RequestInput()
-		if err != nil {
-			return zero, err
-		}
-		return pluginstorage.Command(ctx, db, method.Name(), inv.ID, input, nil, func(ctx context.Context, input P) (pluginstorage.CommandPlan[R], error) {
-			return prepare(ctx, session, input)
-		})
+		return pluginstorage.Command(ctx, db, invocation.Member(), caller.ID, invocation.Input(), nil, prepare)
 	})
 }
 
 type reviewQueue struct{ db framesqlite.Database }
 
-func (r reviewQueue) stage(ctx context.Context, _ *sdk.ServerSession, draft skilllearning.Draft) (pluginstorage.CommandPlan[skilllearning.ReviewRef], error) {
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return pluginstorage.CommandPlan[skilllearning.ReviewRef]{}, err
+func (r reviewQueue) stage(ctx context.Context, draft skilllearning.Draft) (pluginstorage.CommandPlan[skilllearning.ReviewRef], error) {
+	invocation, found := framecall.InvocationFrom(ctx)
+	if !found {
+		return pluginstorage.CommandPlan[skilllearning.ReviewRef]{}, frame.ErrConflict
 	}
 	persist, err := r.prepareStage(ctx, invocation.ID, draft)
 	if err != nil {
@@ -134,11 +122,8 @@ func (r reviewQueue) pending(ctx context.Context, libraries skilllearning.Librar
 }
 
 func humanDecision(ctx context.Context) (framecall.Invocation, error) {
-	inv, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return inv, err
-	}
-	if inv.Origin != extension.Human {
+	inv, found := framecall.InvocationFrom(ctx)
+	if !found || inv.Origin != extension.Human {
 		return inv, &frame.Refusal{Code: refusalHumanRequired, Message: "an explicit human review is required"}
 	}
 	return inv, nil
@@ -153,7 +138,7 @@ func (r reviewQueue) decision(ctx context.Context, proposal string) (sql.NullStr
 	return decision, err
 }
 
-func (r reviewQueue) authorize(ctx context.Context, _ *sdk.ServerSession, ref skilllearning.ReviewRef) (pluginstorage.CommandPlan[skilllearning.Permit], error) {
+func (r reviewQueue) authorize(ctx context.Context, ref skilllearning.ReviewRef) (pluginstorage.CommandPlan[skilllearning.Permit], error) {
 	invocation, err := humanDecision(ctx)
 	if err != nil {
 		return pluginstorage.CommandPlan[skilllearning.Permit]{}, err
@@ -171,7 +156,7 @@ func (r reviewQueue) authorize(ctx context.Context, _ *sdk.ServerSession, ref sk
 	})
 }
 
-func (r reviewQueue) confirm(ctx context.Context, _ *sdk.ServerSession, publication skilllearning.Publication) (pluginstorage.CommandPlan[struct{}], error) {
+func (r reviewQueue) confirm(ctx context.Context, publication skilllearning.Publication) (pluginstorage.CommandPlan[struct{}], error) {
 	if _, err := humanDecision(ctx); err != nil {
 		return pluginstorage.CommandPlan[struct{}]{}, err
 	}
@@ -188,7 +173,7 @@ func (r reviewQueue) confirm(ctx context.Context, _ *sdk.ServerSession, publicat
 	})
 }
 
-func (r reviewQueue) reject(ctx context.Context, _ *sdk.ServerSession, ref skilllearning.ReviewRef) (pluginstorage.CommandPlan[struct{}], error) {
+func (r reviewQueue) reject(ctx context.Context, ref skilllearning.ReviewRef) (pluginstorage.CommandPlan[struct{}], error) {
 	if _, err := humanDecision(ctx); err != nil {
 		return pluginstorage.CommandPlan[struct{}]{}, err
 	}

@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	processsandbox "github.com/Tangerg/flame/sdk/go/sandbox"
@@ -22,21 +21,18 @@ import (
 
 type homeRead func(context.Context) (string, error)
 
-func coreHome(ctx context.Context) (home string, err error) {
-	ref, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return "", err
+// coreHome reads the home Runtime confines the sandbox away from.
+func coreHome(runtime *runtimeclient.Client) homeRead {
+	return func(ctx context.Context) (string, error) {
+		if runtime == nil {
+			return "", errors.New("sandbox: the Runtime connection is required")
+		}
+		discovery, err := runtime.Discover(ctx, protocol.CallOptions{})
+		if err != nil {
+			return "", err
+		}
+		return discovery.ServerInfo.Home, nil
 	}
-	client, err := runtimeclient.ConnectCallback(ctx, ref)
-	if err != nil {
-		return "", err
-	}
-	defer func() { err = errors.Join(err, client.Close()) }()
-	discovery, err := client.Discover(ctx, protocol.CallOptions{})
-	if err != nil {
-		return "", err
-	}
-	return discovery.ServerInfo.Home, nil
 }
 
 type runner struct {
@@ -114,7 +110,7 @@ func (r *runner) complete(ctx context.Context, prepared *pluginstorage.PreparedC
 			return sandbox.Result{}, err
 		}
 	}
-	reply, err := pluginmcp.EncodeReply(result, operationErr, classify)
+	reply, err := pluginsdk.EncodeReply(result, operationErr, classify)
 	if err != nil {
 		return sandbox.Result{}, err
 	}
@@ -126,7 +122,7 @@ func (r *runner) complete(ctx context.Context, prepared *pluginstorage.PreparedC
 }
 
 func readOutcome(encoded []byte) (sandbox.Result, error) {
-	result, err := pluginmcp.DecodeReply[sandbox.Result](encoded)
+	result, err := pluginsdk.DecodeReply[sandbox.Result](encoded)
 	if err != nil {
 		return sandbox.Result{}, err
 	}

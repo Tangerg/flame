@@ -1,14 +1,13 @@
-import { runtime } from "@flame/backend-sdk";
 import {
-  InvocationOrigin,
   canonicalJSON,
+  InvocationOrigin,
+  Refusal,
   type CallContext,
   type SetupContext,
-} from "@flame/backend-sdk/mcp";
-import { parseJSON, projectNumber } from "@frame/sdk/json";
+} from "@flame/backend-sdk";
+import { projectNumber } from "@frame/sdk/json";
 import {
   readSalesResult,
-  salesDependency,
   salesSourceURI,
   type SalesBasis,
   type SalesPublication,
@@ -26,52 +25,34 @@ import { MAIN_PARTS } from "./formats/archive";
 import { parseTextRunId } from "./formats/inspection";
 import { refusal } from "./refusal";
 
-export function salesReader(setup: SetupContext) {
-  const providers = setup.contributions
-    .find((contribution) => contribution.id === "deliverables")
-    ?.requires.find(
-      (dependency) => dependency.id === salesDependency,
-    )?.bindings;
+export function salesReader(
+  providers: SetupContext["requirements"][string],
+) {
   return async (context: CallContext, source: SalesPublication["source"]) => {
     if (context.invocation?.origin !== InvocationOrigin.Human)
       throw refusal("not_allowed", "a person must publish sales analysis");
-    const binding = providers?.find(
-      (provider) => provider.installationId === source.installationId,
+    const provider = providers.find(
+      (candidate) =>
+        candidate.source.installationId === source.installationId,
     );
-    if (!binding)
+    if (!provider)
       throw refusal(
         "analysis_not_found",
         "the selected sales analysis installation is unavailable",
       );
-    const client = await runtime(context);
-    const reply = await client.plugins.call(
-      {
-        route: {
-          installationId: binding.installationId,
-          contribution: binding.contribution,
-          digest: binding.digest,
-          contract: canonicalJSON(binding.contract),
-          method: readSalesResult,
-          target: { scope: "installation", reference: binding.installationId },
-        },
-        input: canonicalJSON({
-          project: source.project,
-          resultId: source.resultId,
-        }),
-      },
-      { signal: context.signal },
-    );
-    if (reply.failure?.code === "not_found")
-      throw refusal("analysis_not_found", reply.failure.message);
-    if (reply.failure)
-      throw new Error(
-        `sales analysis refused the read: ${reply.failure.message}`,
-      );
-    if (reply.output === undefined)
-      throw new Error("sales analysis omitted its retained result");
-    return parseJSON(
-      reply.output,
-    ) as unknown as MethodOutputs[typeof readSalesResult];
+    try {
+      return (await provider.client[readSalesResult]!(
+        { project: source.project, resultId: source.resultId },
+        { signal: context.signal, invocation: context.invocation },
+      )) as unknown as MethodOutputs[typeof readSalesResult];
+    } catch (cause) {
+      if (!(cause instanceof Refusal)) throw cause;
+      if (cause.code === "not_found")
+        throw refusal("analysis_not_found", cause.message);
+      throw new Error(`sales analysis refused the read: ${cause.message}`, {
+        cause,
+      });
+    }
   };
 }
 

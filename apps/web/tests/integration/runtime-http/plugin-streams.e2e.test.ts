@@ -25,9 +25,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
     const contract = stdout.trim();
     const declaration = {
       protocol: "io.github.tangerg.flame/plugin/1",
-      contributions: [
-        { id: "stream", server: "stream", export: "stream", contract: extension + "/stream.json" },
-      ],
+      managedBackends: [{ id: "stream", command: "./stream" }],
+      contributions: [{ id: "stream", server: "stream", contract: extension + "/stream.json" }],
     };
     const manifest = {
       $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
@@ -35,13 +34,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
       version: "1.0.0",
       extensions: { [extension]: { declaration: extension + "/declaration.json" } },
     };
-    const servers = {
-      $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-      mcpServers: { stream: { type: "stdio", command: "./stream" } },
-    };
     await Promise.all([
       writeFile(join(packagePath, "plugin.json"), JSON.stringify(manifest)),
-      writeFile(join(packagePath, "mcp.json"), JSON.stringify(servers)),
       writeFile(join(packagePath, extension, "declaration.json"), JSON.stringify(declaration)),
       writeFile(join(packagePath, extension, "stream.json"), contract),
     ]);

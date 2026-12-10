@@ -4,9 +4,8 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func main() { plugincontract.Publish(define) }
@@ -14,31 +13,31 @@ func main() { plugincontract.Publish(define) }
 func define() (*plugincontract.Capability, error) {
 	var contracts rpc.Contracts
 	var err error
-	contracts.List, err = pluginmcp.NewMethod[rpc.ListInput, rpc.Page](frame.MethodConfig{Name: rpc.List, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List memory items visible in the requested scope."})
+	contracts.List, err = frame.NewTypedMethod[rpc.ListInput, rpc.Page](frame.MethodConfig{Name: rpc.List, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List memory items visible in the requested scope."})
 	if err != nil {
 		return nil, err
 	}
-	contracts.Add, err = pluginmcp.NewMethod[rpc.AddInput, rpc.AddResult](frame.MethodConfig{Name: rpc.Add, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Add a human-authored memory item in the requested scope."})
+	contracts.Add, err = frame.NewTypedMethod[rpc.AddInput, rpc.AddResult](frame.MethodConfig{Name: rpc.Add, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Add a human-authored memory item in the requested scope."})
 	if err != nil {
 		return nil, err
 	}
-	contracts.Update, err = pluginmcp.NewMethod[rpc.UpdateInput, rpc.Item](frame.MethodConfig{Name: rpc.Update, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Edit the current content or pin state of a memory item."})
+	contracts.Update, err = frame.NewTypedMethod[rpc.UpdateInput, rpc.Item](frame.MethodConfig{Name: rpc.Update, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Edit the current content or pin state of a memory item."})
 	if err != nil {
 		return nil, err
 	}
-	contracts.Delete, err = pluginmcp.NewMethod[rpc.ItemInput, rpc.Ack](frame.MethodConfig{Name: rpc.Delete, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Delete one memory item through its private owner."})
+	contracts.Delete, err = frame.NewTypedMethod[rpc.ItemInput, rpc.Ack](frame.MethodConfig{Name: rpc.Delete, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Delete one memory item through its private owner."})
 	if err != nil {
 		return nil, err
 	}
-	contracts.Review, err = pluginmcp.NewMethod[rpc.ReviewInput, rpc.Ack](frame.MethodConfig{Name: rpc.Review, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Apply a human review decision to a pending memory item."})
+	contracts.Review, err = frame.NewTypedMethod[rpc.ReviewInput, rpc.Ack](frame.MethodConfig{Name: rpc.Review, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Apply a human review decision to a pending memory item."})
 	if err != nil {
 		return nil, err
 	}
-	contracts.Context, err = pluginmcp.NewMethod[rpc.ContextInput, rpc.ContextResult](frame.MethodConfig{Name: rpc.Context, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Prepare pinned and recalled reference data from one visible memory snapshot."})
+	contracts.Context, err = frame.NewTypedMethod[rpc.ContextInput, rpc.ContextResult](frame.MethodConfig{Name: rpc.Context, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Prepare pinned and recalled reference data from one visible memory snapshot."})
 	if err != nil {
 		return nil, err
 	}
-	contracts.Maintain, err = pluginmcp.NewMethod[rpc.MaintenanceInput, rpc.MaintenanceResult](frame.MethodConfig{Name: rpc.Maintain, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Extract and curate captured conversation under the private ledger and watermark."})
+	contracts.Maintain, err = frame.NewTypedMethod[rpc.MaintenanceInput, rpc.MaintenanceResult](frame.MethodConfig{Name: rpc.Maintain, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Extract and curate captured conversation under the private ledger and watermark."})
 	if err != nil {
 		return nil, err
 	}

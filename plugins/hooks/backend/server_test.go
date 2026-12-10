@@ -8,89 +8,67 @@ import (
 	"sync"
 	"testing"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
-	hookmcp "github.com/Tangerg/flame/sdk/go/plugin/hookprovider/mcp"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-func connectHooks(t *testing.T, path string) (sqlite.Database, *sdk.ClientSession, func()) {
+// openHooks prepares the production unit in this process and returns its
+// contribution.
+func openHooks(t *testing.T, path string) (sqlite.Database, frame.Service, func()) {
 	t.Helper()
 	db, err := sqlite.OpenSchema(t.Context(), path, []string{pluginstorage.CommandsSchema})
 	if err != nil {
 		t.Fatal(err)
 	}
-	server, err := newServer(db)
+	unit, err := newUnit(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := sdk.NewClient(&sdk.Implementation{Name: "hook-test", Version: "1"}, nil)
-	if err := pluginmcp.RegisterClient(client); err != nil {
-		t.Fatal(err)
-	}
-	a, b := sdk.NewInMemoryTransports()
-	connection, err := server.Connect(t.Context(), a, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := client.Connect(t.Context(), b, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	lifetime := frame.NewLifetime(t.Context())
 	var once sync.Once
 	release := func() {
 		once.Do(func() {
-			if err := errors.Join(session.Close(), connection.Close(), db.Close()); err != nil {
+			_, closeErr := lifetime.Close(context.Background())
+			if err := errors.Join(closeErr, db.Close()); err != nil {
 				t.Error(err)
 			}
 		})
 	}
 	t.Cleanup(release)
-	return db, session, release
+	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return db, prepared.Exports[contribution], release
 }
 
 func hookContext(t *testing.T) context.Context {
 	t.Helper()
-	ctx, err := pluginmcp.WithInvocation(t.Context(), framecall.Invocation{ID: "hook-test", Origin: extension.Automatic, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "hooks"}})
+	ctx, err := framecall.WithInvocation(t.Context(), framecall.Invocation{ID: "hook-test", Origin: extension.Automatic, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "hooks"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return ctx
 }
 
-func hookMethod[P, R any](t *testing.T, session *sdk.ClientSession, method *pluginmcp.Method[P, R]) *pluginmcp.BoundMethod[P, R] {
-	t.Helper()
-	contract, err := hookmcp.Contract()
-	if err != nil {
-		t.Fatal(err)
-	}
-	capability, err := pluginmcp.NewCapabilityBinding(session, "hook-provider", contract)
-	if err != nil {
-		t.Fatal(err)
-	}
-	bound, err := method.Bind(capability)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return bound
-}
-
 func TestOriginalHookCommandReceiptSurvivesRestartWithoutRepeatingItsEffect(t *testing.T) {
 	cwd := t.TempDir()
 	path := filepath.Join(t.TempDir(), "hooks.db")
-	db, session, release := connectHooks(t, path)
-	method, err := hookmcp.EvaluateMethod()
+	db, hooks, release := openHooks(t, path)
+	method, err := hookprovider.EvaluateMethod()
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := hookprovider.Evaluation{Rules: []hook.Hook{{Event: hook.PreToolUse, Scope: hook.ScopeGlobal, Source: cwd, Command: `printf x >> effect; printf '%s' '{"decision":"deny","reason":"policy"}'`, TimeoutMillis: 1000}}, Input: hook.Input{Event: hook.PreToolUse, CWD: cwd}}
-	first, err := hookMethod(t, session, method).CallCommand(hookContext(t), "original", request)
+	first, err := method.Command(hookContext(t), hooks, "original", request)
 	if err != nil || first.Decision.Verdict != hook.CommandDeny {
 		t.Fatalf("original=%+v, %v", first, err)
 	}
@@ -102,13 +80,13 @@ func TestOriginalHookCommandReceiptSurvivesRestartWithoutRepeatingItsEffect(t *t
 	}
 
 	release()
-	_, session, _ = connectHooks(t, path)
-	replayed, err := hookMethod(t, session, method).CallCommand(hookContext(t), "original", request)
+	_, hooks, _ = openHooks(t, path)
+	replayed, err := method.Command(hookContext(t), hooks, "original", request)
 	if err != nil || replayed.Decision.Reason != "policy" {
 		t.Fatalf("original receipt=%+v, %v", replayed, err)
 	}
 	request.Rules[0].Command = `printf y >> effect`
-	if _, err := hookMethod(t, session, method).CallCommand(hookContext(t), "original", request); err == nil {
+	if _, err := method.Command(hookContext(t), hooks, "original", request); err == nil {
 		t.Fatal("original command identity accepted changed input")
 	}
 	bytes, err := os.ReadFile(filepath.Join(cwd, "effect"))
@@ -121,18 +99,18 @@ func TestDiscoverySkipsUntrustedProjectConfigurationUnderItsCapturedRoot(t *test
 	cwd, home := t.TempDir(), t.TempDir()
 	writeHooks(t, home, `{"hooks":[{"event":"SessionStart","inject":"global"}]}`)
 	writeHooks(t, cwd, `{ broken project rules`)
-	_, session, _ := connectHooks(t, filepath.Join(t.TempDir(), "hooks.db"))
-	method, err := hookmcp.DiscoverMethod()
+	_, hooks, _ := openHooks(t, filepath.Join(t.TempDir(), "hooks.db"))
+	method, err := hookprovider.DiscoverMethod()
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := hookprovider.Discovery{CWD: cwd, RepositoryRoot: cwd, Home: home}
-	result, err := hookMethod(t, session, method).Call(hookContext(t), request)
+	result, err := method.Query(hookContext(t), hooks, request)
 	if err != nil || len(result) != 1 || result[0].Inject != "global" || result[0].Scope != hook.ScopeGlobal {
 		t.Fatalf("untrusted discovery=%+v, %v", result, err)
 	}
 	request.IncludeRepository = true
-	if _, err := hookMethod(t, session, method).Call(hookContext(t), request); err == nil {
+	if _, err := method.Query(hookContext(t), hooks, request); err == nil {
 		t.Fatal("inspection hid malformed project rules")
 	}
 }

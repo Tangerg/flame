@@ -51,10 +51,7 @@ func TestPluginConfigurationCommitsWithItsOriginalAcknowledgement(t *testing.T) 
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	const server = "reviews"
-	source := poMCPPackage(t, map[string]string{
-		"plugin.json": poMCPManifest,
-		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, poMCPRemote(t, "record")) + `}}`,
-	})
+	source := poMCPPackage(t, echoPackage(t, echoBackend(t, server, "record")))
 	authorPluginPackage(t, source)
 	installed := r.installAndInspect(source, "install-for-configuration")
 	disable := protocol.ConfigurePluginRequest{

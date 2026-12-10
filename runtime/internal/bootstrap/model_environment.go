@@ -6,7 +6,6 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 type modelEnvironment struct {
@@ -15,11 +14,10 @@ type modelEnvironment struct {
 	utilityModel      modeladapter.AuxiliaryResolver
 	embeddingResolver *modeladapter.EmbeddingResolver
 	liveEmbedder      *modeladapter.RoleEmbedder
-	callbacks         *pluginmcp.Callbacks
 	capabilities      *modeladapter.Capabilities
 }
 
-func buildModelEnvironment(ctx context.Context, cfg assemblyConfig, callbacks *pluginmcp.Callbacks, providers modelProviderAdapters) (modelEnvironment, error) {
+func buildModelEnvironment(ctx context.Context, cfg assemblyConfig, providers modelProviderAdapters) (modelEnvironment, error) {
 	registry := modeladapter.WithEnvironmentCredential(cfg.stores.Providers, cfg.environmentCredential)
 	resolver, err := modeladapter.NewChatResolver(registry, providers)
 	if err != nil {
@@ -53,7 +51,6 @@ func buildModelEnvironment(ctx context.Context, cfg assemblyConfig, callbacks *p
 		chatResolver:      chatResolver,
 		embeddingResolver: embeddingResolver,
 		liveEmbedder:      liveEmbedder,
-		callbacks:         callbacks,
 		capabilities:      capabilities,
 	}, nil
 }

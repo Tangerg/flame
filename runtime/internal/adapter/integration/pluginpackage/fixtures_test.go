@@ -68,16 +68,16 @@ func writeFixtureFile(t *testing.T, directory, name string, body []byte) {
 
 func markServerCommandsExecutable(t *testing.T, directory string, files map[string]string) {
 	t.Helper()
-	var mcp struct {
-		Servers map[string]struct {
+	var declaration struct {
+		Backends []struct {
 			Command string `json:"command"`
-		} `json:"mcpServers"`
+		} `json:"managedBackends"`
 	}
-	if json.Unmarshal([]byte(files["mcp.json"]), &mcp) != nil {
+	if json.Unmarshal([]byte(files[plugin.Namespace+"/declaration.json"]), &declaration) != nil {
 		return
 	}
-	for _, server := range mcp.Servers {
-		command, ok := strings.CutPrefix(server.Command, "./")
+	for _, backend := range declaration.Backends {
+		command, ok := strings.CutPrefix(backend.Command, "./")
 		if !ok || !plugin.ValidResourcePath(command) {
 			continue
 		}

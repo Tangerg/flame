@@ -57,10 +57,11 @@ Frame is an external dependency, pinned in Go and npm manifests. `frame`
 and `frame/value` own portable schema admission, method identity and exact JSON;
 the root owns Host and lifetimes. Browser, SQLite, process, runner and distribution
 remain the framework's execution/storage owners. Flame's `plugin/contract` owns
-product composition, scope and point declarations. `plugin/mcp` binds Flame's
-business metadata, setup, streams and receipt vocabulary to the native MCP SDK;
-its Go protocol generator emits the TypeScript transport constants. These bindings
-use Frame methods and invocations rather than a second schema or session engine.
+product composition, scope and point declarations. `plugin/backend` and
+`@flame/backend-sdk` serve an installed backend as a Frame process unit that
+imports the Runtime Protocol and host and exports receipts and Tools beside its
+contributions; they use Frame methods and invocations rather than a second
+schema or session engine.
 `flame-sdk feature` projects the product envelope through Frame's public
 `portable/contractgen.Generate` API. Frame source and its toolchain are not vendored
 into this workspace.

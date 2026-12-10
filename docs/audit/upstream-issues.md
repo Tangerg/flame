@@ -43,8 +43,8 @@ compatibility path remains.
   were the other blockers.
 - **Frame-fit measurement.** The process wire admits frames up to 64 MiB and the
   host chooses its budget; Flame grants the full profile. Frame refuses an
-  outbound request above the budget before writing it, with an error wrapping
-  `mcp.ErrNotSent`, and the session continues. Provider calls classify that
+  outbound request above the budget before writing it, with a capacity
+  `process.Problem`, and the session continues. Provider calls classify that
   refusal as not executed. `ProcessRequestFrameBytes` and the request-fit checks
   in provider calls, compaction and model selection are gone.
 - **Installation context keys.** `InstallationConfig.Intent`, the intent
@@ -106,23 +106,12 @@ each patch there, then return to the released SDK.
 
 ## Flame-side fixes
 
-### First-party plugins run a second protocol over MCP
-
-Frame keeps its MCP profiles to standard Tools, text resources and prompts, and
-documents custom methods, callbacks, receipts and streams over MCP as
-application policy. That boundary is right for a neutral framework. Flame chose
-MCP as the process protocol for its own plugins and therefore rebuilt, on top of
-MCP, what Frame's process wire already provides: describe, setup, activation,
-calls in both directions and streamed results. It is written twice, in
-[Go](../../sdk/go/plugin/mcp) (about 3,300 lines) and in
-[TypeScript](../../sdk/typescript/backend/src/mcp) (about 1,550 lines), with
-loopback HTTP callbacks, bearer credentials and `ProtocolJSON` parity.
-
-Running first-party plugins on Frame's process wire, publishing their model
-Tools as Frame exports that Runtime adapts to Scope Tools, and keeping MCP for
-third-party servers would delete most of both packages. This migrates every
-plugin. Decide it after checking that no first-party plugin must also serve
-other MCP hosts. The process wire now admits the same 64 MiB frames as MCP.
+First-party backends no longer run a second protocol over MCP. They are Frame
+process units that import the Runtime Protocol and host and export receipts and
+model Tools; MCP serves third-party servers only. The MCP plugin binding in Go
+and TypeScript, its loopback HTTP callbacks, bearer credentials and
+`ProtocolJSON` are gone
+([decision](../decisions/installed-backends-on-frame.md)).
 
 ## Application policy, not upstream issues
 

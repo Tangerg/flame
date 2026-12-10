@@ -212,7 +212,7 @@ func (c *connector) startIssueRun(ctx context.Context, client *runtimeclient.Cli
 	observation, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ack, _, err := client.StartRun(observation, start, protocol.CommandOptions{
-		IdempotencyKey: key, IdempotencyNamespace: work.Namespace, RequestMeta: meta,
+		IdempotencyKey: key, RequestMeta: meta,
 	})
 	if err != nil {
 		return "", "", false, err

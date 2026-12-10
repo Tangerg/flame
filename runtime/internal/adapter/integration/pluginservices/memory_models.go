@@ -6,67 +6,55 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
-	frame "github.com/Tangerg/frame/sdk/go"
 
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
 
-func GrantMemoryModels(ctx context.Context, callbacks *pluginmcp.Callbacks, session *sdk.ClientSession, model chat.Model, embed *modeladapter.Embedder) (pluginmcp.CallbackRef, func(), error) {
-	if callbacks == nil {
-		return pluginmcp.CallbackRef{}, nil, errors.New("memory: callback owner is required")
-	}
+// MemoryServices grants one memory call a bounded model and embedder. A nil
+// collaborator refuses its member.
+func MemoryServices(model chat.Model, embed *modeladapter.Embedder) ([]frame.Implementation, error) {
 	if model != nil && lo.IsNil(model) {
-		return pluginmcp.CallbackRef{}, nil, errors.New("memory: model collaborator cannot be typed nil")
+		return nil, errors.New("memory: model collaborator cannot be typed nil")
 	}
 	admission := newExternalCallLedger("memory", memorycontract.MaxModelCalls)
-	completion, err := memoryModelCallback(model, admission)
-	if err != nil {
-		return pluginmcp.CallbackRef{}, nil, err
-	}
-	embedding, err := memoryEmbeddingCallback(embed, admission)
-	if err != nil {
-		return pluginmcp.CallbackRef{}, nil, err
-	}
-	return callbacks.Open(ctx, session, pluginmcp.CallbackLimits{MaxRequestBytes: memorycontract.MaxCallbackInputBytes, MaxResponseBytes: memorycontract.MaxCallbackOutputBytes}, completion, embedding)
-}
-
-func memoryModelCallback(model chat.Model, admission *externalCallLedger) (pluginmcp.Callback, error) {
-	return pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[chat.Request]) (*chat.Response, error) {
-		request := chat.Request(command.Input)
+	completion, err := pluginsdk.ModelCallImplementation(func(ctx context.Context, id string, request chat.Request) (*chat.Response, error) {
 		if lo.IsNil(model) || !admitsAuxiliaryText(request, memoryModelBudget) {
 			return nil, &frame.Refusal{Code: refusalModelEnvelope, Message: "memory: model envelope refused"}
 		}
-		input, err := command.RequestInput()
+		input, err := framevalue.EncodeJSON(request)
 		if err != nil {
 			return nil, err
 		}
-		if err := admission.admit(string(command.ID), externalModelCall, input); err != nil {
+		if err := admission.admit(id, externalModelCall, input); err != nil {
 			return nil, err
 		}
 		return model.Call(ctx, request.Clone())
 	})
-}
-
-func memoryEmbeddingCallback(embed *modeladapter.Embedder, admission *externalCallLedger) (pluginmcp.Callback, error) {
-	return pluginsdk.NewTextEmbeddingCallback(func(ctx context.Context, command pluginmcp.Command[[]string]) (pluginsdk.TextEmbeddings, error) {
-		texts := command.Input
-		input, err := command.RequestInput()
+	if err != nil {
+		return nil, err
+	}
+	embedding, err := pluginsdk.TextEmbeddingImplementation(func(ctx context.Context, id string, texts []string) (pluginsdk.TextEmbeddings, error) {
+		input, err := framevalue.EncodeJSON(texts)
 		if err != nil {
 			return pluginsdk.TextEmbeddings{}, err
 		}
-		if embed == nil || len(texts) == 0 || len(texts) > memorycontract.MaxEmbeddingTexts || int64(len(input.Bytes())) > memorycontract.MaxEmbeddingInputBytes {
+		if embed == nil || len(texts) > memorycontract.MaxEmbeddingTexts || int64(len(input.Bytes())) > memorycontract.MaxEmbeddingInputBytes {
 			return pluginsdk.TextEmbeddings{}, &frame.Refusal{Code: refusalEmbeddingEnvelope, Message: "memory: embedding envelope refused"}
 		}
-		if err := admission.admit(string(command.ID), externalEmbeddingCall, input); err != nil {
+		if err := admission.admit(id, externalEmbeddingCall, input); err != nil {
 			return pluginsdk.TextEmbeddings{}, err
 		}
 		vectors, err := embed.Embed(ctx, texts)
 		return pluginsdk.TextEmbeddings{Space: embed.ID(), Vectors: vectors}, err
 	})
+	if err != nil {
+		return nil, err
+	}
+	return []frame.Implementation{completion, embedding}, nil
 }
 
 var memoryModelBudget = modeladapter.AuxiliaryBudget{MaxOutputTokens: memorycontract.MaxModelOutputTokens, MaxInputBytes: memorycontract.MaxModelInputBytes}

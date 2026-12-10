@@ -3,50 +3,39 @@ package main
 import (
 	"context"
 	"errors"
+	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/google/uuid"
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-type remoteInputs struct{}
+type remoteInputs struct{ host frame.Service }
 
-func (remoteInputs) Conversation(ctx context.Context) (skilllearning.Conversation, error) {
-	grant, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return skilllearning.Conversation{}, err
-	}
+func (r remoteInputs) Conversation(ctx context.Context) (skilllearning.Conversation, error) {
 	method, err := skilllearning.ConversationMethod()
 	if err != nil {
 		return skilllearning.Conversation{}, err
 	}
-	return pluginmcp.CallHost(ctx, grant, method, "", struct{}{})
+	return method.Query(ctx, r.host, struct{}{})
 }
 
-func (remoteInputs) ReadSkill(ctx context.Context, name string) (skilllearning.ReadResult, error) {
-	grant, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return skilllearning.ReadResult{}, err
-	}
+func (r remoteInputs) ReadSkill(ctx context.Context, name string) (skilllearning.ReadResult, error) {
 	method, err := skilllearning.ReadSkillMethod()
 	if err != nil {
 		return skilllearning.ReadResult{}, err
 	}
-	return pluginmcp.CallHost(ctx, grant, method, "", skilllearning.ReadSkill{Name: name})
+	return method.Query(ctx, r.host, skilllearning.ReadSkill{Name: name})
 }
 
-func (remoteInputs) Complete(ctx context.Context, system, user string) (string, error) {
+func (r remoteInputs) Complete(ctx context.Context, system, user string) (string, error) {
 	if len(system)+len(user) > skilllearning.MaxModelInputBytes {
 		return "", errors.New("skill learning: model input exceeds its limit")
 	}
-	grant, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return "", err
-	}
 	client, err := chatclient.New(chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
-		return pluginsdk.CallModel(ctx, grant, pluginmcp.NewCommandID(), request)
+		return pluginsdk.CallModel(ctx, r.host, uuid.NewString(), request)
 	}))
 	if err != nil {
 		return "", err
@@ -55,15 +44,11 @@ func (remoteInputs) Complete(ctx context.Context, system, user string) (string, 
 	return client.Output(ctx, &chat.Request{Messages: []chat.Message{chat.NewSystemMessage(system), chat.NewUserMessage(chat.NewTextPart(user))}, Options: chat.Options{MaxOutputTokens: &outputTokens}}, chatclient.Text())
 }
 
-func admitMined(ctx context.Context, proposal skilllearning.Proposal) (bool, error) {
-	grant, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return false, err
-	}
+func (r remoteInputs) admitMined(ctx context.Context, proposal skilllearning.Proposal) (bool, error) {
 	method, err := skilllearning.AdmitMethod()
 	if err != nil {
 		return false, err
 	}
-	admission, err := pluginmcp.CallHost(ctx, grant, method, "", proposal)
+	admission, err := method.Query(ctx, r.host, proposal)
 	return admission.Accepted, err
 }

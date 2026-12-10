@@ -4,15 +4,14 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -21,7 +20,11 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 	if err != nil {
 		return "", err
 	}
-	location, borrowed, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.pool, contract)
+	method, err := pluginsdk.SessionTitleMethod()
+	if err != nil {
+		return "", err
+	}
+	location, borrowed, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.backends, contract)
 	if errors.Is(err, errInactive) {
 		return "", nil
 	}
@@ -29,7 +32,6 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 		return "", err
 	}
 	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
-	ctx = borrowed.Context()
 	if operation.Identity(ctx) == "" {
 		ctx = operation.Bind(ctx, "sessions.generateTitle", "")
 	}
@@ -37,7 +39,7 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 	if err != nil {
 		return "", err
 	}
-	ctx, err = pluginmcp.WithInvocation(ctx, invocation)
+	ctx, err = framecall.WithInvocation(ctx, invocation)
 	if err != nil {
 		return "", err
 	}
@@ -45,44 +47,30 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 	budget := modeladapter.AuxiliaryBudget{MaxInputBytes: pluginsdk.SessionTitleModelBytes, MaxOutputTokens: pluginsdk.SessionTitleModelTokens}
 	model := utility.Model(budget)
 	admission := newExternalCallLedger("session title", 1)
-	callback, err := pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[chat.Request]) (*chat.Response, error) {
-		request := chat.Request(command.Input)
+	completion, err := pluginsdk.ModelCallImplementation(func(ctx context.Context, id string, request chat.Request) (*chat.Response, error) {
 		if !admitsAuxiliaryText(request, budget) {
 			return nil, &frame.Refusal{Code: refusalModelEnvelope, Message: "session title: model envelope refused"}
 		}
-		input, err := command.RequestInput()
+		input, err := framevalue.EncodeJSON(request)
 		if err != nil {
 			return nil, err
 		}
-		if err := admission.admit(string(command.ID), externalModelCall, input); err != nil {
+		if err := admission.admit(id, externalModelCall, input); err != nil {
 			return nil, err
 		}
-		return model.Call(ctx, &request)
+		return model.Call(ctx, request.Clone())
 	})
-	if err != nil {
-		return "", err
-	}
-	session := borrowed.Session()
-	metadata, revoke, err := c.pool.OpenCallbacks(ctx, location.ServerID, session, mcp.CallbackPayloadBytes, callback)
-	if err != nil {
-		return "", err
-	}
-	defer revoke()
-
-	exported, err := pluginmcp.ResolveCapability(ctx, session, location.Export, contract)
-	if err != nil {
-		return "", err
-	}
-	method, err := pluginsdk.SessionTitleMethod()
-	if err != nil {
-		return "", err
-	}
-	bound, err := method.Bind(exported)
 	if err != nil {
 		return "", err
 	}
 	if text := []rune(opening); len(text) > pluginsdk.SessionTitleOpeningRunes {
 		opening = string(text[:pluginsdk.SessionTitleOpeningRunes])
 	}
-	return bound.CallWithMetadata(ctx, opening, metadata)
+	var title string
+	err = borrowed.Call(ctx, location.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+		var err error
+		title, err = method.Query(ctx, service, opening)
+		return err
+	}, completion)
+	return title, err
 }

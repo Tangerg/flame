@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 func (c *ExternalConnector) RecoverAuthorizationStart(ctx context.Context, receipt operation.ReplayClaim) (*mcpapp.AuthorizationStartSettlement, error) {
@@ -52,7 +51,7 @@ func (c *ExternalConnector) resumeAuthorizationStart(ctx context.Context, pendin
 	}
 	defer func() {
 		if settlement == nil {
-			returned = errors.Join(returned, u.session.release(context.WithoutCancel(ctx)))
+			returned = errors.Join(returned, u.lease.Close())
 		}
 	}()
 	return c.settleAuthorizationStart(ctx, u, pending, true)
@@ -68,7 +67,7 @@ func (c *ExternalConnector) settleAuthorizationStart(ctx context.Context, u *con
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
-	decision, err := method.CallCommand(ctx, pluginmcp.CommandID(intent.Invocation.ID), intent.Start)
+	decision, err := method.Call(ctx, intent.Start)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
@@ -78,7 +77,7 @@ func (c *ExternalConnector) settleAuthorizationStart(ctx context.Context, u *con
 	}
 	settlement.Complete = func(ctx context.Context) error {
 		defer func() {
-			if err := u.session.release(context.WithoutCancel(ctx)); err != nil {
+			if err := u.lease.Close(); err != nil {
 				slog.ErrorContext(ctx, "mcp: release authorization connector", telemetry.MCPServer(settlement.Server.String()), telemetry.Error(err))
 			}
 		}()
@@ -133,7 +132,7 @@ func (c *ExternalConnector) authorizationStartSettlement(ctx context.Context, u 
 		}
 	}
 	start := operation.Adopt(ctx, intent.Invocation.ID, intent.Invocation.Origin, intent.Invocation.Parent)
-	finishContext := operation.Start(start, extension.Automatic, c.methods.Finish.Name(), id.String())
+	finishContext := operation.Start(start, extension.Automatic, c.methods.Finish.Method().Name(), id.String())
 	invocation, err := operation.Capture(finishContext, intent.Invocation.Target)
 	if err != nil {
 		return nil, err

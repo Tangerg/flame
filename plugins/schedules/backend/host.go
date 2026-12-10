@@ -8,7 +8,6 @@ import (
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
@@ -19,24 +18,21 @@ type remoteRuns struct {
 	namespace string
 }
 
-func connectRunHost(ctx context.Context, db framesqlite.Database) (remoteRuns, func() error, error) {
-	ref, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return remoteRuns{}, nil, err
+// connectRunHost binds the private database to the Runtime store that ctx's
+// invocation reaches; dispatch runs under that same invocation.
+func connectRunHost(ctx context.Context, db framesqlite.Database, runtime *runtimeclient.Client) (remoteRuns, error) {
+	if runtime == nil {
+		return remoteRuns{}, errors.New("schedules: an isolated package cannot start Runs")
 	}
-	client, err := runtimeclient.ConnectCallback(ctx, ref)
+	discovery, err := runtime.Discover(ctx, protocol.CallOptions{})
 	if err != nil {
-		return remoteRuns{}, nil, err
-	}
-	discovery, err := client.Discover(ctx, protocol.CallOptions{})
-	if err != nil {
-		return remoteRuns{}, nil, errors.Join(err, client.Close())
+		return remoteRuns{}, err
 	}
 	namespace := discovery.Capabilities.Limits.Idempotency.Namespace
 	if err := pluginstorage.BindRuntimeTarget(ctx, db, namespace); err != nil {
-		return remoteRuns{}, nil, errors.Join(err, client.Close())
+		return remoteRuns{}, err
 	}
-	return remoteRuns{client: client, namespace: namespace}, client.Close, nil
+	return remoteRuns{client: runtime, namespace: namespace}, nil
 }
 
 func (h remoteRuns) Admit(ctx context.Context, request schedule.RunRequest) error {
@@ -62,7 +58,7 @@ func (h remoteRuns) Admit(ctx context.Context, request schedule.RunRequest) erro
 		start.NewSession.Workspace = &protocol.WorkspaceRef{Path: execution.CWD()}
 	}
 	key := "schedules:run:" + request.RunID().String()
-	options := protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: h.namespace}
+	options := protocol.CommandOptions{IdempotencyKey: key}
 	if start.Background != nil {
 		options.RequestMeta.ClientCapabilities = &protocol.ClientCapabilities{
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval},

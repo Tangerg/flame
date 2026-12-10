@@ -3,23 +3,20 @@ package pluginservices
 import (
 	"context"
 
-	hookmcp "github.com/Tangerg/flame/sdk/go/plugin/hookprovider/mcp"
-
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	adapterhooks "github.com/Tangerg/flame/runtime/internal/adapter/integration/hooks"
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
 )
 
 func (c *CommandCalls) AcquireHooks(ctx context.Context) (adapterhooks.Use, error) {
-	contract, err := hookmcp.Contract()
+	contract, err := hookprovider.Contract()
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +24,7 @@ func (c *CommandCalls) AcquireHooks(ctx context.Context) (adapterhooks.Use, erro
 	if err != nil || !found {
 		return nil, err
 	}
-	activation, err := c.pool.AwaitInstallationActivation(ctx, binding.ServerID)
+	activation, err := c.backends.Activation(ctx, binding.ServerID)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +33,7 @@ func (c *CommandCalls) AcquireHooks(ctx context.Context) (adapterhooks.Use, erro
 		return nil, err
 	}
 	binding.Activation = activation
-	borrowed, err := borrowContribution(ctx, c.pool, binding)
+	borrowed, err := borrowContribution(ctx, c.backends, binding)
 	if err != nil {
 		return nil, err
 	}
@@ -46,38 +43,33 @@ func (c *CommandCalls) AcquireHooks(ctx context.Context) (adapterhooks.Use, erro
 type hookUse struct {
 	calls     *CommandCalls
 	binding   plugins.ContributionBinding
-	session   *mcp.BorrowedSession
+	session   *backend.Lease
 	captureID string
 }
 
 func (u *hookUse) Discover(ctx context.Context, input hookprovider.Discovery) ([]hook.Hook, error) {
-	method, err := hookmcp.DiscoverMethod()
+	method, err := hookprovider.DiscoverMethod()
 	if err != nil {
 		return nil, err
 	}
-	calling, cancel := context.WithCancelCause(ctx)
-	stop := context.AfterFunc(u.session.Context(), func() { cancel(context.Cause(u.session.Context())) })
-	defer func() { stop(); cancel(nil) }()
-	return query[hookprovider.Discovery, []hook.Hook](calling, u.binding, u.session.Session(), method.Name(), input, sdk.ParamsBase{})
+	return query[hookprovider.Discovery, []hook.Hook](ctx, u.binding, u.session, method.Method().Name(), input)
 }
 
 func (u *hookUse) Evaluate(ctx context.Context, request hookprovider.Evaluation) (hookprovider.Advice, error) {
-	method, err := hookmcp.EvaluateMethod()
+	method, err := hookprovider.EvaluateMethod()
 	if err != nil {
 		return hookprovider.Advice{}, err
 	}
-	calling, cancel := context.WithCancelCause(ctx)
-	stop := context.AfterFunc(u.session.Context(), func() { cancel(context.Cause(u.session.Context())) })
-	defer func() { stop(); cancel(nil) }()
+	calling := ctx
 	if operation.Identity(calling) == "" {
-		if caller, err := pluginmcp.InvocationFromContext(calling); err == nil {
+		if caller, found := framecall.InvocationFrom(calling); found {
 			calling = operation.Adopt(calling, caller.ID, caller.Origin, caller.Parent)
 		} else {
 			calling = operation.Start(calling, extension.Automatic, "hooks.capture", u.captureID)
 		}
 	}
 	calling = operation.Bind(calling, "hooks.evaluate", operation.Identity(calling)+":"+string(request.Input.Event))
-	reply, err := invokeResolvedCommand[hookprovider.Evaluation, hookprovider.Advice](calling, u.calls, method.Name(), request, hookprovider.Advice.Validate, func(context.Context) (plugins.ContributionBinding, error) { return u.binding, nil }, nil)
+	reply, err := invokeResolvedCommand[hookprovider.Evaluation, hookprovider.Advice](calling, u.calls, method.Method().Name(), request, hookprovider.Advice.Validate, func(context.Context) (plugins.ContributionBinding, error) { return u.binding, nil })
 	return reply.value, err
 }
 

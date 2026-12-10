@@ -5,15 +5,16 @@ import { Temporal } from "@js-temporal/polyfill";
 import {
   Capability,
   Refusal,
-  invocationConflictCode,
+  commandConflictCode,
   canonicalJSON,
   decodeReply,
   digestJSON,
   parseJSON,
+  validCommand,
   type CallContext,
   type Method,
-} from "@flame/backend-sdk/mcp";
-import { validCommand } from "@flame/backend-sdk/mcp/contract";
+  type Receipt,
+} from "@flame/backend-sdk";
 import { validateWire } from "@flame/runtime-client/validation";
 import { LIMITS } from "../contracts/limits";
 
@@ -120,7 +121,7 @@ function admitHeader(value: unknown): void {
 }
 function conflict(): never {
   throw new Refusal(
-    invocationConflictCode,
+    commandConflictCode,
     "original command identity binds different input",
   );
 }
@@ -435,7 +436,7 @@ export class Archive {
     id: string;
     method: string;
     inputDigest: string;
-  }): unknown {
+  }): Receipt {
     const original = this.#command(request.id);
     if (!original) return { found: false };
     if (

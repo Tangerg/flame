@@ -16,8 +16,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+
 	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -40,6 +42,8 @@ type connector struct {
 	teamPolicy    *teamPolicy
 	intakePolicy  *intakePolicy
 	teamWake      chan struct{}
+	// runtime is nil when the package is isolated.
+	runtime *runtimeclient.Client
 }
 
 const (
@@ -94,7 +98,7 @@ func refused(code, message string) error {
 	return &frame.Refusal{Code: code, Message: "github: " + message}
 }
 
-func invalidInput(message string) error { return refused(pluginmcp.InvalidInputCode, message) }
+func invalidInput(message string) error { return refused(pluginsdk.InvalidInputCode, message) }
 
 func query[T any](ctx context.Context, c *connector, path string, parameters url.Values, decode func(response) (T, error)) (T, error) {
 	var zero T

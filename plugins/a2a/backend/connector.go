@@ -11,7 +11,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -73,7 +72,7 @@ func (c *connector) send(ctx context.Context, method, id string, input framevalu
 		if previous != nil {
 			return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
 		}
-		return pluginmcp.DecodeReply[wire.Result](reply)
+		return pluginsdk.DecodeReply[wire.Result](reply)
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return wire.Result{}, err
@@ -99,7 +98,7 @@ func (c *connector) send(ctx context.Context, method, id string, input framevalu
 		return wire.Result{}, err
 	}
 	if prepared == nil {
-		return pluginmcp.DecodeReply[wire.Result](reply)
+		return pluginsdk.DecodeReply[wire.Result](reply)
 	}
 	if !prepared.NewlyAdmitted() {
 		return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
@@ -112,7 +111,7 @@ func (c *connector) send(ctx context.Context, method, id string, input framevalu
 	if err != nil {
 		return wire.Result{}, err
 	}
-	encoded, err := pluginmcp.EncodeReply(result, nil, nil)
+	encoded, err := pluginsdk.EncodeReply(result, nil, nil)
 	if err != nil {
 		return wire.Result{}, err
 	}
@@ -177,7 +176,7 @@ func (c *connector) cancel(ctx context.Context, method, id string, input frameva
 		return wire.Result{}, err
 	}
 	if prepared == nil {
-		return pluginmcp.DecodeReply[wire.Result](reply)
+		return pluginsdk.DecodeReply[wire.Result](reply)
 	}
 	if !prepared.NewlyAdmitted() {
 		return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
@@ -207,7 +206,7 @@ func (c *connector) cancel(ctx context.Context, method, id string, input frameva
 }
 
 func (c *connector) binding(ctx context.Context, id string) (taskBinding, agent, error) {
-	if pluginmcp.CommandID(id).Validate() != nil {
+	if pluginsdk.CommandID(id).Validate() != nil {
 		return taskBinding{}, agent{}, invalidRequest()
 	}
 	var raw string
@@ -272,16 +271,16 @@ func project(id, agent string, remote a2a.SendMessageResult) (wire.Result, error
 }
 
 func complete(ctx context.Context, prepared *pluginstorage.PreparedCommand, result wire.Result, operationErr error) (wire.Result, error) {
-	encoded, err := pluginmcp.EncodeReply(result, operationErr, nil)
+	encoded, err := pluginsdk.EncodeReply(result, operationErr, nil)
 	if err != nil {
 		return wire.Result{}, err
 	}
 	if err := prepared.SettleExternal(ctx, encoded.Bytes(), nil); err != nil {
 		return wire.Result{}, err
 	}
-	return pluginmcp.DecodeReply[wire.Result](encoded.Bytes())
+	return pluginsdk.DecodeReply[wire.Result](encoded.Bytes())
 }
 
 func invalidRequest() error {
-	return &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "a2a: invalid request"}
+	return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "a2a: invalid request"}
 }

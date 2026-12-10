@@ -13,10 +13,11 @@ import (
 	"sync"
 	"unicode"
 
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -188,7 +189,7 @@ func (h Handle) Validate() error { return h.ID.Validate() }
 
 type Chat struct {
 	Handle
-	Original      pluginmcp.CommandID `json:"original"`
+	Original      pluginsdk.CommandID `json:"original"`
 	Provider      string              `json:"provider"`
 	Model         string              `json:"model"`
 	Streaming     bool                `json:"streaming"`
@@ -218,7 +219,7 @@ func (c Chat) Validate() error {
 }
 
 type Reopen struct {
-	Original pluginmcp.CommandID `json:"original"`
+	Original pluginsdk.CommandID `json:"original"`
 }
 
 func (r Reopen) Validate() error { return r.Original.Validate() }
@@ -360,64 +361,57 @@ func (r TokenCount) Validate() error {
 	return nil
 }
 
-func declaredMethod[T any](compile func(frame.MethodConfig) (*T, error), config frame.MethodConfig) func() (*T, error) {
-	admitted := sync.OnceValues(func() (*T, error) { return compile(config) })
-	return func() (*T, error) {
-		method, err := admitted()
-		if err != nil {
-			return nil, err
-		}
-		return new(*method), nil
-	}
+func declaredMethod[T any](compile func(frame.MethodConfig) (T, error), config frame.MethodConfig) func() (T, error) {
+	return sync.OnceValues(func() (T, error) { return compile(config) })
 }
 
-var profilesMethod = declaredMethod(pluginmcp.NewMethod[struct{}, []Profile], frame.MethodConfig{Name: "flame.model-provider/profiles.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read this installed adapter's provider policies and published model facts."})
+var profilesMethod = declaredMethod(frame.NewTypedMethod[struct{}, []Profile], frame.MethodConfig{Name: "flame.model-provider/profiles.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read this installed adapter's provider policies and published model facts."})
 
-func ProfilesMethod() (*pluginmcp.Method[struct{}, []Profile], error) { return profilesMethod() }
+func ProfilesMethod() (frame.TypedMethod[struct{}, []Profile], error) { return profilesMethod() }
 
-var remoteModelsMethod = declaredMethod(pluginmcp.NewMethod[Connection, []string], frame.MethodConfig{Name: "flame.model-provider/remote-models.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read model identities from the exact configured provider endpoint."})
+var remoteModelsMethod = declaredMethod(frame.NewTypedMethod[Connection, []string], frame.MethodConfig{Name: "flame.model-provider/remote-models.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read model identities from the exact configured provider endpoint."})
 
-func RemoteModelsMethod() (*pluginmcp.Method[Connection, []string], error) {
+func RemoteModelsMethod() (frame.TypedMethod[Connection, []string], error) {
 	return remoteModelsMethod()
 }
 
-var verifyMethod = declaredMethod(pluginmcp.NewMethod[Connection, struct{}], frame.MethodConfig{Name: "flame.model-provider/verify.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Prove the exact configured connection authenticates with its provider."})
+var verifyMethod = declaredMethod(frame.NewTypedMethod[Connection, struct{}], frame.MethodConfig{Name: "flame.model-provider/verify.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Prove the exact configured connection authenticates with its provider."})
 
-func VerifyMethod() (*pluginmcp.Method[Connection, struct{}], error) { return verifyMethod() }
+func VerifyMethod() (frame.TypedMethod[Connection, struct{}], error) { return verifyMethod() }
 
-var openChatMethod = declaredMethod(pluginmcp.NewMethod[Open, Chat], frame.MethodConfig{Name: "flame.model-provider/open-chat.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture one immutable provider client shared by chat, streaming and optional token counting."})
+var openChatMethod = declaredMethod(frame.NewTypedMethod[Open, Chat], frame.MethodConfig{Name: "flame.model-provider/open-chat.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture one immutable provider client shared by chat, streaming and optional token counting."})
 
-func OpenChatMethod() (*pluginmcp.Method[Open, Chat], error) { return openChatMethod() }
+func OpenChatMethod() (frame.TypedMethod[Open, Chat], error) { return openChatMethod() }
 
-var openEmbeddingMethod = declaredMethod(pluginmcp.NewMethod[Open, Embedder], frame.MethodConfig{Name: "flame.model-provider/open-embedding.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture an immutable embedding client and its vector-space identity."})
+var openEmbeddingMethod = declaredMethod(frame.NewTypedMethod[Open, Embedder], frame.MethodConfig{Name: "flame.model-provider/open-embedding.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture an immutable embedding client and its vector-space identity."})
 
-func OpenEmbeddingMethod() (*pluginmcp.Method[Open, Embedder], error) { return openEmbeddingMethod() }
+func OpenEmbeddingMethod() (frame.TypedMethod[Open, Embedder], error) { return openEmbeddingMethod() }
 
-var reopenChatMethod = declaredMethod(pluginmcp.NewMethod[Reopen, Chat], frame.MethodConfig{Name: "flame.model-provider/reopen-chat.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Reconstruct a fresh client from the original confirmed open receipt, without reading current credentials or authorizing generation."})
+var reopenChatMethod = declaredMethod(frame.NewTypedMethod[Reopen, Chat], frame.MethodConfig{Name: "flame.model-provider/reopen-chat.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Reconstruct a fresh client from the original confirmed open receipt, without reading current credentials or authorizing generation."})
 
-func ReopenChatMethod() (*pluginmcp.Method[Reopen, Chat], error) { return reopenChatMethod() }
+func ReopenChatMethod() (frame.TypedMethod[Reopen, Chat], error) { return reopenChatMethod() }
 
-var closeMethod = declaredMethod(pluginmcp.NewMethod[Handle, struct{}], frame.MethodConfig{Name: "flame.model-provider/close.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Retire the captured client after its accepted calls have joined."})
+var closeMethod = declaredMethod(frame.NewTypedMethod[Handle, struct{}], frame.MethodConfig{Name: "flame.model-provider/close.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Retire the captured client after its accepted calls have joined."})
 
-func CloseMethod() (*pluginmcp.Method[Handle, struct{}], error) { return closeMethod() }
+func CloseMethod() (frame.TypedMethod[Handle, struct{}], error) { return closeMethod() }
 
-var callMethod = declaredMethod(pluginmcp.NewMethod[ChatRequest, ChatResult], frame.MethodConfig{Name: "flame.model-provider/call.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one original provider exchange using the captured client and preserve its complete outcome."})
+var callMethod = declaredMethod(frame.NewTypedMethod[ChatRequest, ChatResult], frame.MethodConfig{Name: "flame.model-provider/call.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one original provider exchange using the captured client and preserve its complete outcome."})
 
-func CallMethod() (*pluginmcp.Method[ChatRequest, ChatResult], error) { return callMethod() }
+func CallMethod() (frame.TypedMethod[ChatRequest, ChatResult], error) { return callMethod() }
 
-var streamMethod = declaredMethod(pluginmcp.NewStreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], frame.MethodConfig{Name: "flame.model-provider/stream.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stream the original provider deltas and bind their complete response to the final receipt."})
+var streamMethod = declaredMethod(frame.NewTypedStreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], frame.MethodConfig{Name: "flame.model-provider/stream.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stream the original provider deltas and bind their complete response to the final receipt."})
 
-func StreamMethod() (*pluginmcp.StreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], error) {
+func StreamMethod() (frame.TypedStreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], error) {
 	return streamMethod()
 }
 
-var countMethod = declaredMethod(pluginmcp.NewMethod[ChatRequest, TokenCount], frame.MethodConfig{Name: "flame.model-provider/count.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Count the complete request using the same captured provider instance, only when that capability was advertised."})
+var countMethod = declaredMethod(frame.NewTypedMethod[ChatRequest, TokenCount], frame.MethodConfig{Name: "flame.model-provider/count.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Count the complete request using the same captured provider instance, only when that capability was advertised."})
 
-func CountMethod() (*pluginmcp.Method[ChatRequest, TokenCount], error) { return countMethod() }
+func CountMethod() (frame.TypedMethod[ChatRequest, TokenCount], error) { return countMethod() }
 
-var embedMethod = declaredMethod(pluginmcp.NewMethod[EmbeddingRequest, EmbeddingResult], frame.MethodConfig{Name: "flame.model-provider/embed.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one original embedding exchange and preserve the complete provider response."})
+var embedMethod = declaredMethod(frame.NewTypedMethod[EmbeddingRequest, EmbeddingResult], frame.MethodConfig{Name: "flame.model-provider/embed.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one original embedding exchange and preserve the complete provider response."})
 
-func EmbedMethod() (*pluginmcp.Method[EmbeddingRequest, EmbeddingResult], error) {
+func EmbedMethod() (frame.TypedMethod[EmbeddingRequest, EmbeddingResult], error) {
 	return embedMethod()
 }
 

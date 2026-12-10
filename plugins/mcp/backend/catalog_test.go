@@ -14,7 +14,6 @@ import (
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testing.T) {
@@ -108,13 +107,11 @@ func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testi
 	change(current().Revision, nil, wire.Applied)
 }
 
-func invokeCatalogCommand[P, R any](t *testing.T, c catalog, prepare func(context.Context, *sdk.ServerSession, P) (pluginstorage.CommandPlan[R], error), input P) (R, error) {
+func invokeCatalogCommand[P, R any](t *testing.T, c catalog, prepare func(context.Context, P) (pluginstorage.CommandPlan[R], error), input P) (R, error) {
 	t.Helper()
 	admitted, err := framevalue.EncodeJSON(input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pluginstorage.Command(t.Context(), c.db, "test", rand.Text(), admitted, nil, func(ctx context.Context, input P) (pluginstorage.CommandPlan[R], error) {
-		return prepare(ctx, nil, input)
-	})
+	return pluginstorage.Command(t.Context(), c.db, "test", rand.Text(), admitted, nil, prepare)
 }

@@ -9,19 +9,9 @@ import (
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 type runHost struct{ client *runtimeclient.Client }
-
-func connectHost(ctx context.Context, ref pluginmcp.CallbackRef) (*runHost, error) {
-	client, err := runtimeclient.ConnectCallback(ctx, ref)
-	if err != nil {
-		return nil, err
-	}
-	return &runHost{client: client}, nil
-}
 
 func (h *runHost) Namespace(ctx context.Context) (string, error) {
 	discovery, err := h.client.Discover(ctx, protocol.CallOptions{})
@@ -120,7 +110,7 @@ func (h *runHost) Admit(ctx context.Context, namespace string, observation filew
 		}
 		start.Provider, start.Model, start.ReasoningEffort = capture.Trigger.Provider, capture.Trigger.Model, capture.Trigger.ReasoningEffort
 	}
-	options := protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: namespace}
+	options := protocol.CommandOptions{IdempotencyKey: key}
 	if capture.Trigger.CapturePartitions || start.Background != nil {
 		options.RequestMeta.ClientCapabilities = &protocol.ClientCapabilities{
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval},

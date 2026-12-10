@@ -20,7 +20,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 )
@@ -334,8 +334,8 @@ func (c *console) share(v *view, enabled bool) event {
 
 func (c *console) inspect(ctx context.Context, kind, reference string) (observation, error) {
 	unavailable := refused("the live share is unavailable for this workspace")
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil || invocation.Origin != extension.Model {
+	invocation, found := framecall.InvocationFrom(ctx)
+	if !found || invocation.Origin != extension.Model {
 		return observation{}, unavailable
 	}
 	captured, err := pluginsdk.ToolContextFromContext(ctx)

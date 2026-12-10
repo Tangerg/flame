@@ -6,15 +6,15 @@ import (
 	"github.com/Tangerg/flame/plugins/a2a/contracts"
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Contracts struct {
 	Capability *plugincontract.Capability
-	Agents     *pluginmcp.Method[struct{}, wire.Agents]
-	Send       *pluginmcp.Method[wire.SendRequest, wire.Result]
-	Status     *pluginmcp.Method[wire.TaskRequest, wire.Result]
-	Cancel     *pluginmcp.Method[wire.TaskRequest, wire.Result]
+	Agents     frame.TypedMethod[struct{}, wire.Agents]
+	Send       frame.TypedMethod[wire.SendRequest, wire.Result]
+	Status     frame.TypedMethod[wire.TaskRequest, wire.Result]
+	Cancel     frame.TypedMethod[wire.TaskRequest, wire.Result]
 }
 
 func NewContracts() (Contracts, error) {
@@ -22,13 +22,13 @@ func NewContracts() (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
-	methods := pluginmcp.NewMethodSet(capability)
+	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability: capability,
-		Agents:     pluginmcp.Implement[struct{}, wire.Agents](methods, contracts.AgentsV1Method),
-		Send:       pluginmcp.Implement[wire.SendRequest, wire.Result](methods, contracts.SendV1Method),
-		Status:     pluginmcp.Implement[wire.TaskRequest, wire.Result](methods, contracts.StatusV1Method),
-		Cancel:     pluginmcp.Implement[wire.TaskRequest, wire.Result](methods, contracts.CancelV1Method),
+		Agents:     plugincontract.Bind[struct{}, wire.Agents](methods, contracts.AgentsV1Method),
+		Send:       plugincontract.Bind[wire.SendRequest, wire.Result](methods, contracts.SendV1Method),
+		Status:     plugincontract.Bind[wire.TaskRequest, wire.Result](methods, contracts.StatusV1Method),
+		Cancel:     plugincontract.Bind[wire.TaskRequest, wire.Result](methods, contracts.CancelV1Method),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

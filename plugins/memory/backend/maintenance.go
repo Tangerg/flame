@@ -3,42 +3,33 @@ package main
 import (
 	"context"
 	"errors"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-func (m memoryServer) maintain(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[rpc.MaintenanceInput]) (rpc.MaintenanceResult, error) {
-	input := command.Input
-	admitted, err := command.RequestInput()
-	if err != nil {
-		return rpc.MaintenanceResult{}, err
-	}
-	var grant pluginmcp.CallbackRef
-	prepared, original, err := pluginstorage.AdmitCommand(ctx, m.db, rpc.Maintain, string(command.ID), admitted, func(ctx context.Context) error {
-		if !input.Compacted {
-			return nil
+func (m memoryServer) maintain(ctx context.Context, invocation frame.Invocation, input rpc.MaintenanceInput) (rpc.MaintenanceResult, error) {
+	prepared, original, err := pluginstorage.AdmitCommand(ctx, m.db, rpc.Maintain, invocation.CommandID(), invocation.Input(), func(context.Context) error {
+		if input.Compacted && m.host == nil {
+			return errors.New("memory: the Runtime host is required")
 		}
-		var err error
-		grant, err = pluginmcp.CallbackFromContext(ctx)
-		return err
+		return nil
 	})
 	if err != nil {
 		return rpc.MaintenanceResult{}, err
 	}
 	if prepared == nil {
-		return pluginmcp.DecodeReply[rpc.MaintenanceResult](original)
+		return pluginsdk.DecodeReply[rpc.MaintenanceResult](original)
 	}
 	if !prepared.NewlyAdmitted() {
 		return rpc.MaintenanceResult{}, pluginstorage.ErrCommandUnconfirmed
 	}
-	publication, err := m.prepareMaintenance(ctx, input, grant)
+	publication, err := m.prepareMaintenance(ctx, input)
 	if err != nil {
 		return pluginstorage.CompleteExternalCommand(ctx, prepared, classify, func(context.Context) (pluginstorage.CommandPlan[rpc.MaintenanceResult], error) {
 			return pluginstorage.CommandPlan[rpc.MaintenanceResult]{}, err
@@ -47,7 +38,7 @@ func (m memoryServer) maintain(ctx context.Context, _ *sdk.ServerSession, comman
 	return m.commitMaintenance(ctx, prepared, publication)
 }
 
-func (m memoryServer) prepareMaintenance(ctx context.Context, input rpc.MaintenanceInput, grant pluginmcp.CallbackRef) (*agentmemory.Publication, error) {
+func (m memoryServer) prepareMaintenance(ctx context.Context, input rpc.MaintenanceInput) (*agentmemory.Publication, error) {
 	if !input.Compacted {
 		return nil, nil
 	}
@@ -55,7 +46,7 @@ func (m memoryServer) prepareMaintenance(ctx context.Context, input rpc.Maintena
 	if err != nil {
 		return nil, errors.Join(coordination.ErrInvalidInput, err)
 	}
-	consolidator, err := coordination.NewMemoryConsolidator(m.store, remoteModels{grant: grant})
+	consolidator, err := coordination.NewMemoryConsolidator(m.store, remoteModels{host: m.host})
 	if err != nil {
 		return nil, err
 	}
@@ -72,14 +63,14 @@ func (m memoryServer) commitMaintenance(ctx context.Context, command *pluginstor
 			}
 			result.Published = published
 		}
-		reply, err := pluginmcp.EncodeReply(result, nil, nil)
+		reply, err := pluginsdk.EncodeReply(result, nil, nil)
 		if err != nil {
 			return err
 		}
 		return command.Complete(ctx, reply.Bytes())
 	})
 	if err != nil {
-		return rpc.MaintenanceResult{}, errors.Join(pluginmcp.ErrOutcomeUnconfirmed, err)
+		return rpc.MaintenanceResult{}, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
 	if result.Published {
 		coordination.RecordPublishedGeneration(ctx)

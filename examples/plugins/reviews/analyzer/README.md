@@ -35,8 +35,8 @@ artifacts form the complete release; a raw source directory is not installable.
 The commands above use the current Go target; cross-compilation must select the
 Runtime host's `GOOS` and `GOARCH` for both the executable and the package.
 
-`plugin.json` supplies Flame package metadata, `mcp.json` declares its packaged process, and the
-referenced namespace declaration binds `analyzer` plus the point value
+`plugin.json` supplies Flame package metadata, and the referenced namespace
+declaration starts its packaged backend and binds `analyzer` plus the point value
 `unresolved-review`. Contract files and the TypeScript method projection are
 generated from the Reviews consumer's Go types through Frame's public contract
 generator. The neutral manifest supplies the sole immutable release identity.

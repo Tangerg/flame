@@ -4,8 +4,9 @@ package quotes
 import (
 	_ "embed"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 //go:embed descriptor.generated.json
@@ -66,11 +67,11 @@ type Result struct {
 	Summary *Summary `json:"summary,omitempty"`
 }
 
-func Contract() (*plugincontract.Capability, *pluginmcp.Method[Input, Result], error) {
+func Contract() (*plugincontract.Capability, frame.TypedMethod[Input, Result], error) {
 	capability, err := plugincontract.ParseCapability([]byte(descriptor))
 	if err != nil {
-		return nil, nil, err
+		return nil, frame.TypedMethod[Input, Result]{}, err
 	}
-	method, err := pluginmcp.ImplementMethod[Input, Result](capability, Normalize)
+	method, err := plugincontract.BindMethod[Input, Result](capability, Normalize)
 	return capability, method, err
 }

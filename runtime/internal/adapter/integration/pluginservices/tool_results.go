@@ -4,14 +4,18 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
 
 	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/samber/lo"
@@ -19,7 +23,7 @@ import (
 
 type ToolResults struct {
 	installations plugins.Store
-	pool          *mcp.Pool
+	backends      *backend.Backends
 }
 
 func (s *ToolResults) OwnsToolSource(ctx context.Context, ref tool.Ref, release framevalue.Digest, activation plugin.Activation) (bool, error) {
@@ -63,19 +67,32 @@ func (s *ToolResults) toolSource(ctx context.Context, ref tool.Ref, release fram
 }
 
 func (s *ToolResults) OriginalToolResult(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation, callID string, arguments tool.Arguments) (_ *toolcontract.Output, err error) {
-	borrowed, err := s.originalToolSession(ctx, ref, release, authority, activation)
+	lease, err := s.originalToolSession(ctx, ref, release, authority, activation)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, borrowed.Close()) }()
-	ctx = borrowed.Context()
-	session := borrowed.Session()
+	defer func() { err = errors.Join(err, lease.Close()) }()
 	admitted, err := framevalue.ParseJSON([]byte(arguments.Canonical()))
 	if err != nil {
 		return nil, err
 	}
+	installation, _ := lease.Server().Origin().Installation()
+	ctx = operation.Bind(ctx, "plugins.tool-receipt", callID)
+	invocation, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.String()})
+	if err != nil {
+		return nil, err
+	}
+	if ctx, err = framecall.WithInvocation(ctx, invocation); err != nil {
+		return nil, err
+	}
 	_, remote, _ := ref.MCP()
-	return pluginsdk.ReadToolReceipt(ctx, session, callID, remote.String(), admitted)
+	var output *toolcontract.Output
+	err = lease.Call(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+		var err error
+		output, err = pluginsdk.ReadToolReceipt(ctx, tools, callID, remote.String(), admitted)
+		return err
+	})
+	return output, err
 }
 
 func (s *ToolResults) AwaitOriginalToolSource(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation) (bool, error) {
@@ -86,13 +103,13 @@ func (s *ToolResults) AwaitOriginalToolSource(ctx context.Context, ref tool.Ref,
 	if borrowed != nil {
 		err = errors.Join(err, borrowed.Close())
 	}
-	if ctx.Err() == nil && (errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, mcp.ErrUnavailable)) {
+	if ctx.Err() == nil && (errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, backend.ErrUnavailable)) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-func (s *ToolResults) originalToolSession(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation) (*mcp.BorrowedSession, error) {
+func (s *ToolResults) originalToolSession(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation) (*backend.Lease, error) {
 	source, found, err := s.toolSource(ctx, ref, release, activation)
 	if err != nil {
 		return nil, err
@@ -100,27 +117,19 @@ func (s *ToolResults) originalToolSession(ctx context.Context, ref tool.Ref, rel
 	if !found {
 		return nil, plugin.ErrUnavailable
 	}
-	borrowed, err := s.pool.BorrowActivation(ctx, source, activation)
+	lease, err := s.backends.BorrowActivation(ctx, source, activation)
 	if err != nil {
 		return nil, err
 	}
-	_, err = s.pool.SessionActor(borrowed.Context(), source, borrowed.Session())
-	if err != nil {
-		return nil, errors.Join(err, borrowed.Close())
+	if lease.Fingerprint() != authority {
+		return nil, errors.Join(plugin.ErrStale, lease.Close())
 	}
-	fingerprint, err := borrowed.SourceFingerprint()
-	if err == nil && fingerprint != authority {
-		err = plugin.ErrStale
-	}
-	if err != nil {
-		return nil, errors.Join(err, borrowed.Close())
-	}
-	return borrowed, nil
+	return lease, nil
 }
 
-func NewToolResults(store plugins.Store, pool *mcp.Pool) (*ToolResults, error) {
-	if lo.IsNil(store) || pool == nil {
-		return nil, errors.New("tool results: installation store and connections are required")
+func NewToolResults(store plugins.Store, backends *backend.Backends) (*ToolResults, error) {
+	if lo.IsNil(store) || backends == nil {
+		return nil, errors.New("tool results: installation store and backends are required")
 	}
-	return &ToolResults{installations: store, pool: pool}, nil
+	return &ToolResults{installations: store, backends: backends}, nil
 }

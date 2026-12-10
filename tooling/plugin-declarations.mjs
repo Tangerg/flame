@@ -5,10 +5,10 @@ import { pluginManifestName, readPackageManifest } from "./plugins/build.mjs";
 export async function projectDeclarationProtocols(repository) {
   const projection = join(
     repository,
-    "sdk/typescript/backend/src/mcp/protocol.generated.json",
+    "sdk/typescript/backend/src/protocol.generated.json",
   );
   const protocol = JSON.parse(await readFile(projection, "utf8"))?.constants
-    ?.protocol;
+    ?.contractProtocol;
   if (typeof protocol !== "string" || protocol === "")
     throw new Error(`Missing compiled plugin protocol in ${projection}`);
 

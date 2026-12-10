@@ -31,31 +31,28 @@ func TestReviewWebhookResumesCapturedHeadWithProjectChecks(t *testing.T) {
 			]
 		}
 	}`)
-	session, process := f.connect(t)
-	original := f.follow(t, session)
+	b := f.connect(t)
+	original := f.follow(t, b)
 	f.hold.Store(true)
 	f.deliver(t, address, "wrong-signing-secret", 42, http.StatusUnauthorized)
 	f.deliver(t, address, secret, 43, http.StatusNoContent)
 	f.deliver(t, address, secret, 42, http.StatusAccepted)
 	f.waitNotice(t)
-	captured := f.read(t, session, f.source.base+":"+f.source.heads[1])
+	captured := f.read(t, b, f.source.base+":"+f.source.heads[1])
 	if captured.Latest != original.Latest || captured.CurrentHead != f.source.heads[0] ||
 		captured.Selected.Recheck.Status != wire.ReviewRecheckPending ||
 		captured.Selected.Recheck.Project == nil || len(captured.Selected.Recheck.Project.Checks) != 3 {
 		t.Fatalf("webhook did not durably capture B without moving the current head: %+v", captured)
 	}
 	f.deliver(t, address, secret, 42, http.StatusNoContent)
-	if err := process.Process.Kill(); err != nil {
-		t.Fatal(err)
-	}
-	_ = session.Close()
+	b.stop()
 	f.source.headIndex.Store(2)
 	f.hold.Store(false)
-	session, _ = f.connect(t)
+	b = f.connect(t)
 	for range 4 {
 		f.waitNotice(t)
 	}
-	checked := f.read(t, session, captured.Selected.ID)
+	checked := f.read(t, b, captured.Selected.ID)
 	result := checked.Selected.Recheck
 	if checked.CurrentHead != f.source.heads[2] || result.CheckedHead != f.source.heads[1] ||
 		result.Status != wire.ReviewRecheckIssues || len(result.Findings) != 2 ||
@@ -82,17 +79,17 @@ func TestReviewWebhookResumesCapturedHeadWithProjectChecks(t *testing.T) {
 			}
 		}
 	}
-	latest := f.read(t, session, "")
+	latest := f.read(t, b, "")
 	if latest.Selected.HeadSHA != f.source.heads[2] || latest.Selected.Recheck.CheckedHead != f.source.heads[2] ||
 		len(latest.Selected.Recheck.Findings) != 2 || len(latest.Versions) != 3 {
 		t.Fatalf("poll reconciliation did not independently verify C: %+v", latest)
 	}
 	f.deliver(t, address, secret, 42, http.StatusNoContent)
-	if repeated := f.read(t, session, captured.Selected.ID); repeated.Version != latest.Version ||
+	if repeated := f.read(t, b, captured.Selected.ID); repeated.Version != latest.Version ||
 		!reflect.DeepEqual(repeated.Selected.Recheck, result) || f.source.checkReads.Load() != 1 || f.source.reviewCount.Load() != 0 {
 		t.Fatalf("redelivery changed a settled recheck: %+v", repeated)
 	}
-	decided := reviewRequest(t, session, f.contracts, f.contracts.UpdateReviewWork, "resolve-at-b", wire.ReviewWorkChange{
+	decided := reviewRequest(t, b, f.contracts.UpdateReviewWork, "resolve-at-b", wire.ReviewWorkChange{
 		ReviewWorkInput: wire.ReviewWorkInput{IssueInput: checked.IssueInput, Revision: checked.Selected.ID},
 		ExpectedVersion: latest.Version,
 		Decision:        &wire.FindingDecisionInput{Finding: result.Findings[0].Finding, Disposition: wire.FindingResolved, Reason: "Verified the change at B."},
@@ -100,7 +97,7 @@ func TestReviewWebhookResumesCapturedHeadWithProjectChecks(t *testing.T) {
 	if decisions := decided.Selected.Recheck.Findings[0].Decisions; len(decisions) != 1 || decisions[0].Disposition != wire.FindingResolved {
 		t.Fatalf("did not record a separate human recheck decision: %+v", decided)
 	}
-	if historical := f.read(t, session, original.Latest); !reflect.DeepEqual(historical.Findings, original.Findings) {
+	if historical := f.read(t, b, original.Latest); !reflect.DeepEqual(historical.Findings, original.Findings) {
 		t.Fatalf("deciding B rewrote the original findings: %+v", historical)
 	}
 	if paths, err := os.ReadDir(filepath.Join(filepath.Dir(f.database), "review-worktrees")); err != nil || len(paths) != 0 {
@@ -122,7 +119,7 @@ func (f *followFixture) enableWebhook(t *testing.T, secret, policies string) str
 	if err := listener.Close(); err != nil {
 		t.Fatal(err)
 	}
-	f.env = []string{reviewWebhookPort + "=" + port, reviewWebhookSecret + "=" + secret, projectChecksVariable + "=" + policies}
+	f.env = map[string]string{reviewWebhookPort: port, reviewWebhookSecret: secret, projectChecksVariable: policies}
 	return "http://" + address + reviewWebhookPath
 }
 

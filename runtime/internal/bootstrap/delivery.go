@@ -6,29 +6,29 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type runtimeApplication struct {
-	pluginsReady     <-chan struct{}
-	pluginControl    http.Handler
-	delivery         delivery.HandlerConfig
-	sessions         *sessions.Coordinator
-	retirer          *sessions.ResourceRetirer
-	admissions       *ownership.Gate
-	workers          runtimeWorkers
-	modelInvocations *persistence.ModelInvocationStore
-	callbacks        *pluginmcp.Callbacks
-	modelCallbacks   []pluginmcp.Callback
-	// recoverUncertainExecutions queries live plugin sessions, which cannot be served until publishCallbacks,
-	// so its owner must invoke it only after that.
+	pluginsReady      <-chan struct{}
+	pluginControl     http.Handler
+	delivery          delivery.HandlerConfig
+	sessions          *sessions.Coordinator
+	retirer           *sessions.ResourceRetirer
+	admissions        *ownership.Gate
+	workers           runtimeWorkers
+	modelInvocations  *persistence.ModelInvocationStore
+	hostUnits         *backend.Host
+	publishedServices []frame.Implementation
+	// recoverUncertainExecutions queries live backends, whose host units open
+	// only in publishHostServices, so its owner must invoke it only after that.
 	recoverUncertainExecutions func(context.Context) error
 }
 
@@ -51,7 +51,6 @@ func (h *runtimeApplication) recoverStartup(ctx context.Context) error {
 	if err := h.sessions.RecoverWorkspaceMutations(ctx); err != nil {
 		return err
 	}
-	// Published callbacks can admit endpoint calls from the current process.
 	return h.modelInvocations.RecoverInterruptedEndpoints(ctx, time.Now().UTC())
 }
 
@@ -76,14 +75,8 @@ func (i *Instance) bindEndpoint(handler *delivery.Handler, store operation.Repla
 	return nil
 }
 
-func (i *Instance) publishCallbacks() error {
-	rpc, err := runtimehttp.NewRPCHandler(i.Endpoint())
-	if err != nil {
-		return err
-	}
-	mux := http.NewServeMux()
-	runtimehttp.RegisterCallbackEndpoints(mux, rpc)
-	return i.application.callbacks.PublishRPC(mux, i.application.modelCallbacks...)
+func (i *Instance) publishHostServices() error {
+	return i.application.hostUnits.Publish(i.Endpoint(), i.application.publishedServices...)
 }
 
 func (h *runtimeApplication) startWorkers(ctx context.Context) <-chan struct{} {

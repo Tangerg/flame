@@ -4,9 +4,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/model"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	"github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -43,8 +42,8 @@ func (r ModelSelectionRequest) Validate() error {
 	return nil
 }
 
-func ModelSelectionMethod() (*pluginmcp.Method[ModelSelectionRequest, ModelSelection], error) {
-	return pluginmcp.NewMethod[ModelSelectionRequest, ModelSelection](frame.MethodConfig{Name: "flame.model-selection/select.v2", Kind: frame.Query, Target: extension.ScopeCall, Description: "Select the exact model using the actual calling use and captured limits before provider construction, request-capacity admission and metering."})
+func ModelSelectionMethod() (frame.TypedMethod[ModelSelectionRequest, ModelSelection], error) {
+	return frame.NewTypedMethod[ModelSelectionRequest, ModelSelection](frame.MethodConfig{Name: "flame.model-selection/select.v2", Kind: frame.Query, Target: extension.ScopeCall, Description: "Select the exact model using the actual calling use and captured limits before provider construction, request-capacity admission and metering."})
 }
 
 func ModelSelectionContract() (*plugincontract.Capability, error) {

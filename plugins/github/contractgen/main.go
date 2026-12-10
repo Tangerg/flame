@@ -6,9 +6,8 @@ import (
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func main() { plugincontract.Publish(define) }
@@ -70,7 +69,7 @@ func (d *declarations) add(method frame.MethodDescriptor, err error) {
 }
 
 func query[P, R any](name, description string) (frame.MethodDescriptor, error) {
-	method, err := pluginmcp.NewMethod[P, R](frame.MethodConfig{Name: methodName(name), Kind: frame.Query, Target: extension.ScopeInstallation, Description: description})
+	method, err := frame.NewTypedMethod[P, R](frame.MethodConfig{Name: methodName(name), Kind: frame.Query, Target: extension.ScopeInstallation, Description: description})
 	if err != nil {
 		return frame.MethodDescriptor{}, err
 	}
@@ -78,7 +77,7 @@ func query[P, R any](name, description string) (frame.MethodDescriptor, error) {
 }
 
 func command[P, R any](name, description string) (frame.MethodDescriptor, error) {
-	method, err := pluginmcp.NewMethod[P, R](frame.MethodConfig{Name: methodName(name), Kind: frame.Command, Target: extension.ScopeInstallation, Description: description + " Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission."})
+	method, err := frame.NewTypedMethod[P, R](frame.MethodConfig{Name: methodName(name), Kind: frame.Command, Target: extension.ScopeInstallation, Description: description + " Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission."})
 	if err != nil {
 		return frame.MethodDescriptor{}, err
 	}
@@ -86,7 +85,7 @@ func command[P, R any](name, description string) (frame.MethodDescriptor, error)
 }
 
 func reviewWorkCommand() (frame.MethodDescriptor, error) {
-	method, err := pluginmcp.NewMethod[wire.ReviewWorkChange, wire.ReviewWork](frame.MethodConfig{
+	method, err := frame.NewTypedMethod[wire.ReviewWorkChange, wire.ReviewWork](frame.MethodConfig{
 		Name: methodName("update-review-work"), Kind: frame.Command, Target: extension.ScopeInstallation,
 		Description: "Capture the current pull request, inspect checks for a retained revision, record a finding or human decision, or change the follow setting. Following a pull request rechecks each captured revision and runs configured project checks in isolation. A local decision on a finding or its recheck does not publish a GitHub review.",
 	})
@@ -97,7 +96,7 @@ func reviewWorkCommand() (frame.MethodDescriptor, error) {
 }
 
 func projectReviewChange() (frame.MethodDescriptor, error) {
-	method, err := pluginmcp.NewMethod[wire.ProjectReviewChange, wire.ProjectReviewLinks](frame.MethodConfig{
+	method, err := frame.NewTypedMethod[wire.ProjectReviewChange, wire.ProjectReviewLinks](frame.MethodConfig{
 		Name: methodName("set-project-review-links"), Kind: frame.Command, Target: extension.ScopeInstallation,
 		Description: "Replace a Flame Project's saved pull request references at the captured revision.",
 	})

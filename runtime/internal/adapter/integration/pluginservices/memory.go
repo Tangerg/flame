@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -16,19 +15,16 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/samber/lo"
 )
 
 type Memory struct {
 	contract      *plugincontract.Capability
 	installations plugins.Store
-	pool          *mcp.Pool
-	callbacks     *pluginmcp.Callbacks
 	utility       modeladapter.AuxiliaryResolver
 	embedder      func(context.Context) (*modeladapter.Embedder, bool, error)
 	commands      *CommandCalls
@@ -36,8 +32,6 @@ type Memory struct {
 
 type MemoryConfig struct {
 	Installations plugins.Store
-	Connections   *mcp.Pool
-	Callbacks     *pluginmcp.Callbacks
 	Utility       modeladapter.AuxiliaryResolver
 	Embeddings    func(context.Context) (*modeladapter.Embedder, bool, error)
 	Commands      *CommandCalls
@@ -47,7 +41,7 @@ func NewMemory(config MemoryConfig) (*Memory, error) {
 	for _, required := range []struct {
 		name  string
 		value any
-	}{{"installation store", config.Installations}, {"connections", config.Connections}, {"callbacks", config.Callbacks}, {"utility resolver", config.Utility}, {"embedding resolver", config.Embeddings}} {
+	}{{"installation store", config.Installations}, {"utility resolver", config.Utility}, {"embedding resolver", config.Embeddings}} {
 		if lo.IsNil(required.value) {
 			return nil, fmt.Errorf("memory: %s is required", required.name)
 		}
@@ -59,22 +53,20 @@ func NewMemory(config MemoryConfig) (*Memory, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Memory{contract: contract, installations: config.Installations, pool: config.Connections, callbacks: config.Callbacks, utility: config.Utility, embedder: config.Embeddings, commands: config.Commands}, nil
+	return &Memory{contract: contract, installations: config.Installations, utility: config.Utility, embedder: config.Embeddings, commands: config.Commands}, nil
 }
 
 func (m *Memory) Context(ctx context.Context, project, text string) (_ execution.MemoryContext, returned error) {
-	location, borrowed, err := contributionSession(ctx, m.commands.framework, m.installations, m.commands.selections, m.pool, m.contract)
+	location, lease, err := contributionSession(ctx, m.commands.framework, m.installations, m.commands.selections, m.commands.backends, m.contract)
 	if errors.Is(err, errInactive) {
 		return execution.MemoryContext{}, nil
 	}
 	if err != nil {
 		return execution.MemoryContext{}, err
 	}
-	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
-	ctx = borrowed.Context()
-	session := borrowed.Session()
+	defer func() { returned = errors.Join(returned, lease.Close()) }()
 	input := memorycontract.ContextV1Input{Project: project, Query: strings.TrimSpace(text)}
-	var metadata sdk.ParamsBase
+	var scoped []frame.Implementation
 	if input.Query != "" {
 		embedder, enabled, err := m.embedder(ctx)
 		if err != nil {
@@ -82,23 +74,13 @@ func (m *Memory) Context(ctx context.Context, project, text string) (_ execution
 		}
 		if enabled {
 			defer func() { returned = errors.Join(returned, embedder.Close(ctx)) }()
-			ctx, err = queryContext(ctx, location)
-			if err != nil {
-				return execution.MemoryContext{}, err
-			}
-			grant, release, err := GrantMemoryModels(ctx, m.callbacks, session, nil, embedder)
-			if err != nil {
-				return execution.MemoryContext{}, err
-			}
-			defer release()
-			metadata, err = pluginmcp.CallbackMetadata(grant)
-			if err != nil {
+			if scoped, err = MemoryServices(nil, embedder); err != nil {
 				return execution.MemoryContext{}, err
 			}
 			input.EmbeddingSpace = embedder.ID()
 		}
 	}
-	result, err := query[memorycontract.ContextV1Input, memorycontract.ContextV1Output](ctx, location, session, memorycontract.ContextV1Method, input, metadata)
+	result, err := query[memorycontract.ContextV1Input, memorycontract.ContextV1Output](ctx, location, lease, memorycontract.ContextV1Method, input, scoped...)
 	if err != nil {
 		return execution.MemoryContext{}, err
 	}
@@ -129,17 +111,10 @@ func (m *Memory) maintain(ctx context.Context, binding plugins.ContributionBindi
 		SessionId: plan.SessionID.String(), Project: execution.MemoryTarget(plan.Project, plan.Workspace), Compacted: work.Compacted,
 		Conversation: &memorycontract.Conversation{MessageCount: count, Transcript: plan.Transcript},
 	}
-	_, err = invokeResolvedCommand[memorycontract.MaintainV2Input, memorycontract.MaintainV2Output](maintenanceInvocation(ctx, memorycontract.MaintainV2Method, plan, binding), m.commands, memorycontract.MaintainV2Method, request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, func(ctx context.Context, _ plugins.ContributionBinding, original *sdk.ClientSession) (sdk.ParamsBase, func() error, error) {
-		grant, release, err := GrantMemoryModels(ctx, m.callbacks, original, m.utility.Model(memoryModelBudget), nil)
-		if err != nil {
-			return sdk.ParamsBase{}, nil, err
-		}
-		metadata, err := pluginmcp.CallbackMetadata(grant)
-		if err != nil {
-			release()
-			return sdk.ParamsBase{}, nil, err
-		}
-		return metadata, func() error { release(); return nil }, nil
-	})
+	services, err := MemoryServices(m.utility.Model(memoryModelBudget), nil)
+	if err != nil {
+		return err
+	}
+	_, err = invokeResolvedCommand[memorycontract.MaintainV2Input, memorycontract.MaintainV2Output](maintenanceInvocation(ctx, memorycontract.MaintainV2Method, plan, binding), m.commands, memorycontract.MaintainV2Method, request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, services...)
 	return err
 }

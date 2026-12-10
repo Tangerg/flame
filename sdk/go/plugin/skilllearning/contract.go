@@ -7,10 +7,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const (
@@ -88,28 +87,28 @@ type ReadResult struct {
 	Skill    *Skill `json:"skill,omitzero"`
 }
 
-func MineMethod() (*pluginmcp.Method[Run, MineResult], error) {
-	return pluginmcp.NewMethod[Run, MineResult](frame.MethodConfig{Name: "flame.skill-learning/mine.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Mine a completed Run using bounded collaborators. Commit an admitted proposal and its original mining receipt in the same transaction."})
+func MineMethod() (frame.TypedMethod[Run, MineResult], error) {
+	return frame.NewTypedMethod[Run, MineResult](frame.MethodConfig{Name: "flame.skill-learning/mine.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Mine a completed Run using bounded collaborators. Commit an admitted proposal and its original mining receipt in the same transaction."})
 }
 
-func ArchiveMethod() (*pluginmcp.Method[ArchiveRequest, ArchiveAdvice], error) {
-	return pluginmcp.NewMethod[ArchiveRequest, ArchiveAdvice](frame.MethodConfig{Name: "flame.skill-learning/archive.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Return an optional absolute activity cutoff for the supplied observation time. The caller alone admits and commits archival."})
+func ArchiveMethod() (frame.TypedMethod[ArchiveRequest, ArchiveAdvice], error) {
+	return frame.NewTypedMethod[ArchiveRequest, ArchiveAdvice](frame.MethodConfig{Name: "flame.skill-learning/archive.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Return an optional absolute activity cutoff for the supplied observation time. The caller alone admits and commits archival."})
 }
 
-func ConversationMethod() (*pluginmcp.Method[struct{}, Conversation], error) {
-	return pluginmcp.NewMethod[struct{}, Conversation](frame.MethodConfig{Name: "flame.skill-learning/conversation.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read the committed conversation captured for this maintenance call."})
+func ConversationMethod() (frame.TypedMethod[struct{}, Conversation], error) {
+	return frame.NewTypedMethod[struct{}, Conversation](frame.MethodConfig{Name: "flame.skill-learning/conversation.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read the committed conversation captured for this maintenance call."})
 }
 
-func ReadSkillMethod() (*pluginmcp.Method[ReadSkill, ReadResult], error) {
-	return pluginmcp.NewMethod[ReadSkill, ReadResult](frame.MethodConfig{Name: "flame.skill-learning/read.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read one admitted current user skill before proposing its revision. Absent or invalid documents return no skill."})
+func ReadSkillMethod() (frame.TypedMethod[ReadSkill, ReadResult], error) {
+	return frame.NewTypedMethod[ReadSkill, ReadResult](frame.MethodConfig{Name: "flame.skill-learning/read.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read one admitted current user skill before proposing its revision. Absent or invalid documents return no skill."})
 }
 
 type Admission struct {
 	Accepted bool `json:"accepted"`
 }
 
-func AdmitMethod() (*pluginmcp.Method[Proposal, Admission], error) {
-	return pluginmcp.NewMethod[Proposal, Admission](frame.MethodConfig{Name: "flame.skill-learning/admit.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Validate a mined proposal against the source and user library admitted for this mining call."})
+func AdmitMethod() (frame.TypedMethod[Proposal, Admission], error) {
+	return frame.NewTypedMethod[Proposal, Admission](frame.MethodConfig{Name: "flame.skill-learning/admit.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Validate a mined proposal against the source and user library admitted for this mining call."})
 }
 
 func (p Proposal) Draft(run Run) Draft {

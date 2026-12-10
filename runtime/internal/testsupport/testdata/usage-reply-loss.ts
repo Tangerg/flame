@@ -1,13 +1,14 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseJSON } from "@flame/backend-sdk/mcp";
+import { parseJSON } from "@flame/backend-sdk";
 
 const write = process.stdout.write.bind(process.stdout);
 process.stdout.write = ((chunk: string | Uint8Array, ...args: unknown[]) => {
+  // One Frame answer per write; its result is the operation's final value.
   const message = parseJSON(Buffer.from(chunk).toString("utf8")) as {
-    result?: { value?: { id?: string; period?: string } };
+    result?: { id?: string; period?: string };
   };
-  const value = message.result?.value;
+  const value = message.result;
   if (typeof value?.id === "string" && /^[a-f0-9]{64}$/.test(value.id)) {
     const operation =
       value.period === "daily"

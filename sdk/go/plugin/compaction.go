@@ -8,14 +8,10 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-
-	"github.com/Tangerg/frame/sdk/go"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const CompactionReference = "flame.compaction.v1"
-const CompactionExport = "compaction"
 
 type CompactionInstructions string
 
@@ -26,8 +22,8 @@ func (s CompactionInstructions) Validate() error {
 	return nil
 }
 
-func CompactionMethod() (*pluginmcp.Method[struct{}, CompactionInstructions], error) {
-	return pluginmcp.NewMethod[struct{}, CompactionInstructions](frame.MethodConfig{
+func CompactionMethod() (frame.TypedMethod[struct{}, CompactionInstructions], error) {
+	return frame.NewTypedMethod[struct{}, CompactionInstructions](frame.MethodConfig{
 		Name: "flame.compaction/instructions.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Provide instructions for summarizing the foldable history. The provider does not receive history.",
 	})
@@ -43,22 +39,15 @@ func CompactionContract() (*plugincontract.Capability, error) {
 	}, method.Descriptor())
 }
 
-func RegisterCompactionInstructions(backend *pluginmcp.Backend, instructions CompactionInstructions) error {
+func CompactionInstructionsImplementation(instructions CompactionInstructions) (frame.Implementation, error) {
 	if err := instructions.Validate(); err != nil {
-		return err
+		return frame.Implementation{}, err
 	}
 	method, err := CompactionMethod()
 	if err != nil {
-		return err
+		return frame.Implementation{}, err
 	}
-	if err := method.RegisterServer(backend, nil, func(context.Context, *sdk.ServerSession, pluginmcp.Command[struct{}]) (CompactionInstructions, error) {
+	return method.ImplementQuery(func(context.Context, struct{}) (CompactionInstructions, error) {
 		return instructions, nil
-	}); err != nil {
-		return err
-	}
-	contract, err := CompactionContract()
-	if err != nil {
-		return err
-	}
-	return backend.BindCapability(CompactionExport, contract)
+	})
 }

@@ -12,18 +12,16 @@ import (
 
 	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/tool"
 )
 
 func decodeWriteReply[R any](method *frame.Method, reply []byte) (R, error) {
 	var result R
-	raw, err := pluginmcp.DecodeReply[jsontext.Value](reply)
+	raw, err := pluginsdk.DecodeReply[jsontext.Value](reply)
 	if err != nil {
 		return result, err
 	}
@@ -68,7 +66,7 @@ func mutate[P, R any](ctx context.Context, c *connector, method *frame.Method, i
 
 func settleWriteReply[R any](ctx context.Context, command *pluginstorage.PreparedCommand, method *frame.Method, value R, outcomeErr error) (R, error) {
 	var zero R
-	reply, err := pluginmcp.EncodeReply(value, outcomeErr, classify)
+	reply, err := pluginsdk.EncodeReply(value, outcomeErr, classify)
 	if err != nil {
 		return zero, err
 	}
@@ -82,38 +80,30 @@ func settleWriteReply[R any](ctx context.Context, command *pluginstorage.Prepare
 	return result, replyErr
 }
 
-type toolReceiptReader func(context.Context, pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error)
+type toolReceiptReader func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error)
 
-func registerWrite[P, R any](backend *pluginmcp.Backend, tools *[]tool.Tool, receipts map[string]toolReceiptReader, c *connector, method *pluginmcp.Method[P, R], name, description string, call func(context.Context, P) (R, error)) error {
-	contract := method.Definition()
+func addWrite[P, R any](o *operations, c *connector, method frame.TypedMethod[P, R], name, description string, call func(context.Context, P) (R, error)) {
+	contract := method.Method()
 	model, err := pluginsdk.NewTool(tool.FuncConfig{Name: name, Description: description}, func(ctx context.Context, _ P) (R, error) {
 		var zero R
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {
 			return zero, err
 		}
-		original, err := pluginmcp.RequestInput(ctx)
+		original, err := pluginsdk.ToolInput(ctx)
 		if err != nil {
 			return zero, err
 		}
 		value, err := mutate(ctx, c, contract, id, original, call)
 		return value, writeFailure(err)
 	})
-	if err != nil {
-		return err
-	}
-	if err := method.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[P]) (R, error) {
-		original, err := command.RequestInput()
-		if err != nil {
-			var zero R
-			return zero, err
-		}
-		return mutate(ctx, c, contract, string(command.ID), original, call)
-	}); err != nil {
-		return err
-	}
-	receipts[name] = func(ctx context.Context, input pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-		input.Method = method.Name()
+	o.tools = append(o.tools, model)
+	o.failures = append(o.failures, err)
+	o.add(implementCommand(method, func(ctx context.Context, invocation frame.Invocation, _ P) (R, error) {
+		return mutate(ctx, c, contract, invocation.CommandID(), invocation.Input(), call)
+	}))
+	o.receipts[name] = func(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
+		input.Method = method.Method().Name()
 		receipt, err := pluginstorage.ReadReceipt(ctx, c.store.db, input)
 		if err != nil || !receipt.Found {
 			return pluginsdk.ToolReceipt{}, err
@@ -121,8 +111,6 @@ func registerWrite[P, R any](backend *pluginmcp.Backend, tools *[]tool.Tool, rec
 		value, err := decodeWriteReply[R](contract, receipt.Reply)
 		return pluginsdk.ToolReceiptFrom(value, err, writeFailure)
 	}
-	*tools = append(*tools, model)
-	return nil
 }
 
 func writeFailure(err error) error {

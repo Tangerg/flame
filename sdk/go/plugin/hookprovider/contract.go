@@ -6,7 +6,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/hook"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const (
@@ -143,4 +147,24 @@ func (a Advice) Validate() error {
 		return errors.New("hooks: event advice exceeds capacity")
 	}
 	return nil
+}
+
+func DiscoverMethod() (frame.TypedMethod[Discovery, []hook.Hook], error) {
+	return frame.NewTypedMethod[Discovery, []hook.Hook](frame.MethodConfig{Name: "flame.hooks/discover.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read ordered lifecycle rules. Exclude all repository configuration when the Runtime has not admitted its trust."})
+}
+
+func EvaluateMethod() (frame.TypedMethod[Evaluation, Advice], error) {
+	return frame.NewTypedMethod[Evaluation, Advice](frame.MethodConfig{Name: "flame.hooks/evaluate.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Evaluate one captured lifecycle event and return advice. The Runtime retains trust, command material bounds and final authorization."})
+}
+
+func Contract() (*plugincontract.Capability, error) {
+	discover, err := DiscoverMethod()
+	if err != nil {
+		return nil, err
+	}
+	execute, err := EvaluateMethod()
+	if err != nil {
+		return nil, err
+	}
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, discover.Descriptor(), execute.Descriptor())
 }

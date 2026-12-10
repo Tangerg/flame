@@ -12,7 +12,10 @@ import (
 
 func releaseChoiceSource(t *testing.T, contents string) (string, framevalue.Digest) {
 	t.Helper()
-	source := poMCPPackage(t, map[string]string{"plugin.json": poMCPManifest, "notes.txt": contents})
+	source := poMCPPackage(t, map[string]string{
+		testManifestPath: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"review-package","version":"1.0.0"}`,
+		"notes.txt":      contents,
+	})
 	return source, authorPluginPackage(t, source)
 }
 

@@ -35,7 +35,6 @@ type Contribution struct {
 	AfterRun       bool
 	ID             ContributionID
 	Server         mcpserver.ServerName
-	Export         string
 	Contract       framevalue.JSON
 	Requires       []Requirement
 }
@@ -56,9 +55,6 @@ func (b *Builder) AdmitContribution(value Contribution) error {
 	value = value.clone()
 	if err := value.ID.Validate(); err != nil {
 		return err
-	}
-	if !plugincontract.ValidExportName(value.Export) {
-		return refuse(DiagnosticInvalidDeclaration, "invalid contribution export %q", value.Export)
 	}
 	contract, err := plugincontract.ParseCapability(value.Contract.Bytes())
 	if err != nil {
@@ -88,11 +84,6 @@ func (b *Builder) AdmitContribution(value Contribution) error {
 	}
 	if slices.ContainsFunc(b.declaration.PointValues, func(current PointValue) bool { return current.ID == value.ID }) {
 		return refuse(DiagnosticInvalidDeclaration, "duplicate contribution %q", value.ID)
-	}
-	if slices.ContainsFunc(b.declaration.Contributions, func(current Contribution) bool {
-		return current.Server == value.Server && current.Export == value.Export && current.Contract != value.Contract
-	}) {
-		return refuse(DiagnosticInvalidDeclaration, "contribution %q conflicts with the same server export", value.ID)
 	}
 	server, found := b.release().server(value.Server)
 	if !found {

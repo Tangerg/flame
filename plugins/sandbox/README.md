@@ -2,7 +2,7 @@
 
 `flame.sandbox` executes a bounded `/bin/sh` script in a fresh private scratch
 workspace through the existing native confinement mechanism. The typed `execute`
-command and the `execute` MCP Tool, which the model calls as `sandbox_execute`,
+command and the `execute` model Tool, which the model calls as `sandbox_execute`,
 share one execution/admission owner.
 
 `limits` publishes actual platform availability and bounds. Today the native

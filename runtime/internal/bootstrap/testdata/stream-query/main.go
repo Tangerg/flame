@@ -2,32 +2,22 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"iter"
 	"os"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/contract"
-	"github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/frame/sdk/go"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func main() {
-	if err := run(context.Background()); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-}
-
-func run(ctx context.Context) (err error) {
-	method, err := mcp.NewStreamingMethod[struct{}, string, bool](frame.MethodConfig{
+	method, err := frame.NewTypedStreamingMethod[struct{}, string, bool](frame.MethodConfig{
 		Name: "example.records/read.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Read ordered test records.",
 	})
 	if err != nil {
-		return err
+		fail(err)
 	}
 	capability, err := contract.NewCapability(contract.CapabilityConfig{
 		Reference:   "example.records/streaming.v1",
@@ -35,37 +25,37 @@ func run(ctx context.Context) (err error) {
 		Scope:       extension.ScopeInstallation,
 	}, method.Descriptor())
 	if err != nil {
-		return err
+		fail(err)
 	}
 	if len(os.Args) == 2 && os.Args[1] == "describe" {
-		_, err := fmt.Fprintln(os.Stdout, capability.Identity().String())
-		return err
+		if _, err := fmt.Fprintln(os.Stdout, capability.Identity().String()); err != nil {
+			fail(err)
+		}
+		return
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "stream-query"}, nil)
-	backend, err := mcp.NewBackend(server)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, backend.Close()) }()
-	if err := method.RegisterServer(backend, read); err != nil {
-		return err
-	}
-	if err := backend.BindCapability("stream", capability); err != nil {
-		return err
-	}
-	if err := backend.Publish(); err != nil {
-		return err
-	}
-	return server.Run(ctx, &sdk.StdioTransport{})
-}
-
-func read(context.Context, *sdk.ServerSession, mcp.Command[struct{}]) iter.Seq2[mcp.StreamValue[string, bool], error] {
-	return func(yield func(mcp.StreamValue[string, bool], error) bool) {
+	read, err := method.ImplementQuery(func(ctx context.Context, _ struct{}, send frame.Send[string]) (bool, error) {
 		for _, value := range []string{"first", "second"} {
-			if !yield(mcp.StreamChunk[bool](value), nil) {
-				return
+			if err := send(ctx, value); err != nil {
+				return false, err
 			}
 		}
-		yield(mcp.StreamResult[string](true), nil)
+		return true, nil
+	})
+	if err != nil {
+		fail(err)
 	}
+	backend.Main("stream query", func(ctx context.Context, _ string) error {
+		return backend.Serve(ctx, backend.Unit{
+			Name:          "stream",
+			Contributions: map[string]*contract.Capability{"stream": capability},
+			Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+				return backend.Prepared{Contributions: map[string][]frame.Implementation{"stream": {read}}}, nil
+			},
+		})
+	})
+}
+
+func fail(err error) {
+	fmt.Fprintln(os.Stderr, err)
+	os.Exit(1)
 }

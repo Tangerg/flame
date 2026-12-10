@@ -6,20 +6,19 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
-func toolReceipt(ctx context.Context, db framesqlite.Database, input pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
+func toolReceipt(ctx context.Context, db framesqlite.Database, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
 	switch input.Method {
 	case createScheduleTool:
-		return readToolReceipt(ctx, db, input, wire.Create, pluginmcp.DecodeReply[schedule.Snapshot])
+		return readToolReceipt(ctx, db, input, wire.Create, pluginsdk.DecodeReply[schedule.Snapshot])
 	case updateScheduleTool:
-		return readToolReceipt(ctx, db, input, wire.Update, pluginmcp.DecodeReply[schedule.Snapshot])
+		return readToolReceipt(ctx, db, input, wire.Update, pluginsdk.DecodeReply[schedule.Snapshot])
 	case deleteScheduleTool:
-		return readToolReceipt(ctx, db, input, wire.Delete, pluginmcp.DecodeReply[wire.DeleteResult])
+		return readToolReceipt(ctx, db, input, wire.Delete, pluginsdk.DecodeReply[wire.DeleteResult])
 	case runScheduleTool:
 		return readToolReceipt(ctx, db, input, wire.RunNow, decodeRunReference)
 	default:
@@ -27,7 +26,7 @@ func toolReceipt(ctx context.Context, db framesqlite.Database, input pluginmcp.R
 	}
 }
 
-func readToolReceipt[T any](ctx context.Context, db framesqlite.Database, input pluginmcp.ReceiptRequest, method string, decode func([]byte) (T, error)) (pluginsdk.ToolReceipt, error) {
+func readToolReceipt[T any](ctx context.Context, db framesqlite.Database, input pluginsdk.ReceiptRequest, method string, decode func([]byte) (T, error)) (pluginsdk.ToolReceipt, error) {
 	tool := input.Method
 	input.Method = method
 	receipt, err := pluginstorage.ReadReceipt(ctx, db, input)
@@ -39,7 +38,7 @@ func readToolReceipt[T any](ctx context.Context, db framesqlite.Database, input 
 }
 
 func decodeRunReference(reply []byte) (schedule.RunReference, error) {
-	reference, err := pluginmcp.DecodeReply[schedule.RunReference](reply)
+	reference, err := pluginsdk.DecodeReply[schedule.RunReference](reply)
 	if err != nil {
 		return schedule.RunReference{}, err
 	}

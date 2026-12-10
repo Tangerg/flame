@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
@@ -247,7 +246,7 @@ func memoryToolCommand[P, R any](ctx context.Context, db framesqlite.Database, n
 	if err != nil {
 		return zero, pluginsdk.DefiniteToolFailure(err)
 	}
-	admitted, err := pluginmcp.RequestInput(ctx)
+	admitted, err := pluginsdk.ToolInput(ctx)
 	if err != nil {
 		return zero, pluginsdk.DefiniteToolFailure(err)
 	}
@@ -260,13 +259,13 @@ func memoryToolFailure(name string, err error) error {
 		return nil
 	}
 	wrapped := fmt.Errorf("%s: %w", name, err)
-	if _, known := errors.AsType[*frame.Refusal](err); known && !errors.Is(err, pluginmcp.ErrOutcomeUnconfirmed) {
+	if _, known := errors.AsType[*frame.Refusal](err); known && !errors.Is(err, frame.ErrOutcomeUnknown) {
 		return pluginsdk.DefiniteToolFailure(wrapped)
 	}
 	return wrapped
 }
 
-func memoryToolReceipt(ctx context.Context, db framesqlite.Database, input pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
+func memoryToolReceipt(ctx context.Context, db framesqlite.Database, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
 	switch input.Method {
 	case addMemoryTool, updateMemoryTool, deleteMemoryTool, reviewMemoryTool:
 	default:
@@ -276,6 +275,6 @@ func memoryToolReceipt(ctx context.Context, db framesqlite.Database, input plugi
 	if err != nil || !receipt.Found {
 		return pluginsdk.ToolReceipt{}, err
 	}
-	value, err := pluginmcp.DecodeReply[jsontext.Value](receipt.Reply)
+	value, err := pluginsdk.DecodeReply[jsontext.Value](receipt.Reply)
 	return pluginsdk.ToolReceiptFrom(value, err, func(err error) error { return memoryToolFailure(input.Method, err) })
 }

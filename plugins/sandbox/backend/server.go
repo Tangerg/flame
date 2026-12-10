@@ -2,94 +2,92 @@ package main
 
 import (
 	"context"
-	"errors"
 
 	rpc "github.com/Tangerg/flame/plugins/sandbox/internal/contract"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 
 	"github.com/Tangerg/scope/core/tool"
 )
 
-const executeTool = "execute"
+const (
+	contribution    = "sandbox-operations"
+	executeToolName = "execute"
+)
 
-const serverInstructions = "Run throwaway shell scripts in an isolated directory without network access."
+const toolSummary = "Run throwaway shell scripts in an isolated directory without network access."
 
 const executeDescription = "Run a shell script in a fresh, empty sandbox directory without network access.\n\n" +
 	"Use it for experiments or untrusted code that must not touch the user's files or the network. Use shell to work in the workspace.\n\n" +
 	"The directory is deleted after each call, so nothing carries over. The script runs with /bin/sh, can write only inside the directory and cannot see the user's home. HOME and TMPDIR point to the directory; only PATH and LANG are inherited.\n\n" +
 	"The result has status, exit_code, stdout and stderr. status is timed_out when the script reaches timeout_millis. Long output is truncated, and output that is not UTF-8 is returned as base64."
 
-func newServer(runner *runner) (*sdk.Server, error) {
-	if runner == nil {
-		return nil, errors.New("sandbox: execution owner is required")
-	}
+func newUnit(db sqlite.Database, scratch string) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.sandbox", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
-	backend, err := pluginmcp.NewBackend(server)
-	if err != nil {
-		return nil, err
-	}
-	execute, err := pluginsdk.NewTool(tool.FuncConfig{Name: executeTool, Description: executeDescription}, func(ctx context.Context, _ wire.ExecuteInput) (sandbox.Result, error) {
-		id, err := pluginsdk.ToolCommandID(ctx)
-		if err != nil {
-			return sandbox.Result{}, err
-		}
-		original, err := pluginmcp.RequestInput(ctx)
-		if err != nil {
-			return sandbox.Result{}, err
-		}
-		result, err := runner.execute(ctx, contracts.Execute.Name(), id, original)
-		return result, pluginsdk.RefusedToolFailure(err)
-	})
-	if err != nil {
-		return nil, err
-	}
-	if err := pluginsdk.RegisterTools(server, execute); err != nil {
-		return nil, err
-	}
-	toolReceipts, err := pluginsdk.ToolReceiptQuery()
-	if err != nil {
-		return nil, err
-	}
-	if err := errors.Join(
-		pluginstorage.RegisterReceipts(backend, runner.db),
-		contracts.Execute.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ExecuteInput]) (sandbox.Result, error) {
-			original, err := command.RequestInput()
+	execute := contracts.Execute.Method().Name()
+	return backend.Unit{
+		Name:          "sandbox",
+		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
+		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+			runner, err := newRunner(db, scratch, coreHome(setup.Runtime))
 			if err != nil {
-				return sandbox.Result{}, err
+				return backend.Prepared{}, err
 			}
-			return runner.execute(ctx, contracts.Execute.Name(), string(command.ID), original)
-		}),
-		contracts.Limits.RegisterServer(backend, classify, func(context.Context, *sdk.ServerSession, pluginmcp.Command[struct{}]) (wire.Limits, error) {
-			return runner.limits(), nil
-		}),
-		toolReceipts.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginmcp.ReceiptRequest]) (pluginsdk.ToolReceipt, error) {
-			input := command.Input
-			if input.Method != executeTool {
-				return pluginsdk.ToolReceipt{}, nil
+			executeTool, err := pluginsdk.NewTool(tool.FuncConfig{Name: executeToolName, Description: executeDescription}, func(ctx context.Context, _ wire.ExecuteInput) (sandbox.Result, error) {
+				id, err := pluginsdk.ToolCommandID(ctx)
+				if err != nil {
+					return sandbox.Result{}, err
+				}
+				original, err := pluginsdk.ToolInput(ctx)
+				if err != nil {
+					return sandbox.Result{}, err
+				}
+				result, err := runner.execute(ctx, execute, id, original)
+				return result, pluginsdk.RefusedToolFailure(err)
+			})
+			if err != nil {
+				return backend.Prepared{}, err
 			}
-			input.Method = contracts.Execute.Name()
-			receipt, err := pluginstorage.ReadReceipt(ctx, runner.db, input)
-			if err != nil || !receipt.Found {
-				return pluginsdk.ToolReceipt{}, err
+			executeCommand, err := contracts.Execute.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.ExecuteInput) (sandbox.Result, error) {
+				result, err := runner.execute(ctx, execute, invocation.CommandID(), invocation.Input())
+				return result, pluginsdk.Refuse(err, classify)
+			})
+			if err != nil {
+				return backend.Prepared{}, err
 			}
-			result, err := readOutcome(receipt.Reply)
-			return pluginsdk.ToolReceiptFrom(result, err, pluginsdk.RefusedToolFailure)
-		}),
-		backend.BindCapability("sandbox", contracts.Capability),
-	); err != nil {
-		return nil, err
-	}
-	if err := backend.Publish(); err != nil {
-		return nil, err
-	}
-	return server, nil
+			limits, err := contracts.Limits.ImplementQuery(func(context.Context, struct{}) (wire.Limits, error) {
+				return runner.limits(), nil
+			})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{contribution: {executeCommand, limits}},
+				ToolSummary:   toolSummary,
+				Tools:         []tool.Tool{executeTool},
+				ToolReceipts: func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
+					if request.Method != executeToolName {
+						return pluginsdk.ToolReceipt{}, nil
+					}
+					request.Method = execute
+					receipt, err := pluginstorage.ReadReceipt(ctx, db, request)
+					if err != nil || !receipt.Found {
+						return pluginsdk.ToolReceipt{}, err
+					}
+					result, err := readOutcome(receipt.Reply)
+					return pluginsdk.ToolReceiptFrom(result, err, pluginsdk.RefusedToolFailure)
+				},
+				Receipts: pluginstorage.Receipts(db),
+			}, nil
+		},
+	}, nil
 }

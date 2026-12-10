@@ -1,5 +1,5 @@
 import { ASSET_MIME } from "../contracts/media";
-import { canonicalJSON, type CallContext } from "@flame/backend-sdk/mcp";
+import { canonicalJSON, type CallContext } from "@flame/backend-sdk";
 import { z } from "zod";
 import {
   schemas,

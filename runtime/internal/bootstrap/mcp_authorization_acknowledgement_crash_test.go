@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"context"
 	"database/sql"
 	"database/sql/driver"
 	json "encoding/json/v2"
@@ -11,19 +10,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
-	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/flame/sdk/go/mcpconnector"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
-	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	modernsqlite "modernc.org/sqlite"
 )
 
@@ -220,54 +212,6 @@ func TestMCPAuthorizationSettlesAnUnacceptedStartAfterRestart(t *testing.T) {
 	}
 	retry()
 	assertAttempts(1)
-	r.close()
-
-	if decision := deliverLateAuthorizationStart(t, filepath.Dir(string(path)), starts[0].Intent); decision != mcpconnector.StartRetired {
-		t.Fatalf("late start changed the original receipt: %s", decision)
-	}
-	assertAttempts(1)
-}
-
-func deliverLateAuthorizationStart(t *testing.T, data string, intent mcpapp.AuthorizationIntent) mcpconnector.StartDecision {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, filepath.Join(firstPartyPackages, "mcp", "bin", "connector"))
-	command.Env = append(os.Environ(), process.DataVariable+"="+data)
-	client := sdk.NewClient(&sdk.Implementation{Name: "late-authorization-fixture", Version: "1"}, nil)
-	if err := pluginmcp.RegisterClient(client); err != nil {
-		t.Fatal(err)
-	}
-	session, err := client.Connect(ctx, &sdk.CommandTransport{Command: command}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := session.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	methods, err := connectormcp.NewMethods()
-	if err != nil {
-		t.Fatal(err)
-	}
-	capability, err := pluginmcp.ResolveCapability(ctx, session, mcpconnector.Export, methods.Contract)
-	if err != nil {
-		t.Fatal(err)
-	}
-	start, err := methods.Start.Bind(capability)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, err = pluginmcp.WithInvocation(ctx, intent.Invocation)
-	if err != nil {
-		t.Fatal(err)
-	}
-	decision, err := start.CallCommand(ctx, pluginmcp.CommandID(intent.Invocation.ID), intent.Start)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return decision
 }
 
 func authorizationCrashStore(t *testing.T, path string) *sql.DB {

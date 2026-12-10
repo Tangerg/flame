@@ -7,11 +7,8 @@ export async function buildBackend({
   directory,
   compiler,
   target,
-  maximumFrameBytes,
   entryFileName = "start.mjs",
 }) {
-  if (!Number.isSafeInteger(maximumFrameBytes) || maximumFrameBytes < 1)
-    throw new TypeError("an explicit positive MCP frame capacity is required");
   if (
     typeof target !== "string" ||
     !/^node[1-9][0-9]*(?:\.[0-9]+)*$/.test(target)
@@ -23,7 +20,7 @@ export async function buildBackend({
     throw new TypeError("backend entry file must be an mjs filename");
   const entry = resolve(input);
   const bootstrap = "\0flame:backend-bootstrap";
-  const sdk = fileURLToPath(new URL("./src/mcp/bootstrap.ts", import.meta.url));
+  const sdk = fileURLToPath(new URL("./src/start.ts", import.meta.url));
   const bundle = await compiler({
     input: bootstrap,
     platform: "node",
@@ -44,7 +41,7 @@ export async function buildBackend({
         },
         load(id) {
           if (id === bootstrap)
-            return `import { startBackend } from "flame:bootstrap-sdk";\nawait startBackend({ maximumFrameBytes: ${maximumFrameBytes}, load: () => import("flame:author-backend") });\n`;
+            return `import { startBackend } from "flame:bootstrap-sdk";\nawait startBackend({ load: () => import("flame:author-backend") });\n`;
         },
         moduleParsed(info) {
           if (info.code === null || info.id.endsWith(".json")) return;

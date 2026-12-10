@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -49,20 +48,20 @@ func (r *requests) execute(ctx context.Context, method, id string, input frameva
 		return httpreq.Response{}, err
 	}
 	if prepared == nil {
-		return pluginmcp.DecodeReply[httpreq.Response](reply)
+		return pluginsdk.DecodeReply[httpreq.Response](reply)
 	}
 	if !prepared.NewlyAdmitted() {
 		return httpreq.Response{}, pluginstorage.ErrCommandUnconfirmed
 	}
 	response, callErr := r.perform(ctx, input)
-	encoded, err := pluginmcp.EncodeReply(response, callErr, nil)
+	encoded, err := pluginsdk.EncodeReply(response, callErr, nil)
 	if err != nil {
 		return httpreq.Response{}, err
 	}
 	if err := prepared.SettleExternal(ctx, encoded.Bytes(), nil); err != nil {
 		return httpreq.Response{}, err
 	}
-	return pluginmcp.DecodeReply[httpreq.Response](encoded.Bytes())
+	return pluginsdk.DecodeReply[httpreq.Response](encoded.Bytes())
 }
 
 // perform refuses only a request the client never sent; any later failure may
@@ -73,7 +72,7 @@ func (r *requests) perform(ctx context.Context, input framevalue.JSON) (httpreq.
 	}
 	var request httpreq.Request
 	if err := input.Decode(&request); err != nil {
-		return httpreq.Response{}, &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid HTTP request"}
+		return httpreq.Response{}, &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "web: invalid HTTP request"}
 	}
 	response, err := r.client.Do(ctx, &request)
 	if errors.Is(err, httpreq.ErrNotSent) {
@@ -85,11 +84,11 @@ func (r *requests) perform(ctx context.Context, input framevalue.JSON) (httpreq.
 	return *response, nil
 }
 
-func (r *requests) receipt(ctx context.Context, input pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
+func (r *requests) receipt(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
 	receipt, err := pluginstorage.ReadReceipt(ctx, r.db, input)
 	if err != nil || !receipt.Found {
 		return pluginsdk.ToolReceipt{}, err
 	}
-	result, err := pluginmcp.DecodeReply[httpreq.Response](receipt.Reply)
+	result, err := pluginsdk.DecodeReply[httpreq.Response](receipt.Reply)
 	return pluginsdk.ToolReceiptFrom(result, err, pluginsdk.RefusedToolFailure)
 }

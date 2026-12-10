@@ -14,11 +14,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	frame "github.com/Tangerg/frame/sdk/go"
 
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	skillspec "github.com/Tangerg/scope/skills"
 	"github.com/samber/lo"
 )
@@ -33,7 +31,6 @@ type learningArchives interface {
 
 type SkillLearningConfig struct {
 	Commands  *CommandCalls
-	Callbacks *pluginmcp.Callbacks
 	Utility   modeladapter.AuxiliaryResolver
 	Source    learningSkillSource
 	Proposals *SkillGovernance
@@ -43,7 +40,6 @@ type SkillLearningConfig struct {
 type SkillLearning struct {
 	contract  *plugincontract.Capability
 	commands  *CommandCalls
-	callbacks *pluginmcp.Callbacks
 	utility   modeladapter.AuxiliaryResolver
 	source    learningSkillSource
 	proposals *SkillGovernance
@@ -55,7 +51,7 @@ func NewSkillLearning(config SkillLearningConfig) (*SkillLearning, error) {
 		name  string
 		value any
 	}{
-		{"commands", config.Commands}, {"callbacks", config.Callbacks}, {"utility resolver", config.Utility},
+		{"commands", config.Commands}, {"utility resolver", config.Utility},
 		{"skill source", config.Source}, {"proposals", config.Proposals}, {"archives", config.Archives},
 	} {
 		if lo.IsNil(dependency.value) {
@@ -66,7 +62,7 @@ func NewSkillLearning(config SkillLearningConfig) (*SkillLearning, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &SkillLearning{contract: contract, commands: config.Commands, callbacks: config.Callbacks, utility: config.Utility, source: config.Source, proposals: config.Proposals, archives: config.Archives}, nil
+	return &SkillLearning{contract: contract, commands: config.Commands, utility: config.Utility, source: config.Source, proposals: config.Proposals, archives: config.Archives}, nil
 }
 
 func (s *SkillLearning) maintain(ctx context.Context, binding plugins.ContributionBinding, plan runs.MaintenancePlan, work run.CompletedWork) error {
@@ -83,7 +79,7 @@ func (s *SkillLearning) mine(ctx context.Context, binding plugins.ContributionBi
 	if err != nil {
 		return err
 	}
-	mining := maintenanceInvocation(ctx, method.Name(), plan, binding)
+	mining := maintenanceInvocation(ctx, method.Method().Name(), plan, binding)
 	binding, err = s.miningBinding(ctx, mining, binding)
 	if err != nil {
 		return err
@@ -97,9 +93,11 @@ func (s *SkillLearning) mine(ctx context.Context, binding plugins.ContributionBi
 		return err
 	}
 	state := &learningAdmission{models: newExternalCallLedger("skill learning", skilllearning.MaxModelCalls)}
-	reply, err := invokeResolvedCommand[skilllearning.Run, skilllearning.MineResult](mining, s.commands, method.Name(), request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, func(ctx context.Context, _ plugins.ContributionBinding, session *sdk.ClientSession) (sdk.ParamsBase, func() error, error) {
-		return s.grantMetadata(ctx, session, plan, state)
-	})
+	services, err := s.services(plan, state)
+	if err != nil {
+		return err
+	}
+	reply, err := invokeResolvedCommand[skilllearning.Run, skilllearning.MineResult](mining, s.commands, method.Method().Name(), request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, services...)
 	_, callbackErr := state.outcome()
 	if err := errors.Join(err, callbackErr); err != nil {
 		return fmt.Errorf("skill learning: mine: %w", err)
@@ -124,25 +122,12 @@ func (s *SkillLearning) miningBinding(ctx, mining context.Context, selected plug
 	return s.commands.original(ctx, record.Snapshot())
 }
 
-func (s *SkillLearning) grantMetadata(ctx context.Context, session *sdk.ClientSession, plan runs.MaintenancePlan, state *learningAdmission) (sdk.ParamsBase, func() error, error) {
-	grant, release, err := s.grant(ctx, session, plan, state)
-	if err != nil {
-		return sdk.ParamsBase{}, nil, err
-	}
-	metadata, err := pluginmcp.CallbackMetadata(grant)
-	if err != nil {
-		release()
-		return sdk.ParamsBase{}, nil, err
-	}
-	return metadata, func() error { release(); return nil }, nil
-}
-
 func (s *SkillLearning) archive(ctx context.Context, binding plugins.ContributionBinding, plan runs.MaintenancePlan, now time.Time) error {
 	method, err := skilllearning.ArchiveMethod()
 	if err != nil {
 		return err
 	}
-	reply, err := invokeResolvedCommand[skilllearning.ArchiveRequest, skilllearning.ArchiveAdvice](maintenanceInvocation(ctx, method.Name(), plan, binding), s.commands, method.Name(), skilllearning.ArchiveRequest{Now: now}, func(advice skilllearning.ArchiveAdvice) error { return advice.Validate(now) }, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, nil)
+	reply, err := invokeResolvedCommand[skilllearning.ArchiveRequest, skilllearning.ArchiveAdvice](maintenanceInvocation(ctx, method.Method().Name(), plan, binding), s.commands, method.Method().Name(), skilllearning.ArchiveRequest{Now: now}, func(advice skilllearning.ArchiveAdvice) error { return advice.Validate(now) }, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil })
 	if err != nil {
 		return fmt.Errorf("skill learning: archive advice: %w", err)
 	}

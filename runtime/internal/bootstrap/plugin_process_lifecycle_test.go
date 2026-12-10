@@ -5,9 +5,9 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,11 +25,7 @@ import (
 )
 
 func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
-	url := poMCPRemote(t, "record")
-	source := poMCPPackage(t, map[string]string{
-		"plugin.json": poMCPManifest,
-		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, url) + `}}`,
-	})
+	source := poMCPPackage(t, echoPackage(t, echoBackend(t, "reviews", "record")))
 	authorPluginPackage(t, source)
 	runnerDir := disttest.TempDirectory(t)
 	cfg := testRuntimeConfigAt(t, disttest.TempDirectory(t), runnerDir)
@@ -53,7 +49,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 			t.Errorf("release the reserved backend use: %v", err)
 		}
 	}()
-	if current := framework.Observations(); len(current) != 1 || current[0].ID != instanceID {
+	if current := framework.Observations(); !slices.ContainsFunc(current, func(instance framehost.InstanceObservation) bool { return instance.ID == instanceID }) {
 		t.Fatalf("reserved use did not retain the connected backend: %+v", current)
 	}
 	original, err := daemon.Identity(ctx)
@@ -118,10 +114,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	marker := filepath.Join(t.TempDir(), "pid")
-	source := poMCPPackage(t, map[string]string{
-		"plugin.json": poMCPManifest,
-		"mcp.json":    fmt.Sprintf(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":{"type":"stdio","command":%q,"args":["blocked",%q]}}}`, fixturePluginCommand, marker),
-	})
+	source := poMCPPackage(t, echoPackage(t, map[string]any{"id": "reviews", "command": fixturePluginCommand, "args": []string{"blocked", marker}}))
 	authorPluginPackage(t, source)
 	first := poMCPOpen(t, cfg)
 	installed := poMCPActivate(first, source)

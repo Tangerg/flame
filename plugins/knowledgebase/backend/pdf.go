@@ -4,32 +4,28 @@ import (
 	"context"
 	"errors"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 var errPDFTruncated = errors.New("knowledge base: the selected render has truncated text")
 
-func (l *library) importPDF(ctx context.Context, command pluginmcp.Command[wire.ImportPDFInput]) (knowledge.Header, error) {
-	original, err := command.RequestInput()
-	if err != nil {
-		return knowledge.Header{}, err
-	}
-	return l.indexDocument(ctx, wire.ImportPDF, string(command.ID), original, func(ctx context.Context) (knowledge.Draft, int64, error) {
-		input := command.Input
+func (l *library) importPDF(ctx context.Context, invocation frame.Invocation, input wire.ImportPDFInput) (knowledge.Header, error) {
+	return l.indexDocument(ctx, wire.ImportPDF, invocation.CommandID(), invocation.Input(), func(ctx context.Context) (knowledge.Draft, int64, error) {
 		if err := requireHuman(ctx); err != nil {
 			return knowledge.Draft{}, 0, err
 		}
 		if err := requireProject(input.Project); err != nil {
 			return knowledge.Draft{}, 0, err
 		}
-		contract, methods, err := researchartifact.Contract()
+		_, methods, err := researchartifact.Contract()
 		if err != nil {
 			return knowledge.Draft{}, 0, err
 		}
-		result, err := callArtifact(ctx, l, input.Source.InstallationID, contract, methods.ExtractPDF, researchartifact.PDFRequest{
+		result, err := callArtifact(ctx, l, input.Source.InstallationID, methods.ExtractPDF, researchartifact.PDFRequest{
 			Project: input.Project, ID: input.Source.ID, Revision: input.Source.Revision, Render: input.Source.Render,
 		})
 		if err != nil {
@@ -53,13 +49,8 @@ func (l *library) importPDF(ctx context.Context, command pluginmcp.Command[wire.
 	})
 }
 
-func (l *library) correctPDF(ctx context.Context, command pluginmcp.Command[wire.CorrectPDFInput]) (knowledge.Header, error) {
-	original, err := command.RequestInput()
-	if err != nil {
-		return knowledge.Header{}, err
-	}
-	return l.indexDocument(ctx, wire.CorrectPDF, string(command.ID), original, func(ctx context.Context) (knowledge.Draft, int64, error) {
-		input := command.Input
+func (l *library) correctPDF(ctx context.Context, invocation frame.Invocation, input wire.CorrectPDFInput) (knowledge.Header, error) {
+	return l.indexDocument(ctx, wire.CorrectPDF, invocation.CommandID(), invocation.Input(), func(ctx context.Context) (knowledge.Draft, int64, error) {
 		if err := requireHuman(ctx); err != nil {
 			return knowledge.Draft{}, 0, err
 		}

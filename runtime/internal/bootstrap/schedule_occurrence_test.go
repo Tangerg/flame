@@ -26,24 +26,18 @@ func TestAutomaticScheduleDispatchUsesItsCapturedProject(t *testing.T) {
 		if err := os.CopyFS(source, os.DirFS(packaged)); err != nil {
 			t.Fatal(err)
 		}
-		rename := strings.NewReplacer(
-			`"flame.schedules"`, `"example.project-check"`,
-			`"schedules": {`, `"project-check": {`,
-			`"server": "schedules"`, `"server": "project-check"`,
-			`"schedules-provider"`, `"project-check-trigger"`,
-		)
-		for _, path := range []string{"plugin.json", "mcp.json", "io.github.tangerg.flame/declaration.json"} {
-			file := filepath.Join(source, path)
-			data, err := os.ReadFile(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(file, []byte(rename.Replace(string(data))), 0600); err != nil {
-				t.Fatal(err)
-			}
+		// The backend binary fixes its unit and export names; only the
+		// package identity distinguishes the independent installation.
+		manifest := filepath.Join(source, testManifestPath)
+		data, err := os.ReadFile(manifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(manifest, []byte(strings.Replace(string(data), `"flame.schedules"`, `"example.project-check"`, 1)), 0600); err != nil {
+			t.Fatal(err)
 		}
 		authorPluginPackage(t, source)
-		testAutomaticScheduleDispatch(t, source, "project-check", true)
+		testAutomaticScheduleDispatch(t, source, "schedules", true)
 	})
 }
 

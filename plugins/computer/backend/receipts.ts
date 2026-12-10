@@ -3,19 +3,18 @@ import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { isAbsolute } from "node:path";
 import {
   Refusal,
-  admittedInvocation,
-  invocationConflictCode,
+  commandConflictCode,
   InvocationScope,
   canonicalJSON,
   digestJSON,
   parseJSON,
+  validCommand,
   type Invocation,
   type ReceiptRequest,
-} from "@flame/backend-sdk/mcp";
-import { validCommand } from "@flame/backend-sdk/mcp/contract";
-import type { ToolReceipt } from "@flame/backend-sdk";
+  type ToolReceipt,
+} from "@flame/backend-sdk";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { admitToolResult, projectToolOutput } from "./tool-result";
+import { admitToolResult, toolResult } from "./tool-result";
 import { evidenceBytes, receiptUsageSQL } from "./receiptEvidence";
 import { refusal } from "./refusal";
 import {
@@ -75,7 +74,7 @@ const columns =
 
 function conflict(): never {
   throw new Refusal(
-    invocationConflictCode,
+    commandConflictCode,
     "original computer command identity binds different evidence",
   );
 }
@@ -102,13 +101,10 @@ function evidence(
 }
 
 function storedOriginal(row: ReceiptRow): OriginalCommand {
-  const invocation = admittedInvocation(
-    parseJSON(row.invocation),
-    InvocationScope.Installation,
-  );
+  const invocation = parseJSON(row.invocation) as unknown as Invocation;
   const input = parseJSON(row.input);
   if (
-    !invocation ||
+    invocation?.target?.scope !== InvocationScope.Installation ||
     canonicalJSON(invocation) !== row.invocation ||
     !validCommand(row.id) ||
     !validCommand(row.method) ||
@@ -329,7 +325,7 @@ export class Receipts {
   ): void {
     if (kind === "tool") {
       admitToolResult(outcome);
-      projectToolOutput(method, outcome);
+      toolResult(method, outcome);
     } else commandReply(outcome);
   }
 
@@ -392,12 +388,8 @@ export class Receipts {
   toolReceipt(request: ReceiptRequest): ToolReceipt {
     const original = this.#original(request, "tool");
     if (original?.state !== "settled") return {};
-    const result = original.outcome as CallToolResult;
     return {
-      result: {
-        output: projectToolOutput(original.method, result),
-        ...(result.isError ? { isError: true } : {}),
-      },
+      result: toolResult(original.method, original.outcome as CallToolResult),
     };
   }
 

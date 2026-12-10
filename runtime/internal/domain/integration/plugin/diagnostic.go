@@ -22,17 +22,15 @@ const (
 	ComponentFlameExtension ComponentKind = "flameExtension"
 	ComponentExtensionField ComponentKind = "extensionField"
 	ComponentContribution   ComponentKind = "contribution"
-	ComponentMCP            ComponentKind = "mcp"
-	ComponentMCPServer      ComponentKind = "mcpServer"
 	ComponentSkills         ComponentKind = "skills"
 	ComponentSkill          ComponentKind = "skill"
 )
 
 func (k ComponentKind) Named() (bool, error) {
 	switch k {
-	case ComponentManifestField, ComponentExtensionField, ComponentContribution, ComponentMCPServer, ComponentSkill:
+	case ComponentManifestField, ComponentExtensionField, ComponentContribution, ComponentSkill:
 		return true, nil
-	case ComponentFlameExtension, ComponentMCP, ComponentSkills:
+	case ComponentFlameExtension, ComponentSkills:
 		return false, nil
 	default:
 		return false, fmt.Errorf("%w: diagnostic component kind %q", ErrInvalid, k)

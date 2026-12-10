@@ -211,16 +211,6 @@ func endpointPath(name string) string {
 	return endpointNamed(name).Path
 }
 
-func RegisterCallbackEndpoints(mux *http.ServeMux, rpc http.Handler) {
-	for _, route := range endpointRegistry.Endpoints {
-		switch route.Kind {
-		case EndpointKindRPC:
-			mux.Handle(route.Method+" "+route.Path, rpc)
-		case EndpointKindSidecar, endpointKindControl:
-		}
-	}
-}
-
 func registerEndpoints(router *chi.Mux, server *Server) {
 	for _, endpoint := range endpointRegistry.Endpoints {
 		handler := endpoint.handler

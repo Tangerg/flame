@@ -24,16 +24,23 @@ type Attempt interface {
 	Close()
 }
 
-type Connections interface {
+// Realizer owns the live connections of the servers of one origin.
+type Realizer interface {
 	Statuses() []mcpserver.ConnectionStatus
-	ConfirmExternalDirectory()
 	// A matching attempt keeps its ownership, so there is no new attempt to run.
 	EnsureConnection(ctx context.Context, target mcpserver.Server) (Attempt, error)
 	BeginReconnect(ctx context.Context, target mcpserver.Server) (Attempt, error)
-	BeginAuthorize(ctx context.Context, name mcpserver.ID, recipient framevalue.Digest) (Attempt, error)
-	Probe(ctx context.Context, server mcpserver.Server) error
 	Refuse(ctx context.Context, name mcpserver.ID, failure mcpserver.ConnectionFailure) error
 	Detach(name mcpserver.ID) error
+}
+
+// Connections realizes external servers, which alone need authorization,
+// probing and a directory.
+type Connections interface {
+	Realizer
+	ConfirmExternalDirectory()
+	BeginAuthorize(ctx context.Context, name mcpserver.ID, recipient framevalue.Digest) (Attempt, error)
+	Probe(ctx context.Context, server mcpserver.Server) error
 }
 
 type registry interface {
@@ -81,6 +88,7 @@ type Coordinator struct {
 	exposureStore exposureStore
 	toolCatalog   toolCatalog
 	connections   Connections
+	backends      Realizer
 	mutationMu    sync.Mutex
 	external      ExternalWorkflow
 	invalidations invalidation.Publish
@@ -95,6 +103,8 @@ type Config struct {
 	ExposureStore exposureStore
 	ToolCatalog   toolCatalog
 	Connections   Connections
+	// Backends realizes installed backends.
+	Backends      Realizer
 	Invalidations invalidation.Publish
 }
 
@@ -105,7 +115,7 @@ func New(cfg Config) (*Coordinator, error) {
 	}{
 		{"registry", cfg.Registry}, {"directory", cfg.Directory}, {"exposure store", cfg.ExposureStore},
 		{"external workflow", cfg.External},
-		{"live connections", cfg.Connections}, {"tool catalog", cfg.ToolCatalog},
+		{"live connections", cfg.Connections}, {"backends", cfg.Backends}, {"tool catalog", cfg.ToolCatalog},
 		{"invalidations", cfg.Invalidations},
 	} {
 		if lo.IsNil(required.value) {
@@ -119,8 +129,16 @@ func New(cfg Config) (*Coordinator, error) {
 		exposureStore: cfg.ExposureStore,
 		toolCatalog:   cfg.ToolCatalog,
 		connections:   cfg.Connections,
+		backends:      cfg.Backends,
 		invalidations: cfg.Invalidations,
 	}, nil
+}
+
+func (c *Coordinator) realizer(id mcpserver.ID) Realizer {
+	if id.Origin().Kind() == mcpserver.OriginInstallation {
+		return c.backends
+	}
+	return c.connections
 }
 
 func (c *Coordinator) BeginShutdown() {

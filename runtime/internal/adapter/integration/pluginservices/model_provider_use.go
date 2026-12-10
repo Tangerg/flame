@@ -5,7 +5,6 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
@@ -39,7 +38,7 @@ func (u *providerUse) enter(ctx context.Context) (context.Context, func(), error
 	u.mu.Lock()
 	if u.phase != providerUseActive || u.lifetime.Err() != nil {
 		u.mu.Unlock()
-		return nil, nil, pluginmcp.ErrStaleCall
+		return nil, nil, errUseClosed
 	}
 	u.calls.Add(1)
 	u.mu.Unlock()
@@ -58,7 +57,7 @@ func (u *providerUse) Close(ctx context.Context) error {
 	}
 	u.phase = providerUseRetiring
 	u.mu.Unlock()
-	u.cancel(pluginmcp.ErrStaleCall)
+	u.cancel(errUseClosed)
 	u.calls.Wait()
 	if err := u.retireHandle(ctx); err != nil {
 		return err
@@ -88,9 +87,9 @@ func (u *providerUse) retireHandle(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		u.retirementInvocation, err = pluginmcp.InvocationFromContext(ctx)
+		u.retirementInvocation, _ = framecall.InvocationFrom(ctx)
 	} else {
-		ctx, err = pluginmcp.WithInvocation(ctx, u.retirementInvocation)
+		ctx, err = framecall.WithInvocation(ctx, u.retirementInvocation)
 	}
 	if err != nil {
 		return err

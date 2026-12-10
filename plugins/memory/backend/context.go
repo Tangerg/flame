@@ -8,22 +8,15 @@ import (
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 const contextTokenBudget = 4096
 
-func (m memoryServer) context(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[rpc.ContextInput]) (rpc.ContextResult, error) {
-	input := command.Input
+func (m memoryServer) context(ctx context.Context, input rpc.ContextInput) (rpc.ContextResult, error) {
 	var resolve func(context.Context) (coordination.Embedder, error)
 	if input.EmbeddingSpace != "" {
-		grant, err := pluginmcp.CallbackFromContext(ctx)
-		if err != nil {
-			return rpc.ContextResult{}, err
-		}
 		resolve = func(context.Context) (coordination.Embedder, error) {
-			return remoteModels{grant: grant, space: input.EmbeddingSpace}, nil
+			return remoteModels{host: m.host, space: input.EmbeddingSpace}, nil
 		}
 	}
 	read, err := coordination.NewReadModel(m.store, resolve)

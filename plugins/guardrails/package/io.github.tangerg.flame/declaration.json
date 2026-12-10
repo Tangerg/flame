@@ -1,17 +1,23 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
-  "onDemandServers": ["guardrails"],
+  "managedBackends": [
+    {
+      "id": "guardrails",
+      "command": "./bin/guardrails"
+    }
+  ],
+  "onDemandServers": [
+    "guardrails"
+  ],
   "contributions": [
     {
       "id": "guardrails-policy",
       "server": "guardrails",
-      "export": "policy",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     },
     {
       "id": "guardrails-input",
       "server": "guardrails",
-      "export": "input",
       "contract": "io.github.tangerg.flame/contracts/input.generated.json"
     }
   ]

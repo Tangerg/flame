@@ -8,16 +8,16 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Contracts struct {
 	Capability *plugincontract.Capability
-	List       *pluginmcp.Method[wire.ListInput, wire.Page]
-	Create     *pluginmcp.Method[schedule.Draft, schedule.Snapshot]
-	Update     *pluginmcp.Method[scheduling.UpdateCommand, schedule.Snapshot]
-	Delete     *pluginmcp.Method[wire.DeleteInput, wire.DeleteResult]
-	RunNow     *pluginmcp.Method[wire.ItemInput, schedule.RunReference]
+	List       frame.TypedMethod[wire.ListInput, wire.Page]
+	Create     frame.TypedMethod[schedule.Draft, schedule.Snapshot]
+	Update     frame.TypedMethod[scheduling.UpdateCommand, schedule.Snapshot]
+	Delete     frame.TypedMethod[wire.DeleteInput, wire.DeleteResult]
+	RunNow     frame.TypedMethod[wire.ItemInput, schedule.RunReference]
 }
 
 func NewContracts() (Contracts, error) {
@@ -25,14 +25,14 @@ func NewContracts() (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
-	methods := pluginmcp.NewMethodSet(capability)
+	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability: capability,
-		List:       pluginmcp.Implement[wire.ListInput, wire.Page](methods, wire.List),
-		Create:     pluginmcp.Implement[schedule.Draft, schedule.Snapshot](methods, wire.Create),
-		Update:     pluginmcp.Implement[scheduling.UpdateCommand, schedule.Snapshot](methods, wire.Update),
-		Delete:     pluginmcp.Implement[wire.DeleteInput, wire.DeleteResult](methods, wire.Delete),
-		RunNow:     pluginmcp.Implement[wire.ItemInput, schedule.RunReference](methods, wire.RunNow),
+		List:       plugincontract.Bind[wire.ListInput, wire.Page](methods, wire.List),
+		Create:     plugincontract.Bind[schedule.Draft, schedule.Snapshot](methods, wire.Create),
+		Update:     plugincontract.Bind[scheduling.UpdateCommand, schedule.Snapshot](methods, wire.Update),
+		Delete:     plugincontract.Bind[wire.DeleteInput, wire.DeleteResult](methods, wire.Delete),
+		RunNow:     plugincontract.Bind[wire.ItemInput, schedule.RunReference](methods, wire.RunNow),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

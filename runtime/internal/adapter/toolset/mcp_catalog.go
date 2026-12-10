@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -32,10 +33,14 @@ func (r *Resolver) resolveMCPTools(ctx context.Context, retained *Retained) ([]t
 }
 
 func (r *Resolver) mcpSnapshot() []mcp.Tool {
-	if snapshot := r.mcp.Load(); snapshot != nil {
-		return *snapshot
+	var snapshot []mcp.Tool
+	if installed := r.backendTools.Load(); installed != nil {
+		snapshot = append(snapshot, *installed...)
 	}
-	return nil
+	if external := r.externalTools.Load(); external != nil {
+		snapshot = append(snapshot, *external...)
+	}
+	return snapshot
 }
 
 func (r *Resolver) exposedMCPTools(ctx context.Context) ([]toolcontract.Tool, error) {
@@ -52,9 +57,17 @@ func (r *Resolver) exposedMCPTools(ctx context.Context) ([]toolcontract.Tool, er
 	return selected, nil
 }
 
-func (r *Resolver) SetMCPTools(tools []mcp.Tool) {
+func (r *Resolver) SetExternalTools(tools []mcp.Tool) {
 	snapshot := slices.Clone(tools)
-	r.mcp.Store(&snapshot)
+	r.externalTools.Store(&snapshot)
+}
+
+func (r *Resolver) SetBackendTools(tools []backend.Tool) {
+	snapshot := make([]mcp.Tool, len(tools))
+	for index, tool := range tools {
+		snapshot[index] = tool
+	}
+	r.backendTools.Store(&snapshot)
 }
 
 func (r *Resolver) disabledMCPTools(ctx context.Context) (map[domaintool.Ref]struct{}, error) {

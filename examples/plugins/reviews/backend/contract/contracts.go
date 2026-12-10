@@ -10,16 +10,15 @@ package reviews
 import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Contracts struct {
 	Capability *plugincontract.Capability
-	List       *pluginmcp.Method[struct{}, ListResult]
-	Update     *pluginmcp.Method[Update, UpdateResult]
-	Analyzers  *pluginmcp.Method[struct{}, Analysis]
+	List       frame.TypedMethod[struct{}, ListResult]
+	Update     frame.TypedMethod[Update, UpdateResult]
+	Analyzers  frame.TypedMethod[struct{}, Analysis]
 }
 
 type ListResult struct {
@@ -27,21 +26,21 @@ type ListResult struct {
 }
 
 func NewContracts() (Contracts, error) {
-	list, err := pluginmcp.NewMethod[struct{}, ListResult](frame.MethodConfig{
+	list, err := frame.NewTypedMethod[struct{}, ListResult](frame.MethodConfig{
 		Name: "io.github.tangerg.flame.examples/reviews.list", Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Read the review backend's current review and revision.",
 	})
 	if err != nil {
 		return Contracts{}, err
 	}
-	update, err := pluginmcp.NewMethod[Update, UpdateResult](frame.MethodConfig{
+	update, err := frame.NewTypedMethod[Update, UpdateResult](frame.MethodConfig{
 		Name: "io.github.tangerg.flame.examples/reviews.update", Kind: frame.Command, Target: extension.ScopeInstallation,
 		Description: "Change one review's status using its inspected revision.",
 	})
 	if err != nil {
 		return Contracts{}, err
 	}
-	analyzers, err := pluginmcp.NewMethod[struct{}, Analysis](frame.MethodConfig{Name: "io.github.tangerg.flame.examples/reviews.analyzers", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Analyze the current review through its installed analyzer collection and return admitted findings."})
+	analyzers, err := frame.NewTypedMethod[struct{}, Analysis](frame.MethodConfig{Name: "io.github.tangerg.flame.examples/reviews.analyzers", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Analyze the current review through its installed analyzer collection and return admitted findings."})
 	if err != nil {
 		return Contracts{}, err
 	}

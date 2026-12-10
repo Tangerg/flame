@@ -7,13 +7,13 @@ import (
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Contracts struct {
 	Capability *plugincontract.Capability
-	Execute    *pluginmcp.Method[wire.ExecuteInput, sandbox.Result]
-	Limits     *pluginmcp.Method[struct{}, wire.Limits]
+	Execute    frame.TypedMethod[wire.ExecuteInput, sandbox.Result]
+	Limits     frame.TypedMethod[struct{}, wire.Limits]
 }
 
 func NewContracts() (Contracts, error) {
@@ -21,11 +21,11 @@ func NewContracts() (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
-	methods := pluginmcp.NewMethodSet(capability)
+	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability: capability,
-		Execute:    pluginmcp.Implement[wire.ExecuteInput, sandbox.Result](methods, contracts.ExecuteV1Method),
-		Limits:     pluginmcp.Implement[struct{}, wire.Limits](methods, contracts.LimitsV2Method),
+		Execute:    plugincontract.Bind[wire.ExecuteInput, sandbox.Result](methods, contracts.ExecuteV1Method),
+		Limits:     plugincontract.Bind[struct{}, wire.Limits](methods, contracts.LimitsV2Method),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

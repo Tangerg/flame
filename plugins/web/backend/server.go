@@ -8,10 +8,10 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/web/internal/contract"
 	"github.com/Tangerg/flame/plugins/web/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 
 	"github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/httpreq"
@@ -39,14 +39,14 @@ func readTool[P, R any](name, description string, read func(context.Context, P) 
 }
 
 const (
-	searchTool       = "search"
-	fetchTool        = "fetch"
-	readPageTool     = "read_page"
-	requestTool      = "request"
-	capabilityExport = "web"
+	searchTool   = "search"
+	fetchTool    = "fetch"
+	readPageTool = "read_page"
+	requestTool  = "request"
+	contribution = "web-operations"
 )
 
-const serverInstructions = "Search the web, read pages, and call HTTP APIs."
+const toolSummary = "Search the web, read pages, and call HTTP APIs."
 
 const (
 	searchDescription = "Search the web for pages, with their titles, URLs and snippets.\n\n" +
@@ -89,33 +89,42 @@ type requestArgs struct {
 	TimeoutMS int               `json:"timeout_ms,omitzero" jsonschema:"minimum=1,maximum=120000" jsonschema_description:"Time limit in milliseconds, up to 120000. Defaults to 30000."`
 }
 
-func newServer(research *research, requests *requests) (*sdk.Server, error) {
+func newUnit(research *research, requests *requests) (backend.Unit, error) {
 	if research == nil || requests == nil {
-		return nil, errors.New("web: research and request owners are required")
+		return backend.Unit{}, errors.New("web: research and request owners are required")
 	}
 	contracts, err := rpc.NewContracts()
 	if err != nil {
-		return nil, err
-	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.web", Version: "2.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
-	backend, err := pluginmcp.NewBackend(server)
-	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
 	tools, err := webTools(contracts, research, requests)
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	if err := pluginsdk.RegisterTools(server, tools...); err != nil {
-		return nil, err
+	methods, err := implementMethods(contracts, research, requests)
+	if err != nil {
+		return backend.Unit{}, err
 	}
-	if err := registerMethods(backend, contracts, research, requests); err != nil {
-		return nil, err
-	}
-	if err := backend.Publish(); err != nil {
-		return nil, err
-	}
-	return server, nil
+	request := contracts.Request.Method().Name()
+	return backend.Unit{
+		Name:          "web",
+		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{contribution: methods},
+				ToolSummary:   toolSummary,
+				Tools:         tools,
+				ToolReceipts: func(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
+					if input.Method != requestTool {
+						return pluginsdk.ToolReceipt{}, nil
+					}
+					input.Method = request
+					return requests.receipt(ctx, input)
+				},
+				Receipts: pluginstorage.Receipts(requests.db),
+			}, nil
+		},
+	}, nil
 }
 
 func webTools(contracts rpc.Contracts, research *research, requests *requests) ([]tool.Tool, error) {
@@ -138,11 +147,11 @@ func webTools(contracts rpc.Contracts, research *research, requests *requests) (
 		if err != nil {
 			return httpreq.Response{}, err
 		}
-		input, err := pluginmcp.RequestInput(ctx)
+		input, err := pluginsdk.ToolInput(ctx)
 		if err != nil {
 			return httpreq.Response{}, err
 		}
-		response, err := requests.execute(ctx, contracts.Request.Name(), id, input)
+		response, err := requests.execute(ctx, contracts.Request.Method().Name(), id, input)
 		return response, pluginsdk.RefusedToolFailure(err)
 	})
 	if err != nil {
@@ -151,37 +160,24 @@ func webTools(contracts rpc.Contracts, research *research, requests *requests) (
 	return []tool.Tool{search, fetch, readPage, request}, nil
 }
 
-func registerMethods(backend *pluginmcp.Backend, contracts rpc.Contracts, research *research, requests *requests) error {
-	toolReceipts, err := pluginsdk.ToolReceiptQuery()
-	if err != nil {
-		return err
+func implementMethods(contracts rpc.Contracts, research *research, requests *requests) ([]frame.Implementation, error) {
+	request, requestErr := contracts.Request.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ httpreq.Request) (httpreq.Response, error) {
+		return requests.execute(ctx, invocation.Member(), invocation.CommandID(), invocation.Input())
+	})
+	search, searchErr := contracts.Search.ImplementQuery(func(ctx context.Context, input web.SearchRequest) (wire.SearchResponse, error) {
+		response, err := research.searchWeb(ctx, input)
+		return response, pluginsdk.Refuse(err, classify)
+	})
+	fetch, fetchErr := contracts.Fetch.ImplementQuery(func(ctx context.Context, input web.FetchRequest) (capture.Page, error) {
+		page, err := research.fetchPage(ctx, input)
+		return page, pluginsdk.Refuse(err, classify)
+	})
+	browse, browseErr := contracts.Browse.ImplementQuery(func(ctx context.Context, input wire.BrowseInput) (capture.Page, error) {
+		page, err := research.browse(ctx, input)
+		return page, pluginsdk.Refuse(err, classify)
+	})
+	if err := errors.Join(requestErr, searchErr, fetchErr, browseErr); err != nil {
+		return nil, err
 	}
-	return errors.Join(
-		pluginstorage.RegisterReceipts(backend, requests.db),
-		contracts.Request.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[httpreq.Request]) (httpreq.Response, error) {
-			input, err := command.RequestInput()
-			if err != nil {
-				return httpreq.Response{}, err
-			}
-			return requests.execute(ctx, contracts.Request.Name(), string(command.ID), input)
-		}),
-		toolReceipts.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginmcp.ReceiptRequest]) (pluginsdk.ToolReceipt, error) {
-			input := command.Input
-			if input.Method != requestTool {
-				return pluginsdk.ToolReceipt{}, nil
-			}
-			input.Method = contracts.Request.Name()
-			return requests.receipt(ctx, input)
-		}),
-		contracts.Search.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[web.SearchRequest]) (wire.SearchResponse, error) {
-			return research.searchWeb(ctx, command.Input)
-		}),
-		contracts.Fetch.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[web.FetchRequest]) (capture.Page, error) {
-			return research.fetchPage(ctx, command.Input)
-		}),
-		contracts.Browse.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.BrowseInput]) (capture.Page, error) {
-			return research.browse(ctx, command.Input)
-		}),
-		backend.BindCapability(capabilityExport, contracts.Capability),
-	)
+	return []frame.Implementation{request, search, fetch, browse}, nil
 }

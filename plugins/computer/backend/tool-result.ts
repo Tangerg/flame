@@ -1,5 +1,11 @@
 import { MIMEType } from "node:util";
-import { canonicalJSON, parseJSON } from "@flame/backend-sdk/mcp";
+import {
+  canonicalJSON,
+  parseJSON,
+  type ToolCitation,
+  type ToolOutput,
+  type ToolResult,
+} from "@flame/backend-sdk";
 import {
   CallToolResultSchema,
   type CallToolResult,
@@ -24,11 +30,7 @@ interface ToolContent {
   text?: string;
   media?: ToolMedia;
   metadata?: JSONRecord;
-  citations?: unknown[];
-}
-export interface ToolOutput {
-  content?: ToolContent[];
-  details?: unknown;
+  citations?: ToolCitation[];
 }
 
 function record(value: unknown): JSONRecord {
@@ -93,7 +95,7 @@ function bytes(value: string, mimeType?: string): ToolMedia {
   };
 }
 
-function portableCitation(value: unknown): JSONRecord {
+function portableCitation(value: unknown): ToolCitation {
   const citation = record(value);
   fields(citation, ["source", "title", "quote"]);
   const source = record(citation.source);
@@ -115,7 +117,7 @@ function portableCitation(value: unknown): JSONRecord {
   if (title.trim() !== title)
     throw new Error("computer: tool citation title has surrounding whitespace");
   return {
-    source,
+    source: source as ToolCitation["source"],
     ...(title ? { title } : {}),
     ...(quote ? { quote } : {}),
   };
@@ -297,12 +299,16 @@ export function admitToolResult(
   canonicalJSON(value);
 }
 
-// Receipts retain the admitted MCP result once; this is only its public Scope
-// ToolOutput wire projection.
-export function projectToolOutput(
-  method: string,
-  result: CallToolResult,
-): ToolOutput {
+// Receipts retain the engine's admitted MCP result once; this is only its
+// Scope Tool result projection.
+export function toolResult(method: string, result: CallToolResult): ToolResult {
+  return {
+    output: projectToolOutput(method, result),
+    ...(result.isError ? { isError: true } : {}),
+  };
+}
+
+function projectToolOutput(method: string, result: CallToolResult): ToolOutput {
   admitToolResult(result);
   const detached = parseJSON(canonicalJSON(result)) as CallToolResult;
   const content = detached.content.flatMap((value) => {

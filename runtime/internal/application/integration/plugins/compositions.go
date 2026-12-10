@@ -121,7 +121,7 @@ func resolveCompositionMembers(composition plugin.OrderedComposition, snapshotFo
 		if err != nil {
 			return nil, err
 		}
-		bindings = append(bindings, ContributionBinding{InstallationID: member.Installation, ContributionID: member.Contribution, Digest: snapshot.Selected.Digest(), ServerID: id, ServerName: contribution.Server, Export: contribution.Export, Contract: contribution.Contract})
+		bindings = append(bindings, ContributionBinding{InstallationID: member.Installation, ContributionID: member.Contribution, Digest: snapshot.Selected.Digest(), ServerID: id, ServerName: contribution.Server, Contract: contribution.Contract})
 	}
 	return bindings, nil
 }

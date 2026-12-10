@@ -3,13 +3,11 @@
 | Consumer                   | Entry                                                                |
 | -------------------------- | -------------------------------------------------------------------- |
 | Generic Go plugin host     | `github.com/Tangerg/frame/sdk/go`                                    |
-| Flame Go MCP author        | `github.com/Tangerg/flame/sdk/go/plugin/mcp`                          |
-| Flame TypeScript backend   | `@flame/backend-sdk/mcp`                                             |
 | Generic browser host       | `@frame/sdk/browser`, `@frame/sdk/react`                             |
 | Generic TypeScript values  | `@frame/sdk`, `@frame/sdk/json`                                      |
 | Local Go host              | `github.com/Tangerg/flame/runtime`                                   |
 | Remote Go client           | `github.com/Tangerg/flame/sdk/go/client` (package `client`)           |
-| Go backend author          | `github.com/Tangerg/flame/sdk/go/plugin`                              |
+| Go backend author          | `github.com/Tangerg/flame/sdk/go/plugin`, `.../plugin/backend`         |
 | TypeScript backend author  | `@flame/backend-sdk`                                                 |
 | Memory role implementation | `github.com/Tangerg/flame/sdk/go/plugin/memory`                       |
 | Shared wire/options        | `github.com/Tangerg/flame/sdk/go/protocol`                            |

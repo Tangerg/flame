@@ -21,7 +21,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
@@ -136,13 +135,7 @@ func disableOriginalScheduleBinding(t *testing.T, cfg assemblyConfig) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	callbacks := pluginmcp.NewCallbacks()
-	defer func() {
-		if err := callbacks.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	framework, err := buildFramework(t.Context(), cfg, lifetime, packages, callbacks, func(invalidation.Notice) {})
+	framework, err := buildFramework(t.Context(), cfg, lifetime, packages, func(invalidation.Notice) {})
 	if err != nil {
 		t.Fatal(err)
 	}

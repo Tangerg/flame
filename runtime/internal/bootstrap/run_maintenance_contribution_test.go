@@ -78,13 +78,13 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if original := binding.Snapshot(); original.Method != method.Name() || original.Provider.InstallationID.String() != installed.ID || !original.Phase.WasDispatched() {
+	if original := binding.Snapshot(); original.Method != method.Method().Name() || original.Provider.InstallationID.String() != installed.ID || !original.Phase.WasDispatched() {
 		t.Fatalf("original completed Run command = %+v", original)
 	}
 	fake := runtime.Endpoint().Invoke(ctx, delivery.PluginsCall, protocol.CallPluginRequest{
 		Route: protocol.PluginCallRoute{
 			InstallationID: installed.ID, Digest: installed.Selected.Digest, Contribution: "contributor",
-			Contract: contract.Identity().String(), Method: method.Name(),
+			Contract: contract.Identity().String(), Method: method.Method().Name(),
 			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
 		},
 		Input: `{"runId":"forged","sessionId":"forged","toolCalls":1,"compacted":false}`,

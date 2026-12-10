@@ -1,11 +1,16 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "schedules",
+      "command": "./bin/schedules"
+    }
+  ],
   "contributions": [
     {
       "id": "schedules-provider",
       "background": true,
       "server": "schedules",
-      "export": "schedules",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

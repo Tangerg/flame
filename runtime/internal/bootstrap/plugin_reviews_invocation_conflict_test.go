@@ -5,8 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"maps"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -20,19 +18,10 @@ import (
 )
 
 func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *testing.T) {
-	url, closeBackend := reviewRuntimeBackend(t, "TestInvocationConflictRuntimeFixture")
+	address, closeBackend := reviewRuntimeBackend(t, "TestInvocationConflictRuntimeFixture")
 	defer closeBackend()
 	source := reviewExamplePackage(t)
-	descriptor, err := json.Marshal(map[string]any{
-		"$schema":    "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-		"mcpServers": map[string]any{"reviews": testMCPServer(url)},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "mcp.json"), descriptor, 0600); err != nil {
-		t.Fatal(err)
-	}
+	replaceManagedBackend(t, source, relayBackend("reviews", address))
 	authorPluginPackage(t, source)
 	const input = `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
 	cfg := testRuntimeConfig(t)

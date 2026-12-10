@@ -2,9 +2,9 @@ import { ASSET_MIME } from "../contracts/media";
 import {
   canonicalJSON,
   Refusal,
+  toolCommandId,
   type CallContext,
-} from "@flame/backend-sdk/mcp";
-import { toolCommandId } from "@flame/backend-sdk";
+} from "@flame/backend-sdk";
 import { z } from "zod";
 import {
   schemas,

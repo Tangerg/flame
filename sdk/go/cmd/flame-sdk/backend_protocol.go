@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -12,41 +13,44 @@ import (
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	"github.com/Tangerg/frame/sdk/go/process"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type backendProtocolConstants struct {
-	MaximumFrameBytes   int    `json:"maximumFrameBytes"`
+	ContractProtocol    string `json:"contractProtocol"`
+	PortableProtocol    string `json:"portableProtocol"`
+	MaxCommandIDLength  int    `json:"maxCommandIDCharacters"`
 	DeclarationPattern  string `json:"declarationPattern"`
 	InstallationPattern string `json:"installationPattern"`
 	NodeTarget          string `json:"nodeTarget"`
 	ToolCommandPrefix   string `json:"toolCommandPrefix"`
+	UnitPrefix          string `json:"unitPrefix"`
+	RuntimeImport       string `json:"runtimeImport"`
+	HostImport          string `json:"hostImport"`
+	ReceiptsExport      string `json:"receiptsExport"`
+	ToolsExport         string `json:"toolsExport"`
 }
 
 func runBackendProtocol(args []string) error {
 	flags := flag.NewFlagSet("flame-sdk backend-protocol", flag.ContinueOnError)
 	nodeRelease := flags.String("node-release", "", "managed Node release manifest")
 	out := flags.String("out", "", "protocol JSON output file")
-	mcpOut := flags.String("mcp-out", "", "MCP backend protocol JSON output file")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *nodeRelease == "" || *out == "" || *mcpOut == "" {
-		return fmt.Errorf("node-release, out and mcp-out are required")
+	if flags.NArg() != 0 || *nodeRelease == "" || *out == "" {
+		return fmt.Errorf("node-release and out are required")
 	}
-	if err := generateBackendProtocol(*nodeRelease, *out); err != nil {
-		return err
-	}
-	mcpProtocol, err := pluginmcp.ProtocolJSON()
-	if err != nil {
-		return err
-	}
-	return writeProjection(*mcpOut, mcpProtocol)
+	return generateBackendProtocol(*nodeRelease, *out)
 }
 
+// generateBackendProtocol projects the Go-owned backend unit shape so a
+// TypeScript backend declares the same imports and exports Runtime plans.
 func generateBackendProtocol(nodeReleasePath, output string) error {
 	nodeRelease, err := os.ReadFile(nodeReleasePath)
 	if err != nil {
@@ -62,24 +66,39 @@ func generateBackendProtocol(nodeReleasePath, output string) error {
 		return fmt.Errorf("node distribution version is required")
 	}
 	constants := backendProtocolConstants{
-		MaximumFrameBytes:   process.MaxFrameBytes(),
+		ContractProtocol:    plugincontract.Protocol,
+		PortableProtocol:    frame.CapabilityProtocol,
+		MaxCommandIDLength:  frame.MaxCommandIDCharacters,
 		DeclarationPattern:  identity.DeclarationIDPattern,
 		InstallationPattern: identity.InstallationIDPattern(),
 		NodeTarget:          "node" + strings.Split(node.Version, ".")[0],
 		ToolCommandPrefix:   pluginsdk.ToolCommandPrefix,
+		UnitPrefix:          string(backend.UnitID("")),
+		RuntimeImport:       backend.RuntimeImport,
+		HostImport:          backend.HostImport,
+		ReceiptsExport:      backend.ReceiptsExport,
+		ToolsExport:         backend.ToolsExport,
 	}
-	toolReceipt, err := pluginsdk.ToolReceiptQuery()
-	if err != nil {
+	runtime, runtimeErr := protocol.RuntimeCapability()
+	host, hostErr := backend.HostCapability()
+	receipts, receiptsErr := pluginsdk.ReceiptsCapability()
+	tools, toolsErr := pluginsdk.ToolsCapability()
+	if err := errors.Join(runtimeErr, hostErr, receiptsErr, toolsErr); err != nil {
 		return err
 	}
-	toolReceiptJSON, err := framevalue.EncodeJSON(toolReceipt.Descriptor())
-	if err != nil {
-		return err
+	// Descriptors stay JSON text so TypeScript parses their numbers exactly.
+	capabilities := map[string]string{}
+	for name, capability := range map[string]*frame.Capability{"runtime": runtime, "host": host, "receipts": receipts, "tools": tools} {
+		encoded, err := framevalue.EncodeJSON(capability.Descriptor())
+		if err != nil {
+			return err
+		}
+		capabilities[name] = encoded.String()
 	}
 	data, err := json.Marshal(struct {
-		Constants   backendProtocolConstants `json:"constants"`
-		ToolReceipt string                   `json:"toolReceipt"`
-	}{constants, toolReceiptJSON.String()}, jsontext.WithIndent("  "), json.Deterministic(true))
+		Constants    backendProtocolConstants `json:"constants"`
+		Capabilities map[string]string        `json:"capabilities"`
+	}{constants, capabilities}, jsontext.WithIndent("  "), json.Deterministic(true))
 	if err != nil {
 		return err
 	}

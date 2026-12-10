@@ -4,24 +4,23 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"io"
 	"log/slog"
 	"reflect"
 	"time"
 
-	"github.com/Tangerg/flame/plugins/methods/internal/contract"
 	"github.com/Tangerg/flame/plugins/methods/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/background"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type connector struct {
-	store store
-	wake  chan struct{}
+	store   store
+	wake    chan struct{}
+	runtime *runtimeclient.Client
 }
 
 func (c *connector) signal() {
@@ -31,31 +30,16 @@ func (c *connector) signal() {
 	}
 }
 
-func (c *connector) setup(ctx context.Context, setup pluginmcp.Setup) (io.Closer, error) {
-	for _, entry := range setup.Contributions() {
-		if entry.Export != contract.Export || entry.Background == nil {
-			continue
-		}
-		host, err := hostClient(ctx)
-		if err != nil {
-			return nil, err
-		}
-		worker, err := pluginmcp.NewBackground(ctx, pluginmcp.BackgroundConfig{
-			Run:     func(ctx context.Context) { c.runWorker(ctx, host, entry.ID) },
-			Release: host.Close,
-		})
-		if err != nil {
-			return nil, errors.Join(err, host.Close())
-		}
-		return worker, nil
-	}
-	return nil, nil
-}
-
 // Runs advance on Runtime change notices and on their own progress, since an
 // advanced record may be ready for its next step at once. Only a failed
 // observation is retried on a clock: nothing announces that its cause cleared.
-func (c *connector) runWorker(ctx context.Context, host *runtimeclient.Client, contribution string) {
+func (c *connector) runWorker(ctx context.Context, setup backend.Setup, contribution string) {
+	host := setup.Runtime
+	watch, err := setup.Background(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, "methods: start background work", "error", err)
+		return
+	}
 	changed := make(chan struct{}, 1)
 	signal := func() {
 		select {
@@ -63,7 +47,7 @@ func (c *connector) runWorker(ctx context.Context, host *runtimeclient.Client, c
 		default:
 		}
 	}
-	go host.WatchRuntimeTopics(ctx, []protocol.RuntimeTopic{protocol.TopicRunsChanged, protocol.TopicProjectsChanged}, func(protocol.RuntimeEvent) { signal() }, func(err error) {
+	go host.WatchRuntimeTopics(watch, []protocol.RuntimeTopic{protocol.TopicRunsChanged, protocol.TopicProjectsChanged}, func(protocol.RuntimeEvent) { signal() }, func(err error) {
 		slog.WarnContext(ctx, "methods: watch Runtime changes", "error", err)
 	})
 	dirty := true
@@ -78,9 +62,14 @@ func (c *connector) runWorker(ctx context.Context, host *runtimeclient.Client, c
 			dirty = true
 		case <-retry:
 		}
-		advanced, failed := c.advanceAll(ctx, host)
+		pass, err := setup.Background(ctx)
+		if err != nil {
+			slog.ErrorContext(ctx, "methods: start background pass", "error", err)
+			return
+		}
+		advanced, failed := c.advanceAll(pass, host)
 		if advanced || dirty {
-			if err := host.NotifyPluginChange(ctx, protocol.PluginChangeNotice{Contribution: contribution}, protocol.CallOptions{}); err != nil && ctx.Err() == nil {
+			if err := host.NotifyPluginChange(pass, protocol.PluginChangeNotice{Contribution: contribution}, protocol.CallOptions{}); err != nil && ctx.Err() == nil {
 				slog.WarnContext(ctx, "methods: notify project", "error", err)
 			}
 		}
@@ -251,7 +240,7 @@ func startMethodRun(ctx context.Context, host *runtimeclient.Client, work record
 	observation, cancel := context.WithCancel(ctx)
 	defer cancel()
 	reply, _, err := host.StartRun(observation, request, protocol.CommandOptions{
-		IdempotencyKey: key, IdempotencyNamespace: work.Namespace, RequestMeta: meta,
+		IdempotencyKey: key, RequestMeta: meta,
 	})
 	if err != nil {
 		return nil, err

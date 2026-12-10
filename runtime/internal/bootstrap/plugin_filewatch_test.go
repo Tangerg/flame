@@ -59,7 +59,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	}
 	cfg.modelProviders = testChatResolver(client)
 	fault := newLostOpeningFault()
-	r := poMCPOpenWithCallbackRPC(t, cfg, fault.wrap)
+	r := poMCPOpenWithHostFault(t, cfg, fault.wrap)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "filewatch"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	contracts, err := plugincontract.ParseCapability([]byte(testsupport.FilewatchCapabilityJSON))

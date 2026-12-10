@@ -5,19 +5,19 @@ package contract
 
 import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Contracts struct {
 	Capability *plugincontract.Capability
-	List       *pluginmcp.Method[ListInput, Page]
-	Add        *pluginmcp.Method[AddInput, AddResult]
-	Update     *pluginmcp.Method[UpdateInput, Item]
-	Delete     *pluginmcp.Method[ItemInput, Ack]
-	Review     *pluginmcp.Method[ReviewInput, Ack]
-	Context    *pluginmcp.Method[ContextInput, ContextResult]
-	Maintain   *pluginmcp.Method[MaintenanceInput, MaintenanceResult]
+	List       frame.TypedMethod[ListInput, Page]
+	Add        frame.TypedMethod[AddInput, AddResult]
+	Update     frame.TypedMethod[UpdateInput, Item]
+	Delete     frame.TypedMethod[ItemInput, Ack]
+	Review     frame.TypedMethod[ReviewInput, Ack]
+	Context    frame.TypedMethod[ContextInput, ContextResult]
+	Maintain   frame.TypedMethod[MaintenanceInput, MaintenanceResult]
 }
 
 func NewContracts() (Contracts, error) {
@@ -25,16 +25,16 @@ func NewContracts() (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
-	methods := pluginmcp.NewMethodSet(capability)
+	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability: capability,
-		List:       pluginmcp.Implement[ListInput, Page](methods, List),
-		Add:        pluginmcp.Implement[AddInput, AddResult](methods, Add),
-		Update:     pluginmcp.Implement[UpdateInput, Item](methods, Update),
-		Delete:     pluginmcp.Implement[ItemInput, Ack](methods, Delete),
-		Review:     pluginmcp.Implement[ReviewInput, Ack](methods, Review),
-		Context:    pluginmcp.Implement[ContextInput, ContextResult](methods, Context),
-		Maintain:   pluginmcp.Implement[MaintenanceInput, MaintenanceResult](methods, Maintain),
+		List:       plugincontract.Bind[ListInput, Page](methods, List),
+		Add:        plugincontract.Bind[AddInput, AddResult](methods, Add),
+		Update:     plugincontract.Bind[UpdateInput, Item](methods, Update),
+		Delete:     plugincontract.Bind[ItemInput, Ack](methods, Delete),
+		Review:     plugincontract.Bind[ReviewInput, Ack](methods, Review),
+		Context:    plugincontract.Bind[ContextInput, ContextResult](methods, Context),
+		Maintain:   plugincontract.Bind[MaintenanceInput, MaintenanceResult](methods, Maintain),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

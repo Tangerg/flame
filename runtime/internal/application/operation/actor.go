@@ -17,9 +17,7 @@ type Actor struct {
 	release         framevalue.Digest
 	authority       framevalue.Digest
 	server          mcpserver.ServerName
-	bindings        *plugin.RequiredBindings
 	backgroundGrant plugin.ContributionID
-	noCallbacks     bool
 	background      *project.BackgroundEvent
 }
 
@@ -48,18 +46,6 @@ func (a Actor) Release() framevalue.Digest              { return a.release }
 func (a Actor) Server() mcpserver.ServerName            { return a.server }
 func (a Actor) Authority() framevalue.Digest            { return a.authority }
 
-func (a Actor) WithBindings(bindings *plugin.RequiredBindings) Actor {
-	a.bindings = bindings
-	return a
-}
-
-func (a Actor) WithoutCallbacks() Actor {
-	a.noCallbacks = true
-	return a
-}
-
-func (a Actor) AllowsCallbacks() bool { return !a.noCallbacks }
-
 func (a Actor) WithBackgroundGrant(contribution plugin.ContributionID) Actor {
 	a.backgroundGrant = contribution
 	return a
@@ -84,10 +70,6 @@ func (a Actor) Background() (project.BackgroundSource, bool) {
 			Contribution:   a.backgroundGrant.String(),
 		},
 	}, true
-}
-
-func (a Actor) Allows(provider plugin.Dependency, contribution plugin.ContributionID, contract framevalue.JSON) bool {
-	return a.bindings.Allows(provider, contribution, contract)
 }
 
 func (a Actor) Validate() error {

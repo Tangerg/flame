@@ -4,57 +4,35 @@ import (
 	"context"
 	"errors"
 
-	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/flame/sdk/go/protocol"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
+
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func (l *library) captureBindings(setup pluginmcp.Setup) {
-	bindings := make(map[string]map[string]pluginmcp.SetupBinding)
-	for _, contribution := range setup.Contributions() {
-		if contribution.ID != "knowledgebase-operations" {
-			continue
-		}
-		for _, dependency := range contribution.Requires {
-			installations := make(map[string]pluginmcp.SetupBinding, len(dependency.Bindings))
-			for _, binding := range dependency.Bindings {
-				installations[binding.InstallationID] = binding
-			}
-			bindings[dependency.ID] = installations
-		}
-	}
-	l.bindingsMu.Lock()
-	l.bindings = bindings
-	l.bindingsMu.Unlock()
+const (
+	contribution      = "knowledgebase-operations"
+	researchArtifacts = "research-artifacts"
+)
+
+func requirementSlot(requirement string) string {
+	return backend.RequirementSlot(contribution, requirement)
 }
 
-func (l *library) dependency(requirement, installation string) (pluginmcp.SetupBinding, bool) {
-	l.bindingsMu.RLock()
-	defer l.bindingsMu.RUnlock()
-	binding, present := l.bindings[requirement][installation]
-	return binding, present
+// dependency is the provider installation the caller selected among those
+// Runtime planned for the requirement; an unplanned installation is absent.
+func (l *library) dependency(requirement, installation string) (frame.Service, bool) {
+	for _, imported := range l.imports[requirementSlot(requirement)] {
+		if string(imported.Source.InstallationID) == installation {
+			return imported.Service, true
+		}
+	}
+	return nil, false
 }
 
-func callDependency[Input, Output any](ctx context.Context, binding pluginmcp.SetupBinding, published *plugincontract.Capability, method *pluginmcp.Method[Input, Output], input Input) (result Output, resultErr error) {
-	ref, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return result, err
+func callDependency[Input, Output any](ctx context.Context, service frame.Service, method frame.TypedMethod[Input, Output], input Input) (Output, error) {
+	var zero Output
+	if method.Method().Kind() != frame.Query {
+		return zero, errors.New("knowledge base: a dependency serves only queries")
 	}
-	client, err := runtimeclient.ConnectCallback(ctx, ref)
-	if err != nil {
-		return result, err
-	}
-	defer func() { resultErr = errors.Join(resultErr, client.Close()) }()
-	call, err := runtimeclient.BindPluginMethod(client, runtimeclient.PluginBinding{
-		InstallationID: binding.InstallationID, Digest: binding.Digest,
-		Contribution: binding.Contribution, Contract: published,
-		Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID},
-	}, method)
-	if err != nil {
-		return result, err
-	}
-	return call.Call(ctx, input, protocol.PluginCallOptions{})
+	return method.Query(ctx, service, input)
 }

@@ -7,28 +7,28 @@ backend; its publisher receives the same generic declaration path as bundled
 Memory/Schedules.
 
 This portable package provides `list_reviews`, `update_review`, and the `review`
-Skill. It runs through Flame's existing installation-origin MCP connection,
+Skill. It runs as a Frame process unit under its installation, through
 deferred Tool discovery, approval Interrupt, Run execution and result storage.
 It declares an ordinary React board bound to the same operations.
 
-The backend uses `github.com/Tangerg/flame/sdk/go/plugin/mcp` for generic typed MCP
-bindings and `github.com/Tangerg/flame/sdk/go/plugin` for Flame Tools
-and product contracts.
+The backend uses `github.com/Tangerg/flame/sdk/go/plugin/backend` for its unit
+and `github.com/Tangerg/flame/sdk/go/plugin` for Flame Tools and product
+contracts.
 Its typed list and update operations share the same private use cases and receipt
 owner as the model Tools. The public installed operation entrance is available
 through Runtime Go, Runtime Protocol, `plugins call`, and the TypeScript client.
 
-The exports use the SDK's single invocation transport. Server setup binds the review list, update and analyzer operations
-and the read-only receipt query to one Backend, binds the `reviews`
-capability export, then publishes it before
-starting MCP. Discovery carries the backend protocol and exact method schemas.
+The unit implements the review list, update and analyzer operations under its
+`review-operations` contribution and answers the read-only receipt query from the
+same store. Frame refuses a binary whose description differs from the release,
+and discovery carries the exact method schemas.
 
 `backend/contract` publishes only the consumer-facing types and contracts.
 Private review transitions, storage, receipts and analyzer orchestration live in
 `backend/cmd/reviews`. `backend/contract/contracts.go` owns the method descriptions, typed bindings and
 the consumer's callable capability contract. The pure public `frame`
-package admits that contract; `sdk/go/plugin/mcp` binds it to MCP without a second
-schema or fingerprint owner.
+package admits that contract; the unit implements it without a second schema or
+fingerprint owner.
 The Status and Outcome types publish their closed vocabularies to Scope's schema
 derivation. From `backend`, `go generate ./contract` projects the same methods into
 `package/io.github.tangerg.flame/contracts/{capability.generated.json,schema.json,methods.generated.json,API_REFERENCE.md}`
@@ -119,12 +119,12 @@ contract is packaged with both the consumer and the independent analyzer.
 The separate `analyzer/package` contributes an implementation of Reviews' typed
 Analyze capability. It receives only an inspected snapshot and returns findings
 with that review ID and revision; it does not open Reviews' private data.
-Reviews declares the named optional `analyzers` capability dependency, so Core
-checks cross-plugin calls against the entry's frozen setup bindings.
+Reviews declares the named optional `analyzers` capability dependency, so each
+provider arrives as a planned import of the frozen installation bindings.
 
 The Reviews analyzer query reads one current snapshot, resolves applicable point
-values through its call-scoped Core callback, invokes their exact installed
-release/contribution through `BindPluginMethod`, and admits finding evidence
+values through its imported Runtime, calls the planned provider of each value
+through its `analyzers` requirement import, and admits finding evidence
 before returning it. An unavailable implementation or invalid result fails the
 query; it does not become an empty successful analysis. An optional empty
 collection and an inapplicable resolved review return an empty finding list.
@@ -149,11 +149,10 @@ separate contracts; a backend test does not execute the board.
 
 ## Mutation and recovery
 
-Runtime supplies its calling-owner context, including its canonical logical Tool
-call ID, in MCP request metadata under the compiled `pluginmcp.InvocationMetadataKey`
-from `github.com/Tangerg/flame/sdk/go/plugin/mcp`. The backend never derives this identity
-from the provider's ToolCall ID, review revision, or user arguments. This metadata
-is a projection of execution identity, not a credential or approval grant.
+Runtime calls a model Tool as a Frame command whose ID is `tool:` plus its
+canonical logical Tool call ID, and the call carries Runtime's calling-owner
+invocation. The backend never derives this identity from the provider's ToolCall
+ID, review revision, or user arguments. The identity is a projection of execution identity, not a credential or approval grant.
 
 The review transition and immutable invocation receipt commit in one SQLite
 transaction. The same identity and admitted arguments return the original result,
@@ -210,7 +209,7 @@ The private `input_json` field is the immutable request source, and receipt look
 derives its fingerprint from that source.
 
 Malformed inputs and known business refusals produce explicit Tool failures.
-Unexpected storage or commit errors remain MCP protocol failures, so Runtime
+Unexpected storage or commit errors leave the outcome unknown, so Runtime
 retains execution uncertainty instead of inventing a definite failure. Do not
 automatically submit a replacement mutation after an uncertain response.
 Delivery command replay continues to use the original Run command identity;

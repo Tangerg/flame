@@ -1,10 +1,15 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "methods",
+      "command": "./bin/methods"
+    }
+  ],
   "contributions": [
     {
       "id": "project-methods",
       "server": "methods",
-      "export": "project-methods",
       "background": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
@@ -13,7 +18,10 @@
     {
       "id": "project-methods",
       "title": "Methods",
-      "localizedTitles": { "zh": "方法", "zh-TW": "方法" },
+      "localizedTitles": {
+        "zh": "方法",
+        "zh-TW": "方法"
+      },
       "scope": "client",
       "placement": "projectView",
       "entry": "io.github.tangerg.flame/components/component.js",

@@ -1,11 +1,14 @@
 package bootstrap
 
 import (
+	"context"
 	json "encoding/json/v2"
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
@@ -13,21 +16,22 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
 
 const (
-	waitingChildMCPEnv         = "FLAME_TEST_WAITING_CHILD_MCP_URL"
+	waitingChildBackendEnv     = "FLAME_TEST_WAITING_CHILD_BACKEND"
 	waitingChildRecoveryKey    = "recover-waiting-child-cancel"
 	waitingChildRecoveryReason = "finish without the child"
 )
 
 func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *delivery.Handler, *persistence.Bundle) {
 	t.Helper()
-	upstream := os.Getenv(waitingChildMCPEnv)
-	if upstream == "" {
+	address := os.Getenv(waitingChildBackendEnv)
+	if address == "" {
 		return openProtocolRuntimeWithStores(t, model)
 	}
 	home := os.Getenv("FLAME_HOME")
@@ -40,10 +44,7 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *d
 	host, api := buildProtocolRuntime(t, cfg, home)
 	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	const name = "subtree-original-source"
-	pkg := poMCPPackage(t, map[string]string{
-		"plugin.json": poMCPManifest,
-		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"` + name + `":` + testMCPServerJSON(t, upstream) + `}}`,
-	})
+	pkg := poMCPPackage(t, echoPackage(t, relayBackend(name, address)))
 	authorPluginPackage(t, pkg)
 	installed := poMCPActivate(r, pkg)
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: name}
@@ -52,8 +53,7 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *d
 }
 
 func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing.T) {
-	upstream := newHeldMCPReconnect(t, "replacement_subtree_probe")
-	defer upstream.release()
+	upstream := newReplacedBackend(t, "subtree-original-source", "replacement_subtree_probe")
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	runnerDir := disttest.TempDirectory(t)
@@ -61,7 +61,7 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 
 	path := filepath.Join(t.TempDir(), "original-cancellation.json")
 	output, err := runCrashHelper(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+waitingChildBeforeControl, waitingChildMarkerEnv+"="+path,
-		waitingChildMCPEnv+"="+upstream.url, acceptedCrashMCPRunnerEnv+"="+runnerDir)
+		waitingChildBackendEnv+"="+upstream.address, acceptedCrashMCPRunnerEnv+"="+runnerDir)
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("cancellation did not commit before the native control: %v\n%s", err, output)
 	}
@@ -75,8 +75,7 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 		t.Fatal(err)
 	}
 
-	upstream.cold.Store(true)
-	upstream.release()
+	upstream.replaced.Store(true)
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
 		t.Fatal(err)
@@ -105,4 +104,25 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 		replayed.Run.ID != marker.ChildID || replayed.Run.Outcome == nil || replayed.Run.Outcome.Type != runoutcome.Canceled {
 		t.Fatalf("cancellation replay changed the original acknowledgement: %+v, %v", replayed, err)
 	}
+}
+
+// replacedBackend serves an installed backend that lists the continuation
+// probe until replaced is set, and a different Tool afterwards.
+type replacedBackend struct {
+	address  string
+	replaced atomic.Bool
+}
+
+func newReplacedBackend(t *testing.T, name, replacement string) *replacedBackend {
+	t.Helper()
+	fixture := new(replacedBackend)
+	original, restored := echoUnit(t, name, acceptedCrashMCPTool), echoUnit(t, name, replacement)
+	fixture.address = listenTestBackend(t, func(ctx context.Context, connection net.Conn) {
+		unit := original
+		if fixture.replaced.Load() {
+			unit = restored
+		}
+		_ = backend.ServeChannel(ctx, connection, unit)
+	})
+	return fixture
 }

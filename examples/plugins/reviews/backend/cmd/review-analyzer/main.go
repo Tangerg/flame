@@ -2,47 +2,36 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"os"
-	"os/signal"
-	"syscall"
 
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-func main() {
-	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-}
+const contribution = "analyzer"
 
-func run() error {
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
+func main() { backend.Main("review analyzer", run) }
+
+func run(ctx context.Context, _ string) error {
 	contracts, err := reviews.NewAnalyzerContracts()
 	if err != nil {
 		return err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame-review-analyzer-example", Version: "1.0.0"}, nil)
-	backend, err := pluginmcp.NewBackend(server)
+	analyzer, err := contracts.Analyze.ImplementQuery(func(_ context.Context, snapshot reviews.Snapshot) (reviews.Findings, error) {
+		return analyze(snapshot)
+	})
 	if err != nil {
 		return err
 	}
-	if err := contracts.Analyze.RegisterServer(backend, nil, func(_ context.Context, _ *sdk.ServerSession, command pluginmcp.Command[reviews.Snapshot]) (reviews.Findings, error) {
-		return analyze(command.Input)
-	}); err != nil {
-		return err
-	}
-	if err := backend.BindCapability("analyzer", contracts.Capability); err != nil {
-		return err
-	}
-	if err := backend.Publish(); err != nil {
-		return err
-	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, backend.Unit{
+		Name:          "analyzer",
+		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			return backend.Prepared{Contributions: map[string][]frame.Implementation{contribution: {analyzer}}}, nil
+		},
+	})
 }
 
 func analyze(snapshot reviews.Snapshot) (reviews.Findings, error) {

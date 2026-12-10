@@ -2,10 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -13,86 +13,84 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
-	pluginprocess "github.com/Tangerg/flame/sdk/go/plugin/process"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
-func buildProviderBackend(t *testing.T) string {
-	t.Helper()
-	binary := filepath.Join(t.TempDir(), "providers")
-	command := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-o", binary, ".")
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("build provider backend: %v: %s", err, output)
-	}
-	return binary
+type providerBackend struct {
+	service frame.Service
+	exports map[string]frame.Service
+	stop    func()
 }
 
-func startProvider(t *testing.T, binary, data string) (*sdk.ClientSession, *exec.Cmd) {
+// openProvider prepares the production unit in this process over the private
+// store under data.
+func openProvider(t *testing.T, data string) providerBackend {
 	t.Helper()
-	client, err := pluginmcp.NewProcessClient()
+	store, err := openStore(t.Context(), filepath.Join(data, "providers.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.Command(binary)
-	command.Env = []string{pluginprocess.DataVariable + "=" + data}
-	session, err := client.Connect(t.Context(), &sdk.CommandTransport{Command: command}, nil)
+	unit, err := newUnit(store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return session, command
-}
-
-func connectProvider(t *testing.T, binary, data string) (*sdk.ClientSession, func()) {
-	t.Helper()
-	session, _ := startProvider(t, binary, data)
-	release := sync.OnceFunc(func() {
-		if err := session.Close(); err != nil {
+	lifetime := frame.NewLifetime(t.Context())
+	stop := sync.OnceFunc(func() {
+		_, closeErr := lifetime.Close(context.Background())
+		if err := errors.Join(closeErr, store.Close()); err != nil {
 			t.Error(err)
 		}
 	})
-	t.Cleanup(release)
-	return session, release
+	t.Cleanup(stop)
+	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return providerBackend{service: prepared.Exports[contribution], exports: prepared.Exports, stop: stop}
 }
 
 func providerContext(t *testing.T) context.Context {
 	t.Helper()
-	ctx, err := pluginmcp.WithInvocation(t.Context(), framecall.Invocation{ID: "provider-test", Origin: extension.Automatic, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "providers"}})
+	ctx, err := framecall.WithInvocation(t.Context(), framecall.Invocation{ID: "provider-test", Origin: extension.Automatic, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "providers"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return ctx
 }
 
-func providerMethod[P, R any](t *testing.T, session *sdk.ClientSession, method *pluginmcp.Method[P, R]) *pluginmcp.BoundMethod[P, R] {
-	t.Helper()
-	contract, err := modelprovider.Contract()
+func providerReceipt[P, R any](ctx context.Context, b providerBackend, method frame.TypedMethod[P, R], id string, input P) (R, bool, error) {
+	var zero R
+	admitted, err := framevalue.EncodeJSON(input)
 	if err != nil {
-		t.Fatal(err)
+		return zero, false, err
 	}
-	capability, err := pluginmcp.NewCapabilityBinding(session, "model-provider", contract)
+	read, err := pluginsdk.ReceiptMethod()
 	if err != nil {
-		t.Fatal(err)
+		return zero, false, err
 	}
-	bound, err := method.Bind(capability)
-	if err != nil {
-		t.Fatal(err)
+	receipt, err := read.Query(ctx, b.exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method.Method().Name(), InputDigest: admitted.Digest()})
+	if err != nil || !receipt.Found {
+		return zero, receipt.Found, err
 	}
-	return bound
+	value, err := pluginsdk.DecodeReply[R](receipt.Reply)
+	return value, true, err
 }
 
-func openChat(t *testing.T, session *sdk.ClientSession, provider, endpoint string) modelprovider.Chat {
+func openChat(t *testing.T, b providerBackend, provider, endpoint string) modelprovider.Chat {
 	t.Helper()
 	method, err := modelprovider.OpenChatMethod()
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := providerMethod(t, session, method).CallCommand(providerContext(t), "open", modelprovider.Open{Connection: modelprovider.Connection{Provider: provider, APIKey: "captured-key", BaseURL: endpoint}, Model: "model-test"})
+	value, err := method.Command(providerContext(t), b.service, "open", modelprovider.Open{Connection: modelprovider.Connection{Provider: provider, APIKey: "captured-key", BaseURL: endpoint}, Model: "model-test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +108,6 @@ func writeChatReply(w http.ResponseWriter) {
 }
 
 func TestOriginalChatOutcomesAndCredentialSnapshotSurviveRestart(t *testing.T) {
-	binary := buildProviderBackend(t)
 	for _, exchange := range []struct {
 		name string
 		// replyLost drops the connection after the upstream accepted the request.
@@ -137,19 +134,19 @@ func TestOriginalChatOutcomesAndCredentialSnapshotSurviveRestart(t *testing.T) {
 			}))
 			defer upstream.Close()
 			data := t.TempDir()
-			session, stop := connectProvider(t, binary, data)
-			opened := openChat(t, session, "openai-compatible", upstream.URL)
+			owner := openProvider(t, data)
+			opened := openChat(t, owner, "openai-compatible", upstream.URL)
 			if !opened.Streaming || opened.TokenCounting {
 				t.Fatal("compatible provider invented or lost an optional capability")
 			}
-			stop()
-			session, stop = connectProvider(t, binary, data)
+			owner.stop()
+			owner = openProvider(t, data)
 			method, err := modelprovider.CallMethod()
 			if err != nil {
 				t.Fatal(err)
 			}
 			request := providerRequest(opened.Handle)
-			result, err := providerMethod(t, session, method).CallCommand(providerContext(t), "exchange", request)
+			result, err := method.Command(providerContext(t), owner.service, "exchange", request)
 			initialCalls := calls.Load()
 			if err != nil || result.Validate() != nil || initialCalls == 0 || (!exchange.replyLost && initialCalls != 1) {
 				t.Fatalf("provider exchange = %+v %v, calls=%d", result, err, calls.Load())
@@ -161,16 +158,16 @@ func TestOriginalChatOutcomesAndCredentialSnapshotSurviveRestart(t *testing.T) {
 			} else if result.Failure == nil || result.Failure.Execution != coreinvocation.FailureUnknown {
 				t.Fatalf("lost exchange became confirmed: %+v", result)
 			}
-			stop()
-			session, _ = connectProvider(t, binary, data)
+			owner.stop()
+			owner = openProvider(t, data)
 			for range 2 {
-				repeated, err := providerMethod(t, session, method).CallCommand(providerContext(t), "exchange", request)
+				repeated, err := method.Command(providerContext(t), owner.service, "exchange", request)
 				if err != nil || calls.Load() != initialCalls || (repeated.Failure == nil) != (result.Failure == nil) {
 					t.Fatalf("receipt repeated provider work: %+v %v calls=%d", repeated, err, calls.Load())
 				}
 			}
 			request.Request.Messages = []chat.Message{chat.NewUserMessage(chat.NewTextPart("different question"))}
-			if _, err := providerMethod(t, session, method).CallCommand(providerContext(t), "exchange", request); err == nil || calls.Load() != initialCalls {
+			if _, err := method.Command(providerContext(t), owner.service, "exchange", request); err == nil || calls.Load() != initialCalls {
 				t.Fatal("changed original request was dispatched")
 			}
 		})
@@ -178,7 +175,6 @@ func TestOriginalChatOutcomesAndCredentialSnapshotSurviveRestart(t *testing.T) {
 }
 
 func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
-	binary := buildProviderBackend(t)
 	for _, binding := range []struct {
 		provider  string
 		embedding bool
@@ -213,19 +209,19 @@ func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
 				_, _ = fmt.Fprint(w, `{"error":{"type":"overloaded_error","message":"try again"}}`)
 			}))
 			defer upstream.Close()
-			session, _ := connectProvider(t, binary, t.TempDir())
+			owner := openProvider(t, t.TempDir())
 			endpoint := upstream.URL
 			if binding.provider == "azureopenai" {
 				endpoint += azureAPIPath
 			}
 			ctx := providerContext(t)
-			var exchange func(pluginmcp.CommandID) (*modelprovider.Failure, error)
+			var exchange func(string) (*modelprovider.Failure, error)
 			if binding.embedding {
 				open, err := modelprovider.OpenEmbeddingMethod()
 				if err != nil {
 					t.Fatal(err)
 				}
-				handle, err := providerMethod(t, session, open).CallCommand(ctx, "open", modelprovider.Open{
+				handle, err := open.Command(ctx, owner.service, "open", modelprovider.Open{
 					Connection: modelprovider.Connection{Provider: binding.provider, APIKey: "test-key", BaseURL: endpoint},
 					Model:      "model-test",
 				})
@@ -236,25 +232,23 @@ func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				operation := providerMethod(t, session, method)
-				exchange = func(id pluginmcp.CommandID) (*modelprovider.Failure, error) {
-					reply, err := operation.CallCommand(ctx, id, modelprovider.EmbeddingRequest{Handle: handle.Handle, Request: []byte(`{"texts":["hello"],"options":{"model":"model-test"}}`)})
+				exchange = func(id string) (*modelprovider.Failure, error) {
+					reply, err := method.Command(ctx, owner.service, id, modelprovider.EmbeddingRequest{Handle: handle.Handle, Request: []byte(`{"texts":["hello"],"options":{"model":"model-test"}}`)})
 					return reply.Failure, err
 				}
 			} else {
-				handle := openChat(t, session, binding.provider, endpoint)
+				handle := openChat(t, owner, binding.provider, endpoint)
 				method, err := modelprovider.CallMethod()
 				if err != nil {
 					t.Fatal(err)
 				}
-				operation := providerMethod(t, session, method)
-				exchange = func(id pluginmcp.CommandID) (*modelprovider.Failure, error) {
-					reply, err := operation.CallCommand(ctx, id, providerRequest(handle.Handle))
+				exchange = func(id string) (*modelprovider.Failure, error) {
+					reply, err := method.Command(ctx, owner.service, id, providerRequest(handle.Handle))
 					return reply.Failure, err
 				}
 			}
 			for _, outcome := range []struct {
-				id      pluginmcp.CommandID
+				id      string
 				status  int32
 				failure modelprovider.FailureKind
 			}{

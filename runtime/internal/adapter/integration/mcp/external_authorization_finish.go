@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 const maxAuthorizationDeliveryRetry = 30 * time.Second
@@ -84,7 +83,7 @@ func (c *ExternalConnector) deliverAuthorizationFinishesLocked(ctx context.Conte
 		}
 		err := c.settleAuthorizationFinish(ctx, u, pending)
 		if scope == nil {
-			err = errors.Join(err, u.session.release(context.WithoutCancel(ctx)))
+			err = errors.Join(err, u.lease.Close())
 		}
 		if err != nil {
 			result = errors.Join(result, fmt.Errorf("mcp: settle %s: %w", pending.ID, err))
@@ -98,14 +97,13 @@ func (c *ExternalConnector) settleAuthorizationFinish(ctx context.Context, u *co
 	if err != nil {
 		return err
 	}
-	id := pluginmcp.CommandID(pending.Invocation.ID)
 	input := wire.Completion{ID: pending.ID.String(), Epoch: pending.Route.Epoch, Status: pending.Outcome}
-	decision, found, err := method.ReadReceipt(ctx, id, input)
+	decision, found, err := method.Receipt(ctx, input)
 	if err != nil {
 		return err
 	}
 	if !found {
-		decision, err = method.CallCommand(ctx, id, input)
+		decision, err = method.Call(ctx, input)
 		if err != nil {
 			return err
 		}
@@ -138,7 +136,7 @@ func (c *ExternalConnector) restoreAuthorizationEpochs(ctx context.Context) erro
 			result = errors.Join(result, err)
 			continue
 		}
-		result = errors.Join(result, c.recoverAuthorizationEpoch(ctx, u), u.session.release(context.WithoutCancel(ctx)))
+		result = errors.Join(result, c.recoverAuthorizationEpoch(ctx, u), u.lease.Close())
 	}
 	return result
 }

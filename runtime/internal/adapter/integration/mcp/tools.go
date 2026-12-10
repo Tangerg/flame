@@ -2,19 +2,16 @@ package mcp
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/agent/interaction"
-	"github.com/Tangerg/scope/core/metadata"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	scopemcp "github.com/Tangerg/scope/mcp"
 )
@@ -33,21 +30,12 @@ func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.S
 	}
 	server := descriptor.ID()
 	source := scopemcp.ToolSource{Name: descriptor.Name.String(), Session: session}
-	callKey := &sourceCallMetadata{}
 	tools, err := scopemcp.DiscoverTools(ctx, []scopemcp.ToolSource{source}, scopemcp.ToolDiscoveryConfig{
-		// An installed package's read-only declaration is its own Tool contract;
-		// any other server's annotation is an untrusted hint.
-		EffectPolicy: func(_, _ string, annotations sdk.ToolAnnotations) toolcontract.Effect {
-			if _, installed := server.Origin().Installation(); installed && annotations.ReadOnlyHint {
-				return toolcontract.EffectSafe
-			}
+		// An external server's annotation is an untrusted hint.
+		EffectPolicy: func(string, string, sdk.ToolAnnotations) toolcontract.Effect {
 			return toolcontract.EffectUnsafe
 		},
 		ConcurrencyPolicy: scopemcp.AnnotatedReadOnlyConcurrencyPolicy,
-		RequestMeta: func(ctx context.Context, _ toolcontract.Invocation) sdk.Meta {
-			captured, _ := ctx.Value(callKey).(sdk.Meta)
-			return sdk.Meta(metadata.Map(captured).Clone())
-		},
 	})
 	if err != nil {
 		return nil, err
@@ -82,7 +70,7 @@ func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.S
 		}
 		result = append(result, Executable{
 			Tool: executable, reference: ref, declaration: declaration, summary: summary,
-			server: captured, owner: owner, session: session, callKey: callKey,
+			server: captured, owner: owner, session: session,
 		})
 	}
 	return result, nil
@@ -112,8 +100,6 @@ func serverSummary(session *sdk.ClientSession) string {
 	return line[:cut] + "…"
 }
 
-type sourceCallMetadata struct{ _ byte }
-
 type Executable struct {
 	toolcontract.Tool
 	reference      domaintool.Ref
@@ -122,29 +108,10 @@ type Executable struct {
 	server         mcpserver.Server
 	owner          *connections
 	session        *sdk.ClientSession
-	held           *BorrowedSession
 	catalogVersion uint64
-	callKey        *sourceCallMetadata
-	callMetadata   sdk.Meta
-}
-
-func (t Executable) Call(ctx context.Context, invocation toolcontract.Invocation) (_ toolcontract.Result, err error) {
-	borrowed, err := t.BorrowSession(ctx)
-	if err != nil {
-		return toolcontract.Result{}, err
-	}
-	defer func() { err = errors.Join(err, borrowed.Close()) }()
-	callCtx := borrowed.Context()
-	if t.callKey != nil {
-		callCtx = context.WithValue(callCtx, t.callKey, t.callMetadata)
-	}
-	return t.Tool.Call(callCtx, invocation)
 }
 
 func (t Executable) Current() bool {
-	if t.held != nil {
-		return t.held.ctx.Err() == nil
-	}
 	return t.owner != nil && t.owner.current(t.server.ID(), t.session, t.catalogVersion)
 }
 
@@ -161,18 +128,6 @@ func (t Executable) sameDispatchContract(current Executable, invocation toolcont
 	return originalKey == currentKey && originalConcurrent == currentConcurrent
 }
 
-func (t Executable) WithCallMetadata(params sdk.ParamsBase) Executable {
-	combined := metadata.Map(t.callMetadata).Clone()
-	if combined == nil {
-		combined = make(metadata.Map)
-	}
-	for key, value := range params.Meta {
-		combined[key] = append([]byte(nil), value...)
-	}
-	t.callMetadata = sdk.Meta(combined)
-	return t
-}
-
 func (t Executable) ToolRef() domaintool.Ref     { return t.reference }
 func (t Executable) MCPSource() mcpserver.Source { return t.server.Source }
 func (t Executable) ServerSummary() string       { return t.summary }
@@ -185,32 +140,3 @@ func (t Executable) ConcurrencyPolicy() func(toolcontract.Invocation) (string, b
 }
 
 func (t Executable) SourceFingerprint() framevalue.Digest { return t.server.AuthorityFingerprint() }
-
-func (t Executable) BorrowSession(ctx context.Context) (*BorrowedSession, error) {
-	if t.held != nil {
-		if t.held.ctx.Err() != nil {
-			return nil, ErrUnavailable
-		}
-		work, err := t.held.managed.use.Lifetime().Enter(ctx)
-		if err != nil {
-			return nil, err
-		}
-		borrowed := &BorrowedSession{ctx: work.Context(), session: t.session, work: work, managed: t.held.managed}
-		borrowed.ctx = context.WithValue(borrowed.ctx, borrowContextKey{}, borrowed)
-		return borrowed, nil
-	}
-	if !t.Current() {
-		return nil, ErrUnavailable
-	}
-	return t.owner.borrowSession(ctx, t.session)
-}
-
-func (t Executable) InstallationActivation() (plugin.Activation, error) {
-	if t.held != nil {
-		return t.held.Activation()
-	}
-	if t.owner == nil {
-		return plugin.Activation{}, ErrUnavailable
-	}
-	return t.owner.activation(t.session)
-}

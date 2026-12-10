@@ -12,7 +12,6 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
@@ -43,7 +42,7 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	if !live.SameContribution(binding) {
 		return flamemodel.Selection{}, plugin.ErrStale
 	}
-	ctx, err = pluginmcp.WithInvocation(ctx, selectionInvocation(ctx))
+	ctx, err = framecall.WithInvocation(ctx, selectionInvocation(ctx))
 	if err != nil {
 		return flamemodel.Selection{}, err
 	}
@@ -63,7 +62,7 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	if proposal.Request != nil {
 		input.Request = proposal.Request.Clone()
 	}
-	result, err := callContribution(ctx, o.calls.pool, binding, contract, method, input)
+	result, err := callContribution(ctx, o.calls.backends, binding, method, input)
 	if err != nil {
 		return flamemodel.Selection{}, err
 	}
@@ -101,7 +100,7 @@ func selectionInvocation(ctx context.Context) framecall.Invocation {
 	if parent, err := operation.Capture(ctx, target); err == nil {
 		invocation.Origin, invocation.Parent = parent.Origin, parent.ID
 	}
-	if parent, err := pluginmcp.InvocationFromContext(ctx); err == nil {
+	if parent, found := framecall.InvocationFrom(ctx); found {
 		invocation.Origin, invocation.Parent = parent.Origin, parent.ID
 	}
 	return invocation

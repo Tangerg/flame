@@ -33,7 +33,7 @@ async function exists(path) {
 
 async function contractSources(project, plan) {
   const managed = new Set(plan.managed.map((backend) => backend.id));
-  const native = new Set(Object.keys(plan.mcp?.mcpServers ?? {}));
+  const native = new Set(plan.native.map((backend) => backend.id));
   const contracts = new Set();
   for (const contribution of plan.declaration.contributions ?? []) {
     if (managed.has(contribution.server))

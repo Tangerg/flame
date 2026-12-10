@@ -1,11 +1,18 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
-  "onDemandServers": ["feedback"],
+  "managedBackends": [
+    {
+      "id": "feedback",
+      "command": "./bin/feedback"
+    }
+  ],
+  "onDemandServers": [
+    "feedback"
+  ],
   "contributions": [
     {
       "id": "feedback",
       "server": "feedback",
-      "export": "feedback",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

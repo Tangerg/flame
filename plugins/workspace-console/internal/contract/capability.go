@@ -5,8 +5,7 @@ package contract
 import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const Export = "console"
@@ -24,8 +23,8 @@ type ChannelAddress struct {
 	URL string `json:"url"`
 }
 
-func ChannelMethod() (*pluginmcp.Method[ChannelRequest, ChannelAddress], error) {
-	return pluginmcp.NewMethod[ChannelRequest, ChannelAddress](frame.MethodConfig{
+func ChannelMethod() (frame.TypedMethod[ChannelRequest, ChannelAddress], error) {
+	return frame.NewTypedMethod[ChannelRequest, ChannelAddress](frame.MethodConfig{
 		Name: Channel, Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Prepare a one-time local channel for a human-operated workspace surface.",
 	})

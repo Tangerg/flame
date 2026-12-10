@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
@@ -45,7 +45,7 @@ func TestMiningCrashAtomicallyPreservesProposalAndOriginalReceipt(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd, _, err := pluginstorage.AdmitCommand(t.Context(), l.db, method.Name(), id, input, nil)
+		cmd, _, err := pluginstorage.AdmitCommand(t.Context(), l.db, method.Method().Name(), id, input, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +88,7 @@ func TestMiningCrashAtomicallyPreservesProposalAndOriginalReceipt(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			command, reply, err := pluginstorage.AdmitCommand(t.Context(), l.db, method.Name(), id, input, func(context.Context) error { t.Fatal("recovery repeated mining admission"); return nil })
+			command, reply, err := pluginstorage.AdmitCommand(t.Context(), l.db, method.Method().Name(), id, input, func(context.Context) error { t.Fatal("recovery repeated mining admission"); return nil })
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -98,7 +98,7 @@ func TestMiningCrashAtomicallyPreservesProposalAndOriginalReceipt(t *testing.T) 
 				}
 				return
 			}
-			got, err := pluginmcp.DecodeReply[skilllearning.MineResult](reply)
+			got, err := pluginsdk.DecodeReply[skilllearning.MineResult](reply)
 			if err != nil || got.Proposal == nil || *got.Proposal != *result.Proposal || len(pending.Proposals) != 1 || pending.Proposals[0].Command != id {
 				t.Fatalf("original receipt and queue diverged: %+v %+v %v", pending, got, err)
 			}

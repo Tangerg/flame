@@ -7,16 +7,16 @@ import (
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
 	"github.com/Tangerg/flame/plugins/filewatch/internal/wire"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Contracts struct {
 	Capability *plugincontract.Capability
-	Get        *pluginmcp.Method[struct{}, filewatch.Snapshot]
-	Configure  *pluginmcp.Method[wire.ConfigureInput, filewatch.Snapshot]
-	Status     *pluginmcp.Method[struct{}, filewatch.Status]
-	Events     *pluginmcp.Method[struct{}, []filewatch.Header]
-	Event      *pluginmcp.Method[wire.EventInput, filewatch.Event]
+	Get        frame.TypedMethod[struct{}, filewatch.Snapshot]
+	Configure  frame.TypedMethod[wire.ConfigureInput, filewatch.Snapshot]
+	Status     frame.TypedMethod[struct{}, filewatch.Status]
+	Events     frame.TypedMethod[struct{}, []filewatch.Header]
+	Event      frame.TypedMethod[wire.EventInput, filewatch.Event]
 }
 
 func NewContracts() (Contracts, error) {
@@ -24,14 +24,14 @@ func NewContracts() (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
-	methods := pluginmcp.NewMethodSet(capability)
+	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability: capability,
-		Get:        pluginmcp.Implement[struct{}, filewatch.Snapshot](methods, published.GetV1Method),
-		Configure:  pluginmcp.Implement[wire.ConfigureInput, filewatch.Snapshot](methods, published.ConfigureV1Method),
-		Status:     pluginmcp.Implement[struct{}, filewatch.Status](methods, published.StatusV1Method),
-		Events:     pluginmcp.Implement[struct{}, []filewatch.Header](methods, published.EventsV1Method),
-		Event:      pluginmcp.Implement[wire.EventInput, filewatch.Event](methods, published.EventV1Method),
+		Get:        plugincontract.Bind[struct{}, filewatch.Snapshot](methods, published.GetV1Method),
+		Configure:  plugincontract.Bind[wire.ConfigureInput, filewatch.Snapshot](methods, published.ConfigureV1Method),
+		Status:     plugincontract.Bind[struct{}, filewatch.Status](methods, published.StatusV1Method),
+		Events:     plugincontract.Bind[struct{}, []filewatch.Header](methods, published.EventsV1Method),
+		Event:      plugincontract.Bind[wire.EventInput, filewatch.Event](methods, published.EventV1Method),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

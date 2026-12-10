@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	"github.com/Tangerg/frame/sdk/go/distribution"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
@@ -51,7 +50,7 @@ func BuildRelease(ctx context.Context, source string, target BuildTarget, archiv
 	if err != nil {
 		return distribution.Release{}, err
 	}
-	projection, err := plugins.ProjectFrameworkDeclaration(declaration, pluginmcp.ProcessProfile)
+	projection, err := plugins.ProjectFrameworkDeclaration(declaration, nil)
 	if err != nil {
 		return distribution.Release{}, err
 	}
@@ -149,7 +148,7 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 			referenced[exported.Contract] = true
 		}
 		switch unit.Profile {
-		case pluginmcp.ProcessProfile:
+		case framehost.LocalProcess:
 			variants, err := processVariants(declaration, unit.ID, target)
 			if err != nil {
 				return manifest, err
@@ -219,13 +218,13 @@ func processVariants(declaration plugin.Declaration, unitID framehost.UnitID, ta
 }
 
 func validateProjection(release plugin.Release, manifest distribution.Manifest) error {
-	projection, err := plugins.ProjectFrameworkDeclaration(release.Declaration(), pluginmcp.ProcessProfile)
+	projection, err := plugins.ProjectFrameworkDeclaration(release.Declaration(), nil)
 	if err != nil {
 		return err
 	}
 	var target BuildTarget
 	for _, unit := range manifest.Units {
-		if unit.Profile != pluginmcp.ProcessProfile {
+		if unit.Profile != framehost.LocalProcess {
 			continue
 		}
 		for _, variant := range unit.Variants {

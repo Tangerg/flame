@@ -1,4 +1,4 @@
-import { canonicalJSON } from "@flame/backend-sdk/mcp";
+import { canonicalJSON } from "@flame/backend-sdk";
 import { isJSONNumber } from "@frame/sdk/json";
 import { z } from "zod";
 import { LIMITS, MODEL_LIMITS } from "../contracts/limits";

@@ -8,16 +8,15 @@ import (
 	"github.com/Tangerg/flame/plugins/analysis/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func main() {
 	plugincontract.Publish(publish)
 }
 
-func method[I, O any](name string, kind frame.MethodKind, description string) (*pluginmcp.Method[I, O], error) {
-	return pluginmcp.NewMethod[I, O](frame.MethodConfig{
+func method[I, O any](name string, kind frame.MethodKind, description string) (frame.TypedMethod[I, O], error) {
+	return frame.NewTypedMethod[I, O](frame.MethodConfig{
 		Name: name, Kind: kind, Target: extension.ScopeInstallation, Description: description,
 	})
 }

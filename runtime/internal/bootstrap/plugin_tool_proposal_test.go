@@ -38,19 +38,12 @@ func buildCallContributor(t *testing.T) string {
 
 func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace string, contract *plugincontract.Capability) *protocol.PluginInstallation {
 	t.Helper()
-	declaration, err := json.Marshal(map[string]any{"protocol": plugincontract.Protocol, "contributions": []any{map[string]any{"id": "contributor", "server": "contributor", "export": "contributor", "afterRun": mode == "completed-run", "contract": "io.github.tangerg.flame/contracts/contributor.json"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	mcp, err := json.Marshal(map[string]any{"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", "mcpServers": map[string]any{"contributor": map[string]any{"type": "stdio", "command": "./contributor", "args": []string{mode, trace}}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := poMCPPackage(t, map[string]string{
-		"plugin.json": `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"example.call-contributor","version":"1.0.0","extensions":{"io.github.tangerg.flame":{"declaration":"io.github.tangerg.flame/declaration.json"}}}`,
-		"mcp.json":    string(mcp), "io.github.tangerg.flame/declaration.json": string(declaration),
-		"io.github.tangerg.flame/contracts/contributor.json": contract.Identity().String(),
+	files := testPackage(t, "example.call-contributor", map[string]any{
+		"managedBackends": []any{map[string]any{"id": "contributor", "command": "./contributor", "args": []string{mode, trace}}},
+		"contributions":   []any{map[string]any{"id": "contributor", "server": "contributor", "afterRun": mode == "completed-run", "contract": "io.github.tangerg.flame/contracts/contributor.json"}},
 	})
+	files["io.github.tangerg.flame/contracts/contributor.json"] = contract.Identity().String()
+	source := poMCPPackage(t, files)
 	content, err := os.ReadFile(binary)
 	if err != nil {
 		t.Fatal(err)

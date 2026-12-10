@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func run(ctx context.Context, data string) (returned error) {
@@ -17,11 +16,11 @@ func run(ctx context.Context, data string) (returned error) {
 		return err
 	}
 	defer func() { returned = errors.Join(returned, db.Close()) }()
-	server, err := newServer(db)
+	unit, err := newUnit(db)
 	if err != nil {
 		return err
 	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, unit)
 }
 
 func main() { backend.Main("feedback", run) }

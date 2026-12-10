@@ -14,18 +14,17 @@ import (
 )
 
 func TestCompatibleProvidersUseTheirOwnWireDialects(t *testing.T) {
-	binary := buildProviderBackend(t)
 	call := func(t *testing.T, provider Provider, endpoint string, customize func(*chat.Request)) {
 		t.Helper()
-		session, _ := connectProvider(t, binary, t.TempDir())
-		opened := openChat(t, session, string(provider), endpoint)
+		owner := openProvider(t, t.TempDir())
+		opened := openChat(t, owner, string(provider), endpoint)
 		request := providerRequest(opened.Handle)
 		customize(&request.Request)
 		method, err := modelprovider.CallMethod()
 		if err != nil {
 			t.Fatal(err)
 		}
-		response, err := providerMethod(t, session, method).CallCommand(providerContext(t), "gateway-call", request)
+		response, err := method.Command(providerContext(t), owner.service, "gateway-call", request)
 		if err != nil || response.Failure != nil || response.Response == nil || response.Response.Output.Text() != "answer" {
 			t.Fatalf("compatible exchange = %+v, %v", response, err)
 		}

@@ -28,7 +28,7 @@ func (c *Coordinator) ReconnectServer(ctx context.Context, name mcpserver.ID, co
 	start := make(chan struct{})
 	defer close(start)
 	begin := func(ctx context.Context) (Attempt, error) {
-		return c.connections.BeginReconnect(ctx, target)
+		return c.realizer(name).BeginReconnect(ctx, target)
 	}
 	if err := c.dispatchConnection(write.ownerCtx, name, begin, start, nil); err != nil {
 		slog.ErrorContext(write.ownerCtx, "mcp: accepted reconnect could not start", telemetry.MCPServer(name.String()), telemetry.Error(err))
@@ -41,10 +41,10 @@ func (c *Coordinator) ReconnectServer(ctx context.Context, name mcpserver.ID, co
 
 func (c *Coordinator) realizeServer(ctx context.Context, server mcpserver.Server, start <-chan struct{}) error {
 	if !server.Enabled {
-		return c.connections.Detach(server.ID())
+		return c.realizer(server.ID()).Detach(server.ID())
 	}
 	begin := func(ctx context.Context) (Attempt, error) {
-		return c.connections.EnsureConnection(ctx, server)
+		return c.realizer(server.ID()).EnsureConnection(ctx, server)
 	}
 	return c.dispatchConnection(ctx, server.ID(), begin, start, nil)
 }

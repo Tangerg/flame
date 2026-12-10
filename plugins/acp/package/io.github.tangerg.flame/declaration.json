@@ -1,5 +1,11 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "acp",
+      "command": "./bin/acp"
+    }
+  ],
   "inputs": [
     {
       "id": "executable",
@@ -22,7 +28,6 @@
     {
       "id": "native-sessions",
       "server": "acp",
-      "export": "native-sessions",
       "background": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
@@ -31,7 +36,10 @@
     {
       "id": "acp-sessions",
       "title": "ACP sessions",
-      "localizedTitles": {"zh": "ACP 会话", "zh-TW": "ACP 工作階段"},
+      "localizedTitles": {
+        "zh": "ACP 会话",
+        "zh-TW": "ACP 工作階段"
+      },
       "scope": "client",
       "placement": "workspaceView",
       "entry": "io.github.tangerg.flame/components/component.js",

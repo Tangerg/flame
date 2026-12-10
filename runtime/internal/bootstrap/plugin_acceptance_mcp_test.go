@@ -25,6 +25,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 
@@ -46,7 +47,11 @@ type poMCPRuntime struct {
 func (r *poMCPRuntime) reserveConnectedBackend(installation string) (framehost.Use, string) {
 	t := r.t
 	t.Helper()
-	instances := r.framework.Observations()
+	// The backend's host unit is a separate instance serving its imports.
+	instances := slices.DeleteFunc(r.framework.Observations(), func(instance framehost.InstanceObservation) bool {
+		_, backendUnit := backend.UnitName(instance.Source.UnitID)
+		return !backendUnit
+	})
 	if len(instances) != 1 || instances[0].Source.InstallationID.String() != installation || instances[0].State != framehost.Ready {
 		t.Fatalf("expected the connected backend instance, got %+v", instances)
 	}
@@ -241,7 +246,18 @@ func poMCPRemote(t *testing.T, names ...string) string {
 func poMCPRemoteHandler(t *testing.T, names ...string) http.Handler {
 	t.Helper()
 	remote := sdk.NewServer(&sdk.Implementation{Name: "fixture", Version: "1"}, nil)
-	publishTestBackend(t, remote)
+	for _, executable := range echoTools(t, names...) {
+		if err := scopemcp.Register(remote, bindRegisteredTool(t, executable)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil)
+}
+
+// echoTools returns Tools named names that return their value argument.
+func echoTools(t *testing.T, names ...string) []toolcontract.Tool {
+	t.Helper()
+	tools := make([]toolcontract.Tool, 0, len(names))
 	for _, name := range names {
 		executable, err := toolcontract.NewFunc(toolcontract.FuncConfig{Name: name, Description: "Fixture tool " + name}, func(_ context.Context, input struct {
 			Value string `json:"value"`
@@ -251,11 +267,29 @@ func poMCPRemoteHandler(t *testing.T, names ...string) http.Handler {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := scopemcp.Register(remote, bindRegisteredTool(t, executable)); err != nil {
-			t.Fatal(err)
-		}
+		tools = append(tools, executable)
 	}
-	return sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil)
+	return tools
+}
+
+// echoUnit is an installed backend named name whose Tools echo their value.
+func echoUnit(t *testing.T, name string, tools ...string) backend.Unit {
+	t.Helper()
+	echoes := echoTools(t, tools...)
+	return backend.Unit{Name: name, Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		return backend.Prepared{ToolSummary: "Fixture tools that echo their value.", Tools: echoes}, nil
+	}}
+}
+
+func echoBackend(t *testing.T, name string, tools ...string) map[string]any {
+	t.Helper()
+	return serveTestBackend(t, echoUnit(t, name, tools...))
+}
+
+// echoPackage returns the files of a package that installs backends.
+func echoPackage(t *testing.T, backends ...map[string]any) map[string]string {
+	t.Helper()
+	return testPackage(t, "review-package", map[string]any{"managedBackends": backends})
 }
 
 func poMCPPackage(t *testing.T, files map[string]string) string {
@@ -300,37 +334,24 @@ func poMCPActivate(r *poMCPRuntime, source string) *protocol.PluginInstallation 
 	return installed
 }
 
-const poMCPManifest = `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"review-package","version":"1.0.0"}`
-
-func TestPluginAcceptanceMCPInvalidServerKeepsSiblingsAcrossRestart(t *testing.T) {
-	url := poMCPRemote(t, "record")
+func TestPluginAcceptanceInstalledBackendRefusesAuthorizationAcrossRestart(t *testing.T) {
 	cfg := testRuntimeConfig(t)
-	source := poMCPPackage(t, map[string]string{
-		"plugin.json": poMCPManifest,
-		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, url) + `,"broken":{"type":"carrier-pigeon"}}}`,
-	})
+	source := poMCPPackage(t, echoPackage(t, echoBackend(t, "reviews", "record")))
 	authorPluginPackage(t, source)
 	first := poMCPOpen(t, cfg)
 	enabled := poMCPActivate(first, source)
-	broken := protocol.PluginDiagnostic{Component: protocol.PluginComponent{Type: protocol.PluginComponentMCPServer, Name: new("broken")}, Code: protocol.PluginDiagnosticInvalidDeclaration}
-	if !slices.ContainsFunc(enabled.Selected.Diagnostics, func(d protocol.PluginDiagnostic) bool { return reflect.DeepEqual(d, broken) }) {
-		t.Fatalf("invalid server is not diagnosed by identity: %+v", enabled.Selected.Diagnostics)
-	}
-	if len(enabled.Selected.Servers) != 1 || enabled.Selected.Servers[0].Name != "reviews" {
-		t.Fatalf("invalid server was admitted or withdrew its sibling: %+v", enabled.Selected.Servers)
-	}
 	if enabled.Enabled != true || enabled.Presentation != protocol.PluginPresentationAdmitted || enabled.Realization.Type != protocol.PluginRealizationAvailable {
-		t.Fatalf("installation with one invalid server did not activate: %+v", enabled)
+		t.Fatalf("installation did not activate: %+v", enabled)
 	}
-	sibling := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: enabled.ID}, Name: "reviews"}
+	owned := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: enabled.ID}, Name: "reviews"}
 	hasRecord := func(tools []protocol.MCPTool) bool {
 		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "record" })
 	}
-	first.poMCPTools(&sibling, hasRecord)
+	first.poMCPTools(&owned, hasRecord)
 	refused := first.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate,
-		protocol.CreateMCPAuthorizationAttemptRequest{Server: sibling}, protocol.CallMetadata{IdempotencyKey: "authorize-packaged-process"})
+		protocol.CreateMCPAuthorizationAttemptRequest{Server: owned}, protocol.CallMetadata{IdempotencyKey: "authorize-installed-backend"})
 	if refused.Failure == nil || refused.Failure.Problem().Type != protocol.ErrInvalidParams.Error() {
-		t.Fatalf("packaged process authorization was not rejected: %+v", refused)
+		t.Fatalf("installed backend authorization was not rejected: %+v", refused)
 	}
 	restarted := reopenPluginRuntime(t, first, &cfg)
 	listed := restarted.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
@@ -338,22 +359,14 @@ func TestPluginAcceptanceMCPInvalidServerKeepsSiblingsAcrossRestart(t *testing.T
 		t.Fatalf("restart lost the installation: %+v", listed.Data)
 	}
 	cold := listed.Data[0]
-	if cold.ID != enabled.ID || cold.Enabled != true || cold.Presentation != protocol.PluginPresentationAdmitted ||
-		cold.Selected.Digest != enabled.Selected.Digest || !reflect.DeepEqual(cold.Selected.Diagnostics, enabled.Selected.Diagnostics) {
+	if cold.ID != enabled.ID || cold.Enabled != true || cold.Presentation != protocol.PluginPresentationAdmitted || cold.Selected.Digest != enabled.Selected.Digest {
 		t.Fatalf("restart changed the installation: %+v, want %+v", cold, enabled)
 	}
-	restarted.poMCPTools(&sibling, hasRecord)
-	servers := restarted.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
-	for _, server := range servers.Data {
-		if server.ID.Name == "broken" {
-			t.Fatalf("invalid declaration became a server after restart: %+v", server)
-		}
-	}
+	restarted.poMCPTools(&owned, hasRecord)
 }
 
 func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t *testing.T) {
 	userURL := poMCPRemote(t, "record")
-	installationURL := poMCPRemote(t, "record", "summarize")
 	cfg := testRuntimeConfig(t)
 	var mu sync.Mutex
 	var catalog string
@@ -377,10 +390,7 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: userURL},
 		HandshakeSeconds: 0,
 	}, "create-user-reviews")
-	source := poMCPPackage(t, map[string]string{
-		"plugin.json": poMCPManifest,
-		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, installationURL) + `}}`,
-	})
+	source := poMCPPackage(t, echoPackage(t, echoBackend(t, "reviews", "record", "summarize")))
 	authorPluginPackage(t, source)
 	installed := poMCPActivate(runtime, source)
 	user := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: "reviews"}
@@ -458,10 +468,7 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: poMCPRemote(t, "record")},
 		HandshakeSeconds: 0,
 	}, "create-external")
-	source := poMCPPackage(t, map[string]string{
-		"plugin.json": poMCPManifest,
-		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, poMCPRemote(t, "record")) + `}}`,
-	})
+	source := poMCPPackage(t, echoPackage(t, echoBackend(t, name, "record")))
 	authorPluginPackage(t, source)
 	installation := poMCPActivate(current, source)
 	backend := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installation.ID}, Name: name}

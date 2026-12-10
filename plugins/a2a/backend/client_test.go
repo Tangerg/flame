@@ -74,7 +74,7 @@ func TestHTTPJSONGatewayQuerySurvivesTaskBindingRestart(t *testing.T) {
 	spec := agentSpec{Name: "remote", CardURL: server.URL + "/card"}
 	c := newTestConnector(t, path, spec)
 	contracts := testContracts(t)
-	send, err := c.send(t.Context(), contracts.Send.Name(), "original", inputValue(t, wire.SendRequest{Agent: spec.Name, Message: "work"}))
+	send, err := c.send(t.Context(), contracts.Send.Method().Name(), "original", inputValue(t, wire.SendRequest{Agent: spec.Name, Message: "work"}))
 	if err != nil || send.TaskID != taskID || send.ContextID != contextID {
 		t.Fatalf("send: %+v %v", send, err)
 	}
@@ -87,7 +87,7 @@ func TestHTTPJSONGatewayQuerySurvivesTaskBindingRestart(t *testing.T) {
 	if err != nil || status.State != string(a2a.TaskStateWorking) || status.TaskID != taskID || status.ContextID != contextID {
 		t.Fatalf("status: %+v %v", status, err)
 	}
-	cancel, err := c.cancel(t.Context(), contracts.Cancel.Name(), "cancel", inputValue(t, request))
+	cancel, err := c.cancel(t.Context(), contracts.Cancel.Method().Name(), "cancel", inputValue(t, request))
 	if err != nil || cancel.State != string(a2a.TaskStateCanceled) || cancel.TaskID != taskID || cancel.ContextID != contextID {
 		t.Fatalf("cancel: %+v %v", cancel, err)
 	}
@@ -189,11 +189,11 @@ func TestEndpointAuthorityAndRedirectsAreEnforcedBeforeFollowing(t *testing.T) {
 			c := newTestConnector(t, filepath.Join(t.TempDir(), "a2a.db"), spec)
 			contracts := testContracts(t)
 			input := inputValue(t, wire.SendRequest{Agent: "remote", Message: "work"})
-			_, err := c.send(t.Context(), contracts.Send.Name(), "request", input)
+			_, err := c.send(t.Context(), contracts.Send.Method().Name(), "request", input)
 			if err == nil {
 				t.Fatal("unauthorized routing was accepted")
 			}
-			_, retryErr := c.send(t.Context(), contracts.Send.Name(), "request", input)
+			_, retryErr := c.send(t.Context(), contracts.Send.Method().Name(), "request", input)
 			if attack.redirectsRPC {
 				if !errors.Is(retryErr, pluginstorage.ErrCommandUnconfirmed) || rpcCalls.Load() != 1 {
 					t.Fatalf("redirect lost mutation evidence: %v calls=%d", retryErr, rpcCalls.Load())

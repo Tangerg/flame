@@ -72,8 +72,9 @@ func (c *Commands) authorized(ctx context.Context, id string) (*plugin.Command, 
 	if !found {
 		return nil, plugin.ErrNotFound
 	}
-	record := command.Snapshot()
-	if actor, managed := operation.ActorFrom(ctx); managed && command.HasBinding() && !actor.Allows(record.Provider, record.Contribution, record.Contract) {
+	// A backend calls its collaborators through its own Frame imports, never
+	// through Runtime, so it cannot reach another contribution's commands.
+	if _, managed := operation.ActorFrom(ctx); managed && command.HasBinding() {
 		return nil, plugin.ErrInvalid
 	}
 	return command, nil
@@ -160,7 +161,7 @@ func (c *Commands) Bind(ctx context.Context, id, method string, input framevalue
 		if err != nil {
 			return err
 		}
-		command, err = plugin.NewCommand(plugin.CommandBinding{ID: id, Method: method, Input: input, Contract: binding.Contract, Contribution: binding.ContributionID, Export: binding.Export, Provider: plugin.Dependency{InstallationID: binding.InstallationID, Digest: binding.Digest}, Activation: admitted.Activation, Server: binding.ServerName, Invocation: invocation})
+		command, err = plugin.NewCommand(plugin.CommandBinding{ID: id, Method: method, Input: input, Contract: binding.Contract, Contribution: binding.ContributionID, Provider: plugin.Dependency{InstallationID: binding.InstallationID, Digest: binding.Digest}, Activation: admitted.Activation, Server: binding.ServerName, Invocation: invocation})
 		if err != nil {
 			return err
 		}

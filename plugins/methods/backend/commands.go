@@ -10,7 +10,6 @@ import (
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/model"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -58,11 +57,10 @@ func (c *connector) begin(ctx context.Context, in wire.StartInput, key string) (
 	if err != nil {
 		return plan, err
 	}
-	host, err := hostClient(ctx)
+	host, err := c.runtimeClient()
 	if err != nil {
 		return plan, err
 	}
-	defer func() { err = errors.Join(err, host.Close()) }()
 	project, err := host.GetProject(ctx, protocol.GetProjectRequest{ProjectID: in.ProjectID}, protocol.CallOptions{})
 	if err != nil {
 		return plan, err
@@ -116,11 +114,10 @@ func (c *connector) approve(ctx context.Context, in wire.ApproveInput, _ string)
 		work.State = wire.Blocked
 		work.Reason = "A person rejected the original report."
 	case "", "approve":
-		host, err := hostClient(ctx)
+		host, err := c.runtimeClient()
 		if err != nil {
 			return plan, err
 		}
-		defer func() { err = errors.Join(err, host.Close()) }()
 		preview, err := currentWorktree(ctx, host, work)
 		if err != nil {
 			return plan, err
@@ -137,12 +134,11 @@ func (c *connector) approve(ctx context.Context, in wire.ApproveInput, _ string)
 	return pluginstorage.NewCommandPlan(work.Execution, func(ctx context.Context) error { return c.store.update(ctx, work) })
 }
 
-func hostClient(ctx context.Context) (*runtimeclient.Client, error) {
-	ref, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return nil, err
+func (c *connector) runtimeClient() (*runtimeclient.Client, error) {
+	if c.runtime == nil {
+		return nil, errors.New("methods: the Runtime connection is required")
 	}
-	return runtimeclient.ConnectCallback(ctx, ref)
+	return c.runtime, nil
 }
 
 func currentWorktree(ctx context.Context, host *runtimeclient.Client, work record) (*protocol.WorktreeHandoff, error) {

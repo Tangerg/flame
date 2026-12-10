@@ -23,7 +23,7 @@ func (c *Coordinator) WithdrawInstallation(ctx context.Context, servers []mcpser
 		result = errors.Join(result, c.withdrawExternal())
 	}
 	for _, id := range servers {
-		result = errors.Join(result, c.connections.Detach(id))
+		result = errors.Join(result, c.backends.Detach(id))
 	}
 	return result
 }
@@ -128,13 +128,13 @@ func (c *Coordinator) reconcileSources(ctx context.Context, origin mcpserver.Ori
 		// A newer directory command may have replaced the configuration before this reconcile.
 		server, found, err := c.registry.Definition(write.ownerCtx, id)
 		if err != nil {
-			result = errors.Join(result, err, c.connections.Refuse(write.ownerCtx, id, mcpserver.FailureConfiguration))
+			result = errors.Join(result, err, c.realizer(id).Refuse(write.ownerCtx, id, mcpserver.FailureConfiguration))
 			continue
 		}
 		if found {
 			result = errors.Join(result, c.realizeServer(write.ownerCtx, server, start))
 		} else {
-			result = errors.Join(result, c.connections.Detach(id))
+			result = errors.Join(result, c.realizer(id).Detach(id))
 		}
 	}
 	if origin == mcpserver.OriginUser {

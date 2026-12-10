@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
@@ -36,7 +35,7 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	owner, err := newConnections(t.Context(), t.Context(), []mcpserver.Server{original}, stores.MCPAuthorization(), pluginmcp.NewCallbacks())
+	owner, err := newConnections(t.Context(), t.Context(), []mcpserver.Server{original}, stores.MCPAuthorization())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +48,7 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 	if !eligible {
 		t.Fatal("the original recipient is not OAuth eligible")
 	}
-	attempt, err := owner.beginAuthorize(t.Context(), original.ID(), recipient.Fingerprint(), func(context.Context, mcpserver.ID, *installedObservation) (*launch, error) {
+	attempt, err := owner.beginAuthorize(t.Context(), original.ID(), recipient.Fingerprint(), func(context.Context, mcpserver.ID) (*launch, error) {
 		return &launch{server: current}, nil
 	})
 	if err != nil {

@@ -102,9 +102,9 @@ projection, and failure remains the original execution owner's observable outcom
 
 Independent plugin model exchanges carry their own caller identity, exact selection
 proposal, complete Scope request and explicit request/output budget. They enter the
-same authenticated callback endpoint as canonical Runtime RPC. The existing observed
+same delivery endpoint as the Runtime Protocol through the backend's host import. The existing observed
 provider resolver and physical journal own dispatch fencing, known outcomes, usage,
-price and restart uncertainty; a callback acknowledgement is not a second receipt or
+price and restart uncertainty; a host acknowledgement is not a second receipt or
 permission to replay. No Memory call-count rule applies to another plugin's workflow.
 
 A captured continuation still refers to the remainder of its original frozen chain.

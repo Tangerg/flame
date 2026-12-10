@@ -114,8 +114,7 @@ func TestMissingManagedCompanionKeepsNativeActivationAndManagementUsable(t *test
 			t.Error(err)
 		}
 	})
-	files := managedFiles(`[{"id":"backend","runtime":"node","entry":"backend/start.mjs"}]`)
-	files["mcp.json"] = `{"$schema":"` + MCPSchema + `","mcpServers":{"native":{"type":"stdio","command":"./bin/native"}}}`
+	files := managedFiles(`[{"id":"backend","runtime":"node","entry":"backend/start.mjs"},{"id":"native","command":"./bin/native"}]`)
 	files["bin/native"] = "fixture"
 	r := testReleases(t)
 	source := writePackage(t, files)

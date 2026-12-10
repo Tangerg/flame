@@ -472,8 +472,6 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `flameExtension` | — | — |
 | `extensionField` | `name` | — |
 | `contribution` | `name` | — |
-| `mcp` | — | — |
-| `mcpServer` | `name` | — |
 | `skills` | — | — |
 | `skill` | `name` | — |
 
@@ -1170,7 +1168,6 @@ TypeScript validator from this single registry projection.
 | `PluginStreamEvent` | `value` | `nonEmpty` |
 | `PluginContribution` | `server` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
 | `PluginContribution` | `id` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
-| `PluginContribution` | `export` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
 | `PluginContribution` | `contract` | `nonEmpty` |
 | `PluginRendererSelector` | `name` | `nonEmpty` |
 | `PluginRendererSelector` | `name` | `maxLength(256)` |

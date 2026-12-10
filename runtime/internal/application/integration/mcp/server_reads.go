@@ -29,7 +29,7 @@ func (c *Coordinator) Servers(ctx context.Context) ([]Server, error) {
 
 func (c *Coordinator) statusesByName() map[mcpserver.ID]*mcpserver.ConnectionStatus {
 	statuses := make(map[mcpserver.ID]*mcpserver.ConnectionStatus)
-	for _, status := range c.connections.Statuses() {
+	for _, status := range append(c.connections.Statuses(), c.backends.Statuses()...) {
 		statuses[status.Server] = &status
 	}
 	return statuses

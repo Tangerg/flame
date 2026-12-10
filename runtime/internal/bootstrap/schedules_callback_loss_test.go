@@ -1,20 +1,20 @@
 package bootstrap
 
 import (
-	"bytes"
+	"context"
 	json "encoding/json/v2"
+	"errors"
 	"io"
-	"net/http"
 	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/sse"
+
+	frame "github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 // Wait for the first committed opening so a refused start under a paused
@@ -30,57 +30,52 @@ func newLostOpeningFault() *lostOpeningFault {
 	return &lostOpeningFault{opening: make(chan protocol.StartRunResponse, 1)}
 }
 
-func (f *lostOpeningFault) wrap(next http.Handler) http.Handler {
-	method := runtimehttp.Contract().Headers.Method
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.Header.Get(method) {
-		case delivery.RunsStart.String():
+// wrap loses the acknowledgement of the first committed Run opening a backend
+// requests, as a broken channel would after Runtime committed it.
+func (f *lostOpeningFault) wrap(next hostEndpoint) hostEndpoint {
+	return hostEndpointFunc(func(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+		switch delivery.Name(invocation.Member()) {
+		case delivery.RunsStart:
 			if f.dropped.Load() {
 				f.startsAfterLoss.Add(1)
-			} else {
-				w = lostOpeningWriter{ResponseWriter: w, fault: f}
+				break
 			}
-		case delivery.RunsGetAcceptance.String():
+			forward := emit
+			emit = func(ctx context.Context, part framevalue.JSON) error {
+				var opening struct {
+					Acknowledgement *protocol.StartRunResponse `json:"acknowledgement"`
+				}
+				if err := json.Unmarshal(part.Bytes(), &opening); err != nil {
+					return err
+				}
+				if opening.Acknowledgement != nil && f.dropped.CompareAndSwap(false, true) {
+					f.opening <- *opening.Acknowledgement
+					return io.ErrClosedPipe
+				}
+				return forward(ctx, part)
+			}
+		case delivery.RunsGetAcceptance:
 			if f.dropped.Load() && !f.allowRecovery.Load() {
-				http.Error(w, "fixture withholding acceptance", http.StatusServiceUnavailable)
-				return
+				return framevalue.JSON{}, errors.New("fixture withholding acceptance")
 			}
 		}
-		next.ServeHTTP(w, r)
+		return next.InvokeFrame(ctx, invocation, emit)
 	})
 }
 
-type lostOpeningWriter struct {
-	http.ResponseWriter
-	fault *lostOpeningFault
+// hostEndpoint is the Runtime endpoint installed backends reach through their
+// host units. Faults wrap it to cut a reply the way a broken channel would.
+type hostEndpoint interface {
+	InvokeFrame(context.Context, frame.Invocation, frame.Emit) (framevalue.JSON, error)
 }
 
-func (w lostOpeningWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+type hostEndpointFunc func(context.Context, frame.Invocation, frame.Emit) (framevalue.JSON, error)
 
-func (w lostOpeningWriter) Write(body []byte) (int, error) {
-	mediaType, _, _ := strings.Cut(w.Header().Get("Content-Type"), ";")
-	if mediaType != protocol.RPCStreamMediaType {
-		return w.ResponseWriter.Write(body)
-	}
-	for message, err := range sse.NewReader(bytes.NewReader(body)).Messages() {
-		if err != nil {
-			return 0, err
-		}
-		var response struct {
-			Result *protocol.StartRunResponse `json:"result"`
-		}
-		if err := json.Unmarshal(message.Data, &response); err != nil {
-			return 0, err
-		}
-		if response.Result != nil && w.fault.dropped.CompareAndSwap(false, true) {
-			w.fault.opening <- *response.Result
-			return 0, io.ErrClosedPipe
-		}
-	}
-	return w.ResponseWriter.Write(body)
+func (f hostEndpointFunc) InvokeFrame(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+	return f(ctx, invocation, emit)
 }
 
-func poMCPOpenWithCallbackRPC(t *testing.T, cfg assemblyConfig, decorate func(http.Handler) http.Handler) *poMCPRuntime {
+func poMCPOpenWithHostFault(t *testing.T, cfg assemblyConfig, decorate func(hostEndpoint) hostEndpoint) *poMCPRuntime {
 	t.Helper()
 	host := assembleTestRuntime(t, cfg)
 	r := &poMCPRuntime{t: t, Instance: host}
@@ -93,18 +88,7 @@ func poMCPOpenWithCallbackRPC(t *testing.T, cfg assemblyConfig, decorate func(ht
 		t.Fatal(err)
 	}
 	r.api = api
-	rpc, err := runtimehttp.NewRPCHandler(host.Endpoint())
-	if err != nil {
-		t.Fatal(err)
-	}
-	rpc = decorate(rpc)
-	mux := http.NewServeMux()
-	for _, route := range runtimehttp.Contract().Endpoints {
-		if route.Kind == runtimehttp.EndpointKindRPC {
-			mux.Handle(route.Method+" "+route.Path, rpc)
-		}
-	}
-	if err := host.application.callbacks.PublishRPC(mux, host.application.modelCallbacks...); err != nil {
+	if err := host.application.hostUnits.Publish(decorate(host.Endpoint()), host.application.publishedServices...); err != nil {
 		t.Fatal(err)
 	}
 	if err := host.application.recoverUncertainExecutions(t.Context()); err != nil {
@@ -117,7 +101,7 @@ func schedulesWithLostOpening(t *testing.T, cfg assemblyConfig) (*poMCPRuntime, 
 	t.Helper()
 	fault := newLostOpeningFault()
 	fault.allowRecovery.Store(true)
-	return poMCPOpenWithCallbackRPC(t, cfg, fault.wrap), fault.opening
+	return poMCPOpenWithHostFault(t, cfg, fault.wrap), fault.opening
 }
 
 func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testing.T) {

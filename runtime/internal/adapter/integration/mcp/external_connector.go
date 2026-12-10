@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -17,12 +18,12 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/samber/lo"
 )
 
@@ -52,7 +53,8 @@ type ExternalConnector struct {
 	publish           invalidation.Publish
 	authorizationMu   sync.Mutex
 	recovered         map[extension.ContributionSource]string
-	installed         *Installed
+	host              framehost.Host
+	backends          *backend.Backends
 	installations     plugins.Store
 	selections        plugins.SelectionStore
 	vault             connectorStore
@@ -62,9 +64,9 @@ type ExternalConnector struct {
 	authorizationWork chan struct{}
 }
 
-func NewExternalConnector(installed *Installed, installations plugins.Store, selections plugins.SelectionStore, vault connectorStore, receipts ConnectorReceipts, publish invalidation.Publish) (*ExternalConnector, error) {
-	if installed == nil || lo.IsNil(installations) || lo.IsNil(selections) || lo.IsNil(vault) || receipts.Directory == nil || receipts.Authorization == nil || publish == nil {
-		return nil, errors.New("external mcp: installed sessions, stores, receipts and invalidation publisher are required")
+func NewExternalConnector(host framehost.Host, backends *backend.Backends, installations plugins.Store, selections plugins.SelectionStore, vault connectorStore, receipts ConnectorReceipts, publish invalidation.Publish) (*ExternalConnector, error) {
+	if !host.Valid() || backends == nil || lo.IsNil(installations) || lo.IsNil(selections) || lo.IsNil(vault) || receipts.Directory == nil || receipts.Authorization == nil || publish == nil {
+		return nil, errors.New("external mcp: backends, stores, receipts and invalidation publisher are required")
 	}
 	m, err := connectormcp.NewMethods()
 	if err != nil {
@@ -72,7 +74,8 @@ func NewExternalConnector(installed *Installed, installations plugins.Store, sel
 	}
 	connector := &ExternalConnector{
 		recovered:         make(map[extension.ContributionSource]string),
-		installed:         installed,
+		host:              host,
+		backends:          backends,
 		installations:     installations,
 		selections:        selections,
 		vault:             vault,
@@ -95,14 +98,13 @@ func (c *ExternalConnector) RestoreCommands(ctx context.Context) error {
 }
 
 type connectorUse struct {
-	epoch      string
-	source     plugins.ContributionBinding
-	session    *installedSession
-	capability *pluginmcp.CapabilityBinding
+	epoch  string
+	source plugins.ContributionBinding
+	lease  *backend.Lease
 }
 
 func (c *ExternalConnector) acquire(ctx context.Context) (*connectorUse, error) {
-	b, found, err := plugins.SelectedContribution(ctx, c.installed.host, c.installations, c.selections, c.methods.Contract)
+	b, found, err := plugins.SelectedContribution(ctx, c.host, c.installations, c.selections, c.methods.Contract)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -110,7 +112,7 @@ func (c *ExternalConnector) acquire(ctx context.Context) (*connectorUse, error) 
 }
 
 func (c *ExternalConnector) acquireCaptured(ctx context.Context, source extension.ContributionSource) (*connectorUse, error) {
-	binding, found, err := plugins.CapturedContribution(ctx, c.installed.host, c.installations, c.methods.Contract, source)
+	binding, found, err := plugins.CapturedContribution(ctx, c.host, c.installations, c.methods.Contract, source)
 	if err != nil {
 		return nil, err
 	}
@@ -121,44 +123,40 @@ func (c *ExternalConnector) acquireCaptured(ctx context.Context, source extensio
 }
 
 func (c *ExternalConnector) acquireBinding(ctx context.Context, b plugins.ContributionBinding) (*connectorUse, error) {
-	session, err := c.installed.acquire(ctx, b.ServerID)
+	lease, err := c.backends.Borrow(ctx, b.ServerID)
 	if err != nil {
 		return nil, err
 	}
-	fail := func(err error) (*connectorUse, error) {
-		return nil, errors.Join(err, session.release(context.WithoutCancel(ctx)))
+	if _, err := plugins.OriginalActivation([]plugin.Activation{lease.Activation()}, b.InstallationID, b.Digest, b.ServerName); err != nil {
+		return nil, errors.Join(err, lease.Close())
 	}
-	if _, err := plugins.OriginalActivation([]plugin.Activation{session.activation}, b.InstallationID, b.Digest, b.ServerName); err != nil {
-		return fail(err)
-	}
-	capability, err := pluginmcp.ResolveCapability(ctx, session.session, b.Export, c.methods.Contract)
-	if err != nil {
-		return fail(err)
-	}
-	return &connectorUse{epoch: *c.epoch.Load(), source: b, session: session, capability: capability}, nil
+	return &connectorUse{epoch: *c.epoch.Load(), source: b, lease: lease}, nil
 }
 
-func connectorCall[P, R any](ctx context.Context, u *connectorUse, m *pluginmcp.Method[P, R], input P) (R, error) {
+func connectorCall[P, R any](ctx context.Context, u *connectorUse, m frame.TypedMethod[P, R], input P) (R, error) {
 	var zero R
-	method, err := m.Bind(u.capability)
-	if err != nil {
-		return zero, err
-	}
 	if operation.Identity(ctx) == "" {
-		ctx = operation.Start(ctx, extension.Automatic, m.Name(), "")
+		ctx = operation.Start(ctx, extension.Automatic, m.Method().Name(), "")
 	}
 	invocation, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID.String()})
 	if err != nil {
 		return zero, err
 	}
-	ctx, err = pluginmcp.WithInvocation(ctx, invocation)
+	ctx, err = framecall.WithInvocation(ctx, invocation)
 	if err != nil {
 		return zero, err
 	}
-	if m.Definition().Kind() == frame.Query {
-		return method.Call(ctx, input)
-	}
-	return method.CallCommand(ctx, pluginmcp.CommandID(operation.Identity(ctx)), input)
+	var result R
+	err = u.lease.Call(ctx, u.source.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+		var err error
+		if m.Method().Kind() == frame.Query {
+			result, err = m.Query(ctx, service, input)
+		} else {
+			result, err = m.Command(ctx, service, operation.Identity(ctx), input)
+		}
+		return err
+	})
+	return result, err
 }
 
 func (c *ExternalConnector) entries(ctx context.Context, u *connectorUse, name string) (wire.Directory, error) {
@@ -221,7 +219,7 @@ func (c *ExternalConnector) use(ctx context.Context, operate func(*connectorUse)
 	if err != nil || u == nil {
 		return false, err
 	}
-	defer func() { err = errors.Join(err, u.session.release(context.WithoutCancel(ctx))) }()
+	defer func() { err = errors.Join(err, u.lease.Close()) }()
 	return true, operate(u)
 }
 
@@ -299,7 +297,7 @@ func (c *ExternalConnector) recoverAuthorizationEpoch(ctx context.Context, u *co
 	if err := c.deliverAuthorizationFinishesLocked(ctx, u); err != nil {
 		return err
 	}
-	recovery := operation.Start(ctx, extension.Automatic, c.methods.Recover.Name(), u.epoch)
+	recovery := operation.Start(ctx, extension.Automatic, c.methods.Recover.Method().Name(), u.epoch)
 	decision, err := connectorCall(recovery, u, c.methods.Recover, wire.Recovery{Epoch: u.epoch})
 	if err != nil {
 		return err

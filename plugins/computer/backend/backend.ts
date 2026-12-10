@@ -1,13 +1,11 @@
 import { METHODS } from "../contracts/methods";
 import { mkdirSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { toolReceipts } from "@flame/backend-sdk";
-import { Backend, Capability, canonicalJSON } from "@flame/backend-sdk/mcp";
+import { Backend, Capability, canonicalJSON } from "@flame/backend-sdk";
 import { projectNumber } from "@frame/sdk/json";
 import { z } from "zod";
 import descriptor, { schemas, type Snapshot } from "../contracts/capability";
 import { LIMITS } from "../contracts/limits";
-import manifest from "../package/plugin.json";
 import { configuration } from "./configuration";
 import { Control, type ConnectEngine } from "./control";
 import { Receipts } from "./receipts";
@@ -22,9 +20,8 @@ export function createBackend(
   const config = configuration(environment, data);
   const contract = new Capability(descriptor);
   const backend = new Backend({
-    name: manifest.name,
-    version: manifest.version,
-    instructions:
+    name: "computer",
+    toolSummary:
       "Control desktop apps and the browser on the computer Flame runs on, after the user opens a control session.",
   });
   let control: Control;
@@ -34,7 +31,7 @@ export function createBackend(
     receipts = new Receipts(join(data, "computer.db"), LIMITS);
     context.defer(() => receipts.close());
     control = new Control(config, receipts, context.signal, connect);
-    return { close: () => control.close() };
+    context.defer(() => control.close());
   });
   backend.implement(
     contract.portable.method(METHODS.read),
@@ -97,9 +94,9 @@ export function createBackend(
     (value) => schemas.resultInput.parse(value),
     (_context, input) => control.result(input.id),
   );
-  backend.receipts((_context, request) => receipts.receipt(request));
-  toolReceipts(backend, (_context, request) => receipts.toolReceipt(request));
-  backend.bindCapability("control", contract);
+  backend.contribute("computer-control", contract);
+  backend.receipts((request) => receipts.receipt(request));
+  backend.toolReceipts((request) => receipts.toolReceipt(request));
 
   backend.tool(
     {
@@ -111,21 +108,18 @@ export function createBackend(
         "Read it again after computer_reset, when a call reports that the session or worker changed, or when the full instructions are no longer in the conversation; a summary of them is not enough.\n\n" +
         "The user must first open a time-limited control session in the Computer use view; this tool cannot open one or grant access. The controlled computer is the machine Flame runs on, which may not be the device the user is chatting from.",
       inputSchema: z.toJSONSchema(schemas.empty) as { type: "object" },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        openWorldHint: false,
-      },
+      effect: "safe",
     },
     (context) => {
       context.signal.throwIfAborted();
       const surface = control.context();
       return {
-        structuredContent: surface,
-        content: [
-          {
-            type: "text",
-            text: canonicalJSON({
+        output: {
+          details: surface,
+          content: [
+            {
+              kind: "text",
+              text: canonicalJSON({
               session_id: surface.sessionId,
               worker_id: surface.workerId,
               surface_digest: surface.surfaceDigest,
@@ -134,9 +128,10 @@ export function createBackend(
               tools_json: surface.toolsJSON,
               server_json: surface.serverJSON,
               host: surface.host,
-            }),
-          },
-        ],
+              }),
+            },
+          ],
+        },
       };
     },
   );
@@ -187,12 +182,6 @@ export function createBackend(
         title,
         description,
         inputSchema: z.toJSONSchema(input) as { type: "object" },
-        annotations: {
-          readOnlyHint: false,
-          destructiveHint: true,
-          idempotentHint: false,
-          openWorldHint: true,
-        },
       },
       (context, value) => {
         const parsed = input.parse(value);

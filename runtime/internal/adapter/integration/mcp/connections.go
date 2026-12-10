@@ -7,10 +7,8 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -26,7 +24,6 @@ type server struct {
 	unavailable            mcpserver.ConnectionState
 	failure                mcpserver.ConnectionFailure
 	cause                  error
-	resume                 *installedObservation
 
 	oauth oauthAuthorization
 
@@ -54,7 +51,7 @@ func (s *server) connectionState() mcpserver.ConnectionState {
 }
 
 func (s *server) clearConnection() {
-	s.session, s.tools, s.unavailable, s.failure, s.cause, s.resume = nil, nil, "", "", nil, nil
+	s.session, s.tools, s.unavailable, s.failure, s.cause = nil, nil, "", "", nil
 }
 
 func (s *server) markConnected(session *sdk.ClientSession, tools []Executable, version uint64) {
@@ -96,7 +93,6 @@ type sessionCloseAttempt struct {
 
 type ownedSession struct {
 	closeFn        func() error
-	managed        *installedObservation
 	close          *sessionCloseAttempt
 	ended          error
 	toolChanges    chan struct{}
@@ -105,11 +101,10 @@ type ownedSession struct {
 }
 
 type connections struct {
-	lifetime  context.Context
-	callbacks *pluginmcp.Callbacks
-	mu        sync.Mutex
-	servers   []*server
-	client    *sdk.Client
+	lifetime context.Context
+	mu       sync.Mutex
+	servers  []*server
+	client   *sdk.Client
 	// onTools runs while mu is held, so it must be an in-memory publication that never
 	// blocks or calls back into connections.
 	onTools       func([]Executable, []mcpserver.ID)
@@ -195,20 +190,11 @@ func (c *connections) ownSessionLocked(session *sdk.ClientSession, cleanup sessi
 	if session == nil {
 		return nil
 	}
-	var err error
 	if c.sessions[session] == nil {
-		if c.callbacks != nil {
-			err = c.callbacks.AdmitSession(session)
-		}
-		owned := &ownedSession{toolChanges: make(chan struct{}, 1), closeFn: func() error {
-			if c.callbacks != nil {
-				c.callbacks.RevokeSession(session)
-			}
-			return retireSession(session, cleanup)
-		}}
+		owned := &ownedSession{toolChanges: make(chan struct{}, 1), closeFn: func() error { return retireSession(session, cleanup) }}
 		c.trackSessionLocked(session, owned)
 	}
-	return err
+	return nil
 }
 
 func (c *connections) trackSessionLocked(session *sdk.ClientSession, owned *ownedSession) {
@@ -231,55 +217,4 @@ func retireSession(session *sdk.ClientSession, cleanup sessionCleanup) (err erro
 	return err
 }
 
-var ErrUnavailable = errors.New("mcp: exact backend connection is unavailable")
-
-// Re-reading current selections would retarget a waiting execution after a
-// collaborator changed its own selection.
-func (c *connections) activation(session *sdk.ClientSession) (plugin.Activation, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	owned := c.sessions[session]
-	if c.closed || owned == nil || owned.close != nil || owned.managed == nil {
-		return plugin.Activation{}, ErrUnavailable
-	}
-	return owned.managed.activation, nil
-}
-
-func (c *connections) waitSession(ctx context.Context, current mcpserver.Server) (*sdk.ClientSession, error) {
-	for {
-		c.mu.Lock()
-		if err := c.cancellationErr(ctx); err != nil {
-			c.mu.Unlock()
-			return nil, err
-		}
-		if c.closed {
-			c.mu.Unlock()
-			return nil, ErrUnavailable
-		}
-		configured := c.find(current.ID())
-		if configured == nil {
-			c.mu.Unlock()
-			return nil, ErrUnavailable
-		}
-		if configured.session != nil && configured.config.SameConnection(current) {
-			session := configured.session
-			c.mu.Unlock()
-			return session, nil
-		}
-		attempt := configured.attempt
-		c.mu.Unlock()
-		if attempt == nil {
-			return nil, ErrUnavailable
-		}
-		select {
-		case <-ctx.Done():
-			return nil, frame.ContextError(ctx)
-		case <-c.lifetime.Done():
-			return nil, frame.ContextError(c.lifetime)
-		case <-attempt.done:
-			if attempt.err != nil {
-				return nil, errors.Join(ErrUnavailable, attempt.err)
-			}
-		}
-	}
-}
+var ErrUnavailable = errors.New("mcp: exact server connection is unavailable")

@@ -3,33 +3,33 @@ package main
 import (
 	"context"
 	"errors"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"maps"
 	"slices"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-func registerDiscovery(server *pluginmcp.Backend, db framesqlite.Database) error {
+func discoveryMethods(db framesqlite.Database) ([]frame.Implementation, error) {
 	discover, err := skilllearning.DiscoverMethod()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	capture, err := skilllearning.CaptureMethod()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return errors.Join(discover.RegisterServer(server, nil, func(_ context.Context, _ *sdk.ServerSession, c pluginmcp.Command[skilllearning.Candidates]) (skilllearning.Catalog, error) {
-		return selectSources(c.Input), nil
-	}),
-		pluginstorage.RegisterCommand(server, db, capture, nil, func(_ context.Context, _ *sdk.ServerSession, c skilllearning.Candidates) (pluginstorage.CommandPlan[skilllearning.Catalog], error) {
-			return pluginstorage.NewCommandPlan(selectSources(c), nil)
-		}))
+	selecting, selectingErr := discover.ImplementQuery(func(_ context.Context, candidates skilllearning.Candidates) (skilllearning.Catalog, error) {
+		return selectSources(candidates), nil
+	})
+	capturing, capturingErr := pluginstorage.CommandImplementation(db, capture, nil, func(_ context.Context, candidates skilllearning.Candidates) (pluginstorage.CommandPlan[skilllearning.Catalog], error) {
+		return pluginstorage.NewCommandPlan(selectSources(candidates), nil)
+	})
+	return []frame.Implementation{selecting, capturing}, errors.Join(selectingErr, capturingErr)
 }
 
 // A later scope overrides an earlier one: repository over user over installation.

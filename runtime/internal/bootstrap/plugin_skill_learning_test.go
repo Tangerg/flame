@@ -101,7 +101,7 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 		t.Fatal(err)
 	}
 	original, found, err := cfg.stores.PluginCommands.Get(t.Context(), proposal.Revision)
-	if err != nil || !found || original.Snapshot().Method != mine.Name() || original.Snapshot().Provider.InstallationID.String() != installed.ID {
+	if err != nil || !found || original.Snapshot().Method != mine.Method().Name() || original.Snapshot().Provider.InstallationID.String() != installed.ID {
 		t.Fatalf("mined review not bound directly to its mining command: %+v %v", original, err)
 	}
 

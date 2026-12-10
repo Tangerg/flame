@@ -1,4 +1,4 @@
-import { declareMethod } from "@flame/backend-sdk/mcp";
+import { declareMethod } from "@flame/backend-sdk";
 import {
   cloneJSON,
   isJSONNumber,

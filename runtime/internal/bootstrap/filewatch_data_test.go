@@ -6,8 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,6 +24,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
@@ -42,7 +41,7 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 	}
 	cfg.modelProviders = testChatResolver(client)
 	fault := &repeatedFilewatchEvents{t: t}
-	r := poMCPOpenWithCallbackRPC(t, cfg, fault.wrap)
+	r := poMCPOpenWithHostFault(t, cfg, fault.wrap)
 	watch := poMCPActivate(r, filepath.Join(firstPartyPackages, "filewatch"))
 	skills := r.installAndInspect(filepath.Join(firstPartyPackages, "skills"), "install-skills")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: skills.ID, Enabled: true}, "enable-skills")
@@ -612,65 +611,51 @@ type repeatedFilewatchEvents struct {
 	reads atomic.Int32
 }
 
-func (f *repeatedFilewatchEvents) wrap(handler http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			f.t.Error(err)
-			return
-		}
-		r.Body = io.NopCloser(bytes.NewReader(body))
-		var request struct {
-			Method string `json:"method"`
-		}
-		if err := json.Unmarshal(body, &request); err != nil {
-			f.t.Error(err)
-			return
-		}
-		if request.Method == "runtime.subscribe" {
-			w = &repeatedFilewatchWriter{ResponseWriter: w}
-		}
-		if request.Method == "workspace.files.read" {
+// wrap repeats and reorders the files.changed events a backend's subscription
+// receives, as a reconnecting channel may.
+func (f *repeatedFilewatchEvents) wrap(next hostEndpoint) hostEndpoint {
+	return hostEndpointFunc(func(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+		switch delivery.Name(invocation.Member()) {
+		case delivery.RuntimeSubscribe:
+			emit = (&repeatedFilewatchEmitter{t: f.t, next: emit}).emit
+		case delivery.Name("workspace.files.read"):
 			defer f.reads.Add(1)
 		}
-		handler.ServeHTTP(w, r)
+		return next.InvokeFrame(ctx, invocation, emit)
 	})
 }
 
-type repeatedFilewatchWriter struct {
-	http.ResponseWriter
-	previous []byte
+type repeatedFilewatchEmitter struct {
+	t        *testing.T
+	next     frame.Emit
+	previous framevalue.JSON
 }
 
-func (w *repeatedFilewatchWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
-
-func (w *repeatedFilewatchWriter) Write(body []byte) (int, error) {
-	data := bytes.Index(body, []byte("data:"))
-	if data < 0 {
-		return w.ResponseWriter.Write(body)
+func (e *repeatedFilewatchEmitter) emit(ctx context.Context, part framevalue.JSON) error {
+	var delivered struct {
+		Event *protocol.RuntimeEvent `json:"event"`
 	}
-	var frame struct {
-		Params protocol.RuntimeEventNotification `json:"params"`
+	if json.Unmarshal(part.Bytes(), &delivered) != nil || delivered.Event == nil || delivered.Event.Type != protocol.RuntimeFilesChanged {
+		return e.next(ctx, part)
 	}
-	if json.Unmarshal(bytes.TrimSpace(body[data+5:]), &frame) != nil || frame.Params.Event.Type != protocol.RuntimeFilesChanged {
-		return w.ResponseWriter.Write(body)
+	if e.previous.String() == "" {
+		e.previous = part
+		return e.next(ctx, part)
 	}
-	if w.previous == nil {
-		w.previous = bytes.Clone(body)
-		return w.ResponseWriter.Write(body)
-	}
-	sequence := frame.Params.Event.Sequence
+	sequence := delivered.Event.Sequence
 	original := fmt.Appendf(nil, `"sequence":%d`, sequence)
-	shifted := bytes.Replace(body, original, fmt.Appendf(nil, `"sequence":%d`, sequence+1), 1)
-	for _, repeated := range [][]byte{
-		shifted,
-		shifted,
-		w.previous,
-		bytes.Replace(body, original, fmt.Appendf(nil, `"sequence":%d`, sequence+2), 1),
-	} {
-		if _, err := w.ResponseWriter.Write(repeated); err != nil {
-			return 0, err
+	sequenced := func(next uint64) framevalue.JSON {
+		value, err := framevalue.ParseJSON(bytes.Replace(part.Bytes(), original, fmt.Appendf(nil, `"sequence":%d`, next), 1))
+		if err != nil {
+			e.t.Error(err)
+		}
+		return value
+	}
+	shifted := sequenced(sequence + 1)
+	for _, repeated := range []framevalue.JSON{shifted, shifted, e.previous, sequenced(sequence + 2)} {
+		if err := e.next(ctx, repeated); err != nil {
+			return err
 		}
 	}
-	return len(body), nil
+	return nil
 }

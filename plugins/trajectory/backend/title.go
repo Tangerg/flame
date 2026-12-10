@@ -5,10 +5,10 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
+	"github.com/google/uuid"
 )
 
 const titleMaxRunes = 80
@@ -20,18 +20,14 @@ const titlePrompt = `Write a short title for a conversation that starts with the
 - Skip filler such as "Help with" or "Question about".
 - Output only the title, without quotes, Markdown or ending punctuation.`
 
-func generateTitle(ctx context.Context, _ *sdk.ServerSession, input pluginmcp.Command[string]) (string, error) {
-	opening := strings.TrimSpace(input.Input)
+func generateTitle(ctx context.Context, host frame.Service, opening string) (string, error) {
+	opening = strings.TrimSpace(opening)
 	fallback := sanitizeTitle(opening)
 	if opening == "" {
 		return "", nil
 	}
-	ref, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return "", err
-	}
 	model, err := chatclient.New(chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
-		return plugin.CallModel(ctx, ref, pluginmcp.NewCommandID(), request)
+		return plugin.CallModel(ctx, host, uuid.NewString(), request)
 	}))
 	if err != nil {
 		return "", err

@@ -8,8 +8,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/contract"
-	"github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const Reference = "flame.code-mode.v1"
@@ -65,8 +64,8 @@ type Outcome struct {
 	Calls  []Observation        `json:"calls"`
 }
 
-func RunMethod() (*mcp.Method[Request, Outcome], error) {
-	return mcp.NewMethod[Request, Outcome](frame.MethodConfig{
+func RunMethod() (frame.TypedMethod[Request, Outcome], error) {
+	return frame.NewTypedMethod[Request, Outcome](frame.MethodConfig{
 		Name: "flame.code-mode/run.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
 		Description: "Run JavaScript with the tools captured for the original Run call.",
 	})
@@ -82,8 +81,8 @@ func Contract() (*contract.Capability, error) {
 	}, method.Descriptor())
 }
 
-func ToolMethod() (*mcp.Method[ToolRequest, Settlement], error) {
-	return mcp.NewMethod[ToolRequest, Settlement](frame.MethodConfig{
+func ToolMethod() (frame.TypedMethod[ToolRequest, Settlement], error) {
+	return frame.NewTypedMethod[ToolRequest, Settlement](frame.MethodConfig{
 		Name: "flame.code-mode/call-tool.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
 		Description: "Call a read-only Tool declared by the approved script.",
 	})

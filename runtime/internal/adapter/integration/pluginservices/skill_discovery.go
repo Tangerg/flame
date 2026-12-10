@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func (s *SkillGovernance) Discover(ctx context.Context, candidates skilllearning.Candidates, capture *promptsource.SkillCapture) (_ skilllearning.Catalog, returned error) {
@@ -26,7 +25,7 @@ func (s *SkillGovernance) Discover(ctx context.Context, candidates skilllearning
 		return zero, nil
 	}
 	c := s.calls
-	binding, borrowed, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.pool, s.contract)
+	binding, borrowed, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.backends, s.contract)
 	if errors.Is(err, errInactive) {
 		return zero, nil
 	}
@@ -34,13 +33,12 @@ func (s *SkillGovernance) Discover(ctx context.Context, candidates skilllearning
 		return zero, err
 	}
 	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
-	ctx = borrowed.Context()
 	if capture == nil {
 		method, err := skilllearning.DiscoverMethod()
 		if err != nil {
 			return zero, err
 		}
-		catalog, err := query[skilllearning.Candidates, skilllearning.Catalog](ctx, binding, borrowed.Session(), method.Name(), candidates, sdk.ParamsBase{})
+		catalog, err := query[skilllearning.Candidates, skilllearning.Catalog](ctx, binding, borrowed, method.Method().Name(), candidates)
 		if err != nil {
 			return zero, err
 		}
@@ -50,8 +48,8 @@ func (s *SkillGovernance) Discover(ctx context.Context, candidates skilllearning
 	if err != nil {
 		return zero, err
 	}
-	ctx = operation.Start(ctx, extension.Automatic, method.Name(), "")
-	reply, err := invokeResolvedCommand[skilllearning.Candidates, skilllearning.Catalog](ctx, c, method.Name(), candidates, func(catalog skilllearning.Catalog) error { return admitSkillChoices(candidates, catalog) }, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, nil)
+	ctx = operation.Start(ctx, extension.Automatic, method.Method().Name(), "")
+	reply, err := invokeResolvedCommand[skilllearning.Candidates, skilllearning.Catalog](ctx, c, method.Method().Name(), candidates, func(catalog skilllearning.Catalog) error { return admitSkillChoices(candidates, catalog) }, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil })
 	if err != nil {
 		return zero, err
 	}
@@ -71,7 +69,7 @@ func (s *SkillGovernance) restoreCatalog(ctx context.Context, library string, ca
 	if err != nil {
 		return zero, err
 	}
-	if record.Method != method.Name() || record.Contract != s.contract.Identity() {
+	if record.Method != method.Method().Name() || record.Contract != s.contract.Identity() {
 		return zero, plugin.ErrStale
 	}
 	var original skilllearning.Candidates
@@ -82,7 +80,7 @@ func (s *SkillGovernance) restoreCatalog(ctx context.Context, library string, ca
 		return zero, plugin.ErrStale
 	}
 	ctx = operation.Adopt(ctx, record.ID, record.Invocation.Origin, record.Invocation.Parent)
-	reply, err := invokeResolvedCommand[skilllearning.Candidates, skilllearning.Catalog](ctx, s.calls, method.Name(), original, func(catalog skilllearning.Catalog) error { return admitSkillChoices(original, catalog) }, func(ctx context.Context) (plugins.ContributionBinding, error) { return s.calls.original(ctx, record) }, nil)
+	reply, err := invokeResolvedCommand[skilllearning.Candidates, skilllearning.Catalog](ctx, s.calls, method.Method().Name(), original, func(catalog skilllearning.Catalog) error { return admitSkillChoices(original, catalog) }, func(ctx context.Context) (plugins.ContributionBinding, error) { return s.calls.original(ctx, record) })
 	if err != nil {
 		return zero, err
 	}

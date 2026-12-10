@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -34,6 +33,8 @@ type ObservedResolver struct {
 	resolver ChatModelResolver
 	journal  endpointJournal
 }
+
+var errCallerRequired = errors.New("model: the calling owner's invocation is required")
 
 func NewObservedResolver(resolver ChatModelResolver, journal endpointJournal) (*ObservedResolver, error) {
 	if lo.IsNil(resolver) || lo.IsNil(journal) {
@@ -89,9 +90,9 @@ func (m *observedEndpoint) start(ctx context.Context, request *chat.Request) (mo
 	if request.Options.Model != "" && request.Options.Model != m.selection.Model() {
 		return modelref.EndpointInvocation{}, errors.New("model: request cannot replace the captured endpoint selection")
 	}
-	caller, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return modelref.EndpointInvocation{}, err
+	caller, found := framecall.InvocationFrom(ctx)
+	if !found {
+		return modelref.EndpointInvocation{}, errCallerRequired
 	}
 	invocation := modelref.EndpointInvocation{ID: modelref.NewEndpointID(uuid.NewString()), Caller: caller, Provider: m.selection.Provider(), Model: m.selection.Model(), SessionID: executionctx.SessionID(ctx), Request: captured, StartedAt: time.Now().UTC()}
 	if err := invocation.Validate(); err != nil {
@@ -243,5 +244,5 @@ func settledResponse(accumulated *chat.ResponseAccumulator, err error) (*chat.Re
 }
 
 func endpointContext(ctx context.Context, invocation modelref.EndpointInvocation) (context.Context, error) {
-	return pluginmcp.WithInvocation(ctx, framecall.Invocation{ID: invocation.ID, Origin: invocation.Caller.Origin, Parent: invocation.Caller.ID, Target: framecall.Target{Scope: extension.ScopeCall, Reference: invocation.ID}})
+	return framecall.WithInvocation(ctx, framecall.Invocation{ID: invocation.ID, Origin: invocation.Caller.Origin, Parent: invocation.Caller.ID, Target: framecall.Target{Scope: extension.ScopeCall, Reference: invocation.ID}})
 }

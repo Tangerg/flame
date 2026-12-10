@@ -62,7 +62,6 @@ async function authorProject(declaration, verify) {
 const contribution = (contract = "contracts/capability.generated.json") => ({
   id: "feature",
   server: "presentation",
-  export: "feature",
   contract,
 });
 
@@ -127,7 +126,7 @@ async function noTemporaryFiles(directory) {
 
 const typedDescriptor = `
 import { z } from "zod";
-import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk/mcp";
+import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk";
 import { ExactNumber } from "@frame/sdk/json";
 const descriptor: CapabilityDescriptor = {
   protocol: PROTOCOL,
@@ -409,13 +408,9 @@ test("root generation follows declared names and leaves native contract owners t
     });
     await source(managed, "control.ts", typedDescriptor);
     await writeProject(native, {
-      managedBackends: [],
+      managedBackends: [{ id: "native", command: "./bin/native" }],
       contributions: [{ ...contribution(), server: "native" }],
     });
-    await writeFile(
-      join(native, "package/mcp.json"),
-      JSON.stringify({ mcpServers: { native: { command: "./bin/native" } } }),
-    );
     await writeProject(toolOnly);
     await mkdir(join(directory, "plugins/node_modules"));
     await generateWorkspaceContracts(

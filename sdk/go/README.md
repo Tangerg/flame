@@ -1,7 +1,7 @@
 # Go SDK
 
 This module owns Flame's public Go contracts and product-specific authoring APIs.
-It consumes the independent Frame module. Pure calling evidence comes from `frame/call`; MCP transport, callback grants and refusal decoding remain in `frame/sdk/go/mcp`. It has no dependency on Runtime,
+It consumes the independent Frame module. Pure calling evidence comes from `frame/call`; the process wire comes from `frame/sdk/go/process`. It has no dependency on Runtime,
 products, first-party plugins or repository tooling,
 including in tests and development commands.
 
@@ -96,20 +96,19 @@ projects this value union into Go validation, schema and TypeScript.
 policy. Runtime's `cmd/pluginpack` translates Flame declarations into Frame releases;
 Frame owns their archive format, validation and immutable content. Generic capability generation is
 `go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk feature --feature ...`.
-Frame owns scoped SQLite transactions, Host admission, lifetimes, process and
-browser executions, portable contracts and exact JSON. Flame owns its product
-composition envelope and its MCP business method/setup/callback/receipt bindings;
-`plugin/mcp.ProtocolJSON` generates their TypeScript transport projection. The
-adapter uses Frame's `process.Protocol` extension point, without another process,
-session, instance or release owner. Cancellation is the standard context contract.
-Both generators use their compiled contract owners and run without source files
-from another checkout.
+Frame owns scoped SQLite transactions, Host admission, lifetimes, the process
+wire, browser executions, portable contracts and exact JSON. Flame owns its
+product composition envelope and the backend unit in `plugin/backend`, which
+imports the Runtime Protocol and host and exports receipts and Tools beside its
+contributions. Cancellation is the standard context contract. Both generators
+use their compiled contract owners and run without source files from another
+checkout.
 
 Runtime owns execution identities, durable replay and transcript rendering.
 Run event types in Go DTOs use `runevent.Kind`. Its reliability catalogue drives
 replay, ephemeral suppression and generated client contracts.
 The SDK's lexical mechanisms do not own product lifecycle policy. Plugin receipts
-are encoded through `sdk/go/plugin/mcp.EncodeReply`; only the business owner commits their durable
+are encoded through `sdk/go/plugin.EncodeReply`; only the business owner commits their durable
 representation. Protocol consumers validate complete values with
 `ValidateWireTree`; individual generated node validators are private.
 

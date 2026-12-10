@@ -383,8 +383,6 @@ func (PluginComponentType) wireEnumValues() []string {
 		string(PluginComponentFlameExtension),
 		string(PluginComponentExtensionField),
 		string(PluginComponentContribution),
-		string(PluginComponentMCP),
-		string(PluginComponentMCPServer),
 		string(PluginComponentSkills),
 		string(PluginComponentSkill),
 	}

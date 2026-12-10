@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -40,7 +39,7 @@ func TestImportPublishesItsOnlyReceiptAndNeverRepeatsAnUnconfirmedEmbedding(t *t
 			}
 			return pluginsdk.TextEmbeddings{Space: "space-a", Vectors: vectors}, nil
 		}, nil
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,11 +55,11 @@ func TestImportPublishesItsOnlyReceiptAndNeverRepeatsAnUnconfirmedEmbedding(t *t
 	resolver := library.resolve
 	unavailable := errors.New("callback unavailable")
 	library.resolve = func(context.Context) (embed, error) { return nil, unavailable }
-	if _, err := library.importDocument(t.Context(), contracts.Import.Name(), "original", admitted); !errors.Is(err, unavailable) || calls.Load() != 0 {
+	if _, err := library.importDocument(t.Context(), contracts.Import.Method().Name(), "original", admitted); !errors.Is(err, unavailable) || calls.Load() != 0 {
 		t.Fatalf("unavailable callback: %v", err)
 	}
 	library.resolve = resolver
-	first, err := library.importDocument(t.Context(), contracts.Import.Name(), "original", admitted)
+	first, err := library.importDocument(t.Context(), contracts.Import.Method().Name(), "original", admitted)
 	if err != nil || first.Revision != 1 {
 		t.Fatalf("import = %+v, %v", first, err)
 	}
@@ -74,7 +73,7 @@ func TestImportPublishesItsOnlyReceiptAndNeverRepeatsAnUnconfirmedEmbedding(t *t
 	t.Cleanup(func() { _ = reopened.db.Close() })
 	library.store = reopened
 	for range 2 {
-		replayed, err := library.importDocument(t.Context(), contracts.Import.Name(), "original", admitted)
+		replayed, err := library.importDocument(t.Context(), contracts.Import.Method().Name(), "original", admitted)
 		if err != nil || replayed != first || calls.Load() != 1 {
 			t.Fatalf("receipt replay changed ownership: %+v, calls=%d, %v", replayed, calls.Load(), err)
 		}
@@ -85,14 +84,14 @@ func TestImportPublishesItsOnlyReceiptAndNeverRepeatsAnUnconfirmedEmbedding(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := library.importDocument(t.Context(), contracts.Import.Name(), "original", changedJSON); !errors.Is(err, frame.ErrConflict) {
+	if _, err := library.importDocument(t.Context(), contracts.Import.Method().Name(), "original", changedJSON); !errors.Is(err, frame.ErrConflict) {
 		t.Fatalf("changed intent = %v", err)
 	}
 	staleCalls := calls.Load()
-	if _, err := library.importDocument(t.Context(), contracts.Import.Name(), "stale", admitted); !isRevisionConflict(err) || calls.Load() != staleCalls {
+	if _, err := library.importDocument(t.Context(), contracts.Import.Method().Name(), "stale", admitted); !isRevisionConflict(err) || calls.Load() != staleCalls {
 		t.Fatalf("stale import dispatched embedding: calls=%d %v", calls.Load(), err)
 	}
-	if _, err := library.importDocument(t.Context(), contracts.Import.Name(), "stale", admitted); err == nil || calls.Load() != staleCalls {
+	if _, err := library.importDocument(t.Context(), contracts.Import.Method().Name(), "stale", admitted); err == nil || calls.Load() != staleCalls {
 		t.Fatalf("known refusal was re-executed: %v", err)
 	}
 	input.ExpectedRevision = 1
@@ -101,14 +100,14 @@ func TestImportPublishesItsOnlyReceiptAndNeverRepeatsAnUnconfirmedEmbedding(t *t
 		t.Fatal(err)
 	}
 	unknown.Store(true)
-	if _, err := library.importDocument(t.Context(), contracts.Import.Name(), "unknown", admitted); err == nil {
+	if _, err := library.importDocument(t.Context(), contracts.Import.Method().Name(), "unknown", admitted); err == nil {
 		t.Fatal("lost embedding became success")
 	}
 	before := calls.Load()
-	if _, err := library.importDocument(t.Context(), contracts.Import.Name(), "unknown", admitted); !errors.Is(err, pluginstorage.ErrCommandUnconfirmed) || calls.Load() != before {
+	if _, err := library.importDocument(t.Context(), contracts.Import.Method().Name(), "unknown", admitted); !errors.Is(err, pluginstorage.ErrCommandUnconfirmed) || calls.Load() != before {
 		t.Fatalf("pending work repeated its external exchange: %v", err)
 	}
-	receipt, err := pluginstorage.ReadReceipt(t.Context(), reopened.db, pluginmcp.ReceiptRequest{ID: "unknown", Method: contracts.Import.Name(), InputDigest: admitted.Digest()})
+	receipt, err := pluginstorage.ReadReceipt(t.Context(), reopened.db, pluginsdk.ReceiptRequest{ID: "unknown", Method: contracts.Import.Method().Name(), InputDigest: admitted.Digest()})
 	if err != nil || receipt.Found {
 		t.Fatalf("uncertainty invented a receipt: %+v, %v", receipt, err)
 	}

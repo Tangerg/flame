@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -32,7 +31,7 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build managed fixture: %s: %v", output, err)
 	}
-	method, err := pluginmcp.NewMethod[protocol.UsageSummaryRequest, framevalue.JSON](frame.MethodConfig{Name: "fixture.usage", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read core accounting through the calling host."})
+	method, err := frame.NewTypedMethod[protocol.UsageSummaryRequest, framevalue.JSON](frame.MethodConfig{Name: "fixture.usage", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read core accounting through the calling host."})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +46,7 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	for name, body := range map[string]string{
 		"plugin.json":                              `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"managed-probe","version":"1.0.0","extensions":{"io.github.tangerg.flame":{"declaration":"io.github.tangerg.flame/declaration.json"}}}`,
 		"io.github.tangerg.flame/contract.json":    string(descriptor),
-		"io.github.tangerg.flame/declaration.json": `{"protocol":"` + plugincontract.Protocol + `","managedBackends":[{"id":"managed","runtime":"node","entry":"start.mjs"}],"contributions":[{"id":"probe","server":"managed","export":"probe","contract":"io.github.tangerg.flame/contract.json"}]}`,
+		"io.github.tangerg.flame/declaration.json": `{"protocol":"` + plugincontract.Protocol + `","managedBackends":[{"id":"managed","runtime":"node","entry":"start.mjs"}],"contributions":[{"id":"probe","server":"managed","contract":"io.github.tangerg.flame/contract.json"}]}`,
 	} {
 		path := filepath.Join(source, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -98,7 +97,7 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 			Digest:         installed.Selected.Digest,
 			Contribution:   "probe",
 			Contract:       contract.Identity().String(),
-			Method:         method.Name(),
+			Method:         method.Method().Name(),
 			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
 		},
 		Input: `{"sinceDays":1}`,

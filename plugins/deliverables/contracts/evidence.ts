@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { InvocationOrigin } from "@flame/backend-sdk/mcp";
+import type { InvocationOrigin } from "@flame/backend-sdk";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 
 // The component bundle cannot load the Node-only SDK, so an author's origin

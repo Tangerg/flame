@@ -1,9 +1,13 @@
 import { METHODS } from "../contracts/methods";
-import manifest from "../package/plugin.json" with { type: "json" };
-import { runtime } from "@flame/backend-sdk";
 import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { Backend, Capability, parseJSON } from "@flame/backend-sdk/mcp";
+import {
+  Backend,
+  Capability,
+  canonicalJSON,
+  parseJSON,
+  type RuntimeClient,
+} from "@flame/backend-sdk";
 import { Archive } from "./archive";
 
 const root = process.env.PLUGIN_ROOT;
@@ -20,22 +24,27 @@ const contract = new Capability(
     ),
   ),
 );
-const backend = new Backend({ name: manifest.name, version: manifest.version });
+const backend = new Backend({ name: "usagereports" });
+backend.contribute("usage-reports", contract);
 let archive: Archive;
+let runtime: RuntimeClient | undefined;
 backend.onSetup((context) => {
   archive = new Archive(join(data, "reports.db"), contract);
   context.defer(() => archive.close());
+  runtime = context.runtime;
 });
 backend.implement(
   contract.portable.method(METHODS.capture),
   (value) => value,
   async (context) =>
     archive.capture(context, async (days) => {
-      const host = await runtime(context);
-      return host.queryJSON(
-        "usage.summary",
-        { sinceDays: days },
-        { signal: context.signal },
+      if (!runtime)
+        throw new Error("usage reports: Runtime accounting is unavailable");
+      return canonicalJSON(
+        await runtime["usage.summary"]!(
+          { sinceDays: days },
+          { signal: context.signal, invocation: context.invocation },
+        ),
       );
     }),
 );
@@ -54,6 +63,5 @@ backend.implement(
   (value) => value,
   (context) => archive.remove(context),
 );
-backend.receipts((_context, request) => archive.receipt(request));
-backend.bindCapability("reports", contract);
+backend.receipts((request) => archive.receipt(request));
 export default backend;

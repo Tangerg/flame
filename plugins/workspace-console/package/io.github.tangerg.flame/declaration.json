@@ -1,5 +1,11 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "workspace_console",
+      "command": "./bin/workspace_console"
+    }
+  ],
   "inputs": [
     {
       "id": "chrome",
@@ -14,7 +20,6 @@
     {
       "id": "console",
       "server": "workspace_console",
-      "export": "console",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],
@@ -22,7 +27,10 @@
     {
       "id": "terminal",
       "title": "Terminal",
-      "localizedTitles": { "zh": "终端", "zh-TW": "終端機" },
+      "localizedTitles": {
+        "zh": "终端",
+        "zh-TW": "終端機"
+      },
       "scope": "client",
       "placement": "workspaceView",
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -33,7 +41,10 @@
     {
       "id": "browser",
       "title": "Browser",
-      "localizedTitles": { "zh": "浏览器", "zh-TW": "瀏覽器" },
+      "localizedTitles": {
+        "zh": "浏览器",
+        "zh-TW": "瀏覽器"
+      },
       "scope": "client",
       "placement": "workspaceView",
       "entry": "io.github.tangerg.flame/components/component.js",

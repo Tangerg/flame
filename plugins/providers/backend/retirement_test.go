@@ -2,22 +2,18 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os/exec"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
 func TestHandleRetirementAndReceiptSurviveBackendExitTogether(t *testing.T) {
-	binary := buildProviderBackend(t)
 	started := make(chan struct{})
 	allowReply := make(chan struct{})
 	var exchanges atomic.Int32
@@ -38,9 +34,8 @@ func TestHandleRetirementAndReceiptSurviveBackendExitTogether(t *testing.T) {
 	ctx, cancel := context.WithTimeout(providerContext(t), 10*time.Second)
 	defer cancel()
 	data := t.TempDir()
-	interruptedSession, process := startProvider(t, binary, data)
-	t.Cleanup(func() { _ = interruptedSession.Close() })
-	opened := openChat(t, interruptedSession, "openai-compatible", upstream.URL)
+	interrupted := openProvider(t, data)
+	opened := openChat(t, interrupted, "openai-compatible", upstream.URL)
 	call, err := modelprovider.CallMethod()
 	if err != nil {
 		t.Fatal(err)
@@ -50,25 +45,27 @@ func TestHandleRetirementAndReceiptSurviveBackendExitTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := providerRequest(opened.Handle)
-	calls := providerMethod(t, interruptedSession, call)
-	closing := providerMethod(t, interruptedSession, retire)
-	activeDone, closeDone := make(chan error, 1), make(chan error, 1)
+	// Ending the in-flight calls stands in for the backend exit that abandons them.
+	inFlight, exit := context.WithCancel(ctx)
+	defer exit()
+	// activeDone reports whether the abandoned exchange still claimed a response.
+	activeDone, closeDone := make(chan bool, 1), make(chan error, 1)
 	go func() {
-		_, err := calls.CallCommand(ctx, "active-exchange", request)
-		activeDone <- err
+		result, err := call.Command(inFlight, interrupted.service, "active-exchange", request)
+		activeDone <- err == nil && result.Failure == nil
 	}()
 	select {
 	case <-started:
 	case <-ctx.Done():
 		t.Fatal("the accepted exchange never reached the provider")
 	}
-	const interrupted = "interrupted-close"
+	const interruptedClose = "interrupted-close"
 	go func() {
-		_, err := closing.CallCommand(ctx, interrupted, opened.Handle)
+		_, err := retire.Command(inFlight, interrupted.service, interruptedClose, opened.Handle)
 		closeDone <- err
 	}()
 	for attempt := 1; ; attempt++ {
-		result, err := calls.CallCommand(ctx, pluginmcp.CommandID(fmt.Sprintf("probe-%d", attempt)), request)
+		result, err := call.Command(ctx, interrupted.service, fmt.Sprintf("probe-%d", attempt), request)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,49 +76,47 @@ func TestHandleRetirementAndReceiptSurviveBackendExitTogether(t *testing.T) {
 			break
 		}
 	}
-	if _, found, err := closing.ReadReceipt(ctx, interrupted, opened.Handle); err != nil || found {
+	if _, found, err := providerReceipt(ctx, interrupted, retire, interruptedClose, opened.Handle); err != nil || found {
 		t.Fatalf("retirement was confirmed while an accepted exchange was still active: found=%t, err=%v", found, err)
 	}
-	if err := process.Process.Kill(); err != nil {
-		t.Fatal(err)
-	}
-	if err := interruptedSession.Close(); err != nil {
-		if _, killed := errors.AsType[*exec.ExitError](err); !killed {
-			t.Fatal(err)
+	exit()
+	select {
+	case responded := <-activeDone:
+		if responded {
+			t.Fatal("an abandoned exchange reported a response")
 		}
+	case <-ctx.Done():
+		t.Fatal("the abandoned exchange did not return after its call ended")
 	}
-	for _, pending := range []<-chan error{activeDone, closeDone} {
-		select {
-		case err := <-pending:
-			if err == nil {
-				t.Fatal("an interrupted command reported success")
-			}
-		case <-ctx.Done():
-			t.Fatal("an interrupted command did not return after backend exit")
+	select {
+	case err := <-closeDone:
+		if err == nil {
+			t.Fatal("an interrupted retirement reported success")
 		}
+	case <-ctx.Done():
+		t.Fatal("the interrupted retirement did not return after its call ended")
 	}
 
-	session, stop := connectProvider(t, binary, data)
-	calls = providerMethod(t, session, call)
-	closing = providerMethod(t, session, retire)
-	if _, found, err := closing.ReadReceipt(ctx, interrupted, opened.Handle); err != nil || found {
+	interrupted.stop()
+	owner := openProvider(t, data)
+	if _, found, err := providerReceipt(ctx, owner, retire, interruptedClose, opened.Handle); err != nil || found {
 		t.Fatalf("interrupted retirement receipt: found=%t, err=%v", found, err)
 	}
-	if result, err := calls.CallCommand(ctx, "exchange-after-exit", request); err != nil || result.Failure != nil || result.Response == nil {
+	if result, err := call.Command(ctx, owner.service, "exchange-after-exit", request); err != nil || result.Failure != nil || result.Response == nil {
 		t.Fatalf("retirement changed the handle without committing its receipt: %+v, %v", result, err)
 	}
 
 	const completed = "confirmed-close"
-	if _, err := closing.CallCommand(ctx, completed, opened.Handle); err != nil {
+	if _, err := retire.Command(ctx, owner.service, completed, opened.Handle); err != nil {
 		t.Fatal(err)
 	}
-	stop()
-	session, _ = connectProvider(t, binary, data)
-	if _, found, err := providerMethod(t, session, retire).ReadReceipt(ctx, completed, opened.Handle); err != nil || !found {
+	owner.stop()
+	owner = openProvider(t, data)
+	if _, found, err := providerReceipt(ctx, owner, retire, completed, opened.Handle); err != nil || !found {
 		t.Fatalf("retirement committed without a recoverable receipt: found=%t, err=%v", found, err)
 	}
 	before := exchanges.Load()
-	result, err := providerMethod(t, session, call).CallCommand(ctx, "examine-retired-handle", request)
+	result, err := call.Command(ctx, owner.service, "examine-retired-handle", request)
 	if err != nil || result.Failure == nil || result.Failure.Execution != coreinvocation.FailureNotExecuted || exchanges.Load() != before {
 		t.Fatalf("retired handle admitted work: %+v, %v", result, err)
 	}

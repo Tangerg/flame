@@ -52,7 +52,6 @@ type storedContribution struct {
 	AfterRun       bool                  `json:"afterRun,omitzero"`
 	ID             plugin.ContributionID `json:"id"`
 	Server         mcpserver.ServerName  `json:"server"`
-	Export         string                `json:"export"`
 	Contract       framevalue.JSON       `json:"contract"`
 	Requires       []storedRequirement   `json:"requires"`
 }
@@ -225,7 +224,7 @@ func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 		Contributions: convertEach(declaration.Contributions, func(value plugin.Contribution) storedContribution {
 			return storedContribution{
 				ModelProviders: value.ModelProviders, Background: value.Background, AfterRun: value.AfterRun, ID: value.ID, Server: value.Server,
-				Export: value.Export, Contract: value.Contract,
+				Contract: value.Contract,
 				Requires: convertEach(value.Requires, func(value plugin.Requirement) storedRequirement { return storedRequirement(value) }),
 			}
 		}),
@@ -266,7 +265,7 @@ func (s storedDeclaration) declaration() (plugin.Declaration, error) {
 		Contributions: convertEach(s.Contributions, func(value storedContribution) plugin.Contribution {
 			return plugin.Contribution{
 				ModelProviders: value.ModelProviders, Background: value.Background, AfterRun: value.AfterRun, ID: value.ID, Server: value.Server,
-				Export: value.Export, Contract: value.Contract,
+				Contract: value.Contract,
 				Requires: convertEach(value.Requires, func(value storedRequirement) plugin.Requirement { return plugin.Requirement(value) }),
 			}
 		}),

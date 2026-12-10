@@ -1,4 +1,4 @@
-import { Refusal } from "@flame/backend-sdk/mcp";
+import { Refusal } from "@flame/backend-sdk";
 import { ASSET_MIME } from "../contracts/media";
 import { lstat, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";

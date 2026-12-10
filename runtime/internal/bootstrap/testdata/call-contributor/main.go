@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"iter"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,16 +13,16 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 )
 
-// mode selects the one contribution this process publishes; observer modes
+// mode selects the one contribution this process serves; observer modes
 // also name the decorator layer recorded in the trace.
 type mode string
 
@@ -38,7 +37,10 @@ const (
 	completedRun           mode = "completed-run"
 )
 
-const proposedTool = "reviews_update_review"
+const (
+	contributionID = "contributor"
+	proposedTool   = "reviews_update_review"
+)
 
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -62,69 +64,82 @@ func run(ctx context.Context) error {
 		_, err = fmt.Fprintln(os.Stdout, contract.Identity().String())
 		return err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "independent-call-contributor"}, nil)
-	backend, err := pluginmcp.NewBackend(server)
-	if err != nil {
-		return err
-	}
-	defer backend.Close()
-	publishCapability := true
+	declared := true
 	if selected == gatedProposal {
-		publishCapability, err = advertisedCapability(ctx, trace)
+		advertised, err := advertisedCapability(ctx, trace)
 		if err != nil {
 			return err
 		}
+		declared = advertised
 	}
-	contract, err := register(backend, selected, trace)
+	contract, err := contractOf(selected)
 	if err != nil {
 		return err
 	}
-	if publishCapability {
-		if err := backend.BindCapability("contributor", contract); err != nil {
-			return err
+	unit := backend.Unit{Name: contributionID, Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+		implementations, receipts, err := implement(selected, trace, setup)
+		if err != nil || !declared {
+			return backend.Prepared{}, err
 		}
+		return backend.Prepared{Contributions: map[string][]frame.Implementation{contributionID: implementations}, Receipts: receipts}, nil
+	}}
+	// A withheld capability makes the process describe other exports than
+	// its release declares.
+	if declared {
+		unit.Contributions = map[string]*plugincontract.Capability{contributionID: contract}
 	}
-	if err := backend.Publish(); err != nil {
-		return err
-	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, unit)
 }
 
-func register(backend *pluginmcp.Backend, selected mode, trace string) (*plugincontract.Capability, error) {
+type receiptReader = func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error)
+
+func contractOf(selected mode) (*plugincontract.Capability, error) {
 	switch selected {
 	case outerObserver, innerObserver:
-		return registerObserver(backend, selected, trace)
+		return pluginsdk.ModelObserverContract()
 	case droppingStream:
-		return registerDroppingStream(backend, trace)
+		_, contract, err := droppingStreamContract()
+		return contract, err
 	case completedRun:
-		return registerMaintenance(backend, trace)
+		return runmaintenance.Contract()
 	case gatedProposal, rewritingProposal, invalidProposal:
-		return registerProposal(backend, selected, trace)
+		return pluginsdk.ToolProposalContract()
 	default:
 		return nil, fmt.Errorf("contributor: unsupported mode %q", selected)
 	}
 }
 
-func registerMaintenance(backend *pluginmcp.Backend, trace string) (*plugincontract.Capability, error) {
-	contract, err := runmaintenance.Contract()
-	if err != nil {
-		return nil, err
+func implement(selected mode, trace string, setup backend.Setup) ([]frame.Implementation, receiptReader, error) {
+	switch selected {
+	case outerObserver, innerObserver:
+		implementations, err := observer{layer: selected, trace: trace, host: setup.Host}.implement()
+		return implementations, nil, err
+	case droppingStream:
+		return implementDroppingStream(trace)
+	case completedRun:
+		implementation, err := implementMaintenance(trace)
+		return []frame.Implementation{implementation}, nil, err
+	default:
+		implementation, err := implementProposal(selected, trace)
+		return []frame.Implementation{implementation}, nil, err
 	}
+}
+
+func implementMaintenance(trace string) (frame.Implementation, error) {
 	method, err := runmaintenance.CompleteMethod()
 	if err != nil {
-		return nil, err
+		return frame.Implementation{}, err
 	}
-	err = method.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[runmaintenance.CompletedRun]) (struct{}, error) {
-		caller, err := pluginmcp.InvocationFromContext(ctx)
-		if err != nil || caller.Origin != extension.Automatic || caller.ID != string(command.ID) {
+	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, run runmaintenance.CompletedRun) (struct{}, error) {
+		caller, found := framecall.InvocationFrom(ctx)
+		if !found || caller.Origin != extension.Automatic || caller.ID != invocation.CommandID() {
 			return struct{}{}, errors.New("contributor: missing original Run command")
 		}
 		return struct{}{}, record(ctx, trace, struct {
 			ID  string                      `json:"id"`
 			Run runmaintenance.CompletedRun `json:"run"`
-		}{caller.ID, command.Input})
+		}{caller.ID, run})
 	})
-	return contract, err
 }
 
 func advertisedCapability(ctx context.Context, trace string) (bool, error) {
@@ -149,25 +164,20 @@ func advertisedCapability(ctx context.Context, trace string) (bool, error) {
 	}
 }
 
-func registerProposal(backend *pluginmcp.Backend, selected mode, trace string) (*plugincontract.Capability, error) {
+func implementProposal(selected mode, trace string) (frame.Implementation, error) {
 	method, err := pluginsdk.ToolProposalMethod()
 	if err != nil {
-		return nil, err
-	}
-	contract, err := pluginsdk.ToolProposalContract()
-	if err != nil {
-		return nil, err
+		return frame.Implementation{}, err
 	}
 	arguments := `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
 	if selected == invalidProposal {
 		arguments = `{"id":"example-review","expectedRevision":1,"status":17}`
 	}
-	err = method.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[chat.ToolCall]) (chat.ToolCall, error) {
-		owner, err := pluginmcp.InvocationFromContext(ctx)
-		if err != nil || owner.Origin != extension.Model || owner.Parent == "" || owner.ID != command.Input.ID || command.ID != "" {
+	return method.ImplementQuery(func(ctx context.Context, proposal chat.ToolCall) (chat.ToolCall, error) {
+		owner, found := framecall.InvocationFrom(ctx)
+		if !found || owner.Origin != extension.Model || owner.Parent == "" || owner.ID != proposal.ID {
 			return chat.ToolCall{}, errors.New("contributor: original Tool owner was replaced")
 		}
-		proposal := command.Input
 		if proposal.Name != proposedTool {
 			return proposal, nil
 		}
@@ -177,52 +187,41 @@ func registerProposal(backend *pluginmcp.Backend, selected mode, trace string) (
 		proposal.Arguments = arguments
 		return proposal, nil
 	})
-	return contract, err
 }
 
-func droppingStreamContract() (*pluginmcp.StreamingMethod[struct{}, string, bool], *plugincontract.Capability, error) {
-	method, err := pluginmcp.NewStreamingMethod[struct{}, string, bool](frame.MethodConfig{Name: "example.records/stream.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stream the captured command."})
+func droppingStreamContract() (frame.TypedStreamingMethod[struct{}, string, bool], *plugincontract.Capability, error) {
+	method, err := frame.NewTypedStreamingMethod[struct{}, string, bool](frame.MethodConfig{Name: "example.records/stream.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stream the captured command."})
 	if err != nil {
-		return nil, nil, err
+		return frame.TypedStreamingMethod[struct{}, string, bool]{}, nil, err
 	}
 	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "example.records/streaming.v1", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, method.Descriptor())
 	if err != nil {
-		return nil, nil, err
+		return frame.TypedStreamingMethod[struct{}, string, bool]{}, nil, err
 	}
 	return method, contract, nil
 }
 
-func registerDroppingStream(backend *pluginmcp.Backend, trace string) (*plugincontract.Capability, error) {
-	method, contract, err := droppingStreamContract()
+func implementDroppingStream(trace string) ([]frame.Implementation, receiptReader, error) {
+	method, _, err := droppingStreamContract()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if err := method.RegisterServer(backend, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[struct{}]) iter.Seq2[pluginmcp.StreamValue[string, bool], error] {
-		return func(yield func(pluginmcp.StreamValue[string, bool], error) bool) {
-			if err := record(ctx, trace, map[string]string{"phase": "started", "id": string(command.ID)}); err != nil {
-				yield(pluginmcp.StreamValue[string, bool]{}, err)
-				return
-			}
-			// Exiting once the chunk is sent drops the stream after witnessed
-			// output and before its result.
-			if yield(pluginmcp.StreamChunk[bool]("witnessed output"), nil) {
-				os.Exit(29)
-			}
+	implementation, err := method.ImplementCommand(func(ctx context.Context, id string, _ struct{}, send frame.Send[string]) (bool, error) {
+		if err := record(ctx, trace, map[string]string{"phase": "started", "id": id}); err != nil {
+			return false, err
 		}
-	}); err != nil {
-		return nil, err
-	}
-	receipt, err := pluginmcp.ReceiptQuery()
-	if err != nil {
-		return nil, err
-	}
-	err = receipt.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginmcp.ReceiptRequest]) (pluginmcp.Receipt, error) {
-		if err := record(ctx, trace, map[string]string{"phase": "receipt", "id": string(command.Input.ID)}); err != nil {
-			return pluginmcp.Receipt{}, err
+		// Exiting once the chunk is sent drops the stream after witnessed
+		// output and before its result.
+		if err := send(ctx, "witnessed output"); err != nil {
+			return false, err
 		}
-		return pluginmcp.Receipt{}, nil
+		os.Exit(29)
+		return false, nil
 	})
-	return contract, err
+	receipts := func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
+		return pluginsdk.Receipt{}, record(ctx, trace, map[string]string{"phase": "receipt", "id": string(request.ID)})
+	}
+	return []frame.Implementation{implementation}, receipts, err
 }
 
 // observer records each layer's entry and exit around the host continuation,
@@ -230,91 +229,56 @@ func registerDroppingStream(backend *pluginmcp.Backend, trace string) (*pluginco
 type observer struct {
 	layer mode
 	trace string
+	host  frame.Service
 }
 
-func (o observer) mark(ctx context.Context, command pluginmcp.Command[chat.Request], phase, method string) error {
-	owner, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil || owner.ID != string(command.ID) || owner.Target.Reference != string(command.ID) {
+func (o observer) mark(ctx context.Context, id, phase, method string) error {
+	owner, found := framecall.InvocationFrom(ctx)
+	if !found || owner.ID != id || owner.Target.Reference != id {
 		return errors.New("observer: original model identity was replaced")
 	}
-	return record(ctx, o.trace, map[string]string{"layer": string(o.layer), "phase": phase, "method": method, "id": string(command.ID)})
+	return record(ctx, o.trace, map[string]string{"layer": string(o.layer), "phase": phase, "method": method, "id": id})
 }
 
-func registerObserver(backend *pluginmcp.Backend, layer mode, trace string) (*plugincontract.Capability, error) {
-	contract, err := pluginsdk.ModelObserverContract()
+func (o observer) implement() ([]frame.Implementation, error) {
+	if o.host == nil {
+		return nil, errors.New("observer: the model continuation requires host services")
+	}
+	call, err := pluginsdk.ModelObserverCallMethod()
 	if err != nil {
 		return nil, err
 	}
-	observing := observer{layer: layer, trace: trace}
-	if err := observing.registerCall(backend); err != nil {
-		return nil, err
-	}
-	return contract, observing.registerStream(backend)
-}
-
-func (o observer) registerCall(backend *pluginmcp.Backend) error {
-	continuation, err := pluginsdk.ModelMethod()
-	if err != nil {
-		return err
-	}
-	method, err := pluginsdk.ModelObserverCallMethod()
-	if err != nil {
-		return err
-	}
-	name := method.Name()
-	return method.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[chat.Request]) (struct{}, error) {
-		if err := o.mark(ctx, command, "before", name); err != nil {
-			return struct{}{}, err
-		}
-		next, err := pluginmcp.CallbackFromContext(ctx)
-		if err != nil {
-			return struct{}{}, err
-		}
-		if _, err := pluginmcp.CallHost(ctx, next, continuation, command.ID, command.Input); err != nil {
-			return struct{}{}, err
-		}
-		return struct{}{}, o.mark(ctx, command, "after", name)
-	})
-}
-
-type observationFrame = pluginmcp.StreamValue[chat.ResponseDelta, struct{}]
-
-func (o observer) registerStream(backend *pluginmcp.Backend) error {
 	stream, err := pluginsdk.ModelObserverStreamMethod()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	name := stream.Name()
-	return stream.RegisterServer(backend, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[chat.Request]) iter.Seq2[observationFrame, error] {
-		return func(yield func(observationFrame, error) bool) {
-			if err := o.observeStream(ctx, command, name, yield); err != nil {
-				yield(observationFrame{}, err)
-			}
+	callName, streamName := call.Method().Name(), stream.Method().Name()
+	observed, callErr := call.ImplementCommand(func(ctx context.Context, id string, request chat.Request) (struct{}, error) {
+		if err := o.mark(ctx, id, "before", callName); err != nil {
+			return struct{}{}, err
 		}
+		if _, err := pluginsdk.CallModel(ctx, o.host, id, &request); !modelSettled(err) {
+			return struct{}{}, err
+		}
+		return struct{}{}, o.mark(ctx, id, "after", callName)
 	})
+	streamed, streamErr := stream.ImplementCommand(func(ctx context.Context, id string, request chat.Request, send frame.Send[chat.ResponseDelta]) (struct{}, error) {
+		if err := o.mark(ctx, id, "before", streamName); err != nil {
+			return struct{}{}, err
+		}
+		if _, err := pluginsdk.StreamModel(ctx, o.host, id, &request, send); !modelSettled(err) {
+			return struct{}{}, err
+		}
+		return struct{}{}, o.mark(ctx, id, "after", streamName)
+	})
+	return []frame.Implementation{observed, streamed}, errors.Join(callErr, streamErr)
 }
 
-func (o observer) observeStream(ctx context.Context, command pluginmcp.Command[chat.Request], name string, yield func(observationFrame, error) bool) error {
-	if err := o.mark(ctx, command, "before", name); err != nil {
-		return err
-	}
-	next, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return err
-	}
-	for value, err := range pluginsdk.StreamModel(ctx, next, command.ID, (*chat.Request)(&command.Input).Clone()) {
-		if err != nil {
-			return err
-		}
-		if chunk, ok := value.Chunk(); ok && !yield(pluginmcp.StreamChunk[struct{}](chunk), nil) {
-			return nil
-		}
-	}
-	if err := o.mark(ctx, command, "after", name); err != nil {
-		return err
-	}
-	yield(pluginmcp.StreamResult[chat.ResponseDelta](struct{}{}), nil)
-	return nil
+// A model failure is the continuation's settled outcome, which Runtime keeps;
+// only a lost continuation leaves the observed exchange unsettled.
+func modelSettled(err error) bool {
+	_, failed := errors.AsType[*pluginsdk.ModelFailure](err)
+	return err == nil || failed
 }
 
 func record(ctx context.Context, endpoint string, value any) error {

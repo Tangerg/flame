@@ -9,12 +9,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/tool"
 )
 
-const serverInstructions = "Read the Dock terminal and browser views the user shares with you."
+const toolSummary = "Read the Dock terminal and browser views the user shares with you."
 
 const (
 	readTerminalDescription = "Read recent output from the Dock terminal the user shared.\n\n" +
@@ -36,27 +37,16 @@ func run(ctx context.Context, directory string) (err error) {
 	if err != nil {
 		return err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.workspace-console", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
-	operations, err := pluginmcp.NewBackend(server)
+	channel, err := method.ImplementQuery(func(ctx context.Context, request contract.ChannelRequest) (contract.ChannelAddress, error) {
+		invocation, found := framecall.InvocationFrom(ctx)
+		if !found || invocation.Origin != extension.Human {
+			return contract.ChannelAddress{}, refused("a human must open the workspace surface")
+		}
+		return console.prepare(request)
+	})
 	if err != nil {
 		return err
 	}
-	if err := method.RegisterServer(operations, nil, func(ctx context.Context, _ *sdk.ServerSession, call pluginmcp.Command[contract.ChannelRequest]) (contract.ChannelAddress, error) {
-		invocation, err := pluginmcp.InvocationFromContext(ctx)
-		if err != nil {
-			return contract.ChannelAddress{}, err
-		}
-		if invocation.Origin != extension.Human {
-			return contract.ChannelAddress{}, refused("a human must open the workspace surface")
-		}
-		return console.prepare(call.Input)
-	}); err != nil {
-		return err
-	}
-	if err := operations.BindCapability(contract.Export, capability); err != nil {
-		return err
-	}
-
 	terminal, err := console.readTool("read_terminal", "terminal", readTerminalDescription)
 	if err != nil {
 		return err
@@ -65,13 +55,17 @@ func run(ctx context.Context, directory string) (err error) {
 	if err != nil {
 		return err
 	}
-	if err := pluginsdk.RegisterTools(server, terminal, browser); err != nil {
-		return err
-	}
-	if err := operations.Publish(); err != nil {
-		return err
-	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, backend.Unit{
+		Name:          "workspace_console",
+		Contributions: map[string]*plugincontract.Capability{contract.Export: capability},
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{contract.Export: {channel}},
+				ToolSummary:   toolSummary,
+				Tools:         []tool.Tool{terminal, browser},
+			}, nil
+		},
+	})
 }
 
 type shareInput struct {

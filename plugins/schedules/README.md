@@ -13,14 +13,14 @@ The installed stdio process holds an exclusive lease and opens only
 the `schedules` server/export and exact generated consumer contract. Product
 composition selects a provider for human Core commands; each enabled background
 entry runs its own captured installation independently of that selection and UI.
-Source-qualified MCP Tools retain their concrete installation identity. The backend
+Source-qualified Tools retain their concrete installation identity. The backend
 owns the minute wake-up, bounded scanner and original captured dispatch lifecycle.
 It claims due work and rotates pending pages fairly. Failed pending work cannot
 starve new due definitions.
 
 The actual Schedules tool adapter invalidates owner reads after an admitted Tool
 invocation, including a failed or lost reply. The notice contains no Schedule
-facts or competing success. Generic MCP source authorization has no Schedules
+facts or competing success. Generic installed Tool authorization has no Schedules
 type branch. Withdrawal during tool preparation is rechecked before invocation
 and emits no dispatch-dependent notice.
 
@@ -53,7 +53,7 @@ cron occurrence directly to Runtime, including its original Project. Manual disp
 enters this durable queue before Runtime is called, so a lost reply or canceled caller
 can be reconciled by the next dispatch. Pending scans return this original
 evidence; a scanner cannot replace a human or model trigger with a new automatic
-origin. The backend restores each captured invocation in its activation callback;
+origin. The backend restores each captured invocation on its Runtime calls;
 Runtime validates original human/model evidence against already dispatched routing
 and the authenticated Actor. A new automatic trigger belongs only to this installation.
 
@@ -95,8 +95,8 @@ complete contract and declared export, including runNow, and captures the
 contribution/export and complete capability for original command recovery. Public
 installed operation entrances retain that same original business owner.
 
-The backend executable connects through the public `ConnectCallback` and ordinary
-Runtime Client. `runs.start.newSession` carries the captured Session/Run identities;
+The backend calls Runtime through its `runtime` import with the ordinary Runtime
+Client. `runs.start.newSession` carries the captured Session/Run identities;
 `runs.getAcceptance` checks that same original request before submission or
 reconciliation. Dispatch carries the namespace verified when the backend binds its
 private database. Runtime atomically refuses a different replay store. A retired
@@ -109,9 +109,9 @@ pending work and its dispatch reply in one private transaction, with Runtime I/O
 outside that transaction. A pending dispatch may reconcile again; a completed
 receipt never invokes Runtime again.
 
-Callback references travel as ephemeral MCP metadata, outside business input,
-fingerprints and saved pending work. The actual managed connection establishes
-the installed actor and its release/source authority. The private database binds
+The calling-owner invocation travels with each Frame call, outside business
+input, fingerprints and saved pending work. Runtime's host unit for this backend
+establishes the installed actor and its release/source authority. The private database binds
 to one Runtime store namespace before capturing work and refuses another store.
 Manual and cron captures reference that binding in SQLite. Runtime discovery
 failure leaves a new manual command uncaptured.
@@ -317,14 +317,12 @@ commands retain their independent native disablement.
 ## Declared background activation
 
 The schedules-provider contribution declares background activation independently of
-provider selection or an open component. Its setup uses the public activation callback
-and verifies the attached Runtime against retained namespace evidence without writing
+provider selection or an open component. Its setup verifies the imported Runtime against retained namespace evidence without writing
 private state. Backend teardown joins that connection before closing SQLite.
 
-Setup returns a provisional ActivationResource without scanning or changing business
-facts. Runtime calls the public Activate handshake after setup succeeds; repeated
-activation cannot start another loop. Disable/replacement/shutdown cancel and join the
-backend's loop and callback connection; accepted Runs remain owned by Runtime.
+Setup prepares without scanning or changing business facts. Frame activates the
+unit after setup succeeds; repeated activation cannot start another loop.
+Disable/replacement/shutdown cancel and join the backend's loop; accepted Runs remain owned by Runtime.
 
 A pending manual entry resumes its existing private command and exact
 original JSON, then commits private acceptance and the original runNow receipt in

@@ -18,7 +18,7 @@ func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonI
 	if err := requireProject(input.Project); err != nil {
 		return empty, err
 	}
-	binding, ok := l.dependency(quotes.Export, input.AnalysisInstallation)
+	analysis, ok := l.dependency(quotes.Export, input.AnalysisInstallation)
 	if !ok {
 		return empty, errAnalysisUnavailable
 	}
@@ -64,11 +64,11 @@ func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonI
 	if err != nil || len(positions) == 0 {
 		return view, err
 	}
-	published, normalize, err := quotes.Contract()
+	_, normalize, err := quotes.Contract()
 	if err != nil {
 		return empty, err
 	}
-	result, err := callDependency(ctx, binding, published, normalize, calculation)
+	result, err := callDependency(ctx, analysis, normalize, calculation)
 	if err != nil {
 		return empty, err
 	}

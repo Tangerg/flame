@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
@@ -51,14 +50,13 @@ type contributionBindingWire struct {
 	Digest       string `json:"digest"`
 	Contribution string `json:"contribution"`
 	Server       string `json:"server"`
-	Export       string `json:"export"`
 	Contract     string `json:"contract"`
 }
 
 func contributionBindingsWire(bindings []plugins.ContributionBinding) []contributionBindingWire {
 	values := make([]contributionBindingWire, len(bindings))
 	for index, binding := range bindings {
-		values[index] = contributionBindingWire{Installation: binding.InstallationID.String(), Digest: binding.Digest.String(), Contribution: binding.ContributionID.String(), Server: binding.ServerName.String(), Export: binding.Export, Contract: binding.Contract.String()}
+		values[index] = contributionBindingWire{Installation: binding.InstallationID.String(), Digest: binding.Digest.String(), Contribution: binding.ContributionID.String(), Server: binding.ServerName.String(), Contract: binding.Contract.String()}
 	}
 	return values
 }
@@ -93,7 +91,7 @@ func decodeContributionBindings(values []contributionBindingWire, contract frame
 			}
 		}
 		member := plugin.CompositionMember{Installation: installation, Contribution: contribution}
-		if seen[member] || !plugincontract.ValidExportName(value.Export) {
+		if seen[member] {
 			return nil, errors.New("execution: invalid model contribution binding")
 		}
 		seen[member] = true
@@ -105,7 +103,7 @@ func decodeContributionBindings(values []contributionBindingWire, contract frame
 		if err != nil {
 			return nil, err
 		}
-		bindings = append(bindings, plugins.ContributionBinding{InstallationID: installation, Digest: digest, ContributionID: contribution, ServerName: server, ServerID: id, Export: value.Export, Contract: contract})
+		bindings = append(bindings, plugins.ContributionBinding{InstallationID: installation, Digest: digest, ContributionID: contribution, ServerName: server, ServerID: id, Contract: contract})
 	}
 	return bindings, nil
 }

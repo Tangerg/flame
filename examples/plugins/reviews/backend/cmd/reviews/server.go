@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -15,14 +14,17 @@ import (
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+
+	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	"github.com/Tangerg/frame/sdk/go/process"
 	"github.com/Tangerg/scope/core/tool"
 )
 
 const (
-	capabilityExport    = "reviews"
-	analyzersDependency = "analyzers"
+	contribution = "review-operations"
+	analyzers    = "analyzers"
 )
 
 const (
@@ -31,45 +33,53 @@ const (
 	analyzeReviewTool = "analyze_review"
 )
 
-func newServer(store *store) (*sdk.Server, error) {
+const toolSummary = "Read, update and analyze the example reviews."
+
+func newUnit(store *store) (backend.Unit, error) {
 	if store == nil {
-		return nil, fmt.Errorf("reviews: store is required")
+		return backend.Unit{}, fmt.Errorf("reviews: store is required")
 	}
 	contracts, err := reviews.NewContracts()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	service := reviewService{store: store, contracts: contracts}
-	tools, err := service.modelTools()
+	analyzer, err := reviews.NewAnalyzerContracts()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame-review-example", Version: "1.0.0"}, nil)
-	backend, err := pluginmcp.NewBackend(server)
-	if err != nil {
-		return nil, err
-	}
-	if err := backend.OnSetup(admitSetup); err != nil {
-		return nil, err
-	}
-	if err := pluginsdk.RegisterTools(server, tools...); err != nil {
-		return nil, err
-	}
-	if err := service.register(backend); err != nil {
-		return nil, err
-	}
-	if err := backend.BindCapability(capabilityExport, contracts.Capability); err != nil {
-		return nil, err
-	}
-	if err := backend.Publish(); err != nil {
-		return nil, err
-	}
-	return server, nil
+	slot := backend.RequirementSlot(contribution, analyzers)
+	return backend.Unit{
+		Name:          "reviews",
+		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
+		Requirements:  map[string]*plugincontract.Capability{slot: analyzer.Capability},
+		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+			service := reviewService{store: store, contracts: contracts, runtime: setup.Runtime, analyzers: setup.Requirements[slot]}
+			tools, err := service.modelTools()
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			implementations, err := service.implementations()
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{contribution: implementations},
+				ToolSummary:   toolSummary,
+				Tools:         tools,
+				Receipts: func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
+					return store.receipt(ctx, request, contracts.Update.Method().Name())
+				},
+			}, nil
+		},
+	}, nil
 }
 
 type reviewService struct {
 	store     *store
 	contracts reviews.Contracts
+	// runtime is nil when the package is isolated.
+	runtime   *runtimeclient.Client
+	analyzers []process.Import
 }
 
 func (s reviewService) read(ctx context.Context) (reviews.ListResult, error) {
@@ -77,7 +87,7 @@ func (s reviewService) read(ctx context.Context) (reviews.ListResult, error) {
 	return reviews.ListResult{Reviews: snapshots}, err
 }
 
-func (s reviewService) analyze(ctx context.Context) (result reviews.Analysis, resultErr error) {
+func (s reviewService) analyze(ctx context.Context) (reviews.Analysis, error) {
 	current, err := s.store.list(ctx)
 	if err != nil {
 		return reviews.Analysis{}, err
@@ -85,28 +95,22 @@ func (s reviewService) analyze(ctx context.Context) (result reviews.Analysis, re
 	if len(current) != 1 {
 		return reviews.Analysis{}, fmt.Errorf("reviews: expected the owned example review")
 	}
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return reviews.Analysis{}, err
+	invocation, found := framecall.InvocationFrom(ctx)
+	if !found {
+		return reviews.Analysis{}, errors.New("reviews: the call has no invocation")
 	}
-	ref, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return reviews.Analysis{}, err
+	if s.runtime == nil {
+		return reviews.Analysis{}, errors.New("reviews: analysis requires an installed Runtime connection")
 	}
-	client, err := runtimeclient.ConnectCallback(ctx, ref)
-	if err != nil {
-		return reviews.Analysis{}, err
-	}
-	defer func() { resultErr = errors.Join(resultErr, client.Close()) }()
-	return analyzeReview(ctx, client, invocation.Target, current[0])
+	return analyzeReview(ctx, s.runtime, s.analyzers, invocation.Target, current[0])
 }
 
 func (s reviewService) updateFromModel(ctx context.Context, _ reviews.Update) (reviews.UpdateResult, error) {
-	id, err := pluginsdk.InvocationID(ctx)
+	id, err := pluginsdk.ToolCommandID(ctx)
 	if err != nil {
 		return reviews.UpdateResult{}, rejected("bounded invocation identity is required")
 	}
-	admitted, err := pluginmcp.RequestInput(ctx)
+	admitted, err := pluginsdk.ToolInput(ctx)
 	if err != nil {
 		return reviews.UpdateResult{}, err
 	}
@@ -150,50 +154,17 @@ func (s reviewService) modelTools() ([]tool.Tool, error) {
 	return []tool.Tool{list, update, analyze}, nil
 }
 
-func (s reviewService) register(backend *pluginmcp.Backend) error {
-	receipts, err := pluginmcp.ReceiptQuery()
-	if err != nil {
-		return err
-	}
-	return errors.Join(
-		receipts.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginmcp.ReceiptRequest]) (pluginmcp.Receipt, error) {
-			return s.store.receipt(ctx, command.Input, s.contracts.Update.Name())
-		}),
-		s.contracts.List.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, _ pluginmcp.Command[struct{}]) (reviews.ListResult, error) {
-			return s.read(ctx)
-		}),
-		s.contracts.Update.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[reviews.Update]) (reviews.UpdateResult, error) {
-			admitted, err := command.RequestInput()
-			if err != nil {
-				return reviews.UpdateResult{}, err
-			}
-			return s.store.update(ctx, string(command.ID), admitted)
-		}),
-		s.contracts.Analyzers.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, _ pluginmcp.Command[struct{}]) (reviews.Analysis, error) {
-			return s.analyze(ctx)
-		}),
-	)
-}
-
-func admitSetup(_ context.Context, setup pluginmcp.Setup) (io.Closer, error) {
-	values := setup.Contributions()
-	required, err := reviews.NewAnalyzerContracts()
-	if err != nil {
-		return nil, err
-	}
-	for _, value := range values {
-		if value.Export != capabilityExport || len(value.Requires) != 1 || value.Requires[0].ID != analyzersDependency || !value.Requires[0].Optional {
-			return nil, fmt.Errorf("reviews: named optional analyzers dependency is required")
-		}
-		actual, err := plugincontract.AdmitCapability(value.Requires[0].Contract)
-		if err != nil {
-			return nil, err
-		}
-		if actual.Identity() != required.Capability.Identity() {
-			return nil, fmt.Errorf("reviews: analyzer setup contract differs from the consumer")
-		}
-	}
-	return nil, nil
+func (s reviewService) implementations() ([]frame.Implementation, error) {
+	list, listErr := s.contracts.List.ImplementQuery(func(ctx context.Context, _ struct{}) (reviews.ListResult, error) {
+		return s.read(ctx)
+	})
+	update, updateErr := s.contracts.Update.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ reviews.Update) (reviews.UpdateResult, error) {
+		return s.store.update(ctx, invocation.CommandID(), invocation.Input())
+	})
+	analyze, analyzeErr := s.contracts.Analyzers.ImplementQuery(func(ctx context.Context, _ struct{}) (reviews.Analysis, error) {
+		return s.analyze(ctx)
+	})
+	return []frame.Implementation{list, update, analyze}, errors.Join(listErr, updateErr, analyzeErr)
 }
 
 func rejected(message string) error {

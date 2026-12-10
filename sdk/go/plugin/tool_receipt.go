@@ -4,16 +4,10 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/tool"
 )
-
-const ToolReceiptMethod = "io.github.tangerg.flame/tools.getResult"
 
 type ToolReceipt struct {
 	Result *ToolResult `json:"result,omitzero"`
@@ -22,10 +16,6 @@ type ToolReceipt struct {
 type ToolResult struct {
 	Output  tool.Output `json:"output"`
 	IsError bool        `json:"isError,omitzero"`
-}
-
-func ToolReceiptQuery() (*pluginmcp.Method[pluginmcp.ReceiptRequest, ToolReceipt], error) {
-	return pluginmcp.NewMethod[pluginmcp.ReceiptRequest, ToolReceipt](frame.MethodConfig{Name: ToolReceiptMethod, Kind: frame.Query, Target: extension.ScopeInstallation, Description: ToolReceiptMethod})
 }
 
 func NewToolReceipt(output tool.Output) (ToolReceipt, error) {
@@ -67,23 +57,35 @@ func ToolReceiptFrom[R any](result R, err error, classify func(error) error) (To
 	return NewFailedToolReceipt(failure)
 }
 
-func ReadToolReceipt(ctx context.Context, session *sdk.ClientSession, callID, remote string, admitted framevalue.JSON) (*tool.Output, error) {
+// ToolOutcome is the Scope result of a served Tool call.
+func (r ToolResult) ToolOutcome() (tool.Result, error) {
+	if !r.IsError {
+		return tool.Result{Output: r.Output}, nil
+	}
+	failure, err := tool.NewFailure(tool.FailureConfig{Kind: tool.FailureKindFailed, Cause: errors.New("plugin: Tool failed"), Output: r.Output})
+	if err != nil {
+		return tool.Result{}, err
+	}
+	return tool.Result{}, failure
+}
+
+func ReadToolReceipt(ctx context.Context, tools frame.Service, callID, remote string, admitted framevalue.JSON) (*tool.Output, error) {
 	if err := admitted.Validate(); err != nil {
 		return nil, err
 	}
-	id, err := toolCommandID(callID)
+	id, err := ToolCallCommandID(callID)
 	if err != nil {
 		return nil, err
 	}
-	request := pluginmcp.ReceiptRequest{ID: pluginmcp.CommandID(id), Method: remote, InputDigest: admitted.Digest()}
+	request := ReceiptRequest{ID: CommandID(id), Method: remote, InputDigest: admitted.Digest()}
 	if err := request.Validate(); err != nil {
 		return nil, err
 	}
-	method, err := ToolReceiptQuery()
+	methods, err := NewToolMethods()
 	if err != nil {
 		return nil, err
 	}
-	receipt, err := method.Call(ctx, session, request)
+	receipt, err := methods.Receipt.Query(ctx, tools, request)
 	if err != nil {
 		return nil, err
 	}
@@ -91,12 +93,6 @@ func ReadToolReceipt(ctx context.Context, session *sdk.ClientSession, callID, re
 		return nil, nil
 	}
 	output := receipt.Result.Output
-	if receipt.Result.IsError {
-		failure, err := tool.NewFailure(tool.FailureConfig{Kind: tool.FailureKindFailed, Cause: errors.New("plugin: original Tool failed"), Output: output})
-		if err != nil {
-			return nil, err
-		}
-		return &output, failure
-	}
-	return &output, nil
+	_, err = receipt.Result.ToolOutcome()
+	return &output, err
 }

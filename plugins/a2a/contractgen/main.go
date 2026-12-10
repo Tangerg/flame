@@ -4,27 +4,26 @@ import (
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func main() { plugincontract.Publish(define) }
 
 func define() (*plugincontract.Capability, error) {
-	agents, err := pluginmcp.NewMethod[struct{}, wire.Agents](frame.MethodConfig{Name: "flame.a2a/agents.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List configured remote agents without contacting them."})
+	agents, err := frame.NewTypedMethod[struct{}, wire.Agents](frame.MethodConfig{Name: "flame.a2a/agents.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List configured remote agents without contacting them."})
 	if err != nil {
 		return nil, err
 	}
-	send, err := pluginmcp.NewMethod[wire.SendRequest, wire.Result](frame.MethodConfig{Name: "flame.a2a/send.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Send one message up to 64 KiB to a configured remote agent. Return the remote task or message and the original requestId. A response is bounded to 2 MiB. Preserve the command identity: an unconfirmed send must never be resubmitted."})
+	send, err := frame.NewTypedMethod[wire.SendRequest, wire.Result](frame.MethodConfig{Name: "flame.a2a/send.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Send one message up to 64 KiB to a configured remote agent. Return the remote task or message and the original requestId. A response is bounded to 2 MiB. Preserve the command identity: an unconfirmed send must never be resubmitted."})
 	if err != nil {
 		return nil, err
 	}
-	status, err := pluginmcp.NewMethod[wire.TaskRequest, wire.Result](frame.MethodConfig{Name: "flame.a2a/status.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read the remote task bound to the original requestId, using its captured endpoint and task identity. This does not replay a send or advance local task state."})
+	status, err := frame.NewTypedMethod[wire.TaskRequest, wire.Result](frame.MethodConfig{Name: "flame.a2a/status.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read the remote task bound to the original requestId, using its captured endpoint and task identity. This does not replay a send or advance local task state."})
 	if err != nil {
 		return nil, err
 	}
-	cancel, err := pluginmcp.NewMethod[wire.TaskRequest, wire.Result](frame.MethodConfig{Name: "flame.a2a/cancel.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Request cancellation of the remote task bound to the original requestId. Only the returned remote state confirms cancellation; local interruption or transport failure does not. An unconfirmed cancel must never be resubmitted."})
+	cancel, err := frame.NewTypedMethod[wire.TaskRequest, wire.Result](frame.MethodConfig{Name: "flame.a2a/cancel.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Request cancellation of the remote task bound to the original requestId. Only the returned remote state confirms cancellation; local interruption or transport failure does not. An unconfirmed cancel must never be resubmitted."})
 	if err != nil {
 		return nil, err
 	}

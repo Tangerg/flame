@@ -6,8 +6,9 @@ import (
 	"errors"
 	"iter"
 
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
@@ -60,15 +61,15 @@ func (r ModelCallRequest) Validate() error {
 	return nil
 }
 
-func SelectedModelMethod() (*pluginmcp.Method[ModelCallRequest, ModelResult], error) {
-	return pluginmcp.NewMethod[ModelCallRequest, ModelResult](frame.MethodConfig{Name: "flame.model/selected-call.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Perform one independently selected, budgeted and observed model exchange."})
+func SelectedModelMethod() (frame.TypedMethod[ModelCallRequest, ModelResult], error) {
+	return frame.NewTypedMethod[ModelCallRequest, ModelResult](frame.MethodConfig{Name: "flame.model/selected-call.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Perform one independently selected, budgeted and observed model exchange."})
 }
 
-func SelectedModelStreamMethod() (*pluginmcp.StreamingMethod[ModelCallRequest, chat.ResponseDelta, ModelResult], error) {
-	return pluginmcp.NewStreamingMethod[ModelCallRequest, chat.ResponseDelta, ModelResult](frame.MethodConfig{Name: "flame.model/selected-stream.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Consume one independently selected, budgeted and observed model stream."})
+func SelectedModelStreamMethod() (frame.TypedStreamingMethod[ModelCallRequest, chat.ResponseDelta, ModelResult], error) {
+	return frame.NewTypedStreamingMethod[ModelCallRequest, chat.ResponseDelta, ModelResult](frame.MethodConfig{Name: "flame.model/selected-stream.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Consume one independently selected, budgeted and observed model stream."})
 }
 
-func CallSelectedModel(ctx context.Context, ref pluginmcp.CallbackRef, id pluginmcp.CommandID, input ModelCallRequest) (*chat.Response, error) {
+func CallSelectedModel(ctx context.Context, host frame.Service, id string, input ModelCallRequest) (*chat.Response, error) {
 	if err := input.Validate(); err != nil {
 		return nil, err
 	}
@@ -77,81 +78,79 @@ func CallSelectedModel(ctx context.Context, ref pluginmcp.CallbackRef, id plugin
 	if err != nil {
 		return nil, err
 	}
-	result, err := pluginmcp.CallHost(ctx, ref, method, id, input)
+	result, err := method.Command(ctx, host, id, input)
 	if err != nil {
 		return nil, err
 	}
 	return modelOutcome(result)
 }
 
-func StreamSelectedModel(ctx context.Context, ref pluginmcp.CallbackRef, id pluginmcp.CommandID, input ModelCallRequest) iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error] {
-	method, err := SelectedModelStreamMethod()
-	if err == nil {
-		err = input.Validate()
-	}
-	if err != nil {
-		return func(yield func(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error) bool) {
-			yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, err)
-		}
+func StreamSelectedModel(ctx context.Context, host frame.Service, id string, input ModelCallRequest, receive frame.Send[chat.ResponseDelta]) (*chat.Response, error) {
+	if err := input.Validate(); err != nil {
+		return nil, err
 	}
 	input.Request = *input.Request.Clone()
-	return pluginmcp.StreamHost(ctx, ref, method, id, input)
+	method, err := SelectedModelStreamMethod()
+	if err != nil {
+		return nil, err
+	}
+	result, err := method.Command(ctx, host, id, input, receive)
+	if err != nil {
+		return nil, err
+	}
+	return modelOutcome(result)
 }
 
-func NewSelectedModelCallback(call func(context.Context, pluginmcp.Command[ModelCallRequest]) (*chat.Response, error)) (pluginmcp.Callback, error) {
+func SelectedModelImplementation(call func(context.Context, string, ModelCallRequest) (*chat.Response, error)) (frame.Implementation, error) {
 	if call == nil {
-		return pluginmcp.Callback{}, errors.New("plugin: selected model call owner is required")
+		return frame.Implementation{}, errors.New("plugin: selected model call owner is required")
 	}
 	method, err := SelectedModelMethod()
 	if err != nil {
-		return pluginmcp.Callback{}, err
+		return frame.Implementation{}, err
 	}
-	return pluginmcp.NewCallback(method, nil, func(ctx context.Context, command pluginmcp.Command[ModelCallRequest]) (ModelResult, error) {
-		if err := command.Input.Validate(); err != nil {
+	return method.ImplementCommand(func(ctx context.Context, id string, input ModelCallRequest) (ModelResult, error) {
+		if err := input.Validate(); err != nil {
 			return ModelResult{}, err
 		}
-		command.Input.Request = *command.Input.Request.Clone()
-		ctx, err := selectedModelCallContext(ctx, string(command.ID))
+		input.Request = *input.Request.Clone()
+		ctx, err := selectedModelCallContext(ctx, id)
 		if err != nil {
 			return ModelResult{}, err
 		}
-		response, err := call(ctx, command)
-		if refusal, known := errors.AsType[*frame.Refusal](err); known && response == nil {
+		response, err := call(ctx, id, input)
+		if refusal, known := frame.RefusalOf(err); known && response == nil {
 			return ModelResult{}, refusal
 		}
 		return modelResult(response, err)
 	})
 }
 
-func NewSelectedModelStreamCallback(stream func(context.Context, pluginmcp.Command[ModelCallRequest]) iter.Seq2[*chat.ResponseDelta, error]) (pluginmcp.Callback, error) {
+func SelectedModelStreamImplementation(stream func(context.Context, string, ModelCallRequest) iter.Seq2[*chat.ResponseDelta, error]) (frame.Implementation, error) {
 	if stream == nil {
-		return pluginmcp.Callback{}, errors.New("plugin: selected model stream owner is required")
+		return frame.Implementation{}, errors.New("plugin: selected model stream owner is required")
 	}
 	method, err := SelectedModelStreamMethod()
 	if err != nil {
-		return pluginmcp.Callback{}, err
+		return frame.Implementation{}, err
 	}
-	return pluginmcp.NewStreamingCallback(method, func(ctx context.Context, command pluginmcp.Command[ModelCallRequest]) iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error] {
-		return func(yield func(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error) bool) {
-			if err := command.Input.Validate(); err != nil {
-				yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, err)
-				return
-			}
-			command.Input.Request = *command.Input.Request.Clone()
-			ctx, err := selectedModelCallContext(ctx, string(command.ID))
-			if err != nil {
-				yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, err)
-				return
-			}
-			modelStreamResult(ctx, func() iter.Seq2[*chat.ResponseDelta, error] { return stream(ctx, command) })(yield)
+	return method.ImplementCommand(func(ctx context.Context, id string, input ModelCallRequest, send frame.Send[chat.ResponseDelta]) (ModelResult, error) {
+		if err := input.Validate(); err != nil {
+			return ModelResult{}, err
 		}
+		input.Request = *input.Request.Clone()
+		ctx, err := selectedModelCallContext(ctx, id)
+		if err != nil {
+			return ModelResult{}, err
+		}
+		return modelStreamResult(ctx, stream(ctx, id, input), send)
 	})
 }
 
 func selectedModelCallContext(ctx context.Context, id string) (context.Context, error) {
-	parent, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return nil, errors.Join(err, errors.New("plugin: selected model requires an owning invocation"))
+	parent, found := framecall.InvocationFrom(ctx)
+	if !found {
+		return nil, errors.New("plugin: selected model requires an owning invocation")
 	}
 	if parent.ID == id {
 		return nil, errors.New("plugin: independent model invocation requires a distinct identity")

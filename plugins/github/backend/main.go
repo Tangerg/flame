@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func run(ctx context.Context, data string) (err error) {
@@ -52,12 +51,11 @@ func serveGitHub(ctx context.Context, data string, transport http.RoundTripper, 
 	if connector.webhook.port == 0 && (connector.teamPolicy != nil || connector.intakePolicy != nil) {
 		return errors.New("github: team and intake routes require a loopback webhook port")
 	}
-	server, operations, err := newServer(connector)
+	unit, err := newUnit(connector)
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, operations.Close()) }()
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, unit)
 }
 
 func main() { backend.Main("github", run) }

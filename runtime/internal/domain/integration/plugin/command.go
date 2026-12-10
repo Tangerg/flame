@@ -49,7 +49,6 @@ type CommandBinding struct {
 	Input        framevalue.JSON
 	Contract     framevalue.JSON
 	Contribution ContributionID
-	Export       string
 	Provider     Dependency
 	Activation   Activation
 	Server       mcpserver.ServerName
@@ -80,9 +79,6 @@ func RestoreCommand(record CommandBinding) (*Command, error) {
 	}
 	if err := record.Contribution.Validate(); err != nil {
 		return nil, err
-	}
-	if !plugincontract.ValidExportName(record.Export) {
-		return nil, fmt.Errorf("%w: command export", ErrInvalid)
 	}
 	if err := record.Server.Validate(); err != nil {
 		return nil, err
@@ -148,7 +144,7 @@ func (c *Command) SameBinding(other *Command) bool {
 	a, b := c.record, other.record
 	return a.ID == b.ID && a.Method == b.Method && a.Input == b.Input && a.Contract == b.Contract &&
 		a.Provider == b.Provider && a.Server == b.Server && a.Contribution == b.Contribution &&
-		a.Export == b.Export && a.Invocation == b.Invocation && a.Activation.Equal(b.Activation)
+		a.Invocation == b.Invocation && a.Activation.Equal(b.Activation)
 }
 
 func (c *Command) AdmitReplay(method string, input framevalue.JSON) error {

@@ -10,9 +10,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	"github.com/Tangerg/frame/sdk/go/distribution"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/Tangerg/frame/sdk/go/managed"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -102,7 +102,7 @@ func (r *Releases) expectedExecutable(declared plugin.Server, variant distributi
 
 func selectedVariant(manifest distribution.Manifest, server mcpserver.ServerName) (distribution.Variant, error) {
 	for _, unit := range manifest.Units {
-		if unit.ID != plugins.BackendUnit(server) || unit.Profile != pluginmcp.ProcessProfile {
+		if unit.ID != plugins.BackendUnit(server) || unit.Profile != framehost.LocalProcess {
 			continue
 		}
 		for _, variant := range unit.Variants {

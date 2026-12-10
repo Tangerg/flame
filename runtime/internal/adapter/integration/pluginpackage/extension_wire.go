@@ -16,15 +16,32 @@ type wireContribution struct {
 	AfterRun       bool                  `json:"afterRun,omitzero"`
 	ID             plugin.ContributionID `json:"id"`
 	Server         mcpserver.ServerName  `json:"server"`
-	Export         string                `json:"export"`
 	Contract       string                `json:"contract"`
 	Requires       []wireRequirement     `json:"requires,omitzero"`
 }
 
+// A backend starts from a packaged executable and its arguments, or from a
+// Node entry.
 type wireManagedBackend struct {
 	ID      mcpserver.ServerName  `json:"id"`
-	Runtime plugin.ManagedRuntime `json:"runtime"`
-	Entry   string                `json:"entry"`
+	Command string                `json:"command,omitzero"`
+	Args    []string              `json:"args,omitzero"`
+	Runtime plugin.ManagedRuntime `json:"runtime,omitzero"`
+	Entry   string                `json:"entry,omitzero"`
+}
+
+func (w wireManagedBackend) server() (plugin.Server, error) {
+	switch {
+	case w.Command == "" && w.Args == nil:
+		return plugin.Server{Name: w.ID, Startup: plugin.ManagedBackend{Runtime: w.Runtime, Entry: w.Entry}}, nil
+	case w.Command == "" || w.Runtime != "" || w.Entry != "":
+		return plugin.Server{}, errors.New("a backend starts from either a command or a Node entry")
+	}
+	server := plugin.Server{Name: w.ID, Startup: plugin.DeclaredConnection{Connection: mcpserver.StdioConnection{Command: w.Command, Args: w.Args}}}
+	if _, packaged := server.PackagedCommand(); !packaged {
+		return plugin.Server{}, errors.New("a backend command must be a packaged executable")
+	}
+	return server, nil
 }
 
 type wireRequirement struct {

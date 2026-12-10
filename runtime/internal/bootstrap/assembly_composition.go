@@ -24,7 +24,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	gitprocess "github.com/Tangerg/flame/runtime/internal/infra/git/process"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 type policyComposition struct {
@@ -38,7 +37,7 @@ type policyComposition struct {
 	goalReader    *goals.Reader
 }
 
-func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime, callbacks *pluginmcp.Callbacks) (policyComposition, error) {
+func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime) (policyComposition, error) {
 	invalidations := newNotificationRelay[invalidation.Notice]()
 	packages, err := buildPluginPackages(cfg, lifetime)
 	if err != nil {
@@ -48,7 +47,7 @@ func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *r
 	if err != nil {
 		return policyComposition{}, fmt.Errorf("runtime: construct package skills: %w", err)
 	}
-	framework, err := buildFramework(ctx, cfg, lifetime, packages, callbacks, invalidations.publish)
+	framework, err := buildFramework(ctx, cfg, lifetime, packages, invalidations.publish)
 	if err != nil {
 		return policyComposition{}, err
 	}
@@ -174,7 +173,6 @@ func buildWorkspaceIsolation(cfg assemblyConfig, lifetime *runtimeLifetime) (wor
 func buildExecutionComposition(
 	ctx context.Context,
 	cfg assemblyConfig,
-	callbacks *pluginmcp.Callbacks,
 	lifetime *runtimeLifetime,
 	buildTools toolEnvironmentBuilder,
 	policy policyComposition,
@@ -193,7 +191,6 @@ func buildExecutionComposition(
 		lifetime:       lifetime,
 		config:         cfg,
 		approvalPolicy: policy.approvals,
-		callbacks:      callbacks,
 		publish:        policy.invalidations.publish,
 		goalReader:     policy.goalReader,
 		goalStore:      policy.goals,

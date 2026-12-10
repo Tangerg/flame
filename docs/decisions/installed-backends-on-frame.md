@@ -27,7 +27,9 @@ every service it exports acts for exactly that backend. A backend imports:
   command ID and streaming operations are streaming methods. They enter the same
   delivery endpoint as HTTP clients, and a protocol failure that leaves no effect
   is a Frame refusal with the protocol's code.
-- `models`: model calls, model streams and embeddings.
+- `host`: model calls, model streams, embeddings, Session document ranges and
+  the skill-learning and code-mode methods. Call-scoped members answer only
+  inside the Runtime call that granted them.
 
 An isolated backend receives no host services: Runtime plans both slots without
 a provider.

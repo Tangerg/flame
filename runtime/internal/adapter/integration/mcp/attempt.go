@@ -21,15 +21,13 @@ type connectionPolicy uint8
 const (
 	replaceConnection connectionPolicy = iota
 	keepMatchingConnection
-	connectForUse
 )
 
-type launchSource func(context.Context, mcpserver.ID, *installedObservation) (*launch, error)
+type launchSource func(context.Context, mcpserver.ID) (*launch, error)
 
 type launch struct {
-	server  mcpserver.Server
-	oauth   oauthAuthorization
-	managed *installedSession
+	server mcpserver.Server
+	oauth  oauthAuthorization
 }
 
 type connectionPlan struct {
@@ -60,20 +58,11 @@ func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server,
 		id: target.ID(), accepts: target.SameConnection,
 		launch: (*connections).configure, superseded: errSourceWithdrawn,
 	}
-	return c.begin(ctx, plan, resolve, func(current *server) (bool, *installedObservation) {
+	return c.begin(ctx, plan, resolve, func(current *server) bool {
 		if policy == replaceConnection {
-			return true, nil
+			return true
 		}
-		if policy == connectForUse {
-			// After the transport ends, the successor retains the original choice of collaborators.
-			if current != nil && current.attempt == nil && current.resume != nil && current.config.SameConnection(target) {
-				return true, current.resume
-			}
-			if !target.OnDemand {
-				return false, nil
-			}
-		}
-		return current == nil || !current.matchesConnection(target), nil
+		return current == nil || !current.matchesConnection(target)
 	})
 }
 
@@ -93,7 +82,7 @@ func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, rec
 	}, resolve, nil)
 }
 
-func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve launchSource, choose func(*server) (bool, *installedObservation)) (*attempt, error) {
+func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve launchSource, choose func(*server) bool) (*attempt, error) {
 	name := plan.id
 	if ctx == nil || resolve == nil {
 		return nil, errors.New("mcp: attempt context and configuration source are required")
@@ -110,13 +99,8 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve la
 		return nil, err
 	}
 	target := c.find(name)
-	var original *installedObservation
-	if choose != nil {
-		var start bool
-		start, original = choose(target)
-		if !start {
-			return nil, nil
-		}
+	if choose != nil && !choose(target) {
+		return nil, nil
 	}
 	if target == nil {
 		target = &server{id: name}
@@ -133,7 +117,7 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve la
 	}
 	attempt := &attempt{
 		owner: c, target: target, ctx: ctx, cancel: cancel,
-		resolve: func(ctx context.Context) (*launch, error) { return resolve(ctx, name, original) },
+		resolve: func(ctx context.Context) (*launch, error) { return resolve(ctx, name) },
 		plan:    plan,
 		start:   make(chan struct{}), done: make(chan struct{}),
 	}
@@ -221,12 +205,7 @@ func (a *attempt) connect() (err error) {
 	if err != nil {
 		return errors.Join(closeErr, err)
 	}
-	defer func() {
-		if prepared.managed != nil {
-			err = errors.Join(err, prepared.managed.close())
-		}
-		err = errors.Join(closeErr, err)
-	}()
+	defer func() { err = errors.Join(closeErr, err) }()
 	if prepared.server.ID() != a.target.id {
 		return errors.New("mcp: connection configuration source changed identity")
 	}

@@ -3,14 +3,15 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,20 +19,20 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-const reviewFixture = "FLAME_TEST_GITHUB_REVIEW_URL"
-const reviewFixtureDatabase = "FLAME_TEST_GITHUB_REVIEW_DATABASE"
-const reviewFixtureGitOrigin = "FLAME_TEST_GITHUB_REVIEW_GIT_ORIGIN"
+// issueFixtureMode makes the test binary the installed backend of a Runtime
+// test, which passes the GitHub endpoint and Git origin as arguments.
+const issueFixtureMode = "issue-fixture"
 
 func TestMain(tests *testing.M) {
-	if endpoint := os.Getenv("FLAME_TEST_GITHUB_ISSUE_ENDPOINT"); endpoint != "" {
+	if len(os.Args) == 4 && os.Args[1] == issueFixtureMode {
+		endpoint, origin := os.Args[2], os.Args[3]
 		backend.Main("github", func(ctx context.Context, data string) error {
 			address, err := url.Parse(endpoint)
 			if err != nil {
@@ -42,106 +43,114 @@ func TestMain(tests *testing.M) {
 				request.URL.Scheme, request.URL.Host = address.Scheme, address.Host
 				return http.DefaultTransport.RoundTrip(request)
 			})
-			return serveGitHub(ctx, data, transport, os.Getenv("FLAME_TEST_GITHUB_ISSUE_GIT_ORIGIN"))
+			return serveGitHub(ctx, data, transport, origin)
 		})
-		os.Exit(0)
-	}
-	if endpoint := os.Getenv(reviewFixture); endpoint != "" {
-		if err := runReviewFixture(endpoint, os.Getenv(reviewFixtureDatabase)); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
 		os.Exit(0)
 	}
 	os.Exit(tests.Run())
 }
 
-func runReviewFixture(endpoint, database string) error {
-	address, err := url.Parse(endpoint)
+type githubBackend struct {
+	connector *connector
+	exports   map[string]frame.Service
+	stop      func()
+}
+
+// openGitHub prepares the production unit in this process. A Git origin also
+// follows reviews the way the installed backend does, announcing each
+// committed change through notify instead of Runtime.
+func openGitHub(t *testing.T, database string, transport http.RoundTripper, token *string, gitOrigin string, notify func(context.Context) error) *githubBackend {
+	t.Helper()
+	store, err := openStore(t.Context(), database)
 	if err != nil {
-		return err
+		t.Fatal(err)
 	}
-	ctx := context.Background()
-	store, err := openStore(ctx, database)
+	credential, err := newCredential(token)
 	if err != nil {
-		return err
+		t.Fatal(err)
 	}
-	defer store.db.Close()
-	token := "local-review-fixture"
-	credential, err := newCredential(&token)
+	c, err := newConnector(store, transport, credential)
 	if err != nil {
-		return err
+		t.Fatal(err)
 	}
-	connector, err := newConnector(store, roundTrip(func(request *http.Request) (*http.Response, error) {
-		testRequest := request.Clone(request.Context())
-		testRequest.URL.Scheme, testRequest.URL.Host = address.Scheme, address.Host
-		return http.DefaultTransport.RoundTrip(testRequest)
-	}), credential)
+	if err := c.configureReview(); err != nil {
+		t.Fatal(err)
+	}
+	unit, err := newUnit(c)
 	if err != nil {
-		return err
+		t.Fatal(err)
 	}
-	if err := connector.configureReview(); err != nil {
-		return err
+	lifetime := frame.NewLifetime(t.Context())
+	var once sync.Once
+	stop := func() {
+		once.Do(func() {
+			_, closeErr := lifetime.Close(context.Background())
+			if err := errors.Join(closeErr, store.db.Close()); err != nil {
+				t.Error(err)
+			}
+		})
 	}
-	if origin := os.Getenv(reviewFixtureGitOrigin); origin != "" {
-		connector.reviewGit.origin = origin
+	t.Cleanup(stop)
+	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := prepared.Activate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if gitOrigin != "" {
+		c.reviewGit.origin = gitOrigin
 		interval := 25 * time.Millisecond
-		if connector.webhook.port != 0 {
+		if c.webhook.port != 0 {
 			interval = time.Hour
 		}
-		background, err := connector.reviewBackground(ctx, interval, nil, nil, func(ctx context.Context) error {
-			request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+"/review-notice", nil)
-			if err != nil {
-				return err
+		contracts, err := rpc.NewContracts()
+		if err != nil {
+			t.Fatal(err)
+		}
+		pass := func(ctx context.Context) (context.Context, error) { return ctx, nil }
+		ctx := lifetime.Context()
+		closeWebhook, err := c.startReviewWebhook(ctx, nil, pass, contracts.PublishIssueDelivery.Method())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := lifetime.Go(ctx, func(ctx context.Context) {
+			c.followReviews(ctx, interval, nil, pass, notify)
+			if closeWebhook != nil {
+				if err := closeWebhook(); err != nil {
+					t.Error(err)
+				}
 			}
-			response, err := http.DefaultClient.Do(request)
-			if err != nil {
-				return err
-			}
-			return response.Body.Close()
-		}, func() error { return nil })
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return &githubBackend{connector: c, exports: prepared.Exports, stop: stop}
+}
+
+func reviewBackend(t *testing.T, address, database, gitOrigin string) *githubBackend {
+	t.Helper()
+	upstream, err := url.Parse(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := "local-review-fixture"
+	transport := roundTrip(func(request *http.Request) (*http.Response, error) {
+		testRequest := request.Clone(request.Context())
+		testRequest.URL.Scheme, testRequest.URL.Host = upstream.Scheme, upstream.Host
+		return http.DefaultTransport.RoundTrip(testRequest)
+	})
+	return openGitHub(t, database, transport, &token, gitOrigin, func(ctx context.Context) error {
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, address+"/review-notice", nil)
 		if err != nil {
 			return err
 		}
-		defer background.Close()
-		if err := background.Start(); err != nil {
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
 			return err
 		}
-	}
-	server, operations, err := newServer(connector)
-	if err != nil {
-		return err
-	}
-	defer operations.Close()
-	return server.Run(ctx, &sdk.StdioTransport{})
-}
-
-func reviewProcess(t *testing.T, address, database, gitOrigin string, environment ...string) (*sdk.ClientSession, *exec.Cmd) {
-	t.Helper()
-	binary, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	command := exec.Command(binary)
-	command.Env = []string{reviewFixture + "=" + address, reviewFixtureDatabase + "=" + database,
-		reviewFixtureGitOrigin + "=" + gitOrigin, "PATH=" + os.Getenv("PATH")}
-	command.Env = append(command.Env, environment...)
-	client, err := pluginmcp.NewProcessClient()
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := client.Connect(t.Context(), &sdk.CommandTransport{Command: command}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = session.Close() })
-	if err := pluginmcp.SetUp(t.Context(), session, []pluginmcp.SetupContribution{}, sdk.ParamsBase{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := pluginmcp.Activate(t.Context(), session); err != nil {
-		t.Fatal(err)
-	}
-	return session, command
+		return response.Body.Close()
+	})
 }
 
 type reviewFixtureSource struct {
@@ -216,36 +225,51 @@ func reviewCheckJSON(id int, head, status, conclusion string) string {
 	return fmt.Sprintf(`{"id":%d,"head_sha":%q,"name":"CI","status":%q,"conclusion":%s,"output":{"annotations_count":0}}`, id, head, status, verdict)
 }
 
-func reviewRequest[P, R any](t *testing.T, session *sdk.ClientSession, contracts rpc.Contracts, method *pluginmcp.Method[P, R], key string, request P) R {
+func reviewRequest[P, R any](t *testing.T, b *githubBackend, method frame.TypedMethod[P, R], key string, request P) R {
 	t.Helper()
-	result, err := reviewResult(t, session, contracts, method, key, request)
+	result, err := reviewResult(t, b, method, key, request)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return result
 }
 
-func reviewResult[P, R any](t *testing.T, session *sdk.ClientSession, contracts rpc.Contracts, method *pluginmcp.Method[P, R], key string, request P) (R, error) {
+// reviewResult issues command "review-"+key, or queries when method is a query.
+func reviewResult[P, R any](t *testing.T, b *githubBackend, method frame.TypedMethod[P, R], key string, request P) (R, error) {
 	t.Helper()
-	ctx, err := pluginmcp.WithInvocation(t.Context(), framecall.Invocation{ID: "review-" + key, Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "github-owner"}})
+	ctx, err := framecall.WithInvocation(t.Context(), framecall.Invocation{ID: "review-" + key, Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "github-owner"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := framevalue.EncodeJSON(request)
+	if method.Method().Kind() == frame.Command {
+		return method.Command(ctx, b.exports[contribution], "review-"+key, request)
+	}
+	return method.Query(ctx, b.exports[contribution], request)
+}
+
+func githubReceipt[P, R any](t *testing.T, b *githubBackend, method frame.TypedMethod[P, R], id string, input P) (R, bool) {
+	t.Helper()
+	var zero R
+	admitted, err := framevalue.EncodeJSON(input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var command pluginmcp.CommandID
-	if method.Definition().Kind() == frame.Command {
-		command = pluginmcp.CommandID("review-" + key)
-	}
-	var result R
-	response, err := githubBinding(t, session, contracts, method.Name()).Invoke(ctx, command, input)
+	read, err := pluginsdk.ReceiptMethod()
 	if err != nil {
-		return result, err
+		t.Fatal(err)
 	}
-	err = response.Decode(&result)
-	return result, err
+	receipt, err := read.Query(t.Context(), b.exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method.Method().Name(), InputDigest: admitted.Digest()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !receipt.Found {
+		return zero, false
+	}
+	value, err := pluginsdk.DecodeReply[R](receipt.Reply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value, true
 }
 
 func TestReviewWorkKeepsCommitEvidenceAndDiscussionAcrossRestart(t *testing.T) {
@@ -256,7 +280,7 @@ func TestReviewWorkKeepsCommitEvidenceAndDiscussionAcrossRestart(t *testing.T) {
 	server := httptest.NewServer(source)
 	t.Cleanup(server.Close)
 	database := filepath.Join(t.TempDir(), "github.db")
-	session, _ := reviewProcess(t, server.URL, database, "")
+	owner := reviewBackend(t, server.URL, database, "")
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		t.Fatal(err)
@@ -264,7 +288,7 @@ func TestReviewWorkKeepsCommitEvidenceAndDiscussionAcrossRestart(t *testing.T) {
 	first := wire.ReviewWorkInput{IssueInput: wire.IssueInput{Repository: "owner/repo", Number: 42}}
 	second := wire.ReviewWorkInput{IssueInput: wire.IssueInput{Repository: "owner/repo", Number: 43}}
 	observe := func(input wire.ReviewWorkInput, version int64, key string) wire.ReviewWork {
-		return reviewRequest(t, session, contracts, contracts.UpdateReviewWork, key, wire.ReviewWorkChange{ReviewWorkInput: input, ExpectedVersion: version})
+		return reviewRequest(t, owner, contracts.UpdateReviewWork, key, wire.ReviewWorkChange{ReviewWorkInput: input, ExpectedVersion: version})
 	}
 	work := observe(first, 0, "inspect-a")
 	initial := work.Latest
@@ -275,11 +299,11 @@ func TestReviewWorkKeepsCommitEvidenceAndDiscussionAcrossRestart(t *testing.T) {
 	first.Revision = initial
 	for index, disposition := range []wire.FindingDisposition{wire.FindingAccepted, wire.FindingDeferred} {
 		key := fmt.Sprintf("finding-%d", index)
-		work = reviewRequest(t, session, contracts, contracts.UpdateReviewWork, key, wire.ReviewWorkChange{
+		work = reviewRequest(t, owner, contracts.UpdateReviewWork, key, wire.ReviewWorkChange{
 			ReviewWorkInput: first, ExpectedVersion: work.Version,
 			Finding: &wire.ReviewFindingInput{Path: "main.go", Side: wire.Right, Line: int64(index + 1), Summary: key},
 		})
-		work = reviewRequest(t, session, contracts, contracts.UpdateReviewWork, key+"-decision", wire.ReviewWorkChange{
+		work = reviewRequest(t, owner, contracts.UpdateReviewWork, key+"-decision", wire.ReviewWorkChange{
 			ReviewWorkInput: first, ExpectedVersion: work.Version,
 			Decision: &wire.FindingDecisionInput{Finding: work.Findings[index].ID, Disposition: disposition, Reason: "Inspected on revision A"},
 		})
@@ -308,24 +332,17 @@ func TestReviewWorkKeepsCommitEvidenceAndDiscussionAcrossRestart(t *testing.T) {
 		IssueInput: latest.IssueInput, CommitID: wire.CommitSHA(work.Selected.HeadSHA),
 		Event: wire.CommentReview, Body: new("Checked this revision."),
 	}
-	if review := reviewRequest(t, session, contracts, contracts.SubmitReview, "publish", publication); review.ID != 40 {
+	if review := reviewRequest(t, owner, contracts.SubmitReview, "publish", publication); review.ID != 40 {
 		t.Fatalf("wrong publication acknowledgement: %+v", review)
 	}
-	if err := session.Close(); err != nil {
-		t.Fatal(err)
+	owner.stop()
+	owner = reviewBackend(t, server.URL, database, "")
+	receipt, found := githubReceipt(t, owner, contracts.SubmitReview, "review-publish", publication)
+	if !found || receipt.ID != 40 || source.reviewCount.Load() != 1 {
+		t.Fatalf("original publication was not recovered: found=%v calls=%d receipt=%+v", found, source.reviewCount.Load(), receipt)
 	}
-	session, _ = reviewProcess(t, server.URL, database, "")
-	original, err := framevalue.EncodeJSON(publication)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, found, err := githubBinding(t, session, contracts, contracts.SubmitReview.Name()).ReadReceipt(t.Context(), "review-publish", original)
-	var receipt wire.Review
-	if err != nil || !found || raw.Decode(&receipt) != nil || receipt.ID != 40 || source.reviewCount.Load() != 1 {
-		t.Fatalf("original publication was not recovered: found=%v calls=%d receipt=%+v err=%v", found, source.reviewCount.Load(), receipt, err)
-	}
-	reopened := reviewRequest(t, session, contracts, contracts.ReviewWork, "read-original", first)
-	other := reviewRequest(t, session, contracts, contracts.ReviewWork, "read-other", second)
+	reopened := reviewRequest(t, owner, contracts.ReviewWork, "read-original", first)
+	other := reviewRequest(t, owner, contracts.ReviewWork, "read-other", second)
 	if reopened.Selected.ID != initial || len(reopened.Findings) != 2 ||
 		other.Version != secondWork.Version || len(other.Findings) != 0 || len(other.Discussion) != 0 {
 		t.Fatalf("restart lost history or crossed pull requests: review=%+v other=%+v", reopened, other)

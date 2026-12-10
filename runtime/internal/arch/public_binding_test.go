@@ -37,44 +37,33 @@ runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 "github.com/Tangerg/flame/packages/local-runtime"
 flamemodel "github.com/Tangerg/flame/sdk/go/model"
 pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+"github.com/Tangerg/flame/sdk/go/plugin/backend"
 pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 sqlitebase "github.com/Tangerg/frame/sdk/go/sqlite"
 "github.com/Tangerg/flame/sdk/go/protocol"
 "github.com/Tangerg/frame/sdk/go"
 framevalue "github.com/Tangerg/frame/sdk/go/value"
 plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 var _ = flameruntime.Open
-var _ = runtimeclient.ConnectCallback
-var _ = runtimeclient.BindPluginStreamingMethod[struct{}, uint64, bool]
-var _ runtimeclient.PluginStreamer = (*runtimeclient.Client)(nil)
-var _ runtimeclient.PluginStreamer = (*runtimeclient.PluginCallbackCaller)(nil)
 var _ *flameruntime.Runtime
+var _ = runtimeclient.NewFrame
 var _ = localruntime.ReadToken
 var _ = flamemodel.NewWithReasoningEffort
 var _ protocol.RunEvent
 var _ = protocol.DecodeRequest
+var _ = backend.Serve
+var _ backend.Unit
 var _ = pluginsdk.CallTextEmbedding
-var _ = pluginsdk.NewTextEmbeddingCallback
-var _ = pluginsdk.RegisterTools
-var _ = pluginmcp.RegisterClient
-var _ = (*pluginmcp.Method[string, string]).CallCommand
-var _ pluginmcp.Command[string]
-var _ = pluginmcp.NewMethod[struct{}, string]
-var _ = pluginmcp.NewStreamingMethod[struct{}, uint64, bool]
-var _ frame.MethodDescriptor
-var _ = pluginmcp.NewBinding
-var _ *pluginmcp.Binding
-var _ = framevalue.EncodeJSON[struct{}]
+var _ = pluginsdk.ServeTools
 var _ = pluginsdk.ReadToolReceipt
-var _ = pluginmcp.RequestInput
-var _ = pluginmcp.NewCallbacks
-var _ pluginmcp.CallbackRef
+var _ = pluginsdk.DecodeReply[string]
+var _ = frame.NewTypedMethod[struct{}, string]
+var _ = frame.NewTypedStreamingMethod[struct{}, uint64, bool]
+var _ frame.MethodDescriptor
+var _ = framevalue.EncodeJSON[struct{}]
 var _ = plugincontract.AdmitPoint
 var _ = runtimeclient.ResolvePointValues[struct{}]
 
@@ -123,7 +112,7 @@ func TestPublicToolCollaboratorsHaveNoFeatureDependency(t *testing.T) {
  if err != nil || actual != want { t.Fatalf("public Tool context = %+v, %v", actual, err) }
  method, err := pluginsdk.TextEmbeddingMethod()
  if err != nil { t.Fatal(err) }
- definition := method.Definition()
+ definition := method.Method()
  if definition.Kind() != frame.Command || definition.Target() != "call" { t.Fatalf("public embedding contract = %+v", definition.Descriptor()) }
 }
 
@@ -145,9 +134,9 @@ func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
   })
   if err != nil || !value { t.Fatalf("owned command = %v, %v", value, err) }
  }
- receipt, err := pluginstorage.ReadReceipt(t.Context(), db, pluginmcp.ReceiptRequest{ID: "original", Method: "records.update", InputDigest: input.Digest()})
+ receipt, err := pluginstorage.ReadReceipt(t.Context(), db, pluginsdk.ReceiptRequest{ID: "original", Method: "records.update", InputDigest: input.Digest()})
  if err != nil || !receipt.Found { t.Fatalf("public owner read = %+v, %v", receipt, err) }
- value, err := pluginmcp.DecodeReply[bool](receipt.Reply)
+ value, err := pluginsdk.DecodeReply[bool](receipt.Reply)
  if err != nil || !value { t.Fatalf("original owner value = %v, %v", value, err) }
  projected, err := pluginsdk.NewToolReceipt(toolcontract.NewTextOutput("owned"))
  if err != nil || projected.Result == nil || projected.Result.IsError { t.Fatalf("public Tool projection = %+v, %v", projected, err) }

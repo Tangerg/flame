@@ -1,5 +1,9 @@
-import { runtime } from "@flame/backend-sdk";
-import { Backend, Refusal } from "@flame/backend-sdk/mcp";
+import {
+  Backend,
+  Refusal,
+  type CallContext,
+  type RuntimeClient,
+} from "@flame/backend-sdk";
 import {
   InvalidPresentation,
   Presentation,
@@ -9,7 +13,6 @@ import {
   operationSchema,
   requestSchema,
 } from "../contracts/document";
-import manifest from "../package/plugin.json";
 import { OperationCatalog } from "./operationCatalog";
 import {
   A2UI_VERSION,
@@ -96,11 +99,26 @@ function wireRequest(input: unknown): unknown {
 
 export function createBackend(): Backend {
   const backend = new Backend({
-    name: manifest.name,
-    version: manifest.version,
-    instructions:
+    name: "genui",
+    toolSummary:
       "Show the user interactive forms, tables, charts and controls inside the conversation.",
   });
+  let runtime: RuntimeClient | undefined;
+  backend.onSetup((context) => {
+    runtime = context.runtime;
+  });
+  const installations = async (context: CallContext) => {
+    if (!runtime)
+      throw new Refusal(
+        "runtime_unavailable",
+        "Plugin operations need the Runtime import.",
+      );
+    const listed = (await runtime["plugins.list"]!(
+      {},
+      { signal: context.signal, invocation: context.invocation },
+    )) as { data: ConstructorParameters<typeof OperationCatalog>[0] };
+    return listed.data;
+  };
   backend.tool(
     {
       name: PRESENT_TOOL,
@@ -117,12 +135,7 @@ export function createBackend(): Backend {
       outputSchema: z.toJSONSchema(documentSchema, { io: "input" }) as {
         type: "object";
       },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
+      effect: "safe",
     },
     async (context, input) => {
       context.signal.throwIfAborted();
@@ -131,10 +144,9 @@ export function createBackend(): Backend {
         const request = PresentationRequest.parse(wireRequest(input));
         const operations = request.operations();
         const contributions = operations.length
-          ? new OperationCatalog(
-              (await (await runtime(context)).plugins.list(context.signal))
-                .data,
-            ).capture(operations)
+          ? new OperationCatalog(await installations(context)).capture(
+              operations,
+            )
           : [];
         presentation = Presentation.accept(request, contributions);
       } catch (cause) {
@@ -146,8 +158,10 @@ export function createBackend(): Backend {
         throw cause;
       }
       return {
-        structuredContent: presentation.snapshot(),
-        content: [{ type: "text", text: presentation.text() }],
+        output: {
+          content: [{ kind: "text", text: presentation.text() }],
+          details: presentation.snapshot(),
+        },
       };
     },
   );
@@ -197,12 +211,7 @@ export function createBackend(): Backend {
         required: ["kind"],
         additionalProperties: false,
       },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
+      effect: "safe",
     },
     async (context, input) => {
       const {
@@ -254,9 +263,7 @@ export function createBackend(): Backend {
             "invalid_catalog_request",
             "Method discovery requires installation_id and contribution; offset only pages an index.",
           );
-        const operations = new OperationCatalog(
-          (await (await runtime(context)).plugins.list(context.signal)).data,
-        );
+        const operations = new OperationCatalog(await installations(context));
         try {
           catalog =
             method === undefined
@@ -279,8 +286,10 @@ export function createBackend(): Backend {
         }
       }
       return {
-        structuredContent: catalog,
-        content: [{ type: "text", text: JSON.stringify(catalog) }],
+        output: {
+          content: [{ kind: "text", text: JSON.stringify(catalog) }],
+          details: catalog,
+        },
       };
     },
   );

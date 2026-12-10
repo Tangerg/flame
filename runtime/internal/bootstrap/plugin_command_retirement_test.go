@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"os"
 	"os/exec"
@@ -59,22 +58,13 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build request probe: %s, %v", output, err)
 	}
-	manifest, err := json.Marshal(map[string]any{"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", "mcpServers": map[string]any{"reviews": map[string]any{"type": "stdio", "command": "./bin/request-probe", "args": []string{evidence, "./bin/reviews", method, "", "request"}}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "mcp.json"), manifest, 0600); err != nil {
-		t.Fatal(err)
-	}
+	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "command": "./bin/request-probe", "args": []string{evidence, "./bin/reviews", method, "", "request"}})
 	authorPluginPackage(t, source)
 	cfg := testRuntimeConfig(t)
 	var closeConnections func(context.Context) error
 	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
-		environment, err := buildToolEnvironment(ctx, deps)
-		if err == nil {
-			closeConnections = environment.mcp.Shutdown
-		}
-		return environment, err
+		closeConnections = deps.framework.backends.Shutdown
+		return buildToolEnvironment(ctx, deps)
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -2,12 +2,12 @@
 
 The installed backend owns Jina Reader fetching, Tavily search, allowlisted HTTP
 requests and a private page snapshot archive. Typed `flame.web.v1` operations and
-the `search`, `fetch`, `read_page` and `request` MCP tools enter the same use cases. Provider clients come from
+the `search`, `fetch`, `read_page` and `request` model Tools enter the same use cases. Provider clients come from
 released Scope; credentials are optional private installation inputs `jina-key`
 and `tavily-key`. An unset input explicitly refuses that provider's operation.
 Malformed configured values refuse backend startup. Parent process credentials
 do not become installation inputs.
-Runtime prefixes these MCP names with the installed server name, so the model
+Runtime prefixes these Tool names with the installed server name, so the model
 calls and the transcript records `web_search`, `web_fetch`, `web_read_page` and
 `web_request`.
 

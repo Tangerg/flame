@@ -7,14 +7,13 @@ import (
 	"github.com/Tangerg/flame/plugins/analysis/contracts/quotes"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func main() { plugincontract.Publish(define) }
 
 func define() (*plugincontract.Capability, error) {
-	method, err := pluginmcp.NewMethod[quotes.Input, quotes.Result](frame.MethodConfig{
+	method, err := frame.NewTypedMethod[quotes.Input, quotes.Result](frame.MethodConfig{
 		Name: quotes.Normalize, Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Normalize cited decimal prices by tax, exchange rate and common quantity; summarize the spread across comparable offers.",
 	})

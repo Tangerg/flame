@@ -14,7 +14,6 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 var entriesSchema = fmt.Sprintf(`CREATE TABLE IF NOT EXISTS entries(
@@ -56,7 +55,7 @@ func (c catalog) list(ctx context.Context, selector wire.Selector) (wire.Directo
 	return directory, err
 }
 
-func (c catalog) prepareChange(ctx context.Context, _ *sdk.ServerSession, change wire.Change) (pluginstorage.CommandPlan[wire.Decision], error) {
+func (c catalog) prepareChange(ctx context.Context, change wire.Change) (pluginstorage.CommandPlan[wire.Decision], error) {
 	if !change.Valid() {
 		return pluginstorage.NewCommandPlan(wire.Conflict, nil)
 	}
@@ -94,7 +93,7 @@ func (c catalog) cancelPending(ctx context.Context, name string, finished time.T
 	return err
 }
 
-func (c catalog) prepareStart(ctx context.Context, _ *sdk.ServerSession, start wire.Start) (pluginstorage.CommandPlan[wire.StartDecision], error) {
+func (c catalog) prepareStart(ctx context.Context, start wire.Start) (pluginstorage.CommandPlan[wire.StartDecision], error) {
 	if start.Epoch == "" || start.AttemptID == "" {
 		return pluginstorage.NewCommandPlan(wire.StartUnavailable, nil)
 	}
@@ -120,7 +119,7 @@ func (c catalog) prepareStart(ctx context.Context, _ *sdk.ServerSession, start w
 	})
 }
 
-func (c catalog) prepareFinish(ctx context.Context, _ *sdk.ServerSession, completion wire.Completion) (pluginstorage.CommandPlan[wire.Decision], error) {
+func (c catalog) prepareFinish(ctx context.Context, completion wire.Completion) (pluginstorage.CommandPlan[wire.Decision], error) {
 	if completion.Status != wire.Succeeded && completion.Status != wire.Failed && completion.Status != wire.Canceled {
 		return pluginstorage.NewCommandPlan(wire.Conflict, nil)
 	}
@@ -162,7 +161,7 @@ func (c catalog) get(ctx context.Context, request wire.Request) (wire.AttemptRes
 	return wire.AttemptResult{Attempt: &attempt}, nil
 }
 
-func (c catalog) prepareRecovery(_ context.Context, _ *sdk.ServerSession, recovery wire.Recovery) (pluginstorage.CommandPlan[wire.Decision], error) {
+func (c catalog) prepareRecovery(_ context.Context, recovery wire.Recovery) (pluginstorage.CommandPlan[wire.Decision], error) {
 	if recovery.Epoch == "" {
 		return pluginstorage.NewCommandPlan(wire.Conflict, nil)
 	}

@@ -19,7 +19,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	"github.com/Tangerg/frame/sdk/go/process"
@@ -52,9 +51,15 @@ const (
 	malformedReceipt   = stage(testsupport.ScheduleCrashMalformed)
 )
 
+const createScheduleTool = "create"
+
+// A backend unit exports its Tools and receipts besides its contributions;
+// these are their members a probe recognises on the Frame process wire.
 const (
-	callToolMethod     = "tools/call"
-	createScheduleTool = "create"
+	callMethod           = "call"
+	toolCallMember       = "call"
+	toolReceiptMember    = "receipt"
+	commandReceiptMember = "get"
 )
 
 var errUsage = errors.New("message probe requires a file, backend, method, tool and fault mode")
@@ -140,7 +145,7 @@ func newProbe(args []string) (*probe, error) {
 		if err != nil {
 			return nil, err
 		}
-		p.modelCloseMethod = closeMethod.Name()
+		p.modelCloseMethod = closeMethod.Method().Name()
 	}
 	return p, nil
 }
@@ -149,23 +154,52 @@ type request struct {
 	ID     jsontext.Value `json:"id"`
 	Method string         `json:"method"`
 	Params struct {
-		Name      string              `json:"name"`
-		Method    string              `json:"method"`
-		Input     jsontext.Value      `json:"input"`
-		CommandID pluginmcp.CommandID `json:"commandId"`
+		Member    string         `json:"member"`
+		Input     jsontext.Value `json:"input"`
+		CommandID string         `json:"commandID"`
 	} `json:"params"`
 }
 
-// semantic unwraps Flame's invoke envelope to the method the backend implements.
+// semantic unwraps a Frame call to the member the backend implements.
 func (r request) semantic() string {
-	if r.Method == pluginmcp.InvokeMethod {
-		return r.Params.Method
+	if r.Method == callMethod {
+		return r.Params.Member
 	}
 	return r.Method
 }
 
+func (r request) toolName() string {
+	var call struct {
+		Name string `json:"name"`
+	}
+	if r.semantic() != toolCallMember || json.Unmarshal(r.Params.Input, &call) != nil {
+		return ""
+	}
+	return call.Name
+}
+
 func (p *probe) matches(r request) bool {
-	return r.semantic() == p.method && (p.tool == "" || r.Params.Name == p.tool)
+	return r.semantic() == p.method && (p.tool == "" || r.toolName() == p.tool)
+}
+
+// answer is the backend's reply to one Host call: exactly one member is set.
+type answer struct {
+	Result  jsontext.Value `json:"result"`
+	Refusal jsontext.Value `json:"refusal"`
+	Error   jsontext.Value `json:"error"`
+}
+
+func decodeResult[T any](line []byte) (T, error) {
+	var zero T
+	var reply answer
+	if err := json.Unmarshal(line, &reply); err != nil {
+		return zero, err
+	}
+	if reply.Result == nil {
+		return zero, fmt.Errorf("message loss probe: call did not succeed: %s", line)
+	}
+	err := json.Unmarshal(reply.Result, &zero)
+	return zero, err
 }
 
 func (p *probe) forwardRequests(backend io.WriteCloser) error {
@@ -202,7 +236,7 @@ func (p *probe) forward(backend io.Writer, line []byte) error {
 		}
 	default:
 		if p.matches(message) || p.mode == mismatchChatOriginal && message.semantic() == p.modelCloseMethod ||
-			p.mode == loseProviderRelease && message.semantic() == pluginmcp.ReceiptMethod {
+			p.mode == loseProviderRelease && message.semantic() == commandReceiptMember {
 			p.retained.Store(string(message.ID), jsontext.Value(line))
 		}
 	}
@@ -227,10 +261,15 @@ func (p *probe) relayResponses(ctx context.Context, backend io.Reader) error {
 
 func (p *probe) relay(ctx context.Context, line []byte) ([]byte, error) {
 	var response struct {
-		ID jsontext.Value `json:"id"`
+		ID     jsontext.Value `json:"id"`
+		Method string         `json:"method"`
 	}
 	if err := json.Unmarshal(line, &response); err != nil {
 		return nil, err
+	}
+	// The backend numbers its own calls to the Host independently.
+	if response.Method != "" {
+		return line, nil
 	}
 	retained, ok := p.retained.LoadAndDelete(string(response.ID))
 	if !ok {
@@ -267,19 +306,13 @@ func (p *probe) observeModelHandle(original jsontext.Value, line []byte) ([]byte
 	if err := json.Unmarshal(original, &incoming); err != nil {
 		return nil, err
 	}
-	var reply struct {
-		Result jsontext.Value `json:"result"`
-	}
-	if err := json.Unmarshal(line, &reply); err != nil {
-		return nil, err
-	}
 	if incoming.semantic() == p.modelCloseMethod {
-		if _, err := pluginmcp.DecodeReply[struct{}](reply.Result); err != nil {
+		if _, err := decodeResult[struct{}](line); err != nil {
 			return nil, err
 		}
 		return line, os.WriteFile(p.evidence+".closed", incoming.Params.Input, 0600)
 	}
-	opened, err := pluginmcp.DecodeReply[modelprovider.Chat](reply.Result)
+	opened, err := decodeResult[modelprovider.Chat](line)
 	if err != nil {
 		return nil, err
 	}
@@ -290,12 +323,12 @@ func (p *probe) observeModelHandle(original jsontext.Value, line []byte) ([]byte
 	if err := os.WriteFile(p.evidence+".opened", handle, 0600); err != nil {
 		return nil, err
 	}
-	opened.Original = pluginmcp.CommandID(uuid.NewString())
-	modified, err := pluginmcp.EncodeReply(opened, nil, nil)
+	opened.Original = pluginsdk.CommandID(uuid.NewString())
+	modified, err := json.Marshal(opened)
 	if err != nil {
 		return nil, err
 	}
-	return replaceReply(line, modified.Bytes())
+	return replaceReply(line, modified)
 }
 
 // cut records the exchange at the selected stage. A halting stage then parks
@@ -381,42 +414,50 @@ func (s stage) halts() bool {
 
 func (s stage) retains(r request) bool {
 	if s.cutsCreate() {
-		return r.Method == callToolMethod && r.Params.Name == createScheduleTool
+		return r.toolName() == createScheduleTool
 	}
-	return r.semantic() == pluginsdk.ToolReceiptMethod
+	return r.semantic() == toolReceiptMember
 }
 
 // fault rewrites the receipt reply the way a negative stage requires; every
 // other stage forwards the backend's reply intact.
 func (s stage) fault(response []byte) ([]byte, error) {
-	var result jsontext.Value
 	switch s {
 	case absentReceipt:
-		encoded, err := pluginmcp.EncodeReply(pluginsdk.ToolReceipt{}, nil, nil)
+		encoded, err := json.Marshal(pluginsdk.ToolReceipt{})
 		if err != nil {
 			return nil, err
 		}
-		result = encoded.Bytes()
+		return replaceReply(response, encoded)
 	case conflictingReceipt:
-		encoded, err := pluginmcp.EncodeReply(pluginsdk.ToolReceipt{}, frame.ErrConflict, nil)
-		if err != nil {
-			return nil, err
-		}
-		result = encoded.Bytes()
+		return refuseReply(response, frame.Refusal{Code: frame.ConflictCode, Message: "message loss probe: conflicting receipt"})
 	case malformedReceipt:
-		result = jsontext.Value(`{"unexpected":"result"}`)
+		return replaceReply(response, jsontext.Value(`{"unexpected":"result"}`))
 	default:
 		return response, nil
 	}
-	return replaceReply(response, result)
 }
 
 func replaceReply(response []byte, result jsontext.Value) ([]byte, error) {
+	return rewriteReply(response, "result", result)
+}
+
+func refuseReply(response []byte, refusal frame.Refusal) ([]byte, error) {
+	encoded, err := json.Marshal(refusal)
+	if err != nil {
+		return nil, err
+	}
+	return rewriteReply(response, "refusal", encoded)
+}
+
+func rewriteReply(response []byte, member string, value jsontext.Value) ([]byte, error) {
 	var envelope map[string]jsontext.Value
 	if err := json.Unmarshal(response, &envelope); err != nil {
 		return nil, err
 	}
-	envelope["result"] = result
-	delete(envelope, "error")
+	for _, outcome := range []string{"result", "refusal", "error"} {
+		delete(envelope, outcome)
+	}
+	envelope[member] = value
 	return json.Marshal(envelope)
 }

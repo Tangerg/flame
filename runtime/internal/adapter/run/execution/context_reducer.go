@@ -18,7 +18,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
@@ -138,7 +137,7 @@ func (i *interactionModelContextReducer) prepareContextView(ctx context.Context,
 		return nil, modelRequestContext{}, nil, err
 	}
 	calling := i.session.modelCallContext(ctx, i.session.executorMember(invocation.process), "")
-	calling, err = pluginmcp.WithInvocation(calling, framecall.Invocation{ID: identity.String(), Origin: extension.Automatic, Parent: effectInvocationParent(invocation.effect), Target: framecall.Target{Scope: extension.ScopeCall, Reference: identity.String()}})
+	calling, err = framecall.WithInvocation(calling, framecall.Invocation{ID: identity.String(), Origin: extension.Automatic, Parent: effectInvocationParent(invocation.effect), Target: framecall.Target{Scope: extension.ScopeCall, Reference: identity.String()}})
 	if err != nil {
 		return nil, modelRequestContext{}, nil, err
 	}

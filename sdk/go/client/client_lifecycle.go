@@ -8,7 +8,7 @@ import (
 	"net/http"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/sse"
 	"golang.org/x/text/encoding"
 )

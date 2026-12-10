@@ -10,17 +10,20 @@ import (
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
 
-func (o *CallComposition) ModelCallbacks(resolve modeladapter.ChatModelResolver) ([]pluginmcp.Callback, error) {
+// ModelImplementations answer every backend's independent model calls; the
+// grant of each call decides whether it may use them.
+func (o *CallComposition) ModelImplementations(resolve modeladapter.ChatModelResolver) ([]frame.Implementation, error) {
 	if lo.IsNil(resolve) {
 		return nil, errors.New("model composition: selected model resolver is required")
 	}
-	call, err := pluginsdk.NewSelectedModelCallback(func(ctx context.Context, command pluginmcp.Command[pluginsdk.ModelCallRequest]) (response *chat.Response, returned error) {
-		selected, request, release, err := o.captureIndependent(ctx, resolve, command.Input)
+	call, err := pluginsdk.SelectedModelImplementation(func(ctx context.Context, _ string, input pluginsdk.ModelCallRequest) (response *chat.Response, returned error) {
+		selected, request, release, err := o.captureIndependent(ctx, resolve, input)
 		if err != nil {
 			return nil, err
 		}
@@ -30,11 +33,11 @@ func (o *CallComposition) ModelCallbacks(resolve modeladapter.ChatModelResolver)
 	if err != nil {
 		return nil, err
 	}
-	stream, err := pluginsdk.NewSelectedModelStreamCallback(func(ctx context.Context, command pluginmcp.Command[pluginsdk.ModelCallRequest]) iter.Seq2[*chat.ResponseDelta, error] {
+	stream, err := pluginsdk.SelectedModelStreamImplementation(func(ctx context.Context, _ string, input pluginsdk.ModelCallRequest) iter.Seq2[*chat.ResponseDelta, error] {
 		return func(yield func(*chat.ResponseDelta, error) bool) {
 			sender := newModelStreamSender(yield)
 			defer sender.finish()
-			selected, request, release, err := o.captureIndependent(ctx, resolve, command.Input)
+			selected, request, release, err := o.captureIndependent(ctx, resolve, input)
 			if err != nil {
 				sender.fail(err)
 				return
@@ -55,16 +58,16 @@ func (o *CallComposition) ModelCallbacks(resolve modeladapter.ChatModelResolver)
 	if err != nil {
 		return nil, err
 	}
-	return []pluginmcp.Callback{call, stream}, nil
+	return []frame.Implementation{call, stream}, nil
 }
 
 func (o *CallComposition) captureIndependent(ctx context.Context, resolve modeladapter.ChatModelResolver, input pluginsdk.ModelCallRequest) (modeladapter.SelectedChat, *chat.Request, func() error, error) {
 	if err := input.Validate(); err != nil {
 		return modeladapter.SelectedChat{}, nil, nil, err
 	}
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return modeladapter.SelectedChat{}, nil, nil, err
+	invocation, found := framecall.InvocationFrom(ctx)
+	if !found {
+		return modeladapter.SelectedChat{}, nil, nil, errors.New("model call: independent invocation is required")
 	}
 	if invocation.ID == executionctx.EndpointOwner(ctx) {
 		return modeladapter.SelectedChat{}, nil, nil, errors.New("model call: independent invocation cannot claim its executing owner identity")

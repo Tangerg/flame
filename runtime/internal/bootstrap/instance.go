@@ -125,11 +125,11 @@ func (h *Instance) start(ctx context.Context, serverInfo protocol.ServerInfo, va
 	if err := h.bindEndpoint(handler, h.application.delivery.IdempotencyStore, validateDirectory); err != nil {
 		return err
 	}
-	if err := h.publishCallbacks(); err != nil {
+	if err := h.publishHostServices(); err != nil {
 		return err
 	}
-	// The delivery endpoint published the callback RPC, so background plugins can
-	// now activate; only now may uncertain-execution revival query their sessions.
+	// Backend host units serve the delivery endpoint only from here on, so only
+	// now may uncertain-execution revival query their backends.
 	if err := h.application.recoverUncertainExecutions(ctx); err != nil && !startupRecoveryDeferred(err) {
 		return err
 	}

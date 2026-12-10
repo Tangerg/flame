@@ -3,21 +3,23 @@ package main
 import (
 	"context"
 	"errors"
-	"io"
 
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+
 	frame "github.com/Tangerg/frame/sdk/go"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"github.com/Tangerg/scope/core/tool"
 )
 
-const serverInstructions = "Read and update GitHub issues, pull requests and reviews, and inspect CI checks and repository files."
+const toolSummary = "Read and update GitHub issues, pull requests and reviews, and inspect CI checks and repository files."
 
 const (
 	listIssuesDescription = "List a repository's issues and pull requests, most recently updated first.\n\n" +
@@ -118,110 +120,128 @@ func toolQuery[P, R any](name, description string, call func(context.Context, P)
 	})
 }
 
-func registerRead[P, R any](backend *pluginmcp.Backend, tools *[]tool.Tool, method *pluginmcp.Method[P, R], name, description string, call func(context.Context, P) (R, error)) error {
+const contribution = "github-operations"
+
+type operations struct {
+	implementations []frame.Implementation
+	tools           []tool.Tool
+	receipts        map[string]toolReceiptReader
+	failures        []error
+}
+
+func (o *operations) add(implementation frame.Implementation, err error) {
+	o.implementations = append(o.implementations, implementation)
+	o.failures = append(o.failures, err)
+}
+
+func implementQuery[P, R any](method frame.TypedMethod[P, R], call func(context.Context, P) (R, error)) (frame.Implementation, error) {
+	return method.ImplementQuery(func(ctx context.Context, input P) (R, error) {
+		result, err := call(ctx, input)
+		return result, pluginsdk.Refuse(err, classify)
+	})
+}
+
+func implementCommand[P, R any](method frame.TypedMethod[P, R], call func(context.Context, frame.Invocation, P) (R, error)) (frame.Implementation, error) {
+	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
+		result, err := call(ctx, invocation, input)
+		return result, pluginsdk.Refuse(err, classify)
+	})
+}
+
+func addRead[P, R any](o *operations, method frame.TypedMethod[P, R], name, description string, call func(context.Context, P) (R, error)) {
 	modelTool, err := toolQuery(name, description, call)
-	if err != nil {
-		return err
+	o.tools = append(o.tools, modelTool)
+	o.failures = append(o.failures, err)
+	o.add(implementQuery(method, call))
+}
+
+func requirePerson(ctx context.Context, message string) error {
+	invocation, found := framecall.InvocationFrom(ctx)
+	if !found || invocation.Origin != extension.Human {
+		return refused(refusalNotAllowed, message)
 	}
-	if err := method.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[P]) (R, error) {
-		return call(ctx, command.Input)
-	}); err != nil {
-		return err
-	}
-	*tools = append(*tools, modelTool)
 	return nil
 }
 
-func newServer(connector *connector) (*sdk.Server, *pluginmcp.Backend, error) {
+func newUnit(connector *connector) (backend.Unit, error) {
 	if connector == nil {
-		return nil, nil, errors.New("github: connector is required")
+		return backend.Unit{}, errors.New("github: connector is required")
 	}
 	contracts, err := rpc.NewContracts()
 	if err != nil {
-		return nil, nil, err
+		return backend.Unit{}, err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.github", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
-	backend, err := pluginmcp.NewBackend(server)
-	if err != nil {
-		return nil, nil, err
+	publishIssue := contracts.PublishIssueDelivery.Method()
+	o := &operations{receipts: make(map[string]toolReceiptReader)}
+	o.add(implementQuery(contracts.IssueDeliveries, func(ctx context.Context, input wire.IssueDeliveriesInput) (wire.IssueDeliveryPage, error) {
+		return connector.listIssueDeliveries(ctx, input, publishIssue)
+	}))
+	o.add(implementCommand(contracts.PublishIssueDelivery, func(ctx context.Context, invocation frame.Invocation, _ wire.PublishIssueDeliveryInput) (wire.IssueDeliveryReceipt, error) {
+		return connector.publishIssueDelivery(ctx, invocation, publishIssue)
+	}))
+	o.add(teamQuery(contracts.TeamBoard, connector.projectTeam))
+	o.add(teamQuery(contracts.TeamInvite, connector.teamInvite))
+	o.add(teamGrant(connector, contracts.TeamGrant))
+	o.add(teamRevoke(connector, contracts.TeamRevoke))
+	addRead(o, contracts.ReviewWork, "get_review_work", getReviewWorkDescription, connector.readReviewWork)
+	o.add(implementQuery(contracts.ProjectReviewLinks, func(ctx context.Context, input wire.ProjectReviewTarget) (wire.ProjectReviewLinks, error) {
+		project, err := identity.ParseProject(input.ProjectID)
+		if err != nil {
+			return wire.ProjectReviewLinks{}, refused(refusalInvalidRequest, "select a project")
+		}
+		return connector.store.reviewLinks(ctx, project)
+	}))
+	o.add(pluginstorage.CommandImplementation(connector.store.db, contracts.SetProjectReviewLinks, classify, connector.store.prepareReviewLinks))
+	o.add(implementQuery(contracts.CheckoutReview, connector.checkoutReview))
+	o.add(implementCommand(contracts.UpdateReviewWork, connector.changeReviewWork))
+	addRead(o, contracts.List, "list_issues", listIssuesDescription, connector.listIssues)
+	addRead(o, contracts.Issue, "get_issue", getIssueDescription, connector.getIssue)
+	addRead(o, contracts.File, "read_file", readFileDescription, connector.readFile)
+	addRead(o, contracts.Pulls, "list_pull_requests", listPullRequestsDescription, connector.listPulls)
+	addRead(o, contracts.Pull, "get_pull_request", getPullRequestDescription, connector.getPull)
+	addRead(o, contracts.PullFiles, "list_pull_request_files", listPullRequestFilesDescription, connector.listPullFiles)
+	addRead(o, contracts.Comments, "list_issue_comments", listIssueCommentsDescription, connector.listComments)
+	addRead(o, contracts.Reviews, "list_pull_request_reviews", listPullRequestReviewsDescription, connector.listReviews)
+	addRead(o, contracts.ReviewComments, "list_pull_request_comments", listPullRequestCommentsDescription, connector.listReviewComments)
+	addRead(o, contracts.Checks, "list_check_runs", listCheckRunsDescription, connector.listChecks)
+	addRead(o, contracts.Annotations, "list_check_annotations", listCheckAnnotationsDescription, connector.listAnnotations)
+	addRead(o, contracts.Statuses, "list_commit_statuses", listCommitStatusesDescription, connector.listStatuses)
+	addWrite(o, connector, contracts.CreateIssue, "create_issue", createIssueDescription, connector.createIssue)
+	addWrite(o, connector, contracts.UpdateIssue, "update_issue", updateIssueDescription, connector.updateIssue)
+	addWrite(o, connector, contracts.CreateComment, "create_issue_comment", createIssueCommentDescription, connector.createComment)
+	addWrite(o, connector, contracts.UpdateComment, "update_issue_comment", updateIssueCommentDescription, connector.updateComment)
+	addWrite(o, connector, contracts.DeleteComment, "delete_issue_comment", deleteIssueCommentDescription, connector.deleteComment)
+	addWrite(o, connector, contracts.CreatePull, "create_pull_request", createPullRequestDescription, connector.createPull)
+	addWrite(o, connector, contracts.SubmitReview, "submit_pull_request_review", submitPullRequestReviewDescription, connector.submitReview)
+	addWrite(o, connector, contracts.MergePull, "merge_pull_request", mergePullRequestDescription, connector.mergePull)
+	addWrite(o, connector, contracts.CreateReviewComment, "create_pull_request_comment", createPullRequestCommentDescription, connector.createReviewComment)
+	addWrite(o, connector, contracts.ReplyReviewComment, "reply_pull_request_comment", replyPullRequestCommentDescription, connector.replyReviewComment)
+	addWrite(o, connector, contracts.UpdateReviewComment, "update_pull_request_comment", updatePullRequestCommentDescription, connector.updateReviewComment)
+	addWrite(o, connector, contracts.DeleteReviewComment, "delete_pull_request_comment", deletePullRequestCommentDescription, connector.deleteReviewComment)
+	if err := errors.Join(o.failures...); err != nil {
+		return backend.Unit{}, err
 	}
-	var tools []tool.Tool
-	receipts := make(map[string]toolReceiptReader)
-	toolReceipts, err := pluginsdk.ToolReceiptQuery()
-	if err != nil {
-		return nil, nil, err
-	}
-	publishIssue := contracts.PublishIssueDelivery.Definition()
-	if err := errors.Join(
-		contracts.IssueDeliveries.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.IssueDeliveriesInput]) (wire.IssueDeliveryPage, error) {
-			return connector.listIssueDeliveries(ctx, command.Input, publishIssue)
-		}),
-		contracts.PublishIssueDelivery.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.PublishIssueDeliveryInput]) (wire.IssueDeliveryReceipt, error) {
-			return connector.publishIssueDelivery(ctx, command, publishIssue)
-		}),
-		registerTeamQuery(backend, contracts.TeamBoard, connector.projectTeam),
-		registerTeamQuery(backend, contracts.TeamInvite, connector.teamInvite),
-		registerTeamGrant(backend, connector, contracts.TeamGrant),
-		registerTeamRevoke(backend, connector, contracts.TeamRevoke),
-		registerRead(backend, &tools, contracts.ReviewWork, "get_review_work", getReviewWorkDescription, connector.readReviewWork),
-		contracts.ProjectReviewLinks.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ProjectReviewTarget]) (wire.ProjectReviewLinks, error) {
-			project, err := identity.ParseProject(command.Input.ProjectID)
-			if err != nil {
-				return wire.ProjectReviewLinks{}, refused(refusalInvalidRequest, "select a project")
-			}
-			return connector.store.reviewLinks(ctx, project)
-		}),
-		pluginstorage.RegisterCommand(backend, connector.store.db, contracts.SetProjectReviewLinks, classify, connector.store.prepareReviewLinks),
-		contracts.CheckoutReview.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.CheckoutReviewInput]) (wire.CheckoutReviewResult, error) {
-			return connector.checkoutReview(ctx, command.Input)
-		}),
-		contracts.UpdateReviewWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ReviewWorkChange]) (wire.ReviewWork, error) {
-			return connector.changeReviewWork(ctx, command, contracts.UpdateReviewWork.Name())
-		}),
-		registerRead(backend, &tools, contracts.List, "list_issues", listIssuesDescription, connector.listIssues),
-		registerRead(backend, &tools, contracts.Issue, "get_issue", getIssueDescription, connector.getIssue),
-		registerRead(backend, &tools, contracts.File, "read_file", readFileDescription, connector.readFile),
-		registerRead(backend, &tools, contracts.Pulls, "list_pull_requests", listPullRequestsDescription, connector.listPulls),
-		registerRead(backend, &tools, contracts.Pull, "get_pull_request", getPullRequestDescription, connector.getPull),
-		registerRead(backend, &tools, contracts.PullFiles, "list_pull_request_files", listPullRequestFilesDescription, connector.listPullFiles),
-		registerRead(backend, &tools, contracts.Comments, "list_issue_comments", listIssueCommentsDescription, connector.listComments),
-		registerRead(backend, &tools, contracts.Reviews, "list_pull_request_reviews", listPullRequestReviewsDescription, connector.listReviews),
-		registerRead(backend, &tools, contracts.ReviewComments, "list_pull_request_comments", listPullRequestCommentsDescription, connector.listReviewComments),
-		registerRead(backend, &tools, contracts.Checks, "list_check_runs", listCheckRunsDescription, connector.listChecks),
-		registerRead(backend, &tools, contracts.Annotations, "list_check_annotations", listCheckAnnotationsDescription, connector.listAnnotations),
-		registerRead(backend, &tools, contracts.Statuses, "list_commit_statuses", listCommitStatusesDescription, connector.listStatuses),
-		registerWrite(backend, &tools, receipts, connector, contracts.CreateIssue, "create_issue", createIssueDescription, connector.createIssue),
-		registerWrite(backend, &tools, receipts, connector, contracts.UpdateIssue, "update_issue", updateIssueDescription, connector.updateIssue),
-		registerWrite(backend, &tools, receipts, connector, contracts.CreateComment, "create_issue_comment", createIssueCommentDescription, connector.createComment),
-		registerWrite(backend, &tools, receipts, connector, contracts.UpdateComment, "update_issue_comment", updateIssueCommentDescription, connector.updateComment),
-		registerWrite(backend, &tools, receipts, connector, contracts.DeleteComment, "delete_issue_comment", deleteIssueCommentDescription, connector.deleteComment),
-		registerWrite(backend, &tools, receipts, connector, contracts.CreatePull, "create_pull_request", createPullRequestDescription, connector.createPull),
-		registerWrite(backend, &tools, receipts, connector, contracts.SubmitReview, "submit_pull_request_review", submitPullRequestReviewDescription, connector.submitReview),
-		registerWrite(backend, &tools, receipts, connector, contracts.MergePull, "merge_pull_request", mergePullRequestDescription, connector.mergePull),
-		registerWrite(backend, &tools, receipts, connector, contracts.CreateReviewComment, "create_pull_request_comment", createPullRequestCommentDescription, connector.createReviewComment),
-		registerWrite(backend, &tools, receipts, connector, contracts.ReplyReviewComment, "reply_pull_request_comment", replyPullRequestCommentDescription, connector.replyReviewComment),
-		registerWrite(backend, &tools, receipts, connector, contracts.UpdateReviewComment, "update_pull_request_comment", updatePullRequestCommentDescription, connector.updateReviewComment),
-		registerWrite(backend, &tools, receipts, connector, contracts.DeleteReviewComment, "delete_pull_request_comment", deletePullRequestCommentDescription, connector.deleteReviewComment),
-		pluginstorage.RegisterReceipts(backend, connector.store.db),
-		toolReceipts.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginmcp.ReceiptRequest]) (pluginsdk.ToolReceipt, error) {
-			read := receipts[command.Input.Method]
-			if read == nil {
-				return pluginsdk.ToolReceipt{}, nil
-			}
-			return read(ctx, command.Input)
-		}),
-		backend.BindCapability("github", contracts.Capability),
-		backend.OnSetup(func(ctx context.Context, setup pluginmcp.Setup) (io.Closer, error) {
-			return connector.setUpReviewFollow(ctx, setup, publishIssue)
-		}),
-	); err != nil {
-		return nil, nil, err
-	}
-	if err := pluginsdk.RegisterTools(server, tools...); err != nil {
-		return nil, nil, err
-	}
-	if err := backend.Publish(); err != nil {
-		return nil, nil, err
-	}
-	return server, backend, nil
+	return backend.Unit{
+		Name:          "github",
+		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
+		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+			connector.runtime = setup.Runtime
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{contribution: o.implementations},
+				ToolSummary:   toolSummary,
+				Tools:         o.tools,
+				ToolReceipts: func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
+					read := o.receipts[request.Method]
+					if read == nil {
+						return pluginsdk.ToolReceipt{}, nil
+					}
+					return read(ctx, request)
+				},
+				Receipts: pluginstorage.Receipts(connector.store.db),
+				Activate: func(context.Context) error {
+					return connector.startReviewFollow(setup, publishIssue)
+				},
+			}, nil
+		},
+	}, nil
 }

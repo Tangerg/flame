@@ -53,7 +53,7 @@ func TestProtocolCompletesDirectToolResults(t *testing.T) {
 			host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
 				environment, err := buildToolEnvironment(ctx, deps)
 				if err == nil {
-					environment.tools.Resolver.SetMCPTools([]mcp.Tool{directAnswerTool{Tool: answer, ref: ref}})
+					environment.tools.Resolver.SetExternalTools([]mcp.Tool{directAnswerTool{Tool: answer, ref: ref}})
 				}
 				return environment, err
 			})

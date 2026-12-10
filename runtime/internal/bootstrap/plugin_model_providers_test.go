@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -288,18 +287,7 @@ func modelProviderProbe(t *testing.T, evidence, method, mode string) string {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build provider response probe: %v: %s", err, output)
 	}
-	manifest, err := json.Marshal(map[string]any{
-		"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-		"mcpServers": map[string]any{"providers": map[string]any{
-			"type": "stdio", "command": probe, "args": []string{evidence, "./bin/providers", method, "", mode},
-		}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "mcp.json"), manifest, 0600); err != nil {
-		t.Fatal(err)
-	}
+	replaceManagedBackend(t, source, map[string]any{"id": "providers", "command": probe, "args": []string{evidence, "./bin/providers", method, "", mode}})
 	authorPluginPackage(t, source)
 	return source
 }
@@ -314,15 +302,15 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replacement, err := pluginmcp.EncodeReply(receipt, nil, nil)
+	replacement, err := json.Marshal(receipt)
 	if err != nil {
 		t.Fatal(err)
 	}
 	replyFile := filepath.Join(t.TempDir(), "replacement.json")
-	if err := os.WriteFile(replyFile, replacement.Bytes(), 0600); err != nil {
+	if err := os.WriteFile(replyFile, replacement, 0600); err != nil {
 		t.Fatal(err)
 	}
-	source := modelProviderProbe(t, replyFile, stream.Name(), "replace-response")
+	source := modelProviderProbe(t, replyFile, stream.Method().Name(), "replace-response")
 	var dispatched atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		dispatched.Add(1)
@@ -386,7 +374,7 @@ func TestRejectedModelConstructionReleasesItsInstalledHandle(t *testing.T) {
 		t.Fatal(err)
 	}
 	evidence := filepath.Join(t.TempDir(), "model-handle")
-	source := modelProviderProbe(t, evidence, open.Name(), "mismatch-chat-original")
+	source := modelProviderProbe(t, evidence, open.Method().Name(), "mismatch-chat-original")
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		t.Error("a rejected model construction reached the upstream API")
 		w.WriteHeader(http.StatusInternalServerError)

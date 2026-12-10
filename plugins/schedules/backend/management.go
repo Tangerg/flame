@@ -8,25 +8,26 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-func registerManagementCommands(backend *pluginmcp.Backend, db framesqlite.Database, contracts rpc.Contracts, coordinator *scheduling.Coordinator) error {
-	return errors.Join(
-		pluginstorage.RegisterCommand(backend, db, contracts.Create, classify, func(ctx context.Context, _ *sdk.ServerSession, input schedule.Draft) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
-			return definitionPlan(coordinator.PrepareCreate(ctx, input))
-		}),
-		pluginstorage.RegisterCommand(backend, db, contracts.Update, classify, func(ctx context.Context, _ *sdk.ServerSession, input scheduling.UpdateCommand) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
-			return definitionPlan(coordinator.PrepareUpdate(ctx, input))
-		}),
-		pluginstorage.RegisterCommand(backend, db, contracts.Delete, classify, func(ctx context.Context, _ *sdk.ServerSession, input wire.DeleteInput) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
-			return prepareScheduleDeletion(ctx, coordinator, input)
-		}),
-	)
+func managementCommands(db framesqlite.Database, contracts rpc.Contracts, coordinator *scheduling.Coordinator) ([]frame.Implementation, error) {
+	create, createErr := pluginstorage.CommandImplementation(db, contracts.Create, classify, func(ctx context.Context, input schedule.Draft) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
+		return definitionPlan(coordinator.PrepareCreate(ctx, input))
+	})
+	update, updateErr := pluginstorage.CommandImplementation(db, contracts.Update, classify, func(ctx context.Context, input scheduling.UpdateCommand) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
+		return definitionPlan(coordinator.PrepareUpdate(ctx, input))
+	})
+	remove, removeErr := pluginstorage.CommandImplementation(db, contracts.Delete, classify, func(ctx context.Context, input wire.DeleteInput) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
+		return prepareScheduleDeletion(ctx, coordinator, input)
+	})
+	if err := errors.Join(createErr, updateErr, removeErr); err != nil {
+		return nil, err
+	}
+	return []frame.Implementation{create, update, remove}, nil
 }
 
 func definitionPlan(mutation scheduling.ScheduleMutation, err error) (pluginstorage.CommandPlan[schedule.Snapshot], error) {

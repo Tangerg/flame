@@ -7,7 +7,7 @@ import {
   digestJSON,
   InvocationOrigin,
   InvocationScope,
-} from "@flame/backend-sdk/mcp";
+} from "@flame/backend-sdk";
 import { METHODS } from "../contracts/methods";
 import {
   remainingReceiptBudget,

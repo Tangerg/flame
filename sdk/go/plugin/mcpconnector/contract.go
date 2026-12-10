@@ -4,24 +4,23 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Methods struct {
-	Recover     *pluginmcp.Method[mcpconnector.Recovery, mcpconnector.Decision]
-	List        *pluginmcp.Method[mcpconnector.Selector, mcpconnector.Directory]
-	Change      *pluginmcp.Method[mcpconnector.Change, mcpconnector.Decision]
-	Start       *pluginmcp.Method[mcpconnector.Start, mcpconnector.StartDecision]
-	RetireStart *pluginmcp.Method[mcpconnector.Start, mcpconnector.StartDecision]
-	Finish      *pluginmcp.Method[mcpconnector.Completion, mcpconnector.Decision]
-	Get         *pluginmcp.Method[mcpconnector.Request, mcpconnector.AttemptResult]
+	Recover     frame.TypedMethod[mcpconnector.Recovery, mcpconnector.Decision]
+	List        frame.TypedMethod[mcpconnector.Selector, mcpconnector.Directory]
+	Change      frame.TypedMethod[mcpconnector.Change, mcpconnector.Decision]
+	Start       frame.TypedMethod[mcpconnector.Start, mcpconnector.StartDecision]
+	RetireStart frame.TypedMethod[mcpconnector.Start, mcpconnector.StartDecision]
+	Finish      frame.TypedMethod[mcpconnector.Completion, mcpconnector.Decision]
+	Get         frame.TypedMethod[mcpconnector.Request, mcpconnector.AttemptResult]
 	Contract    *plugincontract.Capability
 }
 
-func method[P, R any](name, description string, kind frame.MethodKind) (*pluginmcp.Method[P, R], error) {
-	return pluginmcp.NewMethod[P, R](frame.MethodConfig{Name: mcpconnector.Namespace + "/" + name + "." + mcpconnector.Version, Description: description, Kind: kind, Target: extension.ScopeInstallation})
+func method[P, R any](name, description string, kind frame.MethodKind) (frame.TypedMethod[P, R], error) {
+	return frame.NewTypedMethod[P, R](frame.MethodConfig{Name: mcpconnector.Namespace + "/" + name + "." + mcpconnector.Version, Description: description, Kind: kind, Target: extension.ScopeInstallation})
 }
 
 func NewMethods() (Methods, error) {

@@ -1,6 +1,14 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
-  "onDemandServers": ["hooks"],
+  "managedBackends": [
+    {
+      "id": "hooks",
+      "command": "./bin/hooks"
+    }
+  ],
+  "onDemandServers": [
+    "hooks"
+  ],
   "components": [
     {
       "id": "settings",
@@ -25,7 +33,6 @@
     {
       "id": "hook-provider",
       "server": "hooks",
-      "export": "hook-provider",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

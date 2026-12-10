@@ -5,19 +5,18 @@ import (
 	"github.com/Tangerg/flame/plugins/guardrails/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func main() { plugincontract.Publish(define) }
 
 func define() (*plugincontract.Capability, error) {
-	get, err := pluginmcp.NewMethod[struct{}, guardrail.Summary](frame.MethodConfig{Name: "flame.guardrails/get-policy.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Inspect the private policy revision and protected phrase count without returning protected values."})
+	get, err := frame.NewTypedMethod[struct{}, guardrail.Summary](frame.MethodConfig{Name: "flame.guardrails/get-policy.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Inspect the private policy revision and protected phrase count without returning protected values."})
 	if err != nil {
 		return nil, err
 	}
-	replace, err := pluginmcp.NewMethod[wire.ReplaceInput, guardrail.Summary](frame.MethodConfig{Name: "flame.guardrails/replace-policy.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Replace exact, case-sensitive protected phrases at the inspected revision. Matching model-visible string fields refuse provider dispatch."})
+	replace, err := frame.NewTypedMethod[wire.ReplaceInput, guardrail.Summary](frame.MethodConfig{Name: "flame.guardrails/replace-policy.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Replace exact, case-sensitive protected phrases at the inspected revision. Matching model-visible string fields refuse provider dispatch."})
 	if err != nil {
 		return nil, err
 	}

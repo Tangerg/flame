@@ -1,5 +1,11 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "web",
+      "command": "./bin/web"
+    }
+  ],
   "inputs": [
     {
       "id": "jina-key",
@@ -30,7 +36,6 @@
     {
       "id": "web-operations",
       "server": "web",
-      "export": "web",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ]

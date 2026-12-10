@@ -117,10 +117,6 @@ func invalidProblemResponse(detail string) *jsonrpc.Error {
 	return protocol.NewRPCError(codeInternalError, protocol.ProblemInternalError, encoded)
 }
 
-func invalidParams(reason string) *jsonrpc.Error {
-	return problemError(protocol.ErrInvalidParams, reason)
-}
-
 func mustRPCCodeSpecs(specs []rpcCodeSpec) []rpcCodeSpec {
 	types := make(map[string]bool, len(specs))
 	codes := make(map[int]bool, len(specs))

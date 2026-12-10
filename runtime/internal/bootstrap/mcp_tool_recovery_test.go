@@ -70,9 +70,9 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			cfg.modelProviders = testChatResolver(model)
 			r := poMCPOpen(t, cfg)
 			const serverName = "waiting-catalog-source"
-			remote := poMCPRemote(t, tool)
 			var server protocol.MCPServerID
 			if tc.origin == protocol.MCPOriginUser {
+				remote := poMCPRemote(t, tool)
 				installExternalConnector(r)
 				server = r.createUserServer(protocol.MCPServerCandidate{
 					Name:             serverName,
@@ -81,10 +81,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 					HandshakeSeconds: 0,
 				}, "register-mcp-source")
 			} else {
-				pkg := poMCPPackage(t, map[string]string{
-					"plugin.json": poMCPManifest,
-					"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"` + serverName + `":` + testMCPServerJSON(t, remote) + `}}`,
-				})
+				pkg := poMCPPackage(t, echoPackage(t, echoBackend(t, serverName, tool)))
 				authorPluginPackage(t, pkg)
 				installed := poMCPActivate(r, pkg)
 				server = protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: serverName}

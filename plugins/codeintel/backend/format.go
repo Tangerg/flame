@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/plugin/codeintel"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 var errFormattedTooLarge = errors.New("code intelligence: formatted output exceeds document capacity")

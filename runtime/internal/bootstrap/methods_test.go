@@ -6,9 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"iter"
-	"maps"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,13 +16,14 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -224,7 +222,7 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 	defer releaseReviewRead()
 	r.close()
 	reopenTestStores(t, &cfg)
-	r = poMCPOpenWithCallbackRPC(t, cfg, readCut.decorate)
+	r = poMCPOpenWithHostFault(t, cfg, readCut.decorate)
 	waitConnected()
 	if retained := read(); retained.Digest != report.Digest || retained.State != report.State || retained.Decision != nil {
 		t.Fatalf("restart lost the pending human decision: %+v", retained)
@@ -309,33 +307,28 @@ type methodReviewReadCut struct {
 	proceed  chan struct{}
 }
 
-func (c *methodReviewReadCut) decorate(rpc http.Handler) http.Handler {
-	methodHeader := runtimehttp.Contract().Headers.Method
-	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+// decorate holds the reply to the first runs.list that reports the captured
+// child waiting until the test lets it proceed.
+func (c *methodReviewReadCut) decorate(next hostEndpoint) hostEndpoint {
+	return hostEndpointFunc(func(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
 		child := c.child.Load()
-		if child == nil || request.Header.Get(methodHeader) != "runs.list" {
-			rpc.ServeHTTP(w, request)
-			return
+		if child == nil || delivery.Name(invocation.Member()) != delivery.RunsList {
+			return next.InvokeFrame(ctx, invocation, emit)
 		}
-		captured := httptest.NewRecorder()
-		rpc.ServeHTTP(captured, request)
-		var reply struct {
-			Result protocol.Page[protocol.RunRef] `json:"result"`
-		}
-		if err := json.Unmarshal(captured.Body.Bytes(), &reply); err == nil &&
-			slices.ContainsFunc(reply.Result.Data, func(run protocol.RunRef) bool {
+		reply, err := next.InvokeFrame(ctx, invocation, emit)
+		var page protocol.Page[protocol.RunRef]
+		if err == nil && json.Unmarshal(reply.Bytes(), &page) == nil &&
+			slices.ContainsFunc(page.Data, func(run protocol.RunRef) bool {
 				return run.ID == *child && run.Status == protocol.RunStatusWaiting
 			}) && c.child.CompareAndSwap(child, nil) {
 			close(c.captured)
 			select {
 			case <-c.proceed:
-			case <-request.Context().Done():
-				return
+			case <-ctx.Done():
+				return framevalue.JSON{}, context.Cause(ctx)
 			}
 		}
-		maps.Copy(w.Header(), captured.Header())
-		w.WriteHeader(captured.Code)
-		_, _ = w.Write(captured.Body.Bytes())
+		return reply, err
 	})
 }
 

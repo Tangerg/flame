@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	corechat "github.com/Tangerg/scope/core/chat"
@@ -44,7 +43,7 @@ func (o *observedInteractionModel) Call(
 		return nil, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err})
 	}
 	ctx = o.session.modelCallContext(ctx, o.session.executorMember(invocation.process), callID)
-	ctx, err = pluginmcp.WithInvocation(ctx, framecall.Invocation{ID: callID, Origin: extension.Automatic, Parent: effectInvocationParent(invocation.effect), Target: framecall.Target{Scope: extension.ScopeCall, Reference: callID}})
+	ctx, err = framecall.WithInvocation(ctx, framecall.Invocation{ID: callID, Origin: extension.Automatic, Parent: effectInvocationParent(invocation.effect), Target: framecall.Target{Scope: extension.ScopeCall, Reference: callID}})
 	if err != nil {
 		return nil, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err})
 	}
@@ -85,7 +84,7 @@ func (o *observedInteractionModel) Stream(
 		}
 		streamed := streamedResponse{dispatchedAt: time.Now()}
 		callCtx = o.session.modelCallContext(callCtx, o.session.executorMember(invocation.process), callID)
-		callCtx, err = pluginmcp.WithInvocation(callCtx, framecall.Invocation{ID: callID, Origin: extension.Automatic, Parent: effectInvocationParent(invocation.effect), Target: framecall.Target{Scope: extension.ScopeCall, Reference: callID}})
+		callCtx, err = framecall.WithInvocation(callCtx, framecall.Invocation{ID: callID, Origin: extension.Automatic, Parent: effectInvocationParent(invocation.effect), Target: framecall.Target{Scope: extension.ScopeCall, Reference: callID}})
 		if err != nil {
 			yield(nil, notExecuted(err))
 			return

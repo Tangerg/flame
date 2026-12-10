@@ -1,10 +1,15 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "sandbox",
+      "command": "./bin/sandbox"
+    }
+  ],
   "contributions": [
     {
       "id": "sandbox-operations",
       "server": "sandbox",
-      "export": "sandbox",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ]

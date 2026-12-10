@@ -33,10 +33,11 @@ func main() {
 	toolCategoryFixture := flag.String("tool-category-fixture", "", "file for the built-in tool categories used by client fixtures")
 	localBinding := flag.String("go-local", "", "local typed Go binding output directory")
 	remoteBinding := flag.String("go-client", "", "remote typed Go client output directory")
+	protocolBinding := flag.String("go-protocol", "", "Go protocol directory the Runtime Frame capability is written to")
 	sampleSource := flag.String("samples", "", "directory of canonical Runtime JSON samples to refresh and copy; required with -ts")
 	flag.Parse()
 
-	err := writeGoBindings(*localBinding, *remoteBinding)
+	err := writeGoBindings(*localBinding, *remoteBinding, *protocolBinding)
 	if err == nil {
 		err = run(*out, *validator, *ts, *sampleSource, *clientValues, *manifestFile)
 	}

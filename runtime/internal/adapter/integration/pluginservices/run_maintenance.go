@@ -71,8 +71,8 @@ func NewRunMaintenance(commands *CommandCalls, memory *Memory, skills *SkillLear
 				request := runmaintenance.CompletedRun{
 					RunID: plan.RunID.String(), SessionID: plan.SessionID.String(), ToolCalls: work.ToolCalls, Compacted: work.Compacted,
 				}
-				call := maintenanceInvocation(ctx, method.Name(), plan, source)
-				_, err := invokeResolvedCommand[runmaintenance.CompletedRun, struct{}](call, commands, method.Name(), request, nil, func(context.Context) (plugins.ContributionBinding, error) { return source, nil }, nil)
+				call := maintenanceInvocation(ctx, method.Method().Name(), plan, source)
+				_, err := invokeResolvedCommand[runmaintenance.CompletedRun, struct{}](call, commands, method.Method().Name(), request, nil, func(context.Context) (plugins.ContributionBinding, error) { return source, nil })
 				return err
 			},
 			memory.contract.Identity(): memory.maintain,
@@ -200,7 +200,7 @@ func (m *RunMaintenance) invoke(ctx context.Context, source runs.Maintainer, pla
 	}
 	binding := plugins.ContributionBinding{
 		InstallationID: id, Digest: source.Release.Digest, ContributionID: source.Contribution,
-		Contract: contribution.Contract, ServerID: server, ServerName: contribution.Server, Export: contribution.Export,
+		Contract: contribution.Contract, ServerID: server, ServerName: contribution.Server,
 	}
 	handler, found := m.handlers[binding.Contract]
 	if !found {

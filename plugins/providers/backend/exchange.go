@@ -4,7 +4,7 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"iter"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"math"
 	"net"
 	"net/http"
@@ -17,24 +17,20 @@ import (
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 	"github.com/Tangerg/scope/httpguard"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
-func execute[P, R any](ctx context.Context, s *store, method string, command pluginmcp.Command[P], validate func(P) error, call func(context.Context, P) (R, func(), error)) (R, error) {
+func execute[P, R any](ctx context.Context, s *store, invocation frame.Invocation, validate func(P) error, call func(context.Context, P) (R, func(), error)) (R, error) {
 	var zero R
-	input, err := command.RequestInput()
-	if err != nil {
-		return zero, err
-	}
+	input := invocation.Input()
 	var request P
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, s.db, method, string(command.ID), input, func(context.Context) error {
+	prepared, reply, err := pluginstorage.AdmitCommand(ctx, s.db, invocation.Member(), invocation.CommandID(), input, func(context.Context) error {
 		if err := json.Unmarshal(input.Bytes(), &request, json.RejectUnknownMembers(true)); err != nil {
 			return err
 		}
 		if err := validate(request); err != nil {
-			return &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "model provider: invalid request"}
+			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "model provider: invalid request"}
 		}
 		return nil
 	})
@@ -42,7 +38,7 @@ func execute[P, R any](ctx context.Context, s *store, method string, command plu
 		return zero, err
 	}
 	if len(reply) != 0 {
-		return pluginmcp.DecodeReply[R](reply)
+		return pluginsdk.DecodeReply[R](reply)
 	}
 	if !prepared.NewlyAdmitted() {
 		return zero, pluginstorage.ErrCommandUnconfirmed
@@ -54,7 +50,7 @@ func execute[P, R any](ctx context.Context, s *store, method string, command plu
 	if err != nil {
 		return zero, err
 	}
-	encoded, err := pluginmcp.EncodeReply(result, nil, nil)
+	encoded, err := pluginsdk.EncodeReply(result, nil, nil)
 	if err != nil {
 		return zero, err
 	}
@@ -122,48 +118,37 @@ func (s *store) embed(ctx context.Context, request modelprovider.EmbeddingReques
 	return result, leave, nil
 }
 
-func (s *store) stream(ctx context.Context, method string, command pluginmcp.Command[modelprovider.ChatRequest]) iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, modelprovider.StreamReceipt], error] {
-	return func(yield func(pluginmcp.StreamValue[chat.ResponseDelta, modelprovider.StreamReceipt], error) bool) {
-		continuing := true
-		emit := func(delta chat.ResponseDelta) bool {
-			continuing = yield(pluginmcp.StreamChunk[modelprovider.StreamReceipt](delta), nil)
-			return continuing
-		}
-		receipt, err := execute(ctx, s, method, command, modelprovider.ChatRequest.Validate, func(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.StreamReceipt, func(), error) {
-			entry, leave, err := s.acquire(ctx, request.Handle, chatClient)
-			if err != nil {
-				return modelprovider.StreamReceipt{Failure: notExecuted(err)}, nil, nil
-			}
-			if entry.stream == nil || (request.Request.Options.Model != "" && request.Request.Options.Model != entry.modelID) {
-				return modelprovider.StreamReceipt{Failure: notExecuted(errors.New("model provider: captured stream is unavailable"))}, leave, nil
-			}
-			sequence := entry.stream.Stream(httpguard.WithEventStream(ctx), request.Request.Clone())
-			if sequence == nil {
-				return modelprovider.StreamReceipt{Failure: failure(chat.ErrNilStream)}, leave, nil
-			}
-			response, err := chat.Collect(func(accept func(*chat.ResponseDelta, error) bool) {
-				for delta, cause := range sequence {
-					if !accept(delta, cause) || cause != nil {
-						return
-					}
-					if !emit(*delta.Clone()) {
-						accept(nil, context.Canceled)
-						return
-					}
-				}
-			})
-			receipt, err := modelprovider.NewStreamReceipt(response, failure(err))
-			return receipt, leave, err
-		})
-		if !continuing {
-			return
-		}
+func (s *store) stream(ctx context.Context, invocation frame.Invocation, send frame.Send[chat.ResponseDelta]) (modelprovider.StreamReceipt, error) {
+	var abandoned error
+	return execute(ctx, s, invocation, modelprovider.ChatRequest.Validate, func(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.StreamReceipt, func(), error) {
+		entry, leave, err := s.acquire(ctx, request.Handle, chatClient)
 		if err != nil {
-			yield(pluginmcp.StreamValue[chat.ResponseDelta, modelprovider.StreamReceipt]{}, err)
-			return
+			return modelprovider.StreamReceipt{Failure: notExecuted(err)}, nil, nil
 		}
-		yield(pluginmcp.StreamResult[chat.ResponseDelta](receipt), nil)
-	}
+		if entry.stream == nil || (request.Request.Options.Model != "" && request.Request.Options.Model != entry.modelID) {
+			return modelprovider.StreamReceipt{Failure: notExecuted(errors.New("model provider: captured stream is unavailable"))}, leave, nil
+		}
+		sequence := entry.stream.Stream(httpguard.WithEventStream(ctx), request.Request.Clone())
+		if sequence == nil {
+			return modelprovider.StreamReceipt{Failure: failure(chat.ErrNilStream)}, leave, nil
+		}
+		response, err := chat.Collect(func(accept func(*chat.ResponseDelta, error) bool) {
+			for delta, cause := range sequence {
+				if !accept(delta, cause) || cause != nil {
+					return
+				}
+				if abandoned = send(ctx, *delta.Clone()); abandoned != nil {
+					accept(nil, context.Canceled)
+					return
+				}
+			}
+		})
+		if abandoned != nil {
+			return modelprovider.StreamReceipt{}, leave, abandoned
+		}
+		receipt, err := modelprovider.NewStreamReceipt(response, failure(err))
+		return receipt, leave, err
+	})
 }
 
 func notExecuted(err error) *modelprovider.Failure {

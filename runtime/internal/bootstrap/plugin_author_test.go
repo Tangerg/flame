@@ -6,22 +6,27 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 const (
-	fixturePluginName    = "mcp-fixture"
+	fixturePluginName    = "backend-fixture"
 	fixturePluginCommand = "./bin/" + fixturePluginName
 )
 
@@ -53,34 +58,105 @@ func copyProjectPackage(t *testing.T, project, destination string) {
 	}
 }
 
-func testMCPServer(endpoint string) map[string]any {
-	return map[string]any{"type": "stdio", "command": fixturePluginCommand, "args": []string{"proxy", endpoint}}
+const (
+	testManifestPath    = "plugin.json"
+	testDeclarationPath = "io.github.tangerg.flame/declaration.json"
+)
+
+// serveTestBackend serves unit from the test process and returns its managed
+// backend entry.
+func serveTestBackend(t *testing.T, unit backend.Unit) map[string]any {
+	t.Helper()
+	return relayBackend(unit.Name, listenTestBackend(t, func(ctx context.Context, connection net.Conn) {
+		_ = backend.ServeChannel(ctx, connection, unit)
+	}))
 }
 
-func testMCPServerJSON(t *testing.T, endpoint string) string {
+// listenTestBackend accepts each backend process the test Runtime starts
+// through relayBackend and returns the address it listens on.
+func listenTestBackend(t *testing.T, serve func(context.Context, net.Conn)) string {
 	t.Helper()
-	data, err := json.Marshal(testMCPServer(endpoint))
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(data)
+	// t.Context ends before cleanups run, but a Runtime closed in a later
+	// registered cleanup still closes its units over this wire.
+	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
+	var served sync.WaitGroup
+	served.Go(func() {
+		for {
+			connection, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			served.Go(func() { serve(ctx, connection) })
+		}
+	})
+	t.Cleanup(func() {
+		cancel()
+		_ = listener.Close()
+		served.Wait()
+	})
+	return listener.Addr().String()
 }
 
-func publishTestBackend(t *testing.T, server *sdk.Server) {
+// relayBackend is the managed backend entry whose process relays the real
+// wire to a unit served at address, so a test can hold the unit in process.
+func relayBackend(name, address string) map[string]any {
+	return map[string]any{"id": name, "command": fixturePluginCommand, "args": []string{"proxy", address}}
+}
+
+// testPackage returns the files of a package whose Flame declaration holds
+// fields, such as managedBackends and contributions.
+func testPackage(t *testing.T, name string, fields map[string]any) map[string]string {
 	t.Helper()
-	backend, err := pluginmcp.NewBackend(server)
+	manifest, err := json.Marshal(map[string]any{
+		"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": name, "version": "1.0.0",
+		"extensions": map[string]any{"io.github.tangerg.flame": map[string]any{"declaration": testDeclarationPath}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := backend.Publish(); err != nil {
+	declaration := map[string]any{"protocol": plugincontract.Protocol}
+	maps.Copy(declaration, fields)
+	encoded, err := json.Marshal(declaration)
+	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = backend.Close() })
+	return map[string]string{testManifestPath: string(manifest), testDeclarationPath: string(encoded)}
+}
+
+// replaceManagedBackend replaces the startup of the package's backend that
+// carries the same id.
+func replaceManagedBackend(t *testing.T, source string, replacement map[string]any) {
+	t.Helper()
+	path := filepath.Join(source, testDeclarationPath)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var declaration map[string]any
+	if err := json.Unmarshal(data, &declaration); err != nil {
+		t.Fatal(err)
+	}
+	backends, _ := declaration["managedBackends"].([]any)
+	index := slices.IndexFunc(backends, func(entry any) bool { return entry.(map[string]any)["id"] == replacement["id"] })
+	if index < 0 {
+		t.Fatalf("package declares no backend %v", replacement["id"])
+	}
+	backends[index] = replacement
+	if data, err = json.Marshal(declaration); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 	t.Helper()
-	declaration, err := os.ReadFile(filepath.Join(source, "mcp.json"))
+	declaration, err := os.ReadFile(filepath.Join(source, testDeclarationPath))
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}

@@ -5,61 +5,60 @@ import (
 	json "encoding/json/v2"
 	"errors"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 )
 
-func run(ctx context.Context, _ string) (err error) {
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.code-mode", Version: "1.0.0"}, nil)
-	plugin, err := pluginmcp.NewBackend(server)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, plugin.Close()) }()
-	method, err := codemode.RunMethod()
-	if err != nil {
-		return err
-	}
-	if err := method.RegisterServer(plugin, nil, runScript); err != nil {
-		return err
-	}
+func run(ctx context.Context, _ string) error {
 	contract, err := codemode.Contract()
 	if err != nil {
 		return err
 	}
-	if err := plugin.BindCapability("code-mode", contract); err != nil {
+	method, err := codemode.RunMethod()
+	if err != nil {
 		return err
 	}
-	if err := plugin.Publish(); err != nil {
+	tool, err := codemode.ToolMethod()
+	if err != nil {
 		return err
 	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, backend.Unit{
+		Name:          "code-mode",
+		Contributions: map[string]*plugincontract.Capability{"code-mode": contract},
+		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+			if setup.Host == nil {
+				return backend.Prepared{}, errors.New("code mode: the Runtime host is required")
+			}
+			run, err := method.ImplementQuery(func(ctx context.Context, request codemode.Request) (codemode.Outcome, error) {
+				return runScript(ctx, &scriptHost{service: setup.Host, method: tool}, request)
+			})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			return backend.Prepared{Contributions: map[string][]frame.Implementation{"code-mode": {run}}}, nil
+		},
+	})
 }
 
 type scriptHost struct {
 	names        []string
 	descriptions map[string]string
-	grant        pluginmcp.CallbackRef
-	method       *pluginmcp.Method[codemode.ToolRequest, codemode.Settlement]
+	service      frame.Service
+	method       frame.TypedMethod[codemode.ToolRequest, codemode.Settlement]
 }
 
+// call answers inside the Runtime call that granted the script its tools: the
+// process wire relays the run's invocation with the host query.
 func (h *scriptHost) call(ctx context.Context, input codemode.ToolRequest) (codemode.Settlement, error) {
-	return pluginmcp.CallHost(ctx, h.grant, h.method, "", input)
+	return h.method.Query(ctx, h.service, input)
 }
 
-func runScript(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[codemode.Request]) (codemode.Outcome, error) {
-	grant, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return codemode.Outcome{}, err
-	}
-	method, err := codemode.ToolMethod()
-	if err != nil {
-		return codemode.Outcome{}, err
-	}
-	host := &scriptHost{grant: grant, method: method, descriptions: make(map[string]string, len(command.Input.Tools))}
-	for _, tool := range command.Input.Tools {
+func runScript(ctx context.Context, host *scriptHost, request codemode.Request) (codemode.Outcome, error) {
+	host.descriptions = make(map[string]string, len(request.Tools))
+	for _, tool := range request.Tools {
 		encoded, err := json.Marshal(tool)
 		if err != nil {
 			return codemode.Outcome{}, err
@@ -77,7 +76,7 @@ func runScript(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Comm
 		cancel()
 		machine.close()
 	}()
-	return machine.run(command.Input.Script)
+	return machine.run(request.Script)
 }
 
 func main() { backend.Main("code-mode", run) }

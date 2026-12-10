@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	mcpadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	browseradapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginbrowser"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
@@ -19,9 +20,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
 	"github.com/Tangerg/frame/sdk/go/distribution"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
@@ -43,7 +43,8 @@ type frameworkComposition struct {
 	host        framehost.Host
 	owner       frame.Lifetime
 	pool        *mcpadapter.Pool
-	installed   *mcpadapter.Installed
+	backends    *backend.Backends
+	hostUnits   *backend.Host
 	registry    *plugins.Registry
 	external    *mcpadapter.ExternalConnector
 	browser     *browseradapter.Service
@@ -61,11 +62,14 @@ func (f *frameworkComposition) close(ctx context.Context) error {
 	observation, hostErr := f.host.Close(ctx)
 	_, hostFailure := observation.ResourceState(hostErr)
 	_, releaseErr := f.owner.BeginClose(frame.ErrClosed).WaitReleased(ctx)
-	var poolErr error
+	var backendsErr, poolErr error
+	if f.backends != nil {
+		backendsErr = f.backends.Shutdown(ctx)
+	}
 	if f.pool != nil {
 		poolErr = f.pool.Shutdown(ctx)
 	}
-	return errors.Join(hostFailure, releaseErr, poolErr)
+	return errors.Join(hostFailure, releaseErr, backendsErr, poolErr)
 }
 
 func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime) (*pluginpackage.Releases, error) {
@@ -107,7 +111,7 @@ func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.
 	return bridge, browser, nil
 }
 
-func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetime *runtimeLifetime, owner frame.Lifetime, permission *mcpadapter.CatalogPermission) (*frameworkComposition, error) {
+func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetime *runtimeLifetime, owner frame.Lifetime, permission *backend.CatalogPermission) (*frameworkComposition, error) {
 	lifetime.frameworkCauses = owner.ObserveCloseCauses()
 	host, err := framehost.New(ctx, framehost.Config{ReadAcceptedBinding: permission.Read, Authority: stores.Frame, Lifetime: owner, Limits: framehost.Limits{MaxInstallations: maxInstallations}})
 	if err != nil {
@@ -118,21 +122,7 @@ func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetim
 	return framework, nil
 }
 
-func buildMCPConnectors(stores *persistence.Bundle, config mcpadapter.InstalledConfig, publish invalidation.Publish) (*mcpadapter.Installed, *mcpadapter.ExternalConnector, error) {
-	installed, err := mcpadapter.NewInstalled(config)
-	if err != nil {
-		return nil, nil, err
-	}
-	external, err := mcpadapter.NewExternalConnector(installed, stores.Installations, stores.ProviderSelections, stores.MCPServers, mcpadapter.ConnectorReceipts{
-		Directory: delivery.EncodeMCPDirectoryReceipt, Authorization: delivery.EncodeMCPAuthorizationReceipt,
-	}, publish)
-	if err != nil {
-		return nil, nil, err
-	}
-	return installed, external, nil
-}
-
-func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime, packages *pluginpackage.Releases, callbacks *pluginmcp.Callbacks, publish invalidation.Publish) (*frameworkComposition, error) {
+func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime, packages *pluginpackage.Releases, publish invalidation.Publish) (*frameworkComposition, error) {
 	commands, err := plugins.NewCommands(cfg.stores.PluginCommands, cfg.stores.Admission)
 	if err != nil {
 		return nil, err
@@ -141,7 +131,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err != nil {
 		return nil, err
 	}
-	source, err := mcpadapter.NewProcessSource(cfg.stores.Installations, packages, callbacks, callers)
+	source, err := backend.NewPrograms(cfg.stores.Installations, packages)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +142,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		runnerPrograms = &runnerProgramSource{source: source, owner: owner}
 		programs = runnerPrograms
 	}
-	permission, err := mcpadapter.NewCatalogPermission(cfg.stores.Admission, cfg.stores)
+	permission, err := backend.NewCatalogPermission(cfg.stores.Admission, cfg.stores)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +151,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		return nil, err
 	}
 	host := framework.host
-	profile, err := managed.New(managed.Config{Supervisor: cfg.processRunner, Host: host, Source: programs, CloseTimeout: pluginProcessCloseTimeout, Protocol: source, MaxFrameBytes: process.MaxFrameBytes()})
+	profile, err := managed.New(managed.Config{Supervisor: cfg.processRunner, Host: host, Source: programs, CloseTimeout: pluginProcessCloseTimeout, Protocol: process.Stdio{}, MaxFrameBytes: process.MaxFrameBytes()})
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +172,12 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err != nil {
 		return nil, err
 	}
-	framework.definitions, err = plugins.NewFrameworkDefinitions(host, profile.Profile())
+	grants := backend.NewGrants()
+	framework.hostUnits, err = backend.NewHost(cfg.stores.Installations, packages, grants, callers)
+	if err != nil {
+		return nil, err
+	}
+	framework.definitions, err = plugins.NewFrameworkDefinitions(host, framework.hostUnits.Setup)
 	if err != nil {
 		return nil, err
 	}
@@ -198,16 +193,20 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 			return nil, err
 		}
 	}
-	installed, external, err := buildMCPConnectors(cfg.stores, mcpadapter.InstalledConfig{
-		Host: host, Source: source, Registry: registry, Lifetime: owner,
-		Permission: permission, Ready: recovery.ready,
+	framework.backends, err = backend.NewBackends(backend.Config{
+		Host: host, Plans: registry, Servers: registry, Installations: cfg.stores.Installations, Packages: packages,
+		Permission: permission, Grants: grants, Lifetime: owner, Ready: recovery.ready, Publish: publish,
+	})
+	if err != nil {
+		return nil, err
+	}
+	framework.external, err = mcpadapter.NewExternalConnector(host, framework.backends, cfg.stores.Installations, cfg.stores.ProviderSelections, cfg.stores.MCPServers, mcpadapter.ConnectorReceipts{
+		Directory: delivery.EncodeMCPDirectoryReceipt, Authorization: delivery.EncodeMCPAuthorizationReceipt,
 	}, publish)
 	if err != nil {
 		return nil, err
 	}
-	framework.installed = installed
 	framework.registry = registry
-	framework.external = external
 	framework.browser = browser
 	framework.control = http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		bridge.Handler().ServeHTTP(writer, request)

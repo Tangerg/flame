@@ -1,4 +1,4 @@
-import { canonicalJSON, parseJSON } from "@flame/backend-sdk/mcp";
+import { canonicalJSON, parseJSON } from "@flame/backend-sdk";
 import { projectNumbers } from "@frame/sdk/json";
 import { z } from "zod";
 import {
@@ -937,8 +937,7 @@ export function toolResult(reply: Reply, modelValue?: unknown) {
       "deliverables: model projection exceeded its byte capacity",
     );
   return {
-    content: [{ type: "text" as const, text }],
-    structuredContent: retained,
+    output: { content: [{ kind: "text" as const, text }], details: retained },
     ...("failure" in reply ? { isError: true } : {}),
   };
 }

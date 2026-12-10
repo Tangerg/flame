@@ -68,7 +68,7 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	}
 	cfg.modelProviders = testChatResolver(model)
 	fault := newLostOpeningFault()
-	r := poMCPOpenWithCallbackRPC(t, cfg, fault.wrap)
+	r := poMCPOpenWithHostFault(t, cfg, fault.wrap)
 	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Issue delivery"}, "create-project").(*protocol.Project)
 	activity := func() *protocol.ProjectBackgroundActivity {
 		return r.must(delivery.ProjectsGetBackground, protocol.GetProjectRequest{ProjectID: project.ID}, "").(*protocol.ProjectBackgroundActivity)
@@ -162,7 +162,7 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	r.close()
 	reopenTestStores(t, &cfg)
 	fault.allowRecovery.Store(true)
-	r = poMCPOpenWithCallbackRPC(t, cfg, fault.wrap)
+	r = poMCPOpenWithHostFault(t, cfg, fault.wrap)
 	waitForConnector()
 	phase := "checking"
 	if goruntime.GOOS != "darwin" {
@@ -380,10 +380,7 @@ func githubIssueFixturePackage(t *testing.T, endpoint, origin string) string {
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("build GitHub fixture: %v\n%s", err, output)
 	}
-	transport := fmt.Sprintf(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"github":{"type":"stdio","command":"./bin/github","env":{"FLAME_TEST_GITHUB_ISSUE_ENDPOINT":%q,"FLAME_TEST_GITHUB_ISSUE_GIT_ORIGIN":%q}}}}`, endpoint, origin)
-	if err := os.WriteFile(filepath.Join(source, "mcp.json"), []byte(transport), 0600); err != nil {
-		t.Fatal(err)
-	}
+	replaceManagedBackend(t, source, map[string]any{"id": "github", "command": "./bin/github", "args": []string{"issue-fixture", endpoint, origin}})
 	authorPluginPackage(t, source)
 	return source
 }

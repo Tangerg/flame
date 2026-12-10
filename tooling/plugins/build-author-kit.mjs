@@ -59,8 +59,9 @@ try {
   await frozen.materializePlugin(output);
   const plan = await readBuildPlan(output);
   const managed = plan.managed.length > 0;
+  const native = plan.native.length > 0;
   if (
-    plan.native &&
+    native &&
     (!modulePath ||
       modulePath === "github.com/Tangerg/flame" ||
       modulePath.startsWith("github.com/Tangerg/flame/") ||
@@ -72,7 +73,7 @@ try {
     throw new Error(
       "native backends require --module-path in the author's namespace",
     );
-  if (!plan.native && modulePath !== undefined)
+  if (!native && modulePath !== undefined)
     throw new Error("--module-path is available for native backend exports");
   const artifacts = await moduleArtifacts({
     revision,
@@ -114,12 +115,12 @@ try {
       }
     }
   }
-  if (plan.native && backend) {
+  if (native && backend) {
     await rewrite(join(output, "backend"));
     if (await exists(join(output, "internal")))
       await rewrite(join(output, "internal"));
   }
-  if (plan.native)
+  if (native)
     await prepareGoKit({
       repository: root,
       output,
@@ -316,7 +317,7 @@ try {
       plugin,
       revision,
       scripts,
-      native: plan.native
+      native: native
         ? { modulePath, sdk: artifacts.sdk }
         : undefined,
     }),

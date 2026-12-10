@@ -20,7 +20,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -298,13 +297,7 @@ func managedMessageLossPackage(t *testing.T, name, method, stage string) (string
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build message-loss fixture: %s %v", output, err)
 	}
-	descriptor, err := json.Marshal(map[string]any{"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", "mcpServers": map[string]any{name: map[string]any{"type": "stdio", "command": "./bin/message-loss", "args": []string{evidence, "./bin/" + name, method, "", stage}}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "mcp.json"), descriptor, 0600); err != nil {
-		t.Fatal(err)
-	}
+	replaceManagedBackend(t, source, map[string]any{"id": name, "command": "./bin/message-loss", "args": []string{evidence, "./bin/" + name, method, "", stage}})
 	authorPluginPackage(t, source)
 	return source, evidence
 }
@@ -374,7 +367,8 @@ func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
 	if err := json.Unmarshal(raw, &captured); err != nil {
 		t.Fatal(err)
 	}
-	committed, err := pluginmcp.DecodeReply[testsupport.SchedulesCreateV2Output](captured.Response.Result)
+	var committed testsupport.SchedulesCreateV2Output
+	err = json.Unmarshal(captured.Response.Result, &committed)
 	if err != nil {
 		t.Fatalf("create did not commit before response loss: %v", err)
 	}
@@ -415,7 +409,8 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 	if err := json.Unmarshal(raw, &captured); err != nil {
 		t.Fatal(err)
 	}
-	accepted, err := pluginmcp.DecodeReply[testsupport.SchedulesRunNowV2Output](captured.Response.Result)
+	var accepted testsupport.SchedulesRunNowV2Output
+	err = json.Unmarshal(captured.Response.Result, &accepted)
 	if err != nil {
 		t.Fatalf("manual acceptance did not commit before response loss: %v", err)
 	}
@@ -468,7 +463,8 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	if err := json.Unmarshal(raw, &captured); err != nil {
 		t.Fatal(err)
 	}
-	pending, err := pluginmcp.DecodeReply[testsupport.SchedulesRunNowV2Output](captured.Response.Result)
+	var pending testsupport.SchedulesRunNowV2Output
+	err = json.Unmarshal(captured.Response.Result, &pending)
 	if err != nil {
 		t.Fatalf("manual acceptance did not commit: %v", err)
 	}

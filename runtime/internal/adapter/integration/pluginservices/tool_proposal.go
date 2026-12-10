@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -31,18 +31,14 @@ func (o *CallComposition) PrepareToolProposal(ctx context.Context, bindings []pl
 	if err := proposal.Validate(); err != nil {
 		return chat.ToolCall{}, err
 	}
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return chat.ToolCall{}, err
+	invocation, found := framecall.InvocationFrom(ctx)
+	if !found {
+		return chat.ToolCall{}, errInvocationRequired
 	}
 	if invocation.ID != proposal.ID || invocation.Target.Scope != extension.ScopeCall || invocation.Target.Reference != proposal.ID {
 		return chat.ToolCall{}, errors.New("tool proposal: calling owner differs from the captured proposal")
 	}
 	if err := o.ValidateToolProposals(ctx, bindings); err != nil {
-		return chat.ToolCall{}, err
-	}
-	contract, err := pluginsdk.ToolProposalContract()
-	if err != nil {
 		return chat.ToolCall{}, err
 	}
 	method, err := pluginsdk.ToolProposalMethod()
@@ -51,7 +47,7 @@ func (o *CallComposition) PrepareToolProposal(ctx context.Context, bindings []pl
 	}
 	current := proposal
 	for _, binding := range bindings {
-		result, err := callContribution(ctx, o.calls.pool, binding, contract, method, current)
+		result, err := callContribution(ctx, o.calls.backends, binding, method, current)
 		if err != nil {
 			return chat.ToolCall{}, err
 		}

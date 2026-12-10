@@ -17,8 +17,6 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 type followFixture struct {
@@ -27,7 +25,7 @@ type followFixture struct {
 	contracts rpc.Contracts
 	database  string
 	gitOrigin string
-	env       []string
+	env       map[string]string
 	notices   chan struct{}
 	hold      atomic.Bool
 }
@@ -107,22 +105,25 @@ printf 'temporary mutation\n' > main.go
 	return base, heads, (&url.URL{Scheme: "file", Path: remotes}).String()
 }
 
-func (f *followFixture) connect(t *testing.T) (*sdk.ClientSession, *exec.Cmd) {
+func (f *followFixture) connect(t *testing.T) *githubBackend {
 	t.Helper()
-	return reviewProcess(t, f.server.URL, f.database, f.gitOrigin, f.env...)
+	for name, value := range f.env {
+		t.Setenv(name, value)
+	}
+	return reviewBackend(t, f.server.URL, f.database, f.gitOrigin)
 }
 
-func (f *followFixture) read(t *testing.T, session *sdk.ClientSession, revision string) wire.ReviewWork {
+func (f *followFixture) read(t *testing.T, b *githubBackend, revision string) wire.ReviewWork {
 	t.Helper()
-	return reviewRequest(t, session, f.contracts, f.contracts.ReviewWork, "read-review", wire.ReviewWorkInput{
+	return reviewRequest(t, b, f.contracts.ReviewWork, "read-review", wire.ReviewWorkInput{
 		IssueInput: wire.IssueInput{Repository: "owner/repo", Number: 42}, Revision: revision,
 	})
 }
 
-func (f *followFixture) follow(t *testing.T, session *sdk.ClientSession) wire.ReviewWork {
+func (f *followFixture) follow(t *testing.T, b *githubBackend) wire.ReviewWork {
 	t.Helper()
 	pr := wire.ReviewWorkInput{IssueInput: wire.IssueInput{Repository: "owner/repo", Number: 42}}
-	work := reviewRequest(t, session, f.contracts, f.contracts.UpdateReviewWork, "inspect-original", wire.ReviewWorkChange{ReviewWorkInput: pr})
+	work := reviewRequest(t, b, f.contracts.UpdateReviewWork, "inspect-original", wire.ReviewWorkChange{ReviewWorkInput: pr})
 	pr.Revision = work.Latest
 	for i, finding := range []struct {
 		path     string
@@ -132,16 +133,16 @@ func (f *followFixture) follow(t *testing.T, session *sdk.ClientSession) wire.Re
 		{"main.go", wire.FindingAccepted, "Inspected the change at A."},
 		{"steady.txt", wire.FindingDeferred, "Revisit the reference."},
 	} {
-		work = reviewRequest(t, session, f.contracts, f.contracts.UpdateReviewWork, "finding-"+finding.path, wire.ReviewWorkChange{
+		work = reviewRequest(t, b, f.contracts.UpdateReviewWork, "finding-"+finding.path, wire.ReviewWorkChange{
 			ReviewWorkInput: pr, ExpectedVersion: work.Version,
 			Finding: &wire.ReviewFindingInput{Path: finding.path, Side: wire.Right, Line: 1, Summary: finding.reason},
 		})
-		work = reviewRequest(t, session, f.contracts, f.contracts.UpdateReviewWork, "decision-"+finding.path, wire.ReviewWorkChange{
+		work = reviewRequest(t, b, f.contracts.UpdateReviewWork, "decision-"+finding.path, wire.ReviewWorkChange{
 			ReviewWorkInput: pr, ExpectedVersion: work.Version,
 			Decision: &wire.FindingDecisionInput{Finding: work.Findings[i].ID, Disposition: finding.decision, Reason: finding.reason},
 		})
 	}
-	work = reviewRequest(t, session, f.contracts, f.contracts.UpdateReviewWork, "follow-source", wire.ReviewWorkChange{
+	work = reviewRequest(t, b, f.contracts.UpdateReviewWork, "follow-source", wire.ReviewWorkChange{
 		ReviewWorkInput: pr, ExpectedVersion: work.Version, Follow: new(true),
 	})
 	if !work.Following || work.Selected == nil || work.Selected.HeadSHA != f.source.heads[0] {
@@ -188,9 +189,9 @@ func (f *followFixture) checkB(t *testing.T, work, original wire.ReviewWork) {
 
 func TestFollowedReviewChecksExactCommitOnceOnRepeatedDelivery(t *testing.T) {
 	f := newFollowFixture(t)
-	session, _ := f.connect(t)
-	original := f.follow(t, session)
-	unfollowed := reviewRequest(t, session, f.contracts, f.contracts.UpdateReviewWork, "inspect-unfollowed", wire.ReviewWorkChange{
+	b := f.connect(t)
+	original := f.follow(t, b)
+	unfollowed := reviewRequest(t, b, f.contracts.UpdateReviewWork, "inspect-unfollowed", wire.ReviewWorkChange{
 		ReviewWorkInput: wire.ReviewWorkInput{IssueInput: wire.IssueInput{Repository: "owner/repo", Number: 43}},
 	})
 	if unfollowed.Following {
@@ -199,7 +200,7 @@ func TestFollowedReviewChecksExactCommitOnceOnRepeatedDelivery(t *testing.T) {
 	f.source.headIndex.Store(1)
 	f.waitNotice(t)
 	f.waitNotice(t)
-	checked := f.read(t, session, "")
+	checked := f.read(t, b, "")
 	f.checkB(t, checked, original)
 	for range len(f.source.polled) {
 		<-f.source.polled
@@ -215,13 +216,13 @@ func TestFollowedReviewChecksExactCommitOnceOnRepeatedDelivery(t *testing.T) {
 			t.Fatal("repeated upstream head observations were not delivered")
 		}
 	}
-	repeated := f.read(t, session, "")
+	repeated := f.read(t, b, "")
 	if repeated.Version != checked.Version || len(repeated.Versions) != 2 ||
 		!reflect.DeepEqual(repeated.Selected.Recheck, checked.Selected.Recheck) ||
 		f.source.checkReads.Load() != 1 || f.source.reviewCount.Load() != 0 {
 		t.Fatalf("duplicate head caused another review effect: first=%+v repeated=%+v", checked, repeated)
 	}
-	history := f.read(t, session, original.Latest)
+	history := f.read(t, b, original.Latest)
 	if !reflect.DeepEqual(history.Findings, original.Findings) {
 		t.Fatalf("revision A lost its decisions: %+v", history.Findings)
 	}
@@ -233,32 +234,29 @@ func TestFollowedReviewChecksExactCommitOnceOnRepeatedDelivery(t *testing.T) {
 
 func TestFollowedReviewRestartsCapturedCommitBeforeNewerHead(t *testing.T) {
 	f := newFollowFixture(t)
-	session, process := f.connect(t)
-	original := f.follow(t, session)
+	b := f.connect(t)
+	original := f.follow(t, b)
 	f.hold.Store(true)
 	f.source.headIndex.Store(1)
 	f.waitNotice(t)
-	pending := f.read(t, session, "")
+	pending := f.read(t, b, "")
 	if pending.Selected == nil || pending.Selected.HeadSHA != f.source.heads[1] ||
 		pending.Selected.Recheck == nil || pending.Selected.Recheck.Status != wire.ReviewRecheckPending {
 		t.Fatalf("revision B was not durably scheduled: %+v", pending)
 	}
-	if err := process.Process.Kill(); err != nil {
-		t.Fatal(err)
-	}
-	_ = session.Close()
+	b.stop()
 	f.source.headIndex.Store(2)
 	f.hold.Store(false)
-	session, _ = f.connect(t)
+	b = f.connect(t)
 	f.waitNotice(t)
-	recovered := f.read(t, session, pending.Latest)
+	recovered := f.read(t, b, pending.Latest)
 	f.checkB(t, recovered, original)
 	if recovered.CurrentHead != f.source.heads[2] {
 		t.Fatalf("test did not advance the upstream head before recovery: %+v", recovered)
 	}
 	f.waitNotice(t)
 	f.waitNotice(t)
-	latest := f.read(t, session, "")
+	latest := f.read(t, b, "")
 	if latest.Selected == nil || latest.Selected.HeadSHA != f.source.heads[2] || latest.Selected.Recheck == nil ||
 		latest.Selected.Recheck.CheckedHead != f.source.heads[2] || latest.Selected.Recheck.Status != wire.ReviewRecheckClean ||
 		latest.Selected.Recheck.PreviousRevision != pending.Latest || len(latest.Versions) != 3 ||
@@ -269,42 +267,35 @@ func TestFollowedReviewRestartsCapturedCommitBeforeNewerHead(t *testing.T) {
 
 func TestReviewPublicationRejectsNewHeadAndRecoversOriginalReceipt(t *testing.T) {
 	f := newFollowFixture(t)
-	session, _ := f.connect(t)
-	f.follow(t, session)
+	b := f.connect(t)
+	f.follow(t, b)
 	f.source.headIndex.Store(1)
 	f.waitNotice(t)
 	f.waitNotice(t)
-	checked := f.read(t, session, "")
+	checked := f.read(t, b, "")
 	publish := wire.SubmitReviewInput{
 		IssueInput: checked.IssueInput, CommitID: wire.CommitSHA(f.source.heads[1]),
 		Event: wire.CommentReview, Body: new("Checked this revision."),
 	}
-	first := reviewRequest(t, session, f.contracts, f.contracts.SubmitReview, "published", publish)
+	first := reviewRequest(t, b, f.contracts.SubmitReview, "published", publish)
 	if first.ID != 40 || first.CommitID == nil || *first.CommitID != f.source.heads[1] {
 		t.Fatalf("publication receipt was not pinned to B: %+v", first)
 	}
 	draft := publish
 	draft.Body = new("Still waiting to publish this B draft.")
 	f.source.headIndex.Store(2)
-	_, err := reviewResult(t, session, f.contracts, f.contracts.SubmitReview, "stale-draft", draft)
+	_, err := reviewResult(t, b, f.contracts.SubmitReview, "stale-draft", draft)
 	refusal, known := errors.AsType[*frame.Refusal](err)
 	if !known || refusal.Code != "conflict" || f.source.reviewCount.Load() != 1 {
 		t.Fatalf("stale draft reached GitHub or returned the wrong outcome: writes=%d error=%v", f.source.reviewCount.Load(), err)
 	}
-	if err := session.Close(); err != nil {
-		t.Fatal(err)
-	}
-	session, _ = f.connect(t)
-	replay := reviewRequest(t, session, f.contracts, f.contracts.SubmitReview, "published", publish)
-	input, err := framevalue.EncodeJSON(publish)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, found, err := githubBinding(t, session, f.contracts, f.contracts.SubmitReview.Name()).ReadReceipt(t.Context(), "review-published", input)
-	var receipt wire.Review
-	if err != nil || !found || raw.Decode(&receipt) != nil || !reflect.DeepEqual(receipt, first) ||
+	b.stop()
+	b = f.connect(t)
+	replay := reviewRequest(t, b, f.contracts.SubmitReview, "published", publish)
+	receipt, found := githubReceipt(t, b, f.contracts.SubmitReview, "review-published", publish)
+	if !found || !reflect.DeepEqual(receipt, first) ||
 		!reflect.DeepEqual(replay, first) || f.source.reviewCount.Load() != 1 {
-		t.Fatalf("original receipt did not survive the new head and restart: found=%v writes=%d replay=%+v err=%v",
-			found, f.source.reviewCount.Load(), replay, err)
+		t.Fatalf("original receipt did not survive the new head and restart: found=%v writes=%d replay=%+v",
+			found, f.source.reviewCount.Load(), replay)
 	}
 }

@@ -12,7 +12,7 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/content"
@@ -63,14 +63,10 @@ func (o *CallComposition) PrepareContext(ctx context.Context, bindings []plugins
 	if err := base.Validate(); err != nil {
 		return nil, err
 	}
-	if _, err := pluginmcp.InvocationFromContext(ctx); err != nil {
-		return nil, err
+	if _, found := framecall.InvocationFrom(ctx); !found {
+		return nil, errInvocationRequired
 	}
 	if err := o.ValidateContext(ctx, bindings); err != nil {
-		return nil, err
-	}
-	contract, err := pluginsdk.ModelContextContract()
-	if err != nil {
 		return nil, err
 	}
 	method, err := pluginsdk.ModelContextMethod()
@@ -82,7 +78,7 @@ func (o *CallComposition) PrepareContext(ctx context.Context, bindings []plugins
 	for _, binding := range bindings {
 		current := base
 		current.Request = *frozen.Clone()
-		result, err := callContribution(ctx, o.calls.pool, binding, contract, method, current)
+		result, err := callContribution(ctx, o.calls.backends, binding, method, current)
 		if err != nil {
 			return nil, err
 		}

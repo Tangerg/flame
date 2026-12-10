@@ -32,7 +32,6 @@ type storedPluginCommandBinding struct {
 	Digest         string               `json:"digest"`
 	Server         string               `json:"server"`
 	Contribution   string               `json:"contribution"`
-	Export         string               `json:"export"`
 	Invocation     framecall.Invocation `json:"invocation"`
 }
 
@@ -49,7 +48,7 @@ func (b storedPluginCommandBinding) provider() (plugin.Dependency, error) {
 }
 
 func (b storedPluginCommandBinding) restore(id string, phase plugin.CommandPhase, activation plugin.Activation) (*plugin.Command, error) {
-	record := plugin.CommandBinding{ID: id, Phase: phase, Method: b.Method, Export: b.Export, Invocation: b.Invocation}
+	record := plugin.CommandBinding{ID: id, Phase: phase, Method: b.Method, Invocation: b.Invocation}
 	record.Activation = activation
 	var err error
 	if record.Input, err = framevalue.ParseJSON([]byte(b.Input)); err != nil {
@@ -119,7 +118,6 @@ func (s *pluginCommandStore) Save(ctx context.Context, command *plugin.Command) 
 			Digest:         record.Provider.Digest.String(),
 			Server:         record.Server.String(),
 			Contribution:   record.Contribution.String(),
-			Export:         record.Export,
 			Invocation:     record.Invocation,
 		})
 		if err != nil {

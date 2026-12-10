@@ -2,11 +2,8 @@ package main
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"fmt"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"reflect"
 	"sync"
@@ -14,11 +11,9 @@ import (
 	"testing"
 
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func TestInvocationConflictRuntimeFixture(t *testing.T) {
@@ -51,7 +46,7 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 		mu.Unlock()
 		return nil
 	}
-	server, err := newServer(store)
+	unit, err := newUnit(store)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,58 +54,30 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var updates, inputChecks, toolUpdates, receiptReads atomic.Int32
-	server.AddReceivingMiddleware(func(next sdk.MethodHandler) sdk.MethodHandler {
-		return func(ctx context.Context, method string, request sdk.Request) (sdk.Result, error) {
-			if call, ok := request.(*sdk.CallToolRequest); ok && call.Params != nil && call.Params.Name == "update_review" {
-				if toolUpdates.Add(1) == 1 {
-					var invocation framecall.Invocation
-					if err := json.Unmarshal(call.Params.Meta[pluginmcp.InvocationMetadataKey], &invocation, json.RejectUnknownMembers(true)); err != nil {
-						return nil, err
-					}
-					if err := invocation.Validate(); err != nil {
-						return nil, err
-					}
-					if err := claim(ctx, invocation.ID); err != nil {
-						return nil, err
-					}
-				}
+	receipt, err := pluginsdk.ReceiptMethod()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var updates, toolUpdates, receiptReads atomic.Int32
+	stop := serveObserved(t, unit, func(ctx context.Context, call observedCall) error {
+		switch {
+		case call.Params.Member == contracts.Update.Method().Name():
+			if updates.Add(1) == 1 {
+				return claim(ctx, call.Params.CommandID)
 			}
-			var operation struct {
-				Method    string `json:"method"`
-				CommandID string `json:"commandId"`
+		case call.Params.Member == receipt.Method().Name():
+			receiptReads.Add(1)
+		case call.toolName() == updateReviewTool:
+			if toolUpdates.Add(1) == 1 {
+				return claim(ctx, call.Params.CommandID)
 			}
-			if sdk.HasParams(request) {
-				encoded, err := json.Marshal(request.GetParams())
-				if err != nil {
-					return nil, err
-				}
-				if err := json.Unmarshal(encoded, &operation); err != nil {
-					return nil, err
-				}
-			}
-			switch operation.Method {
-			case contracts.Update.Name():
-				if operation.CommandID == "" {
-					inputChecks.Add(1)
-				} else if updates.Add(1) == 1 {
-					if err := claim(ctx, operation.CommandID); err != nil {
-						return nil, err
-					}
-				}
-			case pluginmcp.ReceiptMethod:
-				receiptReads.Add(1)
-			}
-			return next(ctx, method, request)
 		}
+		return nil
 	})
-	remote := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil))
-	defer remote.Close()
-	fmt.Println(remote.URL)
 	if _, err := io.Copy(io.Discard, os.Stdin); err != nil {
 		t.Fatal(err)
 	}
-	remote.Close()
+	stop()
 	expected := initial[0]
 	expected.Revision, expected.Status = 2, reviews.Resolved
 	current, err := store.list(t.Context())
@@ -127,16 +94,16 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 		t.Fatalf("expected distinct prior Tool and typed identities: %v", priorIDs)
 	}
 	for _, id := range priorIDs {
-		receipt, err := store.receipt(t.Context(), pluginmcp.ReceiptRequest{ID: pluginmcp.CommandID(id), Method: contracts.Update.Name(), InputDigest: admitted.Digest()}, contracts.Update.Name())
-		if err != nil || !receipt.Found {
-			t.Fatalf("original private receipt lost: %+v, %v", receipt, err)
+		retained, err := store.receipt(t.Context(), pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: contracts.Update.Method().Name(), InputDigest: admitted.Digest()}, contracts.Update.Method().Name())
+		if err != nil || !retained.Found {
+			t.Fatalf("original private receipt lost: %+v, %v", retained, err)
 		}
-		result, err := pluginmcp.DecodeReply[reviews.UpdateResult](receipt.Reply)
+		result, err := pluginsdk.DecodeReply[reviews.UpdateResult](retained.Reply)
 		if err != nil || result != (reviews.UpdateResult{Type: reviews.NotFound}) {
 			t.Fatalf("conflict overwrote original private outcome: %+v, %v", result, err)
 		}
 	}
-	if updates.Load() != 2 || inputChecks.Load() != 2 || toolUpdates.Load() != 1 || receiptReads.Load() != 2 {
-		t.Fatalf("conflict recovery changed dispatch: typed=%d validation=%d tool=%d receipt=%d", updates.Load(), inputChecks.Load(), toolUpdates.Load(), receiptReads.Load())
+	if updates.Load() != 2 || toolUpdates.Load() != 1 || receiptReads.Load() != 2 {
+		t.Fatalf("conflict recovery changed dispatch: typed=%d tool=%d receipt=%d", updates.Load(), toolUpdates.Load(), receiptReads.Load())
 	}
 }

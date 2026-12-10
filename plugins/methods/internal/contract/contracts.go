@@ -8,18 +8,17 @@ import (
 	"github.com/Tangerg/flame/plugins/methods/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const Export = "project-methods"
 
 type Methods struct {
-	Board   *pluginmcp.Method[wire.ProjectInput, wire.Board]
-	Read    *pluginmcp.Method[wire.ExecutionInput, wire.Execution]
-	Save    *pluginmcp.Method[wire.SaveInput, wire.Version]
-	Start   *pluginmcp.Method[wire.StartInput, wire.Execution]
-	Approve *pluginmcp.Method[wire.ApproveInput, wire.Execution]
+	Board   frame.TypedMethod[wire.ProjectInput, wire.Board]
+	Read    frame.TypedMethod[wire.ExecutionInput, wire.Execution]
+	Save    frame.TypedMethod[wire.SaveInput, wire.Version]
+	Start   frame.TypedMethod[wire.StartInput, wire.Execution]
+	Approve frame.TypedMethod[wire.ApproveInput, wire.Execution]
 }
 
 func New() (Methods, error) {
@@ -31,8 +30,8 @@ func New() (Methods, error) {
 	return Methods{board, read, save, start, approve}, errors.Join(e1, e2, e3, e4, e5)
 }
 
-func method[P, R any](name string, kind frame.MethodKind, description string) (*pluginmcp.Method[P, R], error) {
-	return pluginmcp.NewMethod[P, R](frame.MethodConfig{Name: name, Kind: kind, Target: extension.ScopeInstallation, Description: description})
+func method[P, R any](name string, kind frame.MethodKind, description string) (frame.TypedMethod[P, R], error) {
+	return frame.NewTypedMethod[P, R](frame.MethodConfig{Name: name, Kind: kind, Target: extension.ScopeInstallation, Description: description})
 }
 
 func (m Methods) Capability() (*plugincontract.Capability, error) {

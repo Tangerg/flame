@@ -8,16 +8,14 @@ import (
 	"iter"
 	"time"
 
-	framemcp "github.com/Tangerg/frame/sdk/go/mcp"
-
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
@@ -93,9 +91,9 @@ func (p *providerChat) Call(ctx context.Context, request *chat.Request) (*chat.R
 	if err := request.Validate(); err != nil {
 		return nil, notExecuted(err)
 	}
-	caller, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return nil, notExecuted(err)
+	caller, found := framecall.InvocationFrom(ctx)
+	if !found {
+		return nil, notExecuted(errInvocationRequired)
 	}
 	method, err := modelprovider.CallMethod()
 	if err != nil {
@@ -118,115 +116,103 @@ func (p *streamingProviderChat) Stream(ctx context.Context, request *chat.Reques
 	return func(yield func(*chat.ResponseDelta, error) bool) {
 		sender := newModelStreamSender(yield)
 		defer sender.finish()
-		stream, release, err := p.openStream(ctx, request)
-		if err != nil {
-			sender.fail(notExecuted(err))
-			return
-		}
-		defer func() {
-			if err := release(); err != nil {
-				sender.fail(err)
-			}
-		}()
-		relayProviderStream(sender, stream)
+		p.stream(ctx, request, sender)
 	}
 }
 
-type providerStream = iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, modelprovider.StreamReceipt], error]
-
-func (p *streamingProviderChat) openStream(ctx context.Context, request *chat.Request) (_ providerStream, _ func() error, err error) {
+func (p *streamingProviderChat) stream(ctx context.Context, request *chat.Request, sender *modelStreamSender) {
 	if err := request.Validate(); err != nil {
-		return nil, nil, err
+		sender.fail(notExecuted(err))
+		return
 	}
-	caller, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	calling, leave, err := p.use.enter(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer func() {
-		if err != nil {
-			leave()
-		}
-	}()
-	calling, err = providerContext(calling, p.use.binding, caller.ID)
-	if err != nil {
-		return nil, nil, err
-	}
-	borrowed, err := borrowContribution(calling, p.use.owner.config.Connections, p.use.binding)
-	if err != nil {
-		return nil, nil, err
-	}
-	release := func() error {
-		defer leave()
-		return borrowed.Close()
+	caller, found := framecall.InvocationFrom(ctx)
+	if !found {
+		sender.fail(notExecuted(errInvocationRequired))
+		return
 	}
 	method, err := modelprovider.StreamMethod()
 	if err != nil {
-		return nil, nil, errors.Join(err, borrowed.Close())
-	}
-	exported, err := pluginmcp.NewCapabilityBinding(borrowed.Session(), p.use.binding.Export, p.use.owner.contract)
-	if err != nil {
-		return nil, nil, errors.Join(err, borrowed.Close())
-	}
-	binding, err := exported.Method(method.Name())
-	if err != nil {
-		return nil, nil, errors.Join(err, borrowed.Close())
-	}
-	input := modelprovider.ChatRequest{Handle: p.use.handle, Request: *request}
-	limits := pluginmcp.CallbackLimits{MaxRequestBytes: sdk.DefaultMaxLineLength, MaxResponseBytes: sdk.DefaultMaxLineLength}
-	return method.StreamWithMetadata(borrowed.Context(), binding, p.use.owner.config.Callbacks, limits, pluginmcp.CommandID(caller.ID), input, sdk.ParamsBase{}), release, nil
-}
-
-func relayProviderStream(sender *modelStreamSender, stream providerStream) {
-	var received chat.ResponseAccumulator
-	var terminal *chat.ResponseDelta
-	for value, err := range stream {
-		if err != nil {
-			sender.fail(unconfirmedProvider(err))
-			return
-		}
-		if chunk, ok := value.Chunk(); ok {
-			delta := (*chat.ResponseDelta)(&chunk)
-			if err := received.Add(delta); err != nil {
-				sender.fail(unconfirmedProvider(err))
-				return
-			}
-			if delta.FinishReason != "" {
-				terminal = delta
-				continue
-			}
-			if !sender.send(delta.Clone(), nil) {
-				return
-			}
-			continue
-		}
-		var response *chat.Response
-		if terminal != nil {
-			response, err = received.Response()
-			if err != nil {
-				sender.fail(unconfirmedProvider(err))
-				return
-			}
-		}
-		receipt, ok := value.Result()
-		if !ok {
-			sender.fail(unconfirmedProvider(pluginmcp.ErrStreamUnconfirmed))
-			return
-		}
-		if err := receipt.VerifyResponse(response); err != nil {
-			sender.fail(unconfirmedProvider(err))
-			return
-		}
-		if terminal != nil && !sender.send(terminal, nil) {
-			return
-		}
-		sender.fail(providerFailure(receipt.Failure))
+		sender.fail(notExecuted(err))
 		return
 	}
-	sender.fail(unconfirmedProvider(pluginmcp.ErrStreamUnconfirmed))
+	calling, leave, err := p.use.enter(ctx)
+	if err != nil {
+		sender.fail(notExecuted(err))
+		return
+	}
+	defer leave()
+	calling, err = providerContext(calling, p.use.binding, caller.ID)
+	if err != nil {
+		sender.fail(notExecuted(err))
+		return
+	}
+	borrowed, err := borrowContribution(calling, p.use.owner.config.Backends, p.use.binding)
+	if err != nil {
+		sender.fail(notExecuted(err))
+		return
+	}
+	defer func() {
+		if err := borrowed.Close(); err != nil {
+			sender.fail(err)
+		}
+	}()
+	relay := providerRelay{sender: sender}
+	var receipt modelprovider.StreamReceipt
+	err = borrowed.Call(calling, p.use.binding.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+		var err error
+		receipt, err = method.Command(ctx, service, caller.ID, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request}, relay.chunk)
+		return err
+	})
+	switch {
+	case errors.Is(err, errStreamAbandoned):
+	case err != nil:
+		sender.fail(exchangeFailure(err))
+	default:
+		relay.settle(receipt)
+	}
+}
+
+// providerRelay holds back the terminal delta until the receipt confirms the
+// complete response it ends.
+type providerRelay struct {
+	sender   *modelStreamSender
+	received chat.ResponseAccumulator
+	terminal *chat.ResponseDelta
+}
+
+func (r *providerRelay) chunk(_ context.Context, chunk chat.ResponseDelta) error {
+	delta := chunk.Clone()
+	if err := r.received.Add(delta); err != nil {
+		return err
+	}
+	if delta.FinishReason != "" {
+		r.terminal = delta
+		return nil
+	}
+	if !r.sender.send(delta.Clone(), nil) {
+		return errStreamAbandoned
+	}
+	return nil
+}
+
+func (r *providerRelay) settle(receipt modelprovider.StreamReceipt) {
+	var response *chat.Response
+	if r.terminal != nil {
+		var err error
+		response, err = r.received.Response()
+		if err != nil {
+			r.sender.fail(unconfirmedProvider(err))
+			return
+		}
+	}
+	if err := receipt.VerifyResponse(response); err != nil {
+		r.sender.fail(unconfirmedProvider(err))
+		return
+	}
+	if r.terminal != nil && !r.sender.send(r.terminal, nil) {
+		return
+	}
+	r.sender.fail(providerFailure(receipt.Failure))
 }
 
 type providerCounter struct{ use *providerUse }
@@ -255,9 +241,9 @@ func (p *providerEmbedding) Call(ctx context.Context, request *embedding.Request
 	if err := request.Validate(); err != nil {
 		return nil, notExecuted(err)
 	}
-	caller, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return nil, notExecuted(err)
+	caller, found := framecall.InvocationFrom(ctx)
+	if !found {
+		return nil, notExecuted(errInvocationRequired)
 	}
 	method, err := modelprovider.EmbedMethod()
 	if err != nil {
@@ -310,13 +296,13 @@ func providerFailure(failure *modelprovider.Failure) error {
 	return &coreinvocation.Failure{Kind: failure.Execution, Cause: &run.FailureError{Kind: kind, RetryAfter: delay, Err: cause}}
 }
 
-// A request the transport refused to send never reached the provider; any
-// other exchange failure leaves the provider's outcome unknown.
+// Frame marks every failure that may follow dispatch as an unknown outcome;
+// any other failure, a provider refusal included, never ran the exchange.
 func exchangeFailure(err error) error {
-	if errors.Is(err, framemcp.ErrNotSent) {
-		return notExecuted(err)
+	if errors.Is(err, frame.ErrOutcomeUnknown) {
+		return unconfirmedProvider(err)
 	}
-	return unconfirmedProvider(err)
+	return notExecuted(err)
 }
 
 func unconfirmedProvider(err error) error {

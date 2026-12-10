@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -56,13 +55,7 @@ func connectorWithLostFinish(t *testing.T) (source, evidence string) {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build message-loss fixture: %v\n%s", err, output)
 	}
-	const schema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
-	const connector = "./bin/connector"
-	declaration := fmt.Sprintf(`{"$schema":%q,"mcpServers":{"connector":{"type":"stdio","command":"./bin/message-loss","args":[%q,%q,%q,"","request"]}}}`,
-		schema, evidence, connector, methods.Finish.Name())
-	if err := os.WriteFile(filepath.Join(source, "mcp.json"), []byte(declaration), 0600); err != nil {
-		t.Fatal(err)
-	}
+	replaceManagedBackend(t, source, map[string]any{"id": "connector", "command": "./bin/message-loss", "args": []string{evidence, "./bin/connector", methods.Finish.Method().Name(), "", "request"}})
 	authorPluginPackage(t, source)
 	return source, evidence
 }

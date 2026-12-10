@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path";
 import { z } from "zod";
-import { parseJSON } from "@flame/backend-sdk/mcp";
+import { parseJSON } from "@flame/backend-sdk";
 const desktopVariables = [
   "DISPLAY",
   "XAUTHORITY",

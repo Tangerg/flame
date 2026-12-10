@@ -7,13 +7,14 @@ import (
 	"slices"
 	"time"
 
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
@@ -124,9 +125,9 @@ func projectEmbeddingVectors(response *embedding.Response) ([][]float32, error) 
 }
 
 func (e *Embedder) start(ctx context.Context, request *embedding.Request) (modelref.EndpointInvocation, error) {
-	caller, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return modelref.EndpointInvocation{}, err
+	caller, found := framecall.InvocationFrom(ctx)
+	if !found {
+		return modelref.EndpointInvocation{}, errCallerRequired
 	}
 	captured, err := modelref.CaptureEmbeddingRequest(request)
 	if err != nil {

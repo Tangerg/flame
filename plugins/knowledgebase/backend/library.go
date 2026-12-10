@@ -6,14 +6,16 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 	"unicode/utf8"
+
+	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/google/uuid"
 
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/frame/sdk/go/process"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -23,28 +25,28 @@ type resolveEmbedding func(context.Context) (embed, error)
 
 const embeddingBatchChunks = 32
 
-func remoteEmbedding(ctx context.Context) (embed, error) {
-	ref, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return nil, err
+func hostEmbedding(host frame.Service) resolveEmbedding {
+	return func(context.Context) (embed, error) {
+		if host == nil {
+			return nil, errors.New("knowledge base: the Runtime host is required")
+		}
+		return func(ctx context.Context, texts []string) (pluginsdk.TextEmbeddings, error) {
+			return pluginsdk.CallTextEmbedding(ctx, host, uuid.NewString(), texts)
+		}, nil
 	}
-	return func(ctx context.Context, texts []string) (pluginsdk.TextEmbeddings, error) {
-		return pluginsdk.CallTextEmbedding(ctx, ref, pluginmcp.NewCommandID(), texts)
-	}, nil
 }
 
 type library struct {
-	bindingsMu sync.RWMutex
-	bindings   map[string]map[string]pluginmcp.SetupBinding
-	store      *store
-	resolve    resolveEmbedding
+	imports map[string][]process.Import
+	store   *store
+	resolve resolveEmbedding
 }
 
-func newLibrary(store *store, resolve resolveEmbedding) (*library, error) {
+func newLibrary(store *store, resolve resolveEmbedding, imports map[string][]process.Import) (*library, error) {
 	if store == nil || !store.db.Valid() || resolve == nil {
 		return nil, errors.New("knowledge base: store and embedding resolver are required")
 	}
-	return &library{store: store, resolve: resolve}, nil
+	return &library{store: store, resolve: resolve, imports: imports}, nil
 }
 
 func (l *library) importDocument(ctx context.Context, method, id string, admitted framevalue.JSON) (knowledge.Header, error) {
@@ -84,7 +86,7 @@ func (l *library) indexDocument(ctx context.Context, method, id string, admitted
 		return knowledge.Header{}, err
 	}
 	if prepared == nil {
-		return pluginmcp.DecodeReply[knowledge.Header](original)
+		return pluginsdk.DecodeReply[knowledge.Header](original)
 	}
 	if !prepared.NewlyAdmitted() {
 		return knowledge.Header{}, pluginstorage.ErrCommandUnconfirmed

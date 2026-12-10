@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
@@ -320,19 +320,14 @@ func (s *reviewSnapshot) edit(input wire.ReviewWorkChange, command string) (int,
 	return selected, nil
 }
 
-func (c *connector) changeReviewWork(ctx context.Context, command pluginmcp.Command[wire.ReviewWorkChange], method string) (wire.ReviewWork, error) {
-	input := command.Input
+func (c *connector) changeReviewWork(ctx context.Context, invocation frame.Invocation, input wire.ReviewWorkChange) (wire.ReviewWork, error) {
 	if input.Finding != nil && input.Decision != nil ||
 		input.Follow != nil && (input.Finding != nil || input.Decision != nil) {
 		return wire.ReviewWork{}, invalidInput("choose one review change")
 	}
 	if input.Decision != nil || input.Follow != nil {
-		invocation, err := pluginmcp.InvocationFromContext(ctx)
-		if err != nil {
+		if err := requirePerson(ctx, "a person must decide findings and follow settings"); err != nil {
 			return wire.ReviewWork{}, err
-		}
-		if invocation.Origin != extension.Human {
-			return wire.ReviewWork{}, refused(refusalNotAllowed, "a person must decide findings and follow settings")
 		}
 	}
 	pull, err := c.getPull(ctx, input.IssueInput)
@@ -346,13 +341,9 @@ func (c *connector) changeReviewWork(ctx context.Context, command pluginmcp.Comm
 			return wire.ReviewWork{}, err
 		}
 	}
-	admitted, err := command.RequestInput()
-	if err != nil {
-		return wire.ReviewWork{}, err
-	}
 	scope := c.reviewScope(pull.Repository, pull.Number)
 	policy := c.checkPolicies[pull.Repository]
-	result, err := storage.Command(ctx, c.store.db, method, string(command.ID), admitted, classify, func(ctx context.Context, input wire.ReviewWorkChange) (storage.CommandPlan[wire.ReviewWork], error) {
+	result, err := storage.Command(ctx, c.store.db, invocation.Member(), invocation.CommandID(), invocation.Input(), classify, func(ctx context.Context, input wire.ReviewWorkChange) (storage.CommandPlan[wire.ReviewWork], error) {
 		var empty storage.CommandPlan[wire.ReviewWork]
 		snapshot, err := c.store.reviewSnapshot(ctx, scope)
 		if err != nil {
@@ -372,7 +363,7 @@ func (c *connector) changeReviewWork(ctx context.Context, command pluginmcp.Comm
 		case input.Finding == nil && input.Decision == nil:
 			selected, err = snapshot.observe(input.ReviewWorkInput, observed, policy)
 		default:
-			selected, err = snapshot.edit(input, string(command.ID))
+			selected, err = snapshot.edit(input, invocation.CommandID())
 		}
 		if err != nil {
 			return empty, err

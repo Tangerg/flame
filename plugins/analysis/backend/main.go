@@ -12,13 +12,15 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/tool"
 )
 
-const serverInstructions = "Read the sales analysis results the user calculated in this project."
+const salesContribution = "sales-analysis"
+
+const toolSummary = "Read the sales analysis results the user calculated in this project."
 
 const readSalesResultDescription = "Read a calculated sales result: its monthly and total amounts and whether it is current.\n\n" +
 	"The user imports data and runs calculations in the project's Sales analysis view; this tool reads finished results only. Amounts are in USD cents. current is false once the dataset or its calculation has a newer version."
@@ -42,13 +44,10 @@ func classify(err error) (string, bool) {
 	}
 }
 
-func humanCommand[I, O any](prepare func(context.Context, I) (pluginstorage.CommandPlan[O], error)) func(context.Context, *sdk.ServerSession, I) (pluginstorage.CommandPlan[O], error) {
-	return func(ctx context.Context, _ *sdk.ServerSession, input I) (pluginstorage.CommandPlan[O], error) {
-		invocation, err := pluginmcp.InvocationFromContext(ctx)
-		if err != nil {
-			return pluginstorage.CommandPlan[O]{}, err
-		}
-		if invocation.Origin != extension.Human {
+func humanCommand[I, O any](prepare func(context.Context, I) (pluginstorage.CommandPlan[O], error)) func(context.Context, I) (pluginstorage.CommandPlan[O], error) {
+	return func(ctx context.Context, input I) (pluginstorage.CommandPlan[O], error) {
+		invocation, found := framecall.InvocationFrom(ctx)
+		if !found || invocation.Origin != extension.Human {
 			return pluginstorage.CommandPlan[O]{}, errHuman
 		}
 		return prepare(ctx, input)
@@ -65,13 +64,13 @@ func serve(ctx context.Context, data string) (err error) {
 	if err != nil {
 		return err
 	}
-	methods := pluginmcp.NewMethodSet(capability)
-	ingest := pluginmcp.Implement[wire.ImportInput, wire.Dataset](methods, wire.ImportSales)
-	datasets := pluginmcp.Implement[wire.ProjectInput, []wire.Dataset](methods, wire.ListSales)
-	source := pluginmcp.Implement[wire.ExactDataset, wire.Source](methods, wire.ReadSales)
-	calculate := pluginmcp.Implement[wire.RunInput, wire.Result](methods, wire.RunSales)
-	results := pluginmcp.Implement[wire.DatasetRef, []wire.ResultRef](methods, wire.ListResults)
-	read := pluginmcp.Implement[wire.ResultInput, wire.ResultView](methods, wire.ReadResult)
+	methods := plugincontract.NewMethodSet(capability)
+	ingest := plugincontract.Bind[wire.ImportInput, wire.Dataset](methods, wire.ImportSales)
+	datasets := plugincontract.Bind[wire.ProjectInput, []wire.Dataset](methods, wire.ListSales)
+	source := plugincontract.Bind[wire.ExactDataset, wire.Source](methods, wire.ReadSales)
+	calculate := plugincontract.Bind[wire.RunInput, wire.Result](methods, wire.RunSales)
+	results := plugincontract.Bind[wire.DatasetRef, []wire.ResultRef](methods, wire.ListResults)
+	read := plugincontract.Bind[wire.ResultInput, wire.ResultView](methods, wire.ReadResult)
 	if err := methods.Err(); err != nil {
 		return err
 	}
@@ -79,33 +78,28 @@ func serve(ctx context.Context, data string) (err error) {
 	if err != nil {
 		return err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.analysis", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
-	backend, err := pluginmcp.NewBackend(server)
-	if err != nil {
-		return err
-	}
-	if err := errors.Join(
-		pluginstorage.RegisterReceipts(backend, store.db),
-		pluginstorage.RegisterCommand(backend, store.db, ingest, classify, humanCommand(store.ingest)),
-		pluginstorage.RegisterCommand(backend, store.db, calculate, classify, humanCommand(store.calculate)),
-		datasets.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ProjectInput]) ([]wire.Dataset, error) {
-			return store.datasets(ctx, command.Input.Project)
-		}),
-		source.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ExactDataset]) (wire.Source, error) {
-			return store.source(ctx, command.Input)
-		}),
-		results.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.DatasetRef]) ([]wire.ResultRef, error) {
-			return store.results(ctx, command.Input)
-		}),
-		read.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ResultInput]) (wire.ResultView, error) {
-			return store.result(ctx, command.Input)
-		}),
-		normalize.RegisterServer(backend, nil, func(_ context.Context, _ *sdk.ServerSession, command pluginmcp.Command[quotes.Input]) (quotes.Result, error) {
-			return normalizeQuotes(command.Input), nil
-		}),
-		backend.BindCapability("sales-analysis", capability),
-		backend.BindCapability(quotes.Export, quoteCapability),
-	); err != nil {
+	ingestCommand, ingestErr := pluginstorage.CommandImplementation(store.db, ingest, classify, humanCommand(store.ingest))
+	calculateCommand, calculateErr := pluginstorage.CommandImplementation(store.db, calculate, classify, humanCommand(store.calculate))
+	listDatasets, datasetsErr := datasets.ImplementQuery(func(ctx context.Context, input wire.ProjectInput) ([]wire.Dataset, error) {
+		result, err := store.datasets(ctx, input.Project)
+		return result, pluginsdk.Refuse(err, classify)
+	})
+	readSource, sourceErr := source.ImplementQuery(func(ctx context.Context, input wire.ExactDataset) (wire.Source, error) {
+		result, err := store.source(ctx, input)
+		return result, pluginsdk.Refuse(err, classify)
+	})
+	listResults, resultsErr := results.ImplementQuery(func(ctx context.Context, input wire.DatasetRef) ([]wire.ResultRef, error) {
+		result, err := store.results(ctx, input)
+		return result, pluginsdk.Refuse(err, classify)
+	})
+	readView, readErr := read.ImplementQuery(func(ctx context.Context, input wire.ResultInput) (wire.ResultView, error) {
+		result, err := store.result(ctx, input)
+		return result, pluginsdk.Refuse(err, classify)
+	})
+	normalizeQuery, normalizeErr := normalize.ImplementQuery(func(_ context.Context, input quotes.Input) (quotes.Result, error) {
+		return normalizeQuotes(input), nil
+	})
+	if err := errors.Join(ingestErr, calculateErr, datasetsErr, sourceErr, resultsErr, readErr, normalizeErr); err != nil {
 		return err
 	}
 	readResult, err := pluginsdk.NewTool(tool.FuncConfig{Name: "read_sales_result", Description: readSalesResultDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input struct {
@@ -124,13 +118,21 @@ func serve(ctx context.Context, data string) (err error) {
 	if err != nil {
 		return err
 	}
-	if err := pluginsdk.RegisterTools(server, readResult); err != nil {
-		return err
-	}
-	if err := backend.Publish(); err != nil {
-		return err
-	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, backend.Unit{
+		Name:          "analysis",
+		Contributions: map[string]*plugincontract.Capability{salesContribution: capability, quotes.Export: quoteCapability},
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{
+					salesContribution: {ingestCommand, calculateCommand, listDatasets, readSource, listResults, readView},
+					quotes.Export:     {normalizeQuery},
+				},
+				ToolSummary: toolSummary,
+				Tools:       []tool.Tool{readResult},
+				Receipts:    pluginstorage.Receipts(store.db),
+			}, nil
+		},
+	})
 }
 
 func main() { backend.Main("sales analysis", serve) }

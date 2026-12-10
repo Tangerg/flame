@@ -265,8 +265,6 @@ const (
 	PluginComponentFlameExtension PluginComponentType = "flameExtension"
 	PluginComponentExtensionField PluginComponentType = "extensionField"
 	PluginComponentContribution   PluginComponentType = "contribution"
-	PluginComponentMCP            PluginComponentType = "mcp"
-	PluginComponentMCPServer      PluginComponentType = "mcpServer"
 	PluginComponentSkills         PluginComponentType = "skills"
 	PluginComponentSkill          PluginComponentType = "skill"
 )
@@ -344,7 +342,6 @@ type PluginContribution struct {
 	AfterRun       bool                `json:"afterRun,omitzero"`
 	ID             string              `json:"id"`
 	Server         string              `json:"server"`
-	Export         string              `json:"export"`
 	Contract       string              `json:"contract"`
 	Requires       []PluginRequirement `json:"requires"`
 }

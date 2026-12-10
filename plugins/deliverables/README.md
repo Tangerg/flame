@@ -152,7 +152,7 @@ head, update a chart and its coverage note, and record the sources used for the
 new values in one command.
 
 Changing Analysis enablement withdraws the old dependency binding. Reconnect
-the Deliverables backend in MCP settings to read its archive under the new
+the Deliverables backend to read its archive under the new
 binding. Reading a saved Office revision does not require Analysis to run.
 
 ## Interaction

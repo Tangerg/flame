@@ -17,6 +17,7 @@ import (
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -28,8 +29,6 @@ import (
 
 func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) {
 	var remoteCalls atomic.Int32
-	remote := sdk.NewServer(&sdk.Implementation{Name: "review", Version: "1"}, &sdk.ServerOptions{Instructions: "Record code reviews."})
-	publishTestBackend(t, remote)
 	executable, err := toolcontract.NewFunc(toolcontract.FuncConfig{Name: "record", Description: "Record a review"}, func(_ context.Context, input struct {
 		Value string `json:"value"`
 	}) (string, error) {
@@ -39,11 +38,9 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = scopemcp.Register(remote, bindRegisteredTool(t, executable)); err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil))
-	t.Cleanup(server.Close)
+	reviewBackend := serveTestBackend(t, backend.Unit{Name: "reviews", Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []toolcontract.Tool{executable}}, nil
+	}})
 
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
@@ -114,16 +111,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	}
 	run("before activation")
 
-	source := t.TempDir()
-	files := map[string]string{
-		"plugin.json": `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"review-package","version":"1.0.0"}`,
-		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, server.URL) + `}}`,
-	}
-	for name, body := range files {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(body), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	source := poMCPPackage(t, echoPackage(t, reviewBackend))
 	authorPluginPackage(t, source)
 	installed := fixture.must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: source}, "install").(*protocol.PluginReleaseRef)
 	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.InstallationID, Enabled: true}, "enable")

@@ -8,13 +8,13 @@ import (
 	"github.com/Tangerg/flame/plugins/modelrouter/internal/routing"
 	"github.com/Tangerg/flame/plugins/modelrouter/internal/wire"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Contracts struct {
 	Capability *plugincontract.Capability
-	Get        *pluginmcp.Method[struct{}, routing.Snapshot]
-	Replace    *pluginmcp.Method[wire.ReplaceInput, routing.Snapshot]
+	Get        frame.TypedMethod[struct{}, routing.Snapshot]
+	Replace    frame.TypedMethod[wire.ReplaceInput, routing.Snapshot]
 }
 
 func NewContracts() (Contracts, error) {
@@ -22,11 +22,11 @@ func NewContracts() (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
-	methods := pluginmcp.NewMethodSet(capability)
+	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability: capability,
-		Get:        pluginmcp.Implement[struct{}, routing.Snapshot](methods, contracts.GetPolicyV1Method),
-		Replace:    pluginmcp.Implement[wire.ReplaceInput, routing.Snapshot](methods, contracts.ReplacePolicyV1Method),
+		Get:        plugincontract.Bind[struct{}, routing.Snapshot](methods, contracts.GetPolicyV1Method),
+		Replace:    plugincontract.Bind[wire.ReplaceInput, routing.Snapshot](methods, contracts.ReplacePolicyV1Method),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

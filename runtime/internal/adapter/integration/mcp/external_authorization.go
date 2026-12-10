@@ -23,7 +23,7 @@ func (c *ExternalConnector) AdmitProbe(ctx context.Context) (func() error, error
 	if u == nil {
 		return nil, plugin.ErrUnavailable
 	}
-	return func() error { return u.session.release(context.WithoutCancel(ctx)) }, nil
+	return func() error { return u.lease.Close() }, nil
 }
 
 func (c *ExternalConnector) StartAuthorization(ctx context.Context, server mcpserver.Server, id mcpapp.AuthorizationAttemptID, receipt operation.ReplayClaim) (settlement *mcpapp.AuthorizationStartSettlement, returned error) {
@@ -36,7 +36,7 @@ func (c *ExternalConnector) StartAuthorization(ctx context.Context, server mcpse
 	}
 	defer func() {
 		if settlement == nil {
-			returned = errors.Join(returned, u.session.release(context.WithoutCancel(ctx)))
+			returned = errors.Join(returned, u.lease.Close())
 		}
 	}()
 	if err := c.recoverAuthorizationEpoch(ctx, u); err != nil {
@@ -72,7 +72,7 @@ func (c *ExternalConnector) prepareAuthorizationStart(ctx context.Context, u *co
 	if !eligible {
 		return mcpapp.AuthorizationIntent{}, mcpapp.ErrAuthorizationUnsupported
 	}
-	command := operation.Bind(ctx, c.methods.Start.Name(), operation.Identity(ctx))
+	command := operation.Bind(ctx, c.methods.Start.Method().Name(), operation.Identity(ctx))
 	invocation, err := operation.Capture(command, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID.String()})
 	if err != nil {
 		return mcpapp.AuthorizationIntent{}, err
@@ -99,7 +99,7 @@ func (c *ExternalConnector) ReadAuthorization(ctx context.Context, id mcpapp.Aut
 	if err != nil {
 		return mcpapp.AuthorizationAttempt{}, err
 	}
-	defer func() { err = errors.Join(err, u.session.release(context.WithoutCancel(ctx))) }()
+	defer func() { err = errors.Join(err, u.lease.Close()) }()
 	return c.readAuthorization(ctx, u, id, route.Name, route.Epoch)
 }
 

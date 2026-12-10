@@ -2,9 +2,12 @@ package mcp
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -13,8 +16,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func (c *ExternalConnector) Save(ctx context.Context, server mcpserver.Server, receipt operation.ReplayClaim) (*mcpapp.DirectorySettlement, error) {
@@ -35,7 +38,7 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 	}
 	defer func() {
 		if settle == nil {
-			err = errors.Join(err, u.session.release(context.WithoutCancel(ctx)))
+			err = errors.Join(err, u.lease.Close())
 		}
 	}()
 	if server.DirectoryRevision != "" {
@@ -44,7 +47,7 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 			return nil, errors.Join(plugin.ErrStale, err)
 		}
 	}
-	command := operation.Start(ctx, extension.Automatic, c.methods.Change.Name(), "")
+	command := operation.Start(ctx, extension.Automatic, c.methods.Change.Method().Name(), "")
 	invocation, err := operation.Capture(command, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID.String()})
 	if err != nil {
 		return nil, err
@@ -98,7 +101,7 @@ func (c *ExternalConnector) resumeDirectoryChange(ctx context.Context, pending m
 	}
 	defer func() {
 		if settle == nil {
-			err = errors.Join(err, u.session.release(context.WithoutCancel(ctx)))
+			err = errors.Join(err, u.lease.Close())
 		}
 	}()
 	return c.settleDirectory(ctx, u, pending, true)
@@ -112,14 +115,13 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 	}
 	var decision wire.Decision
 	var found bool
-	id := pluginmcp.CommandID(intent.Invocation.ID)
 	if recoverReceipt {
-		decision, found, err = method.ReadReceipt(ctx, id, intent.Change)
+		decision, found, err = method.Receipt(ctx, intent.Change)
 	}
 	if err == nil && !found {
 		// The Connector commits the directory and its receipt in one transaction.
 		// The exact retained command can reach that same owner again after a lost request.
-		decision, err = method.CallCommand(ctx, id, intent.Change)
+		decision, err = method.Call(ctx, intent.Change)
 	}
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
@@ -148,7 +150,7 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 		Source: source, Name: name, Refusal: refusal,
 		Complete: func(ctx context.Context) error {
 			defer func() {
-				if err := u.session.release(context.WithoutCancel(ctx)); err != nil {
+				if err := u.lease.Close(); err != nil {
 					slog.ErrorContext(ctx, "mcp: release directory connector", telemetry.MCPServer(server.String()), telemetry.Error(err))
 				}
 			}()
@@ -164,16 +166,46 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 	}, nil
 }
 
-func bindConnectorCommand[P, R any](ctx context.Context, u *connectorUse, source extension.ContributionSource, invocation framecall.Invocation, operation *pluginmcp.Method[P, R]) (context.Context, *pluginmcp.BoundMethod[P, R], error) {
+// connectorCommand is one retained connector command under its original invocation.
+type connectorCommand[P, R any] struct {
+	use    *connectorUse
+	method frame.TypedMethod[P, R]
+	id     string
+}
+
+func bindConnectorCommand[P, R any](ctx context.Context, u *connectorUse, source extension.ContributionSource, invocation framecall.Invocation, method frame.TypedMethod[P, R]) (context.Context, connectorCommand[P, R], error) {
 	if source != u.source.ContributionSource() {
-		return ctx, nil, plugin.ErrStale
+		return ctx, connectorCommand[P, R]{}, plugin.ErrStale
 	}
-	ctx, err := pluginmcp.WithInvocation(ctx, invocation)
+	ctx, err := framecall.WithInvocation(ctx, invocation)
+	return ctx, connectorCommand[P, R]{use: u, method: method, id: invocation.ID}, err
+}
+
+func (c connectorCommand[P, R]) Call(ctx context.Context, input P) (R, error) {
+	var result R
+	err := c.use.lease.Call(ctx, c.use.source.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+		var err error
+		result, err = c.method.Command(ctx, service, c.id, input)
+		return err
+	})
+	return result, err
+}
+
+func (c connectorCommand[P, R]) Receipt(ctx context.Context, input P) (R, bool, error) {
+	var zero R
+	admitted, err := framevalue.EncodeJSON(input)
 	if err != nil {
-		return ctx, nil, err
+		return zero, false, err
 	}
-	method, err := operation.Bind(u.capability)
-	return ctx, method, err
+	reply, found, err := c.use.lease.Receipt(ctx, c.method.Method().Name(), c.id, admitted)
+	if err != nil || !found {
+		return zero, found, err
+	}
+	var value R
+	if err := json.Unmarshal(reply.Bytes(), &value, json.RejectUnknownMembers(true)); err != nil {
+		return zero, true, err
+	}
+	return value, true, nil
 }
 
 func (c *ExternalConnector) verifyGrant(ctx context.Context, u *connectorUse, intent mcpapp.DirectoryIntent, token string) error {
@@ -184,7 +216,7 @@ func (c *ExternalConnector) verifyGrant(ctx context.Context, u *connectorUse, in
 	if err != nil {
 		return err
 	}
-	decision, found, err := method.ReadReceipt(ctx, pluginmcp.CommandID(intent.Invocation.ID), intent.Change)
+	decision, found, err := method.Receipt(ctx, intent.Change)
 	if err != nil {
 		return err
 	}

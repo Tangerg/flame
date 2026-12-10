@@ -23,7 +23,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
 )
 
@@ -38,9 +37,7 @@ func assemble(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime
 	if err := validateAssemblyConfig(cfg); err != nil {
 		return nil, err
 	}
-	callbacks := pluginmcp.NewCallbacks()
-	lifetime.onClose(callbacks.Close)
-	policy, err := buildPolicyComposition(ctx, cfg, lifetime, callbacks)
+	policy, err := buildPolicyComposition(ctx, cfg, lifetime)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +48,6 @@ func assemble(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime
 	execution, err := buildExecutionComposition(
 		ctx,
 		cfg,
-		callbacks,
 		lifetime,
 		buildTools,
 		policy,
@@ -213,8 +209,8 @@ func buildAssemblyCore(
 				},
 			},
 			modelInvocations:           cfg.stores.ModelInvocations,
-			callbacks:                  execution.models.callbacks,
-			modelCallbacks:             execution.tools.modelCallbacks,
+			hostUnits:                  policy.framework.hostUnits,
+			publishedServices:          execution.tools.publishedServices,
 			recoverUncertainExecutions: recoverUncertain,
 		},
 		lifetime: lifetime,
@@ -325,6 +321,7 @@ func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy 
 		ExposureStore: cfg.stores.MCPServers,
 		External:      policy.framework.external,
 		Connections:   execution.tools.mcp,
+		Backends:      policy.framework.backends,
 		ToolCatalog:   execution.tools.tools.Resolver,
 		Invalidations: policy.invalidations.publish,
 	})

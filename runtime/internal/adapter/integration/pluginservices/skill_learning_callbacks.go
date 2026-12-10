@@ -8,15 +8,14 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 	frame "github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	skillspec "github.com/Tangerg/scope/skills"
 )
@@ -60,30 +59,32 @@ func (a *learningAdmission) outcome() (learningSourceRevision, error) {
 	return a.source, a.failure
 }
 
-func (s *SkillLearning) grant(ctx context.Context, session *sdk.ClientSession, plan runs.MaintenancePlan, state *learningAdmission) (pluginmcp.CallbackRef, func(), error) {
-	conversation, err := s.conversationCallback(plan, state)
+// services grants one mining command its conversation, current skill source,
+// model and draft admission.
+func (s *SkillLearning) services(plan runs.MaintenancePlan, state *learningAdmission) ([]frame.Implementation, error) {
+	conversation, err := s.conversationService(plan, state)
 	if err != nil {
-		return pluginmcp.CallbackRef{}, nil, err
+		return nil, err
 	}
-	read, err := s.readRevisionCallback(state)
+	read, err := s.readRevisionService(state)
 	if err != nil {
-		return pluginmcp.CallbackRef{}, nil, err
+		return nil, err
 	}
-	model, err := s.modelCallback(state)
+	model, err := s.modelService(state)
 	if err != nil {
-		return pluginmcp.CallbackRef{}, nil, err
+		return nil, err
 	}
 	admissionMethod, err := skilllearning.AdmitMethod()
 	if err != nil {
-		return pluginmcp.CallbackRef{}, nil, err
+		return nil, err
 	}
-	admit, err := pluginmcp.NewCallback(admissionMethod, nil, func(_ context.Context, cmd pluginmcp.Command[skilllearning.Proposal]) (skilllearning.Admission, error) {
-		return state.admitDraft(cmd.Input, plan.SessionID)
+	admit, err := admissionMethod.ImplementQuery(func(_ context.Context, candidate skilllearning.Proposal) (skilllearning.Admission, error) {
+		return state.admitDraft(candidate, plan.SessionID)
 	})
 	if err != nil {
-		return pluginmcp.CallbackRef{}, nil, err
+		return nil, err
 	}
-	return s.callbacks.Open(ctx, session, pluginmcp.CallbackLimits{MaxRequestBytes: skilllearning.MaxCallbackBytes, MaxResponseBytes: skilllearning.MaxCallbackBytes}, conversation, read, model, admit)
+	return []frame.Implementation{conversation, read, model, admit}, nil
 }
 
 func (a *learningAdmission) admitDraft(candidate skilllearning.Proposal, sessionID identity.SessionID) (skilllearning.Admission, error) {
@@ -107,12 +108,12 @@ func (a *learningAdmission) admitDraft(candidate skilllearning.Proposal, session
 	return skilllearning.Admission{Accepted: true}, nil
 }
 
-func (s *SkillLearning) conversationCallback(plan runs.MaintenancePlan, state *learningAdmission) (pluginmcp.Callback, error) {
+func (s *SkillLearning) conversationService(plan runs.MaintenancePlan, state *learningAdmission) (frame.Implementation, error) {
 	method, err := skilllearning.ConversationMethod()
 	if err != nil {
-		return pluginmcp.Callback{}, err
+		return frame.Implementation{}, err
 	}
-	return pluginmcp.NewCallback(method, nil, func(_ context.Context, _ pluginmcp.Command[struct{}]) (result skilllearning.Conversation, err error) {
+	return method.ImplementQuery(func(context.Context, struct{}) (result skilllearning.Conversation, err error) {
 		defer func() { state.remember(learningSourceRevision{}, err) }()
 		if err := state.readConversation(); err != nil {
 			return result, err
@@ -125,36 +126,36 @@ func (s *SkillLearning) conversationCallback(plan runs.MaintenancePlan, state *l
 	})
 }
 
-func (s *SkillLearning) modelCallback(state *learningAdmission) (pluginmcp.Callback, error) {
+func (s *SkillLearning) modelService(state *learningAdmission) (frame.Implementation, error) {
 	budget := modeladapter.AuxiliaryBudget{MaxOutputTokens: skilllearning.MaxModelOutputTokens, MaxInputBytes: skilllearning.MaxModelInputBytes}
 	model := s.utility.Model(budget)
-	return pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[chat.Request]) (response *chat.Response, err error) {
+	return pluginsdk.ModelCallImplementation(func(ctx context.Context, id string, request chat.Request) (response *chat.Response, err error) {
 		defer func() { state.remember(learningSourceRevision{}, err) }()
-		if !admitsAuxiliaryText(chat.Request(command.Input), budget) {
+		if !admitsAuxiliaryText(request, budget) {
 			return nil, &frame.Refusal{Code: refusalModelEnvelope, Message: "skill learning: model envelope refused"}
 		}
-		input, err := command.RequestInput()
+		input, err := framevalue.EncodeJSON(request)
 		if err != nil {
 			return nil, err
 		}
-		if err := state.models.admit(string(command.ID), externalModelCall, input); err != nil {
+		if err := state.models.admit(id, externalModelCall, input); err != nil {
 			return nil, err
 		}
-		return model.Call(ctx, (*chat.Request)(&command.Input).Clone())
+		return model.Call(ctx, request.Clone())
 	})
 }
 
-func (s *SkillLearning) readRevisionCallback(state *learningAdmission) (pluginmcp.Callback, error) {
+func (s *SkillLearning) readRevisionService(state *learningAdmission) (frame.Implementation, error) {
 	readMethod, err := skilllearning.ReadSkillMethod()
 	if err != nil {
-		return pluginmcp.Callback{}, err
+		return frame.Implementation{}, err
 	}
-	read, err := pluginmcp.NewCallback(readMethod, nil, func(ctx context.Context, command pluginmcp.Command[skilllearning.ReadSkill]) (result skilllearning.ReadResult, err error) {
+	return readMethod.ImplementQuery(func(ctx context.Context, request skilllearning.ReadSkill) (result skilllearning.ReadResult, err error) {
 		defer func() { state.remember(learningSourceRevision{}, err) }()
 		if err := state.readSkill(); err != nil {
 			return result, err
 		}
-		current, revision, err := s.source.CurrentDocument(ctx, command.Input.Name)
+		current, revision, err := s.source.CurrentDocument(ctx, request.Name)
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, skillspec.ErrInvalidSkill) {
 			return result, nil
 		}
@@ -164,11 +165,10 @@ func (s *SkillLearning) readRevisionCallback(state *learningAdmission) (pluginmc
 		if current == nil {
 			return result, skillspec.ErrNilSkill
 		}
-		if current.Name != command.Input.Name {
+		if current.Name != request.Name {
 			return result, errors.New("skill learning: loaded skill has a different name")
 		}
 		state.remember(learningSourceRevision{name: current.Name, revision: revision}, nil)
 		return skilllearning.ReadResult{Revision: revision, Skill: &skilllearning.Skill{Name: current.Name, Description: current.Description, Instructions: current.Instructions}}, nil
 	})
-	return read, err
 }

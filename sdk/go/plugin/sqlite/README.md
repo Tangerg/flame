@@ -7,7 +7,7 @@ evidence contains no competing business result.
 
 ## Local commands
 
-`Command` and `RegisterCommand` accept a preparation callback that returns an
+`Command` and `CommandImplementation` accept a preparation callback that returns an
 immutable `CommandPlan[R]`. They open one independent Frame write transaction and
 run preparation under `RunReadSnapshot` within that transaction. The read lease
 allows the original snapshot to be inspected but physically prohibits mutation
@@ -28,7 +28,7 @@ unscoped read enters `Database.Read` or `Database.RunReadSnapshot`; rows and
 connection capabilities must be consumed before that callback returns.
 
 The classifier is used only during preparation. A mutation, cancellation, receipt
-write or transaction failure returns `plugin/mcp.ErrOutcomeUnconfirmed` and cannot
+write or transaction failure returns `frame.ErrOutcomeUnknown` and cannot
 be reclassified by the transport, even when its error chain contains a business
 refusal. Frame rolls back the complete write-set or fences its database if commit
 acknowledgement is indeterminate. An indeterminate command also returns
@@ -43,12 +43,9 @@ again. Reusing an identity with a changed method or original input is
 `frame/call.ErrConflict`. A pending receipt remains unconfirmed;
 its absence never authorizes an external retry.
 
-`ReadReceipt` and `RegisterReceipts` project the original method/input binding
+`ReadReceipt` and `Receipts` project the original method/input binding
 without entering the command. Use `errors.Is` for identity conflicts instead of
 matching error strings or importing Runtime internals.
-
-Registration captures the typed method by value. Replacing the caller's handle
-cannot change the published method's receipt identity or output validation.
 
 ## Commands with external work
 

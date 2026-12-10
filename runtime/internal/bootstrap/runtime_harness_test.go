@@ -102,8 +102,8 @@ func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *delivery
 	if err := host.bindEndpoint(api, replayStore, stores.ValidateDirectory); err != nil {
 		t.Fatalf("construct Runtime endpoint: %v; close: %v", err, host.Close())
 	}
-	if err := host.publishCallbacks(); err != nil {
-		t.Fatalf("publish Runtime callbacks: %v; close: %v", err, host.Close())
+	if err := host.publishHostServices(); err != nil {
+		t.Fatalf("publish host services: %v; close: %v", err, host.Close())
 	}
 	return host.application.recoverUncertainExecutions(t.Context())
 }

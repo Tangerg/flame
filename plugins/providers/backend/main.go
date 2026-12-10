@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func run(ctx context.Context, data string) (err error) {
@@ -20,11 +19,11 @@ func run(ctx context.Context, data string) (err error) {
 	if err != nil {
 		return err
 	}
-	server, err := newServer(store, deployments)
+	unit, err := newUnit(store, deployments)
 	if err != nil {
 		return err
 	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, unit)
 }
 
 func main() { backend.Main("model provider", run) }

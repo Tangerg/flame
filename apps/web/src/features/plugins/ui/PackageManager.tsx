@@ -573,7 +573,6 @@ function PackageProvenance({ installation }: { installation: PluginInstallation 
       contributions: selected.contributions.map((value) => ({
         id: value.id,
         server: value.server,
-        export: value.export,
         contract: pluginContract(value.contract).reference,
         composition: pluginContract(value.contract).composition,
         requires: value.requires.map((required) => ({

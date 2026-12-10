@@ -1,5 +1,11 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "github",
+      "command": "./bin/github"
+    }
+  ],
   "inputs": [
     {
       "id": "token",
@@ -87,7 +93,6 @@
       "id": "github-operations",
       "background": true,
       "server": "github",
-      "export": "github",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

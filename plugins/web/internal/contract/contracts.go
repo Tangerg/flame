@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
 	"github.com/Tangerg/flame/plugins/web/internal/wire"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/scope/tools/httpreq"
 	"github.com/Tangerg/scope/tools/web"
@@ -15,10 +15,10 @@ import (
 
 type Contracts struct {
 	Capability *plugincontract.Capability
-	Search     *pluginmcp.Method[web.SearchRequest, wire.SearchResponse]
-	Fetch      *pluginmcp.Method[web.FetchRequest, capture.Page]
-	Browse     *pluginmcp.Method[wire.BrowseInput, capture.Page]
-	Request    *pluginmcp.Method[httpreq.Request, httpreq.Response]
+	Search     frame.TypedMethod[web.SearchRequest, wire.SearchResponse]
+	Fetch      frame.TypedMethod[web.FetchRequest, capture.Page]
+	Browse     frame.TypedMethod[wire.BrowseInput, capture.Page]
+	Request    frame.TypedMethod[httpreq.Request, httpreq.Response]
 }
 
 func NewContracts() (Contracts, error) {
@@ -26,13 +26,13 @@ func NewContracts() (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
-	methods := pluginmcp.NewMethodSet(capability)
+	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability: capability,
-		Search:     pluginmcp.Implement[web.SearchRequest, wire.SearchResponse](methods, contracts.SearchV1Method),
-		Fetch:      pluginmcp.Implement[web.FetchRequest, capture.Page](methods, contracts.FetchV1Method),
-		Browse:     pluginmcp.Implement[wire.BrowseInput, capture.Page](methods, contracts.BrowseV1Method),
-		Request:    pluginmcp.Implement[httpreq.Request, httpreq.Response](methods, contracts.RequestV1Method),
+		Search:     plugincontract.Bind[web.SearchRequest, wire.SearchResponse](methods, contracts.SearchV1Method),
+		Fetch:      plugincontract.Bind[web.FetchRequest, capture.Page](methods, contracts.FetchV1Method),
+		Browse:     plugincontract.Bind[wire.BrowseInput, capture.Page](methods, contracts.BrowseV1Method),
+		Request:    plugincontract.Bind[httpreq.Request, httpreq.Response](methods, contracts.RequestV1Method),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

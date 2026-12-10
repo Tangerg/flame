@@ -44,7 +44,7 @@ func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 	if err := host.bindEndpoint(api, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 		t.Fatal(err)
 	}
-	if err := host.publishCallbacks(); err != nil {
+	if err := host.publishHostServices(); err != nil {
 		t.Fatal(err)
 	}
 	ctx := protocolLifecycleContext(t.Context())

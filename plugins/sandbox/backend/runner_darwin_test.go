@@ -51,7 +51,7 @@ func TestNativeExecutionConfinesEffectsAndReplaysTheOriginalOutcomeAfterReopen(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := runner.execute(t.Context(), contracts.Execute.Name(), "original", encoded)
+	result, err := runner.execute(t.Context(), contracts.Execute.Method().Name(), "original", encoded)
 	if err != nil || result.Status != sandbox.Completed || result.ExitCode != 7 || result.Stdout.Content != "unset" {
 		t.Fatalf("native isolation lost its outcome: %+v %v", result, err)
 	}
@@ -73,25 +73,25 @@ func TestNativeExecutionConfinesEffectsAndReplaysTheOriginalOutcomeAfterReopen(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	replay, err := runner.execute(t.Context(), contracts.Execute.Name(), "original", encoded)
+	replay, err := runner.execute(t.Context(), contracts.Execute.Method().Name(), "original", encoded)
 	if err != nil || !reflect.DeepEqual(replay, result) || calls != 1 {
 		t.Fatalf("replay repeated execution: %+v %v calls=%d", replay, err, calls)
 	}
 	changed := wire.ExecuteInput{Script: "exit 0", TimeoutMillis: 3000}
 	changedJSON, _ := framevalue.EncodeJSON(changed)
-	if _, err := runner.execute(t.Context(), contracts.Execute.Name(), "original", changedJSON); !errors.Is(err, frame.ErrConflict) {
+	if _, err := runner.execute(t.Context(), contracts.Execute.Method().Name(), "original", changedJSON); !errors.Is(err, frame.ErrConflict) {
 		t.Fatalf("accepted identity changed script: %v", err)
 	}
 	binary := wire.ExecuteInput{Script: "printf '\\377'", TimeoutMillis: 3000}
 	binaryJSON, _ := framevalue.EncodeJSON(binary)
-	output, err := runner.execute(t.Context(), contracts.Execute.Name(), "binary", binaryJSON)
+	output, err := runner.execute(t.Context(), contracts.Execute.Method().Name(), "binary", binaryJSON)
 	raw, decodeErr := base64.StdEncoding.DecodeString(output.Stdout.Content)
 	if err != nil || decodeErr != nil || output.Stdout.Encoding != sandbox.Base64 || string(raw) != "\xff" {
 		t.Fatalf("binary stdout was replaced: %+v %v %v", output, err, decodeErr)
 	}
 	deadline := wire.ExecuteInput{Script: "sleep 10 & wait", TimeoutMillis: 100}
 	deadlineJSON, _ := framevalue.EncodeJSON(deadline)
-	timed, err := runner.execute(t.Context(), contracts.Execute.Name(), "deadline", deadlineJSON)
+	timed, err := runner.execute(t.Context(), contracts.Execute.Method().Name(), "deadline", deadlineJSON)
 	if err != nil || timed.Status != sandbox.TimedOut || timed.DurationMillis > 3000 {
 		t.Fatalf("timeout did not terminate the command group: %+v %v", timed, err)
 	}
@@ -111,7 +111,7 @@ func TestUnknownNativeCommandCannotAcquireANewHostReadAfterRestart(t *testing.T)
 	contracts, _ := rpc.NewContracts()
 	input := wire.ExecuteInput{Script: "printf should-not-run", TimeoutMillis: 1000}
 	encoded, _ := framevalue.EncodeJSON(input)
-	if _, err := runner.execute(t.Context(), contracts.Execute.Name(), "unknown", encoded); !errors.Is(err, cause) {
+	if _, err := runner.execute(t.Context(), contracts.Execute.Method().Name(), "unknown", encoded); !errors.Is(err, cause) {
 		t.Fatalf("unexpected failure became a refusal: %v", err)
 	}
 	if err := db.Close(); err != nil {
@@ -123,13 +123,13 @@ func TestUnknownNativeCommandCannotAcquireANewHostReadAfterRestart(t *testing.T)
 	}
 	defer db.Close()
 	runner, _ = newRunner(db, filepath.Join(data, "scratch"), read)
-	if _, err := runner.execute(t.Context(), contracts.Execute.Name(), "unknown", encoded); !errors.Is(err, pluginstorage.ErrCommandUnconfirmed) || calls != 1 {
+	if _, err := runner.execute(t.Context(), contracts.Execute.Method().Name(), "unknown", encoded); !errors.Is(err, pluginstorage.ErrCommandUnconfirmed) || calls != 1 {
 		t.Fatalf("unknown admission repeated work: %v calls=%d", err, calls)
 	}
 	invalid := wire.ExecuteInput{Script: "printf before\x00after", TimeoutMillis: 1000}
 	invalidJSON, _ := framevalue.EncodeJSON(invalid)
 	for range 2 {
-		_, err := runner.execute(t.Context(), contracts.Execute.Name(), "invalid", invalidJSON)
+		_, err := runner.execute(t.Context(), contracts.Execute.Method().Name(), "invalid", invalidJSON)
 		refusal, known := errors.AsType[*frame.Refusal](err)
 		if !known || refusal.Code != "invalid_program" || calls != 1 {
 			t.Fatalf("local refusal did not settle before host access: %v", err)

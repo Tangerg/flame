@@ -7,13 +7,13 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/a2a/internal/contract"
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/tool"
 )
 
@@ -24,7 +24,7 @@ const (
 	cancelTaskTool  = "cancel_task"
 )
 
-const serverInstructions = "Message remote agents and track the tasks they run."
+const toolSummary = "Message remote agents and track the tasks they run."
 
 const (
 	listAgentsDescription = "List the remote agents you can message.\n\n" +
@@ -41,35 +41,48 @@ const (
 		"The returned state shows whether the task stopped; the agent may finish or refuse instead. If the call fails, check the task with a2a_get_task before retrying."
 )
 
-const capabilityExport = "remote-agents"
+const contribution = "remote-agents"
 
-func newServer(connector *connector) (*sdk.Server, error) {
+func newUnit(connector *connector) (backend.Unit, error) {
 	if connector == nil {
-		return nil, errors.New("a2a: connector is required")
+		return backend.Unit{}, errors.New("a2a: connector is required")
 	}
 	contracts, err := rpc.NewContracts()
 	if err != nil {
-		return nil, err
-	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.a2a", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
-	backend, err := pluginmcp.NewBackend(server)
-	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
 	tools, err := connector.tools(contracts)
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	if err := pluginsdk.RegisterTools(server, tools...); err != nil {
-		return nil, err
+	methods, err := connector.implementMethods(contracts)
+	if err != nil {
+		return backend.Unit{}, err
 	}
-	if err := connector.registerMethods(backend, contracts); err != nil {
-		return nil, err
-	}
-	if err := backend.Publish(); err != nil {
-		return nil, err
-	}
-	return server, nil
+	send, cancel := contracts.Send.Method().Name(), contracts.Cancel.Method().Name()
+	return backend.Unit{
+		Name:          "a2a",
+		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{contribution: methods},
+				ToolSummary:   toolSummary,
+				Tools:         tools,
+				ToolReceipts: func(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
+					switch input.Method {
+					case sendMessageTool:
+						input.Method = send
+					case cancelTaskTool:
+						input.Method = cancel
+					default:
+						return pluginsdk.ToolReceipt{}, nil
+					}
+					return connector.receipt(ctx, input)
+				},
+				Receipts: pluginstorage.Receipts(connector.db),
+			}, nil
+		},
+	}, nil
 }
 
 func (c *connector) tools(contracts rpc.Contracts) ([]tool.Tool, error) {
@@ -81,11 +94,11 @@ func (c *connector) tools(contracts rpc.Contracts) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	send, err := commandTool[wire.SendRequest](sendMessageTool, sendMessageDescription, contracts.Send.Name(), c.send)
+	send, err := commandTool[wire.SendRequest](sendMessageTool, sendMessageDescription, contracts.Send.Method().Name(), c.send)
 	if err != nil {
 		return nil, err
 	}
-	cancel, err := commandTool[wire.TaskRequest](cancelTaskTool, cancelTaskDescription, contracts.Cancel.Name(), c.cancel)
+	cancel, err := commandTool[wire.TaskRequest](cancelTaskTool, cancelTaskDescription, contracts.Cancel.Method().Name(), c.cancel)
 	if err != nil {
 		return nil, err
 	}
@@ -107,47 +120,28 @@ func (c *connector) statusTool(ctx context.Context, input wire.TaskRequest) (wir
 	return result, tool.FailureFromCause(kind, err)
 }
 
-func (c *connector) registerMethods(backend *pluginmcp.Backend, contracts rpc.Contracts) error {
-	receipts, err := pluginsdk.ToolReceiptQuery()
+func (c *connector) implementMethods(contracts rpc.Contracts) ([]frame.Implementation, error) {
+	agents, err := contracts.Agents.ImplementQuery(c.list)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return errors.Join(
-		pluginstorage.RegisterReceipts(backend, c.db),
-		contracts.Agents.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[struct{}]) (wire.Agents, error) {
-			return c.list(ctx, command.Input)
-		}),
-		contracts.Send.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.SendRequest]) (wire.Result, error) {
-			input, err := command.RequestInput()
-			if err != nil {
-				return wire.Result{}, err
-			}
-			return c.send(ctx, contracts.Send.Name(), string(command.ID), input)
-		}),
-		contracts.Status.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.TaskRequest]) (wire.Result, error) {
-			return c.status(ctx, command.Input)
-		}),
-		contracts.Cancel.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.TaskRequest]) (wire.Result, error) {
-			input, err := command.RequestInput()
-			if err != nil {
-				return wire.Result{}, err
-			}
-			return c.cancel(ctx, contracts.Cancel.Name(), string(command.ID), input)
-		}),
-		receipts.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginmcp.ReceiptRequest]) (pluginsdk.ToolReceipt, error) {
-			input := command.Input
-			switch input.Method {
-			case sendMessageTool:
-				input.Method = contracts.Send.Name()
-			case cancelTaskTool:
-				input.Method = contracts.Cancel.Name()
-			default:
-				return pluginsdk.ToolReceipt{}, nil
-			}
-			return c.receipt(ctx, input)
-		}),
-		backend.BindCapability(capabilityExport, contracts.Capability),
-	)
+	status, err := contracts.Status.ImplementQuery(c.status)
+	if err != nil {
+		return nil, err
+	}
+	send, err := contracts.Send.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.SendRequest) (wire.Result, error) {
+		return c.send(ctx, invocation.Member(), invocation.CommandID(), invocation.Input())
+	})
+	if err != nil {
+		return nil, err
+	}
+	cancel, err := contracts.Cancel.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.TaskRequest) (wire.Result, error) {
+		return c.cancel(ctx, invocation.Member(), invocation.CommandID(), invocation.Input())
+	})
+	if err != nil {
+		return nil, err
+	}
+	return []frame.Implementation{agents, status, send, cancel}, nil
 }
 
 func commandTool[P any](name, description, method string, execute func(context.Context, string, string, framevalue.JSON) (wire.Result, error)) (tool.Tool, error) {
@@ -156,7 +150,7 @@ func commandTool[P any](name, description, method string, execute func(context.C
 		if err != nil {
 			return wire.Result{}, err
 		}
-		input, err := pluginmcp.RequestInput(ctx)
+		input, err := pluginsdk.ToolInput(ctx)
 		if err != nil {
 			return wire.Result{}, err
 		}
@@ -165,11 +159,11 @@ func commandTool[P any](name, description, method string, execute func(context.C
 	})
 }
 
-func (c *connector) receipt(ctx context.Context, input pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
+func (c *connector) receipt(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
 	receipt, err := pluginstorage.ReadReceipt(ctx, c.db, input)
 	if err != nil || !receipt.Found {
 		return pluginsdk.ToolReceipt{}, err
 	}
-	result, err := pluginmcp.DecodeReply[wire.Result](receipt.Reply)
+	result, err := pluginsdk.DecodeReply[wire.Result](receipt.Reply)
 	return pluginsdk.ToolReceiptFrom(result, err, pluginsdk.RefusedToolFailure)
 }

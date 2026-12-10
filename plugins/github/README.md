@@ -3,7 +3,7 @@
 The optional `flame.github` backend reads GitHub.com issues, pull requests,
 discussion, reviews, changed files, CI checks and UTF-8 repository files. It also
 creates and edits issues, manages discussion and inline comments, creates PRs,
-submits reviews and performs guarded direct merges. Typed operations and MCP tools
+submits reviews and performs guarded direct merges. Typed operations and model Tools
 enter the same use cases. GitHub owns the upstream business facts. This backend
 owns original command admission, confirmed response receipts and read projections.
 It requests background work from Runtime, which owns Run admission, execution
@@ -210,7 +210,7 @@ Use the same `github-operations` contribution, installation target and complete
 generated contract. Human commands carry an idempotency key. Model tools obtain
 their logical identity from Runtime metadata; arguments cannot select another key.
 
-| Typed method                                  | MCP tool                      | Operation                                                                                            |
+| Typed method                                  | Model Tool                    | Operation                                                                                            |
 | --------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `flame.github/create-issue.v1`                | `create_issue`                | Create an issue with title, optional body, labels and assignees.                                     |
 | `flame.github/update-issue.v1`                | `update_issue`                | Patch supplied title/body/state/reason/labels/assignees.                                             |
@@ -280,7 +280,7 @@ Use generic `plugins.call` / `plugins call --request ...` with the contribution'
 installation, release, contract and an installation target. Queries have no command
 key or mutation receipt.
 
-| Typed method                                 | MCP tool                     | Input                                                                               |
+| Typed method                                 | Model Tool                   | Input                                                                               |
 | -------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------- |
 | `flame.github/list-issues.v1`                | `list_issues`                | `repository`, `state` (`open`, `closed`, `all`), `page` (positive), `limit` (1–100) |
 | `flame.github/get-issue.v1`                  | `get_issue`                  | `repository`, positive issue `number`                                               |
@@ -353,7 +353,7 @@ The plugin's `contractgen/` program owns its Portable definition. `make generate
 from the repository root refreshes `contracts/contract.generated.go` before the
 package and client projections. Handwritten DTOs and schema hooks in
 `internal/wire` remain independent of that generated descriptor. The backend and
-exported author implementation bind the published contract with `pluginmcp.Implement`;
+exported author implementation bind the published contract with `plugincontract.BindMethod`;
 an author's local `go generate` refreshes projections without redefining identity
 from relocated Go types.
 

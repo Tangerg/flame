@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func run(ctx context.Context, data string) (err error) {
@@ -15,15 +14,11 @@ func run(ctx context.Context, data string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	runner, err := newRunner(db, filepath.Join(data, "scratch"), coreHome)
+	unit, err := newUnit(db, filepath.Join(data, "scratch"))
 	if err != nil {
 		return err
 	}
-	server, err := newServer(runner)
-	if err != nil {
-		return err
-	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, unit)
 }
 
 func main() { backend.Main("sandbox", run) }

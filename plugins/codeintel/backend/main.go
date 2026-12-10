@@ -11,7 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/codeintel/internal/analyzer"
 	"github.com/Tangerg/flame/plugins/codeintel/internal/lsp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
 func run(ctx context.Context) (err error) {
@@ -39,11 +39,11 @@ func run(ctx context.Context) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, analysis.Close()) }()
-	server, err := newServer(analysis, formatting)
+	unit, err := newUnit(analysis, formatting)
 	if err != nil {
 		return err
 	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, unit)
 }
 
 func main() {

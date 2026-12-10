@@ -21,15 +21,15 @@ can share a server. Installation inspects metadata before any activation.
 Declare dependencies by local contract path, name, and optionality. Setup
 receives the frozen installed bindings. An absent optional collaborator is
 an empty binding list. A new selection affects future captures. Go authors
-register `pluginmcp.Backend.OnSetup` before publication and return a closer
-for acquired resources. TypeScript authors use the corresponding
+read them from `backend.Setup.Requirements` and register cleanup with the setup
+Lifetime; see the [Go plugin SDK](../sdk/go/plugin/README.md). TypeScript authors use the corresponding
 [backend SDK](../sdk/typescript/backend/README.md). Irreversible effects
 belong to typed commands with receipts. Use
 `flame plugins requirements --request '<JSON>'` to inspect current bindings
 and `flame plugins compositions` for explicit consumer order.
 
 Use `onDemandServers` for backends that serve explicit operations and stay
-disconnected until first use or reconnect. Background contributors and MCP Tool
+disconnected until first use or reconnect. Background contributors and Tool
 discovery require eager servers. Accepted calls retain their original attempt
 and receipt owner across connection replacement.
 

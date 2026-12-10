@@ -10,10 +10,12 @@ import (
 	"path/filepath"
 	"unicode/utf8"
 
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -78,49 +80,49 @@ func (s *store) list(ctx context.Context) ([]reviews.Snapshot, error) {
 	return []reviews.Snapshot{review.snapshot()}, nil
 }
 
-func (s *store) receipt(ctx context.Context, request pluginmcp.ReceiptRequest, updateMethod string) (pluginmcp.Receipt, error) {
+func (s *store) receipt(ctx context.Context, request pluginsdk.ReceiptRequest, updateMethod string) (pluginsdk.Receipt, error) {
 	if err := validateInvocationID(string(request.ID)); err != nil {
-		return pluginmcp.Receipt{}, err
+		return pluginsdk.Receipt{}, err
 	}
 	if request.Method != updateMethod {
-		return pluginmcp.Receipt{}, errors.New("reviews: receipt method conflicts")
+		return pluginsdk.Receipt{}, errors.New("reviews: receipt method conflicts")
 	}
 	var arguments, encoded []byte
 	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
 		return reader.QueryRowContext(ctx, `SELECT input_json, result FROM invocations WHERE id = ?`, request.ID).Scan(&arguments, &encoded)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return pluginmcp.Receipt{}, nil
+		return pluginsdk.Receipt{}, nil
 	}
 	if err != nil {
-		return pluginmcp.Receipt{}, err
+		return pluginsdk.Receipt{}, err
 	}
 	var input reviews.Update
 	if err := json.Unmarshal(arguments, &input, json.RejectUnknownMembers(true)); err != nil {
-		return pluginmcp.Receipt{}, err
+		return pluginsdk.Receipt{}, err
 	}
 	if err := s.inputSchema.Validate(arguments); err != nil {
-		return pluginmcp.Receipt{}, err
+		return pluginsdk.Receipt{}, err
 	}
 	admitted, err := framevalue.ParseJSON(arguments)
 	if err != nil {
-		return pluginmcp.Receipt{}, err
+		return pluginsdk.Receipt{}, err
 	}
 	if admitted.Digest() != request.InputDigest {
-		return pluginmcp.Receipt{}, errors.New("reviews: receipt input conflicts")
+		return pluginsdk.Receipt{}, errors.New("reviews: receipt input conflicts")
 	}
 	var result reviews.UpdateResult
 	if err := json.Unmarshal(encoded, &result, json.RejectUnknownMembers(true)); err != nil {
-		return pluginmcp.Receipt{}, err
+		return pluginsdk.Receipt{}, err
 	}
 	if err := result.Validate(); err != nil {
-		return pluginmcp.Receipt{}, err
+		return pluginsdk.Receipt{}, err
 	}
-	reply, err := pluginmcp.EncodeReply(result, nil, nil)
+	reply, err := pluginsdk.EncodeReply(result, nil, nil)
 	if err != nil {
-		return pluginmcp.Receipt{}, err
+		return pluginsdk.Receipt{}, err
 	}
-	return pluginmcp.Receipt{Found: true, Reply: reply.Bytes()}, nil
+	return pluginsdk.Receipt{Found: true, Reply: reply.Bytes()}, nil
 }
 
 func (s *store) update(ctx context.Context, invocationID string, admitted framevalue.JSON) (_ reviews.UpdateResult, err error) {
@@ -178,7 +180,7 @@ func (s *store) update(ctx context.Context, invocationID string, admitted framev
 		return err
 	})
 	if err != nil {
-		return reviews.UpdateResult{}, errors.Join(pluginmcp.ErrOutcomeUnconfirmed, err)
+		return reviews.UpdateResult{}, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
 	return result, nil
 }

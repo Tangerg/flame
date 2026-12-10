@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
@@ -91,46 +92,12 @@ func readRequirementCatalog(ctx context.Context, store Store, selections Selecti
 	return catalog, nil
 }
 
-func ProjectRequiredBindings(ctx context.Context, store Store, root plugin.Snapshot, server mcpserver.ServerName, binding framehost.BindingSnapshot) (*plugin.RequiredBindings, error) {
-	snapshots, err := store.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	catalog := requirementCatalog{installations: make(map[identity.InstallationID]plugin.Snapshot, len(snapshots))}
-	for _, snapshot := range snapshots {
-		catalog.installations[snapshot.Installation.ID()] = snapshot
-	}
-	return catalog.projectRequirements(root, server, binding)
-}
-
-func (c requirementCatalog) projectRequirements(current plugin.Snapshot, server mcpserver.ServerName, binding framehost.BindingSnapshot) (*plugin.RequiredBindings, error) {
-	var values []plugin.ResolvedRequirement
-	for _, contribution := range current.Selected.Declaration().Contributions {
-		if contribution.Server != server {
-			continue
-		}
-		collaborators, err := c.collaborators(current, contribution, binding)
-		if err != nil {
-			return nil, err
-		}
-		for index, required := range contribution.Requires {
-			bindings := collaborators[index].Bindings
-			value := plugin.ResolvedRequirement{Contribution: contribution.ID, ID: required.ID, Contract: required.Contract, Optional: required.Optional}
-			for _, binding := range bindings {
-				value.Bindings = append(value.Bindings, plugin.BoundContribution{Provider: plugin.Dependency{InstallationID: binding.InstallationID, Digest: binding.Digest}, Contribution: binding.ContributionID, Server: binding.ServerName, Export: binding.Export, Contract: binding.Contract})
-			}
-			values = append(values, value)
-		}
-	}
-	return plugin.NewRequiredBindings(values)
-}
-
 func (c requirementCatalog) binding(snapshot plugin.Snapshot, declaration plugin.Contribution) (ContributionBinding, error) {
 	id, err := snapshot.Installation.ServerID(declaration.Server)
 	if err != nil {
 		return ContributionBinding{}, err
 	}
-	return ContributionBinding{InstallationID: snapshot.Installation.ID(), ContributionID: declaration.ID, Digest: snapshot.Selected.Digest(), ServerID: id, ServerName: declaration.Server, Export: declaration.Export, Contract: declaration.Contract}, nil
+	return ContributionBinding{InstallationID: snapshot.Installation.ID(), ContributionID: declaration.ID, Digest: snapshot.Selected.Digest(), ServerID: id, ServerName: declaration.Server, Contract: declaration.Contract}, nil
 }
 
 func compareBindings(a, b ContributionBinding) int {
@@ -291,6 +258,11 @@ func (c requirementCatalog) plan(ctx context.Context, host framehost.Host, root 
 		if !found || !snapshot.Installation.Enabled() || snapshot.Selected.Digest() != current.Release {
 			return framehost.BindingPlan{}, fmt.Errorf("%s%s: %w", next.path, current, plugin.ErrUnavailable)
 		}
+		hosted, err := hostChoices(current, snapshot.Selected.Declaration().Isolated)
+		if err != nil {
+			return framehost.BindingPlan{}, err
+		}
+		choices = append(choices, hosted...)
 		for _, contribution := range snapshot.Selected.Declaration().Contributions {
 			if BackendUnit(contribution.Server) != current.UnitID {
 				continue
@@ -314,6 +286,57 @@ func (c requirementCatalog) plan(ctx context.Context, host framehost.Host, root 
 			}
 		}
 	}
-	plan, err := host.PlanUnit(ctx, "", unit, choices)
+	roots, err := backendExports(root, server)
+	if err != nil {
+		return framehost.BindingPlan{}, err
+	}
+	plan, err := host.PlanWith(ctx, "", choices, roots...)
 	return plan, FrameworkError(err)
+}
+
+// hostChoices binds a backend's host imports to its own host unit. An isolated
+// release receives no host services.
+func hostChoices(source framehost.UnitRef, isolated bool) ([]framehost.BindingChoice, error) {
+	server, err := BackendServer(source.UnitID)
+	if err != nil {
+		return nil, err
+	}
+	runtime, hosted, err := HostExports()
+	if err != nil {
+		return nil, err
+	}
+	provider := framehost.UnitRef{InstallationID: source.InstallationID, Release: source.Release, UnitID: HostUnit(server)}
+	choices := make([]framehost.BindingChoice, 0, 2)
+	for _, export := range []framehost.ExportDeclaration{runtime, hosted} {
+		choice := framehost.BindingChoice{Unit: source, Slot: export.Name, Providers: []framehost.ExportRef{}}
+		if !isolated {
+			choice.Providers = append(choice.Providers, provider.Export(export.Name, export.Contract))
+		}
+		choices = append(choices, choice)
+	}
+	return choices, nil
+}
+
+// backendExports roots a backend's plan at every export Runtime calls.
+func backendExports(root plugin.Snapshot, server mcpserver.ServerName) ([]framehost.ExportRef, error) {
+	source := framehost.UnitRef{InstallationID: root.Installation.ID().Host(), Release: root.Selected.Digest(), UnitID: BackendUnit(server)}
+	roots := []framehost.ExportRef{}
+	for _, name := range []string{backend.ReceiptsExport, backend.ToolsExport} {
+		ref, err := BackendExport(source, name)
+		if err != nil {
+			return nil, err
+		}
+		roots = append(roots, ref)
+	}
+	for _, contribution := range root.Selected.Declaration().Contributions {
+		if contribution.Server != server {
+			continue
+		}
+		ref, err := ContributionSource(ContributionBinding{InstallationID: root.Installation.ID(), Digest: root.Selected.Digest(), ServerName: server, ContributionID: contribution.ID, Contract: contribution.Contract})
+		if err != nil {
+			return nil, err
+		}
+		roots = append(roots, ref)
+	}
+	return roots, nil
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -38,7 +39,7 @@ func contributionMember[T any](release *plugin.Builder, kind plugin.ComponentKin
 	}}
 }
 
-func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Context, root packageFiles, nativeServers []string, hasQuery func(string) bool) error {
+func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Context, root packageFiles, hasQuery func(string) bool) error {
 	resources := declarationResources{root: root}
 	contributions := []declarationMember{
 		contributionMember(release, plugin.ComponentContribution, "contributions", func(w wireContribution) error {
@@ -116,7 +117,7 @@ func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Co
 		release.RequireIsolation()
 	}
 	if raw, found := members[managedBackendsMember]; found {
-		if err := admitManagedBackends(raw, release, root, nativeServers); err != nil {
+		if err := admitManagedBackends(raw, release, root); err != nil {
 			return err
 		}
 	}
@@ -278,7 +279,11 @@ func (r declarationResources) contribution(ctx context.Context, w wireContributi
 	if err != nil {
 		return plugin.Contribution{}, err
 	}
-	value := plugin.Contribution{Background: w.Background, AfterRun: w.AfterRun, ID: w.ID, Server: w.Server, Export: w.Export, Contract: contract.Identity()}
+	// Every backend also exports its receipts and Tools under these names.
+	if string(w.ID) == backend.ReceiptsExport || string(w.ID) == backend.ToolsExport {
+		return plugin.Contribution{}, fmt.Errorf("%w: contribution %q uses a reserved backend export", plugin.ErrInvalid, w.ID)
+	}
+	value := plugin.Contribution{Background: w.Background, AfterRun: w.AfterRun, ID: w.ID, Server: w.Server, Contract: contract.Identity()}
 	if w.ModelProviders != "" {
 		body, err := r.read(ctx, w.ModelProviders)
 		if err != nil {

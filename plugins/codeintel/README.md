@@ -15,7 +15,7 @@ Runtime retains path locks, read evidence, workspace identity, version checks an
 the acknowledged mutation result when optional analysis fails.
 
 Documents and formatted output are limited to 2 MiB so their worst-case JSON
-encoding fits the MCP transport. Go and JSON formatting run in process. Other
+encoding fits a Frame process frame. Go and JSON formatting run in process. Other
 supported text formats use `prettier` only for explicitly admitted workspaces.
 The optional installation input `prettier-workspaces` is a JSON array of absolute
 workspace directories, for example `["/work/project"]`. Omitted or empty grants

@@ -1,5 +1,11 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "a2a",
+      "command": "./bin/a2a"
+    }
+  ],
   "inputs": [
     {
       "id": "agents",
@@ -14,7 +20,6 @@
     {
       "id": "remote-agents",
       "server": "a2a",
-      "export": "remote-agents",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ]

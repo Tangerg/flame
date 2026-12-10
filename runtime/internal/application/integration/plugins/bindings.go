@@ -21,7 +21,6 @@ type ContributionBinding struct {
 	Digest         framevalue.Digest
 	ServerID       mcpserver.ID
 	ServerName     mcpserver.ServerName
-	Export         string
 	Contract       framevalue.JSON
 	Activation     plugin.Activation
 }
@@ -102,7 +101,7 @@ func resolveContribution(ctx context.Context, host framehost.Host, store Store, 
 	if err != nil {
 		return ContributionBinding{}, false, err
 	}
-	binding := ContributionBinding{InstallationID: record.Installation, ContributionID: contribution.ID, Digest: snapshot.Selected.Digest(), ServerID: id, ServerName: contribution.Server, Export: contribution.Export, Contract: contribution.Contract}
+	binding := ContributionBinding{InstallationID: record.Installation, ContributionID: contribution.ID, Digest: snapshot.Selected.Digest(), ServerID: id, ServerName: contribution.Server, Contract: contribution.Contract}
 	source, err := ContributionSource(binding)
 	if err != nil {
 		return ContributionBinding{}, false, err

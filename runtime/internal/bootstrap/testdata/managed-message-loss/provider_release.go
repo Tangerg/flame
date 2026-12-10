@@ -6,11 +6,11 @@ import (
 	"errors"
 	"os"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 )
 
 type releaseEvidenceFault struct {
-	commandID    pluginmcp.CommandID
+	commandID    string
 	withheldRead bool
 }
 
@@ -19,19 +19,13 @@ func (p *probe) interruptProviderRelease(original jsontext.Value, line []byte) (
 	if err := json.Unmarshal(original, &incoming); err != nil {
 		return nil, err
 	}
-	var reply struct {
-		Result jsontext.Value `json:"result"`
-	}
-	if err := json.Unmarshal(line, &reply); err != nil {
-		return nil, err
-	}
 	switch incoming.semantic() {
 	case p.method:
-		if _, err := pluginmcp.DecodeReply[struct{}](reply.Result); err != nil {
+		if _, err := decodeResult[struct{}](line); err != nil {
 			return nil, err
 		}
 		commandID := incoming.Params.CommandID
-		if err := commandID.Validate(); err != nil {
+		if err := pluginsdk.CommandID(commandID).Validate(); err != nil {
 			return nil, err
 		}
 		if p.providerRelease.commandID != "" {
@@ -41,15 +35,15 @@ func (p *probe) interruptProviderRelease(original jsontext.Value, line []byte) (
 		if err := os.WriteFile(p.evidence+".close", []byte(commandID), 0600); err != nil {
 			return nil, err
 		}
-	case pluginmcp.ReceiptMethod:
-		var lookup pluginmcp.ReceiptRequest
+	case commandReceiptMember:
+		var lookup pluginsdk.ReceiptRequest
 		if err := json.Unmarshal(incoming.Params.Input, &lookup); err != nil {
 			return nil, err
 		}
 		if lookup.Method != p.method {
 			return line, nil
 		}
-		receipt, err := pluginmcp.DecodeReply[pluginmcp.Receipt](reply.Result)
+		receipt, err := decodeResult[pluginsdk.Receipt](line)
 		if err != nil || !receipt.Found {
 			return nil, errors.Join(errors.New("provider release receipt was not committed"), err)
 		}

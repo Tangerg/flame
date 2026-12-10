@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk/mcp";
+import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 import { STAGED_OPERATIONS, formatSchema, officeFormatSchema } from "./content";
 import { authorSchema } from "./evidence";

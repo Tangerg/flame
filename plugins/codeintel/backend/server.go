@@ -5,53 +5,52 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/plugins/codeintel/internal/analyzer"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/codeintel"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/scope/core/tool"
 )
 
-const serverInstructions = "Navigate workspace code with language servers: definitions, references, symbols and diagnostics."
+const toolSummary = "Navigate workspace code with language servers: definitions, references, symbols and diagnostics."
 
-func newServer(analysis *analyzer.Analyzer, formatting formatter) (*sdk.Server, error) {
+func newUnit(analysis *analyzer.Analyzer, formatting formatter) (backend.Unit, error) {
 	if analysis == nil {
-		return nil, errors.New("code intelligence: analyzer is required")
+		return backend.Unit{}, errors.New("code intelligence: analyzer is required")
 	}
 	contract, err := codeintel.Contract()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
 	format, err := codeintel.FormatMethod()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
 	inspect, err := codeintel.InspectMethod()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.codeintel", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
-	backend, err := pluginmcp.NewBackend(server)
+	formatDocument, err := format.ImplementQuery(formatting.formatDocument)
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
+	}
+	inspection, err := inspect.ImplementQuery(analysis.Inspect)
+	if err != nil {
+		return backend.Unit{}, err
 	}
 	lsp, err := newQuery(analysis)
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	if err := errors.Join(
-		pluginsdk.RegisterTools(server, lsp),
-		format.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[codeintel.Document]) (codeintel.Transformation, error) {
-			return formatting.formatDocument(ctx, command.Input)
-		}),
-		inspect.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[codeintel.Inspection]) (codeintel.Report, error) {
-			return analysis.Inspect(ctx, command.Input)
-		}),
-		backend.BindCapability("code-intelligence", contract),
-	); err != nil {
-		return nil, err
-	}
-	if err := backend.Publish(); err != nil {
-		return nil, err
-	}
-	return server, nil
+	return backend.Unit{
+		Name:          "codeintel",
+		Contributions: map[string]*plugincontract.Capability{"code-intelligence": contract},
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{"code-intelligence": {formatDocument, inspection}},
+				ToolSummary:   toolSummary,
+				Tools:         []tool.Tool{lsp},
+			}, nil
+		},
+	}, nil
 }

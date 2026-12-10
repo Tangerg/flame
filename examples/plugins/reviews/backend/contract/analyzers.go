@@ -6,9 +6,8 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -42,11 +41,11 @@ type Findings struct {
 
 type AnalyzerContracts struct {
 	Capability *plugincontract.Capability
-	Analyze    *pluginmcp.Method[Snapshot, Findings]
+	Analyze    frame.TypedMethod[Snapshot, Findings]
 }
 
 func NewAnalyzerContracts() (AnalyzerContracts, error) {
-	method, err := pluginmcp.NewMethod[Snapshot, Findings](frame.MethodConfig{
+	method, err := frame.NewTypedMethod[Snapshot, Findings](frame.MethodConfig{
 		Name: "io.github.tangerg.flame.examples/reviews.analyze", Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Analyze an inspected review snapshot and return findings without changing its records.",
 	})

@@ -1,10 +1,15 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "knowledgebase",
+      "command": "./bin/knowledgebase"
+    }
+  ],
   "contributions": [
     {
       "id": "knowledgebase-operations",
       "server": "knowledgebase",
-      "export": "knowledgebase",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json",
       "requires": [
         {
@@ -22,7 +27,6 @@
     {
       "id": "knowledgebase-context",
       "server": "knowledgebase",
-      "export": "context",
       "contract": "io.github.tangerg.flame/contracts/context.generated.json"
     }
   ],

@@ -2,14 +2,11 @@ package plugin
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 // Project is the Run's captured Project identity, empty when its Session belongs
@@ -44,12 +41,3 @@ func ToolContextFromContext(ctx context.Context) (ToolContext, error) {
 }
 
 type toolContextKey struct{}
-
-func toolContextFromMetadata(metadata sdk.Meta) (ToolContext, error) {
-	encoded := metadata[pluginmcp.ToolContextMetadataKey]
-	var captured ToolContext
-	if err := json.Unmarshal(encoded, &captured, json.RejectUnknownMembers(true)); err != nil {
-		return ToolContext{}, err
-	}
-	return captured, captured.Validate()
-}

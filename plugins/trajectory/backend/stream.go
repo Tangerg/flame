@@ -7,63 +7,43 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"iter"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-type markdownEvent = pluginmcp.StreamValue[string, plugin.DocumentIdentity]
-
-func renderMarkdown(ctx context.Context, _ *sdk.ServerSession, cmd pluginmcp.Command[plugin.DocumentIdentity]) iter.Seq2[markdownEvent, error] {
-	return func(yield func(markdownEvent, error) bool) {
-		grant, err := pluginmcp.CallbackFromContext(ctx)
-		if err != nil {
-			yield(markdownEvent{}, err)
-			return
-		}
-		method, err := plugin.ReadDocumentRangeMethod()
-		if err != nil {
-			yield(markdownEvent{}, err)
-			return
-		}
-		source, err := readSessionSnapshot(ctx, cmd.Input, func(r plugin.DocumentRange) (string, error) { return pluginmcp.CallHost(ctx, grant, method, "", r) })
-		if err != nil {
-			yield(markdownEvent{}, err)
-			return
-		}
-		body, err := renderSessionMarkdown(source.Session, source.Items, source.ToolResults)
-		if err != nil {
-			yield(markdownEvent{}, err)
-			return
-		}
-		result := plugin.IdentifyDocument([]byte(body))
-		if err = result.Validate(); err != nil {
-			yield(markdownEvent{}, err)
-			return
-		}
-		for len(body) > 0 {
-			if err := ctx.Err(); err != nil {
-				yield(markdownEvent{}, err)
-				return
-			}
-			count := min(len(body), plugin.SessionDocumentChunkBytes)
-			for count < len(body) && !utf8.RuneStart(body[count]) {
-				count--
-			}
-			chunk := body[:count]
-			if !yield(pluginmcp.StreamChunk[plugin.DocumentIdentity](chunk), nil) {
-				return
-			}
-			body = body[count:]
-		}
-		yield(pluginmcp.StreamResult[string](result), nil)
+func renderMarkdown(ctx context.Context, host frame.Service, id plugin.DocumentIdentity, send frame.Send[string]) (plugin.DocumentIdentity, error) {
+	method, err := plugin.ReadDocumentRangeMethod()
+	if err != nil {
+		return plugin.DocumentIdentity{}, err
 	}
+	source, err := readSessionSnapshot(ctx, id, func(r plugin.DocumentRange) (string, error) { return method.Query(ctx, host, r) })
+	if err != nil {
+		return plugin.DocumentIdentity{}, err
+	}
+	body, err := renderSessionMarkdown(source.Session, source.Items, source.ToolResults)
+	if err != nil {
+		return plugin.DocumentIdentity{}, err
+	}
+	result := plugin.IdentifyDocument([]byte(body))
+	if err = result.Validate(); err != nil {
+		return plugin.DocumentIdentity{}, err
+	}
+	for len(body) > 0 {
+		count := min(len(body), plugin.SessionDocumentChunkBytes)
+		for count < len(body) && !utf8.RuneStart(body[count]) {
+			count--
+		}
+		if err := send(ctx, body[:count]); err != nil {
+			return plugin.DocumentIdentity{}, err
+		}
+		body = body[count:]
+	}
+	return result, nil
 }
 
 func readSessionSnapshot(ctx context.Context, id plugin.DocumentIdentity, read func(plugin.DocumentRange) (string, error)) (protocol.SessionArtifact, error) {

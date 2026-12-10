@@ -22,7 +22,7 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 	if err != nil {
 		return extension.AnnotationSource{}, framevalue.JSON{}, err
 	}
-	reply, err := invokeResolvedCommand(ctx, c, method.Name(), input, framevalue.JSON.Validate, func(ctx context.Context) (plugins.ContributionBinding, error) {
+	reply, err := invokeResolvedCommand(ctx, c, method.Method().Name(), input, framevalue.JSON.Validate, func(ctx context.Context) (plugins.ContributionBinding, error) {
 		binding, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
 		if err != nil {
 			return binding, err
@@ -34,7 +34,7 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 			return binding, plugin.ErrStale
 		}
 		return binding, nil
-	}, nil)
+	})
 	if err != nil {
 		if _, refused := errors.AsType[*frame.Refusal](err); refused && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
 			err = errors.Join(plugin.ErrInvalid, err)

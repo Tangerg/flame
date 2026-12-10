@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/samber/lo"
 	"go.opentelemetry.io/otel"
@@ -14,17 +13,15 @@ import (
 
 var tracer = otel.Tracer("github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp")
 
-func newConnections(ctx, lifetime context.Context, servers []mcpserver.Server, oauthSessions oauthSessionStore,
-	callbacks *pluginmcp.Callbacks,
-) (*connections, error) {
+func newConnections(ctx, lifetime context.Context, servers []mcpserver.Server, oauthSessions oauthSessionStore) (*connections, error) {
 	if lo.IsNil(ctx) {
 		return nil, errors.New("mcp: startup context is required")
 	}
 	if lo.IsNil(lifetime) {
 		return nil, errors.New("mcp: lifetime is required")
 	}
-	if lo.IsNil(oauthSessions) || callbacks == nil {
-		return nil, errors.New("mcp: oauth session store and Runtime callbacks are required")
+	if lo.IsNil(oauthSessions) {
+		return nil, errors.New("mcp: oauth session store is required")
 	}
 	seen := make(map[mcpserver.ID]struct{}, len(servers))
 	for _, srv := range servers {
@@ -36,7 +33,7 @@ func newConnections(ctx, lifetime context.Context, servers []mcpserver.Server, o
 			return nil, fmt.Errorf("mcp: invalid server %q: %w", srv.ID(), err)
 		}
 	}
-	c := &connections{lifetime: lifetime, callbacks: callbacks, oauthSessions: oauthSessions,
+	c := &connections{lifetime: lifetime, oauthSessions: oauthSessions,
 		sessions: make(map[*sdk.ClientSession]*ownedSession)}
 	c.client = newClient(c.toolListChanged)
 	if err := c.cancellationErr(ctx); err != nil {

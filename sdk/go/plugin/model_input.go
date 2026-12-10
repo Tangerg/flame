@@ -5,7 +5,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -25,8 +24,8 @@ func (r ModelInputRequest) Validate() error {
 	return r.Request.Validate()
 }
 
-func ModelInputMethod() (*pluginmcp.Method[ModelInputRequest, chat.Request], error) {
-	return pluginmcp.NewMethod[ModelInputRequest, chat.Request](frame.MethodConfig{Name: "flame.model-input/transform.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Transform the model-visible request before its final capacity admission while preserving the captured route and Tool contracts."})
+func ModelInputMethod() (frame.TypedMethod[ModelInputRequest, chat.Request], error) {
+	return frame.NewTypedMethod[ModelInputRequest, chat.Request](frame.MethodConfig{Name: "flame.model-input/transform.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Transform the model-visible request before its final capacity admission while preserving the captured route and Tool contracts."})
 }
 
 func ModelInputContract() (*plugincontract.Capability, error) { return modelInputContract() }

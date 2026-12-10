@@ -109,8 +109,10 @@ retire independently after their effects; they never join an ambient business
 transaction.
 
 `adapter/integration/model` owns provider construction, capability preservation,
-selection translation and evidence observation. `adapter/integration/mcp` owns
-source authorization and a single private connection ledger behind `Pool`. It
+selection translation and evidence observation. `adapter/integration/backend`
+runs each installed backend as a Frame process unit beside its native host unit
+and adapts its `tools` export into Scope Tools. `adapter/integration/mcp` owns
+user server authorization and a single private connection ledger behind `Pool`. It
 constructs the complete pool and admits startup attempts before releasing any
 configuration or handshake work. `delivery/http` passes fresh `protocol.CallMetadata`
 for each HTTP request; dispatch obtains request metadata only from that envelope.
@@ -242,21 +244,20 @@ MCP management reads, connected Tool counts, and execution publication derive fr
 
 The external MCP connector owns directory acceptance. Runtime projects the accepted definition or removal before settling local grant retirement and release of the connector lease. A settlement error reaches the caller while the connector's committed definition governs tool exposure.
 
-An admitted MCP Tool call receives Runtime's existing logical call identity in
-request metadata under the compiled `pluginmcp.InvocationMetadataKey`, beside
-origin, parent and concrete target. `sdk/go/plugin/mcp` owns this Flame business transport;
-Flame's `extension` package validates its product origin vocabulary. It is the same bounded
-identity committed with the Tool attempt, derived from Scope attribution and
-retained across approval and continuation; a provider's correlation ID is not a
-business retry identity. The Scope MCP adapter forwards this per-call projection.
-A backend may commit its own business transition and invocation receipt atomically,
+An admitted installed Tool call is a Frame command on the backend's `tools`
+export. Its command ID is `tool:` plus Runtime's logical call identity, and its
+invocation carries origin, parent and concrete target; Flame's `extension`
+package validates the origin vocabulary. It is the same bounded identity
+committed with the Tool attempt, derived from Scope attribution and retained
+across approval and continuation; a provider's correlation ID is not a business
+retry identity. A backend may commit its own business transition and invocation receipt atomically,
 as the [review example](../../examples/plugins/reviews/README.md) does. Runtime's
 command replay, approval and execution journals keep their existing owners, and
-backend business state never acquires a Runtime writer. This metadata conveys no
-authentication or dispatch grant. Unexpected MCP failures keep their existing
-unknown-effect semantics.
+backend business state never acquires a Runtime writer. The invocation conveys no
+authentication or dispatch grant. Unexpected handler failures keep their
+existing unknown-effect semantics.
 
-The product executor admits Interaction roots. Installed MCP Tools use the
+The product executor admits Interaction roots. Installed Tools use the
 existing Session-owned Run and Interrupt path. Ordinary React components consume
 captured public context and invoke canonical Runtime or installed operations;
 Session actions use the same component boundary and Session update owner.

@@ -4,18 +4,22 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"io"
 	"strings"
 
+	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/quotes"
+	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 	rpc "github.com/Tangerg/flame/plugins/knowledgebase/internal/contract"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+
+	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/content"
 	"github.com/Tangerg/scope/core/tool"
 )
@@ -28,7 +32,7 @@ const (
 	readResearchTool  = "read_research"
 )
 
-const serverInstructions = "Search and read the user's imported documents and reviewed research."
+const toolSummary = "Search and read the user's imported documents and reviewed research."
 
 const (
 	searchDescription = "Search the user's imported documents for passages relevant to a question.\n\n" +
@@ -49,112 +53,124 @@ const (
 
 const modelContextPassages = 4
 
-func newServer(library *library) (*sdk.Server, error) {
-	if library == nil {
-		return nil, errors.New("knowledge base: library is required")
+const contextContribution = "knowledgebase-context"
+
+func newUnit(store *store) (backend.Unit, error) {
+	if store == nil {
+		return backend.Unit{}, errors.New("knowledge base: store is required")
 	}
 	contracts, err := rpc.NewContracts()
 	if err != nil {
-		return nil, err
-	}
-	contextMethod, err := pluginsdk.ModelContextMethod()
-	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
 	contextContract, err := pluginsdk.ModelContextContract()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.knowledgebase", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
-	backend, err := pluginmcp.NewBackend(server)
+	artifacts, _, err := researchartifact.Contract()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	tools, err := knowledgeTools(library)
+	comparison, _, err := quotes.Contract()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	if err := pluginsdk.RegisterTools(server, tools...); err != nil {
-		return nil, err
-	}
-	if err := errors.Join(
-		backend.OnSetup(func(_ context.Context, setup pluginmcp.Setup) (io.Closer, error) {
-			library.captureBindings(setup)
-			return nil, nil
-		}),
-		pluginstorage.RegisterReceipts(backend, library.store.db),
-		contracts.AcceptWork.RegisterServer(backend, nil, library.acceptWork),
-		contracts.ReadWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.WorkRead]) (wire.WorkView, error) {
-			return library.readWork(ctx, command.Input)
-		}),
-		contracts.ListWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ProjectScope]) ([]wire.WorkReceipt, error) {
-			return library.store.listWork(ctx, command.Input)
-		}),
-		pluginstorage.RegisterCommand(backend, library.store.db, contracts.Move, classify, func(ctx context.Context, _ *sdk.ServerSession, input wire.MoveInput) (pluginstorage.CommandPlan[knowledge.Header], error) {
-			if err := requireHuman(ctx); err != nil {
-				return pluginstorage.CommandPlan[knowledge.Header]{}, err
-			}
-			return library.store.prepareMove(ctx, input)
-		}),
-		pluginstorage.RegisterCommand(backend, library.store.db, contracts.AcceptClaim, classify, func(ctx context.Context, _ *sdk.ServerSession, input wire.ClaimAcceptInput) (pluginstorage.CommandPlan[wire.ClaimReceipt], error) {
-			return library.store.acceptClaim(ctx, input)
-		}),
-		contracts.ReadClaim.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ClaimReadInput]) (wire.ClaimRead, error) {
-			return library.store.readClaim(ctx, command.Input)
-		}),
-		contracts.ListClaims.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ProjectScope]) ([]wire.ClaimSummary, error) {
-			return library.store.listClaims(ctx, command.Input)
-		}),
-		contracts.Import.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ImportInput]) (knowledge.Header, error) {
-			input, err := command.RequestInput()
+	return backend.Unit{
+		Name: "knowledgebase",
+		Contributions: map[string]*plugincontract.Capability{
+			contribution:        contracts.Capability,
+			contextContribution: contextContract,
+		},
+		Requirements: map[string]*plugincontract.Capability{
+			requirementSlot(researchArtifacts): artifacts,
+			requirementSlot(quotes.Export):     comparison,
+		},
+		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+			library, err := newLibrary(store, hostEmbedding(setup.Host), setup.Requirements)
 			if err != nil {
-				return knowledge.Header{}, err
+				return backend.Prepared{}, err
 			}
-			return library.importDocument(ctx, contracts.Import.Name(), string(command.ID), input)
-		}),
-		contracts.ImportPDF.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ImportPDFInput]) (knowledge.Header, error) {
-			return library.importPDF(ctx, command)
-		}),
-		contracts.CorrectPDF.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.CorrectPDFInput]) (knowledge.Header, error) {
-			return library.correctPDF(ctx, command)
-		}),
-		contracts.Reindex.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.DocumentInput]) (knowledge.Header, error) {
-			input, err := command.RequestInput()
+			operations, err := library.operations(contracts)
 			if err != nil {
-				return knowledge.Header{}, err
+				return backend.Prepared{}, err
 			}
-			return library.reindexDocument(ctx, contracts.Reindex.Name(), string(command.ID), input)
-		}),
-		pluginstorage.RegisterCommand(backend, library.store.db, contracts.Delete, classify, func(ctx context.Context, _ *sdk.ServerSession, input wire.DocumentInput) (pluginstorage.CommandPlan[bool], error) {
-			return library.store.prepareDeletion(ctx, input.ID, input.ExpectedRevision)
-		}),
-		contracts.List.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ListInput]) ([]knowledge.Summary, error) {
-			return library.store.summaries(ctx, command.Input.Project)
-		}),
-		contracts.Read.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ReadInput]) (wire.DocumentRead, error) {
-			return library.read(ctx, command.Input)
-		}),
-		contracts.ReadTable.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.TableInput]) (wire.TableRead, error) {
-			return library.readTable(ctx, command.Input)
-		}),
-		contracts.CompareQuotes.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.QuoteComparisonInput]) (wire.QuoteComparison, error) {
-			return library.compareQuotes(ctx, command.Input)
-		}),
-		contracts.Search.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.SearchInput]) ([]knowledge.Match, error) {
-			return library.search(ctx, command.Input)
-		}),
-		contextMethod.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginsdk.ModelContextRequest]) (pluginsdk.ModelContextResult, error) {
-			return library.contribute(ctx, command.Input)
-		}),
-		backend.BindCapability("knowledgebase", contracts.Capability),
-		backend.BindCapability("context", contextContract),
-	); err != nil {
-		return nil, err
+			contextMethod, err := pluginsdk.ModelContextMethod()
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			recall, err := contextMethod.ImplementQuery(func(ctx context.Context, input pluginsdk.ModelContextRequest) (pluginsdk.ModelContextResult, error) {
+				result, err := library.contribute(ctx, input)
+				return result, pluginsdk.Refuse(err, classify)
+			})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			tools, err := knowledgeTools(library)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{contribution: operations, contextContribution: {recall}},
+				ToolSummary:   toolSummary,
+				Tools:         tools,
+				Receipts:      pluginstorage.Receipts(store.db),
+			}, nil
+		},
+	}, nil
+}
+
+func query[Input, Output any](method frame.TypedMethod[Input, Output], read func(context.Context, Input) (Output, error)) (frame.Implementation, error) {
+	return method.ImplementQuery(func(ctx context.Context, input Input) (Output, error) {
+		output, err := read(ctx, input)
+		return output, pluginsdk.Refuse(err, classify)
+	})
+}
+
+func command[Input, Output any](method frame.TypedMethod[Input, Output], run func(context.Context, frame.Invocation, Input) (Output, error)) (frame.Implementation, error) {
+	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input Input) (Output, error) {
+		output, err := run(ctx, invocation, input)
+		return output, pluginsdk.Refuse(err, classify)
+	})
+}
+
+func (l *library) operations(contracts rpc.Contracts) ([]frame.Implementation, error) {
+	implementations := []frame.Implementation{}
+	var failures []error
+	add := func(implementation frame.Implementation, err error) {
+		implementations = append(implementations, implementation)
+		failures = append(failures, err)
 	}
-	if err := backend.Publish(); err != nil {
-		return nil, err
-	}
-	return server, nil
+	add(command(contracts.AcceptWork, l.acceptWork))
+	add(query(contracts.ReadWork, l.readWork))
+	add(query(contracts.ListWork, l.store.listWork))
+	add(pluginstorage.CommandImplementation(l.store.db, contracts.Move, classify, func(ctx context.Context, input wire.MoveInput) (pluginstorage.CommandPlan[knowledge.Header], error) {
+		if err := requireHuman(ctx); err != nil {
+			return pluginstorage.CommandPlan[knowledge.Header]{}, err
+		}
+		return l.store.prepareMove(ctx, input)
+	}))
+	add(pluginstorage.CommandImplementation(l.store.db, contracts.AcceptClaim, classify, l.store.acceptClaim))
+	add(query(contracts.ReadClaim, l.store.readClaim))
+	add(query(contracts.ListClaims, l.store.listClaims))
+	add(command(contracts.Import, func(ctx context.Context, invocation frame.Invocation, _ wire.ImportInput) (knowledge.Header, error) {
+		return l.importDocument(ctx, invocation.Member(), invocation.CommandID(), invocation.Input())
+	}))
+	add(command(contracts.ImportPDF, l.importPDF))
+	add(command(contracts.CorrectPDF, l.correctPDF))
+	add(command(contracts.Reindex, func(ctx context.Context, invocation frame.Invocation, _ wire.DocumentInput) (knowledge.Header, error) {
+		return l.reindexDocument(ctx, invocation.Member(), invocation.CommandID(), invocation.Input())
+	}))
+	add(pluginstorage.CommandImplementation(l.store.db, contracts.Delete, classify, func(ctx context.Context, input wire.DocumentInput) (pluginstorage.CommandPlan[bool], error) {
+		return l.store.prepareDeletion(ctx, input.ID, input.ExpectedRevision)
+	}))
+	add(query(contracts.List, func(ctx context.Context, input wire.ListInput) ([]knowledge.Summary, error) {
+		return l.store.summaries(ctx, input.Project)
+	}))
+	add(query(contracts.Read, l.read))
+	add(query(contracts.ReadTable, l.readTable))
+	add(query(contracts.CompareQuotes, l.compareQuotes))
+	add(query(contracts.Search, l.search))
+	return implementations, errors.Join(failures...)
 }
 
 // The model reads only the documents of the Project its Run captured.
@@ -213,9 +229,9 @@ func knowledgeTools(library *library) ([]tool.Tool, error) {
 }
 
 func requireHuman(ctx context.Context) error {
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return err
+	invocation, ok := framecall.InvocationFrom(ctx)
+	if !ok {
+		return errors.New("knowledge base: the call has no invocation")
 	}
 	if invocation.Origin != extension.Human {
 		return errHumanRequired

@@ -26,10 +26,6 @@ import (
 const maxPackageBytes int64 = 128 << 20
 const maxManifestBytes int64 = 4 << 20
 
-const (
-	mcpManifestFile = "mcp.json"
-)
-
 var errResourceLimit = errors.New("pluginpackage: resource limit exceeded")
 
 type releaseCatalog interface {

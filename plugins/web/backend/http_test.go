@@ -14,7 +14,6 @@ import (
 
 	rpc "github.com/Tangerg/flame/plugins/web/internal/contract"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/tool"
@@ -37,7 +36,7 @@ func httpFixture(t *testing.T, config httpreq.ClientConfig) (*requests, string, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return requests, contracts.Request.Name(), path
+	return requests, contracts.Request.Method().Name(), path
 }
 
 func httpInput(t *testing.T, request httpreq.Request) framevalue.JSON {
@@ -88,7 +87,7 @@ func TestHTTPOriginalResultSurvivesRestartWithoutAnotherRequest(t *testing.T) {
 	if _, err := restarted.execute(t.Context(), method, "original", changed); !errors.Is(err, frame.ErrConflict) {
 		t.Fatalf("changed request reused identity: %v", err)
 	}
-	receipt, err := restarted.receipt(t.Context(), pluginmcp.ReceiptRequest{ID: "original", Method: method, InputDigest: input.Digest()})
+	receipt, err := restarted.receipt(t.Context(), pluginsdk.ReceiptRequest{ID: "original", Method: method, InputDigest: input.Digest()})
 	if err != nil || receipt.Result == nil || receipt.Result.IsError {
 		t.Fatalf("original tool receipt: %+v %v", receipt, err)
 	}

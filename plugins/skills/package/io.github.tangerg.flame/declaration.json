@@ -1,5 +1,11 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "skills",
+      "command": "./bin/skills"
+    }
+  ],
   "components": [
     {
       "id": "skills",
@@ -24,7 +30,6 @@
     {
       "id": "skill-learning",
       "server": "skills",
-      "export": "skill-learning",
       "afterRun": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }

@@ -2,17 +2,16 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
-
-	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
 
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	"github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	plancontract "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func author(proposal planworkflow.Proposal) (planworkflow.Decision, error) {
@@ -59,45 +58,54 @@ func review(document planworkflow.Document) (string, error) {
 	return text.String(), nil
 }
 
-func run(ctx context.Context, _ string) (err error) {
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.plans", Version: "1.2.0"}, nil)
-	host, err := pluginmcp.NewBackend(server)
+const (
+	planContribution       = "plan-workflow"
+	compactionContribution = "plan-compaction"
+)
+
+func run(ctx context.Context, _ string) error {
+	contract, err := plancontract.Contract()
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, host.Close()) }()
-	method, err := planmcp.AuthorMethod()
+	compaction, err := plugin.CompactionContract()
 	if err != nil {
 		return err
 	}
-	if err := method.RegisterServer(host, nil, func(_ context.Context, _ *sdk.ServerSession, call pluginmcp.Command[planworkflow.Proposal]) (planworkflow.Decision, error) {
-		return author(call.Input)
-	}); err != nil {
-		return err
-	}
-	reviewer, err := planmcp.ReviewMethod()
+	authorMethod, err := plancontract.AuthorMethod()
 	if err != nil {
 		return err
 	}
-	if err := reviewer.RegisterServer(host, nil, func(_ context.Context, _ *sdk.ServerSession, call pluginmcp.Command[planworkflow.Document]) (string, error) {
-		return review(call.Input)
-	}); err != nil {
-		return err
-	}
-	contract, err := planmcp.Contract()
+	authoring, err := authorMethod.ImplementQuery(func(_ context.Context, proposal planworkflow.Proposal) (planworkflow.Decision, error) {
+		return author(proposal)
+	})
 	if err != nil {
 		return err
 	}
-	if err := host.BindCapability("plans", contract); err != nil {
+	reviewMethod, err := plancontract.ReviewMethod()
+	if err != nil {
 		return err
 	}
-	if err := plugin.RegisterCompactionInstructions(host, compactionInstructions); err != nil {
+	reviewing, err := reviewMethod.ImplementQuery(func(_ context.Context, document planworkflow.Document) (string, error) {
+		return review(document)
+	})
+	if err != nil {
 		return err
 	}
-	if err := host.Publish(); err != nil {
+	instructions, err := plugin.CompactionInstructionsImplementation(compactionInstructions)
+	if err != nil {
 		return err
 	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, backend.Unit{
+		Name:          "plans",
+		Contributions: map[string]*plugincontract.Capability{planContribution: contract, compactionContribution: compaction},
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			return backend.Prepared{Contributions: map[string][]frame.Implementation{
+				planContribution:       {authoring, reviewing},
+				compactionContribution: {instructions},
+			}}, nil
+		},
+	})
 }
 
 func main() { backend.Main("plan workflow", run) }

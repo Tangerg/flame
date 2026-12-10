@@ -1,6 +1,14 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
-  "onDemandServers": ["goals"],
+  "managedBackends": [
+    {
+      "id": "goals",
+      "command": "./bin/goals"
+    }
+  ],
+  "onDemandServers": [
+    "goals"
+  ],
   "components": [
     {
       "id": "edit-objective",
@@ -25,7 +33,6 @@
     {
       "id": "goal-workflow",
       "server": "goals",
-      "export": "goals",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ]

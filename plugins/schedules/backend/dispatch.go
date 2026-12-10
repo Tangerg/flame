@@ -3,10 +3,11 @@ package main
 import (
 	"context"
 	"errors"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
@@ -23,14 +24,14 @@ func (s dispatchCommit) AcceptRun(ctx context.Context, request schedule.RunReque
 		if err := s.store.AcceptRun(ctx, request); err != nil {
 			return err
 		}
-		result, err := pluginmcp.EncodeReply(schedule.NewRunReference(request), nil, nil)
+		result, err := pluginsdk.EncodeReply(schedule.NewRunReference(request), nil, nil)
 		if err != nil {
 			return err
 		}
 		return s.command.Complete(ctx, result.Bytes())
 	})
 	if err != nil {
-		return errors.Join(pluginmcp.ErrOutcomeUnconfirmed, err)
+		return errors.Join(frame.ErrOutcomeUnknown, err)
 	}
 	return nil
 }

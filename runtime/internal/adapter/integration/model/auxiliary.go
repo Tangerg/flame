@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
@@ -162,10 +161,10 @@ func (r AuxiliaryResolver) Complete(ctx context.Context, prompt AuxiliaryPrompt)
 	}
 	id := uuid.NewString()
 	invocation := framecall.Invocation{ID: id, Origin: extension.Automatic, Parent: operation.Identity(ctx), Target: framecall.Target{Scope: extension.ScopeCall, Reference: id}}
-	if parent, err := pluginmcp.InvocationFromContext(ctx); err == nil {
+	if parent, found := framecall.InvocationFrom(ctx); found {
 		invocation.Origin, invocation.Parent = parent.Origin, parent.ID
 	}
-	ctx, err = pluginmcp.WithInvocation(ctx, invocation)
+	ctx, err = framecall.WithInvocation(ctx, invocation)
 	if err != nil {
 		return "", err
 	}

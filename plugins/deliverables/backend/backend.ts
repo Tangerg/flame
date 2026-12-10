@@ -1,15 +1,14 @@
 import { ASSET_MIME } from "../contracts/media";
-import { mkdirSync, lstatSync, realpathSync } from "node:fs";
+import { mkdirSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import {
   Backend,
   Capability,
   Refusal,
   canonicalJSON,
+  parseJSON,
   type CallContext,
-  type CapabilityDescriptor,
-} from "@flame/backend-sdk/mcp";
-import { toolReceipts } from "@flame/backend-sdk";
+} from "@flame/backend-sdk";
 import descriptor, {
   METHODS,
   schemas,
@@ -30,10 +29,9 @@ import {
 import { snakeKeys } from "./model-view";
 import { Application, decodeInput, type Operation } from "./application";
 import { salesReader } from "./sales";
+import { salesDependency } from "../contracts/sales";
 import { Engine } from "./engine";
 import { Formats } from "./format-process";
-import manifest from "../package/plugin.json";
-import artifactDescriptor from "../package/io.github.tangerg.flame/research-artifact/research-artifact.generated.json";
 import { z } from "zod";
 
 const projectScoped: ReadonlySet<string> = new Set([
@@ -54,19 +52,36 @@ export function createBackend(
   environment: NodeJS.ProcessEnv,
   formatEntry: string,
 ): Backend {
+  const root = environment.PLUGIN_ROOT;
   const data = environment.PLUGIN_DATA;
-  if (!data || !isAbsolute(data))
+  if (!root || !isAbsolute(root) || !data || !isAbsolute(data))
     throw new Error(
-      "deliverables: absolute private plugin data directory is required",
+      "deliverables: absolute plugin resource and data directories are required",
+    );
+  // Published descriptors are read as text so their int64 bounds parse exactly.
+  const published = (path: string) =>
+    new Capability(
+      parseJSON(
+        readFileSync(join(root, "io.github.tangerg.flame", path), "utf8"),
+      ),
     );
   const backend = new Backend({
-    name: manifest.name,
-    version: manifest.version,
-    instructions:
+    name: "deliverables",
+    toolSummary:
       "Create, edit, review and export documents, spreadsheets, slide decks and PDFs.",
   });
   const tools: Partial<Record<Operation, ModelTool>> = modelTools;
   const contract = new Capability(descriptor);
+  const artifact = published(
+    "research-artifact/research-artifact.generated.json",
+  );
+  backend.contribute("deliverables", contract);
+  backend.contribute("research-artifact", artifact);
+  const sales = backend.requires(
+    "deliverables",
+    salesDependency,
+    published("sales-analysis/analysis.generated.json"),
+  );
   let archive: Archive;
   let application: Application;
   backend.onSetup((context) => {
@@ -88,24 +103,22 @@ export function createBackend(
       archive,
       engine,
       formats,
-      salesReader(context),
+      salesReader(context.requirements[sales]!),
     );
-    return {
-      close: async () => {
-        const results = await Promise.allSettled([
-          engine.close(),
-          formats.close(),
-        ]);
-        const failures = results.flatMap((result) =>
-          result.status === "rejected" ? [result.reason] : [],
+    context.defer(async () => {
+      const results = await Promise.allSettled([
+        engine.close(),
+        formats.close(),
+      ]);
+      const failures = results.flatMap((result) =>
+        result.status === "rejected" ? [result.reason] : [],
+      );
+      if (failures.length)
+        throw new AggregateError(
+          failures,
+          "deliverables: process shutdown is unconfirmed",
         );
-        if (failures.length)
-          throw new AggregateError(
-            failures,
-            "deliverables: process shutdown is unconfirmed",
-          );
-      },
-    };
+    });
   });
   for (const definition of definitions) {
     const { operation, input, audience } = definition;
@@ -131,12 +144,9 @@ export function createBackend(
         title: tool.title,
         description: tool.description,
         inputSchema: z.toJSONSchema(modelSchema) as { type: "object" },
-        annotations: {
-          readOnlyHint: method.descriptor.kind === "query",
-          destructiveHint: ["remove", "discard"].includes(operation),
-          idempotentHint: method.descriptor.kind === "query",
-          openWorldHint: false,
-        },
+        ...(method.descriptor.kind === "query"
+          ? { effect: "safe" as const }
+          : {}),
       },
       async (context, value) => {
         const decoded = {
@@ -185,11 +195,7 @@ export function createBackend(
       inputSchema: z.toJSONSchema(modelInput(viewPage.input)) as {
         type: "object";
       },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        openWorldHint: false,
-      },
+      effect: "safe",
     },
     (context, value) => {
       context.signal.throwIfAborted();
@@ -199,41 +205,36 @@ export function createBackend(
       );
       const result = application.page(viewPage.input.parse(input).assetId);
       return {
-        content: [
-          { type: "text", text: canonicalJSON(snakeKeys(result.metadata)) },
-          { type: "image", data: result.base64, mimeType: ASSET_MIME.png },
-        ],
-        structuredContent: result.metadata,
+        output: {
+          content: [
+            { kind: "text", text: canonicalJSON(snakeKeys(result.metadata)) },
+            {
+              kind: "media",
+              media: {
+                mime: ASSET_MIME.png,
+                source: { kind: "bytes", bytes: result.base64 },
+              },
+            },
+          ],
+          details: result.metadata,
+        },
       };
     },
   );
-  backend.receipts((_context, request) => archive.receipt(request, "command"));
-  toolReceipts(backend, (_context, request) => {
+  backend.receipts((request) => archive.receipt(request, "command"));
+  backend.toolReceipts((request) => {
     const receipt = archive.receipt(request, "tool");
     if (!receipt.found) return {};
     const reply = receipt.reply!;
-    const result = toolResult(
-      reply,
-      "value" in reply
-        ? commandProjection(request.method, reply.value)
-        : undefined,
-    );
     return {
-      result: {
-        output: {
-          content: result.content.map((part) => ({
-            kind: "text",
-            text: part.text,
-          })),
-          ...(result.structuredContent === undefined
-            ? {}
-            : { details: result.structuredContent }),
-        },
-        ...(result.isError ? { isError: true } : {}),
-      },
+      result: toolResult(
+        reply,
+        "value" in reply
+          ? commandProjection(request.method, reply.value)
+          : undefined,
+      ),
     };
   });
-  const artifact = new Capability(artifactDescriptor as CapabilityDescriptor);
   const artifactInput = z.strictObject({
     project: z.string().min(1).max(256),
     id: schemas.header.shape.id,
@@ -253,7 +254,5 @@ export function createBackend(
     (value) => pdfInput.parse(decodeInput(pdfInput, value)),
     (_context, value) => application.researchExtraction(value),
   );
-  backend.bindCapability("research-artifact", artifact);
-  backend.bindCapability("deliverables", contract);
   return backend;
 }

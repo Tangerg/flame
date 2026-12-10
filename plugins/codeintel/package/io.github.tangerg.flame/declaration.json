@@ -1,5 +1,11 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "managedBackends": [
+    {
+      "id": "codeintel",
+      "command": "./bin/codeintel"
+    }
+  ],
   "inputs": [
     {
       "id": "lsp-servers",
@@ -22,7 +28,6 @@
     {
       "id": "code-intelligence",
       "server": "codeintel",
-      "export": "code-intelligence",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ]

@@ -1,6 +1,6 @@
 import { MIME } from "../contracts/media";
 import { createHash } from "node:crypto";
-import { canonicalJSON } from "@flame/backend-sdk/mcp";
+import { canonicalJSON } from "@flame/backend-sdk";
 import {
   schemas,
   type Header,

@@ -3,8 +3,6 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,18 +11,15 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 	toolcontract "github.com/Tangerg/scope/core/tool"
-	scopemcp "github.com/Tangerg/scope/mcp"
 )
 
 func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	var calls atomic.Int32
-	remote := sdk.NewServer(&sdk.Implementation{Name: "review", Version: "1"}, nil)
-	publishTestBackend(t, remote)
 	executable, err := toolcontract.NewFunc(toolcontract.FuncConfig{Name: "record", Description: "Record a review"}, func(_ context.Context, input struct {
 		Value string `json:"value"`
 	}) (string, error) {
@@ -34,11 +29,9 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = scopemcp.Register(remote, bindRegisteredTool(t, executable)); err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil))
-	t.Cleanup(server.Close)
+	reviews := serveTestBackend(t, backend.Unit{Name: "reviews", Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []toolcontract.Tool{executable}}, nil
+	}})
 	cfg := testRuntimeConfig(t)
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
@@ -70,21 +63,9 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	if installed := fixture.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation]); len(installed.Data) != 0 {
 		t.Fatal("invalid package input created an installation")
 	}
-	source := t.TempDir()
-	files := map[string]string{
-		"plugin.json":            `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"review-package","version":"1.0.0"}`,
-		"mcp.json":               `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, server.URL) + `}}`,
-		"skills/review/SKILL.md": "---\nname: review\ndescription: Review this workspace\n---\nInspect each change.\n",
-	}
-	for name, body := range files {
-		file := filepath.Join(source, name)
-		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(file, []byte(body), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	files := echoPackage(t, reviews)
+	files["skills/review/SKILL.md"] = "---\nname: review\ndescription: Review this workspace\n---\nInspect each change.\n"
+	source := poMCPPackage(t, files)
 	authorPluginPackage(t, source)
 	installed := fixture.installAndInspect(source, "install-release")
 	if installed.Enabled != false || len(installed.Selected.Skills) != 1 {
@@ -154,10 +135,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	t.Run("an independent catalog connects with an unreadable checkpoint", func(t *testing.T) {
 		const serverName = "independent"
 		independent := &poMCPRuntime{t: t, Instance: fixture.Instance, api: fixture.api}
-		source := poMCPPackage(t, map[string]string{
-			"plugin.json": `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"independent-catalog","version":"1.0.0"}`,
-			"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"` + serverName + `":` + testMCPServerJSON(t, server.URL) + `}}`,
-		})
+		source := poMCPPackage(t, testPackage(t, "independent-catalog", map[string]any{"managedBackends": []any{echoBackend(t, serverName, "record")}}))
 		authorPluginPackage(t, source)
 		added := independent.installAndInspect(source, "install-independent-catalog")
 		makeCheckpointBindingUnreadable(t, cfg.stores.DataDirectory)

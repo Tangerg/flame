@@ -70,9 +70,8 @@ The original Tool JSON, result or business refusal commits in the same private
 receipt database as the mutation. Read-only recovery returns that original
 outcome after later edits, deletion or backend restart without redispatching.
 
-Optional model work uses the public SDK's invocation-scoped `CallbackRef`, bound
-to this concrete backend generation. Runtime owns one lazily opened loopback
-callback endpoint, shared by concurrent calls. Memory publishes its caller budget
+Optional model work calls the host's model and embedding methods within the
+invoking call, bound to this concrete backend instance. Memory publishes its caller budget
 from the Go business owner as `contracts/caller-policy.generated.json`; the same
 generation emits the Core caller's compiled projection. The calling operation
 allocates two calls for extraction plus curation or query plus corpus embedding.
@@ -85,14 +84,13 @@ authority and does not resolve an embedder. Its component lists and adds project
 memory under `context.project` when the active Session has one, and under the
 folder otherwise. Installed Memory Tool completion,
 including an unconfirmed reply, invalidates human reads so they reread the owner.
-The shared callback endpoint imposes no Memory policy. The reference carries no Runtime bearer
-or provider credential and expires when the owning call or backend generation
-ends. Withdrawal cancels and joins admitted callbacks, including incomplete
-request bodies. Standard MCP sampling is not used. An absent embedder or failed
+The host methods impose no Memory policy. Their grant carries no Runtime bearer
+or provider credential and expires when the owning call or backend instance
+ends. Withdrawal cancels and joins admitted host calls. An absent embedder or failed
 optional embedding request permits keyword ranking; a storage failure remains
 an error. The Tool's configured collaborator-resolution failure is explicit
 before dispatch rather than being treated as an absent model role. The same rule
-applies to human search. Callback references travel only in invocation metadata,
+applies to human search. The host grant travels only with the Frame call,
 never in search or maintenance business input or durable routing/receipt records.
 
 Keyword fallback separates Latin words from unspaced Chinese/Japanese text and
@@ -102,19 +100,15 @@ results. A Chinese question no longer has to appear verbatim in a memory item to
 match. This remains a bounded lexical fallback, not a second semantic model or a
 guarantee that a positively ranked item answers the question.
 
-Text embedding now uses the public SDK `flame.model/embed-texts.v2` callback.
-Workspace, Project and optional vector-space identity use `plugin.ToolContext`; callback
-credentials travel only in the existing public callback metadata. The private
-Memory scope codec and embedding method are deleted. Rebuild Runtime and this
-backend together; no legacy metadata reader is retained. This changes neither
-private data nor command receipt formats. Core constructs its operation-scoped
+Text embedding uses the host's `flame.model/embed-texts.v2` method. Workspace,
+Project and optional vector-space identity use `plugin.ToolContext`. Core constructs its operation-scoped
 grant from the published caller policy and public SDK contracts, without importing
 the private backend. Query collaborators inherit the same admitted invocation
 as the backend query, including original origin and parent identity.
 
-The actual Memory tool adapter captures the Run workspace, original invocation
-metadata and the executable's concrete callback session before dispatch. The
-generic MCP pool knows no Memory service type or model DTO. After preparation it
+The installed Tool adapter captures the Run workspace, original invocation and
+the backend's concrete instance before dispatch. The generic backend adapter
+knows no Memory service type or model DTO. After preparation it
 rechecks source/configuration/session authority and cancellation; refusal releases
 the grant without calling the backend. Every dispatched call releases its grant
 after settlement, including a failed or missing reply.
@@ -173,7 +167,7 @@ Model prompts and their resource envelope belong to `internal/coordination`.
 The workflow validates its fixed input limit directly; each request carries only
 its output-token allocation. The caller policy is a generated projection of that
 workflow budget. Extraction and curation share its existing ledger/publication
-workflow; callback I/O and transactional receipt publication remain in `backend`.
+workflow; host I/O and transactional receipt publication remain in `backend`.
 The backend's own `cmd/contracts` only projects an already published consumer
 contract and caller policy. Independent author kits include required internal
 implementation source but exclude the canonical publisher.
@@ -334,7 +328,7 @@ Memory workflow.
 
 Management prepares an immutable item and its persistence operation before the
 transport admits the reply. Curation returns the winning publication directly
-from the store; there is no parallel callback flag. The transport owns publication
+from the store; there is no parallel publication flag. The transport owns publication
 after its private transaction commits, and no Core invalidation record or resource
 enum enters the feature application. Failed writes and losing curation comparisons
 cannot emit a successful change.

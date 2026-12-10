@@ -10,17 +10,17 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/mcpfixture"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/backendfixture"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *testing.T) {
-	t.Setenv(mcpfixture.HostEnvironment, "private")
+	t.Setenv(backendfixture.HostEnvironment, "private")
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
-	contract, methods, err := mcpfixture.IsolationContract()
+	contract, methods, err := backendfixture.IsolationContract()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,8 +31,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		}
 		directory := poMCPPackage(t, map[string]string{
 			"plugin.json": `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"isolation-probe","version":"` + version + `","extensions":{"io.github.tangerg.flame":{"declaration":"io.github.tangerg.flame/declaration.json"}}}`,
-			"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"inspect":{"type":"stdio","command":"` + fixturePluginCommand + `","args":["isolation","--fixture"]}}}`,
-			"io.github.tangerg.flame/declaration.json": `{"protocol":"io.github.tangerg.flame/plugin/1",` + profile + `"contributions":[{"id":"inspect","server":"inspect","export":"` + mcpfixture.IsolationExport + `","contract":"io.github.tangerg.flame/inspect.json"}]}`,
+			"io.github.tangerg.flame/declaration.json": `{"protocol":"io.github.tangerg.flame/plugin/1",` + profile + `"managedBackends":[{"id":"inspect","command":"` + fixturePluginCommand + `","args":["isolation","--fixture"]}],"contributions":[{"id":"` + backendfixture.IsolationExport + `","server":"inspect","contract":"io.github.tangerg.flame/inspect.json"}]}`,
 			"io.github.tangerg.flame/inspect.json":     contract.Identity().String(),
 			"input.txt":                                "fixture",
 		})
@@ -71,14 +70,14 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	input, err := json.Marshal(mcpfixture.IsolationProbe{Outside: outside, Network: listener.Addr().String()})
+	input, err := json.Marshal(backendfixture.IsolationProbe{Outside: outside, Network: listener.Addr().String()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := protocol.CallPluginRequest{
 		Route: protocol.PluginCallRoute{
 			InstallationID: receipt.InstallationID, Digest: receipt.Digest, Contribution: "inspect",
-			Contract: contract.Identity().String(), Method: methods.Inspect.Name(),
+			Contract: contract.Identity().String(), Method: methods.Inspect.Method().Name(),
 			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: receipt.InstallationID},
 		},
 		Input: string(input),
@@ -91,10 +90,10 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		assertRefusal(delivery.PluginsCall, request, "", protocol.ErrPluginUnavailable)
 		return
 	}
-	inspect := func() mcpfixture.IsolationResult {
+	inspect := func() backendfixture.IsolationResult {
 		t.Helper()
 		result := r.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
-		var observed mcpfixture.IsolationResult
+		var observed backendfixture.IsolationResult
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}
@@ -112,7 +111,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		t.Fatalf("host file changed: %q, %v", body, err)
 	}
 	write := request
-	write.Route.Method = methods.Write.Name()
+	write.Route.Method = methods.Write.Method().Name()
 	write.Input = `{"loseReply":true}`
 	const originalWrite = "isolated-write-lost-reply"
 	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, write, protocol.CallMetadata{

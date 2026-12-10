@@ -13,7 +13,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/go-sdk/auth"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"golang.org/x/oauth2"
@@ -144,7 +143,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 		Source: target.Source, Name: target.Name, Enabled: true,
 		Connection: mcpserver.HTTPConnection{URL: endpoint},
 	}
-	owner, err := newConnections(ctx, ctx, []mcpserver.Server{config}, grantStore, pluginmcp.NewCallbacks())
+	owner, err := newConnections(ctx, ctx, []mcpserver.Server{config}, grantStore)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +152,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 			t.Error(err)
 		}
 	})
-	resolve := func(context.Context, mcpserver.ID, *installedObservation) (*launch, error) {
+	resolve := func(context.Context, mcpserver.ID) (*launch, error) {
 		return &launch{server: config}, nil
 	}
 	current, err := owner.beginConnect(ctx, config, resolve, replaceConnection)

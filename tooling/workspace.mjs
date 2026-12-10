@@ -72,8 +72,6 @@ async function generateRuntimeContract(repository, env) {
         join(sourceRoot, "packages/local-runtime/node-release.json"),
         "--out",
         join(typescriptSDK, "backend/src/protocol.generated.json"),
-        "--mcp-out",
-        join(typescriptSDK, "backend/src/mcp/protocol.generated.json"),
       ],
       "sdk/go",
     );
@@ -175,6 +173,8 @@ async function generateRuntimeContract(repository, env) {
         join(sourceRoot, "runtime"),
         "--go-client",
         join(sourceRoot, "sdk/go/client"),
+        "--go-protocol",
+        join(sourceRoot, "sdk/go/protocol"),
       ],
       temporary,
       { ...env, GOWORK: "off", GOPROXY: "off" },

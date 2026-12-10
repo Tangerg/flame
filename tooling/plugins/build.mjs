@@ -100,24 +100,26 @@ export async function readBuildPlan(source) {
   const declaration = declarationPath
     ? JSON.parse(await readFile(declarationPath, "utf8"))
     : {};
-  const mcpPath = join(resources, "mcp.json");
-  const mcp = (await exists(mcpPath))
-    ? JSON.parse(await readFile(mcpPath, "utf8"))
-    : undefined;
-  const managed = declaration.managedBackends ?? [];
-  if (!Array.isArray(managed))
+  const backends = declaration.managedBackends ?? [];
+  if (!Array.isArray(backends))
     throw new Error("managed backends must be an array");
-  const ids = new Set(Object.keys(mcp?.mcpServers ?? {}));
-  for (const backend of managed) {
+  const ids = new Set();
+  const keys = (backend, expected) =>
+    Object.keys(backend).length === expected.length &&
+    Object.keys(backend).every((key) => expected.includes(key));
+  for (const backend of backends) {
+    const node =
+      backend.runtime === "node" &&
+      resourcePath(backend.entry).endsWith(".mjs") &&
+      keys(backend, ["id", "runtime", "entry"]);
+    const native =
+      backend.command === `./bin/${backend.id}` &&
+      keys(backend, ["id", "command"]);
     if (
       typeof backend.id !== "string" ||
       !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(backend.id) ||
       ids.has(backend.id) ||
-      backend.runtime !== "node" ||
-      !resourcePath(backend.entry).endsWith(".mjs") ||
-      Object.keys(backend).some(
-        (key) => !["id", "runtime", "entry"].includes(key),
-      )
+      !(node || native)
     )
       throw new Error(
         "invalid or duplicate managed backend startup declaration",
@@ -128,23 +130,17 @@ export async function readBuildPlan(source) {
     resources,
     manifest,
     declaration,
-    mcp,
-    managed,
-    native: Object.values(mcp?.mcpServers ?? {}).some(
-      (server) => server.command !== undefined,
-    ),
+    managed: backends.filter((backend) => backend.runtime === "node"),
+    native: backends.filter((backend) => backend.command !== undefined),
   };
 }
 // Go builds and pluginpack can report large diagnostics; keep them whole.
 const TOOL_OUTPUT_BYTES = 32 * 1024 * 1024;
 
-async function buildNativeBackends(descriptor, { source, output, os, arch }) {
+async function buildNativeBackends(plan, { source, output, os, arch }) {
   await mkdir(join(output, "bin"));
-  for (const [name, server] of Object.entries(descriptor.mcpServers)) {
-    if (!server.command) continue;
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(name))
-      throw new Error("invalid backend executable name");
-    const executable = name + (os === "windows" ? ".exe" : "");
+  for (const backend of plan.native) {
+    const executable = backend.id + (os === "windows" ? ".exe" : "");
     await run(
       "go",
       [
@@ -161,12 +157,17 @@ async function buildNativeBackends(descriptor, { source, output, os, arch }) {
         maxBuffer: TOOL_OUTPUT_BYTES,
       },
     );
-    server.command = `./bin/${executable}`;
+    backend.command = `./bin/${executable}`;
   }
-  await writeFile(
-    join(output, "mcp.json"),
-    JSON.stringify(descriptor, null, 2) + "\n",
-  );
+  // The packaged declaration names each executable as built for its target.
+  if (os === "windows")
+    await writeFile(
+      await resolvePackageResource(
+        output,
+        plan.manifest.extensions["io.github.tangerg.flame"].declaration,
+      ),
+      JSON.stringify(plan.declaration, null, 2) + "\n",
+    );
 }
 
 async function buildManagedBackends(backends, { source, output }) {
@@ -178,7 +179,6 @@ async function buildManagedBackends(backends, { source, output }) {
   for (const backend of backends)
     await buildBackend({
       target: protocol.constants.nodeTarget,
-      maximumFrameBytes: protocol.constants.maximumFrameBytes,
       compiler: rolldown,
       input: join(source, backend.entry.slice(0, -4) + ".ts"),
       directory: dirname(join(output, backend.entry)),
@@ -217,7 +217,7 @@ async function archivePath(plan, { source, archives, os, arch }) {
       !/^[a-zA-Z0-9][a-zA-Z0-9.+-]{0,127}$/.test(value)
     )
       throw new Error("plugin archive requires a bounded name and version");
-  const target = plan.native ? `-${os}-${arch}` : "";
+  const target = plan.native.length ? `-${os}-${arch}` : "";
   return join(archives, `plugin-${name}-${version}${target}.zip`);
 }
 
@@ -264,7 +264,7 @@ export async function buildPlugin(options) {
   const packageArgs = [
     "--source",
     output,
-    ...(plan.native ? ["--os", os, "--arch", arch] : []),
+    ...(plan.native.length ? ["--os", os, "--arch", arch] : []),
     ...(archive ? ["--archive", archive] : []),
     ...(archiveURL ? ["--archive-url", archiveURL] : []),
   ];
@@ -273,7 +273,7 @@ export async function buildPlugin(options) {
     await cp(join(source, "package"), output, { recursive: true });
     if (plan.declaration.components?.length)
       await buildDeclaredComponent({ project: source, resources: output });
-    if (plan.mcp) await buildNativeBackends(plan.mcp, options);
+    if (plan.native.length) await buildNativeBackends(plan, options);
     if (plan.managed.length) await buildManagedBackends(plan.managed, options);
     if (archive) await mkdir(archives, { recursive: true });
     const { stdout } = await runPackageTool(packageTool, packageArgs, source);

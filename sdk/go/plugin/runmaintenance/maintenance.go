@@ -4,8 +4,7 @@ package runmaintenance
 import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/contract"
-	"github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const Reference = "flame.run-maintenance.v1"
@@ -17,8 +16,8 @@ type CompletedRun struct {
 	Compacted bool   `json:"compacted"`
 }
 
-func CompleteMethod() (*mcp.Method[CompletedRun, struct{}], error) {
-	return mcp.NewMethod[CompletedRun, struct{}](frame.MethodConfig{
+func CompleteMethod() (frame.TypedMethod[CompletedRun, struct{}], error) {
+	return frame.NewTypedMethod[CompletedRun, struct{}](frame.MethodConfig{
 		Name: "flame.run-maintenance/complete.v1", Kind: frame.Command, Target: extension.ScopeInstallation,
 		Description: "Process the completed root Run using its original command identity.",
 	})

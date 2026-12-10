@@ -2,21 +2,17 @@ package main
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"fmt"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"reflect"
 	"sync/atomic"
 	"testing"
 
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func TestReceiptHistoryRuntimeFixture(t *testing.T) {
@@ -40,7 +36,7 @@ func TestReceiptHistoryRuntimeFixture(t *testing.T) {
 			t.Fatalf("prepare receipt history: %+v, %v", result, err)
 		}
 	}
-	server, err := newServer(store)
+	unit, err := newUnit(store)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,44 +44,26 @@ func TestReceiptHistoryRuntimeFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var updates, inputChecks, toolUpdates, receiptReads atomic.Int32
-	server.AddReceivingMiddleware(func(next sdk.MethodHandler) sdk.MethodHandler {
-		return func(ctx context.Context, method string, request sdk.Request) (sdk.Result, error) {
-			if call, ok := request.(*sdk.CallToolRequest); ok && call.Params != nil && call.Params.Name == "update_review" {
-				toolUpdates.Add(1)
-			}
-			var operation struct {
-				Method    string `json:"method"`
-				CommandID string `json:"commandId"`
-			}
-			if sdk.HasParams(request) {
-				encoded, err := json.Marshal(request.GetParams())
-				if err != nil {
-					return nil, err
-				}
-				if err := json.Unmarshal(encoded, &operation); err != nil {
-					return nil, err
-				}
-			}
-			switch operation.Method {
-			case contracts.Update.Name():
-				if operation.CommandID == "" {
-					inputChecks.Add(1)
-				} else {
-					updates.Add(1)
-				}
-			case pluginmcp.ReceiptMethod:
-				receiptReads.Add(1)
-			}
-			return next(ctx, method, request)
+	receipt, err := pluginsdk.ReceiptMethod()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var updates, toolUpdates, receiptReads atomic.Int32
+	stop := serveObserved(t, unit, func(_ context.Context, call observedCall) error {
+		switch {
+		case call.Params.Member == contracts.Update.Method().Name():
+			updates.Add(1)
+		case call.Params.Member == receipt.Method().Name():
+			receiptReads.Add(1)
+		case call.toolName() == updateReviewTool:
+			toolUpdates.Add(1)
 		}
+		return nil
 	})
-	remote := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil))
-	defer remote.Close()
-	fmt.Println(remote.URL)
 	if _, err := io.Copy(io.Discard, os.Stdin); err != nil {
 		t.Fatal(err)
 	}
+	stop()
 	current, err := store.list(t.Context())
 	if err != nil || !reflect.DeepEqual(current, initial) {
 		t.Fatalf("history refusal changed private review: %+v, %v", current, err)
@@ -94,7 +72,7 @@ func TestReceiptHistoryRuntimeFixture(t *testing.T) {
 	if err := scanDatabase(t.Context(), store.db, `SELECT count(*) FROM invocations`, nil, &receipts); err != nil || receipts != 4098 {
 		t.Fatalf("new refusals were lost or recovery wrote receipts: %d, %v", receipts, err)
 	}
-	if updates.Load() != 1 || inputChecks.Load() != 1 || toolUpdates.Load() != 1 || receiptReads.Load() != 2 {
-		t.Fatalf("history recovery changed dispatch: typed=%d validation=%d tool=%d receipt=%d", updates.Load(), inputChecks.Load(), toolUpdates.Load(), receiptReads.Load())
+	if updates.Load() != 1 || toolUpdates.Load() != 1 || receiptReads.Load() != 2 {
+		t.Fatalf("history recovery changed dispatch: typed=%d tool=%d receipt=%d", updates.Load(), toolUpdates.Load(), receiptReads.Load())
 	}
 }

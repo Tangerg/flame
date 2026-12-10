@@ -2188,8 +2188,6 @@ func (p PluginComponent) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "flameExtension"), "name", object),
 		requiredWhen(object.equals("type", "extensionField"), "name", object),
 		requiredWhen(object.equals("type", "contribution"), "name", object),
-		forbiddenWhen(object.equals("type", "mcp"), "name", object),
-		requiredWhen(object.equals("type", "mcpServer"), "name", object),
 		forbiddenWhen(object.equals("type", "skills"), "name", object),
 		requiredWhen(object.equals("type", "skill"), "name", object),
 	)
@@ -4259,7 +4257,6 @@ func (p PluginContribution) validateWire(object wireObject) []FieldError {
 	violations.add(
 		textPattern("server", p.Server, "^[a-z0-9][a-z0-9._-]{0,31}$"),
 		textPattern("id", p.ID, "^[a-z][a-z0-9._-]{0,63}$"),
-		textPattern("export", p.Export, "^[a-z][a-z0-9._-]{0,63}$"),
 		nonEmptyText("contract", p.Contract),
 	)
 	return violations

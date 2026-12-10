@@ -1519,14 +1519,12 @@ export type PluginComponent =
   | { type: "flameExtension" }
   | { type: "extensionField"; name: string }
   | { type: "contribution"; name: string }
-  | { type: "mcp" }
-  | { type: "mcpServer"; name: string }
   | { type: "skills" }
   | { type: "skill"; name: string };
 
 export type PluginComponentChange = "enable" | "disable";
 
-export type PluginComponentType = "manifestField" | "flameExtension" | "extensionField" | "contribution" | "mcp" | "mcpServer" | "skills" | "skill";
+export type PluginComponentType = "manifestField" | "flameExtension" | "extensionField" | "contribution" | "skills" | "skill";
 
 export interface PluginComposition {
   contract: string;
@@ -1542,7 +1540,6 @@ export interface PluginContribution {
   afterRun?: boolean;
   background?: boolean;
   contract: string;
-  export: string;
   id: string;
   requires: PluginRequirement[];
   selectionRoles?: string[];
@@ -2979,7 +2976,7 @@ export const WIRE_ENUMS = {
   PluginBrowserContractKind: ["service", "point", "event"],
   PluginBrowserContractMode: ["native", "portable"],
   PluginComponentChange: ["enable", "disable"],
-  PluginComponentType: ["manifestField", "flameExtension", "extensionField", "contribution", "mcp", "mcpServer", "skills", "skill"],
+  PluginComponentType: ["manifestField", "flameExtension", "extensionField", "contribution", "skills", "skill"],
   PluginDiagnosticCode: ["unknownField", "invalidDeclaration", "unsupportedContribution", "componentLimit", "invalidDependencies", "unavailableComponent"],
   PluginInputStateType: ["unset", "configured", "value"],
   PluginInputTarget: ["env", "header", "authorization"],

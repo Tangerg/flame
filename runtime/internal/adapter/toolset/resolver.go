@@ -46,7 +46,9 @@ type Resolver struct {
 	lateMu     sync.RWMutex
 	createGoal toolcontract.Tool
 
-	mcp atomic.Pointer[[]mcp.Tool]
+	// Installed backends and external servers publish their catalogs independently.
+	backendTools  atomic.Pointer[[]mcp.Tool]
+	externalTools atomic.Pointer[[]mcp.Tool]
 
 	listMCPExposure     func(context.Context) ([]domaintool.Ref, error)
 	restoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)

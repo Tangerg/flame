@@ -31,13 +31,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
@@ -277,22 +272,21 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				t.Fatal(err)
 			}
 			var witness struct {
-				DataDirectory string `json:"dataDirectory"`
-				Request       struct {
-					Params sdk.CallToolParamsRaw `json:"params"`
-				} `json:"request"`
 				Response struct {
 					Result struct {
-						StructuredContent framevalue.JSON `json:"structuredContent"`
+						Output struct {
+							Details framevalue.JSON `json:"details"`
+						} `json:"output"`
 					} `json:"result"`
 				} `json:"response"`
 			}
 			if err := json.Unmarshal(raw, &witness); err != nil {
 				t.Fatal(err)
 			}
-			created := readScheduleOwner(t, packages, witness.DataDirectory, witness.Request.Params, cut.title())
-			if live := wireSchedule(t, witness.Response.Result.StructuredContent); live != created {
-				t.Fatalf("live model result differs from the owner's snapshot: live=%s owner=%s", live, created)
+			created := wireSchedule(t, witness.Response.Result.Output.Details)
+			var snapshot testsupport.SchedulesSnapshot
+			if err := json.Unmarshal(created.Bytes(), &snapshot); err != nil || snapshot.Title != cut.title() {
+				t.Fatalf("the backend did not commit the original create: %s, %v", created, err)
 			}
 			if cut.inconclusive() {
 				if !cut.disables && len(recoveredRun.UnresolvedEffects()) != 1 {
@@ -312,7 +306,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				t.Fatal(err)
 			}
 			if restored := wireSchedule(t, restored); restored != created {
-				t.Fatalf("recovered model result differs from the owner's snapshot: recovered=%s owner=%s", restored, created)
+				t.Fatalf("recovered model result differs from the committed result: recovered=%s committed=%s", restored, created)
 			}
 			if cut.settled {
 				if _, err := os.Stat(evidence + "." + string(testsupport.ScheduleCrashFinish)); !errors.Is(err, os.ErrNotExist) {
@@ -429,99 +423,26 @@ func scheduleLossPackage(t *testing.T, module, packages string) (string, string)
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build cut proxy: %v\n%s", err, output)
 	}
-	descriptor, err := json.Marshal(map[string]any{"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", "mcpServers": map[string]any{"schedules": map[string]any{"type": "stdio", "command": "./bin/message-loss", "args": []string{evidence, "./bin/schedules", "", "", "durable"}}}})
+	path := filepath.Join(source, "io.github.tangerg.flame", "declaration.json")
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "mcp.json"), descriptor, 0600); err != nil {
+	var declaration map[string]any
+	if err := json.Unmarshal(data, &declaration); err != nil {
+		t.Fatal(err)
+	}
+	declaration["managedBackends"] = []any{map[string]any{"id": "schedules", "command": "./bin/message-loss", "args": []string{evidence, "./bin/schedules", "", "", "durable"}}}
+	if data, err = json.Marshal(declaration); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pluginpackage.BuildRelease(t.Context(), source, pluginpackage.BuildTarget{OS: goruntime.GOOS, Arch: goruntime.GOARCH}, io.Discard, delivery.Contract().HasUnaryQuery); err != nil {
 		t.Fatalf("build the actual message-loss release: %v", err)
 	}
 	return source, evidence
-}
-
-func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sdk.CallToolParamsRaw, title string) framevalue.JSON {
-	t.Helper()
-	command := exec.CommandContext(t.Context(), filepath.Join(packages, "schedules", "bin", "schedules"))
-	command.Env = append(os.Environ(), "PLUGIN_DATA="+dataDirectory)
-	var stderr bytes.Buffer
-	command.Stderr = &stderr
-	client := sdk.NewClient(&sdk.Implementation{Name: "schedule-owner-check"}, nil)
-	if err := pluginmcp.RegisterClient(client); err != nil {
-		t.Fatal(err)
-	}
-	session, err := client.Connect(t.Context(), &sdk.CommandTransport{Command: command}, nil)
-	if err != nil {
-		t.Fatalf("connect original backend: %v\n%s", err, stderr.String())
-	}
-	defer func() {
-		if err := session.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	if err := pluginmcp.SetUp(t.Context(), session, []pluginmcp.SetupContribution{}, sdk.ParamsBase{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := pluginmcp.Activate(t.Context(), session); err != nil {
-		t.Fatal(err)
-	}
-	contract, err := plugincontract.ParseCapability([]byte(testsupport.SchedulesCapabilityJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
-	page, err := testsupport.CallCapability[testsupport.SchedulesListV2Input, testsupport.SchedulesListV2Output](t.Context(), session, contract, "schedules", testsupport.SchedulesListV2Method, "", testsupport.SchedulesListV2Input{}, sdk.ParamsBase{})
-	if err != nil || len(page.Rows) != 1 || page.NextCursor != "" || page.Rows[0].Id == "" || page.Rows[0].Title != title {
-		t.Fatalf("original backend creation: %+v, %v", page, err)
-	}
-	listed, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-		Name: "list", Arguments: protocol.PageQuery{Limit: new(1)}, Meta: original.Meta,
-	})
-	if err != nil || listed.IsError {
-		t.Fatalf("list one schedule through the installed tool: %+v, %v", listed, err)
-	}
-	published, err := framevalue.EncodeJSON(page)
-	if err != nil {
-		t.Fatal(err)
-	}
-	modelPage, err := framevalue.EncodeJSON(listed.StructuredContent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The model reads the same page with snake_case keys.
-	toolPage, err := pluginsdk.WireInput[testsupport.SchedulesListV2Output](modelPage)
-	if err != nil || toolPage != published {
-		t.Fatalf("model and typed pages differ: tool=%s typed=%s err=%v", toolPage, published, err)
-	}
-	var invocation framecall.Invocation
-	if err := json.Unmarshal(original.Meta[pluginmcp.InvocationMetadataKey], &invocation, json.RejectUnknownMembers(true)); err != nil {
-		t.Fatal(err)
-	}
-	ctx, err := pluginmcp.WithInvocation(t.Context(), invocation)
-	if err != nil {
-		t.Fatal(err)
-	}
-	input, err := framevalue.ParseJSON(original.Arguments)
-	if err != nil {
-		t.Fatal(err)
-	}
-	receipt, err := pluginsdk.ReadToolReceipt(ctx, session, invocation.ID, original.Name, input)
-	if err != nil || receipt == nil {
-		t.Fatalf("committed original Tool receipt: %v, %v", receipt, err)
-	}
-	owner, err := framevalue.EncodeJSON(page.Rows[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	details, err := framevalue.EncodeJSON(receipt.Details)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if replayed := wireSchedule(t, details); replayed != owner {
-		t.Fatalf("durable receipt differs from the owner's snapshot: receipt=%s owner=%s", replayed, owner)
-	}
-	return owner
 }
 
 // wireSchedule reads a schedule the model saw, in snake_case, with the owner's

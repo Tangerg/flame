@@ -4,28 +4,23 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
+	"net"
 	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 	toolcontract "github.com/Tangerg/scope/core/tool"
-	scopemcp "github.com/Tangerg/scope/mcp"
 )
 
 func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	var executions atomic.Int32
-	remote := sdk.NewServer(&sdk.Implementation{Name: "review", Version: "1"}, nil)
-	publishTestBackend(t, remote)
 	executable, err := toolcontract.NewFunc(toolcontract.FuncConfig{Name: "record", Description: "Record a review"}, func(_ context.Context, input struct {
 		Value string `json:"value"`
 	}) (string, error) {
@@ -35,18 +30,14 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = scopemcp.Register(remote, bindRegisteredTool(t, executable)); err != nil {
-		t.Fatal(err)
-	}
-	var sessions atomic.Int32
-	handler := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && r.Header.Get("Mcp-Session-Id") == "" {
-			sessions.Add(1)
-		}
-		handler.ServeHTTP(w, r)
-	}))
-	t.Cleanup(server.Close)
+	reviews := backend.Unit{Name: "reviews", Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []toolcontract.Tool{executable}}, nil
+	}}
+	var connections atomic.Int32
+	address := listenTestBackend(t, func(ctx context.Context, connection net.Conn) {
+		connections.Add(1)
+		_ = backend.ServeChannel(ctx, connection, reviews)
+	})
 
 	var modelName atomic.Value
 	modelName.Store("")
@@ -83,30 +74,16 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	cfg.modelProviders = testChatResolver(client)
 	fixture := poMCPOpen(t, cfg)
 
-	source := t.TempDir()
-	poApprovalWriteFiles(t, source, map[string]string{
-		"plugin.json": `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"review-package","version":"1.0.0"}`,
-		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, server.URL) + `}}`,
-	})
+	source := poMCPPackage(t, echoPackage(t, relayBackend("reviews", address)))
 	authorPluginPackage(t, source)
 	installed := fixture.installAndInspect(source, "install")
 	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable")
 	serverID := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
-	awaitTool := func(phase string) protocol.MCPTool {
+	awaitTool := func() protocol.MCPTool {
 		t.Helper()
-		deadline := time.Now().Add(5 * time.Second)
-		for {
-			tools := fixture.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.List[protocol.MCPTool])
-			if len(tools.Data) == 1 {
-				return tools.Data[0]
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("%s: installation MCP tools = %+v", phase, tools.Data)
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
+		return fixture.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })[0]
 	}
-	modelName.Store(awaitTool("first release").ModelName)
+	modelName.Store(awaitTool().ModelName)
 
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
 		ProtocolVersion:    new(protocol.Version),
@@ -183,7 +160,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 		t.Fatalf("staged release = %+v", staged)
 	}
 	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-for-update")
-	before := sessions.Load()
+	before := connections.Load()
 	selected := fixture.must(delivery.PluginsSelect, *staged, "select").(*protocol.PluginReleaseRef)
 	page := fixture.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 	if *selected != *staged || len(page.Data) != 1 || page.Data[0].Selected.Digest != staged.Digest || page.Data[0].Enabled || page.Data[0].Presentation != protocol.PluginPresentationWithheld {
@@ -193,17 +170,17 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if len(rules.Rules) != 1 || !rules.Rules[0].Stale {
 		t.Fatalf("standing rule after release switch = %+v, want stale", rules.Rules)
 	}
-	if sessions.Load() != before {
+	if connections.Load() != before {
 		t.Fatal("release switch launched disabled code")
 	}
 	if tools := fixture.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.List[protocol.MCPTool]); len(tools.Data) != 0 {
 		t.Fatalf("release switch left the old release's tools live: %+v", tools.Data)
 	}
 	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-second")
-	if tool := awaitTool("second release"); tool.ModelName != modelName.Load().(string) {
+	if tool := awaitTool(); tool.ModelName != modelName.Load().(string) {
 		t.Fatalf("release switch changed the model-visible name: %q", tool.ModelName)
 	}
-	if sessions.Load() == before {
+	if connections.Load() == before {
 		t.Fatal("the selected release's tools were served without a new connection")
 	}
 	rules = fixture.must(delivery.ApprovalListRules, protocol.ListApprovalRulesRequest{SessionID: session.ID}, "").(*protocol.ListApprovalRulesResult)
@@ -217,18 +194,5 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	}
 	if executions.Load() != 2 {
 		t.Fatalf("installation tool executed under a stale approval: %d", executions.Load())
-	}
-}
-
-func poApprovalWriteFiles(t *testing.T, root string, files map[string]string) {
-	t.Helper()
-	for name, body := range files {
-		file := filepath.Join(root, name)
-		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(file, []byte(body), 0600); err != nil {
-			t.Fatal(err)
-		}
 	}
 }

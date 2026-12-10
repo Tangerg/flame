@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -16,8 +15,6 @@ import (
 	"github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
-
-const MCPSchema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
 
 func parse(ctx context.Context, root packageFiles, digest framevalue.Digest, hasQuery func(string) bool) (plugin.Release, error) {
 	declaration, err := readDeclaration(ctx, root, hasQuery)
@@ -65,12 +62,8 @@ func parseMetadata(ctx context.Context, root packageFiles, hasQuery func(string)
 	for _, field := range manifest.UnknownFields {
 		release.Report(plugin.Diagnostic{Component: plugin.Component{Kind: plugin.ComponentManifestField, Name: field}, Code: plugin.DiagnosticUnknownField})
 	}
-	nativeServers, err := parseMCP(ctx, root, release)
-	if err != nil {
-		return nil, err
-	}
 	if len(manifest.Extensions) != 0 {
-		if err := parseExtensions(manifest.Extensions, release, ctx, root, nativeServers, hasQuery); err != nil {
+		if err := parseExtensions(manifest.Extensions, release, ctx, root, hasQuery); err != nil {
 			return nil, err
 		}
 		if err := frame.ContextError(ctx); err != nil {
@@ -86,20 +79,20 @@ func parseMetadata(ctx context.Context, root packageFiles, hasQuery func(string)
 	return release, nil
 }
 
-func admitManagedBackends(raw jsontext.Value, release *plugin.Builder, root packageFiles, nativeServers []string) error {
+func admitManagedBackends(raw jsontext.Value, release *plugin.Builder, root packageFiles) error {
 	var values []wireManagedBackend
 	if err := framevalue.DecodeValue(raw, &values, "plugin declaration"); err != nil {
 		return fmt.Errorf("%w: managed backend declarations: %w", plugin.ErrInvalid, err)
 	}
 	for _, value := range values {
-		if slices.Contains(nativeServers, value.ID.String()) {
-			return fmt.Errorf("%w: server %s has native and managed startup declarations", plugin.ErrInvalid, value.ID)
+		server, err := value.server()
+		if err == nil {
+			err = inspectServerFiles(root, server)
 		}
-		server := plugin.Server{Name: value.ID, Startup: plugin.ManagedBackend{Runtime: value.Runtime, Entry: value.Entry}}
-		if err := inspectServerFiles(root, server); err != nil {
-			return fmt.Errorf("%w: managed backend %s: %w", plugin.ErrInvalid, value.ID, err)
+		if err == nil {
+			err = release.AdmitServer(server)
 		}
-		if err := release.AdmitServer(server); err != nil {
+		if err != nil {
 			return fmt.Errorf("%w: managed backend %s: %w", plugin.ErrInvalid, value.ID, err)
 		}
 	}

@@ -5,19 +5,18 @@ import (
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func main() { plugincontract.Publish(define) }
 
 func define() (*plugincontract.Capability, error) {
-	execute, err := pluginmcp.NewMethod[wire.ExecuteInput, sandbox.Result](frame.MethodConfig{Name: "flame.sandbox/execute.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute a bounded /bin/sh script in a new private native sandbox workspace. Writes stay in that workspace, the configured home is hidden, network is denied and child environment is scrubbed. No CPU or memory quota is promised. Replaying the original command returns its saved outcome; unknown work is never re-executed."})
+	execute, err := frame.NewTypedMethod[wire.ExecuteInput, sandbox.Result](frame.MethodConfig{Name: "flame.sandbox/execute.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute a bounded /bin/sh script in a new private native sandbox workspace. Writes stay in that workspace, the configured home is hidden, network is denied and child environment is scrubbed. No CPU or memory quota is promised. Replaying the original command returns its saved outcome; unknown work is never re-executed."})
 	if err != nil {
 		return nil, err
 	}
-	limits, err := pluginmcp.NewMethod[struct{}, wire.Limits](frame.MethodConfig{Name: "flame.sandbox/limits.v2", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Inspect native backend availability and the actual script, timeout and retained-output limits. Availability does not substitute for successful confinement at execution."})
+	limits, err := frame.NewTypedMethod[struct{}, wire.Limits](frame.MethodConfig{Name: "flame.sandbox/limits.v2", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Inspect native backend availability and the actual script, timeout and retained-output limits. Availability does not substitute for successful confinement at execution."})
 	if err != nil {
 		return nil, err
 	}

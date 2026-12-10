@@ -27,9 +27,9 @@ type Reply struct {
 }
 
 func (r *Router) Call(ctx context.Context, request *jsonrpc.Request, options protocol.CallMetadata) Reply {
-	parameters, metadata, metadataError := splitRequestMetadata(request.Params)
-	if metadataError != nil {
-		return errorReply(request.ID, metadataError)
+	parameters, metadata, err := protocol.SplitRequestMeta(request.Params)
+	if err != nil {
+		return errorReply(request.ID, errorToRPC(err))
 	}
 	options.RequestMeta = metadata
 	name := delivery.Name(request.Method)

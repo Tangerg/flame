@@ -2,10 +2,8 @@ package skilllearning
 
 import (
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/skill"
-
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const (
@@ -42,22 +40,22 @@ type Publication struct {
 	Published bool      `json:"published"`
 }
 
-func ProposeMethod() (*pluginmcp.Method[Draft, ReviewRef], error) {
-	return pluginmcp.NewMethod[Draft, ReviewRef](frame.MethodConfig{Name: "flame.skills/propose.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stage a reviewed library draft under its immutable originating command."})
+func ProposeMethod() (frame.TypedMethod[Draft, ReviewRef], error) {
+	return frame.NewTypedMethod[Draft, ReviewRef](frame.MethodConfig{Name: "flame.skills/propose.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stage a reviewed library draft under its immutable originating command."})
 }
 
-func QueueMethod() (*pluginmcp.Method[Libraries, Queue], error) {
-	return pluginmcp.NewMethod[Libraries, Queue](frame.MethodConfig{Name: "flame.skills/reviews.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List outstanding proposal commands in the admitted libraries, including publications awaiting confirmation."})
+func QueueMethod() (frame.TypedMethod[Libraries, Queue], error) {
+	return frame.NewTypedMethod[Libraries, Queue](frame.MethodConfig{Name: "flame.skills/reviews.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List outstanding proposal commands in the admitted libraries, including publications awaiting confirmation."})
 }
 
-func ApproveMethod() (*pluginmcp.Method[ReviewRef, Permit], error) {
-	return pluginmcp.NewMethod[ReviewRef, Permit](frame.MethodConfig{Name: "flame.skills/approve.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Record a human decision for the current proposal and retain its original publication permit."})
+func ApproveMethod() (frame.TypedMethod[ReviewRef, Permit], error) {
+	return frame.NewTypedMethod[ReviewRef, Permit](frame.MethodConfig{Name: "flame.skills/approve.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Record a human decision for the current proposal and retain its original publication permit."})
 }
 
-func ConfirmMethod() (*pluginmcp.Method[Publication, struct{}], error) {
-	return pluginmcp.NewMethod[Publication, struct{}](frame.MethodConfig{Name: "flame.skills/confirm.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Close the original publication after the authorized filesystem owner confirms publication or a definite precondition conflict."})
+func ConfirmMethod() (frame.TypedMethod[Publication, struct{}], error) {
+	return frame.NewTypedMethod[Publication, struct{}](frame.MethodConfig{Name: "flame.skills/confirm.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Close the original publication after the authorized filesystem owner confirms publication or a definite precondition conflict."})
 }
 
-func RejectMethod() (*pluginmcp.Method[ReviewRef, struct{}], error) {
-	return pluginmcp.NewMethod[ReviewRef, struct{}](frame.MethodConfig{Name: "flame.skills/reject.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Withdraw an exact pending proposal before approval."})
+func RejectMethod() (frame.TypedMethod[ReviewRef, struct{}], error) {
+	return frame.NewTypedMethod[ReviewRef, struct{}](frame.MethodConfig{Name: "flame.skills/reject.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Withdraw an exact pending proposal before approval."})
 }

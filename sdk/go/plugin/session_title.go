@@ -3,8 +3,7 @@ package plugin
 import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const SessionTitleReference = "flame.session-title.v1"
@@ -15,8 +14,8 @@ const (
 	SessionTitleModelTokens  = int64(64)
 )
 
-func SessionTitleMethod() (*pluginmcp.Method[string, string], error) {
-	return pluginmcp.NewMethod[string, string](frame.MethodConfig{
+func SessionTitleMethod() (frame.TypedMethod[string, string], error) {
+	return frame.NewTypedMethod[string, string](frame.MethodConfig{
 		Name: "flame.session-title/generate.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
 		Description: "Propose a title for the captured opening text using the bounded utility model grant.",
 	})

@@ -287,3 +287,8 @@ func mustProblemSpecs(specs []problemSpec) []problemSpec {
 	}
 	return specs
 }
+
+// DecodeProblem restores a failure a transport carried as its problem type and detail.
+func DecodeProblem(problemType, detail string) (Failure, error) {
+	return decodedFailure(ProblemData{Type: problemType, Detail: detail}, false)
+}

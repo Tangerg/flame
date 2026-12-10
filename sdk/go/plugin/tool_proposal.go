@@ -5,14 +5,13 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	"github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func ToolProposalMethod() (*pluginmcp.Method[chat.ToolCall, chat.ToolCall], error) {
-	return pluginmcp.NewMethod[chat.ToolCall, chat.ToolCall](frame.MethodConfig{Name: "flame.tool-proposal/transform.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Transform a captured Tool proposal's arguments before final schema admission and approval, preserving its logical identity and Tool name."})
+func ToolProposalMethod() (frame.TypedMethod[chat.ToolCall, chat.ToolCall], error) {
+	return frame.NewTypedMethod[chat.ToolCall, chat.ToolCall](frame.MethodConfig{Name: "flame.tool-proposal/transform.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Transform a captured Tool proposal's arguments before final schema admission and approval, preserving its logical identity and Tool name."})
 }
 
 func ToolProposalContract() (*plugincontract.Capability, error) { return toolProposalContract() }

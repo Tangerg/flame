@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -42,14 +41,14 @@ func (f *ModelFailure) Is(target error) bool {
 	return f.Code == ModelCanceled && target == context.Canceled || f.Code == ModelDeadlineExceeded && target == context.DeadlineExceeded
 }
 
-func ModelMethod() (*pluginmcp.Method[chat.Request, ModelResult], error) {
-	return pluginmcp.NewMethod[chat.Request, ModelResult](frame.MethodConfig{
+func ModelMethod() (frame.TypedMethod[chat.Request, ModelResult], error) {
+	return frame.NewTypedMethod[chat.Request, ModelResult](frame.MethodConfig{
 		Name: "flame.model/call.v1", Kind: frame.Command, Target: extension.ScopeCall,
 		Description: "Perform one complete exchange with the model captured by this call.",
 	})
 }
 
-func CallModel(ctx context.Context, ref pluginmcp.CallbackRef, id pluginmcp.CommandID, request *chat.Request) (*chat.Response, error) {
+func CallModel(ctx context.Context, host frame.Service, id string, request *chat.Request) (*chat.Response, error) {
 	if err := request.Validate(); err != nil {
 		return nil, err
 	}
@@ -57,31 +56,31 @@ func CallModel(ctx context.Context, ref pluginmcp.CallbackRef, id pluginmcp.Comm
 	if err != nil {
 		return nil, err
 	}
-	result, err := pluginmcp.CallHost(ctx, ref, method, id, *request.Clone())
+	result, err := method.Command(ctx, host, id, *request.Clone())
 	if err != nil {
 		return nil, err
 	}
 	return modelOutcome(result)
 }
 
-func NewModelCallback(call func(context.Context, pluginmcp.Command[chat.Request]) (*chat.Response, error)) (pluginmcp.Callback, error) {
+func ModelCallImplementation(call func(context.Context, string, chat.Request) (*chat.Response, error)) (frame.Implementation, error) {
 	if call == nil {
-		return pluginmcp.Callback{}, errors.New("plugin: model call owner is required")
+		return frame.Implementation{}, errors.New("plugin: model call owner is required")
 	}
 	method, err := ModelMethod()
 	if err != nil {
-		return pluginmcp.Callback{}, err
+		return frame.Implementation{}, err
 	}
-	return pluginmcp.NewCallback(method, nil, func(ctx context.Context, command pluginmcp.Command[chat.Request]) (ModelResult, error) {
-		if err := (*chat.Request)(&command.Input).Validate(); err != nil {
+	return method.ImplementCommand(func(ctx context.Context, id string, request chat.Request) (ModelResult, error) {
+		if err := request.Validate(); err != nil {
 			return ModelResult{}, err
 		}
-		command.Input = *command.Input.Clone()
-		ctx, err := modelCallContext(ctx, string(command.ID))
+		request = *request.Clone()
+		ctx, err := modelCallContext(ctx, id)
 		if err != nil {
 			return ModelResult{}, err
 		}
-		response, err := call(ctx, command)
+		response, err := call(ctx, id, request)
 		if refusal, known := errors.AsType[*frame.Refusal](err); known && response == nil {
 			return ModelResult{}, refusal
 		}
@@ -91,7 +90,7 @@ func NewModelCallback(call func(context.Context, pluginmcp.Command[chat.Request]
 
 func modelCallContext(ctx context.Context, id string) (context.Context, error) {
 	call := framecall.Invocation{ID: id, Origin: extension.Automatic, Target: framecall.Target{Scope: extension.ScopeCall, Reference: id}}
-	if parent, err := pluginmcp.InvocationFromContext(ctx); err == nil {
+	if parent, found := framecall.InvocationFrom(ctx); found {
 		if parent.ID == id && parent.Target == call.Target {
 			return ctx, nil
 		}
@@ -100,7 +99,7 @@ func modelCallContext(ctx context.Context, id string) (context.Context, error) {
 			call.Parent = parent.Parent
 		}
 	}
-	return pluginmcp.WithInvocation(ctx, call)
+	return framecall.WithInvocation(ctx, call)
 }
 
 func modelResult(response *chat.Response, err error) (ModelResult, error) {

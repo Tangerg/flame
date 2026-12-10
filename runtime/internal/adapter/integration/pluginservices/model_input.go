@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -40,14 +40,10 @@ func (o *CallComposition) PrepareInput(ctx context.Context, bindings []plugins.C
 	if err := request.Validate(); err != nil {
 		return nil, err
 	}
-	if _, err := pluginmcp.InvocationFromContext(ctx); err != nil {
-		return nil, err
+	if _, found := framecall.InvocationFrom(ctx); !found {
+		return nil, errInvocationRequired
 	}
 	if err := o.ValidateInput(ctx, bindings); err != nil {
-		return nil, err
-	}
-	contract, err := pluginsdk.ModelInputContract()
-	if err != nil {
 		return nil, err
 	}
 	method, err := pluginsdk.ModelInputMethod()
@@ -57,7 +53,7 @@ func (o *CallComposition) PrepareInput(ctx context.Context, bindings []plugins.C
 	current := request.Clone()
 	for _, binding := range bindings {
 		input := pluginsdk.ModelInputRequest{Selection: pluginsdk.ModelSelection{Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort()}, Request: *current.Clone()}
-		projected, err := callContribution(ctx, o.calls.pool, binding, contract, method, input)
+		projected, err := callContribution(ctx, o.calls.backends, binding, method, input)
 		if err != nil {
 			return nil, err
 		}
@@ -71,7 +67,7 @@ func (o *CallComposition) PrepareInput(ctx context.Context, bindings []plugins.C
 			if err := errors.Join(beforeErr, afterErr); err != nil {
 				slog.DebugContext(ctx, "model input diagnostics unavailable", telemetry.ContributionID(string(binding.ContributionID)), telemetry.Error(err))
 			} else {
-				invocation, _ := pluginmcp.InvocationFromContext(ctx)
+				invocation, _ := framecall.InvocationFrom(ctx)
 				slog.DebugContext(ctx, "model input projection change", telemetry.CallerID(invocation.ID),
 					telemetry.InstallationID(binding.InstallationID), telemetry.ContributionID(string(binding.ContributionID)),
 					telemetry.ScopeRequestProjection(), slog.Any("before.bytes", before.Bytes), slog.Any("after.bytes", after.Bytes),

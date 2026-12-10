@@ -1,59 +1,36 @@
 package bootstrap
 
 import (
-	"bytes"
 	"context"
-	json "encoding/json/v2"
-	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
-	for _, blockedMethod := range []string{"server/discover", "tools/list"} {
-		t.Run(blockedMethod, func(t *testing.T) {
+	for _, blockedPhase := range []string{"prepare", "activate"} {
+		t.Run(blockedPhase, func(t *testing.T) {
 			entered := make(chan struct{}, 4)
 			settled := make(chan struct{}, 4)
-			backend := sdk.NewServer(&sdk.Implementation{Name: "blocked-plugin"}, nil)
-			publishTestBackend(t, backend)
-			backend.AddTool(&sdk.Tool{Name: "record", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-				return &sdk.CallToolResult{}, nil
-			})
-			handler := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return backend }, nil)
-			transport := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				body, err := io.ReadAll(r.Body)
-				if err != nil {
-					t.Error(err)
-					return
+			block := func(ctx context.Context) error {
+				entered <- struct{}{}
+				<-ctx.Done()
+				settled <- struct{}{}
+				return context.Cause(ctx)
+			}
+			tools := echoTools(t, "record")
+			reviews := serveTestBackend(t, backend.Unit{Name: "reviews", Prepare: func(ctx context.Context, _ backend.Setup) (backend.Prepared, error) {
+				if blockedPhase == "prepare" {
+					return backend.Prepared{}, block(ctx)
 				}
-				var envelope struct {
-					Method string `json:"method"`
-				}
-				_ = json.Unmarshal(body, &envelope)
-				if envelope.Method == blockedMethod {
-					entered <- struct{}{}
-					<-r.Context().Done()
-					settled <- struct{}{}
-					return
-				}
-				r.Body = io.NopCloser(bytes.NewReader(body))
-				handler.ServeHTTP(w, r)
-			}))
-			defer transport.Close()
-			healthyURL := poMCPRemote(t, "ping")
+				return backend.Prepared{ToolSummary: "Record code reviews.", Tools: tools, Activate: block}, nil
+			}})
 			cfg := testRuntimeConfig(t)
 			first := poMCPOpen(t, cfg)
-			source := poMCPPackage(t, map[string]string{
-				"plugin.json": poMCPManifest,
-				"mcp.json":    fmt.Sprintf(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":%s,"healthy":%s}}`, testMCPServerJSON(t, transport.URL), testMCPServerJSON(t, healthyURL)),
-			})
+			source := poMCPPackage(t, echoPackage(t, reviews, echoBackend(t, "healthy", "ping")))
 			authorPluginPackage(t, source)
 			installed := poMCPActivate(first, source)
 			if len(installed.Selected.Servers) != 2 {
@@ -92,8 +69,8 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			cancel()
 			restarted.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
 			waitStartupSignal(t, settled, "disabled connection retirement")
-			tools := restarted.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{}, "").(*protocol.List[protocol.MCPTool])
-			if len(tools.Data) != 0 {
+			remaining := restarted.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{}, "").(*protocol.List[protocol.MCPTool])
+			if len(remaining.Data) != 0 {
 				t.Fatal("blocked source published executable tools")
 			}
 		})

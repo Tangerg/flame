@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -108,7 +107,7 @@ func commandFailure(name string, cause error) error {
 		return nil
 	}
 	err := fmt.Errorf("%s: %w", name, cause)
-	if errors.Is(cause, pluginmcp.ErrOutcomeUnconfirmed) {
+	if errors.Is(cause, frame.ErrOutcomeUnknown) {
 		return err
 	}
 	if _, receipted := errors.AsType[*frame.Refusal](err); receipted {

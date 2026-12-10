@@ -1,5 +1,4 @@
 import { METHODS } from "../contracts/methods";
-import { toolCommandId } from "@flame/backend-sdk";
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import {
@@ -12,9 +11,11 @@ import {
   decodeReply,
   digestJSON,
   parseJSON,
+  toolCommandId,
   type CallContext,
   type Invocation,
-} from "@flame/backend-sdk/mcp";
+  type ToolResult,
+} from "@flame/backend-sdk";
 import { isJSONNumber, projectNumber } from "@frame/sdk/json";
 import type {
   CallToolResult,
@@ -46,6 +47,7 @@ import { Receipts, type OriginalCommand, type ReceiptRecord } from "./receipts";
 import { Session } from "./session";
 import type { Configuration } from "./configuration";
 import { Cua } from "./cua";
+import { toolResult } from "./tool-result";
 import { refusal } from "./refusal";
 
 export type EngineConnection = Pick<Engine, "surface" | "call" | "close">;
@@ -658,24 +660,24 @@ export class Control {
     context: CallContext,
     name: "js" | "reset",
     input: ExecuteInput,
-  ): Promise<CallToolResult> {
+  ): Promise<ToolResult> {
     context.signal.throwIfAborted();
     const original = this.#original(context, "tool", name);
     const admitted = this.#receipts.admit(original);
     if (!admitted.fresh) {
       if (admitted.record.state !== "settled")
         throw new Error("computer: original tool outcome remains unconfirmed");
-      return admitted.record.outcome as CallToolResult;
+      return toolResult(name, admitted.record.outcome as CallToolResult);
     }
     try {
       const result = await this.#execute(context, input, original.id);
       this.#receipts.settleTool(original.id, result.result);
-      return result.result;
+      return toolResult(name, result.result);
     } catch (cause) {
       if (!(cause instanceof Refusal)) throw cause;
       const result = toolFailure(cause);
       this.#receipts.settleTool(original.id, result);
-      return result;
+      return toolResult(name, result);
     } finally {
       this.#changed();
     }

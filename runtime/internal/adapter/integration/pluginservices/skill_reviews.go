@@ -14,14 +14,11 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 type skillPublisher interface {
@@ -73,7 +70,7 @@ func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p ski
 	if err != nil {
 		return zero, err
 	}
-	ctx = operation.Bind(ctx, method.Name(), operation.Identity(ctx))
+	ctx = operation.Bind(ctx, method.Method().Name(), operation.Identity(ctx))
 	original := operation.Identity(ctx)
 	draft := skilllearning.Draft{Scope: skill.Scope(p.Scope), Skill: skilllearning.Skill{Name: p.Name, Description: p.Description, Instructions: p.Instructions}, Origin: skill.ProposalOrigin(p.Origin), SourceSession: p.SourceSession, Revises: p.Revises}
 	record, err := s.calls.routing.Get(ctx, original)
@@ -105,12 +102,12 @@ func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p ski
 	if err != nil {
 		return zero, err
 	}
-	_, err = invokeResolvedCommand(ctx, s.calls, method.Name(), draft, func(ref skilllearning.ReviewRef) error {
+	_, err = invokeResolvedCommand(ctx, s.calls, method.Method().Name(), draft, func(ref skilllearning.ReviewRef) error {
 		if ref.Command != original {
 			return skills.ErrProposalChanged
 		}
 		return nil
-	}, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, nil)
+	}, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil })
 	if err != nil {
 		return zero, reviewError(err)
 	}
@@ -169,10 +166,10 @@ func (s *SkillGovernance) retainedDraft(ctx context.Context, record plugin.Comma
 		return draft, err
 	}
 	switch record.Method {
-	case propose.Name():
+	case propose.Method().Name():
 		err := json.Unmarshal(record.Input.Bytes(), &draft, json.RejectUnknownMembers(true))
 		return draft, err
-	case mine.Name():
+	case mine.Method().Name():
 		var run skilllearning.Run
 		if err := json.Unmarshal(record.Input.Bytes(), &run, json.RejectUnknownMembers(true)); err != nil {
 			return draft, err
@@ -211,7 +208,7 @@ func (s *SkillGovernance) ListProposals(ctx context.Context, root string) ([]ski
 			if contribution.Contract != s.contract.Identity() || !snapshot.Installation.ServerEnabled(contribution.Server) {
 				continue
 			}
-			source, err := s.calls.original(ctx, plugin.CommandBinding{Provider: plugin.Dependency{InstallationID: snapshot.Installation.ID(), Digest: snapshot.Selected.Digest()}, Server: contribution.Server, Export: contribution.Export, Contribution: contribution.ID, Contract: contribution.Contract})
+			source, err := s.calls.original(ctx, plugin.CommandBinding{Provider: plugin.Dependency{InstallationID: snapshot.Installation.ID(), Digest: snapshot.Selected.Digest()}, Server: contribution.Server, Contribution: contribution.ID, Contract: contribution.Contract})
 			if err != nil {
 				return nil, err
 			}
@@ -226,7 +223,7 @@ func (s *SkillGovernance) ListProposals(ctx context.Context, root string) ([]ski
 }
 
 func (s *SkillGovernance) list(ctx context.Context, root string, source plugins.ContributionBinding) (_ []skills.ProposalReview, returned error) {
-	borrowed, err := borrowContribution(ctx, s.calls.pool, source)
+	borrowed, err := borrowContribution(ctx, s.calls.backends, source)
 	if err != nil {
 		return nil, err
 	}
@@ -243,7 +240,7 @@ func (s *SkillGovernance) list(ctx context.Context, root string, source plugins.
 	if err != nil {
 		return nil, err
 	}
-	result, err := query[skilllearning.Libraries, skilllearning.Queue](borrowed.Context(), source, borrowed.Session(), method.Name(), skilllearning.Libraries{User: user, Repository: repository}, sdk.ParamsBase{})
+	result, err := query[skilllearning.Libraries, skilllearning.Queue](ctx, source, borrowed, method.Method().Name(), skilllearning.Libraries{User: user, Repository: repository})
 	if err != nil {
 		return nil, err
 	}
@@ -289,9 +286,9 @@ func bindReviewCommand(ctx context.Context, method string) context.Context {
 	return operation.Bind(ctx, method, operation.Identity(ctx))
 }
 
-func reviewMutation[P, R any](ctx context.Context, s *SkillGovernance, doc reviewDocument, method *pluginmcp.Method[P, R], input P) (R, error) {
-	child := bindReviewCommand(ctx, method.Name())
-	reply, err := invokeResolvedCommand[P, R](child, s.calls, method.Name(), input, nil, func(ctx context.Context) (plugins.ContributionBinding, error) { return doc.source, nil }, nil)
+func reviewMutation[P, R any](ctx context.Context, s *SkillGovernance, doc reviewDocument, method frame.TypedMethod[P, R], input P) (R, error) {
+	child := bindReviewCommand(ctx, method.Method().Name())
+	reply, err := invokeResolvedCommand[P, R](child, s.calls, method.Method().Name(), input, nil, func(ctx context.Context) (plugins.ContributionBinding, error) { return doc.source, nil })
 	return reply.value, reviewError(err)
 }
 
@@ -322,14 +319,14 @@ func (s *SkillGovernance) ApproveProposal(ctx context.Context, root string, ref 
 		return err
 	}
 	reference := skilllearning.ReviewRef{Command: ref.Revision}
-	if found, err := s.recoverReviewConfirmation(ctx, doc, confirm, approve.Name(), reference); found || err != nil {
+	if found, err := s.recoverReviewConfirmation(ctx, doc, confirm, approve.Method().Name(), reference); found || err != nil {
 		return err
 	}
 	permit, err := reviewMutation(ctx, s, doc, approve, reference)
 	if err != nil {
 		return err
 	}
-	record, err := s.readReviewApproval(ctx, doc, approve.Name(), reference, permit)
+	record, err := s.readReviewApproval(ctx, doc, approve.Method().Name(), reference, permit)
 	if err != nil {
 		return err
 	}
@@ -342,9 +339,9 @@ func (s *SkillGovernance) ApproveProposal(ctx context.Context, root string, ref 
 	return errors.Join(publishErr, err)
 }
 
-func (s *SkillGovernance) recoverReviewConfirmation(ctx context.Context, doc reviewDocument, method *pluginmcp.Method[skilllearning.Publication, struct{}], approvalMethod string, reference skilllearning.ReviewRef) (bool, error) {
-	child := bindReviewCommand(ctx, method.Name())
-	record, err := s.calls.routing.Captured(child, operation.Identity(child), method.Name())
+func (s *SkillGovernance) recoverReviewConfirmation(ctx context.Context, doc reviewDocument, method frame.TypedMethod[skilllearning.Publication, struct{}], approvalMethod string, reference skilllearning.ReviewRef) (bool, error) {
+	child := bindReviewCommand(ctx, method.Method().Name())
+	record, err := s.calls.routing.Captured(child, operation.Identity(child), method.Method().Name())
 	if errors.Is(err, plugin.ErrNotFound) {
 		return false, nil
 	}
@@ -355,7 +352,7 @@ func (s *SkillGovernance) recoverReviewConfirmation(ctx context.Context, doc rev
 	if err := json.Unmarshal(record.Input.Bytes(), &input, json.RejectUnknownMembers(true)); err != nil {
 		return true, err
 	}
-	if !doc.ownsReview(record, method.Name()) || input.Proposal != reference {
+	if !doc.ownsReview(record, method.Method().Name()) || input.Proposal != reference {
 		return true, frame.ErrConflict
 	}
 	if _, err := s.readReviewApproval(ctx, doc, approvalMethod, reference, input.Permit); err != nil {
@@ -364,7 +361,7 @@ func (s *SkillGovernance) recoverReviewConfirmation(ctx context.Context, doc rev
 	return true, s.confirmReview(ctx, doc, method, input)
 }
 
-func (s *SkillGovernance) confirmReview(ctx context.Context, doc reviewDocument, method *pluginmcp.Method[skilllearning.Publication, struct{}], input skilllearning.Publication) error {
+func (s *SkillGovernance) confirmReview(ctx context.Context, doc reviewDocument, method frame.TypedMethod[skilllearning.Publication, struct{}], input skilllearning.Publication) error {
 	if _, err := reviewMutation(ctx, s, doc, method, input); err != nil {
 		if errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, plugin.ErrDisabled) || errors.Is(err, plugin.ErrStale) {
 			return errors.Join(plugin.ErrCommandUnconfirmed, err)

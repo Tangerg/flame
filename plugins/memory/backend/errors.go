@@ -2,12 +2,12 @@ package main
 
 import (
 	"errors"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/pagination"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 func classify(err error) (string, bool) {
@@ -25,7 +25,7 @@ func classify(err error) (string, bool) {
 	case errors.Is(err, agentmemory.ErrDuplicateContent):
 		return "duplicate_content", true
 	case errors.Is(err, coordination.ErrInvalidInput):
-		return pluginmcp.InvalidInputCode, true
+		return pluginsdk.InvalidInputCode, true
 	case errors.Is(err, agentmemory.ErrInvalidFacts):
 		return "invalid_facts", true
 	case errors.Is(err, agentmemory.ErrRevisionConflict):

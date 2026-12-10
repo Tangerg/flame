@@ -6,10 +6,10 @@ import (
 	"math"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 
-	"github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type TextEmbeddings struct {
@@ -17,11 +17,11 @@ type TextEmbeddings struct {
 	Vectors [][]float32 `json:"vectors"`
 }
 
-func TextEmbeddingMethod() (*pluginmcp.Method[[]string, TextEmbeddings], error) {
-	return pluginmcp.NewMethod[[]string, TextEmbeddings](frame.MethodConfig{Name: "flame.model/embed-texts.v2", Kind: frame.Command, Target: extension.ScopeCall, Description: "Embed texts and identify the vector space captured by this exchange."})
+func TextEmbeddingMethod() (frame.TypedMethod[[]string, TextEmbeddings], error) {
+	return frame.NewTypedMethod[[]string, TextEmbeddings](frame.MethodConfig{Name: "flame.model/embed-texts.v2", Kind: frame.Command, Target: extension.ScopeCall, Description: "Embed texts and identify the vector space captured by this exchange."})
 }
 
-func CallTextEmbedding(ctx context.Context, ref pluginmcp.CallbackRef, id pluginmcp.CommandID, texts []string) (TextEmbeddings, error) {
+func CallTextEmbedding(ctx context.Context, host frame.Service, id string, texts []string) (TextEmbeddings, error) {
 	if len(texts) == 0 {
 		return TextEmbeddings{}, errors.New("embedding call: texts are required")
 	}
@@ -29,7 +29,7 @@ func CallTextEmbedding(ctx context.Context, ref pluginmcp.CallbackRef, id plugin
 	if err != nil {
 		return TextEmbeddings{}, err
 	}
-	vectors, err := pluginmcp.CallHost(ctx, ref, method, id, slices.Clone(texts))
+	vectors, err := method.Command(ctx, host, id, slices.Clone(texts))
 	if err != nil {
 		return TextEmbeddings{}, err
 	}
@@ -39,30 +39,30 @@ func CallTextEmbedding(ctx context.Context, ref pluginmcp.CallbackRef, id plugin
 	return vectors, nil
 }
 
-func NewTextEmbeddingCallback(call func(context.Context, pluginmcp.Command[[]string]) (TextEmbeddings, error)) (pluginmcp.Callback, error) {
+func TextEmbeddingImplementation(call func(context.Context, string, []string) (TextEmbeddings, error)) (frame.Implementation, error) {
 	if call == nil {
-		return pluginmcp.Callback{}, errors.New("embedding call: model owner is required")
+		return frame.Implementation{}, errors.New("embedding call: model owner is required")
 	}
 	method, err := TextEmbeddingMethod()
 	if err != nil {
-		return pluginmcp.Callback{}, err
+		return frame.Implementation{}, err
 	}
-	return pluginmcp.NewCallback(method, nil, func(ctx context.Context, command pluginmcp.Command[[]string]) (TextEmbeddings, error) {
-		if len(command.Input) == 0 {
+	return method.ImplementCommand(func(ctx context.Context, id string, texts []string) (TextEmbeddings, error) {
+		if len(texts) == 0 {
 			return TextEmbeddings{}, errors.New("embedding call: texts are required")
 		}
-		if parent, err := pluginmcp.InvocationFromContext(ctx); err == nil && parent.ID == string(command.ID) {
+		if parent, found := framecall.InvocationFrom(ctx); found && parent.ID == id {
 			return TextEmbeddings{}, errors.New("embedding call: independent invocation requires a distinct identity")
 		}
-		ctx, err := modelCallContext(ctx, string(command.ID))
+		ctx, err := modelCallContext(ctx, id)
 		if err != nil {
 			return TextEmbeddings{}, err
 		}
-		vectors, err := call(ctx, command)
+		vectors, err := call(ctx, id, texts)
 		if err != nil {
 			return TextEmbeddings{}, err
 		}
-		if err := validateTextEmbeddings(command.Input, vectors); err != nil {
+		if err := validateTextEmbeddings(texts, vectors); err != nil {
 			return TextEmbeddings{}, err
 		}
 		return vectors, nil

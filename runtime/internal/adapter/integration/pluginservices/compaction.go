@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func (c *CommandCalls) CompactionInstructions(ctx context.Context) (_ string, returned error) {
@@ -17,14 +16,13 @@ func (c *CommandCalls) CompactionInstructions(ctx context.Context) (_ string, re
 	if err != nil {
 		return "", err
 	}
-	binding, session, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.pool, contract)
+	binding, session, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.backends, contract)
 	if err != nil {
 		return "", err
 	}
 	defer func() { returned = errors.Join(returned, session.Close()) }()
 	instructions, err := query[struct{}, pluginsdk.CompactionInstructions](
-		session.Context(), binding, session.Session(), method.Name(), struct{}{}, sdk.ParamsBase{},
-	)
+		ctx, binding, session, method.Method().Name(), struct{}{})
 	if err != nil {
 		return "", err
 	}

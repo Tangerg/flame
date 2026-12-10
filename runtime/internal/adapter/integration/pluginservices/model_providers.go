@@ -8,7 +8,9 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
+
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -16,8 +18,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
@@ -35,8 +37,7 @@ type ModelProvidersConfig struct {
 	Admission     framehost.Admission
 	Installations plugins.Store
 	Selections    plugins.SelectionStore
-	Connections   *mcp.Pool
-	Callbacks     *pluginmcp.Callbacks
+	Backends      *backend.Backends
 }
 
 type ModelProviders struct {
@@ -48,8 +49,8 @@ type ModelProviders struct {
 }
 
 func NewModelProviders(config ModelProvidersConfig) (*ModelProviders, error) {
-	if config.Lifetime == nil || !config.Framework.Valid() || !config.Admission.Valid() || lo.IsNil(config.Installations) || lo.IsNil(config.Selections) || config.Connections == nil || config.Callbacks == nil {
-		return nil, errors.New("model providers: lifetime, installed sources, admission, connections and callbacks are required")
+	if config.Lifetime == nil || !config.Framework.Valid() || !config.Admission.Valid() || lo.IsNil(config.Installations) || lo.IsNil(config.Selections) || config.Backends == nil {
+		return nil, errors.New("model providers: lifetime, installed sources, admission and backends are required")
 	}
 	contract, err := modelprovider.Contract()
 	if err != nil {
@@ -106,7 +107,7 @@ func (p *ModelProviders) acquireSelected(ctx context.Context, provider string) (
 
 func (p *ModelProviders) acquire(ctx context.Context, binding plugins.ContributionBinding) (*providerUse, error) {
 	if !binding.Activation.Valid() {
-		activation, err := p.config.Connections.AwaitInstallationActivation(ctx, binding.ServerID)
+		activation, err := p.config.Backends.Activation(ctx, binding.ServerID)
 		if err != nil {
 			return nil, err
 		}
@@ -129,8 +130,8 @@ func (p *ModelProviders) acquire(ctx context.Context, binding plugins.Contributi
 		p.mu.Lock()
 		if p.closed || p.config.Lifetime.Err() != nil {
 			p.mu.Unlock()
-			cancel(pluginmcp.ErrStaleCall)
-			return pluginmcp.ErrStaleCall
+			cancel(errUseClosed)
+			return errUseClosed
 		}
 		p.uses[use] = struct{}{}
 		p.mu.Unlock()
@@ -298,7 +299,7 @@ func (p *ModelProviders) OpenChat(ctx context.Context, selection flamemodel.Sele
 		return modeladapter.ResolvedChat{}, err
 	}
 	use.handle = opened.Handle
-	if opened.Original != pluginmcp.CommandID(id) {
+	if opened.Original != pluginsdk.CommandID(id) {
 		return modeladapter.ResolvedChat{}, errors.New("model providers: original construction identity changed")
 	}
 	return use.chat(selection, profile, opened)
@@ -382,7 +383,7 @@ func (p *ModelProviders) Close(ctx context.Context) error {
 	return result
 }
 
-func providerMethod[P, R any](ctx context.Context, use *providerUse, method *pluginmcp.Method[P, R], id string, input P) (R, error) {
+func providerMethod[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], id string, input P) (R, error) {
 	var zero R
 	ctx, leave, err := use.enter(ctx)
 	if err != nil {
@@ -392,7 +393,7 @@ func providerMethod[P, R any](ctx context.Context, use *providerUse, method *plu
 	return invokeProvider(ctx, use, method, id, input)
 }
 
-func invokeProvider[P, R any](ctx context.Context, use *providerUse, method *pluginmcp.Method[P, R], id string, input P) (R, error) {
+func invokeProvider[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], id string, input P) (R, error) {
 	ctx, err := providerContext(ctx, use.binding, id)
 	if err != nil {
 		var zero R
@@ -401,29 +402,27 @@ func invokeProvider[P, R any](ctx context.Context, use *providerUse, method *plu
 	return callBoundProvider(ctx, use, method, id, input)
 }
 
-func callBoundProvider[P, R any](ctx context.Context, use *providerUse, method *pluginmcp.Method[P, R], id string, input P) (_ R, returned error) {
+func callBoundProvider[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], id string, input P) (_ R, returned error) {
 	var zero R
-	borrowed, err := borrowContribution(ctx, use.owner.config.Connections, use.binding)
+	borrowed, err := borrowContribution(ctx, use.owner.config.Backends, use.binding)
 	if err != nil {
 		return zero, err
 	}
 	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
-	exported, err := pluginmcp.NewCapabilityBinding(borrowed.Session(), use.binding.Export, use.owner.contract)
-	if err != nil {
-		return zero, err
+	var value R
+	err = borrowed.Call(ctx, use.binding.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+		var err error
+		if method.Method().Kind() == frame.Query {
+			value, err = method.Query(ctx, service, input)
+		} else {
+			value, err = method.Command(ctx, service, id, input)
+		}
+		return err
+	})
+	if err == nil || method.Method().Kind() == frame.Query || !errors.Is(err, frame.ErrOutcomeUnknown) {
+		return value, err
 	}
-	bound, err := method.Bind(exported)
-	if err != nil {
-		return zero, err
-	}
-	if id == "" {
-		return bound.Call(borrowed.Context(), input)
-	}
-	value, err := bound.CallCommand(borrowed.Context(), pluginmcp.CommandID(id), input)
-	if err == nil {
-		return value, nil
-	}
-	original, found, receiptErr := bound.ReadReceipt(borrowed.Context(), pluginmcp.CommandID(id), input)
+	original, found, receiptErr := readReceipt(ctx, borrowed, method, id, input)
 	if found {
 		return original, receiptErr
 	}
@@ -431,11 +430,12 @@ func callBoundProvider[P, R any](ctx context.Context, use *providerUse, method *
 }
 
 func providerContext(ctx context.Context, binding plugins.ContributionBinding, id string) (context.Context, error) {
-	caller, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
+	caller, found := framecall.InvocationFrom(ctx)
+	if !found {
 		if operation.Identity(ctx) == "" {
 			ctx = operation.Bind(ctx, "models.provider", "")
 		}
+		var err error
 		caller, err = operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID.String()})
 		if err != nil {
 			return nil, err
@@ -448,5 +448,5 @@ func providerContext(ctx context.Context, binding plugins.ContributionBinding, i
 	if parent == id {
 		parent = caller.Parent
 	}
-	return pluginmcp.WithInvocation(ctx, framecall.Invocation{ID: id, Origin: caller.Origin, Parent: parent, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID.String()}})
+	return framecall.WithInvocation(ctx, framecall.Invocation{ID: id, Origin: caller.Origin, Parent: parent, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID.String()}})
 }

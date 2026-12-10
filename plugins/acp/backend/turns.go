@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"log/slog"
 	"slices"
 	"strings"
@@ -10,7 +11,6 @@ import (
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/google/uuid"
 )
@@ -25,16 +25,13 @@ type turnHandle struct {
 
 type sessionAction[P any] func(context.Context, P, string) (nativeSession, func(), error)
 
-func localCommand[P any](c *connector, ctx context.Context, method string, command pluginmcp.Command[P], prepare sessionAction[P]) (wire.Session, error) {
-	body, err := command.RequestInput()
-	if err != nil {
-		return wire.Session{}, err
-	}
+func localCommand[P any](c *connector, ctx context.Context, invocation frame.Invocation, prepare sessionAction[P]) (wire.Session, error) {
+	id := invocation.CommandID()
 	c.actions.Lock()
 	defer c.actions.Unlock()
 	var after func()
-	result, err := pluginstorage.Command(ctx, c.db, method, string(command.ID), body, classify, func(tx context.Context, input P) (pluginstorage.CommandPlan[wire.Session], error) {
-		value, action, err := prepare(tx, input, string(command.ID))
+	result, err := pluginstorage.Command(ctx, c.db, invocation.Member(), id, invocation.Input(), classify, func(tx context.Context, input P) (pluginstorage.CommandPlan[wire.Session], error) {
+		value, action, err := prepare(tx, input, id)
 		if err != nil {
 			return pluginstorage.CommandPlan[wire.Session]{}, err
 		}

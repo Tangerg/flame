@@ -4,74 +4,84 @@ import (
 	"context"
 	"errors"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/plugins/methods/internal/contract"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
-func register(server *sdk.Server, c *connector) (*pluginmcp.Backend, error) {
+func newUnit(c *connector) (backend.Unit, error) {
 	methods, err := contract.New()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
 	capability, err := methods.Capability()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	backend, err := pluginmcp.NewBackend(server)
-	if err != nil {
-		return nil, err
+	board, boardErr := humanQuery(methods.Board, c.store.board)
+	read, readErr := humanQuery(methods.Read, c.read)
+	save, saveErr := humanCommand(c, methods.Save, c.save)
+	start, startErr := humanCommand(c, methods.Start, c.begin)
+	approve, approveErr := humanCommand(c, methods.Approve, c.approve)
+	if err := errors.Join(boardErr, readErr, saveErr, startErr, approveErr); err != nil {
+		return backend.Unit{}, err
 	}
-	if err := errors.Join(
-		registerQuery(backend, methods.Board, c.store.board),
-		registerQuery(backend, methods.Read, c.read),
-		registerCommand(backend, c, methods.Save, c.save),
-		registerCommand(backend, c, methods.Start, c.begin),
-		registerCommand(backend, c, methods.Approve, c.approve),
-		pluginstorage.RegisterReceipts(backend, c.store.db),
-		backend.BindCapability(contract.Export, capability),
-		backend.OnSetup(c.setup),
-	); err != nil {
-		return nil, err
-	}
-	return backend, backend.Publish()
+	implementations := []frame.Implementation{board, read, save, start, approve}
+	return backend.Unit{
+		Name:          "methods",
+		Contributions: map[string]*plugincontract.Capability{contract.Export: capability},
+		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+			c.runtime = setup.Runtime
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{contract.Export: implementations},
+				Receipts:      pluginstorage.Receipts(c.store.db),
+				Activate: func(context.Context) error {
+					if setup.Runtime == nil {
+						return nil
+					}
+					return setup.Lifetime.Go(setup.Lifetime.Context(), func(ctx context.Context) {
+						c.runWorker(ctx, setup, contract.Export)
+					})
+				},
+			}, nil
+		},
+	}, nil
 }
 
 func human(ctx context.Context) error {
-	call, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return err
-	}
-	if call.Origin != extension.Human {
+	call, found := framecall.InvocationFrom(ctx)
+	if !found || call.Origin != extension.Human {
 		return refuse("this method operation requires a person")
 	}
 	return nil
 }
 
-func registerQuery[P, R any](backend *pluginmcp.Backend, method *pluginmcp.Method[P, R], query func(context.Context, P) (R, error)) error {
-	return method.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, cmd pluginmcp.Command[P]) (R, error) {
+func humanQuery[P, R any](method frame.TypedMethod[P, R], query func(context.Context, P) (R, error)) (frame.Implementation, error) {
+	return method.ImplementQuery(func(ctx context.Context, input P) (R, error) {
 		if err := human(ctx); err != nil {
 			var zero R
 			return zero, err
 		}
-		return query(ctx, cmd.Input)
+		result, err := query(ctx, input)
+		return result, pluginsdk.Refuse(err, classify)
 	})
 }
 
-func registerCommand[P, R any](backend *pluginmcp.Backend, c *connector, method *pluginmcp.Method[P, R], prepare func(context.Context, P, string) (pluginstorage.CommandPlan[R], error)) error {
-	return method.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, cmd pluginmcp.Command[P]) (R, error) {
-		var zero R
+func humanCommand[P, R any](c *connector, method frame.TypedMethod[P, R], prepare func(context.Context, P, string) (pluginstorage.CommandPlan[R], error)) (frame.Implementation, error) {
+	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ P) (R, error) {
 		if err := human(ctx); err != nil {
+			var zero R
 			return zero, err
 		}
-		body, err := cmd.RequestInput()
-		if err != nil {
-			return zero, err
-		}
-		out, err := pluginstorage.Command(ctx, c.store.db, method.Name(), string(cmd.ID), body, classify, func(ctx context.Context, input P) (pluginstorage.CommandPlan[R], error) {
-			return prepare(ctx, input, string(cmd.ID))
+		id := invocation.CommandID()
+		out, err := pluginstorage.Command(ctx, c.store.db, invocation.Member(), id, invocation.Input(), classify, func(ctx context.Context, input P) (pluginstorage.CommandPlan[R], error) {
+			return prepare(ctx, input, id)
 		})
 		if err == nil {
 			c.signal()

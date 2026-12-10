@@ -19,8 +19,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -36,7 +36,7 @@ type toolEnvironment struct {
 	toolResults           *pluginservices.ToolResults
 	pluginCalls           *pluginservices.CommandCalls
 	callComposition       *pluginservices.CallComposition
-	modelCallbacks        []pluginmcp.Callback
+	publishedServices     []frame.Implementation
 	admission             framehost.Admission
 	validatePluginSources func(context.Context, []plugin.Activation, []plugin.Dependency) error
 	restoreUserTools      func(context.Context, []mcp.UserToolBinding) (map[tool.Ref]toolcontract.Tool, error)
@@ -44,7 +44,6 @@ type toolEnvironment struct {
 
 type toolEnvironmentDependencies struct {
 	framework      *frameworkComposition
-	callbacks      *pluginmcp.Callbacks
 	publish        invalidation.Publish
 	packageSkills  promptsource.PackageSkills
 	registry       *plugins.Registry
@@ -64,7 +63,7 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 	if providerAdapters == nil {
 		installed, err := pluginservices.NewModelProviders(pluginservices.ModelProvidersConfig{
 			Lifetime: deps.lifetime.context, Framework: deps.framework.host, Admission: environment.admission, Installations: cfg.stores.Installations,
-			Selections: cfg.stores.ProviderSelections, Connections: environment.mcp, Callbacks: deps.callbacks,
+			Selections: cfg.stores.ProviderSelections, Backends: deps.framework.backends,
 		})
 		if err != nil {
 			return err
@@ -72,7 +71,7 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 		deps.lifetime.resources = append(deps.lifetime.resources, installed.Close)
 		providerAdapters = installed
 	}
-	modelServices, err := buildModelEnvironment(ctx, cfg, deps.callbacks, providerAdapters)
+	modelServices, err := buildModelEnvironment(ctx, cfg, providerAdapters)
 	if err != nil {
 		return err
 	}
@@ -80,15 +79,15 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 	if err != nil {
 		return err
 	}
-	environment.modelCallbacks, err = environment.callComposition.ModelCallbacks(modelServices.chatResolver)
+	environment.publishedServices, err = environment.callComposition.ModelImplementations(modelServices.chatResolver)
 	if err != nil {
 		return err
 	}
-	embedding, err := pluginservices.EmbeddingRoleCallback(modelServices.liveEmbedder.Resolve)
+	embedding, err := pluginservices.EmbeddingRoleImplementation(modelServices.liveEmbedder.Resolve)
 	if err != nil {
 		return err
 	}
-	environment.modelCallbacks = append(environment.modelCallbacks, embedding)
+	environment.publishedServices = append(environment.publishedServices, embedding)
 	utility, err := modeladapter.LiveUtilityModel(modelServices.chatResolver, cfg.defaultSelection, cfg.stores.UtilityRole, environment.callComposition)
 	if err != nil {
 		return err
@@ -119,7 +118,7 @@ func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependenci
 		return promptsource.SkillSources{}, err
 	}
 	environment.skillLearning, err = pluginservices.NewSkillLearning(pluginservices.SkillLearningConfig{
-		Commands: commandCalls, Callbacks: deps.callbacks, Utility: environment.models.utilityModel,
+		Commands: commandCalls, Utility: environment.models.utilityModel,
 		Source: skillSource, Proposals: reviews, Archives: personalLibrary,
 	})
 	if err != nil {
@@ -136,17 +135,20 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err != nil {
 		return toolEnvironment{}, fmt.Errorf("runtime: load initial MCP definitions: %w", err)
 	}
-	mcpPool, err := mcp.Open(ctx, deps.lifetime.context, servers, cfg.stores.MCPAuthorization(), deps.registry, deps.callbacks, deps.publish, deps.framework.installed)
+	mcpPool, err := mcp.Open(ctx, deps.lifetime.context, servers, cfg.stores.MCPAuthorization(), deps.registry, deps.publish)
 	if err != nil {
 		return toolEnvironment{}, fmt.Errorf("runtime: open MCP connections: %w", err)
 	}
 	deps.framework.pool = mcpPool
 	environment := toolEnvironment{mcp: mcpPool}
+	if err := deps.framework.backends.Start(servers); err != nil {
+		return environment, fmt.Errorf("runtime: start installed backends: %w", err)
+	}
 	environment.admission = admission
 	environment.validatePluginSources = func(ctx context.Context, bindings []plugin.Activation, resources []plugin.Dependency) error {
-		return plugins.ValidateExecutionSourcesUnder(ctx, deps.framework.host, mcpPool.ValidateCapturedBindingUnder, bindings, resources)
+		return plugins.ValidateExecutionSourcesUnder(ctx, deps.framework.host, deps.framework.backends.ValidateCapturedBindingUnder, bindings, resources)
 	}
-	commandCalls, err := pluginservices.NewCommandCalls(deps.framework.host, cfg.stores.Installations, cfg.stores.ProviderSelections, cfg.stores.PluginCompositions, mcpPool, commands, deps.publish)
+	commandCalls, err := pluginservices.NewCommandCalls(deps.framework.host, cfg.stores.Installations, cfg.stores.ProviderSelections, cfg.stores.PluginCompositions, deps.framework.backends, commands, deps.publish)
 	if err != nil {
 		return environment, err
 	}
@@ -160,12 +162,12 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err := environment.composeModels(ctx, deps, commandCalls); err != nil {
 		return environment, err
 	}
-	prepareTool, err := pluginservices.NewInstalledToolPreparation(pluginservices.InstalledToolPreparationConfig{Installations: cfg.stores.Installations, Callbacks: deps.callbacks, Embeddings: environment.models.liveEmbedder.Resolve, Invalidations: deps.publish})
+	prepareTool, err := pluginservices.NewInstalledToolPreparation(pluginservices.InstalledToolPreparationConfig{Installations: cfg.stores.Installations, Embeddings: environment.models.liveEmbedder.Resolve, Invalidations: deps.publish})
 	if err != nil {
 		return environment, err
 	}
 	environment.restoreUserTools = mcpPool.RestoreUserTools
-	environment.memory, err = pluginservices.NewMemory(pluginservices.MemoryConfig{Installations: cfg.stores.Installations, Connections: mcpPool, Callbacks: deps.callbacks, Utility: environment.models.utilityModel, Embeddings: environment.models.liveEmbedder.Resolve, Commands: commandCalls})
+	environment.memory, err = pluginservices.NewMemory(pluginservices.MemoryConfig{Installations: cfg.stores.Installations, Utility: environment.models.utilityModel, Embeddings: environment.models.liveEmbedder.Resolve, Commands: commandCalls})
 	if err != nil {
 		return environment, err
 	}
@@ -173,7 +175,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err != nil {
 		return environment, err
 	}
-	environment.toolResults, err = pluginservices.NewToolResults(cfg.stores.Installations, mcpPool)
+	environment.toolResults, err = pluginservices.NewToolResults(cfg.stores.Installations, deps.framework.backends)
 	if err != nil {
 		return environment, err
 	}
@@ -196,7 +198,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		Interrupt:        runinput.Require,
 		ListMCPExposure:  cfg.stores.MCPServers.ListExposure,
 		RestoreInstalledMCP: func(ctx context.Context, refs []tool.Ref, activations []plugin.Activation) ([]toolcontract.Tool, func() error, error) {
-			return mcpPool.RestoreInstalledTools(ctx, refs, activations, prepareTool)
+			return deps.framework.backends.RestoreInstalledTools(ctx, refs, activations)
 		},
 		SkillProposals:       environment.skills,
 		SandboxShell:         cfg.sandboxShell,
@@ -220,7 +222,10 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		return environment, fmt.Errorf("runtime: build tools: %w", err)
 	}
 	deps.lifetime.onClose(builtToolset.Shells.Close)
-	if err := mcpPool.SetToolSink(builtToolset.Resolver.SetMCPTools, prepareTool); err != nil {
+	if err := mcpPool.SetToolSink(builtToolset.Resolver.SetExternalTools); err != nil {
+		return environment, err
+	}
+	if err := deps.framework.backends.SetToolSink(builtToolset.Resolver.SetBackendTools, prepareTool); err != nil {
 		return environment, err
 	}
 	environment.tools = builtToolset

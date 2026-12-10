@@ -30,14 +30,14 @@ func TestConditionalResponseEvictionCountsUTF8HeaderBytes(t *testing.T) {
 		_, _ = w.Write(body)
 	}))
 	defer upstream.Close()
-	session, _ := reviewProcess(t, upstream.URL, filepath.Join(t.TempDir(), "github.db"), "")
+	owner := reviewBackend(t, upstream.URL, filepath.Join(t.TempDir(), "github.db"), "")
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		t.Fatal(err)
 	}
 	read := func(page int) string {
 		input := wire.ListInput{Repository: "owner/repo", State: "open", Page: int64(page), Limit: 1}
-		reviewRequest(t, session, contracts, contracts.List, "list", input)
+		reviewRequest(t, owner, contracts.List, "list", input)
 		return <-conditional
 	}
 	for page := 1; page <= pages; page++ {

@@ -8,21 +8,20 @@ import (
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const Export = "native-sessions"
 
 type Methods struct {
-	Agents     *pluginmcp.Method[wire.AgentsRequest, wire.AgentsResponse]
-	List       *pluginmcp.Method[wire.ListRequest, wire.Sessions]
-	Create     *pluginmcp.Method[wire.CreateRequest, wire.Session]
-	Open       *pluginmcp.Method[wire.OpenRequest, wire.Session]
-	Get        *pluginmcp.Method[wire.SessionRequest, wire.Session]
-	Prompt     *pluginmcp.Method[wire.PromptRequest, wire.Session]
-	Cancel     *pluginmcp.Method[wire.TurnRequest, wire.Session]
-	Permission *pluginmcp.Method[wire.AnswerRequest, wire.Session]
+	Agents     frame.TypedMethod[wire.AgentsRequest, wire.AgentsResponse]
+	List       frame.TypedMethod[wire.ListRequest, wire.Sessions]
+	Create     frame.TypedMethod[wire.CreateRequest, wire.Session]
+	Open       frame.TypedMethod[wire.OpenRequest, wire.Session]
+	Get        frame.TypedMethod[wire.SessionRequest, wire.Session]
+	Prompt     frame.TypedMethod[wire.PromptRequest, wire.Session]
+	Cancel     frame.TypedMethod[wire.TurnRequest, wire.Session]
+	Permission frame.TypedMethod[wire.AnswerRequest, wire.Session]
 }
 
 func New() (Methods, error) {
@@ -37,8 +36,8 @@ func New() (Methods, error) {
 	return Methods{agents, list, create, open, get, prompt, cancel, permission}, errors.Join(e1, e2, e3, e4, e5, e6, e7, e8)
 }
 
-func method[P, R any](name string, kind frame.MethodKind, description string) (*pluginmcp.Method[P, R], error) {
-	return pluginmcp.NewMethod[P, R](frame.MethodConfig{Name: name, Kind: kind, Target: extension.ScopeInstallation, Description: description})
+func method[P, R any](name string, kind frame.MethodKind, description string) (frame.TypedMethod[P, R], error) {
+	return frame.NewTypedMethod[P, R](frame.MethodConfig{Name: name, Kind: kind, Target: extension.ScopeInstallation, Description: description})
 }
 
 func (m Methods) Capability() (*plugincontract.Capability, error) {

@@ -3,16 +3,15 @@ package plugin
 import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const FeedbackReference = "flame.feedback.v2"
 
-func PrepareFeedbackMethod() (*pluginmcp.Method[extension.FeedbackDraft, framevalue.JSON], error) {
-	return pluginmcp.NewMethod[extension.FeedbackDraft, framevalue.JSON](frame.MethodConfig{
+func PrepareFeedbackMethod() (frame.TypedMethod[extension.FeedbackDraft, framevalue.JSON], error) {
+	return frame.NewTypedMethod[extension.FeedbackDraft, framevalue.JSON](frame.MethodConfig{
 		Name: "flame.feedback/prepare.v2", Kind: frame.Command, Target: extension.ScopeInstallation,
 		Description: "Prepare opaque JSON for this feedback command and retain its original decision.",
 	})

@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -14,7 +12,6 @@ import (
 	"net/http"
 	"reflect"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/go-sdk/jsonrpc"
 	"github.com/Tangerg/sse"
@@ -40,6 +37,9 @@ func (r *Client) invokeOperation(ctx context.Context, name string, parameters an
 	operation, err := invocationOperation(meta, parameters)
 	if err != nil {
 		return protocol.OperationResult{}, err
+	}
+	if r.runtime != nil {
+		return r.invokeFrame(ctx, meta, name, parameters, options, operation)
 	}
 	call, err := r.begin(ctx)
 	if err != nil {
@@ -93,17 +93,7 @@ func (r *Client) newRPCRequest(ctx context.Context, id jsonrpc.ID, name string, 
 	request.Header.Set(headerMethod, name)
 	request.Header.Set(headerContentType, protocol.RPCDocumentMediaType)
 	request.Header.Set(headerAccept, protocol.RPCDocumentMediaType+", "+protocol.RPCStreamMediaType)
-	if r.callbackCall != "" {
-		request.Header.Set(headerAuthorization, r.token)
-		request.Header.Set(pluginmcp.CallHeader, r.callbackCall)
-		if invocation, invocationErr := pluginmcp.InvocationFromContext(ctx); invocationErr == nil {
-			value, encodeErr := json.Marshal(invocation)
-			if encodeErr != nil {
-				return nil, encodeErr
-			}
-			request.Header.Set(pluginmcp.InvocationHeader, string(value))
-		}
-	} else if r.token != "" {
+	if r.token != "" {
 		request.Header.Set(headerAuthorization, "Bearer "+r.token)
 	}
 	if key := options.IdempotencyKey; key != "" {
@@ -127,9 +117,6 @@ func (r *Client) newRPCRequest(ctx context.Context, id jsonrpc.ID, name string, 
 func (r *Client) readAcknowledgement(call *remoteCall, response *http.Response, id jsonrpc.ID, meta methodMeta, parameters any, operation operation) (protocol.OperationResult, error) {
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get(headerContentType))
 	if response.StatusCode != protocol.RPCCallStatus {
-		if r.callbackCall != "" && response.StatusCode == http.StatusGone {
-			return protocol.OperationResult{}, pluginmcp.ErrStaleCall
-		}
 		return protocol.OperationResult{}, call.readError(decodeTransportError(response, mediaType, r.maxMessageBytes))
 	}
 	if err != nil {
@@ -182,20 +169,7 @@ func setOptionalHeader(headers http.Header, name, value string) {
 }
 
 func encodeRemoteRequest(id jsonrpc.ID, name string, parameters any, metadata protocol.RequestMeta) ([]byte, error) {
-	encoded, err := json.Marshal(parameters)
-	if err != nil {
-		return nil, err
-	}
-	var object map[string]jsontext.Value
-	if err := json.Unmarshal(encoded, &object); err != nil {
-		return nil, err
-	}
-	meta, err := json.Marshal(metadata)
-	if err != nil {
-		return nil, err
-	}
-	object[protocol.RequestMetaMember] = meta
-	encoded, err = json.Marshal(object, json.Deterministic(true))
+	encoded, err := protocol.JoinRequestMeta(parameters, metadata)
 	if err != nil {
 		return nil, err
 	}
@@ -286,9 +260,6 @@ func decodeTransportError(response *http.Response, mediaType string, limit int) 
 }
 
 func knownTransportRefusal(err error) bool {
-	if errors.Is(err, pluginmcp.ErrStaleCall) {
-		return true
-	}
 	problem, ok := errors.AsType[*TransportError](err)
 	if !ok {
 		return false

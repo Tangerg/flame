@@ -14,20 +14,18 @@ import (
 // Frame identifies native setup callbacks by their original definition, including
 // while a previous installation is draining. Those handles live with this Host.
 type FrameworkDefinitions struct {
-	host    framehost.Host
-	profile framehost.Profile
-	mu      sync.Mutex
-	native  map[framevalue.Digest]*framehost.Plugin
+	host   framehost.Host
+	serve  framehost.SetupFunc
+	mu     sync.Mutex
+	native map[framevalue.Digest]*framehost.Plugin
 }
 
-func NewFrameworkDefinitions(host framehost.Host, profile framehost.Profile) (*FrameworkDefinitions, error) {
-	if !host.Valid() {
-		return nil, errors.New("plugins: framework host is required")
+// serve sets up each backend's host unit.
+func NewFrameworkDefinitions(host framehost.Host, serve framehost.SetupFunc) (*FrameworkDefinitions, error) {
+	if !host.Valid() || serve == nil {
+		return nil, errors.New("plugins: framework host and host-unit setup are required")
 	}
-	if err := profile.Validate(); err != nil {
-		return nil, err
-	}
-	return &FrameworkDefinitions{host: host, profile: profile, native: make(map[framevalue.Digest]*framehost.Plugin)}, nil
+	return &FrameworkDefinitions{host: host, serve: serve, native: make(map[framevalue.Digest]*framehost.Plugin)}, nil
 }
 
 func (d *FrameworkDefinitions) definition(release plugin.Release) (*framehost.Plugin, error) {
@@ -37,7 +35,7 @@ func (d *FrameworkDefinitions) definition(release plugin.Release) (*framehost.Pl
 	if original := d.native[digest]; original != nil {
 		return original, nil
 	}
-	projection, err := ProjectFrameworkDeclaration(release.Declaration(), d.profile)
+	projection, err := ProjectFrameworkDeclaration(release.Declaration(), d.serve)
 	if err != nil {
 		return nil, err
 	}

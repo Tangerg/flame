@@ -1,0 +1,261 @@
+package backend
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"slices"
+	"sync"
+
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
+
+	frame "github.com/Tangerg/frame/sdk/go"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
+)
+
+// Lease holds one Frame Use of a backend instance. Every call through it runs
+// inside Runtime's grant for the invocation its context carries.
+type Lease struct {
+	backends    *Backends
+	id          mcpserver.ID
+	use         framehost.Use
+	root        framehost.UnitRef
+	instance    string
+	activation  plugin.Activation
+	actor       operation.Actor
+	fingerprint framevalue.Digest
+	once        sync.Once
+	err         error
+}
+
+func (l *Lease) Activation() plugin.Activation  { return l.activation }
+func (l *Lease) Actor() operation.Actor         { return l.actor }
+func (l *Lease) Fingerprint() framevalue.Digest { return l.fingerprint }
+func (l *Lease) Server() mcpserver.ID           { return l.id }
+func (l *Lease) Context() context.Context       { return l.use.Context() }
+func (l *Lease) Close() error                   { l.once.Do(l.close); return l.err }
+func (l *Lease) close()                         { _, l.err = l.use.Close(context.Background()) }
+
+// Call runs call with the named export's service. Scoped implementations
+// answer the backend's host calls only inside this call.
+func (l *Lease) Call(ctx context.Context, export string, call func(context.Context, frame.Service) error, scoped ...frame.Implementation) error {
+	source, found := l.export(export)
+	if !found {
+		return frame.ErrContractMismatch
+	}
+	release, err := l.backends.config.Grants.open(ctx, l.root, l.actor, scoped)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return framehost.BorrowExport(ctx, l.use, source, call)
+}
+
+func (l *Lease) export(name string) (framehost.ExportRef, bool) {
+	index := slices.IndexFunc(l.use.Sources(), func(source framehost.ExportRef) bool {
+		return source.UnitRef == l.root && source.Export == name
+	})
+	if index < 0 {
+		return framehost.ExportRef{}, false
+	}
+	return l.use.Sources()[index], true
+}
+
+// Borrow leases the backend's live instance, connecting a successor when its
+// previous instance ended.
+func (b *Backends) Borrow(ctx context.Context, id mcpserver.ID) (*Lease, error) {
+	live, err := b.await(ctx, id, b.config.Servers.Dispatchable)
+	if err != nil {
+		return nil, unavailable(id, err)
+	}
+	lease, err := b.borrowBinding(ctx, id, live.plan, live.activation)
+	if err != nil {
+		return nil, unavailable(id, err)
+	}
+	if lease.instance != live.id {
+		return nil, unavailable(id, errors.Join(ErrUnavailable, lease.Close()))
+	}
+	return lease, nil
+}
+
+// Activation is the binding of the backend's live instance. Re-reading current
+// selections would retarget waiting work after a collaborator changed its own.
+func (b *Backends) Activation(ctx context.Context, id mcpserver.ID) (plugin.Activation, error) {
+	live, err := b.await(ctx, id, b.config.Servers.Definition)
+	if err != nil {
+		return plugin.Activation{}, unavailable(id, err)
+	}
+	return live.activation, nil
+}
+
+// BorrowActivation leases the instance of an original binding.
+func (b *Backends) BorrowActivation(ctx context.Context, id mcpserver.ID, activation plugin.Activation) (*Lease, error) {
+	if err := activation.Validate(); err != nil {
+		return nil, err
+	}
+	b.mu.Lock()
+	closed := b.closed
+	var live *instance
+	if current := b.entries[id]; current != nil && current.live != nil && current.live.activation.Equal(activation) {
+		live = current.live
+	}
+	b.mu.Unlock()
+	if closed {
+		return nil, unavailable(id, ErrUnavailable)
+	}
+	if live != nil {
+		lease, err := b.borrowBinding(ctx, id, live.plan, live.activation)
+		return lease, unavailable(id, err)
+	}
+	if err := b.awaitRetired(ctx, activation.Binding()); err != nil {
+		return nil, unavailable(id, err)
+	}
+	lease, err := b.borrowBinding(ctx, id, framehost.BindingPlan{}, activation)
+	return lease, unavailable(id, err)
+}
+
+func (b *Backends) await(ctx context.Context, id mcpserver.ID, read func(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)) (*instance, error) {
+	server, found, err := read(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !found || !server.Enabled {
+		return nil, ErrUnavailable
+	}
+	for {
+		b.mu.Lock()
+		current := b.entries[id]
+		if current != nil && current.live != nil && current.live.server.SameConnection(server) {
+			live := current.live
+			b.mu.Unlock()
+			return live, nil
+		}
+		pending, _, err := b.beginLocked(b.config.Lifetime.Context(), server, forUse)
+		b.mu.Unlock()
+		if err != nil {
+			return nil, err
+		}
+		if pending == nil {
+			return nil, ErrUnavailable
+		}
+		pending.startExecution()
+		select {
+		case <-ctx.Done():
+			return nil, frame.ContextError(ctx)
+		case <-pending.done:
+			if pending.err != nil {
+				return nil, errors.Join(ErrUnavailable, pending.err)
+			}
+		}
+	}
+}
+
+// borrowBinding acquires a fresh plan, or the original binding when plan is zero.
+func (b *Backends) borrowBinding(ctx context.Context, id mcpserver.ID, plan framehost.BindingPlan, activation plugin.Activation) (_ *Lease, err error) {
+	grant, err := b.config.Permission.grant(ctx)
+	if err != nil {
+		return nil, err
+	}
+	config := framehost.UseConfig{Owner: b.config.Lifetime, Scope: grant}
+	var use framehost.Use
+	if plan.Valid() {
+		use, err = b.config.Host.Acquire(ctx, plan, config)
+	} else {
+		use, err = b.config.Host.AcquireRecord(ctx, "", activation.Identity().String(), config)
+	}
+	if err != nil {
+		return nil, plugins.FrameworkError(err)
+	}
+	defer func() {
+		if err != nil {
+			_, closeErr := use.Close(context.WithoutCancel(ctx))
+			err = plugins.FrameworkError(errors.Join(err, closeErr))
+		}
+	}()
+	return b.open(ctx, id, use)
+}
+
+func (b *Backends) open(ctx context.Context, id mcpserver.ID, use framehost.Use) (*Lease, error) {
+	installation, found := id.Origin().Installation()
+	if !found {
+		return nil, plugin.ErrInvalid
+	}
+	unit := plugins.BackendUnit(id.Name())
+	index := slices.IndexFunc(use.Sources(), func(source framehost.ExportRef) bool {
+		return source.InstallationID == installation.Host() && source.UnitID == unit
+	})
+	if index < 0 {
+		return nil, framehost.ErrStaleBinding
+	}
+	root := use.Sources()[index].UnitRef
+	if err := b.config.Host.ValidateUse(ctx, use); err != nil {
+		return nil, err
+	}
+	instance := ""
+	for _, observed := range b.config.Host.Observations() {
+		if observed.Source == root && observed.State == framehost.Ready && slices.Contains(observed.Uses, use.ID()) {
+			instance = observed.ID
+			break
+		}
+	}
+	if instance == "" {
+		return nil, ErrUnavailable
+	}
+	activation, err := plugin.NewActivation(use.Binding())
+	if err != nil {
+		return nil, err
+	}
+	snapshot, found, err := b.config.Installations.Get(ctx, installation)
+	if err != nil {
+		return nil, err
+	}
+	if !found || snapshot.Selected.Digest() != root.Release {
+		return nil, plugin.ErrStale
+	}
+	actor, server, err := backendActor(ctx, b.config.Packages, snapshot, id.Name())
+	if err != nil {
+		return nil, err
+	}
+	return &Lease{backends: b, id: id, use: use, root: root, instance: instance, activation: activation, actor: actor, fingerprint: server.AuthorityFingerprint()}, nil
+}
+
+func unavailable(id mcpserver.ID, err error) error {
+	if _, installed := id.Origin().Installation(); installed && errors.Is(err, ErrUnavailable) && !errors.Is(err, plugin.ErrUnavailable) {
+		return errors.Join(plugin.ErrUnavailable, err)
+	}
+	return err
+}
+
+// Receipt reads the retained reply of a command whose answer was lost. A
+// retained refusal is returned as the command's settled error.
+func (l *Lease) Receipt(ctx context.Context, method, id string, input framevalue.JSON) (_ framevalue.JSON, found bool, _ error) {
+	read, err := pluginsdk.ReceiptMethod()
+	if err != nil {
+		return framevalue.JSON{}, false, err
+	}
+	request := pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method, InputDigest: input.Digest()}
+	if err := request.Validate(); err != nil {
+		return framevalue.JSON{}, false, err
+	}
+	var receipt pluginsdk.Receipt
+	err = l.Call(ctx, sdkbackend.ReceiptsExport, func(ctx context.Context, receipts frame.Service) error {
+		var err error
+		receipt, err = read.Query(ctx, receipts, request)
+		return err
+	})
+	if err != nil || !receipt.Found {
+		return framevalue.JSON{}, false, err
+	}
+	reply, err := pluginsdk.DecodeReply[jsontext.Value](receipt.Reply)
+	if err != nil {
+		return framevalue.JSON{}, true, err
+	}
+	value, err := framevalue.ParseJSON(reply)
+	return value, true, err
+}

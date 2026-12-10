@@ -2,20 +2,26 @@ package pluginservices
 
 import (
 	"context"
-	"encoding/json/jsontext"
+	"errors"
 	"iter"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+// errStreamAbandoned ends a stream whose consumer stopped reading.
+var errStreamAbandoned = errors.New("managed plugin: stream consumer stopped")
+
 type installedStream struct{ installedCall }
 
-func (c *CommandCalls) PrepareStream(_ context.Context, request plugins.CallRequest) (plugins.StreamCall, error) {
+func (c *CommandCalls) PrepareStream(ctx context.Context, request plugins.CallRequest) (plugins.StreamCall, error) {
+	if err := admitCaller(ctx); err != nil {
+		return nil, err
+	}
 	method, err := admitCallRequest(request, streamedCall)
 	if err != nil {
 		return nil, err
@@ -56,32 +62,18 @@ func (c *installedStream) streamCommand(ctx context.Context, yield func(plugins.
 	if command.record.Phase != plugin.CommandPrepared {
 		return settle(command.readReceipt(ctx))
 	}
-	metadata, release, err := c.calls.pool.OpenRPC(ctx, command.binding.ServerID, command.session)
-	if err != nil {
-		return err
-	}
-	defer release()
 	if err := command.dispatch(ctx); err != nil {
 		return err
 	}
-	var result *framevalue.JSON
-	for value, err := range c.calls.pool.Stream(ctx, command.binding.ServerID, command.session, command.method, command.record.ID, command.record.Input, metadata) {
-		event, err := streamEvent(value, err)
-		if err != nil {
-			return settle(framevalue.JSON{}, err)
-		}
-		if event.Kind == plugins.StreamResult {
-			result = &event.Value
-			continue
-		}
-		if !yield(event, nil) {
-			return nil
-		}
+	invocation, err := command.invocation()
+	if err != nil {
+		return err
 	}
-	if result == nil {
-		return settle(framevalue.JSON{}, pluginmcp.ErrStreamUnconfirmed)
+	result, err := streamExport(ctx, command.lease, command.record.Contribution.String(), invocation, yield)
+	if errors.Is(err, errStreamAbandoned) {
+		return nil
 	}
-	return settle(*result, nil)
+	return settle(result, err)
 }
 
 func (c *installedStream) streamQuery(ctx context.Context, yield func(plugins.StreamEvent, error) bool) error {
@@ -89,30 +81,37 @@ func (c *installedStream) streamQuery(ctx context.Context, yield func(plugins.St
 	if err != nil {
 		return err
 	}
-	defer query.release()
-	for value, err := range c.calls.pool.Stream(ctx, query.location.ServerID, query.session, query.method, "", c.request.Input, query.metadata) {
-		event, err := streamEvent(value, err)
-		if err != nil {
-			return err
-		}
-		if !yield(event, nil) {
-			return nil
-		}
+	defer func() { _ = query.lease.Close() }()
+	invocation, err := frame.NewQueryInvocation(c.request.Method, c.request.Input)
+	if err != nil {
+		return err
 	}
+	result, err := streamExport(ctx, query.lease, query.location.ContributionID.String(), invocation, yield)
+	if errors.Is(err, errStreamAbandoned) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	yield(plugins.StreamEvent{Kind: plugins.StreamResult, Value: result}, nil)
 	return nil
 }
 
-func streamEvent(value pluginmcp.StreamValue[jsontext.Value, jsontext.Value], err error) (plugins.StreamEvent, error) {
-	if err != nil {
-		return plugins.StreamEvent{}, err
-	}
-	if chunk, ok := value.Chunk(); ok {
-		parsed, err := framevalue.ParseJSON(chunk)
-		return plugins.StreamEvent{Kind: plugins.StreamChunk, Value: parsed}, err
-	}
-	if result, ok := value.Result(); ok {
-		parsed, err := framevalue.ParseJSON(result)
-		return plugins.StreamEvent{Kind: plugins.StreamResult, Value: parsed}, err
-	}
-	return plugins.StreamEvent{}, pluginmcp.ErrStreamUnconfirmed
+func streamExport(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, yield func(plugins.StreamEvent, error) bool) (framevalue.JSON, error) {
+	var result framevalue.JSON
+	err := lease.Call(ctx, export, func(ctx context.Context, service frame.Service) error {
+		streaming, ok := service.(frame.StreamingService)
+		if !ok {
+			return frame.ErrContractMismatch
+		}
+		var err error
+		result, err = streaming.Stream(ctx, invocation, func(_ context.Context, chunk framevalue.JSON) error {
+			if !yield(plugins.StreamEvent{Kind: plugins.StreamChunk, Value: chunk}, nil) {
+				return errStreamAbandoned
+			}
+			return nil
+		})
+		return err
+	})
+	return result, err
 }

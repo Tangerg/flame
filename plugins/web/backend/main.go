@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/tools/httpreq"
 )
 
@@ -62,11 +61,11 @@ func run(ctx context.Context, data string) (err error) {
 	if err != nil {
 		return err
 	}
-	server, err := newServer(research, requests)
+	unit, err := newUnit(research, requests)
 	if err != nil {
 		return err
 	}
-	return server.Run(ctx, &sdk.StdioTransport{})
+	return backend.Serve(ctx, unit)
 }
 
 func main() { backend.Main("web", run) }

@@ -7,9 +7,9 @@ import (
 	"errors"
 	"time"
 
-	frame "github.com/Tangerg/frame/sdk/go"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -114,7 +114,7 @@ func (c *PreparedCommand) complete(ctx context.Context, reply []byte, record fun
 	if err := validateCommandIdentity(c.db, c.method, c.id); err != nil {
 		return err
 	}
-	if _, err := pluginmcp.DecodeReply[framevalue.JSON](reply); err != nil {
+	if _, err := pluginsdk.DecodeReply[framevalue.JSON](reply); err != nil {
 		if _, known := errors.AsType[*frame.Refusal](err); !known {
 			return err
 		}
@@ -138,7 +138,7 @@ func (c *PreparedCommand) complete(ctx context.Context, reply []byte, record fun
 		return c.storeReply(ctx, reply)
 	})
 	if err != nil {
-		return errors.Join(pluginmcp.ErrOutcomeUnconfirmed, err)
+		return errors.Join(frame.ErrOutcomeUnknown, err)
 	}
 	return nil
 }
@@ -169,13 +169,13 @@ func (c *PreparedCommand) storeReply(ctx context.Context, reply []byte) error {
 	return nil
 }
 
-func CompleteExternalCommand[R any](ctx context.Context, command *PreparedCommand, classify pluginmcp.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (R, error) {
+func CompleteExternalCommand[R any](ctx context.Context, command *PreparedCommand, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (R, error) {
 	settlement, cancel := context.WithTimeout(context.WithoutCancel(ctx), externalSettlementTimeout)
 	defer cancel()
 	return CompleteCommand(settlement, command, classify, prepare)
 }
 
-func CompleteCommand[R any](ctx context.Context, command *PreparedCommand, classify pluginmcp.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (R, error) {
+func CompleteCommand[R any](ctx context.Context, command *PreparedCommand, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (R, error) {
 	var zero R
 	if command == nil || prepare == nil {
 		return zero, errors.New("managed plugin: prepared command and preparation are required")
@@ -197,7 +197,7 @@ func CompleteCommand[R any](ctx context.Context, command *PreparedCommand, class
 		return command.storeReply(ctx, reply)
 	})
 	if err != nil {
-		return zero, errors.Join(pluginmcp.ErrOutcomeUnconfirmed, err)
+		return zero, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
-	return pluginmcp.DecodeReply[R](reply)
+	return pluginsdk.DecodeReply[R](reply)
 }

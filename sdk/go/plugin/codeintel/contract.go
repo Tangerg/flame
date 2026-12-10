@@ -12,9 +12,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -119,12 +118,12 @@ func validateContent(value string) error {
 	return nil
 }
 
-func FormatMethod() (*pluginmcp.Method[Document, Transformation], error) {
-	return pluginmcp.NewMethod[Document, Transformation](frame.MethodConfig{Name: "flame.code-intelligence/format.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Compute a transformation of the supplied exact source version without writing workspace files. Absent content means unsupported formatting."})
+func FormatMethod() (frame.TypedMethod[Document, Transformation], error) {
+	return frame.NewTypedMethod[Document, Transformation](frame.MethodConfig{Name: "flame.code-intelligence/format.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Compute a transformation of the supplied exact source version without writing workspace files. Absent content means unsupported formatting."})
 }
 
-func InspectMethod() (*pluginmcp.Method[Inspection, Report], error) {
-	return pluginmcp.NewMethod[Inspection, Report](frame.MethodConfig{Name: "flame.code-intelligence/inspect.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Analyze the supplied source version and render newly introduced problems against the captured baseline. Unavailable or stale diagnostics are explicit failures."})
+func InspectMethod() (frame.TypedMethod[Inspection, Report], error) {
+	return frame.NewTypedMethod[Inspection, Report](frame.MethodConfig{Name: "flame.code-intelligence/inspect.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Analyze the supplied source version and render newly introduced problems against the captured baseline. Unavailable or stale diagnostics are explicit failures."})
 }
 
 func Contract() (*plugincontract.Capability, error) {

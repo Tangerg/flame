@@ -4,34 +4,36 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"log/slog"
 	"time"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
-	"github.com/google/uuid"
 )
 
 type scheduleScanner struct {
-	contribution string
-	db           framesqlite.Database
-	store        store
-	scanner      *scheduling.Scanner
-	host         remoteRuns
-	target       framecall.Target
+	db      framesqlite.Database
+	store   store
+	scanner *scheduling.Scanner
+	host    remoteRuns
+	setup   backend.Setup
+	target  framecall.Target
 }
 
-func newBackground(ctx context.Context, db framesqlite.Database, store store, scanner *scheduling.Scanner, host remoteRuns, contribution string, target framecall.Target, closeHost func() error) (*pluginmcp.Background, error) {
-	b := &scheduleScanner{contribution: contribution, db: db, store: store, scanner: scanner, host: host, target: target}
-	return pluginmcp.NewBackground(ctx, pluginmcp.BackgroundConfig{Run: b.run, Release: closeHost})
+func newScheduleScanner(db framesqlite.Database, store store, scanner *scheduling.Scanner, host remoteRuns, setup backend.Setup) (*scheduleScanner, error) {
+	invocation, err := setup.BackgroundInvocation()
+	if err != nil {
+		return nil, err
+	}
+	return &scheduleScanner{db: db, store: store, scanner: scanner, host: host, setup: setup, target: invocation.Target}, nil
 }
 
 func (b *scheduleScanner) run(ctx context.Context) {
@@ -49,8 +51,12 @@ func (b *scheduleScanner) run(ctx context.Context) {
 }
 
 func (b *scheduleScanner) scan(lifetime context.Context, now time.Time) {
-	invocation := framecall.Invocation{ID: uuid.NewString(), Origin: extension.Automatic, Target: b.target}
-	ctx, err := pluginmcp.WithInvocation(lifetime, invocation)
+	invocation, err := b.setup.BackgroundInvocation()
+	if err != nil {
+		report(lifetime, "caller admission", err)
+		return
+	}
+	ctx, err := framecall.WithInvocation(lifetime, invocation)
 	if err != nil {
 		report(lifetime, "caller admission", err)
 		return
@@ -62,7 +68,7 @@ func (b *scheduleScanner) scan(lifetime context.Context, now time.Time) {
 	}
 	if len(requests) > 0 {
 		defer func() {
-			if err := b.host.Notify(ctx, b.contribution); err != nil {
+			if err := b.host.Notify(ctx, contribution); err != nil {
 				report(lifetime, "read invalidation", err)
 			}
 		}()
@@ -75,7 +81,7 @@ func (b *scheduleScanner) scan(lifetime context.Context, now time.Time) {
 			report(lifetime, "captured target", errors.New("schedules: capture belongs to another installation"))
 			continue
 		}
-		calling, err := pluginmcp.WithInvocation(lifetime, request.Invocation())
+		calling, err := framecall.WithInvocation(lifetime, request.Invocation())
 		if err == nil {
 			_, err = resumeCaptured(calling, b.db, b.store, b.host, request)
 		}
@@ -92,11 +98,8 @@ func report(lifetime context.Context, stage string, err error) {
 }
 
 func resumeCaptured(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.RunRequest) (schedule.RunReference, error) {
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return schedule.RunReference{}, err
-	}
-	if invocation != request.Invocation() {
+	invocation, found := framecall.InvocationFrom(ctx)
+	if !found || invocation != request.Invocation() {
 		return schedule.RunReference{}, errors.New("schedules: recovery caller differs from original capture")
 	}
 	if manual, ok := request.(schedule.ManualRun); ok {
@@ -122,7 +125,7 @@ func resumeManual(ctx context.Context, db framesqlite.Database, store store, hos
 		return schedule.RunReference{}, errors.New("schedules: original manual input differs from capture")
 	}
 	if prepared == nil {
-		reference, err := pluginmcp.DecodeReply[schedule.RunReference](original)
+		reference, err := pluginsdk.DecodeReply[schedule.RunReference](original)
 		if err == nil && reference != schedule.NewRunReference(request) {
 			err = errors.New("schedules: original manual receipt differs from capture")
 		}

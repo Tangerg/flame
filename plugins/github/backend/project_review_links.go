@@ -8,12 +8,9 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 const projectReviewLinksSchema = `CREATE TABLE IF NOT EXISTS project_review_links (
@@ -84,14 +81,10 @@ func (c *connector) checkoutReview(ctx context.Context, input wire.CheckoutRevie
 	return result, nil
 }
 
-func (s *store) prepareReviewLinks(ctx context.Context, _ *sdk.ServerSession, input wire.ProjectReviewChange) (pluginstorage.CommandPlan[wire.ProjectReviewLinks], error) {
+func (s *store) prepareReviewLinks(ctx context.Context, input wire.ProjectReviewChange) (pluginstorage.CommandPlan[wire.ProjectReviewLinks], error) {
 	var empty pluginstorage.CommandPlan[wire.ProjectReviewLinks]
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
+	if err := requirePerson(ctx, "a person must manage saved pull requests"); err != nil {
 		return empty, err
-	}
-	if invocation.Origin != extension.Human {
-		return empty, refused(refusalNotAllowed, "a person must manage saved pull requests")
 	}
 	project, err := identity.ParseProject(input.ProjectID)
 	if err != nil {

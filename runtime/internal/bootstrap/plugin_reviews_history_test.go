@@ -58,8 +58,8 @@ func reviewRuntimeBackend(t *testing.T, fixture string) (string, func()) {
 		t.Fatal(err)
 	}
 	type readiness struct {
-		url string
-		err error
+		address string
+		err     error
 	}
 	ready := make(chan readiness, 1)
 	done := make(chan error, 1)
@@ -87,10 +87,10 @@ func reviewRuntimeBackend(t *testing.T, fixture string) (string, func()) {
 	t.Cleanup(closeBackend)
 	select {
 	case status := <-ready:
-		if status.err != nil || !strings.HasPrefix(status.url, "http://127.0.0.1:") {
-			t.Fatalf("review backend did not publish its endpoint: %s, %v", status.url, status.err)
+		if status.err != nil || !strings.HasPrefix(status.address, "127.0.0.1:") {
+			t.Fatalf("review backend did not publish its address: %s, %v", status.address, status.err)
 		}
-		return status.url, closeBackend
+		return status.address, closeBackend
 	case <-t.Context().Done():
 		t.Fatal(t.Context().Err())
 		return "", closeBackend
@@ -112,19 +112,10 @@ func TestReviewReceiptHistoryMatchesModelToolAndExecutableCLI(t *testing.T) {
 
 func testReviewReceiptHistoryEntrances(t *testing.T, updateInput, expected string) {
 	t.Helper()
-	url, closeBackend := reviewRuntimeBackend(t, "TestReceiptHistoryRuntimeFixture")
+	address, closeBackend := reviewRuntimeBackend(t, "TestReceiptHistoryRuntimeFixture")
 	defer closeBackend()
 	source := reviewExamplePackage(t)
-	descriptor, err := json.Marshal(map[string]any{
-		"$schema":    "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-		"mcpServers": map[string]any{"reviews": testMCPServer(url)},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "mcp.json"), descriptor, 0600); err != nil {
-		t.Fatal(err)
-	}
+	replaceManagedBackend(t, source, relayBackend("reviews", address))
 	authorPluginPackage(t, source)
 	client := reviewRefusalChat(t, updateInput)
 	cfg := testRuntimeConfig(t)

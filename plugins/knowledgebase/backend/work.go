@@ -9,14 +9,15 @@ import (
 	"errors"
 	"strings"
 
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 const methodSchema = `CREATE TABLE IF NOT EXISTS research_methods (
@@ -37,44 +38,40 @@ type workVersion struct {
 }
 
 func (l *library) readArtifact(ctx context.Context, project string, selected wire.ArtifactRef) (researchartifact.Evidence, error) {
-	published, methods, err := researchartifact.Contract()
+	_, methods, err := researchartifact.Contract()
 	if err != nil {
 		return researchartifact.Evidence{}, err
 	}
-	return callArtifact(ctx, l, selected.InstallationID, published, methods.Read, researchartifact.Request{
+	return callArtifact(ctx, l, selected.InstallationID, methods.Read, researchartifact.Request{
 		Project: project, ID: selected.ID, Revision: selected.Revision, Object: selected.Object,
 	})
 }
 
-func callArtifact[Input, Output any](ctx context.Context, l *library, installation string, published *plugincontract.Capability, method *pluginmcp.Method[Input, Output], input Input) (result Output, err error) {
-	binding, present := l.dependency("research-artifacts", installation)
+func callArtifact[Input, Output any](ctx context.Context, l *library, installation string, method frame.TypedMethod[Input, Output], input Input) (result Output, err error) {
+	service, present := l.dependency(researchArtifacts, installation)
 	if !present {
 		return result, nil
 	}
-	return callDependency(ctx, binding, published, method, input)
+	return callDependency(ctx, service, method, input)
 }
 
-func (l *library) acceptWork(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.WorkAccept]) (wire.WorkReceipt, error) {
-	admitted, err := command.RequestInput()
-	if err != nil {
-		return wire.WorkReceipt{}, err
-	}
-	prepared, receipt, err := storage.AdmitCommand(ctx, l.store.db, wire.AcceptWork, string(command.ID), admitted, nil)
+func (l *library) acceptWork(ctx context.Context, invocation frame.Invocation, input wire.WorkAccept) (wire.WorkReceipt, error) {
+	prepared, receipt, err := storage.AdmitCommand(ctx, l.store.db, wire.AcceptWork, invocation.CommandID(), invocation.Input(), nil)
 	if err != nil {
 		return wire.WorkReceipt{}, err
 	}
 	if prepared == nil {
-		return pluginmcp.DecodeReply[wire.WorkReceipt](receipt)
+		return pluginsdk.DecodeReply[wire.WorkReceipt](receipt)
 	}
 	if !prepared.NewlyAdmitted() {
 		return wire.WorkReceipt{}, storage.ErrCommandUnconfirmed
 	}
-	digest, err := l.reviewWorkArtifact(ctx, command.Input)
+	digest, err := l.reviewWorkArtifact(ctx, input)
 	return storage.CompleteExternalCommand(ctx, prepared, classify, func(tx context.Context) (storage.CommandPlan[wire.WorkReceipt], error) {
 		if err != nil {
 			return storage.CommandPlan[wire.WorkReceipt]{}, err
 		}
-		return l.store.prepareWork(tx, command.Input, digest)
+		return l.store.prepareWork(tx, input, digest)
 	})
 }
 

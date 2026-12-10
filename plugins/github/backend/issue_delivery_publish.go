@@ -6,8 +6,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -98,20 +96,13 @@ func (c *connector) issuePublication(ctx context.Context, work issueDeliveryReco
 	return decodeWriteReply[wire.IssueDeliveryReceipt](method, reply)
 }
 
-func (c *connector) publishIssueDelivery(ctx context.Context, command pluginmcp.Command[wire.PublishIssueDeliveryInput], method *frame.Method) (wire.IssueDeliveryReceipt, error) {
+func (c *connector) publishIssueDelivery(ctx context.Context, invocation frame.Invocation, method *frame.Method) (wire.IssueDeliveryReceipt, error) {
 	var zero wire.IssueDeliveryReceipt
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
+	if err := requirePerson(ctx, "a person must approve publication"); err != nil {
 		return zero, err
 	}
-	if invocation.Origin != extension.Human {
-		return zero, refused(refusalNotAllowed, "a person must approve publication")
-	}
-	admitted, err := command.RequestInput()
-	if err != nil {
-		return zero, err
-	}
-	key := string(command.ID)
+	admitted := invocation.Input()
+	key := invocation.CommandID()
 	receipt, decisionErr := c.publishAuthorizedIssue(ctx, key, admitted, method, nil)
 	if _, refused := classify(decisionErr); !refused {
 		return receipt, decisionErr

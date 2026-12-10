@@ -85,24 +85,10 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 }
 
 func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, handshake time.Duration) (*sdk.ClientSession, *ownedSession, uint64, error) {
-	var session *sdk.ClientSession
-	var cleanupSession sessionCleanup
-	var observation *installedObservation
-	var err error
-	if prepared.managed != nil {
-		captured := prepared.managed.installedObservation
-		observation = &captured
-		session, cleanupSession = prepared.managed.session, captured.withdraw
-	} else {
-		session, cleanupSession, err = dial(ctx, c.lifetime, c.client, prepared.server, prepared.oauth, handshake)
-	}
+	session, cleanupSession, err := dial(ctx, c.lifetime, c.client, prepared.server, prepared.oauth, handshake)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if prepared.managed == nil {
-		err = errors.Join(err, c.ownSessionLocked(session, cleanupSession))
-	} else if session != nil && c.sessions[session] == nil {
-		c.trackSessionLocked(session, &ownedSession{closeFn: cleanupSession, managed: observation})
-	}
+	err = errors.Join(err, c.ownSessionLocked(session, cleanupSession))
 	owned := c.sessions[session]
 	var catalogVersion uint64
 	if owned != nil {
@@ -125,10 +111,6 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 	}
 	if signIn != nil {
 		signIn.finish()
-	}
-	if prepared.managed != nil {
-		err = errors.Join(err, prepared.managed.release(context.WithoutCancel(ctx)))
-		prepared.managed = nil
 	}
 	c.mu.Lock()
 	if owned != nil && owned.ended != nil {

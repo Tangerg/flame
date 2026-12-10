@@ -11,64 +11,60 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
-	"github.com/Tangerg/flame/sdk/go/hook"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
-	hookmcp "github.com/Tangerg/flame/sdk/go/plugin/hookprovider/mcp"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-func newServer(db sqlite.Database) (*sdk.Server, error) {
+func newUnit(db sqlite.Database) (backend.Unit, error) {
 	if !db.Valid() {
-		return nil, errors.New("hooks: private command store is required")
+		return backend.Unit{}, errors.New("hooks: private command store is required")
 	}
-	contract, err := hookmcp.Contract()
+	contract, err := hookprovider.Contract()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	read, err := hookmcp.DiscoverMethod()
+	read, err := hookprovider.DiscoverMethod()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	execute, err := hookmcp.EvaluateMethod()
+	execute, err := hookprovider.EvaluateMethod()
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.hooks", Version: "1.0.0"}, nil)
-	backend, err := pluginmcp.NewBackend(server)
+	discovery, err := read.ImplementQuery(discover)
 	if err != nil {
-		return nil, err
+		return backend.Unit{}, err
 	}
-	if err := errors.Join(
-		pluginstorage.RegisterReceipts(backend, db),
-		read.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[hookprovider.Discovery]) ([]hook.Hook, error) {
-			return discover(ctx, command.Input)
-		}),
-		execute.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[hookprovider.Evaluation]) (hookprovider.Advice, error) {
-			return evaluateEvent(ctx, db, execute.Name(), command)
-		}),
-		backend.BindCapability("hook-provider", contract),
-	); err != nil {
-		return nil, err
+	evaluation, err := execute.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, evaluation hookprovider.Evaluation) (hookprovider.Advice, error) {
+		return evaluateEvent(ctx, db, invocation, evaluation)
+	})
+	if err != nil {
+		return backend.Unit{}, err
 	}
-	if err := backend.Publish(); err != nil {
-		return nil, err
-	}
-	return server, nil
+	return backend.Unit{
+		Name:          "hooks",
+		Contributions: map[string]*plugincontract.Capability{contribution: contract},
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			return backend.Prepared{
+				Contributions: map[string][]frame.Implementation{contribution: {discovery, evaluation}},
+				Receipts:      pluginstorage.Receipts(db),
+			}, nil
+		},
+	}, nil
 }
 
-func evaluateEvent(ctx context.Context, db sqlite.Database, method string, command pluginmcp.Command[hookprovider.Evaluation]) (hookprovider.Advice, error) {
-	input, err := command.RequestInput()
-	if err != nil {
-		return hookprovider.Advice{}, err
-	}
-	receipt, reply, err := pluginstorage.AdmitCommand(ctx, db, method, string(command.ID), input, func(context.Context) error {
-		if err := command.Input.Validate(); err != nil {
-			return &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: err.Error()}
+const contribution = "hook-provider"
+
+func evaluateEvent(ctx context.Context, db sqlite.Database, invocation frame.Invocation, evaluation hookprovider.Evaluation) (hookprovider.Advice, error) {
+	receipt, reply, err := pluginstorage.AdmitCommand(ctx, db, invocation.Member(), invocation.CommandID(), invocation.Input(), func(context.Context) error {
+		if err := evaluation.Validate(); err != nil {
+			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
 		}
 		return nil
 	})
@@ -76,12 +72,12 @@ func evaluateEvent(ctx context.Context, db sqlite.Database, method string, comma
 		return hookprovider.Advice{}, err
 	}
 	if len(reply) != 0 {
-		return pluginmcp.DecodeReply[hookprovider.Advice](reply)
+		return pluginsdk.DecodeReply[hookprovider.Advice](reply)
 	}
 	advice := hookprovider.Advice{Diagnostics: []hookprovider.Diagnostic{}}
-	executor := &eventCommands{db: db, eventID: command.ID, reconcileOnly: !receipt.NewlyAdmitted()}
+	executor := &eventCommands{db: db, eventID: invocation.CommandID(), reconcileOnly: !receipt.NewlyAdmitted()}
 	var commands commandRunner = executor
-	if command.Input.DeclarativeOnly {
+	if evaluation.DeclarativeOnly {
 		commands = declarativeOnly{}
 	}
 	evaluator, err := newPolicyEvaluator(commands, func(_ context.Context, source string, err error) {
@@ -90,7 +86,7 @@ func evaluateEvent(ctx context.Context, db sqlite.Database, method string, comma
 	if err != nil {
 		return hookprovider.Advice{}, err
 	}
-	decision := evaluator.Run(ctx, command.Input.Rules, command.Input.Input)
+	decision := evaluator.Run(ctx, evaluation.Rules, evaluation.Input)
 	if executor.uncertain != nil {
 		return hookprovider.Advice{}, executor.uncertain
 	}
@@ -98,7 +94,7 @@ func evaluateEvent(ctx context.Context, db sqlite.Database, method string, comma
 	if err := advice.Validate(); err != nil {
 		return hookprovider.Advice{}, err
 	}
-	encoded, err := pluginmcp.EncodeReply(advice, nil, nil)
+	encoded, err := pluginsdk.EncodeReply(advice, nil, nil)
 	if err != nil {
 		return hookprovider.Advice{}, err
 	}
@@ -111,7 +107,7 @@ func evaluateEvent(ctx context.Context, db sqlite.Database, method string, comma
 type eventCommands struct {
 	reconcileOnly bool
 	db            sqlite.Database
-	eventID       pluginmcp.CommandID
+	eventID       string
 	uncertain     error
 }
 
@@ -159,7 +155,7 @@ func (e *eventCommands) rule(ctx context.Context, id string, input framevalue.JS
 		if len(reply) == 0 {
 			return hookprovider.Result{}, pluginstorage.ErrCommandUnconfirmed
 		}
-		return pluginmcp.DecodeReply[hookprovider.Result](reply)
+		return pluginsdk.DecodeReply[hookprovider.Result](reply)
 	}
 	var request hookprovider.Command
 	prepared, reply, err := pluginstorage.AdmitCommand(ctx, e.db, ruleCommandReceipt, id, input, func(context.Context) error {
@@ -167,7 +163,7 @@ func (e *eventCommands) rule(ctx context.Context, id string, input framevalue.JS
 			return err
 		}
 		if err := request.Validate(); err != nil {
-			return &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: err.Error()}
+			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
 		}
 		return nil
 	})
@@ -175,7 +171,7 @@ func (e *eventCommands) rule(ctx context.Context, id string, input framevalue.JS
 		return hookprovider.Result{}, err
 	}
 	if len(reply) != 0 {
-		return pluginmcp.DecodeReply[hookprovider.Result](reply)
+		return pluginsdk.DecodeReply[hookprovider.Result](reply)
 	}
 	if !prepared.NewlyAdmitted() {
 		return hookprovider.Result{}, pluginstorage.ErrCommandUnconfirmed
@@ -184,7 +180,7 @@ func (e *eventCommands) rule(ctx context.Context, id string, input framevalue.JS
 	if err := result.Validate(); err != nil {
 		return hookprovider.Result{}, err
 	}
-	encoded, err := pluginmcp.EncodeReply(result, nil, nil)
+	encoded, err := pluginsdk.EncodeReply(result, nil, nil)
 	if err != nil {
 		return hookprovider.Result{}, err
 	}

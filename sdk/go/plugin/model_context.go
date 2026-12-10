@@ -7,9 +7,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	"github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/content"
 )
@@ -29,8 +28,8 @@ type ModelContextResult struct {
 	Content []content.Block `json:"content"`
 }
 
-func ModelContextMethod() (*pluginmcp.Method[ModelContextRequest, ModelContextResult], error) {
-	return pluginmcp.NewMethod[ModelContextRequest, ModelContextResult](frame.MethodConfig{Name: "flame.model-context/contribute.v3", Kind: frame.Query, Target: extension.ScopeCall, Description: "Contribute untrusted reference data for the captured model use and original user input before capacity admission."})
+func ModelContextMethod() (frame.TypedMethod[ModelContextRequest, ModelContextResult], error) {
+	return frame.NewTypedMethod[ModelContextRequest, ModelContextResult](frame.MethodConfig{Name: "flame.model-context/contribute.v3", Kind: frame.Query, Target: extension.ScopeCall, Description: "Contribute untrusted reference data for the captured model use and original user input before capacity admission."})
 }
 
 func ModelContextContract() (*plugincontract.Capability, error) { return modelContextContract() }

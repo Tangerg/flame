@@ -1,6 +1,6 @@
 import { METHODS } from "./methods";
 import { z } from "zod";
-import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk/mcp";
+import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk";
 import { LIMITS } from "./limits";
 import { ENGINE_TOOLS } from "./tools";
 

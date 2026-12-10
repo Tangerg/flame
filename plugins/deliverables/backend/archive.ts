@@ -3,12 +3,12 @@ import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { isAbsolute } from "node:path";
 import {
   Refusal,
-  invocationConflictCode,
+  commandConflictCode,
   canonicalJSON,
   decodeReply,
   type ReceiptRequest,
   type Invocation,
-} from "@flame/backend-sdk/mcp";
+} from "@flame/backend-sdk";
 import { LIMITS } from "../contracts/limits";
 import {
   schemas,
@@ -123,7 +123,7 @@ function encodeReply(reply: Reply): string {
 
 function conflict(): never {
   throw new Refusal(
-    invocationConflictCode,
+    commandConflictCode,
     "original command identity binds different evidence",
   );
 }

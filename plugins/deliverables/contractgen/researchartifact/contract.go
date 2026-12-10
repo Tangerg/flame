@@ -3,8 +3,9 @@ package researchartifact
 import (
 	_ "embed"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 //go:embed descriptor.generated.json
@@ -48,8 +49,8 @@ type PDFExtraction struct {
 }
 
 type Methods struct {
-	Read       *pluginmcp.Method[Request, Evidence]
-	ExtractPDF *pluginmcp.Method[PDFRequest, PDFExtraction]
+	Read       frame.TypedMethod[Request, Evidence]
+	ExtractPDF frame.TypedMethod[PDFRequest, PDFExtraction]
 }
 
 func Contract() (*plugincontract.Capability, Methods, error) {
@@ -57,10 +58,10 @@ func Contract() (*plugincontract.Capability, Methods, error) {
 	if err != nil {
 		return nil, Methods{}, err
 	}
-	methods := pluginmcp.NewMethodSet(capability)
+	methods := plugincontract.NewMethodSet(capability)
 	result := Methods{
-		Read:       pluginmcp.Implement[Request, Evidence](methods, Read),
-		ExtractPDF: pluginmcp.Implement[PDFRequest, PDFExtraction](methods, ExtractPDF),
+		Read:       plugincontract.Bind[Request, Evidence](methods, Read),
+		ExtractPDF: plugincontract.Bind[PDFRequest, PDFExtraction](methods, ExtractPDF),
 	}
 	return capability, result, methods.Err()
 }

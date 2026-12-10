@@ -8,13 +8,13 @@ import (
 	"github.com/Tangerg/flame/plugins/guardrails/internal/guardrail"
 	"github.com/Tangerg/flame/plugins/guardrails/internal/wire"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Contracts struct {
 	Capability *plugincontract.Capability
-	Get        *pluginmcp.Method[struct{}, guardrail.Summary]
-	Replace    *pluginmcp.Method[wire.ReplaceInput, guardrail.Summary]
+	Get        frame.TypedMethod[struct{}, guardrail.Summary]
+	Replace    frame.TypedMethod[wire.ReplaceInput, guardrail.Summary]
 }
 
 func NewContracts() (Contracts, error) {
@@ -22,11 +22,11 @@ func NewContracts() (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
-	methods := pluginmcp.NewMethodSet(capability)
+	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability: capability,
-		Get:        pluginmcp.Implement[struct{}, guardrail.Summary](methods, contracts.GetPolicyV1Method),
-		Replace:    pluginmcp.Implement[wire.ReplaceInput, guardrail.Summary](methods, contracts.ReplacePolicyV1Method),
+		Get:        plugincontract.Bind[struct{}, guardrail.Summary](methods, contracts.GetPolicyV1Method),
+		Replace:    plugincontract.Bind[wire.ReplaceInput, guardrail.Summary](methods, contracts.ReplacePolicyV1Method),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

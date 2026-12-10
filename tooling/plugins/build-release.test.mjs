@@ -26,12 +26,18 @@ test("exported native author plans load without a Node backend SDK", async () =>
     await mkdir(join(author, "package"), { recursive: true });
     await writeFile(
       join(author, "package/plugin.json"),
-      JSON.stringify({ name: "example.native", version: "1.0.0" }),
+      JSON.stringify({
+        name: "example.native",
+        version: "1.0.0",
+        extensions: {
+          "io.github.tangerg.flame": { declaration: "declaration.json" },
+        },
+      }),
     );
     await writeFile(
-      join(author, "package/mcp.json"),
+      join(author, "package/declaration.json"),
       JSON.stringify({
-        mcpServers: { native: { command: "./bin/native" } },
+        managedBackends: [{ id: "native", command: "./bin/native" }],
       }),
     );
     await cp(
@@ -48,7 +54,7 @@ import { pathToFileURL } from "node:url";
 const author = process.argv[1];
 const { readBuildPlan } = await import(pathToFileURL(author + "/build.mjs"));
 const plan = await readBuildPlan(author);
-assert.equal(plan.native, true);
+assert.deepEqual(plan.native.map(({ id }) => id), ["native"]);
 assert.deepEqual(plan.managed, []);
 `,
         author,
@@ -86,7 +92,6 @@ for (const [kind, content, problem] of [
       await assert.rejects(
         buildBackend({
           target: protocol.constants.nodeTarget,
-          maximumFrameBytes: protocol.constants.maximumFrameBytes,
           input,
           directory: join(directory, "output"),
           compiler: rolldown,

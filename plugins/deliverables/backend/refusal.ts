@@ -1,4 +1,4 @@
-import { Refusal } from "@flame/backend-sdk/mcp";
+import { Refusal } from "@flame/backend-sdk";
 
 // Every category this backend reports to the model and its callers. A code is a
 // stable branch point, so all raise sites share this one closed spelling.
