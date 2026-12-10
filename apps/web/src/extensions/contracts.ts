@@ -1,12 +1,6 @@
 import { extensionPoint, type ExtensionPoint as ContractToken } from "dougong";
 import { capturePlainRecord } from "dougong/advanced";
 
-export interface Contribution<T> {
-  readonly key: string;
-  readonly plugin: string;
-  readonly item: T;
-}
-
 const taken = new Set<string>();
 
 const specFields: ReadonlySet<string> = new Set(["id", "keying", "keyOf", "normalizeKey"]);
@@ -19,7 +13,7 @@ interface ExtensionPointSpec<T> {
 }
 
 export interface ExtensionPoint<T> extends ExtensionPointSpec<T> {
-  readonly token: ContractToken<Contribution<T>>;
+  readonly token: ContractToken<T>;
 }
 
 export function defineExtensionPoint<T>(spec: ExtensionPointSpec<T>): ExtensionPoint<T> {
@@ -35,7 +29,7 @@ export function defineExtensionPoint<T>(spec: ExtensionPointSpec<T>): ExtensionP
   }
   const point = Object.freeze({
     ...declaration,
-    token: extensionPoint<Contribution<T>>(declaration.id),
+    token: extensionPoint<T>(declaration.id),
   });
   taken.add(point.id);
   return point;

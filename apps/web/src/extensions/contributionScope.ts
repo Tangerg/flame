@@ -7,7 +7,7 @@ import {
 } from "dougong";
 import { capturePlainRecord } from "dougong/advanced";
 import { ExactSequence } from "@/foundation/exactSequence";
-import type { Contribution, ExtensionPoint } from "@/extensions/contracts";
+import type { ExtensionPoint } from "@/extensions/contracts";
 
 interface ExtensionContributionOptions {
   readonly id?: string;
@@ -41,11 +41,10 @@ export class ContributionScope {
   constructor(
     readonly lifetime: LifetimeContext | ChildLifetime,
     private readonly operations: ContributionOperations,
-    private readonly plugin: string,
   ) {}
 
   child(label: string): ContributionScope {
-    return new ContributionScope(this.lifetime.child(label), this.operations, this.plugin);
+    return new ContributionScope(this.lifetime.child(label), this.operations);
   }
 
   add<T>(
@@ -60,13 +59,12 @@ export class ContributionScope {
             fields: contributionFields,
           });
     const key = domainKey(point, item, captured);
-    const publish = (value: T): Contribution<T> => ({ key, plugin: this.plugin, item: value });
-    const contribution = this.operations.add(point.token, key, publish(item), this.lifetime);
+    const contribution = this.operations.add(point.token, key, item, this.lifetime);
     return {
       update: (value) => {
         if (point.keying === "single" && domainKey(point, value, captured) !== key)
           throw new Error(`extension contribution "${point.id}" cannot change its key`);
-        contribution.update(publish(value));
+        contribution.update(value);
       },
       [disposeSymbol]: () => contribution[disposeSymbol](),
     };

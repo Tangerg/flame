@@ -5,7 +5,7 @@ import { type Query, type QueryCache, type UseQueryResult } from "@tanstack/reac
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Host } from "dougong";
 import { queryClient } from "@/lib/queryClient";
-import { type Contribution } from "@/extensions/contracts";
+import { type RetainedContribution } from "dougong";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { contributionsTo, publishedKernel, subscribeContributions } from "@/extensions/kernel";
 import { type DataProviderSpec } from "@/extensions/dataProvider";
@@ -37,9 +37,9 @@ class DataProviderGeneration {
 
 class DataQueryOwner {
   #owner: Host | undefined = publishedKernel();
-  #entries: ReadonlyArray<Contribution<DataProviderSpec>> = contributionsTo(DATA_PROVIDER);
+  #entries: ReadonlyArray<RetainedContribution<DataProviderSpec>> = contributionsTo(DATA_PROVIDER);
   #providers = new Map(
-    this.#entries.map(({ key, item }) => [key, new DataProviderGeneration(item)]),
+    this.#entries.map(({ key, value }) => [key, new DataProviderGeneration(value)]),
   );
   readonly #unsubscribe: () => void;
   #disposed = false;
@@ -69,13 +69,13 @@ class DataQueryOwner {
     if (owner === this.#owner && entries === this.#entries) return;
     const predecessor = this.#providers;
     const successor = new Map(
-      entries.map(({ key, item }) => {
+      entries.map(({ key, value }) => {
         const previous = predecessor.get(key);
         return [
           key,
-          owner === this.#owner && previous?.provider === item
+          owner === this.#owner && previous?.provider === value
             ? previous
-            : new DataProviderGeneration(item),
+            : new DataProviderGeneration(value),
         ] as const;
       }),
     );

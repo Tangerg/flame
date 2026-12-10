@@ -1,7 +1,8 @@
 import { useMemo } from "react";
-import type { Contribution, ExtensionPoint } from "@/extensions/contracts";
+import type { RetainedContribution } from "dougong";
+import type { ExtensionPoint } from "@/extensions/contracts";
 import { contributionsTo, useContributions } from "@/extensions/kernel";
-type Entries<T> = ReadonlyArray<Contribution<T>>;
+type Entries<T> = ReadonlyArray<RetainedContribution<T>>;
 
 function derived<T, V>(build: (entries: Entries<T>) => V): (entries: Entries<T>) => V {
   const cache = new WeakMap<object, V>();
@@ -14,7 +15,7 @@ function derived<T, V>(build: (entries: Entries<T>) => V): (entries: Entries<T>)
   };
 }
 
-const itemsOf = derived(<T>(entries: Entries<T>) => entries.map((e) => e.item));
+const valuesOf = derived(<T>(entries: Entries<T>) => entries.map((e) => e.value));
 
 const byKey = derived(<T>(entries: Entries<T>) => new Map(entries.map((e) => [e.key, e] as const)));
 
@@ -22,40 +23,30 @@ function normalized<T>(point: ExtensionPoint<T>, key: string): string {
   return point.normalizeKey ? point.normalizeKey(key) : key;
 }
 
-interface ExtensionEntry<T> {
-  key: string;
-  item: T;
-}
-
 export function lookupExtensionPoint<T>(point: ExtensionPoint<T>): T[] {
-  return itemsOf(contributionsTo(point)) as T[];
+  return valuesOf(contributionsTo(point)) as T[];
 }
 
 export function useExtensionPoint<T>(point: ExtensionPoint<T>): T[] {
   const entries = useContributions(point);
-  return useMemo(() => itemsOf(entries) as T[], [entries]);
-}
-
-export function useExtensionEntries<T>(point: ExtensionPoint<T>): Array<ExtensionEntry<T>> {
-  const entries = useContributions(point);
-  return useMemo(() => entries.map((e) => ({ key: e.key, item: e.item })), [entries]);
+  return useMemo(() => valuesOf(entries) as T[], [entries]);
 }
 
 export function lookupExtensionByKey<T>(point: ExtensionPoint<T>, key: string): T | undefined {
-  return byKey(contributionsTo(point)).get(normalized(point, key))?.item;
+  return byKey(contributionsTo(point)).get(normalized(point, key))?.value;
 }
 
 export function lookupExtensionOwner<T>(point: ExtensionPoint<T>, key: string): string | undefined {
-  return byKey(contributionsTo(point)).get(normalized(point, key))?.plugin;
+  return byKey(contributionsTo(point)).get(normalized(point, key))?.installation;
 }
 
 export function createPointSubIndex<I, V>(
-  extract: (item: I, pluginName: string) => { key: string; value: V },
+  extract: (value: I) => { key: string; value: V },
 ): (entries: Entries<I>) => ReadonlyMap<string, V[]> {
   return derived((entries: Entries<I>) => {
     const index = new Map<string, V[]>();
     for (const entry of entries) {
-      const { key, value } = extract(entry.item, entry.plugin);
+      const { key, value } = extract(entry.value);
       const bucket = index.get(key);
       if (bucket) bucket.push(value);
       else index.set(key, [value]);

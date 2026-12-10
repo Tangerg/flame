@@ -790,7 +790,7 @@ async function loadVisualPlugins(plugins: readonly AnyPlugin[]): Promise<void> {
   const existingReadyKeys = new Set(contributionsTo(READY_HANDLER).map((entry) => entry.key));
   await loadPluginsForTest(...plugins);
   for (const entry of contributionsTo(READY_HANDLER)) {
-    if (!existingReadyKeys.has(entry.key)) entry.item();
+    if (!existingReadyKeys.has(entry.key)) entry.value();
   }
 }
 

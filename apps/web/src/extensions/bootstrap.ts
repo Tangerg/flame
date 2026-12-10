@@ -51,9 +51,9 @@ function fireReadyHandlers(host: Host): void {
   try {
     for (const entry of ready.get()) {
       try {
-        entry.item();
+        entry.value();
       } catch (error) {
-        reportPluginError(entry.plugin, "setup", error);
+        reportPluginError(entry.installation, "setup", error);
       }
     }
   } finally {

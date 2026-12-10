@@ -4,12 +4,13 @@ import {
   retainContributions,
   type Host,
   type HostSnapshot,
+  type RetainedContribution,
   type RetainedContributions,
 } from "dougong";
 import { SnapshotPublisher } from "dougong/advanced";
-import type { Contribution, ExtensionPoint } from "@/extensions/contracts";
+import type { ExtensionPoint } from "@/extensions/contracts";
 import { reportPluginError } from "@/extensions/errors";
-const NOTHING: ReadonlyArray<Contribution<never>> = Object.freeze([]);
+const NOTHING: ReadonlyArray<RetainedContribution<never>> = Object.freeze([]);
 
 const EMPTY_NAMES: ReadonlyArray<string> = Object.freeze([]);
 
@@ -22,7 +23,7 @@ const publication = new SnapshotPublisher(
   (error) => reportPluginError("kernel", "events", error),
 );
 
-const views = new Map<string, RetainedContributions<Contribution<unknown>>>();
+const views = new Map<string, RetainedContributions<unknown>>();
 let diagnostics: Disposable | undefined;
 
 function announce(): void {
@@ -60,34 +61,35 @@ export function publishedKernel(): Host | undefined {
   return publication.view.get();
 }
 
-function sortKey(entry: Contribution<unknown>): number {
-  return (entry.item as { order?: number } | null)?.order ?? 100;
+function sortKey(entry: RetainedContribution<unknown>): number {
+  return (entry.value as { order?: number } | null)?.order ?? 100;
 }
 
 function selectContributions<T>(
   point: ExtensionPoint<T>,
-  values: ReadonlyMap<string, Contribution<T>>,
-): string[] {
-  const all = [...values];
+  all: ReadonlyArray<RetainedContribution<T>>,
+): RetainedContribution<T>[] {
   const visible =
     point.keying === "multi"
-      ? all
-      : [...new Map(all.map((entry) => [entry[1].key, entry])).values()];
-  return visible.sort(([, a], [, b]) => sortKey(a) - sortKey(b)).map(([id]) => id);
+      ? [...all]
+      : [...new Map(all.map((entry) => [entry.key, entry])).values()];
+  return visible.sort((a, b) => sortKey(a) - sortKey(b));
 }
 
 export function retainPoint<T>(owner: Host, point: ExtensionPoint<T>, onChange: () => void) {
   return retainContributions(
     owner.contributions(point.token),
-    (values) => selectContributions(point, values),
+    (entries) => selectContributions(point, entries),
     onChange,
   );
 }
 
-export function contributionsTo<T>(point: ExtensionPoint<T>): ReadonlyArray<Contribution<T>> {
+export function contributionsTo<T>(
+  point: ExtensionPoint<T>,
+): ReadonlyArray<RetainedContribution<T>> {
   if (!host) return NOTHING;
   const cached = views.get(point.id);
-  if (cached) return cached.get() as ReadonlyArray<Contribution<T>>;
+  if (cached) return cached.get() as ReadonlyArray<RetainedContribution<T>>;
   const view = retainPoint(host, point, announce);
   views.set(point.id, view);
   return view.get();
@@ -119,10 +121,12 @@ export function useLoadedPluginNames(): ReadonlyArray<string> {
   return useSyncExternalStore(subscribeContributions, installedSnapshot, () => EMPTY_NAMES);
 }
 
-export function useContributions<T>(point: ExtensionPoint<T>): ReadonlyArray<Contribution<T>> {
+export function useContributions<T>(
+  point: ExtensionPoint<T>,
+): ReadonlyArray<RetainedContribution<T>> {
   return useSyncExternalStore(
     subscribeContributions,
     () => contributionsTo(point),
-    () => NOTHING as ReadonlyArray<Contribution<T>>,
+    () => NOTHING,
   );
 }

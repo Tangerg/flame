@@ -350,7 +350,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       const options = {
         queryKey,
         queryFn: ({ signal }: { signal: AbortSignal }) =>
-          provider.item.fetcher(undefined, signal) as Promise<PluginInstallation[]>,
+          provider.value.fetcher(undefined, signal) as Promise<PluginInstallation[]>,
         staleTime: Infinity,
       };
       const fresh = await queryClient.fetchQuery(options);
@@ -377,7 +377,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       const next = Promise.withResolvers<void>();
       const stop = subscribeContributions(() => {
         const replacement = contributionsTo(DATA_PROVIDER).find(({ key }) => key === PACKAGES_KEY);
-        if (replacement && replacement.item !== provider.item) next.resolve();
+        if (replacement && replacement.value !== provider.value) next.resolve();
       });
       try {
         web.connection.stream.reportConnectionLoss(original);
@@ -385,7 +385,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
         await within(next.promise, "the catalog owned by the reconnected Runtime");
         const selected = contributionsTo(DATA_PROVIDER).filter(({ key }) => key === PACKAGES_KEY);
         expect(selected).toHaveLength(1);
-        const rows = (await selected[0]!.item.fetcher()) as PluginInstallation[];
+        const rows = (await selected[0]!.value.fetcher()) as PluginInstallation[];
         expect(rows.find(({ id }) => id === initial.id)?.enabled).toBe(false);
       } finally {
         stop();

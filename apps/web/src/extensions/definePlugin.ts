@@ -45,11 +45,7 @@ export function definePlugin<Requires extends Requirements = {}, Provides extend
     setup: (ctx: ContractContext<Requires>) =>
       setup({
         ...ctx,
-        contributions: new ContributionScope(
-          ctx.lifetime,
-          ctx.contributions,
-          ctx.metadata.pluginName,
-        ),
+        contributions: new ContributionScope(ctx.lifetime, ctx.contributions),
         storage: createStorage(ctx.metadata.pluginName),
       }),
   });

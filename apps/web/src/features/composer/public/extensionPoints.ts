@@ -5,7 +5,8 @@ import {
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { normalizeHotkey } from "@tanstack/hotkeys";
 import { useMemo } from "react";
-import { lookupExtensionOwner, useExtensionEntries } from "@/extensions/selectors/extensions";
+import { useContributions } from "@/extensions/kernel";
+import { lookupExtensionOwner } from "@/extensions/selectors/extensions";
 export const SLASH_COMMAND = defineExtensionPoint<SlashCommandSpec>({
   id: "flame.composer.slashCommand",
   keying: "single",
@@ -20,10 +21,10 @@ export const COMPOSER_KEY_BINDING = defineExtensionPoint<ComposerKeyBindingSpec>
 });
 
 export function useSlashCommandSuggestions() {
-  const entries = useExtensionEntries(SLASH_COMMAND);
+  const entries = useContributions(SLASH_COMMAND);
   return useMemo(
     () =>
-      entries.flatMap(({ key, item: { description } }) =>
+      entries.flatMap(({ key, value: { description } }) =>
         description ? [{ command: key, description }] : [],
       ),
     [entries],
@@ -31,10 +32,10 @@ export function useSlashCommandSuggestions() {
 }
 
 export function useSlashCommandStarters() {
-  const entries = useExtensionEntries(SLASH_COMMAND);
+  const entries = useContributions(SLASH_COMMAND);
   return useMemo(
     () =>
-      entries.flatMap(({ key, item: { description, starter } }) =>
+      entries.flatMap(({ key, value: { description, starter } }) =>
         description && starter ? [{ command: key, description }] : [],
       ),
     [entries],

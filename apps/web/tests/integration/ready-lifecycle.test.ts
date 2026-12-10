@@ -46,7 +46,7 @@ it("releases ready handlers after dispatch while published readers retain their 
   expect(usePluginErrorStore.getState().log).toContainEqual(
     expect.objectContaining({ plugin: "test.ready", message: "ready rejected" }),
   );
-  expect(contributionsTo(retained).map(({ item }) => item)).toEqual(["held"]);
+  expect(contributionsTo(retained).map(({ value }) => value)).toEqual(["held"]);
   const remove = async (name: string) => {
     const change = host.change();
     change.remove(host.installation(name)!);
