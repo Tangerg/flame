@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { optionPopupStyles } from "./overlay.styles";
 const styles = stylex.create({
   base: {
     "@layer components": {
@@ -8,7 +9,6 @@ const styles = stylex.create({
         ':where(*) [data-slot="separator"][data-orientation="horizontal"]':
           "94%",
       },
-      overflow: "clip",
       padding: "var(--option-popup-inset, 0.25rem)",
       marginTop: {
         ":where(*) > * + *": "0.25rem",
@@ -24,5 +24,5 @@ export interface ListBoxVariants {
   variant?: "danger" | "default";
 }
 export function listboxVariants() {
-  return stylex.props(styles.base).className;
+  return stylex.props(styles.base, optionPopupStyles.list).className;
 }

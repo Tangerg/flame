@@ -20,7 +20,7 @@ const styles = stylex.create({
   listContainer: {
     "@layer components": {
       position: "relative",
-      backgroundColor: "var(--default)",
+      backgroundColor: "var(--fill)",
       borderRadius: "calc(var(--radius) * 2.5)",
       display: {
         ':has(> :is([data-left-scroll="true"], [data-left-right-scroll="true"], [data-top-scroll="true"], [data-top-bottom-scroll="true"])) > [data-tabs-scroll="prev"]':

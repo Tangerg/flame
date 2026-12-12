@@ -21,6 +21,11 @@ overrides base variables on the root and switches schemes with
 (`surface.canvas`), and `--surface`, `--overlay` and `--field-background`
 color its cards, popovers and fields.
 
+HeroUI 3.2.9 supplies the field and card edges. Secondary fields and tab tracks
+use translucent `--fill` and `--fill-hover` over the current surface. Inset cards
+omit the outer shadow. Dropdown and Select clip scrolling option lists inside
+the rounded popup, which also supports custom content.
+
 Controls import Base UI directly at their implementation owner. A package-wide
 primitive alias layer would republish the same semantics without owning them.
 `ButtonPrimitive` remains public because it owns Flame's disabled and loading

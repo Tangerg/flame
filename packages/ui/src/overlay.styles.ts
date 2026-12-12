@@ -12,8 +12,23 @@ export const optionPopupStyles = stylex.create({
         "min(var(--floating-panel-radius, calc(var(--radius-2xl) + var(--option-popup-inset))), calc(var(--option-popup-inset) + var(--option-popup-row-height) / 2))",
       backgroundColor: "var(--overlay)",
       borderRadius: "var(--option-popup-radius)",
-      scrollPaddingBlock: "var(--option-popup-inset)",
+      display: "flex",
+      flexDirection: "column",
+      overflowY: "auto",
+      overscrollBehavior: "contain",
       boxShadow: "var(--menu-shadow, var(--overlay-shadow))",
+    },
+  },
+  // A descendant scrollbar is clipped by the rounded popup, including classic scrollbars.
+  list: {
+    "@layer components": {
+      minHeight: 0,
+      scrollPaddingBlock: "var(--option-popup-inset)",
+      scrollbarWidth: "var(--scrollbar-width)",
+      scrollbarColor: "var(--scrollbar-color)",
+      scrollbarGutter: "var(--scrollbar-gutter)",
+      overflowY: "auto",
+      overscrollBehavior: "contain",
     },
   },
 });

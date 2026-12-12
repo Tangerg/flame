@@ -90,7 +90,8 @@ const styles = stylex.create({
       alignItems: "center",
       justifyContent: "center",
       color: "var(--field-placeholder, var(--muted))",
-      transition: "rotate 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+      transition:
+        "rotate 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1)",
       width: {
         ':is([data-slot="select-default-indicator"])': "1rem",
       },
@@ -103,11 +104,6 @@ const styles = stylex.create({
     "@layer components": {
       minWidth: "var(--anchor-width)",
       transformOrigin: "var(--transform-origin)",
-      scrollbarWidth: "var(--scrollbar-width)",
-      scrollbarColor: "var(--scrollbar-color)",
-      scrollbarGutter: "var(--scrollbar-gutter)",
-      overflowY: "auto",
-      overscrollBehavior: "contain",
       padding: 0,
       fontSize: ".875rem",
       lineHeight: "var(--control-line-height-sm)",
@@ -224,9 +220,9 @@ const styles = stylex.create({
   },
   triggerSecondary: {
     "@layer components": {
-      "--select-fill": "var(--default)",
-      "--select-hover-fill": "var(--default-hover)",
-      "--select-focus-fill": "var(--default)",
+      "--select-fill": "var(--fill)",
+      "--select-hover-fill": "var(--fill-hover)",
+      "--select-focus-fill": "var(--fill)",
       "--select-shadow": "0 0 transparent",
     },
   },

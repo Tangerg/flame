@@ -69,9 +69,10 @@ const styles = stylex.create({
   },
   secondary: {
     "@layer components": {
-      "--search-fill": "var(--default)",
-      "--search-hover-fill": "var(--default-hover)",
-      "--search-focus-fill": "var(--default)",
+      "--search-fill": "var(--fill)",
+      "--search-autofill-base": "var(--surface)",
+      "--search-hover-fill": "var(--fill-hover)",
+      "--search-focus-fill": "var(--fill)",
       "--search-shadow": "0 0 transparent",
     },
   },
@@ -101,7 +102,7 @@ const styles = stylex.create({
       "::-webkit-search-cancel-button": { appearance: "none" },
       "::-webkit-search-decoration": { appearance: "none" },
       [autofill]: {
-        boxShadow: "0 0 0 1000px var(--search-field-group-bg) inset",
+        boxShadow: "0 0 0 1000px var(--search-field-group-bg) inset, 0 0 0 1000px var(--search-autofill-base, transparent) inset",
         WebkitTextFillColor: "var(--field-foreground)",
         caretColor: "var(--field-foreground)",
         transition: "background-color 9999s ease-in-out",

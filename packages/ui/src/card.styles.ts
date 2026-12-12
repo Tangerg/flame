@@ -56,11 +56,13 @@ const styles = stylex.create({
   secondary: {
     "@layer components": {
       backgroundColor: "var(--surface-secondary)",
+      boxShadow: "none",
     },
   },
   tertiary: {
     "@layer components": {
       backgroundColor: "var(--surface-tertiary)",
+      boxShadow: "none",
     },
   },
   transparent: {

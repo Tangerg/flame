@@ -33,6 +33,7 @@ export function Button({
   const context = inGroup ? group : undefined;
   const press = usePressFeedback(props);
   const triggerPressed = props["data-pressed"];
+  const expanded = props["aria-expanded"];
   return (
     <ButtonPrimitive
       {...props}
@@ -56,9 +57,11 @@ export function Button({
               pressed:
                 !state.disabled &&
                 (press.pressed ||
-                  triggerPressed === true ||
-                  triggerPressed === "" ||
-                  triggerPressed === "true"),
+                  (expanded !== true &&
+                    expanded !== "true" &&
+                    (triggerPressed === true ||
+                      triggerPressed === "" ||
+                      triggerPressed === "true"))),
               orientation: context?.orientation,
             },
           ),

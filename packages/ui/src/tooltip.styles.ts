@@ -14,7 +14,7 @@ const styles = stylex.create({
       padding: "0.5rem",
       fontSize: ".75rem",
       lineHeight: "var(--control-line-height-xs)",
-      wordBreak: "break-all",
+      overflowWrap: "anywhere",
       borderRadius: "min(32px, var(--radius-xl))",
       boxShadow: "var(--overlay-shadow)",
       stroke: {

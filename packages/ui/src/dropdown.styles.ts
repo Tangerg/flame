@@ -17,7 +17,6 @@ const styles = stylex.create({
       },
       flexDirection: "column",
       gap: "0.125rem",
-      overflow: "clip",
       padding: "var(--option-popup-inset, 0.25rem)",
       marginInlineStart: {
         ':where(*) [data-slot="separator"]': "3%",
@@ -27,11 +26,6 @@ const styles = stylex.create({
   popover: {
     "@layer components": {
       transformOrigin: "var(--transform-origin)",
-      scrollbarWidth: "var(--scrollbar-width)",
-      scrollbarColor: "var(--scrollbar-color)",
-      scrollbarGutter: "var(--scrollbar-gutter)",
-      overflowY: "auto",
-      overscrollBehavior: "contain",
       padding: 0,
       fontSize: ".875rem",
       lineHeight: "var(--control-line-height-sm)",
@@ -99,7 +93,7 @@ const styles = stylex.create({
 });
 export function dropdownVariants() {
   return {
-    menu: () => stylex.props(styles.menu).className,
+    menu: () => stylex.props(styles.menu, optionPopupStyles.list).className,
     popover: (state?: OverlayState) =>
       stylex.props(
         optionPopupStyles.surface,

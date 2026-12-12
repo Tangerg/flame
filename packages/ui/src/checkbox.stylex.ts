@@ -165,13 +165,9 @@ const styles = stylex.create({
       "--checkbox-mark-hover": "var(--accent)",
     },
   },
-  checked: {
-    "@layer components": {
-      borderColor: "transparent",
-    },
-  },
   marked: {
     "@layer components": {
+      borderColor: "transparent",
       color: "var(--accent-foreground)",
       opacity: {
         "::before": 1,
@@ -263,7 +259,6 @@ export function checkboxVariants({ variant }: CheckboxVariants = {}) {
       return stylex.props(
         styles.control,
         variant === "secondary" && styles.secondary,
-        checked && !indeterminate && styles.checked,
         marked && styles.marked,
         invalid && (marked ? styles.invalidMarked : styles.invalidEmpty),
         controlStyles.reduceTransition,

@@ -46,9 +46,9 @@ const styles = stylex.create({
         ":focus": "var(--field-focus-shadow), var(--field-control-shadow)",
         ":is(:-webkit-autofill, :autofill)": {
           default:
-            "0 0 0 1000px var(--field-current-fill) inset, var(--field-control-shadow)",
+            "0 0 0 1000px var(--field-current-fill) inset, 0 0 0 1000px var(--field-autofill-base, transparent) inset, var(--field-control-shadow)",
           ":focus":
-            "0 0 0 1000px var(--field-current-fill) inset, var(--field-focus-shadow), var(--field-control-shadow)",
+            "0 0 0 1000px var(--field-current-fill) inset, 0 0 0 1000px var(--field-autofill-base, transparent) inset, var(--field-focus-shadow), var(--field-control-shadow)",
         },
       },
       transition: {
@@ -69,9 +69,10 @@ const styles = stylex.create({
   },
   secondary: {
     "@layer components": {
-      "--field-fill": "var(--default)",
-      "--field-hover-fill": "var(--default-hover)",
-      "--field-focus-fill": "var(--default)",
+      "--field-fill": "var(--fill)",
+      "--field-autofill-base": "var(--surface)",
+      "--field-hover-fill": "var(--fill-hover)",
+      "--field-focus-fill": "var(--fill)",
       "--field-control-shadow": "0 0 transparent",
     },
   },
