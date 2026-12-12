@@ -217,8 +217,9 @@ those roles rather than drawing their own region boundaries.
   `--app-header-edge` under the toolbar. Region separation takes
   `border-strong`; a bar inside a region takes `border`.
   At 2x, half a pixel is one device pixel.
-- **Controls** use a visible edge on text fields. A focused invalid field
-  uses a thicker stroke on its error edge. In both layouts the composer
+- **Controls** show focus on the field. Inset searches with a magnifier deepen
+  the fill and accent the icon. A focused invalid field uses a thicker stroke
+  on its error edge. In both layouts the composer
   and its recessed tray use distinct fills without borders or shadow rings.
   Classic keeps its translucent backdrop. Forced colors restore system outlines.
 - **Resource surfaces** group through fill and the shared contact shadow.

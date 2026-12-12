@@ -595,8 +595,9 @@ search clearing in place. Escape in an empty or immutable field, and any key dur
 IME composition, reaches the host. A bounded task that closes on Escape claims it
 in capture on its own owner. `isImeKey` is the shared composition test for
 `isComposing` and the legacy `keyCode` 229.
-The field paints its focus ring on its frame. A popup whose only input keeps focus
-for the popup's whole life passes `ring={false}`; the caret then marks focus.
+Secondary search fields with a magnifier show focus through a deeper neutral
+fill and the accent on the icon. Other fields keep the group focus ring.
+Invalid fields keep the error outline and forced colors use a system outline.
 A `Button` with `variant="outline"` is the secondary action beside a filled
 `primary` (Deny beside Approve, Test beside Save). An action that stands alone
 in a row, header, empty state or error state is `tertiary`. A destructive action
@@ -718,8 +719,8 @@ a resting border, `--field-radius`, and the focus and invalid rings from the
 take HeroUI's `primary` and `secondary` variants. HeroUI asks for `secondary` on a
 surface, whose fill the primary field shares; `Card`, `Surface`, `Modal`,
 `AlertDialog` and `Popover` publish HeroUI's surface context, so a field inside
-them defaults to `secondary` and an explicit variant still wins. Search outlines
-its existing composite root.
+them defaults to `secondary` and an explicit variant still wins. Search keeps
+its focus feedback on the composite group.
 
 The host visual-style contribution owns Flame's layout, motion and density
 tokens; HeroUI's theme variables own color, radius and shadow. `MENU_SURFACE`

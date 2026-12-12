@@ -55,7 +55,12 @@ const styles = stylex.create({
         default: "var(--search-shadow)",
         ":focus-within": "var(--search-focus-ring), var(--search-shadow)",
       },
-      outline: "none",
+      outline: {
+        default: "none",
+        "@media (forced-colors: active)": {
+          ":focus-within": "var(--focus-ring)",
+        },
+      },
       transition:
         "background-color 150ms ease, border-color 150ms ease, box-shadow 150ms var(--ease-out)",
       ':has([data-slot="search-field-search-icon"]) [data-slot="search-field-input"]':
@@ -74,6 +79,12 @@ const styles = stylex.create({
       "--search-hover-fill": "var(--fill-hover)",
       "--search-focus-fill": "var(--fill)",
       "--search-shadow": "0 0 transparent",
+      ':focus-within:not([data-invalid]):has([data-slot="search-field-search-icon"])':
+        {
+          "--search-focus-fill": "var(--fill-hover)",
+          "--search-icon-ink": "var(--accent-soft-foreground)",
+          boxShadow: "none",
+        },
     },
   },
   invalidGroup: {
@@ -99,10 +110,15 @@ const styles = stylex.create({
       },
       outline: "none",
       boxShadow: "none",
+      "::placeholder": {
+        color: "var(--field-placeholder, var(--muted))",
+        opacity: 1,
+      },
       "::-webkit-search-cancel-button": { appearance: "none" },
       "::-webkit-search-decoration": { appearance: "none" },
       [autofill]: {
-        boxShadow: "0 0 0 1000px var(--search-field-group-bg) inset, 0 0 0 1000px var(--search-autofill-base, transparent) inset",
+        boxShadow:
+          "0 0 0 1000px var(--search-field-group-bg) inset, 0 0 0 1000px var(--search-autofill-base, transparent) inset",
         WebkitTextFillColor: "var(--field-foreground)",
         caretColor: "var(--field-foreground)",
         transition: "background-color 9999s ease-in-out",
@@ -113,7 +129,7 @@ const styles = stylex.create({
     "@layer components": {
       pointerEvents: "none",
       flexShrink: 0,
-      color: "var(--field-placeholder, var(--muted))",
+      color: "var(--search-icon-ink, var(--field-placeholder, var(--muted)))",
       marginInlineStart: "0.75rem",
       marginInlineEnd: 0,
       width: "1rem",
