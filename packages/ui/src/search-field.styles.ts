@@ -98,6 +98,7 @@ const styles = stylex.create({
   input: {
     "@layer components": {
       flex: "1 1 0%",
+      minWidth: "var(--control-target-min, 0px)",
       borderRadius: 0,
       borderWidth: 0,
       paddingBlock: "0.5rem",

@@ -5,7 +5,14 @@ import {
   type PluginComponentProps,
   type TranscriptSearchInput,
 } from "@flame/component-sdk";
-import { isConcealed, isImeKey, Button, Tooltip, Icon, Input } from "@flame/ui";
+import {
+  isConcealed,
+  isImeKey,
+  Button,
+  Tooltip,
+  Icon,
+  SearchField,
+} from "@flame/ui";
 import { color, font, fontSize, space } from "@flame/ui/tokens.stylex";
 import {
   useEffect,
@@ -29,15 +36,25 @@ import { SearchHighlights } from "./searchHighlights";
 const styles = {
   bar: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: space.s1,
     minWidth: 0,
     flexShrink: 0,
     paddingBlock: space.s1_5,
   },
-  field: { flex: 1, minWidth: 0 },
+  field: { flex: "1 1 10rem", minWidth: 0 },
+  actions: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s1,
+    marginInlineStart: "auto",
+  },
   count: {
-    flexShrink: 0,
+    // Reserve the digits independently of padding so stepping through 1…999 keeps the field still.
+    boxSizing: "content-box",
+    minInlineSize: "9ch",
+    textAlign: "end",
     paddingInline: space.s1_5,
     whiteSpace: "nowrap",
     color: color.foregroundFaint,
@@ -333,57 +350,69 @@ function Search({
       style={styles.bar}
     >
       <style>{highlights.stylesheet()}</style>
-      <Input
-        ref={inputRef}
-        aria-label={t("label")}
+      <SearchField
+        variant="secondary"
         value={query}
-        onChange={(event) => changeQuery(event.target.value)}
-        placeholder={t("placeholder")}
+        onValueChange={changeQuery}
         style={styles.field}
-      />
-      <span role="status" style={styles.count}>
-        {total > 0 ? `${activeIndex + 1} / ${total}` : query ? "0 / 0" : ""}
-      </span>
-      <Tooltip>
-        <Button
-          aria-label={t("prev")}
-          disabled={total === 0}
-          focusableWhenDisabled
-          onClick={() => move(-1)}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-        >
-          <Icon glyph={ChevronUp} size="xs" />
-        </Button>
-        <Tooltip.Content>{`${t("prev")} (⇧⏎)`}</Tooltip.Content>
-      </Tooltip>
-      <Tooltip>
-        <Button
-          aria-label={t("next")}
-          disabled={total === 0}
-          focusableWhenDisabled
-          onClick={() => move(1)}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-        >
-          <Icon glyph={ChevronDown} size="xs" />
-        </Button>
-        <Tooltip.Content>{`${t("next")} (⏎)`}</Tooltip.Content>
-      </Tooltip>
-      <Tooltip>
-        <Button
-          aria-label={reader.closeLabel}
-          onClick={close}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-        >
-          <Icon glyph={X} size="xs" />
-        </Button>
-        <Tooltip.Content>{`${reader.closeLabel} (Esc)`}</Tooltip.Content>
-      </Tooltip>
+      >
+        <SearchField.Group>
+          <SearchField.SearchIcon />
+          <SearchField.Input
+            ref={inputRef}
+            aria-label={t("label")}
+            placeholder={t("placeholder")}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </SearchField.Group>
+      </SearchField>
+      <div style={styles.actions}>
+        <span role="status" style={styles.count}>
+          {total > 0 ? `${activeIndex + 1} / ${total}` : query ? "0 / 0" : ""}
+        </span>
+        <Tooltip>
+          <Button
+            aria-label={t("prev")}
+            disabled={total === 0}
+            focusableWhenDisabled
+            onClick={() => move(-1)}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon glyph={ChevronUp} size="xs" />
+          </Button>
+          <Tooltip.Content>{`${t("prev")} (⇧⏎)`}</Tooltip.Content>
+        </Tooltip>
+        <Tooltip>
+          <Button
+            aria-label={t("next")}
+            disabled={total === 0}
+            focusableWhenDisabled
+            onClick={() => move(1)}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon glyph={ChevronDown} size="xs" />
+          </Button>
+          <Tooltip.Content>{`${t("next")} (⏎)`}</Tooltip.Content>
+        </Tooltip>
+        <Tooltip>
+          <Button
+            aria-label={reader.closeLabel}
+            onClick={close}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon glyph={X} size="xs" />
+          </Button>
+          <Tooltip.Content>{`${reader.closeLabel} (Esc)`}</Tooltip.Content>
+        </Tooltip>
+      </div>
     </div>
   );
 }

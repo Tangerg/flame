@@ -3,6 +3,8 @@
 `flame.conversation-search` finds text rendered in the current conversation.
 Open it with the Find in conversation command or `Mod+F`. Use Enter and
 Shift+Enter to move between matches and Escape to return focus.
+The search field keeps the literal query. When the conversation narrows,
+the match count and navigation buttons move together below the field.
 
 The plugin owns matches, highlights and search controls. The captured
 transcript reader supplies message order, keeps its rows rendered while
