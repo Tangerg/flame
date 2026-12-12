@@ -696,7 +696,10 @@ Main and delegated narratives use one `MessageTranscript`, which owns ordered
 turns, date separators, reading gutters and per-turn failure recovery. It uses
 the same `MessageTurn` and `MessageBlock` for spacing, streaming preference,
 long-input folding, tools, Markdown, media, selection and message actions.
-A failed turn preserves the selected task and its other messages. Retry hands
+A failed turn preserves the selected task and its other messages. Its inline
+Alert pairs the reason with recovery when the original input is available.
+Runtime details expand below the reason. Unconfirmed operations keep their
+own disclosure. Retry hands
 focused error controls to the surviving reader before recovery; outside focus
 and recovered content's own focus take precedence. Delegated rows project their
 own Run and referenced facts; another task's activity cannot keep a finished
