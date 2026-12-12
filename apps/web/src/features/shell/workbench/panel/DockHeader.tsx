@@ -134,20 +134,7 @@ export function WorkspaceViewPicker({
         />
       }
       onSelect={(item) => {
-        if (item.id === activeViewId) {
-          const trigger = triggerRef.current;
-          const active = trigger?.ownerDocument.activeElement;
-          if (
-            trigger?.isConnected &&
-            (!active ||
-              active === trigger.ownerDocument.body ||
-              active === trigger.ownerDocument.documentElement)
-          ) {
-            trigger.focus({ preventScroll: true });
-          }
-          return;
-        }
-        onSelect(item.id, triggerRef.current ?? undefined);
+        if (!item.active) onSelect(item.id, triggerRef.current ?? undefined);
       }}
     />
   );

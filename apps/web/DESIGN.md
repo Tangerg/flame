@@ -666,7 +666,7 @@ Catalog popovers use the shared menu inset around their search and option
 fills. The list scrolls within the viewport allowance beneath the search.
 Returning from inspection preserves the directory's query and search focus.
 Selecting a panel dismisses the picker and focuses the destination.
-Dismissing the picker without a selection returns focus to its trigger.
+Dismissing the picker or choosing the current panel returns focus to its trigger.
 Moving a full workspace view beside the conversation uses this same inspection
 and return contract.
 Adding a reference from a full-width material brings back the Composer and

@@ -540,7 +540,10 @@ export function CatalogPicker({
   placement = "bottom end",
 }: CatalogSurfaceProps & { groups: CatalogPickerGroup[] }) {
   const [open, setOpen] = useState(false);
-  const selection = useRef<{ deliver: (() => void) | undefined } | null>(null);
+  const selection = useRef<{
+    active: boolean;
+    deliver: (() => void) | undefined;
+  } | null>(null);
 
   return (
     <Popover
@@ -561,7 +564,7 @@ export function CatalogPicker({
 
       <Popover.Content
         aria-label={label}
-        finalFocus={() => selection.current === null}
+        finalFocus={() => selection.current?.active ?? true}
         placement={placement}
         offset={6}
         className={clsx(
@@ -577,7 +580,10 @@ export function CatalogPicker({
           emptyLabel={emptyLabel}
           clearLabel={clearLabel}
           onSelect={(item) => {
-            selection.current = { deliver: () => onSelect(item) };
+            selection.current = {
+              active: item.active === true,
+              deliver: () => onSelect(item),
+            };
             setOpen(false);
           }}
         />

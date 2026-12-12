@@ -41,7 +41,9 @@ translations and placement variables.
 
 `ChoiceList` and `ChoiceOption` coordinate radio and checkbox rows.
 `CatalogList`, `CatalogPicker` and `RankedCatalogPicker` handle filtering and
-keyboard selection. `InlineAutocomplete` accepts already ranked results and
+keyboard selection. `CatalogPicker` restores trigger focus on dismissal or
+reselection of the active item. A different selection lets the destination
+take focus. `InlineAutocomplete` accepts already ranked results and
 keeps the original navigation available when search is idle. Segmentation of
 compact scripts follows the host document language.
 
