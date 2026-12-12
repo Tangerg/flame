@@ -1,21 +1,34 @@
 import { type ToolResultRendererSpec } from "@/features/chat/public/tools/types";
 import { type ToolCall } from "@/features/agent/public/sessionView";
+import { tupleKey } from "@/lib/tupleKey";
+
 export function toolRendererTarget(tool: ToolCall): string {
-  return tool.source?.modelName ?? tool.name;
+  const ref = tool.source?.ref;
+  return ref?.type === "mcp"
+    ? tupleKey(ref.type, ref.installationId ?? "", ref.serverName, ref.name)
+    : (ref?.name ?? tool.name);
 }
+
 export function toolRendererCandidates(
   renderers: readonly ToolResultRendererSpec[],
   tool: ToolCall,
 ): ToolResultRendererSpec[] {
   if (tool.status === "running" || tool.result === undefined || tool.readWithoutLines) return [];
-  const selectorName = toolRendererTarget(tool);
-  const named = renderers.filter(
-    ({ selector }) => selector.type === "toolName" && selector.name === selectorName,
+  const ref = tool.source?.ref;
+  if (!ref) return [];
+  if (ref.type === "mcp")
+    return renderers.filter(
+      ({ installationId, selector }) =>
+        installationId === ref.installationId &&
+        selector.type === "mcpTool" &&
+        selector.server === ref.serverName &&
+        selector.name === ref.name,
+    );
+  const exact = renderers.filter(
+    ({ selector }) => selector.type === "builtInTool" && selector.name === ref.name,
   );
-  if (named.length) return named;
-  const shape = tool.resultShape;
-  if (!shape) return [];
+  if (exact.length || !tool.resultShape) return exact;
   return renderers.filter(
-    ({ selector }) => selector.type === "resultShape" && selector.shape === shape,
+    ({ selector }) => selector.type === "resultShape" && selector.shape === tool.resultShape,
   );
 }

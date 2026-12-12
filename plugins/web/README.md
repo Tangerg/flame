@@ -63,6 +63,23 @@ one original receipt shared by typed calls and model Tool recovery. Cancellation
 transport failure and incomplete responses leave the command unconfirmed; neither
 receipt lookup nor another invocation of that identity can resend it.
 
+## Reading recorded results
+
+This package declares readers for its own `search`, `fetch`, `read_page` and
+`request` Tools. Their source is the recorded installation, server and Tool
+name. They never run a request or load a favicon when history opens.
+
+Search shows the recorded title, URL, snippet, source and publication time when
+available. An absent or repeated title leaves a single URL. Find and selection
+include the supporting text. Copy result retains the complete original JSON.
+Pages retain their URL, snapshot identity, Unicode range and continuation
+offset. More pages stays visible during Find. The reader never joins pages.
+
+HTTP results keep one line per header value and a blank line before the body
+when headers exist. UTF-8 and whitespace stay literal. Base64 content is labeled
+and stays encoded. Unknown fields, inconsistent ranges and malformed responses
+leave the original source visible.
+
 Provider contracts: [Scope web](https://github.com/Tangerg/scope/tree/main/tools/web),
 [Jina Reader](https://jina.ai/reader/) and
 [Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search).

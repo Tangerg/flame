@@ -1,13 +1,6 @@
 import type { CapturedToolResult, Translate } from "@flame/component-sdk";
 import { parseJSON, prettyJSON, stringifyJSON } from "@frame/sdk/json";
-import { ansiText } from "./ansi";
-
-export type Row =
-  | { kind: "source"; number: number; body: string }
-  | { kind: "located"; location?: string; body?: string }
-  | { kind: "entry"; title: string; context?: string; body?: string }
-  | { kind: "prose"; body: string }
-  | { kind: "notice"; body: string };
+import { sourceRows, type Row } from "@flame/component-sdk/recorded-result";
 
 export type ResultContent =
   | {
@@ -38,14 +31,6 @@ function parsed(
 }
 export function text(value: unknown): string {
   return String(value ?? "");
-}
-
-function sourceRows(source: string, start = 1): Row[] {
-  return source.split("\n").map((body, index) => ({
-    kind: "source",
-    number: start + index,
-    body,
-  }));
 }
 
 function proseRows(body: string): Row[] {
@@ -111,134 +96,6 @@ function skillPageRows(page: SkillPage, rows: Row[]): Row[] {
     : rows;
 }
 
-const WEB_PAGE_MEMBERS = new Set([
-  "snapshot_id",
-  "url",
-  "format",
-  "content",
-  "offset",
-  "total_runes",
-  "next_offset",
-]);
-const WEB_PAGE_FORMATS = new Set(["markdown", "html", "text"]);
-
-function isRuneOffset(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-
-// A page is one window of its snapshot: it ends where the next page starts, or
-// at the snapshot's end when there is no next page.
-function continuesSnapshot(
-  offset: number,
-  content: string,
-  totalRunes: number,
-  nextOffset: unknown,
-): boolean {
-  const end = offset + Array.from(content).length;
-  if (end > totalRunes) return false;
-  if (nextOffset === undefined) return end === totalRunes;
-  return (
-    isRuneOffset(nextOffset) &&
-    nextOffset === end &&
-    nextOffset > offset &&
-    nextOffset < totalRunes
-  );
-}
-
-function webPage(page: Record<string, unknown>) {
-  const {
-    snapshot_id: snapshotId,
-    url,
-    format,
-    content,
-    offset,
-    total_runes: totalRunes,
-    next_offset: nextOffset,
-  } = page;
-  if (
-    Object.keys(page).some((key) => !WEB_PAGE_MEMBERS.has(key)) ||
-    typeof snapshotId !== "string" ||
-    !/^[0-9a-f]{64}$/.test(snapshotId) ||
-    typeof url !== "string" ||
-    !url ||
-    typeof format !== "string" ||
-    !WEB_PAGE_FORMATS.has(format) ||
-    typeof content !== "string" ||
-    !isRuneOffset(offset) ||
-    !isRuneOffset(totalRunes) ||
-    totalRunes < offset ||
-    !continuesSnapshot(offset, content, totalRunes, nextOffset)
-  )
-    return undefined;
-  return {
-    snapshotId,
-    url,
-    format,
-    content,
-    offset,
-    totalRunes,
-    ...(typeof nextOffset === "number" ? { nextOffset } : {}),
-  };
-}
-
-function httpContent(value: unknown): string | undefined {
-  const content = record(value);
-  if (Object.keys(content).length !== 2 || typeof content.data !== "string")
-    return undefined;
-  if (content.encoding === "utf8") return content.data;
-  if (content.encoding === "base64") return `base64: ${content.data}`;
-  return undefined;
-}
-
-const HTTP_RESPONSE_MEMBERS = new Set([
-  "status",
-  "duration",
-  "truncated",
-  "headers",
-  "body",
-]);
-
-// Each recorded header value is its own line, in the order the response had them.
-function httpHeaderLines(value: unknown): string[] | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    return undefined;
-  const lines: string[] = [];
-  for (const [name, values] of Object.entries(value)) {
-    if (!Array.isArray(values) || values.length === 0) return undefined;
-    for (const entry of values) {
-      const content = httpContent(entry);
-      if (content === undefined) return undefined;
-      lines.push(`${name}: ${content}`);
-    }
-  }
-  return lines;
-}
-
-function httpResponseRow(
-  response: Record<string, unknown>,
-  t: Translate,
-): Row | undefined {
-  const { status, duration, truncated } = response;
-  if (
-    Object.keys(response).some((key) => !HTTP_RESPONSE_MEMBERS.has(key)) ||
-    typeof status !== "number" ||
-    !Number.isInteger(status) ||
-    typeof duration !== "string" ||
-    (truncated !== undefined && typeof truncated !== "boolean")
-  )
-    return undefined;
-  const body = httpContent(response.body);
-  if (body === undefined) return undefined;
-  const headers =
-    response.headers === undefined ? [] : httpHeaderLines(response.headers);
-  if (!headers) return undefined;
-  return {
-    kind: "located",
-    location: `${status} ${duration}${truncated ? ` · ${t("http.truncated")}` : ""}`,
-    body: headers.length ? `${headers.join("\n")}\n\n${body}` : body,
-  };
-}
-
 type Renderer = (
   source: string,
   tool: CapturedToolResult,
@@ -252,14 +109,6 @@ function resultRows(source: string, t: Translate): ResultContent {
 const outputRenderer: Renderer = (source) => ({ kind: "output", text: source });
 
 const sourceRenderer: Renderer = (source, _tool, t) => resultRows(source, t);
-
-function proseRenderer(label: string): Renderer {
-  return (source, _tool, t) => ({
-    kind: "rows",
-    label: t(label),
-    rows: proseRows(source),
-  });
-}
 
 function skillDocumentRenderer(
   label: string,
@@ -297,67 +146,6 @@ const listSkills: Renderer = (source, _tool, t) => {
   };
 };
 
-const httpRequest: Renderer = (source, _tool, t) => {
-  const response = httpResponseRow(parsed(source), t);
-  return response
-    ? { kind: "rows", label: t("caption.response"), rows: [response] }
-    : resultRows(source, t);
-};
-
-const webDocument: Renderer = (source, _tool, t) => {
-  const page = webPage(parsed(source));
-  if (!page) return resultRows(source, t);
-  const position = {
-    snapshot_id: page.snapshotId,
-    offset: page.offset,
-    total_runes: page.totalRunes,
-    ...(page.nextOffset === undefined ? {} : { next_offset: page.nextOffset }),
-  };
-  return {
-    kind: "rows",
-    label: page.format,
-    continues: page.nextOffset !== undefined,
-    rows: [
-      { kind: "located", location: page.url, body: page.content },
-      {
-        kind: "located",
-        location: Object.keys(position).join(" / "),
-        body: JSON.stringify(position, null, 2),
-      },
-    ],
-  };
-};
-
-function searchHit(hit: unknown): Row {
-  const value = record(hit);
-  const title = text(value.title).trim();
-  const url = text(value.url);
-  const context = [
-    title && title !== url ? url : undefined,
-    typeof value.source === "string" ? value.source : undefined,
-    typeof value.published_time === "string" ? value.published_time : undefined,
-  ]
-    .filter((part) => part !== undefined)
-    .join("\n");
-  return {
-    kind: "entry",
-    title: title || url,
-    context: context || undefined,
-    body: value.snippet === undefined ? undefined : text(value.snippet),
-  };
-}
-
-const webSearch: Renderer = (source, tool, t) => {
-  const result = parsed(source);
-  return Array.isArray(result.results)
-    ? {
-        kind: "rows",
-        label: t("caption.results"),
-        rows: result.results.map(searchHit),
-      }
-    : declaredShape(source, tool, t);
-};
-
 // A shape-selected result renders by the shape its tool declared; member
 // names alone never decide what a result means.
 const declaredShape: Renderer = (source, tool, t) => {
@@ -390,8 +178,11 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     label: t("caption.source"),
     rows: sourceRows(source, tool.range?.start ?? 1),
   }),
-  "ask-user": proseRenderer("caption.answer"),
-  "memory-search": proseRenderer("caption.memories"),
+  "ask-user": (source, _tool, t) => ({
+    kind: "rows",
+    label: t("caption.answer"),
+    rows: proseRows(source),
+  }),
   "load-skill": skillDocumentRenderer("caption.instructions", proseRows),
   "read-skill-resource": skillDocumentRenderer("caption.result", (body) =>
     sourceRows(body),
@@ -404,14 +195,9 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
       : resultRows(source, t);
   },
   "read-tool-result": sourceRenderer,
-  lsp: sourceRenderer,
   "stop-shell": sourceRenderer,
   "propose-skill": sourceRenderer,
   "delegate-task": sourceRenderer,
-  "http-request": httpRequest,
-  "web-fetch": webDocument,
-  "web-read-page": webDocument,
-  "web-search": webSearch,
   "run-script": (source, _tool, t) =>
     scriptContent(parsed(source, parseJSON), source, t),
 };
@@ -505,7 +291,7 @@ function scriptContent(
       {
         kind: "located",
         location: t("caption.output"),
-        body: result.output === "" ? t("output.empty") : result.output,
+        body: result.output === "" ? t("script.empty") : result.output,
       },
       ...calls,
     ],
@@ -542,22 +328,4 @@ function searchContent(
       };
     }),
   };
-}
-
-export function rowText(row: Row): string {
-  switch (row.kind) {
-    case "source":
-      return ansiText(row.body);
-    case "located":
-      return [row.location, row.body && ansiText(row.body)]
-        .filter((part) => part !== undefined)
-        .join("\n");
-    case "entry":
-      return [row.title, row.context, row.body]
-        .filter((part) => part !== undefined)
-        .join("\n");
-    case "prose":
-    case "notice":
-      return row.body;
-  }
 }

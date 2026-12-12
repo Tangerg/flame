@@ -28,7 +28,6 @@ func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
 		t.Fatalf("admission: %+v", installed.Selected)
 	}
 	var component protocol.PluginClientComponent
-	webBrowse := false
 	shaped := false
 	for _, value := range installed.Selected.Components {
 		if value.InlineResult {
@@ -43,20 +42,14 @@ func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
 			}
 			shaped = true
 		}
-		if value.ID == "web-read-page" && value.Selector != nil && value.Selector.Type == extension.RendererToolName && value.Selector.Name == "web_read_page" {
-			webBrowse = true
-		}
 		if value.ID == "grep" {
 			component = value
 		}
 	}
-	if !webBrowse {
-		t.Fatal("captured web page continuation has no installed result renderer")
-	}
 	if !shaped {
 		t.Fatal("installed package has no structural result selector")
 	}
-	if component.Selector == nil || component.Selector.Type != extension.RendererToolName || component.Selector.Name != "grep" || component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
+	if component.Selector == nil || component.Selector.Type != extension.RendererBuiltInTool || component.Selector.Name != "grep" || component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
 		t.Fatalf("selector: %+v", component)
 	}
 	request := protocol.ReadPluginResourceRequest{PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest}, ComponentID: component.ID, Path: component.Entry}
@@ -130,7 +123,7 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 		}
 		component := release.Components[0]
 		if !component.InlineResult || component.Selector == nil ||
-			component.Selector.Type != extension.RendererToolName || component.Selector.Name != "genui_present" ||
+			component.Selector.Type != extension.RendererMCPTool || component.Selector.Server != "genui" || component.Selector.Name != "present" ||
 			component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
 			t.Fatalf("GenUI presentation: %+v", component)
 		}
@@ -154,6 +147,11 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 	}
 	for _, item := range items.Data {
 		if item.Tool != nil && item.Tool.Name == "genui_present" {
+			source := item.Tool.Source
+			if source == nil || source.Ref.Type != protocol.ToolRefMCP || source.Ref.Server == nil ||
+				source.Ref.Server.Origin.InstallationID != installed.ID || source.Ref.Server.Name != "genui" || source.Ref.Name != "present" {
+				t.Fatalf("restored presentation lost its producer: %+v", source)
+			}
 			if err := json.Unmarshal(item.Tool.Result, &result); err != nil {
 				t.Fatal(err)
 			}

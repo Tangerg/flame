@@ -8,6 +8,7 @@
     "./browser-policy": "./src/browser-policy.generated.ts",
     "./git-patch": "./src/gitPatch.ts",
     "./notifications": "./src/notificationAuthorization.ts",
+    "./recorded-result": "./src/recorded-result/index.ts",
     "./runtime-profile": "./src/runtime-profile.generated.ts",
     "./session-search": "./src/sessionSearch.ts",
     "./view-reference": "./src/viewReference.ts"
@@ -22,6 +23,7 @@
   "peerDependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "@flame/icons": "*",
     "@flame/ui": "*",
     "@flame/runtime-client": "*"
   },

@@ -32,3 +32,12 @@ export const METHODS = Object.freeze({
   suggest: "flame.deliverables/suggest.v1",
   settle: "flame.deliverables/settle.v1",
 } as const);
+
+export const REVISION_TOOLS = [
+  "create",
+  "import",
+  "copy",
+  "edit",
+  "recalculate",
+  "restore",
+] as const satisfies readonly (keyof typeof METHODS)[];

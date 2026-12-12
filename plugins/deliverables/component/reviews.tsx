@@ -6,9 +6,9 @@ import {
   watchRuntimeTopics,
 } from "@flame/component-sdk";
 import { LIMITS } from "../contracts/limits";
-import { METHODS } from "../contracts/methods";
+import { METHODS, REVISION_TOOLS } from "../contracts/methods";
 import { bindDeliverableOperations } from "./operations";
-import { producedRevision, revisionTools } from "./produced-revision";
+import { producedRevision } from "./produced-revision";
 import { DELIVERABLES_VIEW, encodeTarget } from "./targets";
 import { type Header } from "./types";
 import { subscribeViewedRevisions, viewedRevision } from "./viewed-revision";
@@ -36,7 +36,7 @@ async function readReviews(
     origin: { type: "installation", installationId: context.component.installationId },
     name: "deliverables",
   } as const;
-  const matched = await Promise.all(revisionTools.map(async (name) => {
+  const matched = await Promise.all(REVISION_TOOLS.map(async (name) => {
     const reviews: SessionReview[] = [];
     const results = context.runtime.items.list({
       scope: { type: "toolResults", tool: { type: "mcp", name, server }, includeDescendants },

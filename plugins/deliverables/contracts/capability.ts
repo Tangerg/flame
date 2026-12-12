@@ -9,7 +9,7 @@ import {
 } from "./content";
 import { authorSchema } from "./evidence";
 
-import { METHODS } from "./methods";
+import { METHODS, REVISION_TOOLS } from "./methods";
 export { METHODS } from "./methods";
 
 const stagedEdits = Object.entries(STAGED_OPERATIONS)
@@ -48,7 +48,7 @@ const revision = z.discriminatedUnion("operation", [
   z.strictObject({
     ...revisionFacts,
     parent: id.optional(),
-    operation: z.enum(["create", "import", "copy", "edit", "recalculate"]),
+    operation: z.enum(REVISION_TOOLS).exclude(["restore"]),
   }),
   z.strictObject({
     ...revisionFacts,

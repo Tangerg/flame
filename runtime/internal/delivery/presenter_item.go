@@ -4,7 +4,6 @@ import (
 	"encoding/json/jsontext"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -122,7 +121,7 @@ func presentQuestion(question transcript.Question) protocol.Question {
 }
 
 func presentTool(invocation transcript.ToolInvocation) protocol.ToolInvocation {
-	name := builtincontract.Name(invocation.Name)
+	name, _ := invocation.Source.BuiltIn()
 	return protocol.ToolInvocation{
 		RecordedToolInvocation: recordedTool(invocation),
 		Category:               name.Category(), ResultShape: name.ResultShape(),

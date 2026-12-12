@@ -3,20 +3,13 @@
 An optional first-party package for recorded Tool-result presentation. Install and
 enable it through the plugin manager or CLI. It has no backend and executes no Tools.
 
-Ordinary components declare `toolResult` scope, `toolResultRenderer` placement and an
-exact display-name or known result-shape selector. Result-shape declarations use
-`{ "type": "resultShape", "shape": "search" }`; their vocabulary belongs to
-`extension.ResultShape` in the Go SDK and is generated for clients. Tool-name and
-file-extension selectors retain their independent `name` values. One exact-name match precedes one
-shape match; equally ranked candidates remain ambiguous and use the generic inspector.
-Running and absent results stay generic. The declarations share one prebuilt ESM export.
-Installed code intelligence and HTTP calls use their model-visible names,
-`codeintel_lsp` and `web_request`. HTTP presentation preserves UTF-8 text
-and labels base64 bytes without decoding them; unknown response members or
-malformed content keep the complete recorded source.
-Recorded header lines and body stay in one response row, separated by a blank
-line when headers exist. Without headers, reading starts at the body. Body
-whitespace and empty content remain unchanged.
+The package renders built-in Tools and their recorded result shapes. A
+`builtInTool` selector identifies one built-in by its original name. A
+`resultShape` selector uses the closed `extension.ResultShape` vocabulary.
+A matching built-in precedes a shape. Without an explicit preference,
+equally ranked candidates leave the generic inspector visible. Running,
+unattributed and absent results stay generic. All declarations share one
+prebuilt ESM export.
 
 The public SDK supplies `context.toolResult`, a detached frozen settled transcript
 projection containing the original call/Run IDs, arguments, result, status, ranges and
@@ -89,13 +82,10 @@ repeated in an already focused query, focuses the field and asks the containing
 scroller to reveal it nearest; manual scrolling and rerenders do not.
 Applied-change receipts stay an unframed table whose verbs
 and code-role paths rank below the Tool row. Source lines share a continuous numbered
-layout; located source results keep their context above each snippet. Web results
-and skill summaries separate the primary title, supporting URL and readable body
-using the shared record typography. An absent or repeated web title shows its URL
-once. Recorded web-search source and publication time follow that URL as literal
-supporting text. Either may be absent independently; no author, publisher or date
-is inferred. Find and selected-reader copy include this evidence, while Copy result
-retains the complete original JSON. Favicon URLs never load an image.
+layout; located source results keep their context above each snippet. Skill
+summaries separate the primary title and readable body using shared record
+typography. Find and selected-reader copy include this evidence. Copy result
+retains the complete original JSON.
 The host Tool disclosure owns identity, status and failure details.
 Missing snippets add no body row; recorded empty snippets and source lines retain
 their blank line.
@@ -116,11 +106,7 @@ instructions remain literal. Unknown formats, unknown members and malformed page
 shapes retain the complete source instead of silently dropping fields. This component never fetches
 a page, concatenates separate Tool calls or treats a captured page as the full
 Skill catalog or document.
-Recorded `web_fetch` and `web_read_page` pages retain their URL, snapshot identity,
-Unicode range and continuation offset. A nonfinal page keeps the More pages cue
-during Find. The renderer never retrieves or joins pages. Unknown members and
-inconsistent ranges preserve the complete original source instead of hiding
-metadata or presenting a partial capture as a complete document.
+
 Result viewports contain horizontal overscroll and let vertical scrolling continue
 through the transcript when the result reaches its edge or fits without scrolling.
 Explicit expansion transfers focus once to the new output viewport after its

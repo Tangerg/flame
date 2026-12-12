@@ -87,10 +87,12 @@ one bounded patch, its authoritative manifest, truncation and actual budgets in
 status, including untracked evidence that cannot be reconstructed from patch
 headers. An empty truncated manifest means no complete file fit the budget.
 
-`extension.ResultShape` owns the closed result-selector vocabulary and its
-admission. A `resultShape` selector carries a typed `shape`; `toolName` and
-`fileExtension` carry independent free `name` values. Runtime contract generation
-projects this value union into Go validation, schema and TypeScript.
+A `builtInTool` renderer selector takes a built-in `name`. An `mcpTool`
+selector takes the original `name` and a `server` declared by the same
+installation. Model-visible Tool names may be qualified or shortened and do
+not identify the producer. A `resultShape` selector takes a typed `shape` from
+`extension.ResultShape`. A `fileExtension` selector takes an extension `name`.
+Runtime projects this union into Go validation, schema and TypeScript.
 
 `cmd/flame-sdk` generates Flame model-role contracts and projects Flame backend
 policy. Runtime's `cmd/pluginpack` translates Flame declarations into Frame releases;

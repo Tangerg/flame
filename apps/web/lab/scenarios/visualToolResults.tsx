@@ -11,37 +11,32 @@ import { TOOL_RESULT_RENDERER } from "@/features/chat/public/tools/types";
 import { InstalledToolResultComponent } from "@/features/plugins/ui/InstalledComponent";
 import { RecordedToolComponent } from "@/features/plugins/ui/RecordedToolComponent";
 import declaration from "../../../../plugins/tool-results/package/io.github.tangerg.flame/declaration.json";
+import webDeclaration from "../../../../plugins/web/package/io.github.tangerg.flame/declaration.json";
 import genuiDeclaration from "../../../../plugins/genui/package/io.github.tangerg.flame/declaration.json";
 import { type PluginClientComponent } from "@flame/runtime-client/wire";
 import { visualComponentProps } from "./installedComponentProps";
-const RecordedResult = Object.values(
-  import.meta.glob<{ RecordedResult: PluginComponent }>(
-    "../../../../plugins/tool-results/package/io.github.tangerg.flame/components/component.js",
-    { eager: true },
-  ),
-)[0]!.RecordedResult;
-const releasedGenUI = import.meta.glob<Record<string, unknown>>(
-  "../../../../plugins/genui/package/**/components/component.js",
+const released = import.meta.glob<Record<string, PluginComponent | ComponentDefinition>>(
+  "../../../../plugins/{tool-results,web,genui}/package/**/components/component.js",
 );
 
 export async function visualToolResults(runtimeClient: () => FlameClient, genui = false) {
+  const sources = new Map<string, PluginClientComponent[]>([
+    ["tool-results", declaration.components as PluginClientComponent[]],
+    ["web", webDeclaration.components as PluginClientComponent[]],
+  ]);
+  if (genui) sources.set("genui", genuiDeclaration.components as PluginClientComponent[]);
   const renderers: {
     key: string;
     declaration: PluginClientComponent;
     component: PluginComponent | ComponentDefinition;
-  }[] = (declaration.components as PluginClientComponent[]).map((entry) => ({
-    key: entry.id,
-    declaration: entry,
-    component: RecordedResult,
-  }));
-  if (genui) {
-    for (const entry of genuiDeclaration.components as PluginClientComponent[]) {
-      const load = releasedGenUI[`../../../../plugins/genui/package/${entry.entry}`];
-      if (!load) throw new Error("genui fixture requires its built release component");
+  }[] = [];
+  for (const [name, entries] of sources) {
+    for (const entry of entries) {
+      const load = released[`../../../../plugins/${name}/package/${entry.entry}`];
+      if (!load) throw new Error(`${name} fixture requires its built release component`);
       const component = (await load())[entry.export];
-      if (!isComponentDefinition(component))
-        throw new Error("genui release export must be a component definition");
-      renderers.push({ key: `genui:${entry.id}`, declaration: entry, component });
+      if (!component) throw new Error(`Missing ${entry.export} in ${name}`);
+      renderers.push({ key: `${name}:${entry.id}`, declaration: entry, component });
     }
   }
   return definePlugin({
@@ -49,7 +44,12 @@ export async function visualToolResults(runtimeClient: () => FlameClient, genui 
     setup(ctx) {
       for (const renderer of renderers) {
         const entry = renderer.declaration;
-        if (!entry.selector || entry.placement !== "toolResultRenderer") continue;
+        if (
+          !entry.selector ||
+          entry.selector.type === "fileExtension" ||
+          entry.placement !== "toolResultRenderer"
+        )
+          continue;
         const lifetime = ctx.contributions.child(renderer.key);
         const sources = visualComponentProps(runtimeClient(), lifetime, entry.id);
         const component = isComponentDefinition(renderer.component)
@@ -78,6 +78,7 @@ export async function visualToolResults(runtimeClient: () => FlameClient, genui 
             id: `visual:${renderer.key}`,
             title: { text: entry.title },
             inlineResult: entry.inlineResult,
+            installationId: sources.component.installationId,
             selector: entry.selector,
             component: (props) =>
               createElement(RecordedToolComponent, {

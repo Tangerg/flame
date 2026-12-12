@@ -1,3 +1,4 @@
+import { useReaderTranslator } from "./translate";
 import {
   useLayoutEffect,
   useCallback,
@@ -235,12 +236,13 @@ function OutputPageDetails({ page, t }: { page: OutputPage; t: Translate }) {
 export function RecordedOutput({
   text,
   page,
-  t,
+  locale,
 }: {
   text: string;
   page?: OutputPage;
-  t: Translate;
+  locale: string;
 }) {
+  const t = useReaderTranslator(locale);
   const details = page && <OutputPageDetails page={page} t={t} />;
   const notices = [];
   if (page?.hasMore) notices.push(t("result.morePages"));

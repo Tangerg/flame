@@ -8528,6 +8528,10 @@
           "minLength": 1,
           "maxLength": 256
         },
+        "server": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+        },
         "shape": {
           "$ref": "#/$defs/ResultShape"
         },
@@ -8538,9 +8542,10 @@
       "oneOf": [
         {
           "properties": {
+            "server": false,
             "shape": false,
             "type": {
-              "const": "toolName"
+              "const": "builtInTool"
             }
           },
           "required": [
@@ -8550,7 +8555,21 @@
         },
         {
           "properties": {
+            "shape": false,
+            "type": {
+              "const": "mcpTool"
+            }
+          },
+          "required": [
+            "name",
+            "server",
+            "type"
+          ]
+        },
+        {
+          "properties": {
             "name": false,
+            "server": false,
             "type": {
               "const": "resultShape"
             }
@@ -8562,6 +8581,7 @@
         },
         {
           "properties": {
+            "server": false,
             "shape": false,
             "type": {
               "const": "fileExtension"
@@ -10774,7 +10794,8 @@
     "RendererSelectorKind": {
       "type": "string",
       "enum": [
-        "toolName",
+        "builtInTool",
+        "mcpTool",
         "resultShape",
         "fileExtension"
       ]

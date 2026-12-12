@@ -155,6 +155,7 @@ function contributeFileRenderer({
 }
 
 function contributeToolResultRenderer({
+  installation,
   lifetime,
   entry,
   id,
@@ -185,10 +186,8 @@ function contributeToolResultRenderer({
       title: { text: entry.title },
       localizedTitles: entry.localizedTitles,
       inlineResult: entry.inlineResult,
-      selector:
-        entry.selector.type === "resultShape"
-          ? { type: "resultShape", shape: entry.selector.shape }
-          : { type: "toolName", name: entry.selector.name },
+      installationId: installation.id,
+      selector: entry.selector,
       component: (props) => (
         <ComponentBoundary
           scope={failureScope}

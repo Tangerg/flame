@@ -85,6 +85,15 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "web"}
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })
 	for _, tool := range tools {
+		matches := 0
+		for _, c := range installed.Selected.Components {
+			if s := c.Selector; s != nil && s.Type == extension.RendererMCPTool && s.Server == server.Name && s.Name == tool.Name && !c.InlineResult && c.Placement == extension.ComponentPlacementToolResultRenderer {
+				matches++
+			}
+		}
+		if matches != 1 {
+			t.Fatalf("installed Web tool %q has %d result readers", tool.Name, matches)
+		}
 		if tool.Name == "search" {
 			if tool.Title == "" {
 				t.Fatal("the installed search tool has no display title")

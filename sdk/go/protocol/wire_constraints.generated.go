@@ -2097,6 +2097,11 @@ func (m MCPAuthorizationAttemptStatus) validateWire(object wireObject) []FieldEr
 
 func (p PluginRendererSelector) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("server") {
+		violations.add(
+			textPattern("server", p.Server, "^[a-z0-9][a-z0-9._-]{0,31}$"),
+		)
+	}
 	if object.present("name") {
 		violations.add(
 			nonEmptyText("name", p.Name),
@@ -2104,11 +2109,17 @@ func (p PluginRendererSelector) validateWire(object wireObject) []FieldError {
 		)
 	}
 	violations.add(
-		requiredWhen(object.equals("type", "toolName"), "name", object),
-		forbiddenWhen(object.equals("type", "toolName"), "shape", object),
+		requiredWhen(object.equals("type", "builtInTool"), "name", object),
+		forbiddenWhen(object.equals("type", "builtInTool"), "server", object),
+		forbiddenWhen(object.equals("type", "builtInTool"), "shape", object),
+		requiredWhen(object.equals("type", "mcpTool"), "server", object),
+		requiredWhen(object.equals("type", "mcpTool"), "name", object),
+		forbiddenWhen(object.equals("type", "mcpTool"), "shape", object),
 		requiredWhen(object.equals("type", "resultShape"), "shape", object),
 		forbiddenWhen(object.equals("type", "resultShape"), "name", object),
+		forbiddenWhen(object.equals("type", "resultShape"), "server", object),
 		requiredWhen(object.equals("type", "fileExtension"), "name", object),
+		forbiddenWhen(object.equals("type", "fileExtension"), "server", object),
 		forbiddenWhen(object.equals("type", "fileExtension"), "shape", object),
 	)
 	return violations

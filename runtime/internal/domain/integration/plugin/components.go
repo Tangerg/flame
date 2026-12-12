@@ -110,7 +110,7 @@ var componentPlacements = map[extension.ComponentPlacement]componentPlacement{
 	},
 	extension.ComponentPlacementToolResultRenderer: {
 		scopes:    []extension.ComponentScope{extension.ComponentScopeToolResult},
-		selectors: []extension.RendererSelectorKind{extension.RendererToolName, extension.RendererResultShape},
+		selectors: []extension.RendererSelectorKind{extension.RendererBuiltInTool, extension.RendererMCPTool, extension.RendererResultShape},
 		refusal:   "tool result component requires an exact selector",
 	},
 }
@@ -163,6 +163,11 @@ func (b *Builder) AdmitComponent(value ClientComponent) error {
 	if slices.ContainsFunc(b.declaration.Components, func(current ClientComponent) bool { return current.ID == value.ID }) {
 		return refuse(DiagnosticInvalidDeclaration, "duplicate component %q", value.ID)
 	}
+	if s := value.Selector; s != nil && s.Kind == extension.RendererMCPTool {
+		if _, found := b.release().Server(s.Server); !found {
+			return refuse(DiagnosticInvalidDependencies, "component %q has no declared server %q", value.ID, s.Server)
+		}
+	}
 	if value.Contribution != "" && !slices.ContainsFunc(b.declaration.Contributions, func(current Contribution) bool { return current.ID == value.Contribution }) {
 		return refuse(DiagnosticInvalidDependencies, "component %q has no declared callable contribution", value.ID)
 	}
@@ -213,7 +218,7 @@ func (c ClientComponent) validatePlacementFields() error {
 	if c.SettingsIntent != "" && (c.Placement != extension.ComponentPlacementSettingsPane || !identity.ValidDeclarationID(c.SettingsIntent)) {
 		return refuse(DiagnosticInvalidDeclaration, "invalid settings intent for component %q", c.ID)
 	}
-	if c.InlineResult && (c.Placement != extension.ComponentPlacementToolResultRenderer || c.Selector == nil || c.Selector.Kind != extension.RendererToolName) {
+	if c.InlineResult && (c.Placement != extension.ComponentPlacementToolResultRenderer || c.Selector == nil || c.Selector.Kind == extension.RendererResultShape) {
 		return refuse(DiagnosticInvalidDeclaration, "inline result requires an exact tool name selector for component %q", c.ID)
 	}
 	if c.ToolCategory != "" && (c.Placement != extension.ComponentPlacementWorkspaceView || !slices.Contains(c.ToolCategory.Values(), string(c.ToolCategory))) {

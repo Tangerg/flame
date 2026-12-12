@@ -66,8 +66,21 @@ const plugins = readdirSync(root, { withFileTypes: true })
   .map((d) => d.name)
   .sort();
 
-for (const plugin of plugins) {
-  const dir = join(root, plugin, "component", "locales");
+const catalogs = plugins.map((name) => [
+  name,
+  join(root, name, "component", "locales"),
+]);
+if (!process.argv[2])
+  catalogs.push([
+    "recorded-result",
+    fileURLToPath(
+      new URL(
+        "../../sdk/typescript/component/src/recorded-result/locales/",
+        import.meta.url,
+      ),
+    ),
+  ]);
+for (const [plugin, dir] of catalogs) {
   const present = readdirSync(dir)
     .filter((n) => n.endsWith(".ts"))
     .map((n) => n.replace(/\.ts$/, ""));
@@ -126,5 +139,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `check-i18n: ${plugins.length} plugin catalog(s) complete across ${LOCALES.length} locales`,
+  `check-i18n: ${catalogs.length} component catalog(s) complete across ${LOCALES.length} locales`,
 );

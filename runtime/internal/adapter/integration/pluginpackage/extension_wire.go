@@ -83,9 +83,10 @@ type wireLocale struct {
 	Entry string `json:"entry"`
 }
 type wireRendererSelector struct {
-	Type  extension.RendererSelectorKind `json:"type"`
-	Name  string                         `json:"name,omitempty"`
-	Shape extension.ResultShape          `json:"shape,omitempty"`
+	Server mcpserver.ServerName           `json:"server,omitzero"`
+	Type   extension.RendererSelectorKind `json:"type"`
+	Name   string                         `json:"name,omitempty"`
+	Shape  extension.ResultShape          `json:"shape,omitempty"`
 }
 type wireThemeColors struct {
 	Background *string `json:"background,omitempty"`

@@ -86,6 +86,7 @@ export type RecoveryAction =
 export const CHANGE_STATUSES = ["added", "deleted", "modified", "moved"] as const;
 
 export type PluginRendererSelector =
-  | { type: "toolName"; name: string }
+  | { type: "builtInTool"; name: string }
+  | { type: "mcpTool"; name: string; server: string }
   | { type: "resultShape"; shape: ResultShape }
   | { type: "fileExtension"; name: string };

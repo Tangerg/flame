@@ -57,13 +57,14 @@ func (ComponentPlacement) Values() []string {
 type RendererSelectorKind string
 
 const (
-	RendererToolName      RendererSelectorKind = "toolName"
+	RendererBuiltInTool   RendererSelectorKind = "builtInTool"
+	RendererMCPTool       RendererSelectorKind = "mcpTool"
 	RendererResultShape   RendererSelectorKind = "resultShape"
 	RendererFileExtension RendererSelectorKind = "fileExtension"
 )
 
 func (RendererSelectorKind) Values() []string {
-	return []string{string(RendererToolName), string(RendererResultShape), string(RendererFileExtension)}
+	return []string{string(RendererBuiltInTool), string(RendererMCPTool), string(RendererResultShape), string(RendererFileExtension)}
 }
 
 type ResultShape string

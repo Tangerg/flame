@@ -119,7 +119,7 @@ func presentAllOrError[T, R any](values []T, present func(T) (R, error)) ([]R, e
 func presentClientComponent(value plugin.ClientComponent) protocol.PluginClientComponent {
 	var selector *protocol.PluginRendererSelector
 	if value.Selector != nil {
-		selector = &protocol.PluginRendererSelector{Type: value.Selector.Kind, Name: value.Selector.Name, Shape: value.Selector.Shape}
+		selector = &protocol.PluginRendererSelector{Type: value.Selector.Kind, Name: value.Selector.Name, Server: value.Selector.Server.String(), Shape: value.Selector.Shape}
 	}
 	return protocol.PluginClientComponent{Selector: selector, ID: value.ID.String(), Title: value.Title, LocalizedTitles: value.LocalizedTitles, ToolCategory: value.ToolCategory, TargetView: value.TargetView, Scope: value.Scope, Placement: value.Placement, Entry: value.Entry, Export: value.Export, Contribution: value.Contribution.String(), Material: value.Material, SettingsIntent: value.SettingsIntent, InlineResult: value.InlineResult}
 }

@@ -3,6 +3,8 @@ import { GOAL_RUNTIME_FEATURE } from "@/features/goal/application/goalCommands";
 import { type ServerCapabilities } from "@flame/runtime-client/wire";
 export const VISUAL_PRIMARY_MODEL_CONTEXT_WINDOW = 1_050_000;
 
+export const VISUAL_COMPONENT_INSTALLATION = "33333333-3333-4333-8333-333333333333";
+
 export const VISUAL_CONTEXT_TOKENS = 96_000;
 
 export const VISUAL_WORKSPACE_PATH = "/Users/visual/scope";

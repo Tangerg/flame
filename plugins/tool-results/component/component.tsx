@@ -2,8 +2,10 @@ import * as token from "@flame/ui/tokens.stylex";
 import { useMemo } from "react";
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
 import { Metadata } from "@flame/ui";
-import { RecordedOutput } from "./recorded-output";
-import { RecordedRows } from "./recorded-rows";
+import {
+  RecordedOutput,
+  RecordedRows,
+} from "@flame/component-sdk/recorded-result";
 import { resultContent, text } from "./result-content";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -81,7 +83,13 @@ export function RecordedResult({ context, locale }: PluginComponentProps) {
       </table>
     );
   if (content.kind === "output")
-    return <RecordedOutput text={content.text} page={tool?.outputPage} t={t} />;
+    return (
+      <RecordedOutput
+        text={content.text}
+        page={tool?.outputPage}
+        locale={locale}
+      />
+    );
   return (
     <RecordedRows
       label={content.label}
@@ -90,7 +98,7 @@ export function RecordedResult({ context, locale }: PluginComponentProps) {
       continues={content.continues}
       notice={content.notice}
       emptyMessage={content.emptyMessage}
-      t={t}
+      locale={locale}
     />
   );
 }

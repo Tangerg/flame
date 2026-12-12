@@ -36,5 +36,59 @@
       "server": "web",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
+  ],
+  "components": [
+    {
+      "id": "web-search",
+      "title": "Web Search",
+      "scope": "toolResult",
+      "placement": "toolResultRenderer",
+      "selector": {
+        "type": "mcpTool",
+        "name": "search",
+        "server": "web"
+      },
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "WebResult"
+    },
+    {
+      "id": "http-request",
+      "title": "HTTP Request",
+      "scope": "toolResult",
+      "placement": "toolResultRenderer",
+      "selector": {
+        "type": "mcpTool",
+        "name": "request",
+        "server": "web"
+      },
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "WebResult"
+    },
+    {
+      "id": "web-fetch",
+      "title": "Web Fetch",
+      "scope": "toolResult",
+      "placement": "toolResultRenderer",
+      "selector": {
+        "type": "mcpTool",
+        "name": "fetch",
+        "server": "web"
+      },
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "WebResult"
+    },
+    {
+      "id": "web-read-page",
+      "title": "Read Web Page",
+      "scope": "toolResult",
+      "placement": "toolResultRenderer",
+      "selector": {
+        "type": "mcpTool",
+        "name": "read_page",
+        "server": "web"
+      },
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "WebResult"
+    }
   ]
 }

@@ -7,7 +7,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "shell"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -19,7 +19,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "read_shell_output"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -31,7 +31,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "stop_shell"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -43,7 +43,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "read"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -55,7 +55,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "grep"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -67,20 +67,8 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "glob"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "lsp",
-      "title": "Language Server",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "toolName",
-        "name": "codeintel_lsp"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "RecordedResult"
@@ -91,7 +79,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "list_skills"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -103,7 +91,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "load_skill"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -115,7 +103,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "read_skill_resource"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -127,7 +115,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "propose_skill"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -139,7 +127,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "delegate_task"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -151,68 +139,8 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "ask_user"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "web-search",
-      "title": "Web Search",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "toolName",
-        "name": "web_search"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "http-request",
-      "title": "HTTP Request",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "toolName",
-        "name": "web_request"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "web-fetch",
-      "title": "Web Fetch",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "toolName",
-        "name": "web_fetch"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "web-read-page",
-      "title": "Read Web Page",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "toolName",
-        "name": "web_read_page"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "memory-search",
-      "title": "Memory Search",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "toolName",
-        "name": "memory_search"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "RecordedResult"
@@ -223,7 +151,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "read_tool_result"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -235,7 +163,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "run_script"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -247,7 +175,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "search_tools"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -259,7 +187,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "toolName",
+        "type": "builtInTool",
         "name": "apply_patch"
       },
       "entry": "io.github.tangerg.flame/components/component.js",

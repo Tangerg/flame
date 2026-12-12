@@ -3159,19 +3159,27 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   PluginRendererSelector: allOf([
     object({
       name: allOf([text(), minLength(1), maxLength(256)]),
+      server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
       shape: ref(() => CHECKS.ResultShape),
       type: ref(() => CHECKS.RendererSelectorKind),
     }, []),
     oneOf([
       fields({
+        server: absent(),
         shape: absent(),
-        type: literal("toolName"),
+        type: literal("builtInTool"),
       }, ["name", "type"]),
       fields({
+        shape: absent(),
+        type: literal("mcpTool"),
+      }, ["name", "server", "type"]),
+      fields({
         name: absent(),
+        server: absent(),
         type: literal("resultShape"),
       }, ["shape", "type"]),
       fields({
+        server: absent(),
         shape: absent(),
         type: literal("fileExtension"),
       }, ["name", "type"]),
@@ -4004,7 +4012,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     scope: ref(() => CHECKS.RememberScopeKind),
   }, ["scope"]),
   RememberScopeKind: enumOf(["session", "workspace", "global"]),
-  RendererSelectorKind: enumOf(["toolName", "resultShape", "fileExtension"]),
+  RendererSelectorKind: enumOf(["builtInTool", "mcpTool", "resultShape", "fileExtension"]),
   RequestMeta: object({
     clientCapabilities: ref(() => CHECKS.ClientCapabilities),
     clientInfo: ref(() => CHECKS.ClientInfo),

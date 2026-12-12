@@ -310,7 +310,21 @@ Tool-result components receive `context.toolResult`, a detached frozen
 status, bounds and error. It contains data, never historical module or replay authority.
 The current installed component may format it with ordinary Hooks and shared controls;
 generic inspection remains available when a renderer fails or is absent. Navigation
-never retargets the captured record. Tool results is the concrete consumer.
+never retargets the captured record.
+
+For an installed Tool, declare a selector such as
+`{ "type": "mcpTool", "server": "web", "name": "read_page" }`. The Host
+matches the captured installation and the original server and Tool names.
+It never matches by the model-visible alias. Only a server declared by the
+renderer's own package can supply a match. A `builtInTool` selector takes a
+built-in `name` and precedes a `resultShape` selector for that built-in.
+An unknown source stays in the generic inspector.
+
+`@flame/component-sdk/recorded-result` provides `RecordedRows` and
+`RecordedOutput`. Supply the unchanged source for copying, the presentation
+rows and the current locale. The reader owns Find, selection, wrapping and
+local expansion. The plugin owns the meaning of the captured fields.
+The Web and Tool results packages use these readers independently.
 
 The graphical Host also supplies optional `context.interaction` for an installed
 Tool-result component. `source` freezes its original `{ runId, itemId }`.

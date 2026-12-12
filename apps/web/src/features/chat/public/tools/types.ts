@@ -13,7 +13,8 @@ export interface ToolResultRendererSpec {
   id: string;
   title: Label;
   localizedTitles?: Readonly<Record<string, string>>;
-  selector: PluginRendererSelector;
+  installationId: string;
+  selector: Exclude<PluginRendererSelector, { type: "fileExtension" }>;
   inlineResult?: boolean;
   component: ComponentType<ToolPreviewProps & { fallback: ReactNode }>;
 }

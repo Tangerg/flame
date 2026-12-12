@@ -1,3 +1,4 @@
+import { useReaderTranslator } from "./translate";
 import {
   Fragment,
   useLayoutEffect,
@@ -32,7 +33,7 @@ import {
   isFindShortcut,
 } from "./find";
 import { frameInset, resultActions } from "./frame";
-import { rowText, type Row } from "./result-content";
+import { rowText, type Row } from "./rows";
 
 const RESULT_PAGE_ROWS = 40;
 
@@ -43,7 +44,7 @@ export function RecordedRows({
   continues,
   notice,
   emptyMessage,
-  t,
+  locale,
 }: {
   label: string;
   source: string;
@@ -51,8 +52,9 @@ export function RecordedRows({
   continues?: boolean;
   notice?: string;
   emptyMessage?: string;
-  t: Translate;
+  locale: string;
 }) {
+  const t = useReaderTranslator(locale);
   const [unfilteredVisible, setUnfilteredVisible] = useState(RESULT_PAGE_ROWS);
   const [find, setFind] = useState<{ query: string; visible: number } | null>(
     null,

@@ -1673,7 +1673,8 @@ export interface PluginReleaseTracking {
 }
 
 export type PluginRendererSelector =
-  | { type: "toolName"; name: string }
+  | { type: "builtInTool"; name: string }
+  | { type: "mcpTool"; name: string; server: string }
   | { type: "resultShape"; shape: ResultShape }
   | { type: "fileExtension"; name: string };
 
@@ -2011,7 +2012,7 @@ export interface RememberScope {
 
 export type RememberScopeKind = "session" | "workspace" | "global";
 
-export type RendererSelectorKind = "toolName" | "resultShape" | "fileExtension";
+export type RendererSelectorKind = "builtInTool" | "mcpTool" | "resultShape" | "fileExtension";
 
 export interface RequestMeta {
   clientCapabilities?: ClientCapabilities;
@@ -2991,7 +2992,7 @@ export const WIRE_ENUMS = {
   ProviderTestOutcome: ["reachable", "notConfigured", "invalidCredentials", "timedOut", "failed"],
   QuestionFieldType: ["text", "choice"],
   RememberScopeKind: ["session", "workspace", "global"],
-  RendererSelectorKind: ["toolName", "resultShape", "fileExtension"],
+  RendererSelectorKind: ["builtInTool", "mcpTool", "resultShape", "fileExtension"],
   RestoreType: ["history", "files", "both"],
   ResultShape: ["search", "patch", "command"],
   RunAcceptanceType: ["notRecorded", "accepted", "retired"],

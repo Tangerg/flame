@@ -19,7 +19,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "inlineResult": true,
-      "selector": { "type": "toolName", "name": "genui_present" },
+      "selector": { "type": "mcpTool", "server": "genui", "name": "present" },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "GenUIResult"
     }

@@ -65,8 +65,9 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "toolName",
-        "name": "deliverables_create"
+        "type": "mcpTool",
+        "server": "deliverables",
+        "name": "create"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -88,8 +89,9 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "toolName",
-        "name": "deliverables_import"
+        "type": "mcpTool",
+        "server": "deliverables",
+        "name": "import"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -111,8 +113,9 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "toolName",
-        "name": "deliverables_edit"
+        "type": "mcpTool",
+        "server": "deliverables",
+        "name": "edit"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -134,8 +137,9 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "toolName",
-        "name": "deliverables_recalculate"
+        "type": "mcpTool",
+        "server": "deliverables",
+        "name": "recalculate"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -157,8 +161,9 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "toolName",
-        "name": "deliverables_restore"
+        "type": "mcpTool",
+        "server": "deliverables",
+        "name": "restore"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -180,8 +185,9 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "toolName",
-        "name": "deliverables_copy"
+        "type": "mcpTool",
+        "server": "deliverables",
+        "name": "copy"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"

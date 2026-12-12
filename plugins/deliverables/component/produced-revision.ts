@@ -1,14 +1,14 @@
 import { z } from "zod/v4";
 import { formatSchema } from "../contracts/content";
+import { REVISION_TOOLS } from "../contracts/methods";
 
-// The backend's model projection returns this revision summary.
-export const revisionTools = ["create", "import", "copy", "edit", "recalculate", "restore"] as const;
 const id = z.string().regex(/^[a-f0-9]{64}$/u);
+// The transcript retains the full reply, including the original documentId.
 const producedSchema = z.object({
   value: z.object({
     id,
     documentId: id,
-    operation: z.enum(revisionTools),
+    operation: z.enum(REVISION_TOOLS),
     format: formatSchema,
   }),
 });

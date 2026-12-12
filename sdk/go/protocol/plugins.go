@@ -154,9 +154,10 @@ type PluginRelease struct {
 }
 
 type PluginRendererSelector struct {
-	Type  extension.RendererSelectorKind `json:"type"`
-	Name  string                         `json:"name,omitempty"`
-	Shape extension.ResultShape          `json:"shape,omitempty"`
+	Server string                         `json:"server,omitempty"`
+	Type   extension.RendererSelectorKind `json:"type"`
+	Name   string                         `json:"name,omitempty"`
+	Shape  extension.ResultShape          `json:"shape,omitempty"`
 }
 
 //flame:enum

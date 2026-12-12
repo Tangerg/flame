@@ -1,4 +1,4 @@
-import type { Citation } from "@flame/runtime-client/wire";
+import type { Citation, RecordedToolSource } from "@flame/runtime-client/wire";
 import {
   type Item,
   type PendingInterruptSet,
@@ -15,13 +15,45 @@ import {
   runtimeRunFact,
 } from "@/features/agent/adapters/runtimeAgentFacts";
 import { type AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
-import { toolPresentationForName } from "@/test/toolCategory.generated";
+import { BUILTIN_TOOL_NAMES } from "@/foundation/protocolValues.generated";
+import { toolPresentationForName as builtinPresentation } from "@/test/toolCategory.generated";
 import { type GoalReadModel } from "@/features/goal/application/goalReadModel";
-import { VISUAL_CONTEXT_TOKENS } from "./agentFixtureFacts";
+import { VISUAL_CONTEXT_TOKENS, VISUAL_COMPONENT_INSTALLATION } from "./agentFixtureFacts";
 import { GENUI_REPORT } from "./genuiReport";
 import WEB_PAGES from "./web-pages.json" with { type: "json" };
 import { type VisualAgentState } from "./agentFixtureStates";
 export { VISUAL_AGENT_STATES, type VisualAgentState } from "./agentFixtureStates";
+
+function installedSource(server: string, name: string): RecordedToolSource {
+  return {
+    modelName: `${server}_${name}`,
+    ref: {
+      type: "mcp",
+      name,
+      server: {
+        name: server,
+        origin: { type: "installation", installationId: VISUAL_COMPONENT_INSTALLATION },
+      },
+    },
+  };
+}
+
+const recordedTools = [
+  installedSource("web", "search"),
+  installedSource("web", "read_page"),
+  installedSource("web", "fetch"),
+  installedSource("web", "request"),
+  installedSource("memory", "search"),
+  installedSource("codeintel", "lsp"),
+];
+
+function toolPresentationForName(name: string) {
+  const builtin = BUILTIN_TOOL_NAMES.find((value) => name === value);
+  const source: RecordedToolSource | undefined = builtin
+    ? { modelName: name, ref: { type: "builtIn", name: builtin } }
+    : recordedTools.find((tool) => tool.modelName === name);
+  return { ...builtinPresentation(name), source };
+}
 
 const SESSION_ID = "ses_visual";
 
@@ -2474,6 +2506,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         durationMillis: 38,
         tool: {
           name: "genui_present",
+          source: installedSource("genui", "present"),
           arguments: GENUI_REPORT,
           result: GENUI_REPORT,
         },

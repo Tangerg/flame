@@ -82,9 +82,10 @@ type storedComponent struct {
 }
 
 type storedRendererSelector struct {
-	Kind  extension.RendererSelectorKind `json:"kind"`
-	Name  string                         `json:"name"`
-	Shape extension.ResultShape          `json:"shape"`
+	Kind   extension.RendererSelectorKind `json:"kind"`
+	Server mcpserver.ServerName           `json:"server,omitzero"`
+	Name   string                         `json:"name"`
+	Shape  extension.ResultShape          `json:"shape"`
 }
 
 type storedInput struct {

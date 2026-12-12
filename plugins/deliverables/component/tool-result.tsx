@@ -30,13 +30,6 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
       throw new Error("deliverables: a settled revision result is required");
     return revision;
   }, [context.toolResult?.status, result]);
-  const source = context.toolResult?.source?.ref;
-  const installation = context.binding?.installationId;
-  const canRead =
-    installation !== undefined &&
-    (source?.type !== "mcp" ||
-      source.installationId === undefined ||
-      source.installationId === installation);
   const [description, setDescription] = useContextState<{
     revision: string;
     value?: MethodOutputs[typeof METHODS.describe];
@@ -44,7 +37,7 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
   const current =
     description?.revision === produced.id ? description : undefined;
   useEffect(() => {
-    if (!canRead || !visible || current) return;
+    if (!visible || current) return;
     const attempt = new AbortController();
     const read = async () => {
       const operations = bindDeliverableOperations(context);
@@ -69,7 +62,7 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
       },
     );
     return () => attempt.abort();
-  }, [canRead, context, current, produced, setDescription, visible]);
+  }, [context, current, produced, setDescription, visible]);
   const document = current?.value;
   const { viewed } = useViewedRevision(
     context,
@@ -86,13 +79,12 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
             ? viewed === undefined
               ? format
               : `${format} · ${t(viewed ? "viewed.done" : "viewed.pending")}`
-            : !canRead || current
+            : current
               ? t("link.descriptionUnavailable")
               : t("reading")
         }
         actions={
-          views &&
-          canRead && (
+          views && (
             <Button
               aria-label={
                 document

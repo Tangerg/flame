@@ -430,7 +430,8 @@ publish one namespaced pattern branch without weakening first-party tags.
 
 | tag | required | optional |
 | --- | --- | --- |
-| `toolName` | `name` | — |
+| `builtInTool` | `name` | — |
+| `mcpTool` | `server`, `name` | — |
 | `resultShape` | `shape` | — |
 | `fileExtension` | `name` | — |
 
@@ -1161,6 +1162,7 @@ TypeScript validator from this single registry projection.
 | `PluginContribution` | `server` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
 | `PluginContribution` | `id` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
 | `PluginContribution` | `contract` | `nonEmpty` |
+| `PluginRendererSelector` | `server` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
 | `PluginRendererSelector` | `name` | `nonEmpty` |
 | `PluginRendererSelector` | `name` | `maxLength(256)` |
 | `PluginThemeColors` | `background` | `pattern("^#[0-9a-fA-F]{6}$")` |

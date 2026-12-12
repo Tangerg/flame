@@ -41,7 +41,8 @@ func registerPluginTerminalConditions(s *Shapes) {
 
 func registerPluginUnions(s *Shapes) {
 	s.union(UnionSpec{GoType: typeOf[protocol.PluginRendererSelector](), Variants: []VariantSpec{
-		{Tag: string(extension.RendererToolName), Required: []string{"name"}},
+		{Tag: string(extension.RendererBuiltInTool), Required: []string{"name"}},
+		{Tag: string(extension.RendererMCPTool), Required: []string{"server", "name"}},
 		{Tag: string(extension.RendererResultShape), Required: []string{"shape"}},
 		{Tag: string(extension.RendererFileExtension), Required: []string{"name"}},
 	}})
@@ -156,7 +157,7 @@ func registerPluginValues(s *Shapes) {
 		{When: whenEquals("kind", string(protocol.PluginStreamFailure)), Required: []string{"failure"}, Forbidden: []string{"value"}},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginContribution](), Constraints: append(mcpServerName("server"), FieldConstraint{Field: "id", Kind: ConstraintPattern, Value: identity.DeclarationIDPattern}, FieldConstraint{Field: "contract", Kind: ConstraintNonEmpty})})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginRendererSelector](), Constraints: []FieldConstraint{{Field: "name", Kind: ConstraintNonEmpty}, {Field: "name", Kind: ConstraintMaxLength, Limit: plugin.MaxRendererSelectorNameBytes}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginRendererSelector](), Constraints: append(mcpServerName("server"), FieldConstraint{Field: "name", Kind: ConstraintNonEmpty}, FieldConstraint{Field: "name", Kind: ConstraintMaxLength, Limit: plugin.MaxRendererSelectorNameBytes})})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.PluginThemeColors](),
 		Constraints: []FieldConstraint{

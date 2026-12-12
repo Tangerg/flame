@@ -5,6 +5,7 @@ import {
 } from "@flame/backend-sdk";
 import { projectNumbers } from "@frame/sdk/json";
 import { z } from "zod";
+import { REVISION_TOOLS } from "../contracts/methods";
 import {
   schemas,
   type Assessment,
@@ -582,11 +583,7 @@ function assessmentSummary(value: Assessment) {
 }
 
 export function commandProjection(operation: string, value: unknown): unknown {
-  if (
-    ["create", "edit", "import", "recalculate", "restore", "copy"].includes(
-      operation,
-    )
-  )
+  if (REVISION_TOOLS.some((name) => name === operation))
     return snakeKeys(revisionSummary(schemas.revision.parse(value)));
   if (operation === "render" || operation === "review")
     return snakeKeys(assessmentSummary(schemas.assessment.parse(value)));

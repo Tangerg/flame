@@ -3,7 +3,11 @@ import { type FlameClient } from "@flame/runtime-client";
 import { type PluginOperationBinding } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
-import { VISUAL_RUNTIME_GENERATION, VISUAL_PLUGIN_DIGEST } from "./agentFixtureFacts";
+import {
+  VISUAL_COMPONENT_INSTALLATION,
+  VISUAL_RUNTIME_GENERATION,
+  VISUAL_PLUGIN_DIGEST,
+} from "./agentFixtureFacts";
 export function visualComponentProps(
   runtime: FlameClient,
   lifetime: ContributionScope,
@@ -16,7 +20,7 @@ export function visualComponentProps(
     resources: lifetime.lifetime.signal,
     generation: VISUAL_RUNTIME_GENERATION,
     component: {
-      installationId: binding?.installationId ?? "33333333-3333-4333-8333-333333333333",
+      installationId: binding?.installationId ?? VISUAL_COMPONENT_INSTALLATION,
       digest: binding?.digest ?? VISUAL_PLUGIN_DIGEST,
       componentId,
     },
