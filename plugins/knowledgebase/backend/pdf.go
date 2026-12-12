@@ -6,9 +6,9 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
-	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 )
 
 var errPDFTruncated = errors.New("knowledge base: the selected render has truncated text")
@@ -21,11 +21,7 @@ func (l *library) importPDF(ctx context.Context, invocation frame.Invocation, in
 		if err := requireProject(input.Project); err != nil {
 			return knowledge.Draft{}, 0, err
 		}
-		_, methods, err := researchartifact.Contract()
-		if err != nil {
-			return knowledge.Draft{}, 0, err
-		}
-		result, err := callArtifact(ctx, l, input.Source.InstallationID, methods.ExtractPDF, researchartifact.PDFRequest{
+		result, err := callArtifact(ctx, l, input.Source.InstallationID, l.artifacts.methods.ExtractPDF, researchartifact.PDFRequest{
 			Project: input.Project, ID: input.Source.ID, Revision: input.Source.Revision, Render: input.Source.Render,
 		})
 		if err != nil {

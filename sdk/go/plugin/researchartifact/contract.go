@@ -1,20 +1,10 @@
-// Code generated from the Deliverables research artifact contract. DO NOT EDIT.
 package researchartifact
 
 import (
-	_ "embed"
-
-	frame "github.com/Tangerg/frame/sdk/go"
-
+	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
-
-//go:embed descriptor.generated.json
-var descriptor string
-
-const Reference = "flame.research-artifact.v1"
-const Read = "flame.research-artifact/read.v1"
-const ExtractPDF = "flame.research-artifact/extract-pdf.v1"
 
 type Request struct {
 	Project  string `json:"project" jsonschema:"minLength=1,maxLength=256"`
@@ -52,14 +42,25 @@ type Methods struct {
 }
 
 func Contract() (*plugincontract.Capability, Methods, error) {
-	capability, err := plugincontract.ParseCapability([]byte(descriptor))
+	read, err := frame.NewTypedMethod[Request, Evidence](frame.MethodConfig{
+		Name: "flame.research-artifact/read.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
+		Description: "Verify the requested Project document revision and return its content digest and the current revision ID.",
+	})
 	if err != nil {
 		return nil, Methods{}, err
 	}
-	methods := plugincontract.NewMethodSet(capability)
-	result := Methods{
-		Read:       plugincontract.Bind[Request, Evidence](methods, Read),
-		ExtractPDF: plugincontract.Bind[PDFRequest, PDFExtraction](methods, ExtractPDF),
+	extract, err := frame.NewTypedMethod[PDFRequest, PDFExtraction](frame.MethodConfig{
+		Name: "flame.research-artifact/extract-pdf.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
+		Description: "Read extraction and page coverage from an exact retained render of a Project PDF without starting a new render.",
+	})
+	if err != nil {
+		return nil, Methods{}, err
 	}
-	return capability, result, methods.Err()
+	capability, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{
+		Reference: "flame.research-artifact.v1", Scope: extension.ScopeInstallation, Composition: plugincontract.Collection,
+	}, read.Descriptor(), extract.Descriptor())
+	if err != nil {
+		return nil, Methods{}, err
+	}
+	return capability, Methods{Read: read, ExtractPDF: extract}, nil
 }

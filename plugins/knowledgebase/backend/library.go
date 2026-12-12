@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/frame/sdk/go/process"
 
@@ -36,13 +37,18 @@ func hostEmbedding(host frame.Service) resolveEmbedding {
 	}
 }
 
+type artifactSources struct {
+	methods   researchartifact.Methods
+	providers []process.Import
+}
+
 type library struct {
-	artifacts []process.Import
+	artifacts artifactSources
 	store     *store
 	resolve   resolveEmbedding
 }
 
-func newLibrary(store *store, resolve resolveEmbedding, artifacts []process.Import) (*library, error) {
+func newLibrary(store *store, resolve resolveEmbedding, artifacts artifactSources) (*library, error) {
 	if store == nil || !store.db.Valid() || resolve == nil {
 		return nil, errors.New("knowledge base: store and embedding resolver are required")
 	}

@@ -220,7 +220,7 @@ package and client projections. Handwritten DTOs and schema hooks in
 exported author implementation bind the published contract with `plugincontract.BindMethod`;
 an author's local `go generate` refreshes projections without redefining identity
 from relocated Go types.
-`contractgen/` pulls the Research Artifact contract from Deliverables before
-generating the Knowledgebase feature contract. The Go bindings copy the provider's
-definition with its constraints. The exported author project omits `contractgen/`
-and carries the bindings and exact descriptor.
+The [Go plugin SDK](../../sdk/go/plugin/researchartifact) supplies the
+Research Artifact methods and descriptor. Each provider is selected by its
+captured installation and release. The exported author project includes the
+descriptor and binds the same SDK methods.

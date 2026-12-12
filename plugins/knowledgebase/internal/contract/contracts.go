@@ -1,7 +1,8 @@
 package contract
 
 //go:generate sh -c "go run github.com/Tangerg/flame/plugins/knowledgebase/backend/cmd/contracts | go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk feature --feature - --out ../../package/io.github.tangerg.flame/contracts --ts ../../package/io.github.tangerg.flame/contracts"
-//go:generate sh -c "go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk contract --model-contract context > ../../package/io.github.tangerg.flame/contracts/context.generated.json"
+//go:generate sh -c "go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk contract model-context > ../../package/io.github.tangerg.flame/contracts/context.generated.json"
+//go:generate sh -c "go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk contract research-artifact > ../../package/io.github.tangerg.flame/contracts/research-artifact.generated.json"
 
 import (
 	published "github.com/Tangerg/flame/plugins/knowledgebase/contracts"

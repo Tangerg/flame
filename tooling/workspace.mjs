@@ -107,14 +107,6 @@ async function generateRuntimeContract(repository, env) {
       true,
     );
     const plugins = join(repository, "plugins");
-    go(
-      [
-        "generate",
-        "./deliverables/contractgen/researchartifact/cmd/descriptor",
-        "./knowledgebase/contractgen",
-      ],
-      "plugins",
-    );
     const publishers = (await readdir(plugins, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory())
       .sort((left, right) => left.name.localeCompare(right.name));

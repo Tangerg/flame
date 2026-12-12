@@ -7,7 +7,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 	rpc "github.com/Tangerg/flame/plugins/knowledgebase/internal/contract"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
@@ -16,6 +15,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -70,7 +70,7 @@ func newUnit(store *store) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	artifacts, _, err := researchartifact.Contract()
+	artifacts, methods, err := researchartifact.Contract()
 	if err != nil {
 		return backend.Unit{}, err
 	}
@@ -85,7 +85,8 @@ func newUnit(store *store) (backend.Unit, error) {
 			artifactSlot: artifacts,
 		},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			library, err := newLibrary(store, hostEmbedding(setup.Host), setup.Requirements[artifactSlot])
+			sources := artifactSources{methods: methods, providers: setup.Requirements[artifactSlot]}
+			library, err := newLibrary(store, hostEmbedding(setup.Host), sources)
 			if err != nil {
 				return backend.Prepared{}, err
 			}

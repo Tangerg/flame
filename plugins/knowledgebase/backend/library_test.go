@@ -39,7 +39,7 @@ func TestImportPublishesItsOnlyReceiptAndNeverRepeatsAnUnconfirmedEmbedding(t *t
 			}
 			return pluginsdk.TextEmbeddings{Space: "space-a", Vectors: vectors}, nil
 		}, nil
-	}, nil)
+	}, artifactSources{})
 	if err != nil {
 		t.Fatal(err)
 	}

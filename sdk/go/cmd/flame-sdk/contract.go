@@ -1,50 +1,34 @@
 package main
 
 import (
-	json "encoding/json/v2"
-	"flag"
 	"fmt"
 	"os"
 
 	"github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 )
 
 func runContract(args []string) error {
-	flags := flag.NewFlagSet("flame-sdk contract", flag.ContinueOnError)
-	role := flags.String("model-contract", "", "Flame model role: context, input or selection")
-	if err := flags.Parse(args); err != nil {
-		return err
+	if len(args) != 1 {
+		return fmt.Errorf("expected one contract name")
 	}
-	if flags.NArg() != 0 || *role == "" {
-		return fmt.Errorf("one model-contract is required")
-	}
-	return writeModelContract(modelContractRole(*role))
-}
-
-type modelContractRole string
-
-const (
-	modelContextRole   modelContractRole = "context"
-	modelInputRole     modelContractRole = "input"
-	modelSelectionRole modelContractRole = "selection"
-)
-
-func writeModelContract(role modelContractRole) error {
 	var contract *plugincontract.Capability
 	var err error
-	switch role {
-	case modelContextRole:
+	switch args[0] {
+	case "model-context":
 		contract, err = plugin.ModelContextContract()
-	case modelInputRole:
+	case "model-input":
 		contract, err = plugin.ModelInputContract()
-	case modelSelectionRole:
+	case "model-selection":
 		contract, err = plugin.ModelSelectionContract()
+	case "research-artifact":
+		contract, _, err = researchartifact.Contract()
 	default:
-		return fmt.Errorf("unknown model contract %q", role)
+		return fmt.Errorf("unknown contract %q", args[0])
 	}
 	if err != nil {
 		return err
 	}
-	return json.MarshalWrite(os.Stdout, contract.Descriptor())
+	return contract.WriteDescriptor(os.Stdout)
 }

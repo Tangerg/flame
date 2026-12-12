@@ -574,11 +574,10 @@ External sharing and messaging continue to belong to their existing connectors.
 The generated annotation fields require a fresh development archive.
 
 Install dependencies at the repository root. Generate contracts and components
-with `make generate`. Deliverables implements the Research Artifact contract,
-so its Go definition lives in `contractgen/researchartifact` and publishes
-`contracts/research-artifact.json`; consumers such as Knowledgebase pull that
-descriptor. The author export omits `contractgen/` and carries the published
-contract. A provider can expose its document reader as a workspace view
+with `make generate`. The [Go plugin SDK](../../sdk/go/plugin/researchartifact)
+owns the Research Artifact contract. This plugin publishes its implementation
+from the SDK descriptor in `contracts/research-artifact.json`. The author
+export includes this descriptor. A provider can expose its document reader as a workspace view
 with material `document`. The research link target is JSON with `document`
 and `revision` IDs and an optional `render` containing the render `id` and
 one-based `page`. The view validates that selection before opening it.

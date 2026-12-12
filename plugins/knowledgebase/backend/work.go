@@ -9,15 +9,13 @@ import (
 	"errors"
 	"strings"
 
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-
-	frame "github.com/Tangerg/frame/sdk/go"
-
-	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const methodSchema = `CREATE TABLE IF NOT EXISTS research_methods (
@@ -38,17 +36,13 @@ type workVersion struct {
 }
 
 func (l *library) readArtifact(ctx context.Context, project string, selected wire.ArtifactRef) (researchartifact.Evidence, error) {
-	_, methods, err := researchartifact.Contract()
-	if err != nil {
-		return researchartifact.Evidence{}, err
-	}
-	return callArtifact(ctx, l, selected.InstallationID, methods.Read, researchartifact.Request{
+	return callArtifact(ctx, l, selected.InstallationID, l.artifacts.methods.Read, researchartifact.Request{
 		Project: project, ID: selected.ID, Revision: selected.Revision,
 	})
 }
 
 func callArtifact[Input, Output any](ctx context.Context, l *library, installation string, method frame.TypedMethod[Input, Output], input Input) (result Output, err error) {
-	for _, provider := range l.artifacts {
+	for _, provider := range l.artifacts.providers {
 		if string(provider.Source.InstallationID) == installation {
 			return method.Query(ctx, provider.Service, input)
 		}

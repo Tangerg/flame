@@ -12,6 +12,7 @@ business implementation.
 | `plugin`         | `github.com/Tangerg/flame/sdk/go/plugin`          | Model roles, host methods, Tools and receipts                 |
 | `backend`        | `github.com/Tangerg/flame/sdk/go/plugin/backend`  | The backend unit, its setup and its process entry             |
 | `plugincontract` | `github.com/Tangerg/flame/sdk/go/plugin/contract` | Flame capability composition, scope and value points          |
+| `researchartifact` | `github.com/Tangerg/flame/sdk/go/plugin/researchartifact` | Read an accessible Project document revision or retained PDF extraction |
 | `pluginsqlite`   | `github.com/Tangerg/flame/sdk/go/plugin/sqlite`   | [Private SQLite command receipts](sqlite/README.md)           |
 | `frame`          | `github.com/Tangerg/frame/sdk/go`                 | Typed methods, capabilities, implementations and lifetimes    |
 | `framecall`      | `github.com/Tangerg/frame/sdk/go/call`            | Invocation, origin, target and identity-conflict values       |
@@ -20,6 +21,12 @@ business implementation.
 TypeScript authors use [`@flame/backend-sdk`](../../typescript/backend/README.md),
 which serves the same unit. React components use
 [`component-sdk`](../../typescript/component/README.md).
+
+For a shared descriptor, run `go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk contract NAME`.
+The supported names are `model-context`, `model-input`, `model-selection` and
+`research-artifact`. Consumers and providers package their own copy of the
+same public descriptor. The selected provider retains document bytes and
+checks access to the requested Project and revision.
 
 ## Backend unit
 
