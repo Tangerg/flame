@@ -23,6 +23,7 @@ interface InputDialogProps {
   title: ReactNode;
   description?: ReactNode;
   label: string;
+  kind?: "text" | "path";
   value: string;
   busy: boolean;
   dismissible?: boolean;
@@ -77,11 +78,12 @@ export function InputDialog(props: InputDialogProps) {
                 <Modal.Heading>{props.title}</Modal.Heading>
               </Modal.Header>
               <Modal.Body>
-                <Modal.Description>{props.description}</Modal.Description>
+                {props.description && <Modal.Description>{props.description}</Modal.Description>}
                 <Field label={props.label}>
                   <span {...stylex.props(props.browse && styles.pathRow)}>
                     <Input
                       ref={field}
+                      fullWidth={!props.browse}
                       aria-label={props.label}
                       aria-describedby={props.fieldError || props.error ? errorId : undefined}
                       value={props.value}
@@ -93,7 +95,10 @@ export function InputDialog(props: InputDialogProps) {
                       spellCheck={false}
                       autoCorrect="off"
                       autoCapitalize="none"
-                      {...stylex.props(vocab.mono, props.browse && styles.path)}
+                      {...stylex.props(
+                        props.kind === "path" && vocab.mono,
+                        props.browse && styles.path,
+                      )}
                     />
                     {props.browse && (
                       <Button

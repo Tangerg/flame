@@ -119,6 +119,7 @@ export function WorkingDirectoryDialog() {
         </ScrollRegion>
       }
       label={t("session.directory.path")}
+      kind="path"
       value={selection.path}
       busy={selection.busy}
       dismissible={!selection.busy}

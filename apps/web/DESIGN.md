@@ -457,6 +457,8 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   the same interaction.
 - An empty Project or Folder section offers its first action in the heading.
   A populated section uses the compact add button above its rows.
+  The new Project dialog keeps its name and focus when the sidebar switches
+  between a docked panel and a compact drawer.
 - Resources lists installed client-scoped workspace views even with no Session
   selected. Choosing a resource opens the main pane, and the existing Dock keeps
   its material address. Tools & plugins opens its fixed Settings page.

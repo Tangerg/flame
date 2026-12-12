@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Children, type ReactNode, useId, useState } from "react";
+import { Children, type ReactNode, type Ref, useId, useState } from "react";
 import { Button, ContentVisibility, Tooltip, vocab } from "@flame/ui";
 import { color, font, space, type, weight } from "@flame/ui/tokens.stylex";
 import { Icon } from "@/ui/index";
@@ -35,7 +35,13 @@ export function CollectionSection({
   children,
 }: {
   title: string;
-  action?: { label: string; showLabel: boolean; disabled: boolean; run(): void };
+  action?: {
+    ref?: Ref<HTMLButtonElement>;
+    label: string;
+    showLabel: boolean;
+    disabled: boolean;
+    run(): void;
+  };
   collapsible?: boolean;
   defaultOpen?: boolean;
   collapsedCount?: number;
@@ -73,6 +79,7 @@ export function CollectionSection({
         {action && (
           <Tooltip disabled={action.showLabel || action.disabled}>
             <Button
+              ref={action.ref}
               aria-label={action.label}
               disabled={action.disabled}
               onClick={action.run}

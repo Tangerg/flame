@@ -1,9 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId, useState } from "react";
+import { createRef, type Ref, useId, useState } from "react";
+import { create } from "zustand";
 import { DataView } from "@/ui/index";
 import { TextButton } from "@/ui/index";
-import { useContentVisible, vocab } from "@flame/ui";
-import { AgentWorkIndexGroupList } from "@/ui/agent/index";
+import { vocab } from "@flame/ui";
+import { AgentWorkIndexGroupList, useAgentShellElement } from "@/ui/agent/index";
+import { useSidebarDrawer } from "@/features/workspace/public/sidebarDrawer";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { ProjectRow } from "@/features/sidebar/ui/ProjectRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
@@ -23,6 +25,7 @@ import {
   useShownProjectHome,
 } from "@/features/projects/public/projects";
 import { definePlugin } from "@/extensions/definePlugin";
+import { contributeLayout } from "@/extensions/contributeHelpers";
 import { space } from "@flame/ui/tokens.stylex";
 const pj = stylex.create({
   archived: { paddingInline: space.s2, paddingBlock: space.s1 },
@@ -71,22 +74,18 @@ function ProjectGroupNode({
   );
 }
 
-function ProjectsSection() {
+function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLButtonElement> }) {
   const t = useT();
   const workIndex = useWorkIndex();
   const actions = useWorkIndexActions();
   const projects = useProjects();
   const shown = useShownProjectHome();
-  const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
-  const visible = useContentVisible();
-  if (!visible && creating) setCreating(false);
   const groups = workIndex.projects;
   const active = groups?.filter((group) => !group.project.archived);
   const showRead = useRuntimeCommandsAvailable() || groups !== undefined;
   const archived = groups?.filter((group) => group.project.archived) ?? [];
   const hasProjects = showRead && (active === undefined || active.length > 0);
-  const access = useProjectsAccess();
 
   const render = (items: readonly WorkProjectGroup[]) => (
     <AgentWorkIndexGroupList>
@@ -103,60 +102,83 @@ function ProjectsSection() {
   );
 
   return (
-    <>
-      <CollectionSection
-        title={t("workIndex.section.projects")}
-        action={{
-          label: t("projects.create.title"),
-          showLabel: active?.length === 0,
-          disabled: !actions.canCreateSession,
-          run: () => setCreating(true),
-        }}
-        collapsible
-      >
-        {hasProjects && (
-          <DataView
-            items={active}
-            isLoading={projects.isPending && groups === undefined}
-            failure={projects.isError && groups === undefined ? projects.error : undefined}
-            onRetry={() => void projects.refetch()}
-            skeletonCount={2}
-            skeletonVariant="compact"
-            loadingLabel={t("common.loading")}
-            error={{ title: t("projects.error.title"), size: "compact" }}
-          >
-            {render}
-          </DataView>
-        )}
-        {archived.length > 0 && (
-          <TextButton
-            type="button"
-            shape="row"
-            size="xs"
-            tone="faint"
-            aria-expanded={showArchived}
-            onClick={() => setShowArchived((open) => !open)}
-            className={stylex.props(pj.archived).className}
-          >
-            {t("projects.archived", { count: archived.length })}
-          </TextButton>
-        )}
-        {showArchived && archived.length > 0 && render(archived)}
-      </CollectionSection>
-      {creating && (
-        <ProjectNameDialog onClose={() => setCreating(false)} onCreated={access.openHome} />
+    <CollectionSection
+      title={t("workIndex.section.projects")}
+      action={{
+        ref,
+        label: t("projects.create.title"),
+        showLabel: active?.length === 0,
+        disabled: !actions.canCreateSession,
+        run: onCreate,
+      }}
+      collapsible
+    >
+      {hasProjects && (
+        <DataView
+          items={active}
+          isLoading={projects.isPending && groups === undefined}
+          failure={projects.isError && groups === undefined ? projects.error : undefined}
+          onRetry={() => void projects.refetch()}
+          skeletonCount={2}
+          skeletonVariant="compact"
+          loadingLabel={t("common.loading")}
+          error={{ title: t("projects.error.title"), size: "compact" }}
+        >
+          {render}
+        </DataView>
       )}
-    </>
+      {archived.length > 0 && (
+        <TextButton
+          type="button"
+          shape="row"
+          size="xs"
+          tone="faint"
+          aria-expanded={showArchived}
+          onClick={() => setShowArchived((open) => !open)}
+          className={stylex.props(pj.archived).className}
+        >
+          {t("projects.archived", { count: archived.length })}
+        </TextButton>
+      )}
+      {showArchived && archived.length > 0 && render(archived)}
+    </CollectionSection>
   );
 }
 
 export const sidebarProjects = definePlugin({
   name: "flame.builtin.sidebar-projects",
   setup(ctx) {
+    // Switching between docked and compact layouts remounts the sidebar.
+    const useCreating = create(() => false);
+    const trigger = createRef<HTMLButtonElement>();
     contributeWorkIndexItem(ctx.contributions, {
       id: "projects",
       order: -5,
-      component: ProjectsSection,
+      component: () => (
+        <ProjectsSection ref={trigger} onCreate={() => useCreating.setState(true)} />
+      ),
+    });
+    contributeLayout(ctx.contributions, "app.overlay", {
+      id: "projects.create",
+      component: function CreateProjectDialog() {
+        const creating = useCreating();
+        const access = useProjectsAccess();
+        const shell = useAgentShellElement();
+        const drawer = useSidebarDrawer();
+        return creating ? (
+          <ProjectNameDialog
+            finalFocus={() =>
+              drawer.collapsed
+                ? (shell?.querySelector<HTMLButtonElement>(
+                    ".agent-window-sidebar-control button",
+                  ) ?? false)
+                : (trigger.current ?? false)
+            }
+            onClose={() => useCreating.setState(false)}
+            onCreated={access.openHome}
+          />
+        ) : null;
+      },
     });
   },
 });
