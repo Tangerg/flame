@@ -416,8 +416,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   because the one fact you must be able to read without scrolling is where the next
   command will run.
 - Search workbench, New session, and Tools & plugins sit above the scrolling
-  index. Search uses a raised surface. Section headings align their leading
-  icons with the navigation actions and leave room for trailing controls.
+  index. Search uses the secondary search field's neutral fill, with a stronger
+  fill on hover and the shared keyboard focus ring. Section headings align their
+  leading icons with the navigation actions and leave room for trailing controls.
   Search workbench and Mod+K open one palette with Sessions, actions,
   and workspace files. It names the connected Runtime and the folder that supplies
   file matches. Each Session shows its Project and workspace. Mod+Shift+P opens

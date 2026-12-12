@@ -119,10 +119,13 @@ const rowStyles = stylex.create({
     minHeight:
       "max(var(--control-height-lg), var(--density-row-height), var(--control-target-min))",
     borderRadius: radius.card,
-    boxShadow: "var(--surface-shadow)",
     backgroundColor: {
-      default: surface.card,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.surfaceSecondary,
+      default: "var(--fill)",
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": {
+        default: "var(--fill)",
+        "@media (hover: hover)": "var(--fill-hover)",
+      },
+      ":focus-visible": "var(--fill)",
     },
   },
 });
