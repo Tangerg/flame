@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { AgentDockCatalog } from "@/ui/agent/index";
-import type { CatalogPickerGroup } from "@/ui/atoms/catalog-picker";
+import type { CatalogPickerGroup } from "@flame/ui";
 import { businessMessages as messages } from "./businessMessages";
 import { businessStyles as styles } from "./businessStyles";
 import { businessVariant, catalogVariants } from "./businessVariants";

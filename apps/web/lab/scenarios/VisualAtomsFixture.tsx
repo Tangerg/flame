@@ -3,7 +3,7 @@ import { Activity, Suspense, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
-import { ChoiceList, ChoiceOption } from "@/ui/index";
+import { ChoiceList, ChoiceOption } from "@flame/ui";
 import { Chip as ReferenceChip } from "@/ui/index";
 import { TranscriptMark } from "@/ui/index";
 import { FilePath } from "@/ui/index";

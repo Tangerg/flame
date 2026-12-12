@@ -385,56 +385,6 @@ body:has([data-slot="notification-toast"])
   background: var(--app-drawer-surface);
 }
 
-.agent-compact-drawer-layer {
-  position: relative;
-  z-index: calc(var(--layer-chrome-control) + 1);
-}
-
-.agent-compact-drawer-backdrop,
-.agent-compact-drawer-viewport {
-  position: fixed;
-  inset: 0;
-}
-
-.agent-compact-drawer-backdrop {
-  background: var(--backdrop);
-  opacity: calc(1 - var(--drawer-swipe-progress, 0));
-  transition: opacity var(--dur-drawer) var(--ease-drawer);
-}
-
-.agent-compact-drawer-backdrop:is([data-starting-style], [data-ending-style]) {
-  opacity: 0;
-}
-
-.agent-compact-drawer-viewport {
-  pointer-events: none;
-}
-
-.agent-compact-drawer {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: min(20rem, calc(100% - 3rem));
-  border-start-end-radius: var(--app-island-radius);
-  border-end-end-radius: var(--app-island-radius);
-  background: var(--app-drawer-surface);
-  box-shadow: var(--overlay-shadow);
-  overflow: clip;
-  pointer-events: auto;
-  touch-action: pan-y;
-  translate: min(0px, var(--drawer-swipe-movement-x, 0px)) 0;
-  transition: translate var(--dur-drawer) var(--ease-drawer);
-}
-
-.agent-compact-drawer:is([data-starting-style], [data-ending-style]) {
-  translate: -100% 0;
-}
-
-.agent-compact-drawer:is([data-swiping], [data-closed]),
-.agent-compact-drawer-backdrop[data-closed] {
-  transition: none;
-}
-
 .agent-seam-rail,
 .agent-pane-resizer {
   position: relative;

@@ -483,17 +483,25 @@ function ContextMenuRoot(props: ContextMenuProps) {
 }
 
 function ContextMenuTrigger({
+  onOpenForTarget,
   onContextMenu,
   onKeyDownCapture,
   ...props
-}: ComponentPropsWithRef<typeof BaseContextMenu.Trigger>) {
+}: ComponentPropsWithRef<typeof BaseContextMenu.Trigger> & {
+  /** Return false to leave this target's native context menu alone. */
+  onOpenForTarget?: (target: Element, trigger: HTMLElement) => boolean;
+}) {
   return (
     <BaseContextMenu.Trigger
       {...props}
       onContextMenu={(event) => {
         onContextMenu?.(event);
         // Portals follow React ancestry, but this menu owns only its trigger's DOM.
-        if (!event.currentTarget.contains(event.target as Node))
+        if (
+          !(event.target instanceof Element) ||
+          !event.currentTarget.contains(event.target) ||
+          onOpenForTarget?.(event.target, event.currentTarget) === false
+        )
           event.preventBaseUIHandler();
       }}
       onKeyDownCapture={(event) => {

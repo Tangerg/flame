@@ -98,10 +98,14 @@ function DisclosureTrigger({
     <BaseCollapsible.Trigger
       data-slot="disclosure-trigger"
       {...props}
-      className={composeClassName(
-        clsx(slots.trigger(), stylex.props(styles.trigger).className),
-        className,
-      )}
+      className={
+        props.render
+          ? className
+          : composeClassName(
+              clsx(slots.trigger(), stylex.props(styles.trigger).className),
+              className,
+            )
+      }
     />
   );
 }

@@ -7,7 +7,36 @@ import { STYLEX_CONDITIONS } from "../apps/web/stylex.vite.mjs";
 import { workspaces } from "./npm-workspaces.mjs";
 import { root, run } from "./repository.mjs";
 
-const packages = new Set((await workspaces()).map(({ name }) => name));
+const members = await workspaces();
+const packages = new Set(members.map(({ name }) => name));
+const uiRoot = resolve(root, "packages/ui") + sep;
+
+function checkControlDependency(filename, id) {
+  if (filename.startsWith(uiRoot)) return;
+  if (
+    id.startsWith("@base-ui/") ||
+    id.startsWith("@base-ui-components/") ||
+    /^react-aria-components(?:\/|$)/.test(id)
+  ) {
+    throw new Error(
+      `${relative(root, filename)}: use @flame/ui instead of ${id}`,
+    );
+  }
+}
+
+for (const member of members) {
+  for (const group of [
+    "dependencies",
+    "devDependencies",
+    "peerDependencies",
+    "optionalDependencies",
+  ]) {
+    for (const name of Object.keys(member[group] ?? {})) {
+      checkControlDependency(resolve(member.directory, "package.json"), name);
+    }
+  }
+}
+
 const sources = new Set(
   run(
     "git",
@@ -34,8 +63,13 @@ function importsOnly(filename, source) {
   if (errors.length) throw new Error(`${filename}: ${errors[0].message}`);
   const imports = new Set();
   const collect = ({ source }) => {
-    if (typeof source?.value === "string" && !source.value.endsWith("?raw"))
-      imports.add(source.value);
+    const id =
+      source?.type === "TemplateLiteral" && !source.expressions.length
+        ? source.quasis[0].value.cooked
+        : source?.value;
+    if (typeof id !== "string") return;
+    checkControlDependency(filename, id);
+    if (!id.endsWith("?raw")) imports.add(id);
   };
   new Visitor({
     ImportDeclaration: collect,
@@ -43,6 +77,12 @@ function importsOnly(filename, source) {
     ExportNamedDeclaration: collect,
     ImportExpression: collect,
     TSImportType: collect,
+    TSExternalModuleReference: ({ expression }) =>
+      collect({ source: expression }),
+    CallExpression(node) {
+      if (node.callee.type === "Identifier" && node.callee.name === "require")
+        collect({ source: node.arguments[0] });
+    },
   }).visit(program);
   return [...imports].map((id) => `import ${JSON.stringify(id)};`).join("\n");
 }
@@ -115,5 +155,5 @@ try {
   await bundle.close();
 }
 console.log(
-  `Checked module cycles and Web feature boundaries in ${sources.size} authored modules.`,
+  `Checked module cycles, UI dependencies and Web feature boundaries in ${sources.size} authored modules.`,
 );

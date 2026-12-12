@@ -1,6 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
-import { Button, FormField, Metadata, Select, vocab, ListBox, Modal } from "@flame/ui";
+import {
+  Button,
+  FormField,
+  Metadata,
+  Select,
+  vocab,
+  ListBox,
+  Modal,
+  ChoiceList,
+  ChoiceOption,
+} from "@flame/ui";
 import { color, space, type } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { isErrorType } from "@flame/runtime-client";
@@ -10,7 +20,6 @@ import { useRuntimeCapability } from "@/features/connection/public/capabilities"
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useT } from "@/lib/i18n";
 import { rpcErrorText } from "@/lib/rpcErrors";
-import { ChoiceList, ChoiceOption } from "@/ui/atoms/index";
 
 const styles = stylex.create({
   option: { display: "grid", minWidth: 0, gap: space.s0_5 },

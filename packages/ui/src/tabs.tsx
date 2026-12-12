@@ -22,7 +22,7 @@ import { ScrollShadow } from "./scroll-shadow";
 import { tabsVariants, type TabsVariants } from "./tabs.styles";
 
 interface TabsState {
-  slots: ReturnType<typeof tabsVariants>;
+  slots: ReturnType<typeof tabsVariants> | null;
   orientation: "horizontal" | "vertical";
   previousIndicator: RefObject<IndicatorPosition | null>;
 }
@@ -51,6 +51,7 @@ function useTabs(): TabsState {
 
 export interface TabsProps extends BaseTabs.Root.Props, TabsVariants {
   children: ReactNode;
+  unstyled?: boolean;
 }
 
 function TabsRoot({
@@ -58,12 +59,16 @@ function TabsRoot({
   className,
   orientation = "horizontal",
   variant,
+  unstyled = false,
   ...props
 }: TabsProps) {
   const previousIndicator = useRef<IndicatorPosition | null>(null);
   const slots = useMemo(
-    () => tabsVariants({ align, variant }, orientation === "vertical"),
-    [align, orientation, variant],
+    () =>
+      unstyled
+        ? null
+        : tabsVariants({ align, variant }, orientation === "vertical"),
+    [align, orientation, unstyled, variant],
   );
   const state = useMemo(
     () => ({ slots, orientation, previousIndicator }),
@@ -75,7 +80,7 @@ function TabsRoot({
         data-slot="tabs"
         orientation={orientation}
         {...props}
-        className={composeClassName(slots.base(), className)}
+        className={composeClassName(slots?.base(), className)}
       />
     </TabsContext>
   );
@@ -87,13 +92,16 @@ function TabsListContainer(props: ComponentPropsWithRef<"div">) {
   );
 }
 
-export interface TabsListProps extends BaseTabs.List.Props {
+export interface TabsListProps extends ComponentPropsWithRef<
+  typeof BaseTabs.List
+> {
   children: ReactNode;
 }
 
 function TabsList({
   activateOnFocus = true,
   className,
+  onKeyDown,
   ...props
 }: TabsListProps) {
   const { orientation, slots } = useTabs();
@@ -101,15 +109,28 @@ function TabsList({
   const scroller = useRef<HTMLDivElement | null>(null);
   const vertical = orientation === "vertical";
   const listClassName = composeClassName(
-    slots.tabList(Boolean(container)),
+    slots?.tabList(Boolean(container)),
     className,
   );
+
+  // Actions beside a tab (such as a reorder button) own their own arrow keys.
+  const handleKeyDown: NonNullable<TabsListProps["onKeyDown"]> = (event) => {
+    onKeyDown?.(event);
+    if (
+      event.target !== event.currentTarget &&
+      event.target instanceof Element &&
+      !event.target.closest('[role="tab"]')
+    ) {
+      event.preventBaseUIHandler();
+    }
+  };
 
   if (!container) {
     return (
       <BaseTabs.List
         data-slot="tabs-list"
         activateOnFocus={activateOnFocus}
+        onKeyDown={handleKeyDown}
         {...props}
         className={listClassName}
       />
@@ -155,18 +176,19 @@ function TabsList({
     <BaseTabs.List
       data-slot="tabs-list"
       activateOnFocus={activateOnFocus}
+      onKeyDown={handleKeyDown}
       {...props}
       className={listClassName}
       render={(listProps) => (
         <div
           data-slot="tabs-list-container"
           {...containerProps}
-          className={clsx(slots.tabListContainer(), containerClassName)}
+          className={clsx(slots?.tabListContainer(), containerClassName)}
         >
           <ScrollShadow
             ref={scroller}
             hideScrollBar
-            className={slots.scroller()}
+            className={slots?.scroller()}
             orientation={orientation}
             size={64}
           >
@@ -175,7 +197,7 @@ function TabsList({
           <button
             aria-label={vertical ? "Scroll tabs up" : "Scroll tabs left"}
             data-tabs-scroll="prev"
-            className={slots.scrollPrev()}
+            className={slots?.scrollPrev()}
             tabIndex={-1}
             type="button"
             onClick={() => scrollBy(-1)}
@@ -185,7 +207,7 @@ function TabsList({
           <button
             aria-label={vertical ? "Scroll tabs down" : "Scroll tabs right"}
             data-tabs-scroll="next"
-            className={slots.scrollNext()}
+            className={slots?.scrollNext()}
             tabIndex={-1}
             type="button"
             onClick={() => scrollBy(1)}
@@ -216,7 +238,7 @@ function Tab({ className, ...props }: TabProps) {
         </button>
       )}
       className={composeClassName(
-        (state) => slots.tab(state, Boolean(container)),
+        (state) => slots?.tab(state, Boolean(container)),
         className,
       )}
     />
@@ -288,7 +310,7 @@ function SelectedTabIndicator({
       aria-hidden="true"
       data-slot="tabs-indicator"
       {...props}
-      className={clsx(slots.tabIndicator(Boolean(container)), className)}
+      className={clsx(slots?.tabIndicator(Boolean(container)), className)}
     />
   );
 }
@@ -311,7 +333,7 @@ function indicatorPosition(
   };
 }
 
-export type TabsPanelProps = BaseTabs.Panel.Props;
+export type TabsPanelProps = ComponentPropsWithRef<typeof BaseTabs.Panel>;
 
 function TabsPanel({ className, ...props }: TabsPanelProps) {
   const { slots } = useTabs();
@@ -320,7 +342,7 @@ function TabsPanel({ className, ...props }: TabsPanelProps) {
       data-slot="tabs-panel"
       {...props}
       className={composeClassName(
-        (state) => slots.tabPanel(state.transitionStatus === "ending"),
+        (state) => slots?.tabPanel(state.transitionStatus === "ending"),
         className,
       )}
     />

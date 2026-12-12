@@ -16,13 +16,13 @@ import {
 import {
   vocab,
   ButtonPrimitive,
+  Disclosure,
   ContentVisibility,
   ProgressBar,
   Tooltip,
   useClampedText,
   type Tone,
 } from "@flame/ui";
-import { Collapsible } from "@base-ui/react/collapsible";
 
 import { Icon, type IconName } from "@/ui/icons/index";
 import { toneInk } from "@flame/ui/tone-ink";
@@ -37,17 +37,6 @@ type ActivityLeading = { icon: IconName; leading?: never } | { icon?: never; lea
 export const SETTLED_APPROVAL_SLOT = "approval-settled";
 
 const styles = stylex.create({
-  panel: {
-    overflow: "clip",
-    height: {
-      default: "var(--collapsible-panel-height)",
-      ":is([data-closed], [data-starting-style], [data-ending-style])": 0,
-    },
-    opacity: { default: 1, ":is([data-closed], [data-starting-style], [data-ending-style])": 0 },
-    transitionProperty: "height, opacity",
-    transitionDuration: motion.med,
-    transitionTimingFunction: motion.easeOut,
-  },
   frame: { minWidth: 0 },
   frameCard: {
     overflow: "clip",
@@ -241,7 +230,7 @@ export function AgentActivityDisclosure({
     </span>
   );
   return (
-    <Collapsible.Root
+    <Disclosure.Root
       {...props}
       open={open}
       disabled={!disclosable}
@@ -339,7 +328,7 @@ export function AgentActivityDisclosure({
           {children}
         </ActivityPanel>
       )}
-    </Collapsible.Root>
+    </Disclosure.Root>
   );
 }
 
@@ -423,7 +412,7 @@ function ActivityPanel({
   }, [open, revealOnOpen]);
 
   return (
-    <Collapsible.Panel
+    <Disclosure.Content
       ref={panel}
       keepMounted
       hidden={false}
@@ -431,7 +420,6 @@ function ActivityPanel({
       aria-hidden={!open || undefined}
       role="region"
       aria-labelledby={labelledBy}
-      {...stylex.props(styles.panel)}
     >
       <div {...stylex.props(SHELL_SKINS[shell].body)}>
         <div
@@ -443,7 +431,7 @@ function ActivityPanel({
           <AgentActivityBody open={open}>{children}</AgentActivityBody>
         </div>
       </div>
-    </Collapsible.Panel>
+    </Disclosure.Content>
   );
 }
 
@@ -470,7 +458,7 @@ function TriggerShell({
     );
   }
   const trigger = (
-    <Collapsible.Trigger
+    <Disclosure.Trigger
       render={<ButtonPrimitive />}
       id={id}
       type="button"
@@ -480,7 +468,7 @@ function TriggerShell({
       className={className}
     >
       {children}
-    </Collapsible.Trigger>
+    </Disclosure.Trigger>
   );
   if (!tooltip) return trigger;
   return (

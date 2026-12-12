@@ -667,16 +667,11 @@ function TreeViewport() {
           minHeight: 0,
           flexDirection: "column",
         }}
-        onContextMenu={(event) => {
-          const row =
-            event.target instanceof Element
-              ? event.target.closest<HTMLElement>("[data-file-path]")
-              : null;
-          if (!row?.dataset.filePath || !event.currentTarget.contains(row)) {
-            event.preventBaseUIHandler();
-            return;
-          }
+        onOpenForTarget={(target, trigger) => {
+          const row = target.closest<HTMLElement>("[data-file-path]");
+          if (!row?.dataset.filePath || !trigger.contains(row)) return false;
           setMenuPath(row.dataset.filePath);
+          return true;
         }}
       >
         <Virtualizer layout={FileTreeLayout} shouldObserveItemSize>

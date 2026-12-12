@@ -1,11 +1,10 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type ComponentProps, type RefObject } from "react";
-import { vocab, Button, Tooltip, Icon } from "@flame/ui";
+import { vocab, Button, Tooltip, Icon, CatalogPicker, type CatalogPickerGroup } from "@flame/ui";
 import { type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { iconGlyph } from "@/ui/icons/index";
 import { ReturnButton } from "@/features/shell/workbench/panel/ReturnButton";
-import { CatalogPicker, type CatalogPickerGroup } from "@/ui/index";
 import {
   type AgentDockTab,
   AgentDockTabs,

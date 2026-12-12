@@ -1,9 +1,8 @@
 import { useAgent } from "@/features/agent/public/agent";
 import * as stylex from "@stylexjs/stylex";
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
-import { ChoiceList, ChoiceOption } from "@/ui/index";
+import { ChoiceList, ChoiceOption, PanelSection } from "@flame/ui";
 import { SkeletonList } from "@/ui/index";
-import { PanelSection } from "@flame/ui";
 import {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalModeGates,

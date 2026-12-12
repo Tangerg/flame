@@ -83,13 +83,17 @@ export function disclosureVariants() {
     body: () => stylex.props(styles.body).className,
     bodyInner: () => stylex.props().className,
     content: ({
+      open,
       transitionStatus,
     }: {
+      open: boolean;
       transitionStatus?: "starting" | "ending" | "idle";
     }) =>
       stylex.props(
         styles.content,
-        (transitionStatus === "starting" || transitionStatus === "ending") &&
+        (!open ||
+          transitionStatus === "starting" ||
+          transitionStatus === "ending") &&
           styles.collapsed,
       ).className,
     heading: () => stylex.props().className,

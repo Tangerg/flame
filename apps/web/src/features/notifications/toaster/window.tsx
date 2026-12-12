@@ -1,38 +1,29 @@
-import { ClipboardReceiptProvider } from "@flame/ui";
+import { ClipboardReceiptProvider, ToastProvider, useToast } from "@flame/ui";
 import { t } from "@/lib/i18n/index";
-import { Toast } from "@base-ui/react/toast";
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
-
-const TOAST_TIMEOUT = 4000;
 
 type StartWindow = (messages: NotificationFeed, render: (content: ReactNode) => void) => () => void;
 
 export function WindowNotifications({ start }: { start: StartWindow }) {
   return (
-    <Toast.Provider timeout={TOAST_TIMEOUT} limit={Infinity}>
+    <ToastProvider>
       <NotificationRoot start={start} />
-    </Toast.Provider>
+    </ToastProvider>
   );
 }
 
 function NotificationRoot({ start }: { start: StartWindow }) {
-  const { add, close } = Toast.useToastManager();
+  const toast = useToast();
   const [content, render] = useState<ReactNode>(null);
   useLayoutEffect(() => {
     const messages = new NotificationFeed((message) => {
-      const id = add({
+      toast({
         title: message.message,
         description: message.description,
         type: message.level,
-        timeout: message.lifetime === "persistent" ? 0 : TOAST_TIMEOUT,
-        actionProps: message.action && {
-          children: message.action.label,
-          onClick: () => {
-            message.action!.run();
-            close(id);
-          },
-        },
+        persistent: message.lifetime === "persistent",
+        action: message.action,
       });
     });
     let stop: () => void;
@@ -46,11 +37,11 @@ function NotificationRoot({ start }: { start: StartWindow }) {
       messages.dispose();
       stop();
     };
-  }, [add, close, start]);
+  }, [toast, start]);
   return (
     <ClipboardReceiptProvider
       onReceipt={(receipt) =>
-        add({
+        toast({
           id: receipt.id,
           type: receipt.status === "copied" ? "success" : "error",
           title: t(receipt.status === "copied" ? "common.copied" : "common.copyFailed"),

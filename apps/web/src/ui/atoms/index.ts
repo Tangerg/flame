@@ -1,6 +1,3 @@
-export { CatalogList, CatalogPicker, RankedCatalogPicker } from "@/ui/atoms/catalog-picker";
-export type { CatalogPickerGroup } from "@/ui/atoms/catalog-picker";
-export { ChoiceList, ChoiceOption } from "@/ui/atoms/choice-list";
 export { Chip } from "@/ui/atoms/chip";
 export { ConfirmDialog } from "@/ui/atoms/confirm-dialog";
 export { DataError } from "@/ui/atoms/data-error";

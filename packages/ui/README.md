@@ -26,11 +26,24 @@ use translucent `--fill` and `--fill-hover` over the current surface. Inset card
 omit the outer shadow. Dropdown and Select clip scrolling option lists inside
 the rounded popup, which also supports custom content.
 
-Controls import Base UI directly at their implementation owner. A package-wide
-primitive alias layer would republish the same semantics without owning them.
+Only `@flame/ui` depends on Base UI and React Aria Components. Web, the Lab,
+and installed components use Flame controls. Keep primitive imports and event
+cancellation in the implementing control. The repository source graph checks
+both imports and workspace dependencies.
 `ButtonPrimitive` remains public because it owns Flame's disabled and loading
 interaction behavior. Font-scale and heading hooks used to implement controls,
 and the code-wrap preference setter, are private implementation details.
+
+`Drawer` owns swipe dismissal, IME-safe Escape, and focus return to an available
+trigger. `ToastProvider`, `useToast` and `Toaster` keep toast actions, lifetime,
+dismissal and scroll retention together. The application supplies the messages,
+translations and placement variables.
+
+`ChoiceList` and `ChoiceOption` coordinate radio and checkbox rows.
+`CatalogList`, `CatalogPicker` and `RankedCatalogPicker` handle filtering and
+keyboard selection. `InlineAutocomplete` accepts already ranked results and
+keeps the original navigation available when search is idle. Segmentation of
+compact scripts follows the host document language.
 
 `@flame/ui` owns the shared presentation vocabulary used by Desktop and portable views: Base UI interaction primitives, token-dressed controls, typography, icon layout, document focus rules and compact panel composition, record disclosures, facts, metrics and readable tables. `@flame/icons` remains the owner of drawings, optical masters, SVG exports and discovery metadata. Product icon-name mappings remain with their consumer.
 
@@ -105,6 +118,8 @@ and `Tabs.Panel`. Base UI owns the roving focus and selection; the controlled va
 belongs to the consumer and arrow focus activates the corresponding panel. The
 selected tab mounts its own `Tabs.Indicator`, which starts from the previous
 indicator's painted bounds, including when a selection interrupts a move. A
+The Dock and Settings supply their own layout with `Tabs unstyled`. The shared
+tab list still handles roving focus and leaves sibling action keys alone.
 `Tabs.ListContainer` scrolls an overflowing list behind HeroUI's scroll shadow
 and edge buttons. Reduced motion makes both the transfer and edge scroll immediate.
 `ToggleButtonGroup` replaces a segmented control: `disallowEmptySelection` keeps

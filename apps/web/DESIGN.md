@@ -61,8 +61,9 @@ Light and dark are **equal first-class themes**; the default follows the OS (`pr
 The desktop workspace follows HeroSpace's continuous window canvas, local
 toolbars and task-specific work surfaces. HeroUI's React source guides the
 shared controls, and the published HeroUI Pro examples guide compositions
-such as the sidebar, conversation, composer and command picker. Base UI owns
-interaction state. Shared StyleX declarations preserve HeroUI’s visual defaults
+such as the sidebar, conversation, composer and command picker. Business code
+uses Flame controls from `@flame/ui`, which owns the Base UI integration.
+Shared StyleX declarations preserve HeroUI’s visual defaults
 in the components cascade layer, which gives local StyleX customizations
 precedence. Flame’s palette overrides the light and dark theme variables.
 [HeroSpace](https://hero.space/)

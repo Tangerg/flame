@@ -1,14 +1,25 @@
 import * as stylex from "@stylexjs/stylex";
 import { type KeyboardEvent, type ReactNode, type Ref } from "react";
-import { color, corner, motion, radius, space, surface, type } from "@flame/ui/tokens.stylex";
-import { CHOICE_SURFACE, ButtonPrimitive } from "@flame/ui";
-import { Icon } from "@/ui/icons/index";
+import {
+  color,
+  corner,
+  motion,
+  radius,
+  space,
+  surface,
+  type,
+} from "./tokens.stylex";
+import { Check } from "@flame/icons/react";
+import { CHOICE_SURFACE } from "./control-surface";
+import { ButtonPrimitive } from "./button-primitive";
+import { Icon } from "./font-scale";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 
-const activeChoice = ':where(:not(:disabled, [aria-disabled="true"], [data-disabled])):active';
+const activeChoice =
+  ':where(:not(:disabled, [aria-disabled="true"], [data-disabled])):active';
 const motionOff =
   ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)';
 const reducedMotion = "@media (prefers-reduced-motion: reduce)";
@@ -40,35 +51,50 @@ const styles = stylex.create({
     },
     opacity: {
       default: null,
-      ':is(:disabled, [aria-disabled="true"], [data-disabled])': "var(--control-disabled-opacity)",
+      ':is(:disabled, [aria-disabled="true"], [data-disabled])':
+        "var(--control-disabled-opacity)",
     },
   },
   rowChosen: {
     backgroundColor: {
       default: surface.selected,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.selectedHover,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
+        surface.selectedHover,
     },
   },
   rowOpen: {
     backgroundColor: {
       default: null,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.hover,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
+        surface.hover,
     },
   },
   radioRow: {
     "--choice-radio-press": { default: 1, [activeChoice]: 0.95 },
     "--choice-radio-dot": { default: 1, [activeChoice]: 8 / 6 },
-    "--choice-radio-fill": { default: color.accent, [activeChoice]: "var(--accent-hover)" },
+    "--choice-radio-fill": {
+      default: color.accent,
+      [activeChoice]: "var(--accent-hover)",
+    },
   },
 
   // The mark centers on the label's first line, not on a wrapped label or its description.
-  markLine: { display: "flex", height: "1lh", flexShrink: 0, alignItems: "center" },
+  markLine: {
+    display: "flex",
+    height: "1lh",
+    flexShrink: 0,
+    alignItems: "center",
+  },
   markMotion: {
     transition:
       "background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), scale 100ms var(--ease-out)",
   },
   radioMark: {
-    scale: { default: "var(--choice-radio-press)", [motionOff]: 1, [reducedMotion]: 1 },
+    scale: {
+      default: "var(--choice-radio-press)",
+      [motionOff]: 1,
+      [reducedMotion]: 1,
+    },
   },
   radioMarkChecked: { backgroundColor: "var(--choice-radio-fill)" },
   markLayer: { gridArea: "1 / 1" },
@@ -85,7 +111,11 @@ const styles = stylex.create({
   },
   dotChecked: {
     opacity: 1,
-    scale: { default: "var(--choice-radio-dot)", [motionOff]: 1, [reducedMotion]: 1 },
+    scale: {
+      default: "var(--choice-radio-dot)",
+      [motionOff]: 1,
+      [reducedMotion]: 1,
+    },
   },
   checkmark: {
     clipPath: "inset(0 100% 0 0)",
@@ -145,7 +175,9 @@ export function ChoiceList({
     if (selected === undefined) return;
     event.preventDefault();
     onValueChange([selected]);
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[index]?.focus();
+    event.currentTarget
+      .querySelectorAll<HTMLElement>('[role="radio"]')
+      [index]?.focus();
   };
 
   const shared = {
@@ -170,7 +202,9 @@ export function ChoiceList({
       {...shared}
       value={value[0] ?? null}
       onValueChange={
-        pending ? undefined : (selected) => onValueChange(selected === null ? [] : [selected])
+        pending
+          ? undefined
+          : (selected) => onValueChange(selected === null ? [] : [selected])
       }
     >
       {children}
@@ -234,7 +268,10 @@ export function ChoiceOption({
             selected && CHOICE_SURFACE.selected,
             styles.markMotion,
             styles.reduceTransition,
-            !multiple && [styles.radioMark, selected && styles.radioMarkChecked],
+            !multiple && [
+              styles.radioMark,
+              selected && styles.radioMarkChecked,
+            ],
           )}
         >
           {multiple ? (
@@ -248,7 +285,7 @@ export function ChoiceOption({
                 ).className ?? ""
               }
             >
-              <Icon name="check" size="xs" />
+              <Icon glyph={Check} size="xs" />
             </CheckboxPrimitive.Indicator>
           ) : (
             <>

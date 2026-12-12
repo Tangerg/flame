@@ -602,8 +602,9 @@ execution and persistence remain with Runtime.
 
 ## Design system and observability
 
-The presentation dependency direction is atoms, then Agent composites. The
-control owner imports Base UI directly; business UI consumes dressed controls.
+Web atoms and Agent composites use controls from `@flame/ui`. Only that package
+imports Base UI or React Aria Components. The source graph check enforces this
+boundary across application, Lab and plugin code.
 Shared UI does not fetch Runtime data or read plugin-owned state. StyleX and the
 existing global stylesheets remain the styling mechanism; this ownership
 refactor does not introduce another visual system.
@@ -676,9 +677,8 @@ Configuration retains values by copy and publishes copied notifications; callers
 cannot mutate the retained map or subscribers. Window title behavior owns its
 private title, badge and activity state.
 
-UI atoms own both control semantics and presentation. They import Base UI at
-the actual control owner, or implement native semantics when needed. The file tree's
-keyboard and ARIA are owned by React Aria Tree and Virtualizer at the file browser.
+The file browser consumes the shared virtual tree and context menu. It selects
+the target row and leaves menu event handling to `@flame/ui`.
 
 ## Client persistence encoding
 

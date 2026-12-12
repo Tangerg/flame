@@ -95,10 +95,19 @@ export { type IconGlyph, FontScaleProvider, Icon } from "./font-scale";
 export { ColorPickerInput } from "./color-picker-input";
 export { MENU_SURFACE, CARD_SURFACE, CHOICE_SURFACE } from "./control-surface";
 export { dayKey, formatClock, formatDay, formatRelative } from "./date-time";
+export { Drawer } from "./drawer";
+export { ToastProvider, useToast, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";
-export { Toolbar as RovingToolbar } from "@base-ui/react/toolbar";
+export {
+  CatalogList,
+  CatalogPicker,
+  RankedCatalogPicker,
+  type CatalogPickerGroup,
+} from "./catalog-picker";
+export { ChoiceList, ChoiceOption } from "./choice-list";
+export { searchWithWordSegmentation } from "./search-words";
 export { floatingRow, floatingRowStyles, type RowLayout } from "./option-row";
-export { guardComboboxEnter } from "./combobox-enter";
+export { InlineAutocomplete } from "./inline-autocomplete";
 export { GlyphSwap } from "./glyph-swap";
 export {
   type EmptyStateAlign,

@@ -1,7 +1,7 @@
 import { useRef, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { space } from "@flame/ui/tokens.stylex";
-import { CatalogList, type CatalogPickerGroup } from "@/ui/atoms/index";
+import { CatalogList, type CatalogPickerGroup } from "@flame/ui";
 const styles = stylex.create({
   root: {
     display: "flex",

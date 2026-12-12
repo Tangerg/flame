@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { type BlockStatus, type QuestionItem } from "@/features/agent/public/contentBlock";
 import { useId, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
-import { ChoiceList, ChoiceOption } from "@/ui/index";
+import { ChoiceList, ChoiceOption } from "@flame/ui";
 import { Icon } from "@/ui/index";
 import { Surface } from "@/ui/index";
 import { Button, isConcealed, TextArea, Input, Chip, Tooltip } from "@flame/ui";

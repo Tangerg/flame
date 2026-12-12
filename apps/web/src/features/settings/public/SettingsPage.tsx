@@ -3,10 +3,9 @@ import * as stylex from "@stylexjs/stylex";
 import { Suspense, useState, type ReactNode } from "react";
 import { SkeletonList } from "@/ui/index";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
-import { HeadingLevel, Panel, PanelHeader } from "@flame/ui";
+import { HeadingLevel, Panel, PanelHeader, searchWithWordSegmentation } from "@flame/ui";
 import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
 import { labelText, type MessageKey, useT } from "@/lib/i18n/index";
-import { searchWithWordSegmentation } from "@/lib/i18n/searchWords";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import {
   openWorkspaceSettingsPane,

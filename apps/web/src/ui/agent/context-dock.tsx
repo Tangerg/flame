@@ -19,10 +19,9 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { color, font, motion, space, surface, type, weight } from "@flame/ui/tokens.stylex";
-import { ContextMenu, Icon, Label, Separator, Tooltip, Button } from "@flame/ui";
+import { Tabs, ContextMenu, Icon, Label, Separator, Tooltip, Button } from "@flame/ui";
 import { handoffFocus, isImeKey, vocab, useContentVisible } from "@flame/ui";
 import { reveal } from "@/ui/atoms/reveal";
-import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 
 const dockSortSensors = [
   PointerSensor.configure({ activatorElements: ({ element }) => [element] }),
@@ -234,13 +233,14 @@ export function AgentContextDock({
   onValueChange?: (value: string | null) => void;
 }) {
   return (
-    <TabsPrimitive.Root
+    <Tabs.Root
+      unstyled
       value={value}
       onValueChange={onValueChange}
       render={<aside {...props} className={clsx("agent-context-dock", className)} />}
     >
       {children}
-    </TabsPrimitive.Root>
+    </Tabs.Root>
   );
 }
 
@@ -253,7 +253,7 @@ export function AgentDockPanel({
   presentation: "dock" | "main" | "companion";
 }) {
   return (
-    <TabsPrimitive.Panel
+    <Tabs.Panel
       {...props}
       value={value}
       keepMounted
@@ -294,7 +294,7 @@ function DockTab({
     <Tooltip disabled={dragging || (!fileLabel && !truncated)}>
       <ContextMenu.Trigger
         render={
-          <TabsPrimitive.Tab
+          <Tabs.Tab
             value={tab.id}
             aria-label={fileLabel ? tab.title : undefined}
             aria-description={tab.description}
@@ -306,7 +306,12 @@ function DockTab({
               event.preventDefault();
               onClose(event.currentTarget);
             }}
-            {...stylex.props(styles.label, type.uiMd, styles.labelClosable, fileLabel && styles.qualifiedFile)}
+            {...stylex.props(
+              styles.label,
+              type.uiMd,
+              styles.labelClosable,
+              fileLabel && styles.qualifiedFile,
+            )}
           >
             <span ref={label} {...stylex.props(vocab.truncate, fileLabel && styles.fileName)}>
               {fileLabel?.name ?? tab.title}
@@ -319,13 +324,17 @@ function DockTab({
             {tab.badge != null && (
               <span {...stylex.props(styles.badge, type.ui2xs)}>{tab.badge}</span>
             )}
-          </TabsPrimitive.Tab>
+          </Tabs.Tab>
         }
       />
       <Tooltip.Content>
-        {fileLabel
-          ? <bdi dir="ltr" {...stylex.props(vocab.wrapText)}>{fileLabel.path}</bdi>
-          : tab.title}
+        {fileLabel ? (
+          <bdi dir="ltr" {...stylex.props(vocab.wrapText)}>
+            {fileLabel.path}
+          </bdi>
+        ) : (
+          tab.title
+        )}
       </Tooltip.Content>
     </Tooltip>
   );
@@ -517,18 +526,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
             setAnnouncement(reorder.unchangedLabel(tab.title));
         }}
       >
-        <TabsPrimitive.List
-          aria-label={ariaLabel}
-          {...stylex.props(styles.contents)}
-          activateOnFocus
-          onKeyDown={(event) => {
-            if (
-              event.target instanceof Element &&
-              event.target.hasAttribute("data-dock-sort-handle")
-            )
-              event.preventBaseUIHandler();
-          }}
-        >
+        <Tabs.List aria-label={ariaLabel} {...stylex.props(styles.contents)} activateOnFocus>
           {tabs.map((tab, index) => (
             <ContextMenu key={tab.id}>
               <SortableTabRow
@@ -594,7 +592,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
               </ContextMenu.Popover>
             </ContextMenu>
           ))}
-        </TabsPrimitive.List>
+        </Tabs.List>
       </DragDropProvider>
     </div>
   );
