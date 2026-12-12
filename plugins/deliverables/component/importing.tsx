@@ -17,12 +17,17 @@ import {
   ListBox,
   Input,
 } from "@flame/ui";
-import { FORMATS, formatSchema, type Format } from "../contracts/content";
+import {
+  FORMATS,
+  emptyProvenance,
+  formatSchema,
+  type Format,
+} from "../contracts/content";
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
 import { cleanProvenance, ProvenanceEditor } from "./provenance";
 import { boundedInteger, encodeChunk, sha256 } from "./transfer";
-import { emptyProvenance, type Upload } from "./types";
+import type { Upload } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
 
 // The part of the deliverables state this view reads.

@@ -22,6 +22,7 @@ import {
 } from "@flame/ui";
 import {
   documentContentSchema,
+  emptyProvenance,
   workbookContentSchema,
   presentationContentSchema,
   OFFICE_FORMATS,
@@ -32,7 +33,6 @@ import {
 } from "../contracts/content";
 import { LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
-import { emptyProvenance } from "./types";
 import { type AuthoringState, cell, columnName } from "./authoringItems";
 import { ProvenanceEditor, Source, cleanProvenance } from "./provenance";
 

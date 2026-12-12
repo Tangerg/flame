@@ -17,13 +17,6 @@ export type Asset = Revision["native"];
 export type Upload = MethodOutputs[typeof METHODS.upload];
 export type Provenance = MethodInputs[typeof METHODS.create]["provenance"];
 
-export const emptyProvenance = (): Provenance => ({
-  sources: [],
-  assumptions: [],
-  units: "",
-  reproduction: "",
-});
-
 export type CommandMethod = {
   [
     K in keyof typeof DECLARATIONS

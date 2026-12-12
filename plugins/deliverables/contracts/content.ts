@@ -17,10 +17,33 @@ export const contentLimits = {
   cells: 50_000,
   authoredRows: 100_000,
   authoredColumns: 1024,
+  editOperations: 1000,
   items: 1000,
   itemText: 4096,
   inspectionBytes: LIMITS.reportBytes,
 } as const;
+
+export const provenance = z.strictObject({
+  sources: z
+    .array(
+      z.strictObject({
+        title: z.string().min(1).max(FIELD_LIMITS.sourceTitle),
+        uri: z.string().max(FIELD_LIMITS.uri),
+        note: z.string().max(FIELD_LIMITS.note),
+      }),
+    )
+    .max(LIMITS.provenanceSources),
+  assumptions: z.array(z.string().min(1).max(FIELD_LIMITS.note)).max(64),
+  units: z.string().max(FIELD_LIMITS.units),
+  reproduction: z.string().max(FIELD_LIMITS.reproduction),
+});
+
+export const emptyProvenance = (): z.infer<typeof provenance> => ({
+  sources: [],
+  assumptions: [],
+  units: "",
+  reproduction: "",
+});
 
 export const formatSchema = z.enum(["docx", "xlsx", "pptx", "pdf"]);
 export const FORMATS = formatSchema.options;
@@ -495,7 +518,7 @@ export const documentEditSchema = z.strictObject({
       ]),
     )
     .min(1)
-    .max(1000),
+    .max(contentLimits.editOperations),
 });
 export type DocumentOperation = z.infer<
   typeof documentEditSchema
@@ -511,7 +534,7 @@ export const workbookEditSchema = z.strictObject({
       }),
     )
     .min(1)
-    .max(1000),
+    .max(contentLimits.editOperations),
 });
 export const presentationEditSchema = z.strictObject({
   operations: z
@@ -564,7 +587,7 @@ export const presentationEditSchema = z.strictObject({
       ]),
     )
     .min(1)
-    .max(1000),
+    .max(contentLimits.editOperations),
 });
 export type PresentationOperation = z.infer<
   typeof presentationEditSchema
@@ -633,7 +656,7 @@ export const pdfEditSchema = z.strictObject({
       ]),
     )
     .min(1)
-    .max(1000),
+    .max(contentLimits.editOperations),
 });
 export type PDFOperation = z.infer<typeof pdfEditSchema>["operations"][number];
 

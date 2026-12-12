@@ -173,6 +173,13 @@ A Tool whose method name is a noun takes a `<verb>_<object>` name, such as
 `read_slides` for `slides` or `list_revisions` for `history`. A model method
 without a Tool there stops the backend at startup.
 
+Pass the format's create object directly as `content`. For edits and suggestions,
+pass the array from the edit schema as `operations`. The objects retain the
+format's original keys. Only the typed methods use `contentJSON` and
+`operationsJSON`. The Tool boundary encodes those payloads before projecting
+numeric pagination fields. Lists default to one full page. Creating or importing
+a file without `provenance` records no sources, assumptions, units or instructions.
+
 ### Live editors
 
 A PPTX, XLSX or DOCX revision opens in its format's editor. Each editor reads

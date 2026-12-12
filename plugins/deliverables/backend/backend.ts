@@ -23,7 +23,6 @@ import {
   queryProjection,
   toolResult,
   viewPage,
-  wireInput,
   type ModelTool,
 } from "./model";
 import { snakeKeys } from "./model-view";
@@ -137,23 +136,20 @@ export function createBackend(
     const tool = tools[operation];
     if (!tool)
       throw new Error(`deliverables: model method ${operation} has no Tool`);
-    const modelSchema = modelInput(tool.input);
+    const model = modelInput(tool.input);
     backend.tool(
       {
         name: tool.name,
         title: tool.title,
         description: tool.description,
-        inputSchema: z.toJSONSchema(modelSchema) as { type: "object" },
+        inputSchema: model.schema,
         ...(method.descriptor.kind === "query"
           ? { effect: "safe" as const }
           : {}),
       },
       async (context, value) => {
         const decoded = {
-          ...wireInput(
-            tool.input,
-            decodeInput(modelSchema, value) as Record<string, unknown>,
-          ),
+          ...model.decode(value),
           ...(projectScoped.has(operation) ? runProject(context) : {}),
         };
         try {
@@ -182,23 +178,19 @@ export function createBackend(
       },
     );
   }
+  const page = modelInput(viewPage.input);
   backend.tool(
     {
       name: viewPage.name,
       title: viewPage.title,
       description: viewPage.description,
-      inputSchema: z.toJSONSchema(modelInput(viewPage.input)) as {
-        type: "object";
-      },
+      inputSchema: page.schema,
       effect: "safe",
     },
     (context, value) => {
       context.signal.throwIfAborted();
-      const input = wireInput(
-        viewPage.input,
-        modelInput(viewPage.input).parse(value),
-      );
-      const result = application.page(viewPage.input.parse(input).assetId);
+      const input = page.decode(value);
+      const result = application.page(input.assetId);
       return {
         output: {
           content: [

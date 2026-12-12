@@ -12,6 +12,8 @@ import {
 } from "../contracts/capability";
 import {
   STAGED_OPERATIONS,
+  contentLimits,
+  emptyProvenance,
   formatCatalogSchema,
   inspectionSchema,
 } from "../contracts/content";
@@ -22,7 +24,7 @@ import {
 } from "../contracts/layouts";
 import { renderReportSchema, reviewReportSchema } from "../contracts/evidence";
 import { LIMITS, MODEL_LIMITS } from "../contracts/limits";
-import type { Application, Operation } from "./application";
+import { decodeInput, type Application, type Operation } from "./application";
 import {
   project,
   selectedPath,
@@ -40,26 +42,66 @@ export type ModelTool = {
   input: z.ZodObject;
 };
 
-// The model writes snake_case keys; Application and receipts keep the wire
-// spelling of the same fields.
-export function modelInput(input: z.ZodObject): z.ZodObject {
-  return z.strictObject(
-    Object.fromEntries(
-      Object.entries(input.shape).map(([key, value]) => [snakeCase(key), value]),
-    ),
-  );
+function formatJSON(value: unknown): string {
+  const json = canonicalJSON(value);
+  if (Buffer.byteLength(json) > contentLimits.jsonBytes)
+    throw refusal(
+      "input_capacity",
+      "document content or edits exceed the size limit listed by deliverables_read_catalog",
+    );
+  return json;
 }
 
-export function wireInput(
-  input: z.ZodObject,
-  value: Record<string, unknown>,
-): Record<string, unknown> {
-  const keys = new Map(
-    Object.keys(input.shape).map((key) => [snakeCase(key), key]),
-  );
-  return Object.fromEntries(
-    Object.entries(value).map(([key, entry]) => [keys.get(key)!, entry]),
-  );
+// Frame validates model arguments before dispatch. Encode format-owned data
+// before decodeInput projects the envelope's counts and offsets to JS numbers.
+export function modelInput<T extends Record<string, unknown>>(
+  input: z.ZodObject & z.ZodType<T>,
+) {
+  const fields = new Map<
+    string,
+    { key: string; encode?: (value: unknown) => string }
+  >();
+  const shape: Record<string, z.ZodType> = {};
+  for (const [key, field] of Object.entries(input.shape)) {
+    if (key === "contentJSON") {
+      fields.set("content", { key, encode: formatJSON });
+      shape.content = z
+        .looseObject({})
+        .describe(
+          "Document content matching the format's create schema from deliverables_read_catalog. Keep the original field names.",
+        );
+    } else if (key === "operationsJSON") {
+      fields.set("operations", {
+        key,
+        encode: (operations) => formatJSON({ operations }),
+      });
+      shape.operations = z
+        .array(z.looseObject({}))
+        .min(1)
+        .max(contentLimits.editOperations)
+        .describe(
+          "The operations array from the format's edit schema in deliverables_read_catalog. Keep each operation's field names and exact expected values.",
+        );
+    } else {
+      const name = snakeCase(key);
+      fields.set(name, { key });
+      shape[name] = field;
+    }
+  }
+  return {
+    schema: z.toJSONSchema(z.strictObject(shape), { io: "input" }) as {
+      type: "object";
+    },
+    decode(value: unknown) {
+      const wire = Object.entries(value as Record<string, unknown>).map(
+        ([name, entry]) => {
+          const { key, encode } = fields.get(name)!;
+          return [key, encode ? encode(entry) : entry];
+        },
+      );
+      return decodeInput<T>(input, Object.fromEntries(wire));
+    },
+  };
 }
 
 const documentId = schemas.header.shape.id.describe(
@@ -71,14 +113,11 @@ const expectedRevision = schemas.expected.shape.expectedRevision.describe(
 const before = schemas.page.shape.before.describe(
   "Cursor from the previous page's next field. Omit for the newest entries.",
 );
-const limit = schemas.page.shape.limit.describe(
-  "How many entries to return, from 1 to 32.",
-);
+const limit = schemas.page.shape.limit
+  .default(LIMITS.pageSize)
+  .describe(`Maximum entries to return. Defaults to ${LIMITS.pageSize}.`);
 const title = schemas.create.shape.title.describe(
   "The document title, up to 180 characters.",
-);
-const operationsJSON = schemas.edit.shape.operationsJSON.describe(
-  'The operations as a JSON string such as {"operations":[...]}, matching the format\'s edit schema from deliverables_read_catalog.',
 );
 const source = schemas.provenance.shape.sources.element;
 const provenance = schemas.provenance
@@ -105,6 +144,11 @@ const provenance = schemas.provenance
   })
   .describe(
     "Where the content came from. It is recorded with the revision but not verified.",
+  );
+const initialProvenance = provenance
+  .default(emptyProvenance)
+  .describe(
+    "Sources, assumptions, units and reproduction steps to record with this file. Omit if none apply.",
   );
 const revisionView = schemas.readInput.extend({
   id: documentId,
@@ -134,7 +178,7 @@ export const modelTools = {
     title: "Look up document formats",
     description: [
       "Look up document formats, input schemas and examples before creating or editing a file.",
-      "Call this before deliverables_create, deliverables_edit or deliverables_suggest for the exact shape of content_json or operations_json. The overview lists each format's limitations, the rendering engines and size limits. Pass format with section `create`, `edit` or `example` for that format's content schema, edit schema or a complete example; sections `engines` and `limits` take no format. PDFs can be imported and edited but not created.",
+      "Call this before deliverables_create, deliverables_edit or deliverables_suggest for the exact shape of the content or edit operations. The overview lists each format's limitations, the rendering engines and size limits. Pass format with section `create`, `edit` or `example` for that format's content schema, edit schema or a complete example; sections `engines` and `limits` take no format. PDFs can be imported and edited but not created.",
       "Large sections come back in pages: pass path to open part of a section, append an entry's key to go deeper, and continue from next_offset.",
     ].join("\n\n"),
     input: z.strictObject({
@@ -237,7 +281,7 @@ export const modelTools = {
     title: "Create a document",
     description: [
       "Create a Word document (DOCX), spreadsheet (XLSX) or presentation (PPTX) from structured content.",
-      "Read the format's content schema with deliverables_read_catalog (section `create`, or `example` for a complete sample) and pass the content as content_json. The result identifies the new document and its first revision.",
+      "Read the format's content schema with deliverables_read_catalog (section `create`, or `example` for a complete sample) and pass the content object directly. The result identifies the new document and its first revision.",
       "Formula results are not computed on creation; run deliverables_recalculate before relying on them. Check the layout with deliverables_render. To start from an existing file instead, use deliverables_copy or deliverables_import.",
     ].join("\n\n"),
     input: schemas.create.omit({ project: true }).extend({
@@ -245,10 +289,7 @@ export const modelTools = {
       format: schemas.create.shape.format.describe(
         "Use docx for text, xlsx for a workbook or pptx for slides.",
       ),
-      contentJSON: schemas.create.shape.contentJSON.describe(
-        "The content as a JSON string matching the format's create schema from deliverables_read_catalog.",
-      ),
-      provenance,
+      provenance: initialProvenance,
     }),
   },
   edit: {
@@ -262,7 +303,6 @@ export const modelTools = {
     input: schemas.edit.extend({
       id: documentId,
       expectedRevision,
-      operationsJSON,
       provenance: provenance
         .optional()
         .describe(
@@ -295,7 +335,7 @@ export const modelTools = {
       uploadId: schemas.import.shape.uploadId.describe(
         "The id of a complete upload from deliverables_list_uploads.",
       ),
-      provenance,
+      provenance: initialProvenance,
     }),
   },
   render: {
@@ -467,7 +507,6 @@ export const modelTools = {
       note: schemas.suggest.shape.note.describe(
         "A short explanation for the user, up to 2000 characters. May be empty.",
       ),
-      operationsJSON,
     }),
   },
   remove: {
@@ -621,8 +660,7 @@ function catalogSource(
       "unsupported_format_operation",
       "the selected format does not define this operation",
     );
-  // Schemas and examples are the content_json and operations_json vocabulary
-  // the model writes back, so their keys keep the format's spelling.
+  // Content and edit operations use the format owner's original keys.
   return parseJSON(original);
 }
 

@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk";
 import { FIELD_LIMITS, LIMITS } from "./limits";
-import { STAGED_OPERATIONS, formatSchema, officeFormatSchema } from "./content";
+import {
+  STAGED_OPERATIONS,
+  formatSchema,
+  officeFormatSchema,
+  provenance,
+} from "./content";
 import { authorSchema } from "./evidence";
 import { publishSales } from "./sales";
 
@@ -22,20 +27,6 @@ const title = z.string().min(1).max(FIELD_LIMITS.title);
 const timestamp = z.string().min(1).max(40);
 const empty = z.strictObject({});
 const json = z.string().min(2).max(LIMITS.inputBytes);
-const provenance = z.strictObject({
-  sources: z
-    .array(
-      z.strictObject({
-        title: z.string().min(1).max(FIELD_LIMITS.sourceTitle),
-        uri: z.string().max(FIELD_LIMITS.uri),
-        note: z.string().max(FIELD_LIMITS.note),
-      }),
-    )
-    .max(LIMITS.provenanceSources),
-  assumptions: z.array(z.string().min(1).max(FIELD_LIMITS.note)).max(64),
-  units: z.string().max(FIELD_LIMITS.units),
-  reproduction: z.string().max(FIELD_LIMITS.reproduction),
-});
 const asset = z.strictObject({
   id,
   filename: z.string().min(1).max(240),

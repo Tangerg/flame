@@ -166,7 +166,7 @@ and the description helps the model choose and use it.
   and use those names in descriptions. Published contracts keep camelCase:
   Go servers register Tools with `pluginsdk.NewTool`, which projects the
   wire types; TypeScript servers rename keys at the Tool handler. A payload
-  the model writes verbatim, such as the document in `content_json`, keeps
+  the model writes verbatim, such as the document in `content`, keeps
   its own vocabulary.
 - Write model-facing Tool descriptions at Tool registration. A method
   contract description serves human and plugin callers.

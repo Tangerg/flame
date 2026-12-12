@@ -516,11 +516,8 @@ func (m *filewatchDataModel) call(_ context.Context, request *chat.Request) (*ch
 	}
 	chart := map[string]any{"type": "chart", "chart": "bar", "title": title, "x": 1, "y": 2, "width": 8, "height": 4,
 		"series": []any{map[string]any{"name": "P1", "labels": labels, "values": values}}}
-	content, err := json.Marshal(map[string]any{"title": title, "slides": []any{map[string]any{"title": title, "notes": notes, "elements": []any{chart}}}})
-	if err != nil {
-		return nil, err
-	}
-	args, err := json.Marshal(map[string]any{"title": title, "format": "pptx", "content_json": string(content), "provenance": provenance})
+	content := map[string]any{"title": title, "slides": []any{map[string]any{"title": title, "notes": notes, "elements": []any{chart}}}}
+	args, err := json.Marshal(map[string]any{"title": title, "format": "pptx", "content": content, "provenance": provenance})
 	if err != nil {
 		return nil, err
 	}
@@ -585,16 +582,13 @@ func (m *filewatchDataModel) updateChart(request *chat.Request, results map[stri
 	for index, category := range categories {
 		update[index] = observed[category]
 	}
-	ops, err := json.Marshal(map[string]any{"operations": []any{
+	ops := []any{
 		map[string]any{"type": "setChartData", "id": chart.ID, "expect": chart.Chart.Data, "data": map[string]any{
 			"categories": categories, "series": []any{map[string]any{"name": "P1", "values": update}},
 		}},
 		map[string]any{"type": "replaceText", "id": note.ID, "expect": note.Text, "text": notes},
-	}})
-	if err != nil {
-		return nil, err
 	}
-	args, err := json.Marshal(map[string]any{"id": target.DocumentID, "expected_revision": target.ID, "operations_json": string(ops), "provenance": provenance})
+	args, err := json.Marshal(map[string]any{"id": target.DocumentID, "expected_revision": target.ID, "operations": ops, "provenance": provenance})
 	if err != nil {
 		return nil, err
 	}
