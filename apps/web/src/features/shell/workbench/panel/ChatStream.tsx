@@ -126,7 +126,7 @@ export function ChatStream() {
 
   const paneRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
-  const emptyViewportRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
   const composerOverlayRef = useRef<HTMLDivElement>(null);
   const jumpRef = useRef<HTMLDivElement>(null);
   const emptyHeadingRef = useRef<HTMLDivElement>(null);
@@ -276,6 +276,7 @@ export function ChatStream() {
     if (!visible) return;
     const pane = paneRef.current;
     const layout = layoutRef.current;
+    const transcript = transcriptRef.current;
     const overlay = composerOverlayRef.current;
     if (!pane || !layout || !overlay) return;
     const jump = jumpRef.current;
@@ -288,8 +289,14 @@ export function ChatStream() {
       if (footerHeight !== undefined)
         pane.style.setProperty("--composer-footer-height", `${footerHeight}px`);
       const overlayRect = overlay.getBoundingClientRect();
-      if (!shell) return;
       const jumpRect = jump && !jump.hidden ? jump.getBoundingClientRect() : undefined;
+      if (transcript) {
+        const overlap = jumpRect
+          ? Math.max(0, transcript.getBoundingClientRect().bottom - jumpRect.top)
+          : 0;
+        transcript.style.setProperty("--transcript-jump-overlap", `${overlap}px`);
+      }
+      if (!shell) return;
       const footprint = jumpRect
         ? {
             top: Math.min(overlayRect.top, jumpRect.top),
@@ -314,7 +321,14 @@ export function ChatStream() {
         publish();
       });
     });
-    for (const node of [layout, overlay, jump, emptyHeadingRef.current, emptyFooterRef.current]) {
+    for (const node of [
+      layout,
+      transcript,
+      overlay,
+      jump,
+      emptyHeadingRef.current,
+      emptyFooterRef.current,
+    ]) {
       if (node) observer.observe(node);
     }
     if (composerFooter) observer.observe(composerFooter, { box: "border-box" });
@@ -336,12 +350,11 @@ export function ChatStream() {
         {...stylex.props(sh.paneAnchored, cst.layoutFrame, !started && cst.emptyQuery)}
       >
         <div
-          ref={emptyViewportRef}
           data-slot={!started ? "empty-conversation-layout" : undefined}
           {...stylex.props(sh.paneAnchored, !started && cst.empty)}
         >
           {started && (
-            <div {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}>
+            <div ref={transcriptRef} {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}>
               <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
                 <MessageStream
                   key={sessionId}

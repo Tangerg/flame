@@ -724,11 +724,13 @@ scrolling, so a hidden floating action never keeps keyboard focus.
 The focused conversation or Dock surface marks its leading gutter. The marker
 sits outside the scrolling mask, clear of filled controls that hang into the
 gutter. Actions inside each surface show their own focus feedback.
-In the main conversation, scrolling up pauses follow. The floating control uses
-the faded edge above the composer. Its appearance keeps the reading viewport
-and composer gap steady. If the focused control hides, focus returns to the
-reading region. Returning from Settings or a full-width material preserves a
-paused reading position and catches up when following the latest output.
+In the main conversation, scrolling up pauses follow. The circular jump control
+sits above the composer. Finish the fade at its top edge so it never covers
+visible text. Reserve the same space for keyboard scrolling while keeping
+the reading viewport and composer gap steady. If the focused control hides,
+focus returns to the reading region. Returning from Settings or a full-width
+material preserves a paused reading position and catches up when following
+the latest output.
 Message navigation sits with the conversation title once there are multiple
 turns. It marks the current reading position and stays available beside the
 Dock, where the conversation has less reading width.

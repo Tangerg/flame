@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { type Ref } from "react";
 import { Button, Tooltip, Icon } from "@flame/ui";
-import { layout, space } from "@flame/ui/tokens.stylex";
+import { corner, layout, space } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
 type JumpDockPlacement = "above-composer" | "reader-footer";
@@ -54,8 +54,8 @@ export function AgentJumpToBottom({
           aria-hidden={!visible}
           onClick={onClick}
           tabIndex={visible ? 0 : -1}
-          className={stylex.props(visible ? styles.shown : styles.hidden).className}
-          variant="secondary"
+          {...stylex.props(corner.pill, visible ? styles.shown : styles.hidden)}
+          variant="tertiary"
           isIconOnly
           size="md"
         >
