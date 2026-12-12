@@ -253,15 +253,19 @@ body {
 
 :root {
   --window-controls-gutter: 78px;
-  --window-controls-centre: calc(var(--surface-header-height) / 2);
+  --window-header-height: max(
+    var(--surface-header-height),
+    var(--window-control-size) + 2 * var(--spacing)
+  );
+  --window-controls-centre: calc(var(--window-header-height) / 2);
   --color-media-edge: rgb(0 0 0 / 0.1);
   --color-media-scrim: rgb(0 0 0 / 0.55);
   --color-media-preview: #161616;
   --color-on-media: #ffffff;
   --window-sidebar-start: max(var(--reading-gutter), var(--window-controls-gutter));
-  --window-sidebar-control-span: calc(var(--control-height-sm) + var(--spacing) * 2.5);
-  --dock-control-size: var(--control-height-sm);
-  --dock-control-span: calc(var(--dock-control-size) * 2 + var(--spacing) * 3.5);
+  --window-control-size: max(var(--control-height-sm), var(--control-target-min));
+  --window-sidebar-control-span: calc(var(--window-control-size) + var(--spacing) * 2.5);
+  --dock-control-span: calc(var(--window-control-size) * 2 + var(--spacing) * 3.5);
   --dock-content-edge: calc(var(--layout-compact-gutter) + var(--focus-inset-edge));
   --dock-tab-inset: calc(var(--spacing) * 2);
   --notification-gutter: 1rem;
@@ -277,10 +281,10 @@ body {
   );
   --dur-drawer: calc(var(--dur-drawer-base) * var(--motion-scale));
 }
-@media (pointer: coarse) {
+/* Small icon buttons use the mobile size even with a fine pointer. */
+@media (width < 48rem) {
   :root {
-    --window-sidebar-control-span: calc(var(--touch-target) + 10px);
-    --dock-control-size: var(--touch-target);
+    --window-control-size: max(2.25rem, var(--control-target-min));
   }
 }
 
@@ -357,7 +361,7 @@ body:has([data-slot="notification-toast"])
   inset-inline-end: calc(var(--spacing) * 1.5);
   z-index: var(--layer-chrome-control);
   display: flex;
-  height: var(--surface-header-height);
+  height: var(--window-header-height);
   align-items: center;
   gap: var(--spacing);
   -webkit-app-region: no-drag;
@@ -611,7 +615,7 @@ body:has([data-slot="notification-toast"])
 
 .agent-surface-header {
   display: flex;
-  height: var(--surface-header-height);
+  height: var(--window-header-height);
   flex-shrink: 0;
   align-items: center;
   gap: calc(var(--spacing) * 2);
@@ -629,6 +633,17 @@ body:has([data-slot="notification-toast"])
 /* Installed rail releases can still carry the old reading gutter in inline styles. */
 .agent-conversation-header [data-slot="chat.transcript.actions"] [data-slot="button"] {
   margin: 0 !important;
+}
+@container session-identity (max-width: 16rem) {
+  [data-slot="chat.transcript.actions"] [data-slot="button"][aria-label]:has(> svg) {
+    inline-size: var(--window-control-size);
+    padding-inline: 0;
+    gap: 0;
+
+    > span {
+      display: none;
+    }
+  }
 }
 .agent-shell[data-sidebar="absent"] .agent-surface-header[data-window-corner] {
   padding-inline-start: max(
@@ -669,6 +684,9 @@ body:has([data-slot="notification-toast"])
     padding-inline-start var(--dur-drawer) var(--ease-drawer),
     padding-inline-end var(--dur-drawer) var(--ease-drawer);
 }
+.agent-shell[data-sidebar="compact"] .agent-surface-header[data-window-corner] {
+  transition: none;
+}
 .agent-shell:is([data-sidebar="collapsed"], [data-sidebar="compact"])
   .agent-surface-header[data-window-corner] {
   padding-inline-start: calc(
@@ -676,16 +694,12 @@ body:has([data-slot="notification-toast"])
   );
 }
 
-@container conversation (max-width: 640px) {
-  .agent-conversation-header {
-    height: auto;
-    min-height: var(--surface-header-height);
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
-    row-gap: var(--spacing);
-    padding-block: var(--spacing);
-  }
+.agent-conversation-header {
+  height: auto;
+  min-height: var(--window-header-height);
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 0;
 }
 
 .agent-dock-row {

@@ -1,6 +1,7 @@
 import { type CapturedSession } from "@flame/component-sdk";
 import { type ReactElement, type RefObject, useRef, useState } from "react";
-import { useContentVisible, Button, ContextMenu, Dropdown, Label } from "@flame/ui";
+import * as stylex from "@stylexjs/stylex";
+import { useContentVisible, Button, ContextMenu, Dropdown, Label, vocab } from "@flame/ui";
 import {
   isSessionHidden,
   sessionDisplayTitle,
@@ -198,6 +199,7 @@ export function SessionActionsMenu({
         ref={triggerRef}
         data-focus-inset=""
         aria-label={t("session.row.more", { title })}
+        {...stylex.props(vocab.hold)}
         variant="ghost"
         isIconOnly
         size="sm"

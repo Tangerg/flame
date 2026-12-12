@@ -516,9 +516,12 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 ### Chat measure
 
 - The conversation toolbar shows the session title, its menu, the working
-  folder name and status for active execution or an outcome with details. The
-  name uses the last path segment. Expand the environment row in the task
-  overview for the full directory.
+  folder name and status for active execution or an outcome with details.
+  Keep status on the title line while the available space allows, including
+  beside the Dock. Reserve the full target for each window and Session action.
+  Under pressure, omit the folder name, then show message navigation as an
+  icon and let the title use two lines. The folder name uses the last path
+  segment. Expand the environment row in the task overview for the full directory.
   Pending actions appear first in the overview, followed by the latest
   terminal outcome. The toolbar and the overview open the same transcript
   entry for an outcome with details. Opening a request or outcome in the

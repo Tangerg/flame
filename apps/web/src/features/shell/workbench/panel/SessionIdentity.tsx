@@ -9,30 +9,35 @@ import { Icon } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 
+const compactIdentity = "@container session-identity (max-width: 18rem)";
+
 const si = stylex.create({
   header: {
     display: "flex",
-    flex: 1,
+    flex: "1 1 16rem",
+    containerName: "session-identity",
+    containerType: "inline-size",
+    minHeight: "var(--window-header-height)",
     minWidth: 0,
     alignItems: "center",
-    gap: space.s2,
+    gap: { default: space.s2, "@container conversation (max-width: 26rem)": space.s1 },
   },
   title: {
     margin: 0,
     minWidth: 0,
     maxWidth: "36rem",
-    display: { default: "block", "@container conversation (max-width: 480px)": "-webkit-box" },
+    display: { default: "block", [compactIdentity]: "-webkit-box" },
     WebkitBoxOrient: "vertical",
-    WebkitLineClamp: { default: null, "@container conversation (max-width: 480px)": 2 },
+    WebkitLineClamp: { default: null, [compactIdentity]: 2 },
     overflow: "hidden",
     overflowWrap: "anywhere",
     textOverflow: "ellipsis",
-    whiteSpace: { default: "nowrap", "@container conversation (max-width: 480px)": "normal" },
+    whiteSpace: { default: "nowrap", [compactIdentity]: "normal" },
     fontWeight: weight.medium,
     color: color.foreground,
   },
   workspace: {
-    display: "flex",
+    display: { default: "flex", [compactIdentity]: "none" },
     alignItems: "center",
     gap: space.s1,
     minInlineSize: 0,

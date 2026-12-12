@@ -70,6 +70,7 @@ import { formatTaskHandoff } from "./taskHandoff";
 import { useHistoryLoading } from "./historyLoading";
 
 export const TASK_OVERVIEW_ID = "task-overview";
+export const TASK_OVERVIEW_ICON = "clipboard-list";
 
 const RESULT_BATCH = 3;
 
@@ -148,7 +149,7 @@ export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
         isIconOnly
         {...stylex.props(styles.trigger)}
       >
-        <Icon name="list" size="sm" />
+        <Icon name={TASK_OVERVIEW_ICON} size="sm" />
         {attention && (
           <StatusDot tone="waiting" className={stylex.props(styles.attention).className} />
         )}

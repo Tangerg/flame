@@ -15,7 +15,7 @@ import { COMMAND } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { WORKSPACE_SETTINGS_VIEW, openWorkspaceView } from "@/features/workspace/public/navigation";
 import { HistoryLoadingProvider } from "./panel/historyLoading";
-import { TASK_OVERVIEW_ID, TaskOverview } from "./panel/TaskOverview";
+import { TASK_OVERVIEW_ICON, TASK_OVERVIEW_ID, TaskOverview } from "./panel/TaskOverview";
 
 function WorkbenchChat({ panel }: { panel: RefObject<ChatPanelHandle | null> }) {
   useWarmMarkdownRenderer();
@@ -49,7 +49,12 @@ export const workbenchChat = definePlugin({
       id: TASK_OVERVIEW_ID,
       title: "taskOverview.title",
       order: 0,
-      dock: { defaultPlacement: "dock", group: "outputs", icon: "list", restoreDockOnReturn: true },
+      dock: {
+        defaultPlacement: "dock",
+        group: "outputs",
+        icon: TASK_OVERVIEW_ICON,
+        restoreDockOnReturn: true,
+      },
       component: TaskOverview,
     });
     ctx.contributions.add(COMMAND, {
