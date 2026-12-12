@@ -485,7 +485,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   directory suffix from the loaded catalog. The sidebar and picker lead with
   the folder name and show the qualifying directory on the same line when
   needed. The qualifier keeps its distinguishing ancestor visible when the
-  rest clips. Folder choices preserve the complete path for inspection and use.
+  rest clips. The closed composer picker keeps the same qualifier as the
+  selected menu item. Folder choices preserve the complete path for inspection
+  and use.
 - Choosing a working folder keeps the current surface visible until the Session
   is created. The folder dialog offers native browsing when Runtime shares the
   desktop filesystem. Its description shows the Project and working location.

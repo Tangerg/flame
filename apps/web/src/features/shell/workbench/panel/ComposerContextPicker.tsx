@@ -150,10 +150,12 @@ export function ComposerContextPicker() {
 function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
   const t = useT();
   const activeCwd = session?.workspace.path;
-  const folderName = activeCwd
-    ? (workspaceLabels([activeCwd]).get(activeCwd) ?? activeCwd)
-    : undefined;
   const folders = useWorkspaceFolders();
+  const folderName = activeCwd
+    ? (folders.data?.find((folder) => folder.id === activeCwd)?.name ??
+      workspaceLabels([activeCwd]).get(activeCwd) ??
+      activeCwd)
+    : undefined;
   const actions = useWorkIndexActions();
   const directory = useWorkingDirectory();
   const relocate = useRelocateSession();
@@ -201,13 +203,7 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
       isPending={busy}
     >
       <Icon name="folder" size="sm" className={stylex.props(vocab.hold).className} />
-      {folderName ? (
-        <bdi dir="auto" {...stylex.props(vocab.truncate)}>
-          {folderName}
-        </bdi>
-      ) : (
-        <span>{t("composer.folder.choose")}</span>
-      )}
+      {folderName ? <PathLabel suffix={folderName} /> : <span>{t("composer.folder.choose")}</span>}
       {!opensDirectory && (
         <Icon
           name="chevron-down"
