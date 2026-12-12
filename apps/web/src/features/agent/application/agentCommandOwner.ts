@@ -48,13 +48,12 @@ export function createAgentCommands() {
     }
 
     settle<T>(operation: Promise<T>): Promise<T> {
-      this.assertCurrent();
       return this.#cohort.settle(operation);
     }
 
     runSessionCreate<T>(key: string | null, execute: () => Promise<T>): Promise<T> {
       this.assertCurrent();
-      if (key === null) return this.settle(execute());
+      if (key === null) return this.#cohort.run(execute);
       return this.#runSingleFlight(this.#creates, key, execute);
     }
 
@@ -144,7 +143,7 @@ export function createAgentCommands() {
     ): Promise<T> {
       const existing = flights.get(key) as Promise<T> | undefined;
       if (existing) return existing;
-      const operation = this.settle(execute());
+      const operation = this.#cohort.run(execute);
       const tracked = operation.finally(() => {
         if (flights.get(key) === tracked) flights.delete(key);
       });

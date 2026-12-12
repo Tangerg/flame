@@ -1,70 +1,45 @@
-import { SerialQueue } from "dougong/advanced";
-// A retired view must release callers even when a remote operation ignores cancellation.
-// Dougong owns sequencing; the cohort owns identity partitions and publication eligibility.
-export class RetirableTaskCohort {
-  readonly #retiredError: Error;
-  readonly #settlers = new Set<() => void>();
-  readonly #queues = new Map<string, { readonly queue: SerialQueue }>();
-  #retired = false;
+import { SerialQueue, waitForResult } from "dougong/advanced";
+import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
 
-  constructor(retiredError: Error) {
-    this.#retiredError = retiredError;
-  }
+// Remote work can outlive its view. Each identity has one queue until its last caller leaves.
+export class RetirableTaskCohort {
+  readonly #lifetime = new AbortController();
+  readonly #queues = new Map<string, { readonly queue: SerialQueue }>();
+
+  constructor(private readonly retiredError: Error) {}
 
   get retired(): boolean {
-    return this.#retired;
+    return this.#lifetime.signal.aborted;
   }
 
   assertCurrent(): void {
-    if (this.#retired) throw this.#retiredError;
+    this.#lifetime.signal.throwIfAborted();
   }
 
-  settle<T>(operation: PromiseLike<T>): Promise<T> {
-    // The operation has already started and can retire its cohort before handoff.
-    // Observe it even when this waiter no longer has publication rights.
-    const observed = Promise.resolve(operation);
-    return new Promise<T>((resolve, reject) => {
-      let pending = true;
-      const finish = () => {
-        if (!pending) return false;
-        pending = false;
-        this.#settlers.delete(retire);
-        return true;
-      };
-      const retire = () => {
-        if (finish()) reject(this.#retiredError);
-      };
-      this.#settlers.add(retire);
-      void observed.then(
-        (value) => {
-          if (finish()) resolve(value);
-        },
-        (error: unknown) => {
-          if (finish()) reject(error);
-        },
-      );
-      if (this.#retired) retire();
-    });
-  }
-
-  async run<T>(operation: () => PromiseLike<T>): Promise<T> {
+  // Already-started work still needs an observer if it retired the view before handoff.
+  async settle<T>(operation: Promise<T>): Promise<T> {
+    const result = await settleBeforeAbort(operation, this.#lifetime.signal);
+    if (result === ASYNC_OWNERSHIP_RETIRED) throw this.retiredError;
     this.assertCurrent();
-    const value = await this.settle(operation());
+    return result;
+  }
+
+  async run<T>(operation: (signal: AbortSignal) => PromiseLike<T>): Promise<T> {
+    const value = await waitForResult(this.#lifetime.signal, operation);
     this.assertCurrent();
     return value;
   }
 
-  runSerial<T>(identity: string, operation: () => PromiseLike<T>): Promise<T> {
-    return this.run(() => {
-      const queue = this.#queues.get(identity)?.queue ?? new SerialQueue();
-      const registration = { queue };
-      this.#queues.set(identity, registration);
-      const result = queue.run(() => this.run(operation));
-      void queue.settled().then(() => {
-        if (this.#queues.get(identity) === registration) this.#queues.delete(identity);
-      });
-      return result;
-    });
+  async runSerial<T>(identity: string, operation: () => PromiseLike<T>): Promise<T> {
+    this.assertCurrent();
+    const queue = this.#queues.get(identity)?.queue ?? new SerialQueue();
+    const registration = { queue };
+    this.#queues.set(identity, registration);
+    try {
+      return await this.run((signal) => queue.run(operation, signal));
+    } finally {
+      if (this.#queues.get(identity) === registration) this.#queues.delete(identity);
+    }
   }
 
   hasSerialWork(identity: string): boolean {
@@ -72,10 +47,7 @@ export class RetirableTaskCohort {
   }
 
   retire(): void {
-    if (this.#retired) return;
-    this.#retired = true;
-    for (const settle of [...this.#settlers]) settle();
-    this.#settlers.clear();
+    this.#lifetime.abort(this.retiredError);
     this.#queues.clear();
   }
 }

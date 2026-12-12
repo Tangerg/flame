@@ -53,14 +53,8 @@ export function createRunCancellationController<Response>({
       notify();
       markInteracted();
 
-      let command: Promise<Response>;
-      try {
-        command = execute(runId);
-      } catch (error) {
-        command = Promise.reject(error);
-      }
       void cohort
-        .settle(command)
+        .run(() => execute(runId))
         .then((response) => {
           commitIfCurrent(response, target);
           return onSettled();
@@ -69,7 +63,7 @@ export function createRunCancellationController<Response>({
           if (error === retiredError) return;
           let superseded = false;
           try {
-            superseded = await cohort.settle(revalidateTerminal(runId));
+            superseded = await cohort.run(() => revalidateTerminal(runId));
           } catch (revalidationError) {
             if (revalidationError === retiredError) return;
             onSynchronizationFailed(revalidationError);
