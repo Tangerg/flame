@@ -5,16 +5,15 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
-	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -28,53 +27,42 @@ import (
 
 func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	for _, name := range []string{
-		"FLAME_PROVIDER", "FLAME_MODEL", "FLAME_APIKEY", "FLAME_BASEURL", "ANTHROPIC_API_KEY",
+		"FLAME_APIKEY", "FLAME_BASEURL", "ANTHROPIC_API_KEY",
 	} {
 		t.Setenv(name, "")
 	}
-	t.Setenv("FLAME_PROVIDER", "anthropic")
-	t.Setenv("FLAME_MODEL", "claude-opus-5")
+	selection := testsupport.Must(flamemodel.New("anthropic", "claude-opus-5"))
+	t.Setenv("FLAME_PROVIDER", selection.Provider())
+	t.Setenv("FLAME_MODEL", selection.Model())
 	cfg := Config{
 		DataDirectory: disttest.TempDirectory(t), UserHomePath: disttest.TempDirectory(t), DefaultWorkspacePath: disttest.TempDirectory(t),
 		ConfigDirectories: []string{disttest.TempDirectory(t)},
 	}
-	rt, err := Open(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = rt.Close() })
-	ses, err := rt.CreateSession(t.Context(), protocol.CreateSessionRequest{}, protocol.CommandOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := rt.CreateFeedback(t.Context(), protocol.FeedbackRequest{
-		SessionID: ses.ID, Payload: `{"rating":"negative","text":"  misses the requested behavior  "}`,
-	}, protocol.CommandOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := rt.Close(); err != nil {
-		t.Fatal(err)
-	}
-	layout, err := localruntime.DataDirectoryAt(cfg.DataDirectory)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := persistencefixture.Open(t, t.Context(), filepath.Dir(layout.DatabasePath()))
+	// Once a catalog has been installed, only Runtime can restore it and
+	// resume writes. Seed historical evidence before the first activation.
+	db, err := persistencefixture.Open(t, t.Context(), cfg.DataDirectory)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	at := time.Now().UTC().Add(-time.Hour).Truncate(time.Millisecond)
 	finishedAt := at.Add(time.Minute)
-	selection := testsupport.Must(flamemodel.NewWithReasoningEffort(ses.Provider, ses.Model, ses.ReasoningEffort))
+	sessionID := testsupport.MustSessionID("ses_export")
+	owner := testsupport.Must(session.New(session.Draft{
+		ID: sessionID, Workspace: testsupport.Must(session.NewWorkspace(cfg.DefaultWorkspacePath)),
+		Selection: selection, CreatedAt: at,
+	}))
+	if err := db.Sessions.Insert(t.Context(), owner); err != nil {
+		t.Fatal(err)
+	}
 	spawnID := testsupport.MustItemID("item_export_spawn")
 	root := testsupport.Must(run.Restore(run.Snapshot{
-		ID: testsupport.MustRunID("run_export_root"), SessionID: testsupport.MustSessionID(ses.ID),
+		ID: testsupport.MustRunID("run_export_root"), SessionID: sessionID,
 		Lifecycle:    run.Termination{Ending: run.Completed{}, FinishedAt: finishedAt},
 		Capabilities: run.Capabilities{ChildRuns: true}, ModelSelection: selection, CreatedAt: at, UpdatedAt: finishedAt,
 	}))
 	child := testsupport.Must(run.Restore(run.Snapshot{
-		ID: testsupport.MustRunID("run_export_child"), SessionID: testsupport.MustSessionID(ses.ID),
+		ID: testsupport.MustRunID("run_export_child"), SessionID: sessionID,
 		Lifecycle: run.Termination{Ending: run.Canceled{}, FinishedAt: finishedAt},
 		CreatedAt: at, UpdatedAt: finishedAt,
 		ModelSelection: root.ModelSelection(), Lineage: testsupport.Must(run.NewLineage(spawnID, root.ID(), root.ID())),
@@ -97,7 +85,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := db.Conversations.Write(t.Context(), testsupport.MustSessionID(ses.ID),
+	if err := db.Conversations.Write(t.Context(), sessionID,
 		chat.NewUserMessage(chat.NewTextPart("retained question")),
 	); err != nil {
 		t.Fatal(err)
@@ -113,7 +101,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		}
 		if _, err := db.ExecContext(t.Context(), `INSERT INTO model_invocations
 			(call_id,session_id,run_id,segment_id,state,started_at,finished_at,outcome_evidence,logical_purpose) VALUES(?,?,?,?,?,?,?,?,'conversation')`,
-			fmt.Sprintf("model:export:%03d", index), ses.ID, runID, "seg_export", state,
+			fmt.Sprintf("model:export:%03d", index), sessionID.String(), runID, "seg_export", state,
 			at.Add(time.Duration(index)*time.Millisecond).UnixNano(), at.Add(time.Second).UnixNano(), usage,
 		); err != nil {
 			t.Fatal(err)
@@ -122,7 +110,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	for index, state := range []string{"incomplete", "completed"} {
 		if _, err := db.ExecContext(t.Context(), `INSERT INTO tool_invocations
 			(call_id,item_id,session_id,run_id,segment_id,state,started_at,finished_at) VALUES(?,?,?,?,?,?,?,?)`,
-			"tool:export:1", "item_export_spawn", ses.ID, root.ID(), fmt.Sprintf("seg_tool_%d", index), state,
+			"tool:export:1", "item_export_spawn", sessionID.String(), root.ID(), fmt.Sprintf("seg_tool_%d", index), state,
 			at.Add(time.Duration(index)*time.Second).UnixNano(), at.Add(time.Duration(index+1)*time.Second).UnixNano(),
 		); err != nil {
 			t.Fatal(err)
@@ -144,18 +132,31 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
+	rt, err := Open(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rt.Close() })
+	if err := rt.CreateFeedback(t.Context(), protocol.FeedbackRequest{
+		SessionID: sessionID.String(), Payload: `{"rating":"negative","text":"  misses the requested behavior  "}`,
+	}, protocol.CommandOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Close(); err != nil {
+		t.Fatal(err)
+	}
 	rt, err = Open(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := protocol.ExportTrajectoryRequest{SessionID: ses.ID}
+	request := protocol.ExportTrajectoryRequest{SessionID: sessionID.String()}
 	if response, err := rt.ExportTrajectory(t.Context(), request, protocol.CallOptions{}); !errors.Is(err, protocol.ErrCapabilityNotNeg) || response != nil {
 		t.Fatalf("child evidence without capability = %v, %v", response, err)
 	}
 	options := protocol.CallOptions{RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
 		Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 	}}}
-	page, err := rt.ListSessionTrajectory(t.Context(), protocol.ListSessionTrajectoryRequest{SessionID: ses.ID}, options)
+	page, err := rt.ListSessionTrajectory(t.Context(), protocol.ListSessionTrajectoryRequest{SessionID: sessionID.String()}, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +174,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	trajectory := exported.Trajectory
-	if trajectory.SchemaVersion != protocol.SessionTrajectoryVersion || trajectory.Session.ID != ses.ID ||
+	if trajectory.SchemaVersion != protocol.SessionTrajectoryVersion || trajectory.Session.ID != sessionID.String() ||
 		len(trajectory.Runs) != 2 || len(trajectory.Items) != 2 || len(trajectory.ModelInvocations) != 102 ||
 		len(trajectory.ToolAttempts) != 2 || len(trajectory.Messages) != 1 || len(trajectory.Annotations) != 5 {
 		t.Fatalf("incomplete exported evidence: runs=%d items=%d models=%d tools=%d messages=%d feedback=%d",
@@ -185,7 +186,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		}
 	}
 	for _, captured := range trajectory.Runs {
-		if captured.Provider != ses.Provider || captured.Model != ses.Model || captured.ReasoningEffort != ses.ReasoningEffort {
+		if captured.Provider != selection.Provider() || captured.Model != selection.Model() || captured.ReasoningEffort != selection.ReasoningEffort() {
 			t.Fatalf("exported Run %s changed its captured model: %s/%s (%s)", captured.ID, captured.Provider, captured.Model, captured.ReasoningEffort)
 		}
 	}
