@@ -15,12 +15,12 @@ func TestPublicBindingsCompileForAnExternalModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := moduleRoot(t)
-	goMod := `module example.com/runtimeconsumer
-
-go 1.27.4
-
-
-`
+	version, err := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.GoVersion}}", runtimeModulePath).Output()
+	if err != nil {
+		t.Fatalf("read Runtime Go version: %v", err)
+	}
+	goDirective := "go " + strings.TrimSpace(string(version)) + "\n"
+	goMod := "module example.com/runtimeconsumer\n\n" + goDirective
 	source := `package runtimeconsumer
 
 import (
@@ -163,7 +163,7 @@ func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
 	}
 	writeConsumerFile(t, filepath.Join(directory, "go.sum"), string(checksums))
 
-	workspace := fmt.Sprintf("go 1.27.4\n\nuse (\n%q\n%q\n)\n", filepath.ToSlash(directory), filepath.ToSlash(root))
+	workspace := goDirective + fmt.Sprintf("\nuse (\n%q\n%q\n)\n", filepath.ToSlash(directory), filepath.ToSlash(root))
 	writeConsumerFile(t, filepath.Join(directory, "go.work"), workspace)
 	dependencies := exec.CommandContext(t.Context(), "go", "list", "-deps", runtimeModulePath)
 	dependencies.Dir = directory

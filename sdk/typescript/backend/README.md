@@ -74,9 +74,9 @@ await buildBackend({
 ```
 
 `src/protocol.generated.json` projects the Runtime, host, receipt and Tool
-contracts and the unit constants from the Go SDK. Use `declareMethod(descriptor)`
-for a standalone method: it returns the Frame method after portable admission.
-`Capability.portable` holds the generic Frame contract; `Capability.identity`
+contracts and the unit constants from the Go SDK. Use `compileSchema` from
+`@frame/sdk/node` to validate standalone Tool inputs and outputs.
+`Capability.portable` holds the generic Frame contract. `Capability.identity`
 also binds the Flame composition and scope. Backends pass the value Frame
 admitted to decoders, handlers and encoders; reading the caller's source again
 can change both the validated input and the recorded outcome.

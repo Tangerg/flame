@@ -4,8 +4,6 @@ import { hostname } from "node:os";
 import {
   InvocationOrigin,
   InvocationScope,
-  declareMethod,
-  type Method,
   Refusal,
   canonicalJSON,
   decodeReply,
@@ -16,6 +14,7 @@ import {
   type Invocation,
   type ToolResult,
 } from "@flame/backend-sdk";
+import { compileSchema } from "@frame/sdk/node";
 import { isJSONNumber, projectNumber } from "@frame/sdk/json";
 import type {
   CallToolResult,
@@ -68,7 +67,7 @@ type Resource = {
   readonly opening: Promise<EngineConnection>;
   engine?: EngineConnection;
   surface?: Readonly<EngineSurface>;
-  inputs?: ReadonlyMap<string, Method>;
+  inputs?: ReadonlyMap<string, ReturnType<typeof compileSchema>>;
   permission?: PendingPermission;
   work?: Promise<EngineResult>;
   disposal?: Promise<void>;
@@ -384,14 +383,7 @@ export class Control {
         resource.inputs = new Map(
           surface.tools.map((tool) => [
             tool.name,
-            declareMethod({
-              name: `flame.computer/upstream.${tool.name}`,
-              kind: "command",
-              target: "installation",
-              description: tool.description ?? "",
-              input: tool.inputSchema,
-              output: {},
-            }),
+            compileSchema(tool.inputSchema),
           ]),
         );
         resource.surface = surface;
@@ -578,10 +570,10 @@ export class Control {
     let args: Record<string, unknown>;
     try {
       const exact = parseJSON(input.argumentsJSON);
-      const method = resource.inputs?.get(input.tool);
-      if (!method)
+      const admitInput = resource.inputs?.get(input.tool);
+      if (!admitInput)
         throw new Error("computer: unavailable original tool schema");
-      const projected = engineJSON(method.admitInput(exact));
+      const projected = engineJSON(admitInput(exact));
       if (
         !projected ||
         typeof projected !== "object" ||

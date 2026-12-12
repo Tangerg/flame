@@ -30,12 +30,12 @@ func (b *Backends) ValidateCapturedBindingUnder(ctx context.Context, activation 
 		if original != activation.Canonical() {
 			return framehost.ErrStaleBinding
 		}
-		for _, observed := range host.Observations() {
-			if observed.ID == live.id && observed.State == framehost.Ready {
-				return nil
-			}
+		select {
+		case <-live.Withdrawn:
+			return framehost.ErrStaleBinding
+		default:
+			return nil
 		}
-		return framehost.ErrStaleBinding
 	}
 	permission := b.config.Permission
 	permission.mu.Lock()

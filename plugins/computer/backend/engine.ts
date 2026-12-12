@@ -1,4 +1,4 @@
-import { declareMethod } from "@flame/backend-sdk";
+import { compileSchema } from "@frame/sdk/node";
 import {
   cloneJSON,
   isJSONNumber,
@@ -226,17 +226,7 @@ export class Engine {
             "computer: engine controls require synchronous invocation",
           );
         if (tool.outputSchema)
-          engine.#outputs.set(
-            tool.name,
-            declareMethod({
-              name: tool.name,
-              kind: "command",
-              target: "call",
-              description: tool.description ?? "",
-              input: tool.inputSchema,
-              output: tool.outputSchema,
-            }).admitOutput,
-          );
+          engine.#outputs.set(tool.name, compileSchema(tool.outputSchema));
       }
       engine.#surface = immutable({
         instructions,

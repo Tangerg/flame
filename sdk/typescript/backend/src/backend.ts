@@ -11,6 +11,7 @@ import { canonicalJSON, freezeJSON, parseJSON } from "@frame/sdk/json";
 import {
   Capability as PortableCapability,
   collection,
+  compileSchema,
   digestJSON,
   optional,
   serve,
@@ -20,12 +21,7 @@ import {
   type Invocation as FrameInvocation,
   type Provider,
 } from "@frame/sdk/node";
-import {
-  declareMethod,
-  validCommand,
-  type Capability,
-  type Method,
-} from "./contract.ts";
+import { validCommand, type Capability, type Method } from "./contract.ts";
 import wire from "./protocol.generated.json";
 
 export type { Provider };
@@ -107,7 +103,10 @@ export interface Receipt {
 }
 
 export interface ToolCitation {
-  readonly source: { readonly kind: "uri" | "reference"; readonly value: string };
+  readonly source: {
+    readonly kind: "uri" | "reference";
+    readonly value: string;
+  };
   readonly title?: string;
   readonly quote?: string;
 }
@@ -163,8 +162,7 @@ export interface ToolDescriptor {
 }
 
 export type StreamFrame<C, R> =
-  | { kind: "chunk"; value: C }
-  | { kind: "result"; value: R };
+  { kind: "chunk"; value: C } | { kind: "result"; value: R };
 
 export interface SetupContext {
   readonly signal: AbortSignal;
@@ -313,32 +311,27 @@ export class Backend {
     handler: (context: CallContext, input: unknown) => Awaitable<ToolResult>,
   ): void {
     this.#assertOpen();
-    if (!validName(descriptor.name) || this.#tools.has(descriptor.name))
+    const { name, title, description, effect, inputSchema, outputSchema } =
+      descriptor;
+    if (
+      !validName(name) ||
+      this.#tools.has(name) ||
+      typeof description !== "string"
+    )
       throw new Error("plugin: invalid or duplicate Tool");
-    const validation = declareMethod({
-      name: descriptor.name,
-      description: descriptor.description,
-      kind: "query",
-      input: descriptor.inputSchema,
-      output: descriptor.outputSchema ?? true,
-    });
-    this.#tools.set(descriptor.name, {
-      definition: freezeJSON({
-        name: descriptor.name,
-        ...(descriptor.title === undefined ? {} : { title: descriptor.title }),
-        description: descriptor.description,
-        ...(descriptor.effect === undefined
-          ? {}
-          : { effect: descriptor.effect }),
-        input_schema: descriptor.inputSchema,
-        ...(descriptor.outputSchema === undefined
-          ? {}
-          : { output_schema: descriptor.outputSchema }),
-      }),
-      admitInput: validation.admitInput,
-      admitOutput: descriptor.outputSchema
-        ? validation.admitOutput
-        : undefined,
+    const input = freezeJSON(inputSchema);
+    const output = freezeJSON(outputSchema);
+    this.#tools.set(name, {
+      definition: {
+        name,
+        ...(title === undefined ? {} : { title }),
+        description,
+        ...(effect === undefined ? {} : { effect }),
+        input_schema: input,
+        ...(output === undefined ? {} : { output_schema: output }),
+      },
+      admitInput: compileSchema(input),
+      admitOutput: output === undefined ? undefined : compileSchema(output),
       handler,
     });
   }
@@ -516,8 +509,7 @@ export class Backend {
               signal: lifetime.signal,
               lifetime,
               runtime: values[wire.constants.runtimeImport] as
-                | RuntimeClient
-                | undefined,
+                RuntimeClient | undefined,
               requirements: Object.freeze(
                 Object.fromEntries(
                   [...this.#requirements.keys()].map((slot) => [

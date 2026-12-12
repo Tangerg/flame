@@ -232,6 +232,52 @@ func TestRemoteRunStreamDropsBufferedEventsWhenObservationStops(t *testing.T) {
 	}
 }
 
+func TestRemoteRunRejectsACursorInheritedFromAControlBlock(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	host, api := openProtocolRuntime(t, newReplyStub("completed"))
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	discovery, err := api.Discover(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := connectBufferedRunObserver(t, host, discovery.ServerInfo, 0, func(body string) (string, error) {
+		// The effective cursor is unchanged, but no longer belongs to this event.
+		prefix, event, found := strings.Cut(body, "\nid: ")
+		cursor, data, complete := strings.Cut(event, "\n")
+		if !found || !complete || cursor == "" {
+			return "", errors.New("no replayable Run event")
+		}
+		return prefix + "\nid: " + cursor + "\n\n" + data, nil
+	})
+	options := protocol.CommandOptions{IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace, IdempotencyKey: "cursor-session"}
+	session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.IdempotencyKey = "cursor-start"
+	_, events, err := client.StartRun(ctx, protocol.StartRunRequest{
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "reply"}},
+	}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for event, err := range events {
+		if errors.Is(err, protocol.ErrInvalidResponse) {
+			return
+		}
+		if err != nil || event.Event.Type.Replayable() {
+			t.Fatalf("inherited cursor delivered %q, error = %v", event.EventID, err)
+		}
+	}
+	t.Fatal("accepted a replayable event without its own SSE id")
+}
+
 func TestRemoteRunMessageLimitAppliesToTheJSONEnvelope(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
 	host, api := openProtocolRuntime(t, newReplyStub("completed"))

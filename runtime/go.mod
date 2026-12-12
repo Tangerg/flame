@@ -1,6 +1,6 @@
 module github.com/Tangerg/flame/runtime
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/Microsoft/go-winio v0.6.4 // indirect
@@ -45,7 +45,7 @@ require (
 require (
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.15.0
+	github.com/Tangerg/frame v0.16.0
 	github.com/Tangerg/go-sdk v1.9.1-scope.2
 	github.com/Tangerg/scope/agent v0.69.0
 	github.com/Tangerg/scope/core v0.69.0
@@ -58,7 +58,7 @@ require (
 	github.com/Tangerg/scope/skills v0.69.0
 	github.com/Tangerg/scope/tools v0.69.0
 	github.com/Tangerg/scope/tools/skills v0.69.0
-	github.com/Tangerg/sse v0.1.0
+	github.com/Tangerg/sse v0.2.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-chi/cors v1.2.2

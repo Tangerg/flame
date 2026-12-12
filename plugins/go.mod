@@ -1,13 +1,13 @@
 module github.com/Tangerg/flame/plugins
 
-go 1.27.4
+go 1.27.5
 
 require (
 	cloud.google.com/go v0.123.0 // indirect
 	cloud.google.com/go/auth v0.24.5 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	github.com/Tangerg/go-sdk v1.9.1-scope.2 // indirect
-	github.com/Tangerg/sse v0.1.0 // indirect
+	github.com/Tangerg/sse v0.2.0 // indirect
 	github.com/anthropics/anthropic-sdk-go/v2 v2.19.0 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.15 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.15 // indirect
@@ -68,9 +68,9 @@ require (
 )
 
 require (
-	github.com/Tangerg/acp v0.6.0
+	github.com/Tangerg/acp v0.7.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.15.0
+	github.com/Tangerg/frame v0.16.0
 	github.com/Tangerg/scope/a2a v0.69.0
 	github.com/Tangerg/scope/core v0.69.0
 	github.com/Tangerg/scope/httpguard v0.69.0

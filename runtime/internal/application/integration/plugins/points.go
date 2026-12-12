@@ -179,7 +179,7 @@ func pointOrderKeys(order []PointReference) ([]string, error) {
 
 func activatePointProviders(ctx context.Context, host framehost.Host, providers []framehost.UnitRef) error {
 	for _, provider := range providers {
-		if err := AwaitNativeUnitRetirement(ctx, host, provider); err != nil {
+		if err := host.WaitUnitDrain(ctx, "", provider.InstallationID, provider.UnitID); err != nil {
 			return FrameworkError(err)
 		}
 		if _, err := host.ActivateUnit(ctx, "", provider); err != nil {

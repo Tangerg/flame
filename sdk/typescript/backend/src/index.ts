@@ -23,7 +23,6 @@ export {
 } from "./backend.ts";
 export {
   Capability,
-  declareMethod,
   validCommand,
   PROTOCOL,
   type CapabilityDescriptor,

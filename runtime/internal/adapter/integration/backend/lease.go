@@ -26,7 +26,7 @@ type Lease struct {
 	id          mcpserver.ID
 	use         framehost.Use
 	root        framehost.UnitRef
-	process     processInstance
+	process     framehost.InstanceRef
 	activation  plugin.Activation
 	actor       operation.Actor
 	fingerprint framevalue.Digest
@@ -79,7 +79,7 @@ func (b *Backends) Borrow(ctx context.Context, id mcpserver.ID) (*Lease, error) 
 	if err != nil {
 		return nil, unavailable(id, err)
 	}
-	if lease.process.id != live.id {
+	if lease.process.ID != live.ID {
 		return nil, unavailable(id, errors.Join(ErrUnavailable, lease.Close()))
 	}
 	return lease, nil
@@ -196,7 +196,7 @@ func (b *Backends) open(ctx context.Context, id mcpserver.ID, use framehost.Use)
 		return nil, framehost.ErrStaleBinding
 	}
 	root := sources[index].UnitRef
-	instance, err := b.config.Driver.process(ctx, use, root)
+	instance, err := use.RootInstance(ctx, root)
 	if err != nil {
 		return nil, err
 	}

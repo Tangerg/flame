@@ -10,10 +10,10 @@ github.com/Azure/azure-sdk-for-go/sdk/azcore v1.24.0 h1:5H6YRLGMoC8z5aXpxqcD6Ffs
 github.com/Azure/azure-sdk-for-go/sdk/azcore v1.24.0/go.mod h1:Sk63W6X/TElfcE2BknMYg0Q9JuCpebgjnHcbs5md4NM=
 github.com/Azure/azure-sdk-for-go/sdk/internal v1.13.0 h1:Terj1CMW4+NY5CpWjSRkqLoxh2DkYDdv/FH2z0897Uc=
 github.com/Azure/azure-sdk-for-go/sdk/internal v1.13.0/go.mod h1:7Ut2Qw9vcwpLW5Q4MBy43uSxXS7tK2yjs94OJ6j5thE=
-github.com/Tangerg/acp v0.6.0 h1:bkHnV141Jl6y63h6bom5CCvuoo5yR+LeZFwBoHMjfd8=
-github.com/Tangerg/acp v0.6.0/go.mod h1:Zy8WlpMR5ilE5ugSHr7YiA9cVIBN2DWvF22QgPwNJxM=
-github.com/Tangerg/frame v0.15.0 h1:I6q+9ZdHjYpH6zuPlwGKBLewZLBiqLPPcwUT7wLhpRA=
-github.com/Tangerg/frame v0.15.0/go.mod h1:zjiKIkBqW35j3nN+9C2BHGIUs8vHU6iSunmtS04wAU0=
+github.com/Tangerg/acp v0.7.0 h1:np11kluIfunb92EwJY5d8m/r3yAUTx7S574yYF0vR/Y=
+github.com/Tangerg/acp v0.7.0/go.mod h1:jc3C5FQ2Adx0vFLEoy8m1F+F2SkSndnFB2GBe3Y3h1c=
+github.com/Tangerg/frame v0.16.0 h1:KkAHWpeAo7bSfL1SObNEEeCqkGNbSHvTxXuYo2uPD9w=
+github.com/Tangerg/frame v0.16.0/go.mod h1:towsyM7I88/4KqrDq3oz/IVDlfbxw6RfYEJ+aNPRSks=
 github.com/Tangerg/go-sdk v1.9.1-scope.2 h1:49ux2EbySn1fQ4BGqYcWLElNPetLo5BfrUPRUxzQNqE=
 github.com/Tangerg/go-sdk v1.9.1-scope.2/go.mod h1:p1V70fE8BNGrQFXsIh9u0OMmEy2aToX6FlYX09pqTNc=
 github.com/Tangerg/scope/a2a v0.69.0 h1:tAyfT05mILwhVxf/yqhu8NStjYX0BmYxhxHK23BFTMw=
@@ -76,8 +76,8 @@ github.com/Tangerg/scope/tools/web/jina v0.69.0 h1:Cgq266fUpu0GUgka3KCwzCzf0ZvHK
 github.com/Tangerg/scope/tools/web/jina v0.69.0/go.mod h1:FHj6ixFn8w9WwH6o0eIxa6B7iETM1wA/gSblZ+RWqGA=
 github.com/Tangerg/scope/tools/web/tavily v0.69.0 h1:QL6odS2N7g8L+1LBQhaAP+OuOkj6U0N/rG4d4uN13uo=
 github.com/Tangerg/scope/tools/web/tavily v0.69.0/go.mod h1:nlxE/o4nwppnPRkOx606Wjw0Q5DnM1Jz7b98wRc/6EA=
-github.com/Tangerg/sse v0.1.0 h1:04WEI/+AV19TH0aq+uyFHd+nSXL8vjlaUzcn+R3y61k=
-github.com/Tangerg/sse v0.1.0/go.mod h1:IvejoVMEZvn/rv6lIgd5CBf7BeXRxE/Cubk+YSnh8JY=
+github.com/Tangerg/sse v0.2.0 h1:jyetcw8L97mqduqhz0UsSlZN5UrCsd4gHZ/zzghbfNg=
+github.com/Tangerg/sse v0.2.0/go.mod h1:IvejoVMEZvn/rv6lIgd5CBf7BeXRxE/Cubk+YSnh8JY=
 github.com/a2aproject/a2a-go/v2 v2.9.0 h1:BmpIVxF1UrB6mmWj1Mg3nFujvLDPWhs8rGEf9QqGbUk=
 github.com/a2aproject/a2a-go/v2 v2.9.0/go.mod h1:UrxIRm1qmHm1kDoEk5PXRHc+4WGw0OEnZFuavMOH+24=
 github.com/anthropics/anthropic-sdk-go/v2 v2.19.0 h1:fx/3KNtAxZ+NkpqtED3tYZdHTqTEdufQNwfQOAHrpqs=

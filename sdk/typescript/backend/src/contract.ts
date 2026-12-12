@@ -29,22 +29,6 @@ export function validCommand(value: unknown): value is string {
   );
 }
 
-export function declareMethod(source: unknown): Method {
-  const descriptor: unknown = freezeJSON(source);
-  if (
-    descriptor === null ||
-    typeof descriptor !== "object" ||
-    !("name" in descriptor) ||
-    typeof descriptor.name !== "string"
-  )
-    throw new Error("plugin: method contract requires a name");
-  return new PortableCapability({
-    protocol: wire.constants.portableProtocol,
-    reference: descriptor.name,
-    methods: [descriptor as MethodDescriptor],
-  }).method(descriptor.name);
-}
-
 // A Flame contract adds composition and scope to the portable service a
 // backend exports or imports.
 export class Capability {

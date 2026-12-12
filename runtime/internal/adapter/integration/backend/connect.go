@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"runtime/debug"
 	"sync"
@@ -18,6 +17,7 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/sdk/go/process"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -160,7 +160,7 @@ func (a *attempt) connect(ctx context.Context) (_ *instance, _ mcpserver.Connect
 		return nil, mcpserver.FailureConnection, err
 	}
 	if a.retiring != nil {
-		if err := b.config.Host.WaitInstanceRetired(ctx, a.retiring.id); err != nil {
+		if err := b.config.Host.WaitInstanceRetired(ctx, a.retiring.ID); err != nil {
 			return nil, mcpserver.FailureConnection, err
 		}
 	}
@@ -197,7 +197,7 @@ func (a *attempt) connect(ctx context.Context) (_ *instance, _ mcpserver.Connect
 	if err != nil {
 		return nil, mcpserver.FailureToolDiscovery, err
 	}
-	live := &instance{processInstance: lease.process, plan: plan, activation: lease.activation, server: server}
+	live := &instance{InstanceRef: lease.process, plan: plan, activation: lease.activation, server: server}
 	for _, tool := range tools {
 		tool.instance = live
 		live.tools = append(live.tools, tool)
@@ -212,7 +212,7 @@ func (b *Backends) watch(current *entry, live *instance) {
 	select {
 	case <-b.config.Lifetime.Context().Done():
 		return
-	case <-live.done:
+	case <-live.Withdrawn:
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -285,7 +285,7 @@ func (b *Backends) restoreRecord(ctx context.Context, original framevalue.Digest
 
 func (b *Backends) awaitRetired(ctx context.Context, binding framehost.BindingSnapshot) error {
 	for _, unit := range binding.Units {
-		if err := plugins.AwaitNativeUnitRetirement(ctx, b.config.Host, unit.Source); err != nil {
+		if err := b.config.Host.WaitUnitDrain(ctx, "", unit.Source.InstallationID, unit.Source.UnitID); err != nil {
 			return plugins.FrameworkError(err)
 		}
 	}
@@ -309,8 +309,8 @@ func restorationRefused(cause error) bool {
 	case errors.Is(cause, framehost.ErrFenced), errors.Is(cause, framehost.ErrRecoveryRequired), errors.Is(cause, frame.ErrUnconfirmedRelease):
 		return false
 	default:
-		// A child that ended its channel before acknowledging the unit refused it.
-		return errors.Is(cause, frame.ErrProcessUnavailable) || errors.Is(cause, io.EOF) || errors.Is(cause, frame.ErrContractMismatch) ||
+		// After Prepare, a lost reply leaves the outcome unknown.
+		return errors.Is(cause, frame.ErrProcessUnavailable) || errors.Is(cause, process.ErrHandshake) || errors.Is(cause, frame.ErrContractMismatch) ||
 			errors.Is(cause, plugin.ErrUnavailable) || errors.Is(cause, plugin.ErrStale)
 	}
 }

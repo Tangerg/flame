@@ -135,32 +135,24 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 
 func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 	source := usageReportsPackageWithBackendFixture(t, "usage-capture-interruption.ts")
-	type captureCutpoint uint8
-	const (
-		processExit captureCutpoint = iota
-		callbackDisconnect
-		canceledAfterRead
-	)
 	for _, scenario := range []struct {
 		name     string
 		input    string
 		code     string
-		cutpoint captureCutpoint
+		cutpoint string
 	}{
-		{name: "process exit", input: `{"period":"daily"}`, code: "interrupted", cutpoint: processExit},
-		{name: "callback disconnect", input: `{"period":"weekly"}`, code: "accounting_unavailable", cutpoint: callbackDisconnect},
-		{name: "cancellation after the read", input: `{"period":"daily"}`, code: "interrupted", cutpoint: canceledAfterRead},
+		{name: "process exit", input: `{"period":"daily"}`, code: "interrupted", cutpoint: "exit"},
+		{name: "accounting read rejected", input: `{"period":"weekly"}`, code: "accounting_unavailable", cutpoint: "reject"},
+		{name: "cancellation after the read", input: `{"period":"daily"}`, code: "interrupted", cutpoint: "cancel"},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			cfg := testRuntimeConfig(t)
 			r := poMCPOpen(t, cfg)
 			installed := poMCPActivate(r, source)
 			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-			if scenario.cutpoint == canceledAfterRead {
-				marker := filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "cancel-before-publication")
-				if err := os.WriteFile(marker, nil, 0o600); err != nil {
-					t.Fatal(err)
-				}
+			marker := filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "interrupt-capture")
+			if err := os.WriteFile(marker, []byte(scenario.cutpoint), 0o600); err != nil {
+				t.Fatal(err)
 			}
 			contract, err := plugincontract.ParseCapability([]byte(testsupport.UsageReportsCapabilityJSON))
 			if err != nil {
@@ -185,7 +177,7 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 				})
 			}
 			first := invoke()
-			if scenario.cutpoint == processExit {
+			if scenario.cutpoint == "exit" {
 				if first.Failure == nil {
 					t.Fatalf("capture survived the loss of its backend: %+v", first.Value)
 				}

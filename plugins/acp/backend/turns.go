@@ -16,8 +16,18 @@ import (
 )
 
 type turnHandle struct {
-	id     string
-	cancel chan struct{}
+	id   string
+	sent chan *acp.PromptTurn
+}
+
+func (t *turnHandle) cancel(ctx context.Context) {
+	sent := <-t.sent
+	if sent == nil {
+		return
+	}
+	if err := sent.Cancel(ctx, nil); err != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "ACP cancellation failed", "error", err)
+	}
 }
 
 type sessionAction[P any] func(context.Context, P, string) (nativeSession, func(), error)
@@ -70,15 +80,18 @@ func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command s
 	}
 	value.Turn = &wire.Turn{ID: command, Status: "running"}
 	return value, func() {
-		turn := &turnHandle{id: command, cancel: make(chan struct{})}
+		turn := &turnHandle{id: command, sent: make(chan *acp.PromptTurn, 1)}
 		c.mu.Lock()
 		bound.turn = turn
 		c.mu.Unlock()
 		c.goLive(func() {
 			var response *acp.PromptResponse
 			sent, err := bound.handle.Prompt(c.ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: in.Text}}})
-			if err == nil {
-				response, err = turn.wait(c.ctx, bound.handle, sent)
+			if err != nil {
+				close(turn.sent)
+			} else {
+				turn.sent <- sent
+				response, err = sent.Wait(c.ctx)
 			}
 			c.reconcilePrompt(in.ID, turn.id, response, err)
 			c.mu.Lock()
@@ -88,27 +101,6 @@ func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command s
 			c.mu.Unlock()
 		})
 	}, nil
-}
-
-// ACP cancellation names a session. Deliver a queued request only after the
-// prompt is sent, and join the write before admitting the next turn.
-func (t *turnHandle) wait(ctx context.Context, session *acp.ClientSession, sent *acp.PromptTurn) (*acp.PromptResponse, error) {
-	var response *acp.PromptResponse
-	var err error
-	answered := make(chan struct{})
-	go func() {
-		response, err = sent.Wait(ctx)
-		close(answered)
-	}()
-	select {
-	case <-t.cancel:
-		if cause := session.Cancel(ctx, nil); cause != nil && ctx.Err() == nil {
-			slog.WarnContext(ctx, "ACP cancellation failed", "error", cause)
-		}
-		<-answered
-	case <-answered:
-	}
-	return response, err
 }
 
 func (c *connector) reconcilePrompt(id, turn string, response *acp.PromptResponse, cause error) {
@@ -153,7 +145,9 @@ func (c *connector) cancel(ctx context.Context, in wire.TurnRequest, _ string) (
 	var after func()
 	if bound != nil && bound.turn != nil && bound.turn.id == in.TurnID {
 		original := bound.turn
-		after = func() { close(original.cancel) }
+		// The durable request may precede the prompt write. Only this turn
+		// can consume it, even if the session advances before delivery.
+		after = func() { c.goLive(func() { original.cancel(c.ctx) }) }
 	}
 	c.mu.Unlock()
 	return value, after, nil

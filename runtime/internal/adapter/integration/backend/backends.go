@@ -43,7 +43,6 @@ type ToolPreparation func(ctx context.Context, server mcpserver.ID, tool string)
 
 type Config struct {
 	Host          framehost.Host
-	Driver        *Driver
 	Plans         backendPlans
 	Servers       serverRegistry
 	Installations plugins.Store
@@ -81,7 +80,7 @@ type entry struct {
 }
 
 type instance struct {
-	processInstance
+	framehost.InstanceRef
 	plan       framehost.BindingPlan
 	activation plugin.Activation
 	server     mcpserver.Server
@@ -91,7 +90,7 @@ type instance struct {
 var _ mcpapp.Realizer = (*Backends)(nil)
 
 func NewBackends(config Config) (*Backends, error) {
-	if !config.Host.Valid() || config.Driver == nil || lo.IsNil(config.Plans) || lo.IsNil(config.Servers) || lo.IsNil(config.Installations) || lo.IsNil(config.Packages) ||
+	if !config.Host.Valid() || lo.IsNil(config.Plans) || lo.IsNil(config.Servers) || lo.IsNil(config.Installations) || lo.IsNil(config.Packages) ||
 		config.Permission == nil || config.Permission.admission != config.Host.Admission() || config.Grants == nil || !config.Lifetime.Valid() || config.Ready == nil || config.Publish == nil {
 		return nil, errors.New("backend: backends require the Frame host, registries, permission, grants, lifetime and recovery boundary")
 	}
@@ -256,7 +255,7 @@ func (b *Backends) retire(retired *instance) error {
 	if retired == nil {
 		return nil
 	}
-	err := b.config.Host.RetireInstance(context.Background(), retired.id)
+	err := b.config.Host.RetireInstance(context.Background(), retired.ID)
 	if errors.Is(err, framehost.ErrUnavailable) {
 		return nil
 	}

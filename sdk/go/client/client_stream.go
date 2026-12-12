@@ -70,7 +70,7 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, even
 
 const defaultSSEEvent = "message"
 
-func decodeRemoteEvent(frame sse.Message, eventType reflect.Type) (any, error) {
+func decodeRemoteEvent(frame sse.ReceivedMessage, eventType reflect.Type) (any, error) {
 	if frame.Event != defaultSSEEvent {
 		return nil, invalidRemote("unexpected sse event type")
 	}
@@ -97,7 +97,7 @@ func decodeRemoteEvent(frame sse.Message, eventType reflect.Type) (any, error) {
 	}
 }
 
-func decodeRemoteRunEvent(frame sse.Message, notification *jsonrpc.Request) (any, error) {
+func decodeRemoteRunEvent(frame sse.ReceivedMessage, notification *jsonrpc.Request) (any, error) {
 	if notification.Method != notificationRunEvent {
 		return nil, invalidRemote("unexpected run notification")
 	}
@@ -105,15 +105,14 @@ func decodeRemoteRunEvent(frame sse.Message, notification *jsonrpc.Request) (any
 	if err != nil {
 		return nil, err
 	}
-	// SSE retains the previous id on ephemeral frames. Only a replayable
-	// event publishes a cursor; its two wire projections must agree.
-	if event.Event.Type.Replayable() && frame.ID != event.EventID {
+	// A control block can set the same effective cursor without identifying this event.
+	if event.Event.Type.Replayable() && (!frame.IDSet || frame.ID != event.EventID) {
 		return nil, invalidRemote("event cursor does not match its sse id")
 	}
 	return event, nil
 }
 
-func decodeRemoteRuntimeEvent(frame sse.Message, notification *jsonrpc.Request) (any, error) {
+func decodeRemoteRuntimeEvent(frame sse.ReceivedMessage, notification *jsonrpc.Request) (any, error) {
 	if notification.Method != notificationRuntimeEvent || frame.ID != "" {
 		return nil, invalidRemote("unexpected runtime notification")
 	}

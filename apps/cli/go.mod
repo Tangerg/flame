@@ -1,12 +1,12 @@
 module github.com/Tangerg/flame/apps/cli
 
-go 1.27.4
+go 1.27.5
 
 require (
-	github.com/Tangerg/acp v0.6.0
+	github.com/Tangerg/acp v0.7.0
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.15.0
+	github.com/Tangerg/frame v0.16.0
 	github.com/Tangerg/oolong/extensions/highlight v0.28.0
 	github.com/Tangerg/oolong/extensions/latex v0.31.0
 	github.com/Tangerg/oolong/extensions/markdown v0.32.0
@@ -29,7 +29,7 @@ require (
 	github.com/Tangerg/go-sdk v1.9.1-scope.2 // indirect
 	github.com/Tangerg/scope/core v0.69.0 // indirect
 	github.com/Tangerg/scope/jsonschema v0.69.0 // indirect
-	github.com/Tangerg/sse v0.1.0 // indirect
+	github.com/Tangerg/sse v0.2.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect

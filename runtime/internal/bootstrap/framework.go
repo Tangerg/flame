@@ -161,8 +161,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 			return nil, err
 		}
 	}
-	driver := backend.NewDriver(profile)
-	if err := host.RegisterDriver(driver); err != nil {
+	if err := host.RegisterDriver(profile); err != nil {
 		return nil, err
 	}
 	registry, err := plugins.NewRegistry(host, cfg.stores.Installations, packages, cfg.stores.ProviderSelections, cfg.stores.PluginCompositions)
@@ -195,7 +194,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		}
 	}
 	framework.backends, err = backend.NewBackends(backend.Config{
-		Host: host, Driver: driver, Plans: registry, Servers: registry, Installations: cfg.stores.Installations, Packages: packages,
+		Host: host, Plans: registry, Servers: registry, Installations: cfg.stores.Installations, Packages: packages,
 		Permission: permission, Grants: grants, Lifetime: owner, Ready: recovery.ready, Publish: publish,
 	})
 	if err != nil {
