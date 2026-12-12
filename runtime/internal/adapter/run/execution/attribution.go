@@ -11,8 +11,8 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-// The model Scope calls is not told which committed Effect it serves, so the
-// dispatcher passes the request to the model adapter that attributes the call.
+// Scope passes only the prepared input to each executable. Keep the
+// committed Effect that owns this dispatch, including any continuation.
 type dispatchRequestKey struct{}
 
 func bindDispatchRequest(next scoperun.Dispatcher) scoperun.Dispatcher {
@@ -60,42 +60,17 @@ type toolCallSource struct {
 }
 
 func (i *interactionSession) toolSource(ctx context.Context, bound toolcontract.Invocation) (interaction.ToolInvocation, toolCallSource, error) {
+	request, _ := ctx.Value(dispatchRequestKey{}).(scoperun.EffectRequest)
+	invocation, err := interaction.ToolInvocationFromRequest(request)
+	if err != nil {
+		return interaction.ToolInvocation{}, toolCallSource{}, err
+	}
+	if invocation.IdempotencyKey() != bound.IdempotencyKey() {
+		return interaction.ToolInvocation{}, toolCallSource{}, errors.New("execution: Tool invocation differs from its dispatch")
+	}
 	history, err := i.committedTree(ctx, i.rootID)
 	if err != nil {
 		return interaction.ToolInvocation{}, toolCallSource{}, err
-	}
-	inspection, err := i.logCache.inspect(history)
-	if err != nil {
-		return interaction.ToolInvocation{}, toolCallSource{}, err
-	}
-	var invocation interaction.ToolInvocation
-	var request scoperun.EffectRequest
-	for _, process := range inspection.Processes {
-		if _, interactionProcess := i.state.deployments.interactions[process.Program]; !interactionProcess {
-			continue
-		}
-		for _, pending := range process.PendingEffects {
-			_, tool, err := interaction.ToolCallFromEffect(pending.Request.Effect())
-			if err != nil {
-				return invocation, toolCallSource{}, err
-			}
-			if !tool {
-				continue
-			}
-			candidate, err := interaction.ToolInvocationFromRequest(pending.Request)
-			if err != nil {
-				return invocation, toolCallSource{}, err
-			}
-			if candidate.IdempotencyKey() == bound.IdempotencyKey() {
-				if invocation.Valid() {
-					return invocation, toolCallSource{}, errors.New("execution: Tool idempotency key has multiple pending owners")
-				}
-				invocation, request = candidate, pending.Request
-			}
-		}
-	}
-	if !invocation.Valid() {
-		return invocation, toolCallSource{}, errors.New("execution: Tool call has no committed invocation")
 	}
 	source, _, err := i.toolAttribution(history, request)
 	return invocation, source, err
