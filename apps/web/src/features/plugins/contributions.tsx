@@ -1,5 +1,6 @@
 import { workflowAuthors } from "./adapters/workflowAuthors";
 import { SharedEffects } from "./ui/SharedEffects";
+import { PendingTranscriptFind } from "./ui/PendingTranscriptFind";
 import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { type ThemeAccess } from "@/features/theme/public/theme";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
@@ -155,6 +156,10 @@ export function registerPackageContributions(
   themeAccess: ThemeAccess,
   saveFile: ComponentContext["saveFile"],
 ): void {
+  contributeLayout(scope, "chat.search", {
+    id: "pending-transcript-find",
+    component: PendingTranscriptFind,
+  });
   contributeLayout(scope, "app.overlay", {
     id: "installed-shared-effects",
     component: SharedEffects,

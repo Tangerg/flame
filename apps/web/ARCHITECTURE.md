@@ -135,6 +135,11 @@ The Composer owns captured draft edits and serves marked reader selections to
 installed selection actions. The transcript reader supplies the rendered message
 order and owns positioning and reveal. Conversation search owns literal matches
 and the highlights it creates within that reader.
+The visible reader can precede the installed catalog and its lazy search command.
+During that gap the client retains one unclaimed Find request for the same
+session and focus. Only an admitted transcript search that owns the effective
+shortcut can receive it. Leaving the reader or starting another interaction
+discards the request.
 The installed custom theme editor stages proposed colors. The appearance store
 owns contrast validation and the committed palette.
 The Goal row retains status and recovery and mounts the editor contributed by

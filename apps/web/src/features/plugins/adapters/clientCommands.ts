@@ -106,6 +106,10 @@ export function createComposerSlashHintRegistration(
   };
 }
 
+export function clientCommandId(installationId: string, componentId: string, localId: string) {
+  return JSON.stringify(["package", installationId, componentId, localId]);
+}
+
 export function createClientCommandRegistration(
   lifetime: ContributionScope,
   signal: AbortSignal,
@@ -139,7 +143,7 @@ export function createClientCommandRegistration(
       if (message && !signal.aborted) notifications.show({ level: "success", message });
     };
     const contribution = lifetime.add(COMMAND, {
-      id: JSON.stringify(["package", component.installationId, component.componentId, localId]),
+      id: clientCommandId(component.installationId, component.componentId, localId),
       label: { text: label },
       combo,
       run: () => {
