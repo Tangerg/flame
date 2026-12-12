@@ -154,11 +154,11 @@
     1
   );
   --press-scale: 0.96;
-  --density-row-height: 30px;
+  --density-row-height: 34px;
   --density-row-gap: 8px;
   --density-navigation-gutter: 12px;
-  --density-navigation-section-gap: 18px;
-  --density-navigation-group-gap: 10px;
+  --density-navigation-section-gap: 10px;
+  --density-navigation-group-gap: 4px;
   --fs-ui-2xs: 10px;
   --fs-ui-xs: 12px;
   --fs-ui-sm: 13px;
