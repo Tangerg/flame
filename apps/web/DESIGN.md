@@ -650,8 +650,10 @@ including Task Overview. Find a panel stays at the trailing edge of the panel
 toolbar. Material-specific actions come before it.
 Both ways to browse put a switch-to group above overview and outputs, files
 and changes, task activity, and environment and diagnostics. The switch-to group
-includes file previews and retained tabs whose plugin is unavailable. The header
-picker marks the panel on screen. Same-name panels carry their source on the same
+includes file previews and retained tabs whose plugin is unavailable. Both
+surfaces keep each panel's leading icon when it moves into that group. File
+previews use their file type. The header picker marks the panel on screen.
+Same-name panels carry their source on the same
 line in the directory and tabs. Same-name file tabs use the shortest distinguishing
 directory suffix and reveal the full path on hover or focus. Search also matches
 the full path of each open file. Both surfaces share keyboard selection. The picker

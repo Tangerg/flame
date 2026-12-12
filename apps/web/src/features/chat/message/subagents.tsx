@@ -8,7 +8,7 @@ export const subagentsView = definePlugin({
       id: "subagents",
       title: "subagents.title",
       order: 130,
-      dock: { defaultPlacement: "dock", group: "activity" },
+      dock: { defaultPlacement: "dock", group: "activity", icon: "bot" },
       component: lazy(() =>
         import(/* @flame-lazy:workspace */ "@/features/chat/message/ui/SubagentsPanel").then(
           (m) => ({

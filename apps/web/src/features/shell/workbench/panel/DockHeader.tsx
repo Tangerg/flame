@@ -3,7 +3,8 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, type ComponentProps, type RefObject } from "react";
 import { vocab, Button, Tooltip, Icon, CatalogPicker, type CatalogPickerGroup } from "@flame/ui";
 import { type as typeStep, weight } from "@flame/ui/tokens.stylex";
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, type IconName } from "@/ui/icons/index";
+import { fileIconName } from "@/ui/icons/fileIcon";
 import { ReturnButton } from "@/features/shell/workbench/panel/ReturnButton";
 import {
   type AgentDockTab,
@@ -36,6 +37,10 @@ export interface OpenDockPanel {
   filePath?: string;
 }
 
+function panelIcon(name: IconName = "panel-r") {
+  return <Icon glyph={iconGlyph(name)} size="sm" {...stylex.props(vocab.muted)} />;
+}
+
 function useDockCatalogGroups(
   groups: ContextDockDestinationGroup[],
   openPanels: ReadonlyMap<string, OpenDockPanel>,
@@ -43,7 +48,7 @@ function useDockCatalogGroups(
 ): CatalogPickerGroup[] {
   const t = useT();
   type Item = CatalogPickerGroup["items"][number];
-  const openKeywords = new Map<string, string[]>();
+  const openItems = new Map<string, Item>();
   const catalog = groups.flatMap((group) => {
     const label = t(group.title);
     const items: Item[] = [];
@@ -57,18 +62,28 @@ function useDockCatalogGroups(
         ...(destination.title.unqualified ? [destination.title.unqualified] : []),
         ...(searchHint ? [searchHint] : []),
       ];
-      if (openPanels.has(id)) openKeywords.set(id, keywords);
-      else items.push({ id, label: destination.title.label, keywords });
+      const item = {
+        id,
+        label: destination.title.label,
+        keywords,
+        leading: panelIcon(destination.icon),
+      };
+      if (openPanels.has(id)) openItems.set(id, item);
+      else items.push(item);
     }
     return items.length ? [{ id: group.id, label, items }] : [];
   });
   if (!openPanels.size) return catalog;
-  const alreadyOpen = Array.from(openPanels, ([id, { label, filePath }]) => ({
-    id,
-    label,
-    keywords: [...(openKeywords.get(id) ?? [id]), ...(filePath ? [filePath] : [])],
-    active: id === currentViewId,
-  }));
+  const alreadyOpen = Array.from(openPanels, ([id, { label, filePath }]) => {
+    const item = openItems.get(id);
+    return {
+      id,
+      label,
+      leading: filePath ? panelIcon(fileIconName(filePath)) : (item?.leading ?? panelIcon()),
+      keywords: [...(item?.keywords ?? [id]), ...(filePath ? [filePath] : [])],
+      active: id === currentViewId,
+    };
+  });
   return [{ id: "open", label: t("contextDock.group.open"), items: alreadyOpen }, ...catalog];
 }
 

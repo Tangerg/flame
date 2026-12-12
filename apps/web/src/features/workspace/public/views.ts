@@ -4,6 +4,7 @@ import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { type ComponentType, type ReactNode } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
+import { type IconName } from "@/ui/icons/index";
 export interface WorkspaceFileRendererProps {
   cwd?: string;
   path: string;
@@ -36,6 +37,7 @@ export interface WorkspaceViewSpec {
     defaultPlacement: "dock" | "main";
     minInlineSize?: number;
     group?: ContextDockGroupId;
+    icon?: IconName;
     restoreDockOnReturn?: true;
   };
   fileBrowser?: true;

@@ -1,4 +1,5 @@
 import { type MessageKey } from "@/lib/i18n/index";
+import { type IconName } from "@/ui/icons/index";
 import {
   type ContextDockGroupId,
   type WorkspaceViewDisplayTitle,
@@ -8,6 +9,7 @@ import {
 interface ContextDockItem {
   viewId: string;
   title: WorkspaceViewDisplayTitle;
+  icon?: IconName;
   searchHint?: MessageKey;
   order?: number;
 }
@@ -38,7 +40,7 @@ export function contextDockDestinationGroups(
 ): ContextDockDestinationGroup[] {
   const items = new Map<ContextDockGroupId, ContextDockItem[]>();
   for (const view of views) {
-    const group = view.dock?.group;
+    const { group, icon } = view.dock ?? {};
     if (!group) continue;
     const title = titleFor(view.id);
     if (!title) continue;
@@ -46,6 +48,7 @@ export function contextDockDestinationGroups(
     destinations.push({
       viewId: view.id,
       title,
+      icon,
       searchHint: view.material ? searchHints.get(view.material) : undefined,
       order: view.order,
     });

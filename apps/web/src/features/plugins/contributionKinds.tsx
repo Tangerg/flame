@@ -52,19 +52,30 @@ const fileReader = { defaultPlacement: "dock", group: "files" } satisfies DockPl
 const environmentPanel = { defaultPlacement: "main", group: "environment" } satisfies DockPlacement;
 
 const materialDockPlacement = new Map<string, DockPlacement>([
-  ["diff", { ...fileReader, minInlineSize: 600 }],
-  ["document", { defaultPlacement: "dock", group: "outputs", minInlineSize: 560 }],
-  ["diagnostics", environmentPanel],
-  ["usage", environmentPanel],
-  ["usage-live", { defaultPlacement: "dock", group: "environment" }],
+  ["diff", { ...fileReader, icon: "file-diff", minInlineSize: 600 }],
+  [
+    "document",
+    { defaultPlacement: "dock", group: "outputs", icon: "file-output", minInlineSize: 560 },
+  ],
+  ["diagnostics", { ...environmentPanel, icon: "bug" }],
+  ["usage", { ...environmentPanel, icon: "chart" }],
+  ["usage-live", { defaultPlacement: "dock", group: "environment", icon: "gauge" }],
 ]);
 
 const installedWorkspaceViews = new Map<string, Pick<WorkspaceViewSpec, "dock" | "fileBrowser">>([
-  [tupleKey("flame.file-browser", "files"), { dock: fileReader, fileBrowser: true }],
-  [tupleKey("flame.task-worktrees", "tasks"), { dock: fileReader }],
-  [tupleKey("flame.workspace-console", "terminal"), { dock: fileReader }],
-  [tupleKey("flame.workspace-console", "browser"), { dock: fileReader }],
-  [tupleKey("flame.trajectory", "trajectory"), { dock: { defaultPlacement: "dock", group: "activity" } }],
+  [
+    tupleKey("flame.file-browser", "files"),
+    { dock: { ...fileReader, icon: "folder" }, fileBrowser: true },
+  ],
+  [tupleKey("flame.task-worktrees", "tasks"), { dock: { ...fileReader, icon: "fork" } }],
+  [tupleKey("flame.workspace-console", "terminal"), { dock: { ...fileReader, icon: "terminal" } }],
+  [tupleKey("flame.workspace-console", "browser"), { dock: { ...fileReader, icon: "globe" } }],
+  [
+    tupleKey("flame.trajectory", "trajectory"),
+    {
+      dock: { defaultPlacement: "dock", group: "activity", icon: "activity" },
+    },
+  ],
 ]);
 
 export function operationBinding(
