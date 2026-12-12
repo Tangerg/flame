@@ -359,8 +359,8 @@ const TOOL_SEARCH_CALL = settledTool(
     names: ["schedules_list", "schedules_create"],
     message: [
       "Available on the next step:",
-      "  - schedules_list: List recurring schedules with their instructions and timing.",
-      "  - schedules_create: Create a recurring schedule that starts a new agent session with the given instructions.",
+      "  - schedules_list: List scheduled tasks with their instructions, timing and next run.",
+      "  - schedules_create: Schedule a recurring task that starts a new agent session on each run.",
     ].join("\n"),
   }),
 );
@@ -454,7 +454,11 @@ const SCHEDULES_CALL = settledTool(
         model_selection: { provider: "", model: "", reasoning_effort: "" },
         created_at: "2026-07-01T10:15:21.634Z",
         next_run_at: "2026-08-01T03:00:00Z",
-        latest_run: { session_id: SESSION_ID, run_id: "run_20260731", fired_at: "2026-07-31T03:00:00Z" },
+        latest_run: {
+          session_id: SESSION_ID,
+          run_id: "run_20260731",
+          fired_at: "2026-07-31T03:00:00Z",
+        },
       },
       {
         id: "sch_weekly",
@@ -466,7 +470,11 @@ const SCHEDULES_CALL = settledTool(
         cwd: "",
         model_selection: { provider: "", model: "", reasoning_effort: "" },
         created_at: "2026-06-01T09:00:13.217Z",
-        latest_run: { session_id: SESSION_ID, run_id: "run_20260727", fired_at: "2026-07-27T09:00:00Z" },
+        latest_run: {
+          session_id: SESSION_ID,
+          run_id: "run_20260727",
+          fired_at: "2026-07-27T09:00:00Z",
+        },
       },
     ],
     next_cursor: "",

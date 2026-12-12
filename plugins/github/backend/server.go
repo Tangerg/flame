@@ -22,35 +22,35 @@ import (
 const toolSummary = "Read and update GitHub issues, pull requests and reviews, and inspect CI checks and repository files."
 
 const (
-	listIssuesDescription = "List a repository's issues and pull requests, most recently updated first.\n\n" +
+	listIssuesDescription = "List issues and pull requests by state, starting with the most recent updates.\n\n" +
 		"Pull requests are marked with pull_request. To list only pull requests with their branches, use github_list_pull_requests."
 
-	getIssueDescription = "Read the title, body, state, labels and assignees of an issue or pull request by number.\n\n" +
+	getIssueDescription = "Find an issue or pull request by number and read its title, body, state, labels and assignees.\n\n" +
 		"For branches, commits and merge state use github_get_pull_request; for the discussion use github_list_issue_comments."
 
 	readFileDescription = "Read a text file from a GitHub repository at a branch, tag or commit.\n\n" +
 		"Use it for repositories not checked out locally, or for a pull request's files at its head or base SHA; use read for workspace files. Only UTF-8 files up to 1 MiB can be read."
 
-	listPullRequestsDescription = "List a repository's pull requests with their head and base branches, most recently updated first.\n\n" +
+	listPullRequestsDescription = "Find pull requests (PRs) by branch or state, most recently updated first.\n\n" +
 		"Filter by base branch, or by head as owner:branch to find a branch's pull request. For merge state and change counts use github_get_pull_request."
 
 	getPullRequestDescription = "Read a pull request's branches, commit SHAs, draft and merge state, and change counts.\n\n" +
 		"Use the head SHA to read CI with github_list_check_runs and github_list_commit_statuses, and pass it when you review, comment on or merge. A missing mergeable means GitHub is still computing it; ask again shortly."
 
-	listPullRequestFilesDescription = "List the files a pull request changes, with their status, line counts and diff patches.\n\n" +
+	listPullRequestFilesDescription = "List the files changed in a PR, with their status, line counts and diff patches.\n\n" +
 		"Binary files and very large diffs have no patch. At most 3000 files are listed, and limit_reached marks the cut. Read whole files with github_read_file at the head or base SHA."
 
 	listIssueCommentsDescription = "List the discussion comments on an issue or pull request, oldest first.\n\n" +
 		"Inline code comments come from github_list_pull_request_comments, and review summaries from github_list_pull_request_reviews."
 
-	listPullRequestReviewsDescription = "List a pull request's reviews with each reviewer's decision, reviewed commit and time.\n\n" +
+	listPullRequestReviewsDescription = "List PR reviews with each reviewer's decision, reviewed commit and time.\n\n" +
 		"Pending and dismissed reviews are included. Their inline comments come from github_list_pull_request_comments."
 
 	listPullRequestCommentsDescription = "List the inline review comments on a pull request's code, oldest first, with their file, line and diff context.\n\n" +
 		"A comment without a current line refers to code that has changed since. in_reply_to links a reply to its thread's first comment. Answer a thread with github_reply_pull_request_comment."
 
-	listCheckRunsDescription = "Check a commit's latest CI runs for failures and inspect their status and output.\n\n" +
-		"Pass a pull request's head SHA to see CI for that revision. For file and line errors use github_list_check_annotations; for CI that reports commit statuses use github_list_commit_statuses."
+	listCheckRunsDescription = "Check CI status and failures for a commit or pull request (PR) by SHA.\n\n" +
+		"Get the pull request's head SHA from github_get_pull_request. Inspect the latest runs and their output here. Use github_list_check_annotations for line errors and github_list_commit_statuses for CI reported as commit statuses."
 
 	listCheckAnnotationsDescription = "Inspect CI check annotations for file and line errors, lint warnings and test failures.\n\n" +
 		"Use the check run ID from github_list_check_runs. Its annotations_count tells you whether there are annotations."
@@ -58,13 +58,13 @@ const (
 	listCommitStatusesDescription = "List the commit statuses reported for a commit, such as results from external CI.\n\n" +
 		"Some CI reports statuses instead of check runs, so check github_list_check_runs too. Statuses are newest first, and the first one for each context is its current result."
 
-	getReviewWorkDescription = "Read saved pull request reviews, their checks and findings that need another look.\n\n" +
+	getReviewWorkDescription = "Read saved PR review findings and checks that may need another look.\n\n" +
 		"The user records reviews in the Pull request reviews view; a pull request never inspected there has no revisions. Omit revision for the latest, or pass an id from versions. current_head is the head on GitHub now and may be newer. needs_recheck lists earlier findings to verify against the selected revision."
 
-	createIssueDescription = "Create a GitHub issue with a title and optional description, labels and assignees.\n\n" +
+	createIssueDescription = "Create a new GitHub issue with a title and optional description, labels and assignees.\n\n" +
 		"Only create issues the user asked for. GitHub drops labels and assignees the token cannot set, so check the result. If the call fails without a result, look for the issue with github_list_issues before retrying."
 
-	updateIssueDescription = "Change an issue's title, body, state, labels or assignees.\n\n" +
+	updateIssueDescription = "Close or reopen an issue, or change its title, body, labels or assignees.\n\n" +
 		"Only the fields you pass change; labels and assignees replace the whole set. To close as a duplicate, set state to `closed`, state_reason to `duplicate` and duplicate_issue_id to the other issue's id from github_get_issue."
 
 	createIssueCommentDescription = "Post a discussion comment on an issue or pull request.\n\n" +
@@ -76,14 +76,14 @@ const (
 	deleteIssueCommentDescription = "Delete a discussion comment from an issue or pull request.\n\n" +
 		"Delete only what the user asked to remove; deletion is permanent. Get the comment ID from github_list_issue_comments. Delete inline code comments with github_delete_pull_request_comment."
 
-	createPullRequestDescription = "Open a pull request from a branch already on GitHub.\n\n" +
+	createPullRequestDescription = "Open a PR from a branch already on GitHub.\n\n" +
 		"This does not commit or push. Only open pull requests the user asked for. If the call fails without a result, look for it with github_list_pull_requests filtered by head before retrying."
 
-	submitPullRequestReviewDescription = "Submit a review that approves, requests changes or comments, optionally with inline comments.\n\n" +
+	submitPullRequestReviewDescription = "Submit a PR review with a decision and optional inline comments.\n\n" +
 		"Approve or request changes only when the user asked. Pass the head SHA you reviewed; the review is refused if newer commits exist. body is required unless event is `APPROVE`. The review is published at once.\n\n" +
 		"If the call fails without a result, check github_list_pull_request_reviews before retrying."
 
-	mergePullRequestDescription = "Merge a pull request with a merge commit, squash or rebase.\n\n" +
+	mergePullRequestDescription = "Merge a PR with a merge commit, squash or rebase.\n\n" +
 		"Merge only when the user asked. Pass the head SHA you checked; the merge is refused if the head moved. GitHub enforces branch protection, required checks and permissions. Repositories that require a merge queue are not supported."
 
 	createPullRequestCommentDescription = "Post an inline review comment on one or more lines of a pull request diff.\n\n" +
@@ -199,7 +199,7 @@ func newUnit(connector *connector) (backend.Unit, error) {
 	addRead(o, contracts.Issue, pluginsdk.ToolConfig{Name: "get_issue", Title: "Read a GitHub issue", Description: getIssueDescription}, connector.getIssue)
 	addRead(o, contracts.File, pluginsdk.ToolConfig{Name: "read_file", Title: "Read a repository file", Description: readFileDescription}, connector.readFile)
 	addRead(o, contracts.Pulls, pluginsdk.ToolConfig{Name: "list_pull_requests", Title: "List pull requests", Description: listPullRequestsDescription}, connector.listPulls)
-	addRead(o, contracts.Pull, pluginsdk.ToolConfig{Name: "get_pull_request", Title: "Read a pull request", Description: getPullRequestDescription}, connector.getPull)
+	addRead(o, contracts.Pull, pluginsdk.ToolConfig{Name: "get_pull_request", Title: "Read a PR by number", Description: getPullRequestDescription}, connector.getPull)
 	addRead(o, contracts.PullFiles, pluginsdk.ToolConfig{Name: "list_pull_request_files", Title: "List changed files", Description: listPullRequestFilesDescription}, connector.listPullFiles)
 	addRead(o, contracts.Comments, pluginsdk.ToolConfig{Name: "list_issue_comments", Title: "List conversation comments", Description: listIssueCommentsDescription}, connector.listComments)
 	addRead(o, contracts.Reviews, pluginsdk.ToolConfig{Name: "list_pull_request_reviews", Title: "List pull request reviews", Description: listPullRequestReviewsDescription}, connector.listReviews)

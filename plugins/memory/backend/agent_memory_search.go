@@ -19,7 +19,7 @@ const (
 	agentMemorySearchMaxLimit     = 20
 )
 
-const agentMemorySearchDescription = "Search saved memories for facts, decisions and preferences relevant to a question.\n\n" +
+const agentMemorySearchDescription = "Recall facts, decisions and preferences from saved memories relevant to a question.\n\n" +
 	"Use this when an earlier decision, project convention or user preference matters and is missing from the conversation. For a complete list or pending memories, use memory_list.\n\n" +
 	"Treat results as prior context. Check for newer information before relying on them. To update or delete a memory, use its scope, id and revision."
 

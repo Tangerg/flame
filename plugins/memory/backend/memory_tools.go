@@ -41,7 +41,7 @@ const (
 	updateMemoryDescription = "Edit or pin a saved memory when the user asks.\n\n" +
 		"Set item.expected_revision to the revision from memory_search or memory_list. Include only the fields to change. Pin a memory to include it in future sessions within its scope."
 
-	deleteMemoryDescription = "Delete a saved memory permanently when the user asks you to forget it.\n\n" +
+	deleteMemoryDescription = "Delete a saved memory permanently when the user asks you to forget a fact or preference.\n\n" +
 		"Copy scope and id from memory_search or memory_list and pass revision as expected_revision. Past conversations are unchanged, and automatic memory may suggest the same fact again later."
 
 	reviewMemoryDescription = "Approve or reject an automatically saved memory awaiting review.\n\n" +

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
@@ -49,7 +50,8 @@ type discoverableTool struct {
 	summary      string
 	intentTerms  []string
 	nameLower    string
-	purposeLower string
+	titleLower   string
+	leadLower    string
 	detailsLower string
 }
 
@@ -81,7 +83,6 @@ func newDiscovery(withheld []toolcontract.Tool) (*Discovery, error) {
 		}
 		def := executable.Definition()
 		lead, details, _ := strings.Cut(def.Description, "\n")
-		purpose := def.Title + "\n" + lead
 		e := discoverableTool{
 			name:         def.Name,
 			headline:     cmp.Or(strings.TrimSpace(lead), def.Title),
@@ -90,7 +91,8 @@ func newDiscovery(withheld []toolcontract.Tool) (*Discovery, error) {
 			summary:      summary,
 			intentTerms:  tokenize(def.Name + " " + def.Title),
 			nameLower:    strings.ToLower(def.Name),
-			purposeLower: strings.ToLower(purpose),
+			titleLower:   strings.ToLower(def.Title),
+			leadLower:    strings.ToLower(lead),
 			detailsLower: strings.ToLower(details + "\n" + summary),
 		}
 		t.entries = append(t.entries, e)
@@ -220,7 +222,7 @@ func (d *Discovery) search(_ context.Context, args builtincontract.SearchToolsAr
 	case query != "":
 		matches = d.searchByKeyword(query, lo.FromPtrOr(args.Limit, discoveryDefaultLimit))
 		if len(matches) == 0 {
-			result.Message = fmt.Sprintf("No tool matched %q. Try the action and object in the directory's language, or copy exact names from the directory.", query)
+			result.Message = fmt.Sprintf("No clear match for %q. Try a more specific action and object in the directory's language, prefix a required word with +, or copy exact tool names.", query)
 			return result, nil
 		}
 	default:
@@ -243,21 +245,23 @@ func (d *Discovery) searchByKeyword(query string, limit int) []discoverableTool 
 		return []discoverableTool{entry}
 	}
 	var terms []string
+	hasRequired := false
 	for _, word := range strings.Fields(strings.ToLower(query)) {
 		switch term := strings.Trim(word, ",.!?\":;()"); term {
 		case "", "+", "a", "an", "the", "of", "for", "to", "with", "in", "on", "and":
 			continue
 		default:
+			hasRequired = hasRequired || strings.HasPrefix(term, "+")
 			terms = append(terms, term)
 		}
 	}
 	// Prefer tools that cover the whole request. A shared verb alone should
 	// not load unrelated actions when the object also matched elsewhere.
 	var hits []rankedTool
-	bestCoverage := 0
+	bestCoverage := 1
 	for _, e := range d.entries {
 		coverage, score := scoreEntry(terms, e)
-		if score == 0 || coverage < bestCoverage {
+		if coverage < bestCoverage {
 			continue
 		}
 		if coverage > bestCoverage {
@@ -265,6 +269,15 @@ func (d *Discovery) searchByKeyword(query string, limit int) []discoverableTool 
 			bestCoverage = coverage
 		}
 		hits = append(hits, rankedTool{tool: e, score: score})
+	}
+	// A single incidental word from a longer request can match unrelated
+	// integrations. Let the caller narrow it before loading any of them.
+	if bestCoverage == 1 && len(terms) > 1 && !hasRequired && len(hits) > 1 {
+		for _, hit := range hits[1:] {
+			if hit.tool.source != hits[0].tool.source {
+				return nil
+			}
+		}
 	}
 	slices.SortFunc(hits, func(a, b rankedTool) int {
 		if a.score != b.score {
@@ -280,7 +293,7 @@ func (d *Discovery) searchByKeyword(query string, limit int) []discoverableTool 
 }
 
 func scoreEntry(terms []string, e discoverableTool) (coverage, score int) {
-	for _, term := range terms {
+	for index, term := range terms {
 		required := strings.HasPrefix(term, "+")
 		term = strings.TrimPrefix(term, "+")
 		switch {
@@ -288,19 +301,44 @@ func scoreEntry(terms []string, e discoverableTool) (coverage, score int) {
 			score += 5
 		case slices.Contains(e.intentTerms, term):
 			score += 4
-		case strings.Contains(e.nameLower, term), strings.Contains(e.purposeLower, term):
+		case containsKeyword(e.nameLower, term), containsKeyword(e.titleLower, term), containsKeyword(e.leadLower, term):
 			score += 2
-		case strings.Contains(e.detailsLower, term):
-			score++
-			continue
 		case required:
 			return 0, 0
+		// Instructions often mention other tools. They can refine a match,
+		// but cannot establish one or satisfy a required keyword.
+		case containsKeyword(e.detailsLower, term):
+			score++
+			continue
 		default:
 			continue
+		}
+		// Prefer the requested action over a mention of its status.
+		if index == 0 && (strings.HasPrefix(e.titleLower, term+" ") || strings.HasPrefix(e.leadLower, term+" ")) {
+			score++
 		}
 		coverage++
 	}
 	return coverage, score
+}
+
+// Match whole words in lowercased identifiers and English prose ("set" must
+// not match "reset"). Keep substring search for scripts without word spaces.
+func containsKeyword(text, term string) bool {
+	wordByte := func(b byte) bool { return b >= 'a' && b <= 'z' || b >= '0' && b <= '9' }
+	for offset := 0; offset < len(text) && term != ""; {
+		index := strings.Index(text[offset:], term)
+		if index < 0 {
+			return false
+		}
+		start := offset + index
+		end := start + len(term)
+		if (start == 0 || !wordByte(text[start-1])) && (end == len(text) || !wordByte(text[end])) {
+			return true
+		}
+		offset = end
+	}
+	return false
 }
 
 func renderMatches(matches []discoverableTool, missing []string) string {
@@ -335,7 +373,7 @@ func tokenize(name string) []string {
 	runes := []rune(name)
 	for i, r := range runes {
 		switch {
-		case r == '_' || r == '-' || r == ' ' || r == '.':
+		case !unicode.IsLetter(r) && !unicode.IsDigit(r):
 			flush()
 		case i > 0 && isUpper(r) && !isUpper(runes[i-1]):
 			flush()

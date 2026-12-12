@@ -172,8 +172,8 @@ export function createBackend(
       tool: "js_reset",
       title: "Reset the JavaScript worker",
       description:
-        "Discard the variables and references used by computer_js.\n\n" +
-        "Use this to start with a fresh worker. Resetting leaves actions on the computer in place. Read computer_context again for the new worker_id before continuing.",
+        "Discard the JavaScript worker's variables and references.\n\n" +
+        "Use this when computer_js needs a fresh worker. Resetting leaves actions on the computer in place. Read computer_context again for the new worker_id before continuing.",
       args: z
         .looseObject({})
         .optional()

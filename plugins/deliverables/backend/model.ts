@@ -221,7 +221,7 @@ export const modelTools = {
     name: "read_slides",
     title: "Read presentation slides",
     description: [
-      "Read presentation slides, elements and text with the IDs needed to edit a PPTX.",
+      "Read presentation slides, elements and text with their IDs in a PPTX file.",
       'Without path it returns the slide size, the layouts insertSlide accepts, and each slide with its element and note counts. Then call again with the returned revision, its source_sha256 and a path such as ["slides","0","elements"] or ["slides","0","notes"]. Each element has its id, kind, frame in EMUs (914400 per inch), text runs with the ids replaceText needs, and chart data; a chart whose workbook is `mixed` cannot take setChartData.',
       "Copy current values into an operation's expect exactly, then send the operations with deliverables_edit or deliverables_suggest. For XLSX use deliverables_read_sheets; for DOCX, deliverables_read_blocks.",
     ].join("\n\n"),
@@ -231,7 +231,7 @@ export const modelTools = {
     name: "read_sheets",
     title: "Read workbook sheets",
     description: [
-      "Read worksheet names and spreadsheet cells with the values needed to edit an XLSX workbook.",
+      "Read workbook sheets, spreadsheet cells and formulas in an XLSX file.",
       'Without path it returns each sheet\'s id, name, size and cell counts. Then call again with the returned revision, its source_sha256 and a path such as ["sheets","0","cells"] or ["sheets","0","locked"]. Each cell has its ref, its exact expect, the value it shows (a formula result stays blank until deliverables_recalculate runs) and, when one exists, the setCell value that reproduces it. Locked ranges in merges, tables and shared formulas refuse setCell.',
       'Address a cell in setCell as "<sheet id>!<ref>" and copy its expect exactly; an empty cell\'s expect is "". A sheet id is also the sheet_part for CSV export with deliverables_export. For PPTX use deliverables_read_slides; for DOCX, deliverables_read_blocks.',
     ].join("\n\n"),
@@ -241,7 +241,7 @@ export const modelTools = {
     name: "read_blocks",
     title: "Read document blocks",
     description: [
-      "Read paragraphs and tables with the IDs needed to edit a DOCX file.",
+      "Read paragraphs and tables in a DOCX file with their block and text run IDs.",
       'Without path it returns block, paragraph and table counts and each heading with its block index. Then call again with the returned revision, its source_sha256 and a path such as ["blocks"] or ["blocks","12"]. A paragraph has its block id, expect, style ("" when none), list and alignment, and text runs with the ids replaceText needs; a table has its cell text.',
       "Copy a block's expect exactly into insertParagraph (with after), deleteBlock or setParagraphStyle, and a run's text into replaceText's expect. Block ids are positions in that revision. Text in headers, footers and text boxes is in the inspection items of deliverables_read. For PPTX use deliverables_read_slides; for XLSX, deliverables_read_sheets.",
     ].join("\n\n"),
@@ -278,9 +278,9 @@ export const modelTools = {
   },
   create: {
     name: "create",
-    title: "Create a document",
+    title: "Create a document, workbook or slides",
     description: [
-      "Create a Word document (DOCX), spreadsheet (XLSX) or presentation (PPTX) from structured content.",
+      "Create a new Word document (DOCX), Excel spreadsheet (XLSX) or PowerPoint presentation (PPTX).",
       "Read the format's content schema with deliverables_read_catalog (section `create`, or `example` for a complete sample) and pass the content object directly. The result identifies the new document and its first revision.",
       "Formula results are not computed on creation; run deliverables_recalculate before relying on them. Check the layout with deliverables_render. To start from an existing file instead, use deliverables_copy or deliverables_import.",
     ].join("\n\n"),
@@ -294,9 +294,9 @@ export const modelTools = {
   },
   edit: {
     name: "edit",
-    title: "Edit a document",
+    title: "Edit a document, workbook or slides",
     description: [
-      "Edit a document, spreadsheet, presentation or PDF and save a new revision.",
+      "Edit a document, spreadsheet, presentation or PDF and save the changes as a revision.",
       "Read the format's edit schema with deliverables_read_catalog (section `edit`), and the IDs and expected values with deliverables_read_slides, deliverables_read_sheets or deliverables_read_blocks, or deliverables_read for PDFs. All operations apply together or not at all, and parts of the file you do not touch stay as they are.",
       "The new revision starts without renders or reviews. In an XLSX, edits clear formula results until deliverables_recalculate runs. To propose changes for the user to adopt instead, use deliverables_suggest.",
     ].join("\n\n"),
@@ -366,7 +366,7 @@ export const modelTools = {
     name: "restore",
     title: "Restore an earlier revision",
     description: [
-      "Make an earlier revision current again by saving its content as a new revision.",
+      "Restore an earlier revision by saving its content as a new revision.",
       "Find revisions with deliverables_list_revisions. Every revision in between stays in history. The call is refused if the earlier revision's content is already current. The new revision starts without renders or reviews.",
     ].join("\n\n"),
     input: schemas.restore.extend({
@@ -524,7 +524,7 @@ export const viewPage = {
   name: "view_page",
   title: "View a rendered page",
   description: [
-    "View one rendered page as an image.",
+    "Show a rendered PDF page as an image to inspect its layout.",
     'Get page asset_id values from deliverables_read_assessment with path ["report","pages"] after deliverables_render. Judge layout from the image; extracted text does not show it. Viewing a page records no review; use deliverables_review for that.',
   ].join("\n\n"),
   input: z.strictObject({

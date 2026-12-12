@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -15,6 +16,7 @@ import (
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
@@ -23,10 +25,16 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 		title     = "Create a journal entry"
 	)
 	remote := sdk.NewServer(&sdk.Implementation{Name: "notes"}, nil)
-	remote.AddTool(&sdk.Tool{Name: "create", Title: title, InputSchema: jsontext.Value(`{"type":"object"}`)},
-		func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-			return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "created"}}}, nil
-		})
+	create := func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "created"}}}, nil
+	}
+	remote.AddTool(&sdk.Tool{Name: "create", Title: title, InputSchema: jsontext.Value(`{"type":"object"}`)}, create)
+	remote.AddTool(&sdk.Tool{
+		Name:        "profile",
+		Title:       "Create a directory entry for a journalist",
+		Description: "Add a writer to the directory.\n\nUse notes_create for a journal entry.",
+		InputSchema: jsontext.Value(`{"type":"object"}`),
+	}, create)
 	transport := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil))
 	t.Cleanup(transport.Close)
 	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
@@ -36,17 +44,18 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 		if toolResultNamed(request, modelTool) != nil {
 			return completedTextResponse("created"), nil
 		}
-		for _, tool := range request.Tools {
-			if tool.Name == modelTool {
-				return toolCallResponse(chat.ToolCall{ID: "create-note", Name: modelTool, Arguments: `{}`}), nil
-			}
+		if slices.ContainsFunc(request.Tools, func(tool toolcontract.Definition) bool { return tool.Name == "notes_profile" }) {
+			t.Error("a search requiring journal loaded the journalist directory tool")
+		}
+		if slices.ContainsFunc(request.Tools, func(tool toolcontract.Definition) bool { return tool.Name == modelTool }) {
+			return toolCallResponse(chat.ToolCall{ID: "create-note", Name: modelTool, Arguments: `{}`}), nil
 		}
 		if result := toolResultNamed(request, string(builtin.SearchTools)); result != nil {
 			t.Errorf("search by title did not make %s callable: %+v", modelTool, result.Output)
 			return completedTextResponse("missing tool"), nil
 		}
 		return toolCallResponse(chat.ToolCall{
-			ID: "discover-note", Name: string(builtin.SearchTools), Arguments: `{"query":"+journal entry","limit":1}`,
+			ID: "discover-note", Name: string(builtin.SearchTools), Arguments: `{"query":"+journal entry","limit":2}`,
 		}), nil
 	})})
 	if err != nil {
@@ -61,9 +70,9 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 		Name: "notes", Enabled: true, HandshakeSeconds: 0,
 		Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: transport.URL},
 	}, "register-notes")
-	tools := runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
-	if tools[0].Title != title || tools[0].ModelName != modelTool {
-		t.Fatalf("advertised tool lost its title or call name: %+v", tools[0])
+	tools := runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 2 })
+	if !slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Title == title && tool.ModelName == modelTool }) {
+		t.Fatalf("advertised tool lost its title or call name: %+v", tools)
 	}
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "titled tool"})

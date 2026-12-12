@@ -34,10 +34,10 @@ const (
 		"Use a2a_list_agents to choose the recipient. Each call starts a new conversation. Include the goal, necessary context and expected result, and share only information the user has authorized. You cannot answer follow-up questions.\n\n" +
 		"The result holds the agent's reply in value_json, or the task it started. Track a task with a2a_get_task and stop it with a2a_cancel_task, passing the returned request_id. If delivery is uncertain, avoid sending again. A second message can start duplicate work."
 
-	getTaskDescription = "Check the status and results of a remote task started by a2a_send_message.\n\n" +
+	getTaskDescription = "Check the status and results of a task sent to a remote agent.\n\n" +
 		"value_json holds the task with the agent's latest message and results. Check again later until state is TASK_STATE_COMPLETED, TASK_STATE_FAILED, TASK_STATE_CANCELED or TASK_STATE_REJECTED. TASK_STATE_INPUT_REQUIRED or TASK_STATE_AUTH_REQUIRED means the agent needs something these tools cannot send; tell the user."
 
-	cancelTaskDescription = "Ask a remote agent to stop a task started by a2a_send_message.\n\n" +
+	cancelTaskDescription = "Ask a remote agent to stop a task in progress.\n\n" +
 		"The returned state shows whether the task stopped; the agent may finish or refuse instead. If the call fails, check the task with a2a_get_task before retrying."
 )
 

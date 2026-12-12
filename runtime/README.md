@@ -214,7 +214,11 @@ Tool, call `search_tools` with either `{"names":["web_search","web_fetch"]}`
 or a keyword query such as `{"query":"edit spreadsheet","limit":3}`. Exact
 selection accepts up to 20 entries in order and loads each available name
 once. The response identifies missing names. Keyword queries load up to five
-matches by default. Only the returned names become callable on the next step.
+matches by default. Use words from the Tool name, title or first description
+line. Usage notes can refine the order of matches. When only one word in a
+longer query matches across multiple sources, narrow the query or prefix a
+required word with `+`, as in `+journal entry`. Only the returned names
+become callable on the next step.
 
 Workspace observations use the Session's stored reference.
 `workspaces.list` counts current Session bindings by their stored path and

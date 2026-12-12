@@ -116,7 +116,7 @@ func (l lspInput) position() (lspPosition, bool, error) {
 	}
 }
 
-const lspDescription = "Find symbol definitions, references, implementations and callers, or inspect file diagnostics.\n\n" +
+const lspDescription = "Find a symbol's definition, references, implementations and callers, or inspect file diagnostics.\n\n" +
 	"`definition`, `references`, `implementation`, `hover`, `incoming_calls` (callers) and `outgoing_calls` (callees) take path, line and character. `document_symbols` and `diagnostics` take path. `workspace_symbols` takes query.\n\n" +
 	"Positions start at 1, and character counts UTF-16 code units; results use path:line:character. Go and TypeScript are supported by default. Use grep for plain-text search."
 

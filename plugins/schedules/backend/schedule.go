@@ -24,11 +24,11 @@ const (
 )
 
 const (
-	listSchedulesDescription = "List recurring schedules with their instructions and timing.\n\n" +
+	listSchedulesDescription = "List scheduled tasks with their instructions, timing and next run.\n\n" +
 		"Use id to run a schedule now. To edit or delete it, also pass its revision as expected_revision. Check next_run_at for the next start and latest_run for the last session. Paused schedules have no next_run_at.\n\n" +
 		"Schedules are listed newest first. When next_cursor is not empty, pass it as cursor for the next page."
 
-	createScheduleDescription = "Create a recurring schedule that starts a new agent session with the given instructions.\n\n" +
+	createScheduleDescription = "Schedule a recurring task that starts a new agent session on each run.\n\n" +
 		"Use it only when the user asks for work to repeat on a schedule, not for the current task, a one-time action or a long-running goal. Each session works alone, so write instructions that make sense without this conversation.\n\n" +
 		"The schedule starts enabled. Check next_run_at against the requested local time. Change or pause it with schedules_update. Run it immediately only if the user asks."
 

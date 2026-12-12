@@ -53,7 +53,7 @@ const (
 	searchDescription = "Search the web for sources and return page titles, URLs and snippets.\n\n" +
 		"Use a focused query for current information or independent sources. Open relevant results with web_fetch to check the evidence before citing them."
 
-	fetchDescription = "Read a public web page by URL as Markdown, HTML or plain text.\n\n" +
+	fetchDescription = "Open a public web page by URL and read it as Markdown, HTML or plain text.\n\n" +
 		"Open a URL directly when you already have one. Use web_search to find sources or web_request for API responses.\n\n" +
 		"The first page contains up to 8,192 characters. Pass snapshot_id and next_offset to web_read_page to continue from the same copy."
 

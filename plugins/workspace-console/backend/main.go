@@ -21,7 +21,7 @@ const (
 	readTerminalDescription = "Read recent output from the Dock terminal the user shared.\n\n" +
 		"Use the reference in the user's message. If sharing ended, ask the user to share the terminal again. The output can contain terminal control sequences. Use shell to run your own commands."
 
-	readBrowserPageDescription = "Read the URL, title and visible text of the Dock browser page the user shared.\n\n" +
+	readBrowserPageDescription = "View the URL, title and visible text of the browser page the user shared in the Dock.\n\n" +
 		"Use the reference in the user's message to inspect the shared tab, including pages that require sign-in. If sharing ended, ask the user to share it again. Only the first 12,000 characters of visible text are returned."
 )
 
