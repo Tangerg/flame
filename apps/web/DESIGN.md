@@ -777,8 +777,10 @@ delegation's arguments, so every user bubble is something the person wrote.
 An empty conversation keeps its welcome heading separate from controls. In a
 short pane the companion sits beside the heading, leaving room for the editor
 and suggested prompts. Above the editor, the working path and Project lead
-the context row. The working location and Git checkout follow at the trailing
-edge or wrap below the controls when space is tight. A Runtime sharing the
+the context row as ghost buttons. Align the first icon with the draft and
+reserve the accent for choosing an initial folder. The working location and
+Git checkout follow at the trailing edge or wrap below the controls when
+space is tight. A Runtime sharing the
 desktop filesystem reads "This computer". A named remote Runtime appears
 under its verified registration. Other connections show the host and any route
 prefix. Connection settings show the full address. The folder control chooses

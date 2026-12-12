@@ -19,7 +19,7 @@ import {
 import { Icon } from "@/ui/index";
 import { PathLabel } from "@/ui/atoms/path-label";
 import { Button, vocab, Dropdown } from "@flame/ui";
-import { space, type } from "@flame/ui/tokens.stylex";
+import { color, space, type } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { ComposerEnvironment } from "./SessionEnvironment";
 interface FolderMenuContentProps {
@@ -46,6 +46,7 @@ const pl = stylex.create({
     minWidth: 0,
     flexWrap: "wrap",
     alignItems: "center",
+    marginInlineStart: `calc(-1 * ${space.s2})`,
     gap: space.s1,
   },
   menu: { width: "min(320px, calc(100vw - 32px))" },
@@ -63,6 +64,7 @@ const pl = stylex.create({
     paddingBlock: space.s0_5,
     gap: space.s1_5,
   },
+  choose: { "--button-fg": color.accentSoftForeground },
 });
 
 function FolderMenuContent({
@@ -193,8 +195,8 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
       aria-haspopup={opensDirectory ? "dialog" : undefined}
       title={activeCwd}
       onClick={opensDirectory ? chooseFolder : undefined}
-      className={stylex.props(pl.trigger, vocab.min).className}
-      variant={folderName ? "tertiary" : "secondary"}
+      className={stylex.props(pl.trigger, vocab.min, !folderName && pl.choose).className}
+      variant="ghost"
       size="sm"
       isPending={busy}
     >
@@ -253,9 +255,9 @@ function ComposerProjectPicker({ session }: { session: AgentSessionSummary }) {
         aria-haspopup="dialog"
         disabled={!canChange}
         title={t("projects.move.title")}
-        className={stylex.props(pl.trigger, vocab.min).className}
+        className={stylex.props(pl.trigger, vocab.min, !session.projectId && vocab.muted).className}
         onClick={() => setMoving(true)}
-        variant="tertiary"
+        variant="ghost"
         size="sm"
       >
         <Icon name="blocks" size="sm" className={stylex.props(vocab.hold).className} />
