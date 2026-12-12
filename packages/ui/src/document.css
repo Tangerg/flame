@@ -549,14 +549,10 @@
   text-align: start;
 }
 :where([data-slot="document-body"], [data-slot="prose-table"]) :is(th, td) {
-  padding-inline-end: calc(var(--fs-prose) * 1.5);
+  padding-inline: calc(var(--fs-prose) * 0.75);
   text-align: start;
   vertical-align: top;
   white-space: normal;
-}
-:where([data-slot="document-body"], [data-slot="prose-table"])
-  :is(th, td):last-child {
-  padding-inline-end: 0;
 }
 :where([data-slot="document-body"], [data-slot="prose-table"]) th {
   color: var(--muted);
@@ -566,7 +562,6 @@
 :where([data-slot="document-body"], [data-slot="prose-table"])
   th:not([scope="row"]) {
   padding-block: calc(var(--fs-prose) * 0.375) calc(var(--fs-prose) * 0.5);
-  border-block-end: 1px solid var(--border);
   vertical-align: bottom;
 }
 :where([data-slot="document-body"], [data-slot="prose-table"])
@@ -580,11 +575,31 @@
   overflow-wrap: break-word;
   word-break: normal;
 }
-:where([data-slot="document-body"], [data-slot="prose-table"])
-  tbody
-  tr:not(:last-child)
-  :is(th[scope="row"], td) {
-  border-block-end: 1px solid var(--separator);
+:where([data-slot="document-body"], [data-slot="prose-table"]) tbody > tr {
+  > :first-child {
+    border-start-start-radius: var(--shape-sm);
+    border-end-start-radius: var(--shape-sm);
+  }
+  > :last-child {
+    border-start-end-radius: var(--shape-sm);
+    border-end-end-radius: var(--shape-sm);
+  }
+  &:nth-child(odd) > :is(th, td) {
+    background-color: var(--default-soft);
+  }
+  @media (hover: hover) {
+    &:hover > :is(th, td) {
+      background-color: var(--default);
+    }
+  }
+}
+@media (forced-colors: active) {
+  :where([data-slot="document-body"], [data-slot="prose-table"])
+    :is(thead > tr, tbody > tr:not(:last-child))
+    > :is(th, td) {
+    border-radius: 0;
+    border-block-end: 1px solid CanvasText;
+  }
 }
 [data-slot="button"] svg:not([data-glyph="full"]) {
   opacity: var(--glyph-step);

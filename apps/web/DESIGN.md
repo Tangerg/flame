@@ -582,7 +582,8 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - Plain fenced output uses a quiet fill with copy and wrap controls beside the
   first line. Hover and keyboard focus reveal the controls. Highlighted code
   uses its language caption when it helps identify the snippet.
-- Short tables place their actions beside the header when both fit at their
+- Prose tables use alternating row fills in both the transcript and the expanded
+  reader. Short tables place their actions beside the header when both fit at their
   natural widths. Long tables and narrow columns keep actions above the table.
   Long inline tables keep a bounded reading viewport with pinned column headings.
   The entire table remains scrollable. Keyboard focus enters the reader only while it overflows.
