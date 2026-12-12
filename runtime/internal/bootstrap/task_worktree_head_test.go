@@ -14,6 +14,51 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func TestInterruptedHandoffReadDoesNotInvalidateTheWorktree(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the Git timing fixture uses a POSIX shell")
+	}
+	source, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "original")
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = source
+	armGit := prepareTaskGitBoundary(t, &cfg)
+	r := poMCPOpen(t, cfg)
+	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
+		Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD",
+	}, "create-preview-task").(*protocol.TaskWorktree)
+	request := protocol.TaskWorktreeRequest{ID: task.ID}
+	before := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.WorktreeHandoff)
+
+	entered, proceed := armGit(beforeHandoffPreview)
+	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+	result := make(chan protocol.OperationResult, 1)
+	var caller sync.WaitGroup
+	defer func() {
+		cancel()
+		if err := os.WriteFile(proceed, nil, 0o600); err != nil {
+			t.Error(err)
+		}
+		caller.Wait()
+	}()
+	caller.Go(func() {
+		result <- r.Endpoint().Invoke(ctx, delivery.TaskWorktreesPreview, request, protocol.CallMetadata{})
+	})
+	awaitTaskGitBoundary(t, ctx, entered, result)
+	cancel()
+	failure := (<-result).Failure
+	if !errors.Is(failure, context.Canceled) || errors.Is(failure, protocol.ErrRevisionConflict) || errors.Is(failure, protocol.ErrWorkspaceUnavailable) {
+		t.Fatalf("interrupted read classified as %v", failure)
+	}
+	if err := os.WriteFile(proceed, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	after := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.WorktreeHandoff)
+	if after.Digest != before.Digest {
+		t.Fatalf("handoff changed from %s to %s", before.Digest, after.Digest)
+	}
+}
+
 func TestTaskWorktreeHandoffBindsTheDestinationAtWriteTime(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the Git timing fixture uses a POSIX shell")

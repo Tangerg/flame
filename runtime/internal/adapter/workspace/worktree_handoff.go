@@ -106,7 +106,7 @@ func (h handoffHead) branch() *string {
 func (g taskGit) handoffHead(ctx context.Context, checkout string) (handoffHead, error) {
 	worktree, err := g.Checkout(ctx, checkout)
 	if err != nil {
-		return handoffHead{}, errors.Join(work.ErrTaskWorktreeChanged, err)
+		return handoffHead{}, err
 	}
 	if worktree == nil || worktree.Root != checkout {
 		return handoffHead{}, work.ErrTaskWorktreeChanged
@@ -137,14 +137,14 @@ type handoffWrite struct {
 func (w handoffWrite) run(ctx context.Context, git taskGit) error {
 	common, err := git.commonDirectory(ctx, w.Destination)
 	if err != nil {
-		return errors.Join(work.ErrTaskWorktreeChanged, err)
+		return err
 	}
 	if common != w.CommonDir {
 		return work.ErrTaskWorktreeChanged
 	}
 	directory, err := git.checkoutDirectory(ctx, w.Destination)
 	if err != nil {
-		return errors.Join(work.ErrTaskWorktreeChanged, err)
+		return err
 	}
 	if directory == "" {
 		return work.ErrTaskWorktreeChanged
