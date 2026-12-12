@@ -16,7 +16,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -56,7 +55,7 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 		if count > 3 {
 			return nil, fmt.Errorf("target %q was not discovered", name)
 		}
-		call := chat.ToolCall{ID: fmt.Sprintf("discover-%d", count), Name: "search_tools", Arguments: `{"query":"select:` + name + `"}`}
+		call := loadToolsCall(fmt.Sprintf("discover-%d", count), name)
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
 	})}
@@ -162,9 +161,7 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 						return toolCallResponse(chat.ToolCall{ID: "invoke-captured", Name: modelTool, Arguments: `{}`}), nil
 					}
 				}
-				return toolCallResponse(chat.ToolCall{
-					ID: "discover-captured", Name: string(builtin.SearchTools), Arguments: `{"query":"select:` + modelTool + `"}`,
-				}), nil
+				return toolCallResponse(loadToolsCall("discover-captured", modelTool)), nil
 			})})
 			if err != nil {
 				t.Fatal(err)

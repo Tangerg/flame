@@ -346,13 +346,13 @@ func (p *knowledgeProvider) recordTurn(input knowledgeChatRequest) (bool, error)
 // nextCall discovers the retrieval tool until it is offered, then calls it.
 func (p *knowledgeProvider) nextCall(input knowledgeChatRequest) map[string]any {
 	name := p.toolName.Load().(string)
-	id, selected, arguments := "discover-knowledge", "search_tools", `{"query":"select:`+name+`"}`
+	call := loadToolsCall("discover-knowledge", name)
 	for _, definition := range input.Tools {
 		if definition.Function.Name == name {
-			id, selected, arguments = "retrieve-knowledge", name, p.toolArguments
+			call.ID, call.Name, call.Arguments = "retrieve-knowledge", name, p.toolArguments
 		}
 	}
-	return map[string]any{"index": 0, "id": id, "type": "function", "function": map[string]string{"name": selected, "arguments": arguments}}
+	return map[string]any{"index": 0, "id": call.ID, "type": "function", "function": map[string]string{"name": call.Name, "arguments": call.Arguments}}
 }
 
 func (p *knowledgeProvider) serveEmbeddings(w http.ResponseWriter, request *http.Request) {

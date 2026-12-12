@@ -150,7 +150,7 @@ func (s *directAnswerScript) Call(_ context.Context, request *chat.Request) (*ch
 	if s.delegated && sequence == 4 {
 		return s.checkDelegatedResults(request)
 	}
-	call := chat.ToolCall{ID: "discover", Name: "search_tools", Arguments: `{"query":"select:fixture_answer"}`}
+	call := loadToolsCall("discover", "fixture_answer")
 	for _, definition := range request.Tools {
 		if definition.Name == "fixture_answer" {
 			call = chat.ToolCall{ID: "answer_once", Name: "fixture_answer", Arguments: `{}`}

@@ -59,7 +59,7 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 				}
 			}
 		}
-		call := chat.ToolCall{ID: "discover-sandbox", Name: "search_tools", Arguments: `{"query":"select:` + target + `"}`}
+		call := loadToolsCall("discover-sandbox", target)
 		for _, definition := range request.Tools {
 			if definition.Name == target {
 				call = chat.ToolCall{ID: "execute-native", Name: target, Arguments: `{"script":"printf native-model-result","timeout_millis":3000}`}

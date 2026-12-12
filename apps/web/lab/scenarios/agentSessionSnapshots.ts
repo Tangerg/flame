@@ -354,12 +354,15 @@ const MEMORY_CALL = settledTool(
 const TOOL_SEARCH_CALL = settledTool(
   "item_search_tools",
   "search_tools",
-  { query: "schedule" },
-  [
-    "Not loaded:",
-    "  [schedules] schedules_create, schedules_list, schedules_delete",
-    "  [mcp:github] create_issue",
-  ].join("\n"),
+  { names: ["schedules_list", "schedules_create"] },
+  JSON.stringify({
+    names: ["schedules_list", "schedules_create"],
+    message: [
+      "Available on the next step:",
+      "  - schedules_list: List recurring schedules with their instructions and timing.",
+      "  - schedules_create: Create a recurring schedule that starts a new agent session with the given instructions.",
+    ].join("\n"),
+  }),
 );
 
 const WEB_SEARCH_CALL = settledTool(

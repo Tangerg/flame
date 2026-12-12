@@ -19,7 +19,6 @@ import (
 
 const (
 	discoveryDefaultLimit = 5
-	discoveryMaxLimit     = 20
 	discoveryCatalogBytes = 6144
 	omissionNoticeBytes   = 200
 )
@@ -27,11 +26,9 @@ const (
 // discoveryDescription is static because the tool declarations open the
 // provider prompt-cache prefix. The Run's deferred catalog changes whenever an
 // integration or plugin does, so it travels in a per-request message instead.
-const discoveryDescription = "Find tools by capability or load specific tools from the deferred-tools directory.\n\n" +
-	"Use the exact names in the directory when you know them. Otherwise search by action and object, such as edit spreadsheet. " +
-	"Only the tools listed as loaded become callable on the next step. Read their parameters before calling them."
-
-const discoverySelectPrefix = "select:"
+const discoveryDescription = "Find and load tools for the next step.\n\n" +
+	"Call tools already available to you directly. For other tools, pass names when you know their exact names, or query to search by capability. " +
+	"Load only the tools you need together. Check which names were found and read their parameters before calling them."
 
 const builtInGroup = "built-in"
 
@@ -42,11 +39,6 @@ func groupRank(source string) int {
 		return 0
 	}
 	return 1
-}
-
-type discoveryArgs struct {
-	Query string `json:"query" jsonschema:"minLength=1,maxLength=4096" jsonschema_description:"Use select:name1,name2 for up to 20 exact names, or enter keywords such as +spreadsheet edit. A leading + makes a keyword required."`
-	Limit *int   `json:"limit,omitzero" jsonschema:"minimum=1,maximum=20" jsonschema_description:"Maximum number of keyword matches to load, from 1 to 20. Defaults to 5 and does not limit an exact selection."`
 }
 
 type discoverableTool struct {
@@ -68,11 +60,6 @@ type Discovery struct {
 }
 
 var _ toolcontract.Tool = (*Discovery)(nil)
-
-type discoveryResult struct {
-	Names   []string `json:"names"`
-	Message string   `json:"message"`
-}
 
 func newDiscovery(withheld []toolcontract.Tool) (*Discovery, error) {
 	if len(withheld) == 0 {
@@ -139,7 +126,7 @@ func (d *Discovery) Unwrap() toolcontract.Tool { return d.inner }
 
 func (d *Discovery) Catalog() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Load any of these %d tools with search_tools before calling them. Copy names exactly, including any suffix.", len(d.entries))
+	fmt.Fprintf(&b, "Use search_tools to load from these %d tools. Pass exact names, including any suffix, in the names array.", len(d.entries))
 	lastSource := ""
 	omitted := 0
 	for _, e := range d.entries {
@@ -197,64 +184,53 @@ func (d *Discovery) DiscoveryProjection() func(toolcontract.Output) (*chat.ToolD
 	}
 }
 
-func decodeDiscoveryResult(output toolcontract.Output) (discoveryResult, error) {
-	var matched discoveryResult
+func decodeDiscoveryResult(output toolcontract.Output) (builtincontract.SearchToolsResult, error) {
+	var matched builtincontract.SearchToolsResult
 	if err := json.Unmarshal(output.Details, &matched, json.RejectUnknownMembers(true)); err != nil {
-		return discoveryResult{}, fmt.Errorf("search_tools: decode selected matches: %w", err)
+		return builtincontract.SearchToolsResult{}, fmt.Errorf("search_tools: decode selected matches: %w", err)
 	}
 	return matched, nil
 }
 
-func (d *Discovery) search(_ context.Context, args discoveryArgs) (discoveryResult, error) {
-	query := strings.TrimSpace(args.Query)
-	if query == "" {
-		return discoveryResult{}, pluginsdk.DefiniteToolFailure(errEmptyQuery)
-	}
-	limit := lo.FromPtrOr(args.Limit, discoveryDefaultLimit)
-
+func (d *Discovery) search(_ context.Context, args builtincontract.SearchToolsArguments) (builtincontract.SearchToolsResult, error) {
+	var result builtincontract.SearchToolsResult
 	var matches []discoverableTool
 	var missing []string
-	if rest, ok := strings.CutPrefix(query, discoverySelectPrefix); ok {
-		matches, missing = d.selectByName(rest)
-		if len(matches)+len(missing) > discoveryMaxLimit {
-			return discoveryResult{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("search_tools: select at most %d tools per call", discoveryMaxLimit))
+	query := strings.TrimSpace(args.Query)
+	switch {
+	case len(args.Names) != 0:
+		if args.Query != "" || args.Limit != nil {
+			return result, pluginsdk.DefiniteToolFailure(errors.New("search_tools: pass names alone, or query with an optional limit"))
 		}
-	} else {
-		matches = d.searchByKeyword(query, limit)
-	}
-	if len(matches) == 0 {
-		return discoveryResult{Message: renderNoMatch(query)}, nil
-	}
-
-	names := make([]string, len(matches))
-	for index, match := range matches {
-		names[index] = match.name
-	}
-	message := renderMatches(matches)
-	if len(missing) != 0 {
-		message += fmt.Sprintf("\nNot loaded: %q. Check the current directory or search by capability.", missing)
-	}
-	return discoveryResult{Names: names, Message: message}, nil
-}
-
-func (d *Discovery) selectByName(list string) (matches []discoverableTool, missing []string) {
-	seen := make(map[string]struct{})
-	for name := range strings.SplitSeq(list, ",") {
-		name = strings.TrimSpace(name)
-		if name == "" {
-			continue
+		seen := make(map[string]struct{}, len(args.Names))
+		for _, name := range args.Names {
+			if !tool.ValidModelName(name) {
+				return result, pluginsdk.DefiniteToolFailure(errors.New("search_tools: copy one exact tool name per array entry from the directory"))
+			}
+			if _, duplicate := seen[name]; duplicate {
+				continue
+			}
+			seen[name] = struct{}{}
+			if entry, ok := d.byName[name]; ok {
+				matches = append(matches, entry)
+			} else {
+				missing = append(missing, name)
+			}
 		}
-		if _, dup := seen[name]; dup {
-			continue
+	case query != "":
+		matches = d.searchByKeyword(query, lo.FromPtrOr(args.Limit, discoveryDefaultLimit))
+		if len(matches) == 0 {
+			result.Message = fmt.Sprintf("No tool matched %q. Try the action and object in the directory's language, or copy exact names from the directory.", query)
+			return result, nil
 		}
-		seen[name] = struct{}{}
-		if e, ok := d.byName[name]; ok {
-			matches = append(matches, e)
-		} else {
-			missing = append(missing, name)
-		}
+	default:
+		return result, pluginsdk.DefiniteToolFailure(errors.New("search_tools: supply names or a nonempty query"))
 	}
-	return matches, missing
+	for _, match := range matches {
+		result.Names = append(result.Names, match.name)
+	}
+	result.Message = renderMatches(matches, missing)
+	return result, nil
 }
 
 type rankedTool struct {
@@ -327,9 +303,11 @@ func scoreEntry(terms []string, e discoverableTool) (coverage, score int) {
 	return coverage, score
 }
 
-func renderMatches(matches []discoverableTool) string {
+func renderMatches(matches []discoverableTool, missing []string) string {
 	var b strings.Builder
-	b.WriteString("Available on the next step:\n")
+	if len(matches) > 0 {
+		b.WriteString("Available on the next step:\n")
+	}
 	for _, m := range matches {
 		b.WriteString("  - ")
 		b.WriteString(m.name)
@@ -339,11 +317,10 @@ func renderMatches(matches []discoverableTool) string {
 		}
 		b.WriteByte('\n')
 	}
+	if len(missing) != 0 {
+		fmt.Fprintf(&b, "Not in the deferred directory: %s. Check the tools already available to you or search by capability.", strings.Join(missing, ", "))
+	}
 	return strings.TrimRight(b.String(), "\n")
-}
-
-func renderNoMatch(query string) string {
-	return fmt.Sprintf("No tool matched %q. Try broader keywords, or load a tool from the deferred-tools directory with select:name.", query)
 }
 
 func tokenize(name string) []string {

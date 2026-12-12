@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"fmt"
 	"iter"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/invocation"
 )
@@ -99,6 +101,14 @@ func (l *lifecycleModel) Stream(ctx context.Context, request *chat.Request) iter
 	return testsupport.StreamResponse(l.Call(ctx, request))
 }
 
+func loadToolsCall(id string, names ...string) chat.ToolCall {
+	arguments, err := json.Marshal(builtin.SearchToolsArguments{Names: names})
+	if err != nil {
+		panic(err)
+	}
+	return chat.ToolCall{ID: id, Name: string(builtin.SearchTools), Arguments: string(arguments)}
+}
+
 // deferredToolCall makes call once the request offers its tool, and until then
 // asks search_tools to select that deferred tool.
 func deferredToolCall(request *chat.Request, discoveryID string, call chat.ToolCall) chat.ToolCall {
@@ -107,5 +117,5 @@ func deferredToolCall(request *chat.Request, discoveryID string, call chat.ToolC
 			return call
 		}
 	}
-	return chat.ToolCall{ID: discoveryID, Name: "search_tools", Arguments: `{"query":"select:` + call.Name + `"}`}
+	return loadToolsCall(discoveryID, call.Name)
 }

@@ -52,6 +52,14 @@ func builtinArgumentSummary(name builtin.Name, encoded []byte) (argumentSummary,
 		return summarized(encoded, func(input fs.GlobRequest) argumentSummary {
 			return argumentSummary{query: input.Pattern, path: input.Path, text: input.Pattern}
 		})
+	case builtin.SearchTools:
+		return summarized(encoded, func(input builtin.SearchToolsArguments) argumentSummary {
+			query := input.Query
+			if len(input.Names) > 0 {
+				query = strings.Join(input.Names, ", ")
+			}
+			return argumentSummary{query: query, text: query}
+		})
 	case builtin.RunScript:
 		return summarized(encoded, func(input builtin.ScriptArguments) argumentSummary {
 			return argumentSummary{text: input.Summary}
@@ -97,6 +105,10 @@ func projectToolResult(call *conversation.ToolCall) error {
 		}
 		if len(paths) != 0 {
 			call.Path, call.Output = paths[0], strings.Join(paths, "\n")
+		}
+	case builtin.SearchTools:
+		if result, ok := decodeBuiltin[builtin.SearchToolsResult](call.ResultJSON); ok && result.Message != "" {
+			call.Output = result.Message
 		}
 	case builtin.RunScript:
 		result, ok := decodeBuiltin[builtin.ScriptResult](call.ResultJSON)

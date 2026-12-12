@@ -50,7 +50,7 @@ func scheduleCrashModel(t *testing.T, home string) chat.Model {
 				}
 			}
 		}
-		call := chat.ToolCall{ID: "discover", Name: "search_tools", Arguments: `{"query":"select:schedules_create"}`}
+		call := loadToolsCall("discover", "schedules_create")
 		for _, definition := range request.Tools {
 			if definition.Name == name {
 				call = chat.ToolCall{ID: "original_create", Name: name, Arguments: `{"title":"original title","instructions":"inspect the original progress","cron":"0 0 1 1 *"}`}

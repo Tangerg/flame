@@ -71,7 +71,7 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 				}
 			}
 		}
-		call := chat.ToolCall{ID: "managed-probe-call", Name: "search_tools", Arguments: `{"query":"select:` + toolName + `"}`}
+		call := loadToolsCall("managed-probe-call", toolName)
 		if slices.ContainsFunc(request.Tools, func(tool toolcontract.Definition) bool { return tool.Name == toolName }) {
 			call.Name, call.Arguments = toolName, `{}`
 		}

@@ -178,7 +178,7 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 			return completedTextResponse("review"), nil
 		}
 		modelCalls.Add(1)
-		call := chat.ToolCall{ID: "provider-reused", Name: "search_tools", Arguments: `{"query":"select:reviews_update_review"}`}
+		call := loadToolsCall("provider-reused", "reviews_update_review")
 		for _, definition := range request.Tools {
 			if definition.Name == "reviews_update_review" {
 				call.Name, call.Arguments = definition.Name, `{"id":"example-review","expectedRevision":1,"status":"resolved"}`

@@ -203,7 +203,7 @@ func reviewRefusalChat(t *testing.T, updateInput string) chatclient.Client {
 				return completedTextResponse("observed the business refusal"), nil
 			}
 		}
-		call := chat.ToolCall{ID: "history-call", Name: "search_tools", Arguments: `{"query":"select:` + toolName + `"}`}
+		call := loadToolsCall("history-call", toolName)
 		for _, definition := range request.Tools {
 			if definition.Name == toolName {
 				call.Name, call.Arguments = toolName, updateInput

@@ -202,7 +202,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 				return completedTextResponse("observed"), nil
 			}
 		}
-		call := chat.ToolCall{ID: "provider-reused", Name: "search_tools", Arguments: `{"query":"select:` + name + `"}`}
+		call := loadToolsCall("provider-reused", name)
 		for _, definition := range request.Tools {
 			if definition.Name == name {
 				call.Name, call.Arguments = name, arguments

@@ -42,18 +42,29 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 				}
 			}
 		}
-		call := chat.ToolCall{ID: "discover-web", Name: "search_tools", Arguments: `{"query":"select:` + target + `,web_missing"}`}
+		result := toolResultNamed(request, "search_tools")
+		if result == nil {
+			return toolCallResponse(loadToolsCall("discover-web", target, "web_fetch", target, "web_missing")), nil
+		}
+		if len(result.Output.Content) != 1 || !strings.Contains(result.Output.Content[0].Text, "web_missing") {
+			t.Error("partial selection silently discarded the unavailable tool")
+		}
+		var search, fetch int
 		for _, definition := range request.Tools {
-			if definition.Name == target {
-				result := toolResultNamed(request, "search_tools")
-				if result == nil || len(result.Output.Content) != 1 || !strings.Contains(result.Output.Content[0].Text, "web_missing") {
-					t.Error("partial selection silently discarded the unavailable tool")
-				}
-				call = chat.ToolCall{ID: "search-web", Name: target, Arguments: `{"query":"fixture query","max_results":1}`}
+			switch definition.Name {
+			case target:
+				search++
+			case "web_fetch":
+				fetch++
+			case "web_read_page", "web_request":
+				t.Errorf("selection loaded an unrequested tool %s", definition.Name)
 			}
 		}
-		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		if search != 1 || fetch != 1 {
+			t.Errorf("expected both selected tools once, got search=%d fetch=%d", search, fetch)
+			return completedTextResponse("missing tools"), nil
+		}
+		return toolCallResponse(chat.ToolCall{ID: "search-web", Name: target, Arguments: `{"query":"fixture query","max_results":1}`}), nil
 	})})
 	if err != nil {
 		t.Fatal(err)

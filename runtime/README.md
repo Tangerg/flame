@@ -209,6 +209,13 @@ This evidence export has its own format and is for inspection or evaluation.
 
 ## Workspace and installed Tools
 
+Use a Tool directly when the current request already offers it. For a deferred
+Tool, call `search_tools` with either `{"names":["web_search","web_fetch"]}`
+or a keyword query such as `{"query":"edit spreadsheet","limit":3}`. Exact
+selection accepts up to 20 entries in order and loads each available name
+once. The response identifies missing names. Keyword queries load up to five
+matches by default. Only the returned names become callable on the next step.
+
 Workspace observations use the Session's stored reference.
 `workspaces.list` counts current Session bindings by their stored path and
 orders those paths by their most recent Session update.

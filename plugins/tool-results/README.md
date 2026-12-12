@@ -23,6 +23,9 @@ projection containing the original call/Run IDs, arguments, result, status, rang
 errors. This data does not follow navigation or reread a historical producer. File
 navigation, copy, approvals and explicit mutation actions retain their existing owners.
 
+Tool discovery shows the recorded selection message, including names the
+directory could not resolve. The renderer never queries the current catalog.
+
 Shell captures show the exact output page. Its details action reveals the
 original process handle, byte range and recorded status. The reader displays
 running, partial and incomplete capture notices when applicable. The

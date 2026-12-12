@@ -397,8 +397,13 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     sourceRows(body),
   ),
   "list-skills": listSkills,
+  "search-tools": (source, _tool, t) => {
+    const { message } = parsed(source);
+    return typeof message === "string" && message
+      ? { kind: "rows", label: t("caption.results"), rows: proseRows(message) }
+      : resultRows(source, t);
+  },
   "read-tool-result": sourceRenderer,
-  "search-tools": sourceRenderer,
   lsp: sourceRenderer,
   "stop-shell": sourceRenderer,
   "propose-skill": sourceRenderer,

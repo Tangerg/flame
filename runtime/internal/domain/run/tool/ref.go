@@ -26,6 +26,8 @@ func RefKinds() []RefKind { return []RefKind{BuiltInKind, MCPKind} }
 var errInvalidRef = errors.New("tool: invalid reference")
 var modelNameExpression = regexp.MustCompile(fmt.Sprintf(`^[A-Za-z0-9_-]{1,%d}$`, maximumModelNameBytes))
 
+func ValidModelName(name string) bool { return modelNameExpression.MatchString(name) }
+
 func ModelNamePattern() string { return modelNameExpression.String() }
 
 type Ref struct {

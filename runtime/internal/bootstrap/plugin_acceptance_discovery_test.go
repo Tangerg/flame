@@ -79,7 +79,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 		if phase.Load() == 1 || target == "" || resulted(target) {
 			return completedTextResponse("done"), nil
 		}
-		call := chat.ToolCall{ID: "discover", Name: "search_tools", Arguments: `{"query":"select:` + target + `"}`}
+		call := loadToolsCall("discover", target)
 		if slices.ContainsFunc(request.Tools, func(definition toolcontract.Definition) bool { return definition.Name == target }) {
 			call = chat.ToolCall{ID: "record_once", Name: target, Arguments: `{"value":"ok"}`}
 		}

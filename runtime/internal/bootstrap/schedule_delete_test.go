@@ -128,7 +128,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 				return completedTextResponse("deleted the inspected schedule"), nil
 			}
 		}
-		call := chat.ToolCall{ID: "discover", Name: "search_tools", Arguments: `{"query":"select:` + name + `"}`}
+		call := loadToolsCall("discover", name)
 		for _, tool := range request.Tools {
 			if tool.Name == name {
 				select {

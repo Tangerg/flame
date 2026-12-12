@@ -129,7 +129,7 @@ const SCRIPT: readonly ScriptRule[] = [
       const tool = match[1] === "terminal" ? "read_terminal" : "read_browser_page";
       const name = "workspace_console_" + tool;
       return turn.toolResults === 0
-        ? call("search_tools", { query: "select:" + name })
+        ? call("search_tools", { names: [name] })
         : call(name, { reference: match[2] });
     },
   },
@@ -275,7 +275,7 @@ const SCRIPT: readonly ScriptRule[] = [
       turn.tools.has("search_tools") &&
       !turn.tools.has("propose_skill") &&
       turn.toolResults === 0,
-    reply: () => call("search_tools", { query: "select:propose_skill" }),
+    reply: () => call("search_tools", { names: ["propose_skill"] }),
   },
   {
     when: (turn) =>
@@ -309,7 +309,7 @@ const SCRIPT: readonly ScriptRule[] = [
       turn.tools.has("search_tools") &&
       !turn.tools.has(liveMCPToolName) &&
       turn.toolResults === 0,
-    reply: () => call("search_tools", { query: `select:${liveMCPToolName}` }),
+    reply: () => call("search_tools", { names: [liveMCPToolName] }),
   },
   {
     when: (turn) =>
@@ -326,7 +326,7 @@ const SCRIPT: readonly ScriptRule[] = [
       turn.tools.has("search_tools") &&
       !turn.tools.has(killedMCPToolName) &&
       turn.toolResults === 0,
-    reply: () => call("search_tools", { query: `select:${killedMCPToolName}` }),
+    reply: () => call("search_tools", { names: [killedMCPToolName] }),
   },
   {
     when: (turn) => said(turn, "E2E_FORCE_KILL_TOOL") && turn.tools.has(killedMCPToolName),

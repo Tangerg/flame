@@ -285,7 +285,8 @@ func (p *codeModeComparisonProvider) next(input knowledgeChatRequest) ([]any, er
 	}) bool {
 		return tool.Function.Name == p.readName
 	}) {
-		return []any{comparisonCall(0, "discover-reads", "search_tools", `{"query":"select:`+p.readName+`"}`)}, nil
+		call := loadToolsCall("discover-reads", p.readName)
+		return []any{comparisonCall(0, call.ID, call.Name, call.Arguments)}, nil
 	}
 	if p.variant == 0 {
 		return []any{

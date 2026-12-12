@@ -57,7 +57,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 		if step > 32 {
 			return nil, errors.New("scripted model did not converge")
 		}
-		call := chat.ToolCall{ID: fmt.Sprintf("discover_%d", step), Name: "search_tools", Arguments: `{"query":"select:` + name + `"}`}
+		call := loadToolsCall(fmt.Sprintf("discover_%d", step), name)
 		for _, definition := range request.Tools {
 			if definition.Name == name {
 				call = chat.ToolCall{ID: fmt.Sprintf("record_%d", step), Name: name, Arguments: `{"value":"reviewed"}`}

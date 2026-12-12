@@ -123,7 +123,11 @@ function nameLabel(tool: AgentToolInvocation): LabelSource | undefined {
       return machine(name && path ? `${name}/${path}` : (name ?? path));
     }
     case "search_tools":
-      return machine(asString(a.query));
+      return machine(
+        Array.isArray(a.names) && a.names.every((name) => typeof name === "string")
+          ? a.names.join(", ")
+          : asString(a.query),
+      );
     default:
       return undefined;
   }

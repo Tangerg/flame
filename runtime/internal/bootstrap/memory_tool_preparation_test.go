@@ -44,7 +44,7 @@ func TestManagedMemoryToolUsesCapturedWorkspaceWithoutAnEmbeddingRole(t *testing
 						}
 					}
 				}
-				call := chat.ToolCall{ID: "discover", Name: "search_tools", Arguments: `{"query":"select:` + name + `"}`}
+				call := loadToolsCall("discover", name)
 				for _, definition := range request.Tools {
 					if definition.Name == name {
 						call = chat.ToolCall{ID: "search", Name: name, Arguments: arguments}
