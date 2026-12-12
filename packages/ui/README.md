@@ -284,7 +284,9 @@ the mount site and re-provides them with `Placed`; otherwise that subtree repeat
 its view title and keeps popups open while hidden.
 `FilterBar` owns the control zone in three meanings, in reading order: the
 growing search column, the page `actions` after it, and the refining filters as
-`children`. Search and actions share a row while they fit, where the growing
+`children`. The search slot supplies the surface context for an inset field.
+An explicit field variant still wins. Actions and refining filters keep the
+surrounding panel's context. Search and actions share a row while they fit, where the growing
 search carries the actions to the inline end; the filters follow, joining that
 row when the width allows. Each group wraps as a unit, so actions never strand
 between filters. Wrapped actions and filters start at the search's inline-start

@@ -13,6 +13,7 @@ import {
 import { useContentVisible } from "./content-visibility";
 import { CARD_SURFACE } from "./control-surface";
 import { HeadingLevel, useHeadingTag } from "./heading-level";
+import { SurfaceContext } from "./surface-context";
 import { clsx } from "clsx";
 import {
   color,
@@ -706,7 +707,9 @@ export function FilterBar({
   return (
     <div role="group" aria-label={label} {...stylex.props(styles.filters)}>
       <div {...stylex.props(styles.filterLead)}>
-        <div {...stylex.props(styles.filterSearch)}>{search}</div>
+        <div {...stylex.props(styles.filterSearch)}>
+          <SurfaceContext value>{search}</SurfaceContext>
+        </div>
         {actions && (
           <div {...stylex.props(styles.filterActions)}>{actions}</div>
         )}

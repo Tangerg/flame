@@ -116,6 +116,8 @@ precedence. Flame’s palette overrides the light and dark theme variables.
   command keeps its original task, identity and reconciliation controls visible.
   Neither layout introduces its own business state.
 - Management search and selection share the large control size and radius tokens.
+  The search column in `FilterBar` uses the same inset fill and magnifier focus
+  feedback as Settings search.
   Compact workbench controls retain the smaller size roles; all sizes respect the
   coarse-pointer floor and grow with translated labels.
 - Metric summaries use one shared card with tabular values. Columns wrap by
