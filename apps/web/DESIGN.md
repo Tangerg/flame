@@ -791,10 +791,11 @@ folder. The folder dialog names the Project and the Runtime that owns the path.
 
 A new Session with a folder may offer a file reference and up to two commands
 that work without prior conversation, such as `/goal` and `/explain`.
-Center the suggested prompts beneath the Composer. Each uses an outlined pill
-with a trailing chevron on hover and keyboard focus. Starting one inserts the
-reference prompt or command and focuses the editor. The person completes and
-sends the draft. Starters appear only while a message can be sent
+Center the suggested prompts beneath the Composer. Each pill uses the resting
+composer fill and smaller text. Hover and keyboard focus reveal a trailing
+chevron. Starting a suggestion inserts the reference prompt or command and
+focuses the editor. The person completes and sends the draft.
+Starters appear only while a message can be sent
 and the provider is set up, follow the installed plugins, and yield to a draft
 without giving up their room, so the centered Composer does not move under typing.
 

@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "@flame/ui";
-import { color, corner, motion, space } from "@flame/ui/tokens.stylex";
+import { color, corner, motion, space, type } from "@flame/ui/tokens.stylex";
 import { Icon } from "@/ui/icons/index";
 import { labelText, useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
@@ -26,6 +26,8 @@ const styles = stylex.create({
     minWidth: 0,
   },
   suggestion: {
+    "--button-rest-bg": "var(--app-composer-surface)",
+    color: color.foregroundSoft,
     paddingInline: space.s4,
     "--starter-active": {
       default: "0",
@@ -59,9 +61,9 @@ function Starter({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Button
       size="sm"
-      variant="outline"
+      variant="ghost"
       onClick={onClick}
-      {...stylex.props(styles.suggestion, corner.pill)}
+      {...stylex.props(styles.suggestion, corner.pill, type.uiSm)}
     >
       <span {...stylex.props(styles.label)}>{label}</span>
       <span aria-hidden {...stylex.props(styles.arrow)}>

@@ -117,8 +117,7 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "app-card-surface": "var(--overlay)",
   "surface-emphasis":
     "linear-gradient(145deg, color-mix(in oklab, var(--accent) 18%, var(--app-card-surface)), color-mix(in oklab, var(--accent) 5%, var(--app-card-surface)))",
-  "app-composer-surface":
-    "color-mix(in oklab, var(--default) 40%, var(--app-content-surface))",
+  "app-composer-surface": "color-mix(in oklab, var(--default) 40%, var(--app-content-surface))",
   "composer-backdrop": "blur(20px) saturate(1.4)",
   "app-composer-tray-surface": "color-mix(in oklab, var(--default) 80%, transparent)",
   "composer-tray-backdrop": "blur(8px)",
