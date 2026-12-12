@@ -1,5 +1,6 @@
 import {
   type ClientCommand,
+  type ClientCommandInput,
   type ComponentContext,
   type ComponentReference,
   type TextSelectionAction,
@@ -128,7 +129,7 @@ export function createClientCommandRegistration(
       throw new Error(`Client command "${localId}" is already registered.`);
     const registration = Symbol(localId);
     registered.set(localId, registration);
-    const execute = async () => {
+    const execute = async (initialInput?: ClientCommandInput) => {
       signal.throwIfAborted();
       if (registered.get(localId) !== registration)
         throw new Error("The client command has been withdrawn.");
@@ -137,6 +138,7 @@ export function createClientCommandRegistration(
         run({
           sessionId,
           signal,
+          initialInput,
           pickTextFile: (accept) => pickTextFile(accept, signal),
         }),
       );
@@ -146,8 +148,8 @@ export function createClientCommandRegistration(
       id: clientCommandId(component.installationId, component.componentId, localId),
       label: { text: label },
       combo,
-      run: () => {
-        const work = execute();
+      run: (initialInput) => {
+        const work = execute(initialInput);
         void work.catch((error: unknown) => {
           if (signal.aborted) return;
           notifyCommandFailure(notifications, source, label, error);

@@ -227,9 +227,19 @@ export interface SaveFileRequest {
 /** Browser download dispatch is distinct from a completed native write. */
 export type FileSaveResult = "requested" | "saved" | "canceled";
 
+/** A command field edited before its handler became available. */
+export interface ClientCommandInput {
+  readonly value: string;
+  readonly selectionStart: number;
+  readonly selectionEnd: number;
+  readonly selectionDirection: "forward" | "backward" | "none";
+  restoreFocus(): boolean;
+}
+
 export interface ClientCommandInvocation {
   readonly sessionId?: string;
   readonly signal: AbortSignal;
+  readonly initialInput?: ClientCommandInput;
   pickTextFile(accept: string): Promise<string | null>;
 }
 

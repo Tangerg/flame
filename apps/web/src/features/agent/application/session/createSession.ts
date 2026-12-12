@@ -6,6 +6,7 @@ import { invalidateAgentSessions } from "@/features/agent/application/session/se
 import { type AgentSessionCreation } from "@/features/agent/application/runtimeGateway";
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
+import { isEmptySession } from "@/features/agent/application/session/sessionAccess";
 export interface CreateSessionOptions {
   cwd: string;
   projectId?: string;
@@ -99,13 +100,7 @@ export async function createSession(
       projectId = active?.projectId;
       if (active?.workspace.availability === "available") {
         cwd = active.workspace.path;
-        const current = agentAccess.view.getSession(sessionId);
-        if (
-          current?.hasAuthoritativeSnapshot &&
-          current.openingCommands.length === 0 &&
-          current.view.messages.length === 0 &&
-          current.view.runsById.size === 0
-        ) {
+        if (isEmptySession(agentAccess.view.getSession(sessionId))) {
           return { kind: "selected", sessionId };
         }
       }

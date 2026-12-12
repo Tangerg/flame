@@ -99,6 +99,15 @@ export interface AgentSessionViewEntry {
   retryOpening: RetryOpeningAction | null;
 }
 
+export function isEmptySession(entry: AgentSessionViewEntry | undefined): boolean {
+  return (
+    entry?.hasAuthoritativeSnapshot === true &&
+    entry.openingCommands.length === 0 &&
+    entry.view.messages.length === 0 &&
+    entry.view.runsById.size === 0
+  );
+}
+
 export interface AgentViewRefreshToken {
   readonly generation: bigint;
   readonly requestSequence: bigint;
@@ -127,6 +136,7 @@ export interface AgentSessionViewPort {
   useRootNarrativeMessages(): Message[];
   useSteerInputs(): Message[];
   useTranscriptRows(): readonly TranscriptRow[];
+  useSessionEmpty(sessionId: string): boolean;
   useEarlierHistoryCursor(): string | null;
   useProblem(): DisplayedSessionProblem | null;
   useOpeningCommands(): readonly AgentOpeningCommand[];

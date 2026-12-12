@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, X } from "@flame/icons/react";
 import {
   useTranslator,
+  type ClientCommandInput,
   type ComponentContext,
   type PluginComponentProps,
   type TranscriptSearchInput,
@@ -113,17 +114,21 @@ function Search({
   );
   const barRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const openingInput = useRef<ClientCommandInput | undefined>(undefined);
   const focusReturn = useRef<(() => boolean) | null>(null);
   const readingWitness = useRef({ visible: false, frame: [] as number[] });
 
-  const requestOpen = useEffectEvent(() => {
+  const requestOpen = useEffectEvent((initial?: ClientCommandInput) => {
     if (isConcealed(scrollport)) return;
 
     // Repeated Find from inside the bar keeps the original opener.
     if (!open || !barRef.current?.contains(document.activeElement)) {
-      focusReturn.current = captureFocusReturn(context.captureFocusReturn);
+      focusReturn.current =
+        initial?.restoreFocus ?? captureFocusReturn(context.captureFocusReturn);
     }
     if (!open) {
+      openingInput.current = initial;
+      if (initial?.value) changeQuery(initial.value);
       setOpen(true);
       return;
     }
@@ -138,7 +143,8 @@ function Search({
         label: t("command"),
         combo: "Mod+F",
         run(invocation) {
-          if (invocation.sessionId === sessionId) requestOpen();
+          if (invocation.sessionId === sessionId)
+            requestOpen(invocation.initialInput);
         },
       }),
     [registerCommand, sessionId, t],
@@ -147,10 +153,19 @@ function Search({
   // Retire the old registry entries before a replacement reader paints the same names.
   useLayoutEffect(() => () => highlights.clear(), [highlights]);
 
-  useEffect(() => {
-    if (!open) return;
-    inputRef.current?.focus();
-    inputRef.current?.select();
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!open || !input) return;
+    const initial = openingInput.current;
+    openingInput.current = undefined;
+    input.focus();
+    if (initial)
+      input.setSelectionRange(
+        initial.selectionStart,
+        initial.selectionEnd,
+        initial.selectionDirection,
+      );
+    else input.select();
   }, [open]);
 
   const refreshMatches = useEffectEvent(() => {

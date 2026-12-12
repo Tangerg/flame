@@ -5,8 +5,9 @@ Open it with the Find in conversation command or `Mod+F`. Use Enter and
 Shift+Enter to move between matches and Escape to return focus.
 The search field keeps the literal query. When the conversation narrows,
 the match count and navigation buttons move together below the field.
-On cold start the Host can retain the first `Mod+F` until this component's
-`find` command is ready. Escape cancels that request without stopping a Run.
+On cold start the Host accepts typing before this component registers `find`.
+The command continues from the opening text and selection after any input
+composition finishes. Escape returns to the opener without stopping a Run.
 
 The plugin owns matches, highlights and search controls. The captured
 transcript reader supplies message order, keeps its rows rendered while

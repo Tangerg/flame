@@ -8,4 +8,8 @@ export function useAgentSessionSharedMaterial<T>(path: string): AgentProjectionM
 export function useActiveSessionPlan() {
   return useAgentDependencies().view.usePlan();
 }
+
+export function useSessionEmpty(sessionId: string) {
+  return useAgentDependencies().view.useSessionEmpty(sessionId);
+}
 export type { AgentProjectionMaterial } from "@/features/agent/application/session/sessionAccess";

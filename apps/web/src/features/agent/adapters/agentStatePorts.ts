@@ -4,9 +4,12 @@ import { retiredSteerMessageId } from "@/features/agent/application/view/optimis
 import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
 import { WORKSPACE_SETTINGS_VIEW, type Navigator } from "@/lib/navigation";
 import { closeOpenSession } from "@/features/agent/application/session/sessionSelectionModel";
-import { type AgentSessionStatePort } from "@/features/agent/application/session/sessionAccess";
-import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionAccess";
-import { type AgentSessionViewPort } from "@/features/agent/application/session/sessionAccess";
+import {
+  isEmptySession,
+  type AgentSessionLifecycle,
+  type AgentSessionStatePort,
+  type AgentSessionViewPort,
+} from "@/features/agent/application/session/sessionAccess";
 import { createAgentViewSelectors } from "@/features/agent/adapters/agentViewSelectors";
 import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
@@ -214,6 +217,8 @@ export function createAgentState(
     useSteerInputs,
     useTranscriptRows,
     useEarlierHistoryCursor,
+    useSessionEmpty: (sessionId) =>
+      useAgentStore((state) => isEmptySession(state.sessions[sessionId])),
     useProblem: useAgentProblem,
     useOpeningCommands: useAgentOpeningCommands,
     useSharedMaterial: useAgentSharedMaterial,

@@ -71,7 +71,10 @@ to the installed component; the Host namespaces their persistent shortcut identi
 by installation and component, rejects duplicate local registrations, and returns
 an unregister function. Labels are already localized display text. Dispatch
 captures the current `sessionId` before asynchronous work and passes it with the
-component's signal. A command's `pickTextFile(accept)` opens the Host file picker
+component's signal. When the Host has already focused a temporary field for
+Find, the owning command receives `initialInput` with the committed text,
+selection and a focus return action. Other invocations omit it.
+A command's `pickTextFile(accept)` opens the Host file picker
 within that invocation; cancellation returns null and retirement aborts any
 pending selection. A command may return localized text for a success notification.
 Components can request a fresh history projection when opening a rewritten
