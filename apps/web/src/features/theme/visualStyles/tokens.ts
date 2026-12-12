@@ -38,7 +38,6 @@ type VisualStyleTokenName =
   | "surface-header-height"
   | "control-edge-width"
   | "hairline-width"
-  | "composer-edge-width"
   | "app-drawer-surface"
   | "app-content-surface"
   | "app-header-surface"
@@ -52,7 +51,6 @@ type VisualStyleTokenName =
   | "app-floating-surface"
   | "composer-backdrop"
   | "composer-tray-backdrop"
-  | "composer-tray-edge-color"
   | "app-card-edge"
   | "app-island-gap"
   | "app-island-radius"
@@ -62,7 +60,6 @@ type VisualStyleTokenName =
   | "app-pane-wash-end"
   | "seam-line"
   | "shadow-control"
-  | "shadow-composer-depth"
   | "shadow-ring"
   | "shadow-raised"
   | "shadow-well";
@@ -109,7 +106,6 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "surface-header-height": "46px",
   "control-edge-width": "1px",
   "hairline-width": "0.5px",
-  "composer-edge-width": "var(--hairline-width)",
 
   "app-drawer-surface": "var(--color-drawer)",
   "app-content-surface": "var(--color-canvas)",
@@ -121,11 +117,11 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "app-card-surface": "var(--overlay)",
   "surface-emphasis":
     "linear-gradient(145deg, color-mix(in oklab, var(--accent) 18%, var(--app-card-surface)), color-mix(in oklab, var(--accent) 5%, var(--app-card-surface)))",
-  "app-composer-surface": "color-mix(in oklab, var(--app-content-surface) 86%, transparent)",
+  "app-composer-surface":
+    "color-mix(in oklab, var(--default) 40%, var(--app-content-surface))",
   "composer-backdrop": "blur(20px) saturate(1.4)",
-  "app-composer-tray-surface": "color-mix(in oklab, var(--app-content-surface) 70%, transparent)",
+  "app-composer-tray-surface": "color-mix(in oklab, var(--default) 80%, transparent)",
   "composer-tray-backdrop": "blur(8px)",
-  "composer-tray-edge-color": "color-mix(in oklab, var(--border) 80%, transparent)",
   "app-floating-surface": "var(--overlay)",
   "app-card-edge": "inset 0.5px 0 0 0",
   "app-island-gap": "calc(var(--spacing) * 2)",
@@ -137,8 +133,6 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "seam-line": "var(--border-strong)",
 
   "shadow-control": "0 1px 2px color-mix(in oklab, var(--shadow-cast) 20%, transparent)",
-  "shadow-composer-depth":
-    "0 2px 8px 0 color-mix(in oklab, var(--shadow-cast) 20%, transparent), 0 4px 80px 8px color-mix(in oklab, var(--shadow-cast) 12%, transparent)",
   "shadow-ring": "0 0 0 0.5px var(--seam-line)",
   "shadow-raised":
     "var(--shadow-ring), 0 1px 2px -1px color-mix(in oklab, var(--shadow-cast) 40%, transparent)",

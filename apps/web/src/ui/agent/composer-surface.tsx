@@ -15,8 +15,8 @@ const styles = stylex.create({
     containerName: "composer",
     overflow: "hidden",
     borderRadius: radius.composer,
-    transitionProperty: "box-shadow",
-    transitionDuration: motion.med,
+    transitionProperty: "background-color",
+    transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeState,
   },
   footer: {

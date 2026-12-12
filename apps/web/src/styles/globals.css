@@ -406,11 +406,6 @@ body:has([data-slot="notification-toast"])
   inherits: false;
   initial-value: transparent;
 }
-@property --composer-ring {
-  syntax: "<color>";
-  inherits: false;
-  initial-value: transparent;
-}
 
 /* Resolve these expressions at the consumer; typed lengths compound native WebKit page zoom. */
 @property --notification-composer-clearance {
@@ -989,29 +984,23 @@ body:has([data-slot="notification-toast"])
 }
 
 .agent-composer-surface {
-  --composer-ring: var(--border-strong);
-  --composer-shadow: var(--surface-shadow);
-  background: var(--surface);
-  box-shadow:
-    0 0 0 var(--composer-edge-width) var(--composer-ring),
-    var(--composer-shadow);
+  --composer-fill: var(--app-composer-surface);
+  background-color: var(--composer-fill);
+  caret-color: var(--focus);
 }
 
 :where(:root[data-layout="classic"]) .agent-composer-surface {
-  --composer-ring: color-mix(in oklab, var(--foreground) 14%, transparent);
-  --composer-shadow: var(--shadow-composer-depth);
-  background: var(--app-composer-surface);
+  background-color: color-mix(in oklab, var(--composer-fill) 86%, transparent);
   -webkit-backdrop-filter: var(--composer-backdrop);
   backdrop-filter: var(--composer-backdrop);
 }
 
 .agent-composer-surface:has([data-slot="composer-input"]:focus):not([data-dropping]) {
-  --composer-ring: var(--color-control-edge);
-  --composer-edge-width: 1px;
+  --composer-fill: color-mix(in oklab, var(--default) 25%, var(--app-composer-surface));
 }
 
 .agent-composer-surface[data-dropping] {
-  --composer-ring: var(--focus);
+  outline: var(--focus-ring);
 }
 
 @media (forced-colors: active) {

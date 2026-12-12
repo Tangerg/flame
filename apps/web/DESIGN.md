@@ -25,8 +25,8 @@ The whole system reduces to five decisions. Everything below elaborates them.
    plane sits flush on the floor and meets the drawer at a seam.
    Cards group independently readable
    content through fill; ordinary tool activity stays linear. Only floating
-   menus and popovers receive an optical ring and elevation. The composer is
-   an input surface with one real border, accented on focus. Boundary mechanisms
+   menus and popovers receive an optical ring and elevation. The composer
+   uses a neutral fill that deepens during editing. Boundary mechanisms
    belong to the visual style, never individual call sites.
 2. **Theme-owned neutrals, one accent family, readable color in the content** — the
    neutral scale belongs to the theme and never moves with the accent, and the accent (**Flame Orange**
@@ -217,9 +217,10 @@ those roles rather than drawing their own region boundaries.
   `--app-header-edge` under the toolbar. Region separation takes
   `border-strong`; a bar inside a region takes `border`.
   At 2x, half a pixel is one device pixel.
-- **Controls** use a visible edge on text fields, chips, and the Classic composer.
-  A focused invalid field uses a thicker stroke on its error edge. The Islands
-  composer uses a neutral surface, a quiet edge and the shared contact shadow.
+- **Controls** use a visible edge on text fields and chips. A focused invalid
+  field uses a thicker stroke on its error edge. In both layouts the composer
+  and its recessed tray use distinct fills without borders or shadow rings.
+  Classic keeps its translucent backdrop. Forced colors restore system outlines.
 - **Resource surfaces** group through fill and the shared contact shadow.
   **Floating overlays** use one optical ring with elevation, without a second
   border. Wells and row states use fill.
@@ -244,8 +245,8 @@ the status ink (`--{accent,success,warning,danger}-soft-foreground`). Titles rea
 
 Forbidden: accent as a section or card fill, decorative borders, a second
 accent hue, and a bright ring or halo on input focus or click. Bordered inputs
-strengthen their edge on focus. The composer uses the neutral control edge
-while the editor has focus and reserves the accent edge for a file drop.
+strengthen their edge on focus. The composer uses an accent caret while editing
+and reserves its accent outline for a file drop.
 
 ### Semantic palette
 
@@ -918,7 +919,7 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   scope stays in the tooltip, accessible name and menu. The model group can use
   the full first row, with approval and submission controls together below it.
   Long model names and translated labels can wrap within their controls.
-  Text editing strengthens the composer's neutral edge. Toolbar actions show
+  Text editing deepens the composer's neutral fill. Toolbar actions show
   focus on the active control, and file drops have an accent cue. Place the
   tooltips of the leading and trailing actions beside the toolbar to keep
   the draft visible.
@@ -950,8 +951,8 @@ need greater depth because they can land over any surface.
 
 | Level | Treatment                                | Use                                                                          |
 | ----- | ---------------------------------------- | ---------------------------------------------------------------------------- |
-| 0     | Region fill only                         | The reading plane, prose, a message body                                     |
-| 1     | `--overlay` with `--surface-shadow`      | Message card, tool card, composer, plan card, table                          |
+| 0     | Region fill only                         | The reading plane, prose, a message body, composer and its tray              |
+| 1     | `--overlay` with `--surface-shadow`      | Message card, tool card, plan card, table                                    |
 | 2     | `--surface-tertiary`                     | Code body, terminal, diff hunk, progress track                               |
 | 3     | `--default`                              | Chips, badges, kbd, the current navigation row — on chrome, not on the plane |
 | 4     | `--overlay` with `--overlay-shadow`      | Floating overlays only: menus, popovers, tooltips and dialogs (HeroUI)       |
