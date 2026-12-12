@@ -153,7 +153,6 @@ function FontSizePicker({
         {t("settings.font.sizeShort")}
       </span>
       <Select
-        variant="secondary"
         value={value === null ? SIZE_RESET : String(value)}
         onValueChange={(next) =>
           next !== null && onChange(next === SIZE_RESET ? null : Number(next))

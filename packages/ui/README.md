@@ -277,11 +277,10 @@ text size for a full-width view beneath its window header. Hosted context omits
 the spacing reserved for a visible display title. Standalone pages omit the
 provider and keep their display title. Density changes preserve the content instance.
 Portable components do not inspect viewport width or create another placement state.
-`usePlacement` reads the facts that belong to a mount site rather than the app:
-`PanelHost` density, `ContentVisibility` and the heading level. A host that renders
-a subtree in a separate React root, such as an installed component, reads them at
-the mount site and re-provides them with `Placed`; otherwise that subtree repeats
-its view title and keeps popups open while hidden.
+`usePlacement` reads the mount site's `PanelHost` density, `ContentVisibility`,
+heading level and surface context. A host that renders an installed component
+in a separate React root passes these values through `Placed`. This keeps the
+heading hierarchy, popup visibility and field fills consistent across roots.
 `FilterBar` owns the control zone in three meanings, in reading order: the
 growing search column, the page `actions` after it, and the refining filters as
 `children`. The search slot supplies the surface context for an inset field.

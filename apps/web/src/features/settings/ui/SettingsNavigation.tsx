@@ -31,6 +31,7 @@ import {
   ItemHighlight,
   HoverTrack,
   isConcealed,
+  Surface,
   Tabs,
   useContentVisible,
   useHoverTrackItem,
@@ -339,6 +340,7 @@ function RetainedPanel({
 
   return (
     <Tabs.Panel
+      render={<Surface />}
       ref={panelRef}
       value={item.id}
       data-slot="settings-pane"

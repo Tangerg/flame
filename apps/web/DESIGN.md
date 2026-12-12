@@ -344,6 +344,8 @@ window close command. A fill change marks the edge
 between them, and a raised selection marks the current category. Settings
 starts the editor near the search baseline at the content gutter and limits
 its measure so labels, fields and actions stay close on wide windows.
+The editor is a single Surface. Inputs and selects inherit its neutral
+secondary fill, reserving rings for focus and validation.
 Search results lead with the matched setting and show its location at
 the trailing edge. A search can combine the name of a setting with its page or
 group. Visible choices such as Typewriter and Compact match the field that
