@@ -123,8 +123,8 @@ native.each(["docx", "xlsx", "pptx"] as const)(
       // Text that only the catalog's chart draws; a blank chart frame omits it.
       const chartText = {
         docx: undefined,
-        xlsx: "Quarterly revenue",
-        pptx: "Revenue (USD million)",
+        xlsx: "Records by run",
+        pptx: "Records processed",
       }[format];
       if (chartText) expect(result.report.extractedText).toContain(chartText);
       expect(result.report.fontStatus).toBe("unverified");

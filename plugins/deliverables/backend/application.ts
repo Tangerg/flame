@@ -15,7 +15,6 @@ import {
 } from "../contracts/capability";
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
 import { inspectionSchema, type Inspection } from "../contracts/content";
-import { slideLayoutSchema } from "../contracts/layouts";
 import { projectNumbers, type FrozenJSONValue } from "@frame/sdk/json";
 import { engineCatalogSchema, renderReportSchema } from "../contracts/evidence";
 import { Archive, retainedJSON } from "./archive";
@@ -162,42 +161,18 @@ export class Application {
     });
   }
 
-  async researchEvidence(
-    input: { project: string; id: string; revision: string; object?: string },
-    signal: AbortSignal,
-  ) {
-    const unavailable = { available: false, objectAtHead: false };
+  researchEvidence(input: { project: string; id: string; revision: string }) {
+    const unavailable = { available: false };
     try {
       const header = this.#archive.document(input.id).snapshot();
       if (header.project !== input.project) return unavailable;
       const source = this.#archive.revision(input.id, input.revision);
-      const head =
-        header.head === input.revision
-          ? source
-          : this.#archive.revision(input.id, header.head);
-      let objectAtHead = !input.object;
-      if (input.object) {
-        if (header.format !== "pptx") return unavailable;
-        const chart = input.object;
-        const containsChart = async (bytes: Uint8Array) =>
-          slideLayoutSchema
-            .parse(await this.#formats.slides(bytes, signal))
-            .slides.some((slide) =>
-              slide.elements.some(
-                (element) => element.id === chart && element.kind === "chart",
-              ),
-            );
-        if (!(await containsChart(source.bytes))) return unavailable;
-        objectAtHead = head === source || (await containsChart(head.bytes));
-      }
       return {
         available: true,
         title: header.title,
         format: header.format,
         acceptedSha256: source.metadata.sha256,
         head: header.head,
-        headSha256: head.metadata.sha256,
-        objectAtHead,
       };
     } catch (cause) {
       if (

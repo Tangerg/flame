@@ -127,10 +127,6 @@
         "installationId": {
           "type": "string"
         },
-        "object": {
-          "maxLength": 2048,
-          "type": "string"
-        },
         "revision": {
           "pattern": "^[a-f0-9]{64}$",
           "type": "string"
@@ -494,19 +490,12 @@
         "head": {
           "type": "string"
         },
-        "headSha256": {
-          "type": "string"
-        },
-        "objectAtHead": {
-          "type": "boolean"
-        },
         "title": {
           "type": "string"
         }
       },
       "required": [
-        "available",
-        "objectAtHead"
+        "available"
       ],
       "type": "object"
     },
@@ -1574,10 +1563,6 @@
           "type": "string"
         },
         "installationId": {
-          "type": "string"
-        },
-        "object": {
-          "maxLength": 2048,
           "type": "string"
         },
         "revision": {

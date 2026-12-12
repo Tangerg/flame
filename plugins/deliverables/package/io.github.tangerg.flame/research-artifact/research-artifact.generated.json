@@ -73,17 +73,13 @@
       "target": "installation"
     },
     {
-      "description": "Check Project access, exact native revision and optional chart identity at the original revision and current head.",
+      "description": "Verify the requested Project document revision and return its content digest and the current revision ID.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "id": {
             "pattern": "^[a-f0-9]{64}$",
-            "type": "string"
-          },
-          "object": {
-            "maxLength": 2048,
             "type": "string"
           },
           "project": {
@@ -121,19 +117,12 @@
           "head": {
             "type": "string"
           },
-          "headSha256": {
-            "type": "string"
-          },
-          "objectAtHead": {
-            "type": "boolean"
-          },
           "title": {
             "type": "string"
           }
         },
         "required": [
-          "available",
-          "objectAtHead"
+          "available"
         ],
         "type": "object"
       },

@@ -222,38 +222,35 @@ const officeLimits = [
 ];
 const examples = {
   docx: {
-    title: "Quarterly operating review",
-    author: "Operations",
-    header: "Operating review",
+    title: "Activity report",
+    header: "Activity report",
     pageNumbers: true,
     blocks: [
       {
         type: "paragraph",
         heading: 1,
-        runs: [{ text: "Quarterly operating review" }],
+        runs: [{ text: "Activity report" }],
       },
       {
         type: "paragraph",
-        runs: [
-          { text: "Revenue grew 12% against the prior quarter. [finance]" },
-        ],
+        runs: [{ text: "We processed 212 records in two runs. [log]" }],
       },
       {
         type: "table",
-        headers: ["Metric", "Value", "Unit"],
+        headers: ["Run", "Count", "Unit"],
         rows: [
-          ["Revenue", "112", "USD million"],
-          ["Growth", "12", "%"],
+          ["First run", "100", "records"],
+          ["Second run", "112", "records"],
         ],
       },
     ],
-    references: [{ id: "finance", title: "Finance close, Q2" }],
+    references: [{ id: "log", title: "Processing log" }],
   },
   xlsx: {
-    title: "Revenue model",
+    title: "Processing log",
     sheets: [
       {
-        name: "Revenue",
+        name: "Records",
         freezeRows: 1,
         columns: [
           { column: 1, width: 20 },
@@ -262,28 +259,28 @@ const examples = {
         cells: [
           {
             address: "A1",
-            value: { type: "string", value: "Quarter" },
+            value: { type: "string", value: "Run" },
             style: { bold: true },
           },
           {
             address: "B1",
-            value: { type: "string", value: "Revenue (USD million)" },
+            value: { type: "string", value: "Records processed" },
             style: { bold: true, wrap: true },
           },
-          { address: "A2", value: { type: "string", value: "Q1" } },
+          { address: "A2", value: { type: "string", value: "First" } },
           { address: "B2", value: { type: "number", value: 100 } },
-          { address: "A3", value: { type: "string", value: "Q2" } },
+          { address: "A3", value: { type: "string", value: "Second" } },
           { address: "B3", value: { type: "number", value: 112 } },
           { address: "A4", value: { type: "string", value: "Total" } },
           { address: "B4", value: { type: "formula", value: "=SUM(B2:B3)" } },
         ],
-        tables: [{ name: "RevenueData", range: "A1:B3" }],
+        tables: [{ name: "RunData", range: "A1:B3" }],
         charts: [
           {
             type: "bar",
-            title: "Quarterly revenue",
+            title: "Records by run",
             categories: "A2:A3",
-            series: [{ name: "Revenue", values: "B2:B3" }],
+            series: [{ name: "Records", values: "B2:B3" }],
             anchor: "D2",
           },
         ],
@@ -291,7 +288,7 @@ const examples = {
     ],
   },
   pptx: {
-    title: "Quarterly operating review",
+    title: "Activity report",
     layout: "wide",
     masters: [
       {
@@ -304,7 +301,7 @@ const examples = {
             y: 7,
             width: 12,
             height: 0.25,
-            text: "Operations · Quarterly review",
+            text: "Activity report",
             fontSize: 10,
           },
         ],
@@ -312,7 +309,7 @@ const examples = {
     ],
     slides: [
       {
-        title: "Revenue increased 12%",
+        title: "Two runs processed 212 records",
         master: "Review",
         elements: [
           {
@@ -321,7 +318,7 @@ const examples = {
             y: 0.5,
             width: 12,
             height: 0.8,
-            text: "Revenue increased 12%",
+            text: "Two runs processed 212 records",
             fontSize: 32,
             bold: true,
           },
@@ -334,8 +331,8 @@ const examples = {
             height: 4.5,
             series: [
               {
-                name: "Revenue (USD million)",
-                labels: ["Q1", "Q2"],
+                name: "Records processed",
+                labels: ["First", "Second"],
                 values: [100, 112],
               },
             ],
@@ -346,12 +343,11 @@ const examples = {
             y: 2,
             width: 3.2,
             height: 2,
-            text: "Units: USD million\nSource: Finance close",
+            text: "Source: Processing log",
             fontSize: 18,
           },
         ],
-        notes:
-          "Explain the quarter-over-quarter comparison and confirm that both periods use the same accounting basis.",
+        notes: "Compare the counts from the two runs.",
       },
     ],
   },

@@ -24,6 +24,6 @@ the evidence still needed.
 
 Ask the user to review and accept conclusions in Project research. Record the
 reusable method there with its scope, source rules, deadline and acceptance
-criteria. When updating a report, use the original Deliverables revision and
+criteria. When updating a report, use the reviewed document revision and
 attach the revised evidence to the same reviewed work. Read the original
 method and claim revisions again when a later Session resumes this work.

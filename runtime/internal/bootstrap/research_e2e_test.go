@@ -110,7 +110,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		return map[string]any{
 			"project": study.project, "id": id, "expectedRevision": 0, "title": workTitle,
 			"method": method, "claims": []map[string]any{{"id": "limit", "revision": 1}},
-			"artifact": map[string]string{"installationId": study.deliverablesID, "id": documentID, "revision": revision, "object": element.ID},
+			"artifact": map[string]string{"installationId": study.deliverablesID, "id": documentID, "revision": revision},
 		}
 	}
 	untitled := workInput("limit-work")
@@ -224,7 +224,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	study.runtime = reopenPluginRuntime(t, study.runtime, &study.config)
 	if changed := readWork(); changed.State != "recheck" || changed.Artifact == nil || changed.Evidence == nil ||
 		changed.Artifact.Revision != revision || changed.Evidence.Head == nil || *changed.Evidence.Head != updatedRevision ||
-		!changed.Evidence.ObjectAtHead || changed.Claims[0].State != "recheck" {
+		changed.Claims[0].State != "recheck" {
 		t.Fatalf("restart lost the chart head or source invalidation: %+v", changed)
 	}
 	var exported struct {

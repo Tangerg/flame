@@ -197,9 +197,8 @@ the workspace with `go test ./plugins/knowledgebase/backend/... -count=1`.
 ## Research deliverables
 
 In Project Research, accept work against current claim revisions and an exact
-native Deliverables revision. An optional presentation chart element anchors the
-link to that object. The Deliverables dependency checks the Project, the native
-bytes and the chart from its own archive. The research procedure has an
+document revision. The document provider checks Project access and verifies
+the original bytes. A new head requires fresh acceptance. The research procedure has an
 immutable content version that can be reused by another work item.
 Repeating an acceptance command returns its original receipt, including the reason
 for a refused submission. Submit corrected input under a new command identity.

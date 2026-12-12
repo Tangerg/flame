@@ -19,7 +19,6 @@ type Request struct {
 	Project  string `json:"project" jsonschema:"minLength=1,maxLength=256"`
 	ID       string `json:"id" jsonschema:"pattern=^[a-f0-9]{64}$"`
 	Revision string `json:"revision" jsonschema:"pattern=^[a-f0-9]{64}$"`
-	Object   string `json:"object,omitempty" jsonschema:"maxLength=2048"`
 }
 
 type Evidence struct {
@@ -28,8 +27,6 @@ type Evidence struct {
 	Format         string `json:"format,omitempty"`
 	AcceptedSHA256 string `json:"acceptedSha256,omitempty"`
 	Head           string `json:"head,omitempty"`
-	HeadSHA256     string `json:"headSha256,omitempty"`
-	ObjectAtHead   bool   `json:"objectAtHead"`
 }
 
 type PDFRequest struct {

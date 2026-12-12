@@ -147,10 +147,6 @@
               "installationId": {
                 "type": "string"
               },
-              "object": {
-                "maxLength": 2048,
-                "type": "string"
-              },
               "revision": {
                 "pattern": "^[a-f0-9]{64}$",
                 "type": "string"
@@ -447,7 +443,7 @@
       "target": "installation"
     },
     {
-      "description": "Index a Project PDF from an exact Deliverables render. Supply firstPageText to transcribe page 1 when the render has no readable text.",
+      "description": "Index a Project PDF from a specific retained render. Supply firstPageText to transcribe page 1 when the render has no readable text.",
       "input": {
         "$defs": {
           "PDFReference": {
@@ -1571,10 +1567,6 @@
               "installationId": {
                 "type": "string"
               },
-              "object": {
-                "maxLength": 2048,
-                "type": "string"
-              },
               "revision": {
                 "pattern": "^[a-f0-9]{64}$",
                 "type": "string"
@@ -1716,19 +1708,12 @@
               "head": {
                 "type": "string"
               },
-              "headSha256": {
-                "type": "string"
-              },
-              "objectAtHead": {
-                "type": "boolean"
-              },
               "title": {
                 "type": "string"
               }
             },
             "required": [
-              "available",
-              "objectAtHead"
+              "available"
             ],
             "type": "object"
           },

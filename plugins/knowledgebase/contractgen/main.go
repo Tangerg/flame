@@ -20,7 +20,7 @@ func define() (*plugincontract.Capability, error) {
 	}
 	importPDF, pdfErr := frame.NewTypedMethod[wire.ImportPDFInput, knowledge.Header](frame.MethodConfig{
 		Name: wire.ImportPDF, Kind: frame.Command, Target: extension.ScopeInstallation,
-		Description: "Index a Project PDF from an exact Deliverables render. Supply firstPageText to transcribe page 1 when the render has no readable text.",
+		Description: "Index a Project PDF from a specific retained render. Supply firstPageText to transcribe page 1 when the render has no readable text.",
 	})
 	correctPDF, correctionErr := frame.NewTypedMethod[wire.CorrectPDFInput, knowledge.Header](frame.MethodConfig{
 		Name: wire.CorrectPDF, Kind: frame.Command, Target: extension.ScopeInstallation,

@@ -216,14 +216,13 @@ export function createBackend(
     project: z.string().min(1).max(256),
     id: schemas.header.shape.id,
     revision: schemas.selected.shape.revision,
-    object: z.string().max(2048).optional(),
   });
   backend.implement(
     artifact.portable.method("flame.research-artifact/read.v1"),
     (value) => decodeInput(artifactInput, value),
-    (context, value) => application.researchEvidence(value, context.signal),
+    (_context, value) => application.researchEvidence(value),
   );
-  const pdfInput = artifactInput.omit({ object: true }).extend({
+  const pdfInput = artifactInput.extend({
     render: schemas.assessmentInput.shape.assessmentId,
   });
   backend.implement(

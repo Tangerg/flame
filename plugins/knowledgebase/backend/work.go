@@ -43,7 +43,7 @@ func (l *library) readArtifact(ctx context.Context, project string, selected wir
 		return researchartifact.Evidence{}, err
 	}
 	return callArtifact(ctx, l, selected.InstallationID, methods.Read, researchartifact.Request{
-		Project: project, ID: selected.ID, Revision: selected.Revision, Object: selected.Object,
+		Project: project, ID: selected.ID, Revision: selected.Revision,
 	})
 }
 
@@ -94,7 +94,7 @@ func (l *library) reviewWorkArtifact(ctx context.Context, request wire.WorkAccep
 	if !evidence.Available {
 		return "", errWorkInvalid
 	}
-	if evidence.Head != request.Artifact.Revision || !evidence.ObjectAtHead {
+	if evidence.Head != request.Artifact.Revision {
 		return "", knowledge.ErrRevisionConflict
 	}
 	return evidence.AcceptedSHA256, nil
@@ -212,7 +212,7 @@ func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkV
 		view.State = "recheck"
 		return view, nil
 	}
-	if evidence.Head != saved.Artifact.Revision || !evidence.ObjectAtHead {
+	if evidence.Head != saved.Artifact.Revision {
 		view.State = "recheck"
 	}
 	view.Artifact, view.Evidence = &saved.Artifact, &evidence

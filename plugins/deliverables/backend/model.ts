@@ -136,7 +136,7 @@ const provenance = schemas.provenance
       "Assumptions the content relies on. May be empty.",
     ),
     units: schemas.provenance.shape.units.describe(
-      'The units of any figures, such as "USD million", or "".',
+      'The units used for measurements, such as "seconds", or "" if none apply.',
     ),
     reproduction: schemas.provenance.shape.reproduction.describe(
       'How to reproduce the figures, or "".',

@@ -58,10 +58,9 @@ const english = {
   claimRevision: "Revision",
   claimsChanged:
     "Selected claims changed. Remove the old revision or select the current one.",
-  provider: "Deliverables installation",
+  provider: "Document provider",
   artifact: "Native document ID",
   revision: "Native revision ID",
-  chart: "Chart element ID (optional)",
   accept: "Accept work",
   edit: "Update acceptance",
   reuse: "Reuse the method",
@@ -82,10 +81,9 @@ const chinese: typeof english = {
   claims: "已接受的论断",
   claimRevision: "版本",
   claimsChanged: "所选论断已发生变化。请移除旧版本或选择当前版本。",
-  provider: "成果交付安装",
+  provider: "文档提供方",
   artifact: "原生文档 ID",
   revision: "原生版本 ID",
-  chart: "图表元素 ID（可选）",
   accept: "验收工作",
   edit: "更新验收",
   reuse: "复用此方法",
@@ -100,7 +98,7 @@ const empty = {
   expectedRevision: 0,
   title: "",
   method: { name: "", instructions: "" },
-  artifact: { installationId: "", id: "", revision: "", object: "" },
+  artifact: { installationId: "", id: "", revision: "" },
   claims: [] as SelectedClaim[],
 };
 
@@ -253,11 +251,10 @@ export function WorkReview({
   }
   function openArtifact(work: Work, latest: boolean, origin: HTMLElement) {
     if (!work.artifact || !work.evidence) return;
-    const { id: document, revision, object, installationId } = work.artifact;
+    const { id: document, revision, installationId } = work.artifact;
     const target = JSON.stringify({
       document,
       revision: latest ? work.evidence.head : revision,
-      object: latest && !work.evidence.objectAtHead ? undefined : object,
     });
     void context.views
       ?.openRelated?.(
@@ -280,7 +277,6 @@ export function WorkReview({
       artifact: {
         ...work.artifact,
         revision: work.evidence.head ?? work.artifact.revision,
-        object: work.evidence.objectAtHead ? (work.artifact.object ?? "") : "",
       },
     });
   }
@@ -423,7 +419,6 @@ export function WorkReview({
                   draft.artifact.installationId || providers[0] || "",
                 id: draft.artifact.id.trim(),
                 revision: draft.artifact.revision.trim(),
-                object: draft.artifact.object.trim() || undefined,
               },
             }),
           );
@@ -570,17 +565,6 @@ export function WorkReview({
                 setDraft({
                   ...draft,
                   artifact: { ...draft.artifact, revision: event.target.value },
-                })
-              }
-            />
-          </FormField>
-          <FormField label={t.chart}>
-            <Input
-              value={draft.artifact.object}
-              onChange={(event) =>
-                setDraft({
-                  ...draft,
-                  artifact: { ...draft.artifact, object: event.target.value },
                 })
               }
             />

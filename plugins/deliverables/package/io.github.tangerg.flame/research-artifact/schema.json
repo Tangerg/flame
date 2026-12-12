@@ -71,10 +71,6 @@
           "pattern": "^[a-f0-9]{64}$",
           "type": "string"
         },
-        "object": {
-          "maxLength": 2048,
-          "type": "string"
-        },
         "project": {
           "maxLength": 256,
           "minLength": 1,
@@ -107,19 +103,12 @@
         "head": {
           "type": "string"
         },
-        "headSha256": {
-          "type": "string"
-        },
-        "objectAtHead": {
-          "type": "boolean"
-        },
         "title": {
           "type": "string"
         }
       },
       "required": [
-        "available",
-        "objectAtHead"
+        "available"
       ],
       "type": "object"
     }

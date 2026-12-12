@@ -15,7 +15,7 @@ func main() { plugincontract.Publish(define) }
 func define() (*plugincontract.Capability, error) {
 	read, err := frame.NewTypedMethod[researchartifact.Request, researchartifact.Evidence](frame.MethodConfig{
 		Name: researchartifact.Read, Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "Check Project access, exact native revision and optional chart identity at the original revision and current head.",
+		Description: "Verify the requested Project document revision and return its content digest and the current revision ID.",
 	})
 	if err != nil {
 		return nil, err

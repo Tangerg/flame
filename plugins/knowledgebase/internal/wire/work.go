@@ -17,7 +17,6 @@ type ArtifactRef struct {
 	InstallationID string `json:"installationId"`
 	ID             string `json:"id" jsonschema:"pattern=^[a-f0-9]{64}$"`
 	Revision       string `json:"revision" jsonschema:"pattern=^[a-f0-9]{64}$"`
-	Object         string `json:"object,omitempty" jsonschema:"maxLength=2048"`
 }
 
 type ResearchMethod struct {
