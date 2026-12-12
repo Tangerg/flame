@@ -16,7 +16,7 @@ export const optionPopupStyles = stylex.create({
       flexDirection: "column",
       overflowY: "auto",
       overscrollBehavior: "contain",
-      boxShadow: "var(--menu-shadow, var(--overlay-shadow))",
+      boxShadow: "var(--overlay-shadow)",
     },
   },
   // A descendant scrollbar is clipped by the rounded popup, including classic scrollbars.

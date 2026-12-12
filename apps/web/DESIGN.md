@@ -24,8 +24,8 @@ The whole system reduces to five decisions. Everything below elaborates them.
    Appearance setting **Layout** keeps a **Classic** alternative: the reading
    plane sits flush on the floor and meets the drawer at a seam.
    Cards group independently readable
-   content through fill; ordinary tool activity stays linear. Only floating
-   menus and popovers receive an optical ring and elevation. The composer
+   content through fill. Ordinary tool activity stays linear. Floating
+   menus and popovers share the same overlay shadow. The composer
    uses a neutral fill that deepens during editing. Boundary mechanisms
    belong to the visual style, never individual call sites.
 2. **Theme-owned neutrals, one accent family, readable color in the content** — the
@@ -225,8 +225,9 @@ those roles rather than drawing their own region boundaries.
   and its recessed tray use distinct fills without borders or shadow rings.
   Classic keeps its translucent backdrop. Forced colors restore system outlines.
 - **Resource surfaces** group through fill and the shared contact shadow.
-  **Floating overlays** use one optical ring with elevation, without a second
-  border. Wells and row states use fill.
+  **Floating overlays** use the theme's overlay shadow. Menus and select
+  popups share the popover treatment, with a system border in forced colors.
+  Wells and row states use fill.
 - **Semantic attention** uses HeroUI's `Alert` with its status tint and icon.
   Failed and unconfirmed runs sit on a soft status fill in the transcript.
   A ghost action restores the original message. Only forced colors outline the alert.
