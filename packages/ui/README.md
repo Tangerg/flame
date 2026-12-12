@@ -88,9 +88,10 @@ a word when it cannot fit; consumers do not need local sizing overrides.
 
 HeroUI parts draw their own focus ring (`--focus` at 2px with a 2px offset) and
 clear the outline in the components layer. Flame's document-wide `:focus-visible`
-outline uses the same ring and lives in the base layer, so it reaches only
-elements no component styles. A `data-focus-inset` ancestor draws that outline
-inside the element instead; `data-focus-outset` opts a filled element back out.
+outline uses the same ring and lives in the base layer. In forced colors,
+`Button` falls back to this outline because the browser suppresses box shadows.
+A `data-focus-inset` ancestor moves that outline inside the element.
+Use `data-focus-outset` to keep it outside a filled element.
 The `reading-focus-edge` class reserves the same inset on `ReadingList`'s
 frame and shows its outline when the viewport has visible keyboard focus.
 The viewport and its measured scroll area share the frame's inner edge.

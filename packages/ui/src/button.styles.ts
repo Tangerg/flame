@@ -26,7 +26,10 @@ const styles = stylex.create({
       userSelect: "none",
       WebkitTapHighlightColor: "transparent",
       cursor: "var(--cursor-interactive)",
-      outline: "none",
+      outline: {
+        default: "none",
+        "@media (forced-colors: active)": "revert-layer",
+      },
       transform: {
         default: "var(--button-rest-transform, translateZ(0))",
         [active]:
