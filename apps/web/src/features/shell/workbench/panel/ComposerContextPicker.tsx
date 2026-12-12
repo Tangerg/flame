@@ -32,9 +32,18 @@ interface FolderMenuContentProps {
 }
 
 const pl = stylex.create({
-  context: { display: "grid", gap: space.s1, marginBlockEnd: space.s2 },
+  context: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    columnGap: space.s3,
+    rowGap: space.s1,
+    marginBlockEnd: space.s3,
+  },
   controls: {
     display: "flex",
+    minWidth: 0,
     flexWrap: "wrap",
     alignItems: "center",
     gap: space.s1,
@@ -49,8 +58,10 @@ const pl = stylex.create({
   },
   unavailable: { flexShrink: 0, maxWidth: "75%" },
   trigger: {
-    alignSelf: "flex-start",
     maxWidth: "min(100%, 20rem)",
+    paddingInline: space.s2,
+    paddingBlock: space.s0_5,
+    gap: space.s1_5,
   },
 });
 
@@ -183,7 +194,7 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
       title={activeCwd}
       onClick={opensDirectory ? chooseFolder : undefined}
       className={stylex.props(pl.trigger, vocab.min).className}
-      variant="tertiary"
+      variant={folderName ? "tertiary" : "secondary"}
       size="sm"
       isPending={busy}
     >

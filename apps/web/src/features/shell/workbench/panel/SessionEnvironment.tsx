@@ -35,6 +35,7 @@ const styles = stylex.create({
   path: { minWidth: 0 },
   inline: {
     display: "flex",
+    minWidth: 0,
     flexWrap: "wrap",
     alignItems: "baseline",
     columnGap: space.s3,

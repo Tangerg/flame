@@ -19,6 +19,8 @@ import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useCanSendToAgent } from "@/features/agent/public/input";
 import { useActiveSessionId } from "@/features/agent/public/session";
+import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
+
 function SendButton() {
   const composerAccess = useComposer();
 
@@ -34,9 +36,11 @@ function SendButton() {
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const agentCanSend = useCanSendToAgent();
   const activeSessionId = useActiveSessionId();
+  const directory = useWorkingDirectory();
   const { warningId } = use(ComposerImageDelivery);
-  const canSend =
-    runtimeAvailable && agentCanSend && attachmentsReady && !deliveryPending && !warningId;
+  const ready = runtimeAvailable && attachmentsReady && !deliveryPending && !warningId;
+  const canSend = ready && agentCanSend;
+  const needsFolder = !activeSessionId && hasInput;
 
   const layout = composerActionLayout({
     running: root.running,
@@ -76,13 +80,14 @@ function SendButton() {
         aria-busy={deliveryPending || readingImages}
         aria-label={label}
         aria-describedby={warningId}
-        onClick={submit}
+        aria-haspopup={needsFolder ? "dialog" : undefined}
+        onClick={needsFolder ? () => directory.open() : submit}
         variant={enabled ? "primary" : "tertiary"}
         isIconOnly
         {...stylex.props(composerStyles.cornerAction)}
         size="md"
       >
-        <Icon name="arrow-up" />
+        <Icon name={needsFolder ? "folder-open" : "arrow-up"} />
       </Button>
       <Tooltip.Content placement="end">{label}</Tooltip.Content>
     </Tooltip>
@@ -113,7 +118,7 @@ function SendButton() {
       {layout.submit === "send" &&
         sendButton(
           activeSessionId ? t("composer.action.send") : t("composer.folder.required"),
-          canSend && hasInput,
+          needsFolder ? ready : canSend && hasInput,
         )}
       {layout.stop && stopButton(layout.stop === "emphasized")}
     </>

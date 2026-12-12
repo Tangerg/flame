@@ -127,7 +127,7 @@
   --composer-control-height: 28px;
   /* A corner action can only keep a radius up to half of its width. */
   --composer-footer: max(
-    calc(var(--spacing) * 1.5),
+    calc(var(--spacing) * 2),
     calc(var(--shape-composer) - var(--composer-control-height) / 2)
   );
   --composer-action-radius: max(0px, calc(var(--shape-composer) - var(--composer-footer)));
@@ -1032,27 +1032,28 @@ body:has([data-slot="notification-toast"])
 }
 
 .agent-composer-surface {
+  --composer-ring: var(--border-strong);
+  --composer-shadow: var(--surface-shadow);
   background: var(--surface);
-  box-shadow: var(--surface-shadow);
+  box-shadow:
+    0 0 0 var(--composer-edge-width) var(--composer-ring),
+    var(--composer-shadow);
 }
 
-:root[data-layout="classic"] .agent-composer-surface {
+:where(:root[data-layout="classic"]) .agent-composer-surface {
   --composer-ring: color-mix(in oklab, var(--foreground) 14%, transparent);
+  --composer-shadow: var(--shadow-composer-depth);
   background: var(--app-composer-surface);
   -webkit-backdrop-filter: var(--composer-backdrop);
   backdrop-filter: var(--composer-backdrop);
-  box-shadow:
-    0 0 0 var(--composer-edge-width) var(--composer-ring),
-    var(--shadow-composer-depth);
 }
 
-:root[data-layout="classic"]
-  .agent-composer-surface:has([data-slot="composer-input"]:focus):not([data-dropping]) {
+.agent-composer-surface:has([data-slot="composer-input"]:focus):not([data-dropping]) {
   --composer-ring: var(--color-control-edge);
   --composer-edge-width: 1px;
 }
 
-:root[data-layout="classic"] .agent-composer-surface[data-dropping] {
+.agent-composer-surface[data-dropping] {
   --composer-ring: var(--focus);
 }
 

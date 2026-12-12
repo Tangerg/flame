@@ -76,7 +76,7 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "style-shape-md": "8px",
   "style-shape-lg": "10px",
   "style-shape-xl": "12px",
-  "style-shape-composer": "12px",
+  "style-shape-composer": "20px",
   "style-shape-bubble": "12px",
   "layout-page-width": "56rem",
   "layout-page-gutter": "calc(var(--spacing) * 6)",

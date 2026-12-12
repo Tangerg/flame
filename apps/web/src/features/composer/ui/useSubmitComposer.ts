@@ -5,6 +5,7 @@ import { submitComposer } from "@/features/composer/application/submitComposer";
 import { useComposer } from "@/features/composer/public/composer";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import { useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
 
@@ -12,6 +13,7 @@ export function useSubmitComposer(): () => void {
   const composer = useComposer();
   const runtime = useRuntime();
   const sendInput = useSubmitChatInput();
+  const directory = useWorkingDirectory();
   const visible = useContentVisible();
   const reader = useTranscriptReader();
   const list = reader?.list;
@@ -27,7 +29,11 @@ export function useSubmitComposer(): () => void {
     submitComposer({
       submission,
       restoreFocus: composer.captureFocus(),
-      sendInput,
+      sendInput: (target, input) => {
+        if (target) return sendInput(target, input);
+        directory.open();
+        return null;
+      },
       canSend: () => runtimeCommandsAvailable(runtime),
       onAccepted: (acceptedSessionId) => {
         if (
@@ -41,5 +47,5 @@ export function useSubmitComposer(): () => void {
         void list?.scrollToEnd({ animated: false });
       },
     });
-  }, [composer, runtime, sendInput, visible, list, sessionId, rejectsImages]);
+  }, [composer, runtime, sendInput, directory, visible, list, sessionId, rejectsImages]);
 }

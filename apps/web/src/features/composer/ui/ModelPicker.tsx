@@ -239,7 +239,6 @@ export function ModelPicker() {
           ref={popup.triggerRef}
           actionLabel={switchLabel}
           aria-busy={resolvingLabel || undefined}
-          variant="tertiary"
           title={
             selection
               ? `${label} · ${providerDisplayName(selection.provider)}${selectionUnlisted ? ` · ${t("composer.model.unavailable")}` : ""}`

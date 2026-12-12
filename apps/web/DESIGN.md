@@ -218,7 +218,7 @@ those roles rather than drawing their own region boundaries.
   At 2x, half a pixel is one device pixel.
 - **Controls** use a visible edge on text fields, chips, and the Classic composer.
   A focused invalid field uses a thicker stroke on its error edge. The Islands
-  composer uses a neutral surface and the shared contact shadow.
+  composer uses a neutral surface, a quiet edge and the shared contact shadow.
 - **Resource surfaces** group through fill and the shared contact shadow.
   **Floating overlays** use one optical ring with elevation, without a second
   border. Wells and row states use fill.
@@ -243,8 +243,8 @@ the status ink (`--{accent,success,warning,danger}-soft-foreground`). Titles rea
 
 Forbidden: accent as a section or card fill, decorative borders, a second
 accent hue, and a bright ring or halo on input focus or click. Bordered inputs
-strengthen their edge on focus. The Islands composer locates editing focus with
-the text caret.
+strengthen their edge on focus. The composer uses the neutral control edge
+while the editor has focus and reserves the accent edge for a file drop.
 
 ### Semantic palette
 
@@ -750,14 +750,18 @@ delegated Run carries no user input of its own: its instructions are the
 delegation's arguments, so every user bubble is something the person wrote.
 
 An empty conversation keeps its welcome heading separate from controls. Above
-the editor, the Composer displays the working path and Project as controls and
-the working location and Git checkout as environment details. A Runtime sharing
+the editor, the working path and Project lead the context row. The working
+location and Git checkout follow at the trailing edge or wrap below the
+controls when space is tight. A Runtime sharing
 the desktop filesystem reads "This computer". A named remote Runtime appears
 under its verified registration. Other connections show the host and any route
 prefix. Connection settings show the full address. The folder control chooses
 an initial folder or changes the current Session's working directory. Moving a
 Session to a Project keeps its working directory. The current folder stays
 marked in the picker and a draft without a Session follows its first folder.
+For a draft without a Session, the trailing action chooses a folder. Submitting
+a message opens the same folder dialog. Choosing a folder brings the draft
+back into focus and leaves sending to the user.
 List available folders first and explain any missing folder in its row.
 
 New session on the Project home uses that Project, including the sidebar and
@@ -971,7 +975,7 @@ multiplies through.
 | `row-radius`            | 8px                           | Navigation rows and Dock tabs                           |
 | `surface-card-radius`   | 12px                          | Settings groups, resource lists, cards and inline forms |
 | `app-island-radius`     | 12px                          | Conversation, Dock and Settings work surfaces           |
-| `shape-composer`        | 12px                          | Composer surface                                        |
+| `shape-composer`        | 20px                          | Composer surface                                        |
 | `floating-panel-radius` | 12px                          | Floating panels                                         |
 | `floating-tip-radius`   | 6px                           | Tips                                                    |
 | `menu-item-radius`      | Panel radius minus menu inset | Inline directory rows and search                        |
