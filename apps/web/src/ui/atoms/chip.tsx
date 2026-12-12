@@ -3,7 +3,6 @@ import { useId, useRef } from "react";
 import {
   color,
   corner,
-  edge,
   font,
   motion,
   radius,
@@ -12,62 +11,63 @@ import {
   type,
   weight,
 } from "@flame/ui/tokens.stylex";
-import { vocab, Tooltip, useClampedText } from "@flame/ui";
+import { ButtonPrimitive, Chip as UIChip, Tooltip, useClampedText, vocab } from "@flame/ui";
 import { reveal } from "@/ui/atoms/reveal";
 import { Icon, type IconName } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
-import { ButtonPrimitive } from "@flame/ui";
 
 const chipStyles = stylex.create({
   chip: {
-    display: "inline-flex",
     maxWidth: "100%",
-    height: "var(--control-height-sm)",
+    minHeight: "max(var(--control-height-sm), var(--control-target-min))",
     borderRadius: radius.button,
     "corner-shape": "round",
-    alignItems: "center",
     gap: space.s1_5,
-    borderWidth: edge.control,
-    borderStyle: "solid",
-    borderColor: surface.border,
-    paddingLeft: space.s2_5,
-    paddingRight: space.s1,
+    paddingBlock: 0,
+    paddingInlineStart: space.s2_5,
+    paddingInlineEnd: space.s1,
     fontWeight: weight.regular,
+    outline: { "@media (forced-colors: active)": "1px solid CanvasText" },
   },
-  reference: { backgroundColor: surface.accentSoft, color: color.foregroundSoft },
-  attached: { backgroundColor: surface.default, color: color.muted },
   value: {
     maxWidth: "220px",
     fontFamily: font.mono,
   },
   closeBox: {
     display: "grid",
-    height: space.s5,
-    width: space.s5,
+    height: space.s6,
+    width: space.s6,
     flexShrink: 0,
     placeItems: "center",
     borderWidth: 0,
-    backgroundColor: { default: "transparent", ":hover": surface.hover },
-    color: { default: color.foregroundFaint, ":hover": color.foreground },
+    padding: 0,
+    backgroundColor: {
+      default: "transparent",
+      "@media (hover: hover)": { ":hover": surface.defaultHover },
+    },
+    color: { default: color.muted, "@media (hover: hover)": { ":hover": color.foreground } },
+    transitionProperty: "opacity, background-color, color",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeState,
   },
-  open: {
+  face: {
     display: "inline-flex",
     minWidth: 0,
+    alignSelf: "stretch",
     alignItems: "center",
     gap: space.s1_5,
+  },
+  open: {
     borderWidth: 0,
     backgroundColor: "transparent",
     padding: 0,
-    color: { default: "inherit", ":hover": color.foreground },
-    cursor: "default",
+    color: {
+      default: color.foregroundSoft,
+      "@media (hover: hover)": { ":hover": color.foreground },
+    },
+    cursor: "var(--cursor-interactive)",
     transitionProperty: "color",
     transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
-  },
-  close: {
-    scale: "calc(0.96 + 0.04 * var(--reveal, 1))",
-    transitionProperty: "opacity, scale, background-color, color",
-    transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeState,
   },
 });
@@ -97,52 +97,56 @@ export function Chip({
   const tooltipLabel = clipped ? children : title;
   const valueId = useId();
   const closeLabelId = `${valueId}-close`;
+  const removeLabel = closeLabel ?? t("common.remove");
   const face = (
     <>
       {icon && <Icon name={icon} size="xs" />}
-      <span ref={valueRef} id={valueId} {...stylex.props(chipStyles.value, vocab.truncate)}>
+      <UIChip.Label ref={valueRef} id={valueId} {...stylex.props(chipStyles.value, vocab.truncate)}>
         {children}
-      </span>
+      </UIChip.Label>
     </>
   );
-  // Keep the measured value mounted when the optional tooltip is disabled.
   return (
-    <Tooltip disabled={!tooltipLabel}>
-      <span
-        data-slot="chip"
-        data-kind={kind}
-        {...stylex.props(reveal.host, chipStyles.chip, chipStyles[kind], type.uiSm)}
-      >
+    <UIChip
+      variant={kind === "reference" ? "soft" : "secondary"}
+      color={kind === "reference" ? "accent" : "default"}
+      data-kind={kind}
+      {...stylex.props(reveal.host, chipStyles.chip, type.uiSm)}
+    >
+      <Tooltip disabled={!tooltipLabel}>
         {onOpen ? (
           <ButtonPrimitive
             type="button"
             aria-labelledby={valueId}
             onClick={onOpen}
-            {...stylex.props(chipStyles.open)}
+            {...stylex.props(chipStyles.face, chipStyles.open)}
           >
             {face}
           </ButtonPrimitive>
         ) : (
-          face
+          <span {...stylex.props(chipStyles.face)}>{face}</span>
         )}
-        {onClose && (
+        <Tooltip.Content>
+          <>{tooltipLabel}</>
+        </Tooltip.Content>
+      </Tooltip>
+      {onClose && (
+        <Tooltip>
           <ButtonPrimitive
             data-reveal="hover"
             type="button"
-            {...stylex.props(reveal.shown, chipStyles.closeBox, corner.pill, chipStyles.close)}
+            {...stylex.props(reveal.shown, chipStyles.closeBox, corner.pill)}
             onClick={onClose}
             aria-labelledby={`${closeLabelId} ${valueId}`}
           >
             <Icon name="x" size="xs" />
             <span id={closeLabelId} className="sr-only">
-              {closeLabel ?? t("common.remove")}
+              {removeLabel}
             </span>
           </ButtonPrimitive>
-        )}
-      </span>
-      <Tooltip.Content>
-        <>{tooltipLabel}</>
-      </Tooltip.Content>
-    </Tooltip>
+          <Tooltip.Content>{removeLabel}</Tooltip.Content>
+        </Tooltip>
+      )}
+    </UIChip>
   );
 }

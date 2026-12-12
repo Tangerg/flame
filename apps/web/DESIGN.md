@@ -217,8 +217,8 @@ those roles rather than drawing their own region boundaries.
   `--app-header-edge` under the toolbar. Region separation takes
   `border-strong`; a bar inside a region takes `border`.
   At 2x, half a pixel is one device pixel.
-- **Controls** use a visible edge on text fields and chips. A focused invalid
-  field uses a thicker stroke on its error edge. In both layouts the composer
+- **Controls** use a visible edge on text fields. A focused invalid field
+  uses a thicker stroke on its error edge. In both layouts the composer
   and its recessed tray use distinct fills without borders or shadow rings.
   Classic keeps its translucent backdrop. Forced colors restore system outlines.
 - **Resource surfaces** group through fill and the shared contact shadow.
@@ -754,6 +754,8 @@ requires confirmation.
 Pasted text attachments use a preview of their first nonblank line as the chip
 label and editor title. When previews match, their occurrence appears before the
 text so it stays visible when clipped. Blank text uses its size as a label.
+Attachment chips use a quiet fill. Their rows grow to contain the review and
+remove targets, including the full touch height when attachments wrap.
 The add menu names local images and workspace file references by source. A local
 image becomes ready when the client can display it. An unreadable image has its
 own row in the scrollable attachment tray. Its recovery message wraps and its
