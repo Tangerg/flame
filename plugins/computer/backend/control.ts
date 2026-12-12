@@ -30,7 +30,6 @@ import {
   type OperationRecord,
   type ReplyInput,
   type Snapshot,
-  type Surface,
 } from "../contracts/capability";
 import { InvalidPermission, PermissionRequest } from "../contracts/elicitation";
 import { LIMITS } from "../contracts/limits";
@@ -52,6 +51,10 @@ export type ConnectEngine = (
   config: Configuration,
   hooks: EngineHooks,
 ) => Promise<EngineConnection>;
+type ToolInput = Omit<ExecuteInput, "argumentsJSON"> & {
+  arguments: Record<string, unknown>;
+};
+
 type Reason = NonNullable<ControlSession["reason"]>;
 type PendingPermission = {
   readonly snapshot: Approval;
@@ -223,7 +226,7 @@ export class Control {
     return resource;
   }
 
-  context(): Surface {
+  context() {
     const resource = this.#current();
     const session = resource.session.snapshot();
     if (
@@ -242,11 +245,11 @@ export class Control {
       surfaceDigest: session.surfaceDigest,
       expiresAt: session.expiresAt,
       instructions: resource.surface.instructions,
-      toolsJSON: canonicalJSON(resource.surface.tools),
-      serverJSON: canonicalJSON({
+      tools: resource.surface.tools,
+      server: {
         info: resource.surface.serverInfo,
         capabilities: resource.surface.capabilities,
-      }),
+      },
       host: { ...this.#host },
     };
   }
@@ -549,14 +552,15 @@ export class Control {
 
   async #execute(
     context: CallContext,
-    input: ExecuteInput,
+    input: ExecuteInput | ToolInput,
     id: string,
   ): Promise<EngineResult> {
     const resource = this.#current(input.sessionId);
     const engine = resource.engine;
     let args: Record<string, unknown>;
     try {
-      const exact = parseJSON(input.argumentsJSON);
+      const exact =
+        "arguments" in input ? input.arguments : parseJSON(input.argumentsJSON);
       const admitInput = resource.inputs?.get(input.tool);
       if (!admitInput)
         throw new Error("computer: unavailable original tool schema");
@@ -571,7 +575,7 @@ export class Control {
     } catch (cause) {
       const refused = refusal(
         "invalid_arguments",
-        "computer arguments do not satisfy the captured upstream tool contract",
+        `computer arguments must match the current ${input.tool} input schema`,
       );
       refused.cause = cause;
       throw refused;
@@ -635,7 +639,7 @@ export class Control {
     });
   }
 
-  async tool(context: CallContext, input: ExecuteInput): Promise<ToolResult> {
+  async tool(context: CallContext, input: ToolInput): Promise<ToolResult> {
     context.signal.throwIfAborted();
     const original = this.#original(context);
     const admitted = this.#receipts.admit(original);

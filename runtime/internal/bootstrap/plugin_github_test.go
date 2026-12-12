@@ -26,7 +26,7 @@ import (
 func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *testing.T) {
 	script := &githubRefusalScript{t: t}
 	script.name.Store("")
-	script.arguments.Store(`{"repository":"../private","number":42}`)
+	script.arguments.Store("")
 	script.refusalText.Store("")
 	model := delegateRestartModel{chat.ModelFunc(script.Call)}
 	client, err := chatclient.New(model)
@@ -80,14 +80,6 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 		t.Fatal("clearing the credential did not restore explicit public access")
 	}
 	tools := r.poMCPTools(server, ready)
-	for _, tool := range tools {
-		if tool.Name == "get_issue" {
-			script.name.Store(tool.ModelName)
-		}
-	}
-	if script.name.Load().(string) == "" {
-		t.Fatal("installed GitHub Tool is missing")
-	}
 	contracts, err := plugincontract.ParseCapability([]byte(testsupport.GitHubCapabilityJSON))
 	if err != nil {
 		t.Fatal(err)
@@ -97,14 +89,15 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 		name, method, key, code, prompt string
 		input                           any
 	}{
+		{"list_issues", testsupport.GitHubListIssuesV1Method, "", "invalid_resource", "List open issues.", testsupport.GitHubListIssuesV1Input{Repository: "../private"}},
 		{"get_issue", testsupport.GitHubGetIssueV1Method, "", "invalid_resource", "Inspect the requested issue.", testsupport.GitHubGetIssueV1Input{Repository: "../private", Number: generatedNumber(t, "42")}},
 		{"create_issue", testsupport.GitHubCreateIssueV1Method, "github-create-without-token", "credential_required", "Create the requested issue.", testsupport.GitHubCreateIssueV1Input{Repository: "owner/repo", Title: "Requested issue"}},
 	} {
-		for _, tool := range tools {
-			if tool.Name == test.name {
-				script.name.Store(tool.ModelName)
-			}
+		index := slices.IndexFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == test.name })
+		if index < 0 || tools[index].ModelName == "" {
+			t.Fatalf("installed GitHub Tool %s is missing", test.name)
 		}
+		script.name.Store(tools[index].ModelName)
 		input, err := framevalue.EncodeJSON(test.input)
 		if err != nil {
 			t.Fatal(err)

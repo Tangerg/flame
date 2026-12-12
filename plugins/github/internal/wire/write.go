@@ -50,8 +50,8 @@ type UpdateIssueInput struct {
 	Title            *string      `json:"title,omitzero" jsonschema:"minLength=1" jsonschema_description:"New title. Omit to keep the current one."`
 	Body             *string      `json:"body,omitzero" jsonschema_description:"New description in Markdown; an empty string clears it. Omit to keep it."`
 	State            *State       `json:"state,omitzero" jsonschema_description:"New state, open or closed. Omit to keep the current state."`
-	StateReason      *StateReason `json:"stateReason,omitzero" jsonschema_description:"completed, not_planned or duplicate when closing; reopened when reopening. Requires state."`
-	DuplicateIssueID *int64       `json:"duplicateIssueId,omitzero" jsonschema:"minimum=1" jsonschema_description:"ID, not number, of the duplicated issue. Required when the state reason is duplicate."`
+	StateReason      *StateReason `json:"stateReason,omitzero" jsonschema_description:"Use completed, not_planned or duplicate when closing, or reopened when reopening. Requires state."`
+	DuplicateIssueID *int64       `json:"duplicateIssueId,omitzero" jsonschema:"minimum=1" jsonschema_description:"Internal ID of the original issue from github_get_issue. Required when state_reason is duplicate."`
 	Labels           *[]string    `json:"labels,omitzero" jsonschema_description:"Replacement label names; an empty list removes all. Omit to keep the current ones."`
 	Assignees        *[]string    `json:"assignees,omitzero" jsonschema_description:"Replacement usernames; an empty list removes all. Omit to keep the current ones."`
 }
@@ -153,7 +153,7 @@ func (MergeMethod) JSONSchemaEnum() []string {
 type MergePullInput struct {
 	IssueInput
 	HeadSHA       CommitSHA   `json:"headSha" jsonschema:"minLength=1" jsonschema_description:"Head SHA you checked. The merge is refused if the head changed."`
-	MergeMethod   MergeMethod `json:"mergeMethod" jsonschema_description:"merge adds a merge commit, squash combines the commits into one, and rebase replays them onto the base branch."`
+	MergeMethod   MergeMethod `json:"mergeMethod" jsonschema_description:"Use merge for a merge commit, squash for a single combined commit, or rebase to replay the commits on the base branch."`
 	CommitTitle   *string     `json:"commitTitle,omitzero" jsonschema_description:"Title of the merge or squash commit. Omit to use GitHub's default."`
 	CommitMessage *string     `json:"commitMessage,omitzero" jsonschema_description:"Message of the merge or squash commit. Omit to use GitHub's default."`
 }

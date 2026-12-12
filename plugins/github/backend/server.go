@@ -25,7 +25,7 @@ const (
 	listIssuesDescription = "List a repository's issues and pull requests, most recently updated first.\n\n" +
 		"Pull requests are marked with pull_request. To list only pull requests with their branches, use github_list_pull_requests."
 
-	getIssueDescription = "Get an issue or pull request by number: its title, body, state, labels and assignees.\n\n" +
+	getIssueDescription = "Read the title, body, state, labels and assignees of an issue or pull request by number.\n\n" +
 		"For branches, commits and merge state use github_get_pull_request; for the discussion use github_list_issue_comments."
 
 	readFileDescription = "Read a text file from a GitHub repository at a branch, tag or commit.\n\n" +
@@ -34,7 +34,7 @@ const (
 	listPullRequestsDescription = "List a repository's pull requests with their head and base branches, most recently updated first.\n\n" +
 		"Filter by base branch, or by head as owner:branch to find a branch's pull request. For merge state and change counts use github_get_pull_request."
 
-	getPullRequestDescription = "Get a pull request's branches, head and base SHAs, draft and merge state, and change counts.\n\n" +
+	getPullRequestDescription = "Read a pull request's branches, commit SHAs, draft and merge state, and change counts.\n\n" +
 		"Use the head SHA to read CI with github_list_check_runs and github_list_commit_statuses, and pass it when you review, comment on or merge. A missing mergeable means GitHub is still computing it; ask again shortly."
 
 	listPullRequestFilesDescription = "List the files a pull request changes, with their status, line counts and diff patches.\n\n" +
@@ -49,25 +49,25 @@ const (
 	listPullRequestCommentsDescription = "List the inline review comments on a pull request's code, oldest first, with their file, line and diff context.\n\n" +
 		"A comment without a current line refers to code that has changed since. in_reply_to links a reply to its thread's first comment. Answer a thread with github_reply_pull_request_comment."
 
-	listCheckRunsDescription = "List the latest check runs for a commit with their status, conclusion and output.\n\n" +
+	listCheckRunsDescription = "Check a commit's latest CI runs for failures and inspect their status and output.\n\n" +
 		"Pass a pull request's head SHA to see CI for that revision. For file and line errors use github_list_check_annotations; for CI that reports commit statuses use github_list_commit_statuses."
 
-	listCheckAnnotationsDescription = "List a check run's file and line annotations, such as compiler errors, lint warnings and test failures.\n\n" +
-		"Get the check run ID from github_list_check_runs; annotations_count shows whether a run has any."
+	listCheckAnnotationsDescription = "Inspect CI check annotations for file and line errors, lint warnings and test failures.\n\n" +
+		"Use the check run ID from github_list_check_runs. Its annotations_count tells you whether there are annotations."
 
 	listCommitStatusesDescription = "List the commit statuses reported for a commit, such as results from external CI.\n\n" +
 		"Some CI reports statuses instead of check runs, so check github_list_check_runs too. Statuses are newest first, and the first one for each context is its current result."
 
-	getReviewWorkDescription = "Get the review work saved for a pull request: inspected revisions with their checks, findings and findings to recheck.\n\n" +
+	getReviewWorkDescription = "Read saved pull request reviews, their checks and findings that need another look.\n\n" +
 		"The user records reviews in the Pull request reviews view; a pull request never inspected there has no revisions. Omit revision for the latest, or pass an id from versions. current_head is the head on GitHub now and may be newer. needs_recheck lists earlier findings to verify against the selected revision."
 
-	createIssueDescription = "Create an issue in a repository.\n\n" +
+	createIssueDescription = "Create a GitHub issue with a title and optional description, labels and assignees.\n\n" +
 		"Only create issues the user asked for. GitHub drops labels and assignees the token cannot set, so check the result. If the call fails without a result, look for the issue with github_list_issues before retrying."
 
 	updateIssueDescription = "Change an issue's title, body, state, labels or assignees.\n\n" +
 		"Only the fields you pass change; labels and assignees replace the whole set. To close as a duplicate, set state to `closed`, state_reason to `duplicate` and duplicate_issue_id to the other issue's id from github_get_issue."
 
-	createIssueCommentDescription = "Comment on the discussion of an issue or pull request.\n\n" +
+	createIssueCommentDescription = "Post a discussion comment on an issue or pull request.\n\n" +
 		"For specific lines use github_create_pull_request_comment; to answer an inline thread use github_reply_pull_request_comment. If the call fails without a result, check github_list_issue_comments before retrying."
 
 	updateIssueCommentDescription = "Replace the text of a discussion comment on an issue or pull request.\n\n" +
@@ -86,7 +86,7 @@ const (
 	mergePullRequestDescription = "Merge a pull request with a merge commit, squash or rebase.\n\n" +
 		"Merge only when the user asked. Pass the head SHA you checked; the merge is refused if the head moved. GitHub enforces branch protection, required checks and permissions. Repositories that require a merge queue are not supported."
 
-	createPullRequestCommentDescription = "Comment on a line or line range in a pull request's diff.\n\n" +
+	createPullRequestCommentDescription = "Post an inline review comment on one or more lines of a pull request diff.\n\n" +
 		"Pass the head SHA and a line shown in the diff from github_list_pull_request_files. To post several comments with a decision use github_submit_pull_request_review; to answer a thread use github_reply_pull_request_comment.\n\n" +
 		"If the call fails without a result, check github_list_pull_request_comments before retrying."
 

@@ -161,13 +161,13 @@
       "additionalProperties": false,
       "properties": {
         "expectedRevision": {
-          "description": "Schedule revision. The call is refused if the schedule changed since.",
+          "description": "Revision from schedules_list. Read the schedule again if it has changed.",
           "maximum": 18446744073709551615,
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         },
         "id": {
-          "description": "Schedule id from schedules_list.",
+          "description": "Schedule ID from schedules_list.",
           "type": "string"
         }
       },
@@ -199,13 +199,13 @@
       "additionalProperties": false,
       "properties": {
         "cursor": {
-          "description": "next_cursor from the previous page. Omit for the first page.",
+          "description": "Use next_cursor from the previous page. Omit for the first page.",
           "type": "string"
         },
         "limit": {
-          "description": "Maximum schedules per page, up to 100. Defaults to 100.",
+          "description": "Maximum schedules per page. Defaults to 100 and is capped at 100.",
           "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
+          "minimum": 1,
           "type": "integer"
         },
         "projectId": {
@@ -279,12 +279,15 @@
       "additionalProperties": false,
       "properties": {
         "model": {
+          "description": "Model ID from the selected provider. Setting the pair resets the reasoning effort unless you specify it too.",
           "type": "string"
         },
         "provider": {
+          "description": "Provider ID to use with model. Omit both to keep the current pair or set both to empty strings to use the default.",
           "type": "string"
         },
         "reasoningEffort": {
+          "description": "Reasoning effort supported by the selected model. Use an empty string to reset it or omit it to keep the effort for an unchanged pair.",
           "type": "string"
         }
       },
@@ -294,7 +297,7 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "description": "Schedule id from schedules_list.",
+          "description": "Schedule ID from schedules_list.",
           "type": "string"
         }
       },
@@ -392,13 +395,13 @@
           "type": "boolean"
         },
         "expectedRevision": {
-          "description": "Schedule revision. The call is refused if the schedule changed since.",
+          "description": "Revision from schedules_list. Read the schedule again if it has changed.",
           "maximum": 18446744073709551615,
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         },
         "id": {
-          "description": "Schedule id from schedules_list.",
+          "description": "Schedule ID from schedules_list.",
           "type": "string"
         },
         "instructions": {

@@ -68,7 +68,7 @@ export function createBackend(
   const backend = new Backend({
     name: "deliverables",
     toolSummary:
-      "Create, edit, review and export documents, spreadsheets, slide decks and PDFs.",
+      "Create documents, spreadsheets and presentations, or import, edit and export office files and PDFs.",
   });
   const tools: Partial<Record<Operation, ModelTool>> = modelTools;
   const contract = new Capability(descriptor);

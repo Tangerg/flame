@@ -47,17 +47,17 @@ const (
 	contribution = "web-operations"
 )
 
-const toolSummary = "Search the web, read pages, and call HTTP APIs."
+const toolSummary = "Search the public web, read pages and query allowed HTTP APIs."
 
 const (
-	searchDescription = "Search the web for pages, with their titles, URLs and snippets.\n\n" +
-		"Use it for current information or to find sources, then read a result with web_fetch."
+	searchDescription = "Search the web for sources and return page titles, URLs and snippets.\n\n" +
+		"Use a focused query for current information or independent sources. Open relevant results with web_fetch to check the evidence before citing them."
 
-	fetchDescription = "Fetch a web page by URL as markdown.\n\n" +
-		"Use it for a URL the user gave you or a web_search result. The page must be publicly reachable; call HTTP APIs with web_request.\n\n" +
-		"The result holds the start of the page, and total_runes is its full length in characters. When next_offset is present, continue with web_read_page instead of fetching again."
+	fetchDescription = "Read a public web page by URL as Markdown, HTML or plain text.\n\n" +
+		"Open a URL directly when you already have one. Use web_search to find sources or web_request for API responses.\n\n" +
+		"The first page contains up to 8,192 characters. Pass snapshot_id and next_offset to web_read_page to continue from the same copy."
 
-	readPageDescription = "Continue reading a page fetched with web_fetch.\n\n" +
+	readPageDescription = "Read the next part of a saved web page without fetching it again.\n\n" +
 		"Pass snapshot_id from web_fetch and next_offset from the previous result, and continue while next_offset is present. The saved copy does not change between calls. Copies expire; if one is gone, fetch the page again."
 
 	requestDescription = "Send an HTTP GET or HEAD request to an allowed host and return the status, headers and body.\n\n" +
@@ -69,11 +69,11 @@ const (
 // The model sees only what this plugin admits: Scope's request and search
 // inputs also describe methods, bodies and a recency the plugin refuses.
 type searchArgs struct {
-	Query          string   `json:"query" jsonschema:"minLength=1" jsonschema_description:"What to search for. Include the year when you need recent information."`
-	MaxResults     int      `json:"max_results,omitzero" jsonschema:"minimum=1,maximum=20" jsonschema_description:"Most results to return, up to 20. Defaults to 5."`
-	AllowedDomains []string `json:"allowed_domains,omitempty" jsonschema_description:"Only return results from these domains, such as go.dev. Cannot be combined with blocked_domains."`
-	BlockedDomains []string `json:"blocked_domains,omitempty" jsonschema_description:"Leave out results from these domains. Cannot be combined with allowed_domains."`
-	Recency        string   `json:"recency,omitempty" jsonschema:"enum=day,enum=week,enum=month,enum=year" jsonschema_description:"Only return results from the last day, week, month or year."`
+	Query          string   `json:"query" jsonschema:"minLength=1" jsonschema_description:"Focused search terms. Include names, dates or exact phrases that distinguish the topic."`
+	MaxResults     int      `json:"max_results,omitzero" jsonschema:"minimum=1,maximum=20" jsonschema_description:"Maximum number of search results, from 1 to 20. Defaults to 5."`
+	AllowedDomains []string `json:"allowed_domains,omitempty" jsonschema_description:"Restrict results to bare domains such as go.dev. Omit for all domains or when using blocked_domains."`
+	BlockedDomains []string `json:"blocked_domains,omitempty" jsonschema_description:"Exclude these bare domains. Omit when using allowed_domains."`
+	Recency        string   `json:"recency,omitempty" jsonschema:"enum=day,enum=week,enum=month,enum=year" jsonschema_description:"Restrict results to the past day, week, month or year. Omit for any date."`
 }
 
 func (a searchArgs) request() web.SearchRequest {
@@ -84,7 +84,7 @@ func (a searchArgs) request() web.SearchRequest {
 
 type requestArgs struct {
 	URL       string            `json:"url" jsonschema:"minLength=1" jsonschema_description:"Absolute http(s) URL on a host the user allowed."`
-	Method    string            `json:"method,omitempty" jsonschema:"enum=GET,enum=HEAD" jsonschema_description:"GET (default) or HEAD."`
+	Method    string            `json:"method,omitempty" jsonschema:"enum=GET,enum=HEAD" jsonschema_description:"Use GET for content or HEAD for headers only. Defaults to GET."`
 	Headers   map[string]string `json:"headers,omitempty" jsonschema_description:"Request headers, such as Accept. Host cannot be set."`
 	Query     map[string]string `json:"query,omitempty" jsonschema_description:"Query parameters to add to the URL. A name already in the URL's query is refused."`
 	TimeoutMS int               `json:"timeout_ms,omitzero" jsonschema:"minimum=1,maximum=120000" jsonschema_description:"Time limit in milliseconds, up to 120000. Defaults to 30000."`

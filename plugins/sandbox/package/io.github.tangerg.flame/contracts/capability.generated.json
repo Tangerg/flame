@@ -20,12 +20,12 @@
         ],
         "properties": {
           "script": {
-            "description": "Script run with /bin/sh in the sandbox directory.",
+            "description": "Self-contained /bin/sh script, up to 64 KiB. Include any input data it needs.",
             "minLength": 1,
             "type": "string"
           },
           "timeoutMillis": {
-            "description": "Time limit in milliseconds, up to 30000.",
+            "description": "Time limit in milliseconds, from 1 to 30000. The script stops when the time runs out.",
             "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"

@@ -183,7 +183,7 @@ func (c *connector) inspectReview(ctx context.Context, input wire.ReviewWorkInpu
 }
 
 func (c *connector) loadReviewEvidence(ctx context.Context, target wire.IssueInput, version wire.ReviewVersion, discussion bool) (reviewObservation, error) {
-	checks, err := c.listChecks(ctx, wire.CommitInput{Repository: target.Repository, Ref: version.HeadSHA, Page: 1, Limit: 32})
+	checks, err := c.listChecks(ctx, wire.CommitInput{Repository: target.Repository, Ref: version.HeadSHA})
 	if err != nil {
 		return reviewObservation{}, err
 	}
@@ -192,7 +192,7 @@ func (c *connector) loadReviewEvidence(ctx context.Context, target wire.IssueInp
 		Partial: checks.NextPage != nil,
 	}
 	if discussion {
-		comments, err := c.listComments(ctx, wire.ThreadInput{IssueInput: target, Page: 1, Limit: 32})
+		comments, err := c.listComments(ctx, wire.ThreadInput{IssueInput: target})
 		if err != nil {
 			return reviewObservation{}, err
 		}

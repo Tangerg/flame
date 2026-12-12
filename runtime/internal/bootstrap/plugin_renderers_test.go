@@ -1,15 +1,20 @@
 package bootstrap
 
 import (
+	"context"
 	"encoding/base64"
+	json "encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
@@ -87,10 +92,33 @@ func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
 }
 
 func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
+	const presentation = `{"title":"Summary","messages":[{"version":"1.0","createSurface":{
+		"surfaceId":"summary","catalogId":"https://flame.app/a2ui/catalog/v1","sendDataModel":false,
+		"dataModel":{"data":{},"draft":{}},"components":[{"id":"root","component":"Text","text":"All done"}]
+	}}]}`
+	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if len(request.Tools) == 0 || toolResultNamed(request, "genui_present") != nil {
+			return completedTextResponse("Summary"), nil
+		}
+		catalog := toolResultNamed(request, "genui_catalog")
+		if catalog == nil {
+			return toolCallResponse(deferredToolCall(request, "find-catalog", chat.ToolCall{ID: "catalog", Name: "genui_catalog", Arguments: `{}`})), nil
+		}
+		if catalog.IsError {
+			return nil, errors.New("GenUI could not supply its default catalog")
+		}
+		return toolCallResponse(deferredToolCall(request, "find-present", chat.ToolCall{ID: "present", Name: "genui_present", Arguments: presentation})), nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg := testRuntimeConfig(t)
+	cfg.approvalMode = approval.ModeYolo
+	cfg.modelProviders = testChatResolver(model)
 	r := poMCPOpen(t, cfg)
-	source := filepath.Join(firstPartyPackages, "genui")
-	installed := r.installAndInspect(source, "install-genui-component")
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "genui"))
+	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "genui"}
+	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 2 })
 
 	assertPresentation := func(release protocol.PluginRelease) {
 		t.Helper()
@@ -106,7 +134,31 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 	}
 	assertPresentation(installed.Selected)
 
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Summary"}, "summary").(*protocol.Session)
+	run, events, err := r.api.StartRun(protocolLifecycleContext(t.Context()), protocol.StartRunRequest{
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Show a summary without any actions."}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForRunEvents(t, collectRunEvents(events), "the inline summary")
 	r = reopenPluginRuntime(t, r, &cfg)
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: run.RunID}}, "").(*protocol.ListItemsResponse)
+	var result struct {
+		Title      string `json:"title"`
+		Messages   []any  `json:"messages"`
+		Operations []any  `json:"operations"`
+	}
+	for _, item := range items.Data {
+		if item.Tool != nil && item.Tool.Name == "genui_present" {
+			if err := json.Unmarshal(item.Tool.Result, &result); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if result.Title != "Summary" || len(result.Messages) != 1 || result.Operations == nil || len(result.Operations) != 0 {
+		t.Fatalf("restored interface without actions: %+v", result)
+	}
 	restored := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 	for _, candidate := range restored.Data {
 		if candidate.ID == installed.ID {

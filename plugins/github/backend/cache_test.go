@@ -36,7 +36,7 @@ func TestConditionalResponseEvictionCountsUTF8HeaderBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(page int) string {
-		input := wire.ListInput{Repository: "owner/repo", State: "open", Page: int64(page), Limit: 1}
+		input := wire.ListInput{Repository: "owner/repo", Pagination: wire.Pagination{Page: int64(page), Limit: 1}}
 		reviewRequest(t, owner, contracts.List, "list", input)
 		return <-conditional
 	}

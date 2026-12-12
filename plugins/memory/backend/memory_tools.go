@@ -39,13 +39,13 @@ const (
 		"Save one self-contained statement per call that makes sense without this conversation. Never save secrets or guesses. The memory is active at once and recalled in later sessions. Text already saved in the same scope is refused; change an existing memory with memory_update."
 
 	updateMemoryDescription = "Edit or pin a saved memory when the user asks.\n\n" +
-		"Pass the memory from memory_search or memory_list and only the fields to change. A pinned memory is included in every session; others are recalled when relevant. If the revision changed, read the memory again before deciding."
+		"Set item.expected_revision to the revision from memory_search or memory_list. Include only the fields to change. Pin a memory to include it in future sessions within its scope."
 
 	deleteMemoryDescription = "Delete a saved memory permanently when the user asks you to forget it.\n\n" +
-		"Pass the memory from memory_search or memory_list. If the revision changed, read it again before deciding. Past conversations are unchanged, and automatic memory may suggest the same fact again later."
+		"Copy scope and id from memory_search or memory_list and pass revision as expected_revision. Past conversations are unchanged, and automatic memory may suggest the same fact again later."
 
 	reviewMemoryDescription = "Approve or reject an automatically saved memory awaiting review.\n\n" +
-		"Use it only on the user's decision. memory_list shows these memories with status pending. Approving activates the memory; rejecting discards it and keeps the fact from being suggested again soon. If the revision changed, read the memory again before deciding."
+		"Use it only on the user's decision. memory_list shows these memories with status pending. Approving activates the memory. Rejecting discards it and suppresses similar suggestions for a while. If the revision changed, read the memory again before deciding."
 )
 
 type memoryView struct {
@@ -80,8 +80,8 @@ func memorySearchResults(items []agentmemory.Item) memoryResults {
 }
 
 type listMemoryArgs struct {
-	Scope  agentmemory.Scope `json:"scope" jsonschema_description:"project for the current project, or user for preferences across projects."`
-	Cursor string            `json:"cursor,omitzero" jsonschema_description:"next_cursor from the previous result. Omit for the first page."`
+	Scope  agentmemory.Scope `json:"scope" jsonschema_description:"Use project for this project or user for preferences across projects."`
+	Cursor string            `json:"cursor,omitzero" jsonschema_description:"Use next_cursor from the previous result. Omit for the first page."`
 	Limit  *int              `json:"limit,omitzero" jsonschema:"minimum=1" jsonschema_description:"Maximum memories per page, up to 100. Defaults to 100."`
 }
 
@@ -96,14 +96,14 @@ type memoryPage struct {
 }
 
 type addMemoryArgs struct {
-	Scope   agentmemory.Scope `json:"scope" jsonschema_description:"project for a fact about the current project, or user for a preference across projects."`
+	Scope   agentmemory.Scope `json:"scope" jsonschema_description:"Use project for project facts or user for preferences that apply across projects."`
 	Content string            `json:"content" jsonschema:"minLength=1" jsonschema_description:"One self-contained fact or preference."`
 }
 
 type memoryItemArgs struct {
 	Scope            agentmemory.Scope `json:"scope" jsonschema_description:"The memory's scope: project or user."`
-	ID               string            `json:"id" jsonschema:"minLength=1" jsonschema_description:"The memory's id."`
-	ExpectedRevision uint64            `json:"expected_revision" jsonschema:"minimum=1" jsonschema_description:"The memory's revision. The change is refused if the memory changed since."`
+	ID               string            `json:"id" jsonschema:"minLength=1" jsonschema_description:"Memory ID from memory_search or memory_list."`
+	ExpectedRevision uint64            `json:"expected_revision" jsonschema:"minimum=1" jsonschema_description:"Revision returned with that memory. Read it again if the revision has changed."`
 }
 
 func (memoryItemArgs) JSONSchemaConstraints() jsonschema.Constraints {
@@ -111,14 +111,14 @@ func (memoryItemArgs) JSONSchemaConstraints() jsonschema.Constraints {
 }
 
 type updateMemoryArgs struct {
-	Item    memoryItemArgs `json:"item" jsonschema_description:"The memory to change."`
+	Item    memoryItemArgs `json:"item" jsonschema_description:"Identify the saved memory by scope, id and expected_revision."`
 	Content *string        `json:"content,omitzero" jsonschema:"minLength=1" jsonschema_description:"New text. Omit to keep the current text."`
 	Pinned  *bool          `json:"pinned,omitzero" jsonschema_description:"True to pin, false to unpin. Omit to keep the current setting."`
 }
 
 type reviewMemoryArgs struct {
-	Item     memoryItemArgs             `json:"item" jsonschema_description:"The pending memory."`
-	Decision agentmemory.ReviewDecision `json:"decision" jsonschema_description:"approve to activate the memory, or reject to discard it."`
+	Item     memoryItemArgs             `json:"item" jsonschema_description:"Identify the pending memory by scope, id and expected_revision from memory_list."`
+	Decision agentmemory.ReviewDecision `json:"decision" jsonschema_description:"Use approve to activate the memory or reject to discard it."`
 }
 
 type memoryTools struct {

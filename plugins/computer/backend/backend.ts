@@ -4,7 +4,11 @@ import { isAbsolute, join } from "node:path";
 import { Backend, Capability, canonicalJSON } from "@flame/backend-sdk";
 import { projectNumber } from "@frame/sdk/json";
 import { z } from "zod";
-import descriptor, { schemas, type Snapshot } from "../contracts/capability";
+import descriptor, {
+  schemas,
+  type Snapshot,
+  type Surface,
+} from "../contracts/capability";
 import { LIMITS } from "../contracts/limits";
 import { configuration } from "./configuration";
 import { Control, type ConnectEngine } from "./control";
@@ -22,7 +26,7 @@ export function createBackend(
   const backend = new Backend({
     name: "computer",
     toolSummary:
-      "Control desktop apps and the browser on the computer Flame runs on, after the user opens a control session.",
+      "Operate desktop apps and browsers in a computer session opened by the user.",
   });
   let control: Control;
   let receipts: Receipts;
@@ -46,7 +50,14 @@ export function createBackend(
   backend.implement(
     contract.portable.method(METHODS.context),
     (value) => schemas.empty.parse(value),
-    () => control.context(),
+    (): Surface => {
+      const { tools, server, ...surface } = control.context();
+      return {
+        ...surface,
+        toolsJSON: canonicalJSON(tools),
+        serverJSON: canonicalJSON(server),
+      };
+    },
   );
   backend.implement(
     contract.portable.method(METHODS.open),
@@ -101,41 +112,35 @@ export function createBackend(
   backend.tool(
     {
       name: "context",
-      title: "Read computer-control instructions",
+      title: "Read computer session details",
       description:
-        "Read the instructions and session details that computer_js and computer_reset require.\n\n" +
-        "Call this before your first computer_js or computer_reset call and follow the returned instructions; they describe the JavaScript APIs for desktop apps, the browser and screenshots, and the js and js_reset argument schemas. Pass session_id, worker_id and surface_digest to those tools exactly as returned.\n\n" +
-        "Read it again after computer_reset, when a call reports that the session or worker changed, or when the full instructions are no longer in the conversation; a summary of them is not enough.\n\n" +
-        "The user must first open a time-limited control session in the Computer use view; this tool cannot open one or grant access. The controlled computer is the machine Flame runs on, which may not be the device the user is chatting from.",
+        "Read the active computer session, control instructions and available JavaScript APIs.\n\n" +
+        "Start here before using computer_js or computer_reset. Read the instructions and the js and js_reset schemas in tools. Copy session_id, worker_id and surface_digest exactly. Refresh this context after a reset, a session or worker change, or loss of the full instructions.\n\n" +
+        "Only the user can open a time-limited session in the Computer use view. Check host to identify the computer running Flame. It may differ from the user's chat device.",
       inputSchema: z.toJSONSchema(schemas.empty) as { type: "object" },
       effect: "safe",
     },
     (context) => {
       context.signal.throwIfAborted();
       const surface = control.context();
+      const details = {
+        session_id: surface.sessionId,
+        worker_id: surface.workerId,
+        surface_digest: surface.surfaceDigest,
+        expires_at: surface.expiresAt,
+        instructions: surface.instructions,
+        tools: surface.tools,
+        host: surface.host,
+      };
       return {
         output: {
-          details: surface,
-          content: [
-            {
-              kind: "text",
-              text: canonicalJSON({
-              session_id: surface.sessionId,
-              worker_id: surface.workerId,
-              surface_digest: surface.surfaceDigest,
-              expires_at: surface.expiresAt,
-              instructions: surface.instructions,
-              tools_json: surface.toolsJSON,
-              server_json: surface.serverJSON,
-              host: surface.host,
-              }),
-            },
-          ],
+          details,
+          content: [{ kind: "text", text: canonicalJSON(details) }],
         },
       };
     },
   );
-  const execute = schemas.execute.omit({ tool: true });
+  const execute = schemas.execute;
   const identity = {
     session_id: execute.shape.sessionId.describe(
       "The session_id returned by computer_context.",
@@ -147,35 +152,37 @@ export function createBackend(
       "The surface_digest returned by computer_context.",
     ),
   };
-  for (const { name, tool, title, description, argumentsJSON } of [
+  for (const { name, tool, title, description, args } of [
     {
       name: "js",
       tool: "js",
-      title: "Run JavaScript on the controlled computer",
+      title: "Control the computer",
       description:
-        "Run JavaScript that operates desktop apps and the browser on the controlled computer.\n\n" +
-        'Read computer_context first and follow its instructions; they list the available APIs and the js arguments. Put those arguments in arguments_json as one JSON object, such as `{"code": "..."}` plus any title or timeout field the schema declares, and pass session_id, worker_id and surface_digest exactly as computer_context returned them.\n\n' +
-        "Make one call at a time; a call made while another is running is refused. Variables and references persist between calls until computer_reset or the end of the session. The result contains the script's text output and any screenshots or other media it returns.\n\n" +
-        "Actions take real effect on that computer. When an app or site needs permission, the call waits for the user to answer in the Computer use view. If a call ends without a result, its actions may still have happened: check the current state, for example with a screenshot, before repeating them.",
-      argumentsJSON:
-        'The js arguments as a JSON object string that matches the schema in computer_context, such as `{"code": "..."}`.',
+        "Use JavaScript to operate desktop apps, interact with a browser or take a screenshot.\n\n" +
+        "Read computer_context first. Follow the session instructions and supply the js arguments as an object. Run one call at a time. Variables persist until a reset or the end of the session. Results can include text, screenshots and other media.\n\n" +
+        "Actions affect the live computer. Wait for the user to answer any permission request in the Computer use view. If the outcome is unclear, inspect the current state before repeating an action.",
+      args: z
+        .looseObject({})
+        .describe(
+          'Arguments matching the js input schema in computer_context, such as `{"code":"..."}`. Keep the original field names.',
+        ),
     },
     {
       name: "reset",
       tool: "js_reset",
       title: "Reset the JavaScript worker",
       description:
-        "Discard the JavaScript variables and references that computer_js keeps between calls.\n\n" +
-        "Use it when that state is broken or no longer needed. It does not undo anything done on the computer, and it is not a way to retry a call that ended without a result.\n\n" +
-        "Pass session_id, worker_id and surface_digest as computer_context returned them. The worker_id changes afterwards, so read computer_context again before the next computer_js call.",
-      argumentsJSON:
-        "The js_reset arguments as a JSON object string that matches the schema in computer_context; `{}` when it declares none.",
+        "Discard the variables and references used by computer_js.\n\n" +
+        "Use this to start with a fresh worker. Resetting leaves actions on the computer in place. Read computer_context again for the new worker_id before continuing.",
+      args: z
+        .looseObject({})
+        .optional()
+        .describe(
+          "Arguments matching the js_reset input schema in computer_context. Omit when no fields are required.",
+        ),
     },
   ] as const) {
-    const input = z.strictObject({
-      ...identity,
-      arguments_json: execute.shape.argumentsJSON.describe(argumentsJSON),
-    });
+    const input = z.strictObject({ ...identity, arguments: args });
     backend.tool(
       {
         name,
@@ -184,13 +191,13 @@ export function createBackend(
         inputSchema: z.toJSONSchema(input) as { type: "object" },
       },
       (context, value) => {
-        const parsed = input.parse(value);
+        const parsed = value as z.infer<typeof input>;
         return control.tool(context, {
           sessionId: parsed.session_id,
           workerId: parsed.worker_id,
           surfaceDigest: parsed.surface_digest,
           tool,
-          argumentsJSON: parsed.arguments_json,
+          arguments: parsed.arguments ?? {},
         });
       },
     );

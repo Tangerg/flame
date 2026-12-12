@@ -13,8 +13,8 @@ const (
 )
 
 type ListInput struct {
-	Limit     *int   `json:"limit,omitzero" jsonschema_description:"Maximum schedules per page, up to 100. Defaults to 100."`
-	Cursor    string `json:"cursor,omitempty" jsonschema_description:"next_cursor from the previous page. Omit for the first page."`
+	Limit     *int   `json:"limit,omitzero" jsonschema:"minimum=1" jsonschema_description:"Maximum schedules per page. Defaults to 100 and is capped at 100."`
+	Cursor    string `json:"cursor,omitempty" jsonschema_description:"Use next_cursor from the previous page. Omit for the first page."`
 	ProjectID string `json:"projectId,omitempty" jsonschema_description:"Only list the schedules of this project. Omit to list all."`
 }
 
@@ -24,12 +24,12 @@ type Page struct {
 }
 
 type ItemInput struct {
-	ID string `json:"id" jsonschema_description:"Schedule id from schedules_list."`
+	ID string `json:"id" jsonschema_description:"Schedule ID from schedules_list."`
 }
 
 type DeleteInput struct {
-	ID               string `json:"id" jsonschema_description:"Schedule id from schedules_list."`
-	ExpectedRevision uint64 `json:"expectedRevision" jsonschema_description:"Schedule revision. The call is refused if the schedule changed since."`
+	ID               string `json:"id" jsonschema_description:"Schedule ID from schedules_list."`
+	ExpectedRevision uint64 `json:"expectedRevision" jsonschema:"minimum=1" jsonschema_description:"Revision from schedules_list. Read the schedule again if it has changed."`
 }
 
 type DeleteResult struct {

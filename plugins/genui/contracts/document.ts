@@ -84,7 +84,11 @@ export type CapturedContribution = z.infer<
 // Keep A2UI's protocol discoverable through genui_catalog so each tool listing
 // can carry the small envelope while the official parser owns message shape.
 const messageSchema = z.pipe(
-  z.looseObject({ version: z.literal(A2UI_VERSION) }),
+  z.looseObject({
+    version: z
+      .literal(A2UI_VERSION)
+      .check(z.describe("A2UI protocol version for this message.")),
+  }),
   z.transform((message, context) => {
     const parsed = AgentToRendererMessageSchema.safeParse(message);
     if (!parsed.success) {

@@ -25,11 +25,15 @@ func (Filter) JSONSchemaEnum() []string {
 	return []string{string(OpenOnly), string(ClosedOnly), string(AnyState)}
 }
 
+type Pagination struct {
+	Page  int64 `json:"page,omitzero" jsonschema:"minimum=1" jsonschema_description:"Page number, starting at 1 by default. Use next_page from the previous result to continue."`
+	Limit int   `json:"limit,omitzero" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Results per page, from 1 to 100, defaulting to 32. Keep the same limit when continuing."`
+}
+
 type ListInput struct {
 	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256" jsonschema_description:"Repository as owner/name."`
-	State      Filter `json:"state" jsonschema_description:"State to list: open, closed or all."`
-	Page       int64  `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page to read, from 1. The previous result gives the next page."`
-	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Maximum results per page, from 1 to 100."`
+	State      Filter `json:"state,omitzero" jsonschema_description:"Filter by state, defaulting to open. Use all to include closed items."`
+	Pagination
 }
 
 type IssueInput struct {

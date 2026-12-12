@@ -67,7 +67,7 @@ func (c *connector) issueCI(ctx context.Context, work issueDeliveryRecord) (wire
 	next := int64(1)
 	for page := 0; page < maxPages; page++ {
 		part, err := c.readCheckPage(ctx, wire.CommitInput{
-			Repository: work.Repository, Ref: work.Head, Page: next, Limit: pageSize,
+			Repository: work.Repository, Ref: work.Head, Pagination: wire.Pagination{Page: next, Limit: pageSize},
 		})
 		if err != nil {
 			return ci, err

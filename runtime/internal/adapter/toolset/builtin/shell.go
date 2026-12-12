@@ -38,9 +38,9 @@ func validateShellArguments(s builtincontract.ShellArguments) error {
 
 type shellOutputArgs struct {
 	ShellID       string                         `json:"shell_id" jsonschema:"required" jsonschema_description:"The shell_id returned by shell."`
-	Offset        int64                          `json:"offset,omitzero" jsonschema:"minimum=0" jsonschema_description:"Byte offset to read from. Defaults to 0; pass the previous page's next_offset to continue. Reading the same offset again returns the same page."`
+	Offset        int64                          `json:"offset,omitzero" jsonschema:"minimum=0" jsonschema_description:"Byte offset, starting at 0 by default. Pass next_offset to continue, or reuse an offset to read that page again."`
 	Wait          bool                           `json:"wait,omitzero" jsonschema_description:"Wait for the command to exit before returning. Use it instead of sleeping between reads, but not for servers or watchers that never exit."`
-	TimeoutMillis *duration.PositiveMilliseconds `json:"timeout_millis,omitzero" jsonschema_description:"With wait, the longest to wait in milliseconds before returning the output so far. Omit to wait until the command exits. Only valid with wait."`
+	TimeoutMillis *duration.PositiveMilliseconds `json:"timeout_millis,omitzero" jsonschema_description:"Maximum wait in milliseconds before returning the output so far, valid only when wait is true. Omit with wait enabled to wait until the command exits."`
 }
 
 func (s shellOutputArgs) validate() error {

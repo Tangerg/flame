@@ -10,22 +10,19 @@ type PullListInput struct {
 
 type ThreadInput struct {
 	IssueInput
-	Page  int64 `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page to read, from 1. The previous result gives the next page."`
-	Limit int   `json:"limit" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Maximum results per page, from 1 to 100."`
+	Pagination
 }
 
 type CommitInput struct {
 	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256" jsonschema_description:"Repository as owner/name."`
 	Ref        string `json:"ref" jsonschema:"minLength=1,maxLength=1024" jsonschema_description:"Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision."`
-	Page       int64  `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page to read, from 1. The previous result gives the next page."`
-	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Maximum results per page, from 1 to 100."`
+	Pagination
 }
 
 type CheckInput struct {
 	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256" jsonschema_description:"Repository as owner/name."`
 	CheckRunID int64  `json:"checkRunId" jsonschema:"minimum=1" jsonschema_description:"Check run ID from listing a commit's check runs."`
-	Page       int64  `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page to read, from 1. The previous result gives the next page."`
-	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Maximum results per page, from 1 to 100."`
+	Pagination
 }
 
 type Branch struct {

@@ -27,9 +27,9 @@ type Selection struct {
 }
 
 type Patch struct {
-	Provider        *string `json:"provider,omitzero"`
-	Model           *string `json:"model,omitzero"`
-	ReasoningEffort *string `json:"reasoningEffort,omitzero"`
+	Provider        *string `json:"provider,omitzero" jsonschema_description:"Provider ID to use with model. Omit both to keep the current pair or set both to empty strings to use the default."`
+	Model           *string `json:"model,omitzero" jsonschema_description:"Model ID from the selected provider. Setting the pair resets the reasoning effort unless you specify it too."`
+	ReasoningEffort *string `json:"reasoningEffort,omitzero" jsonschema_description:"Reasoning effort supported by the selected model. Use an empty string to reset it or omit it to keep the effort for an unchanged pair."`
 }
 
 func (p Patch) Empty() bool {

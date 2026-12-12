@@ -95,62 +95,49 @@ var editCopy = toolCopy{
 }
 
 var applyPatchCopy = toolCopy{
-	description: "Create, change, delete or rename files with a Git unified diff.\n\n" +
-		"Prefer edit for a change in one place. Use apply_patch to create, delete or rename files, or to change several places or files in one call. Read existing files first so the hunks match their current contents. " +
-		codeIntelligenceNote + "\n\n" +
-		"Pass plain diff text with a diff --git header per file and workspace-relative paths, without Markdown fences or *** Begin Patch markers, and end it with a newline. " +
-		"Each hunk starts with @@ -old_start,old_count +new_start,new_count @@: old_count counts context and removed lines, new_count counts context and added lines. " +
-		"Prefix context lines with a space, removed lines with - and added lines with +. Write a rename with rename from and rename to lines, as git diff prints them. Binary files, symlinks and permission changes are refused.\n\n" +
-		"Create notes.txt:\n" +
-		"```diff\n" +
-		"diff --git a/notes.txt b/notes.txt\n" +
-		"new file mode 100644\n" +
-		"--- /dev/null\n" +
-		"+++ b/notes.txt\n" +
-		"@@ -0,0 +1,1 @@\n" +
-		"+first\n" +
-		"```\n\n" +
-		"Change its line:\n" +
-		"```diff\n" +
-		"diff --git a/notes.txt b/notes.txt\n" +
-		"--- a/notes.txt\n" +
-		"+++ b/notes.txt\n" +
-		"@@ -1,1 +1,1 @@\n" +
-		"-first\n" +
-		"+second\n" +
-		"```\n\n" +
-		"Delete it:\n" +
-		"```diff\n" +
-		"diff --git a/notes.txt b/notes.txt\n" +
-		"deleted file mode 100644\n" +
-		"--- a/notes.txt\n" +
-		"+++ /dev/null\n" +
-		"@@ -1,1 +0,0 @@\n" +
-		"-second\n" +
-		"```",
+	description: "Create, update, delete or rename workspace files with a Git unified diff.\n\n" +
+		"Read existing files before changing them. Use edit for one exact replacement. " + codeIntelligenceNote + "\n\n" +
+		"Use workspace-relative paths and one diff --git header per file. In each @@ hunk, count context lines on both sides, removed lines on the old side and added lines on the new side. " +
+		"Prefix context with a space, removals with - and additions with +. For deletions use deleted file mode 100644 and +++ /dev/null. For renames use rename from and rename to. Binary files, symlinks and permission changes are refused.\n\n" +
+		`Example that updates one file and adds another:
+
+diff --git a/notes.txt b/notes.txt
+--- a/notes.txt
++++ b/notes.txt
+@@ -1,2 +1,2 @@
+ Tasks
+-draft
++ready
+diff --git a/log.txt b/log.txt
+new file mode 100644
+--- /dev/null
++++ b/log.txt
+@@ -0,0 +1 @@
++started
+`,
 	parameters: map[string]string{
-		"patch": "The diff to apply, as plain text ending with a newline.",
+		"patch": "Plain diff text ending in a newline. Omit Markdown fences and *** Begin Patch markers.",
 	},
 }
 
-const skillContinuation = "The next_cursor from the previous call. Omit to start at the beginning."
+const skillContinuation = "Copy the entire next_cursor from the previous call, keeping its snapshot and offset together. Omit for the first page."
 
 var skillCopies = map[builtincontract.Name]toolCopy{
 	builtincontract.ListSkills: {
-		description: "List the skills available here: saved instructions for specific kinds of tasks, each with a name and description.\n\n" +
+		description: "List available skills by name and description.\n\n" +
 			"Call it when a task may have a matching skill, then load that skill with load_skill before following it. When next_cursor is returned, pass it as cursor for the next page.",
 		parameters: map[string]string{"cursor": "The next_cursor from the previous page. Omit for the first page."},
 	},
 	builtincontract.LoadSkill: {
-		description: "Load a skill's instructions by its exact name, then follow them.\n\n" +
-			"Use it when the task matches the skill's description. While next_cursor is returned, call again with it as cursor and join the content. Read files the instructions name with read_skill_resource.",
+		description: "Load a skill's instructions by its exact name.\n\n" +
+			"Follow these instructions when the task matches the skill's description. While next_cursor is returned, call again with it as cursor and join the content. Read files the instructions name with read_skill_resource.",
 		parameters: map[string]string{
 			"cursor": skillContinuation,
 			"name":   "The skill's exact name from list_skills.",
 		},
 	},
 	builtincontract.ReadSkillResource: {
-		description: "Read a file bundled with a loaded skill, such as a reference document or script, as text.\n\n" +
+		description: "Read a reference document, script or other text file bundled with a skill.\n\n" +
 			"While next_cursor is returned, call again with it as cursor and join the content. Scripts are returned, not run; files that are not UTF-8 text are refused.",
 		parameters: map[string]string{
 			"cursor": skillContinuation,

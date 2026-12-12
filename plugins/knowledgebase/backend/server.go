@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	json "encoding/json/v2"
 	"errors"
@@ -35,23 +36,23 @@ const (
 const toolSummary = "Search and read the user's imported documents and reviewed research."
 
 const (
-	searchDescription = "Search the user's imported documents for passages relevant to a question.\n\n" +
+	searchDescription = "Search imported documents in the knowledge base for passages that answer a question.\n\n" +
 		"Covers the shared library and the current project. Each match gives the passage, its document id and revision, where it starts and a similarity score. A match may not answer the question; read around it with knowledgebase_read_document before relying on it."
 
 	listDocumentsDescription = "List the documents in the knowledge base.\n\n" +
 		"Covers the shared library and the current project. Each entry gives the id, title, source and revision, and for a PDF the pages without readable text."
 
-	readDocumentDescription = "Read a document's overview, a page, or lines of a page.\n\n" +
+	readDocumentDescription = "Read an imported document's overview, a page or a range of lines.\n\n" +
 		"With only id, the result is an overview with the page count and any PDF pages without readable text. Set page for a whole page or range for some of its lines. Pages, lines and columns start at 1. Selections over 16,384 characters are refused; read long pages in line ranges. Read fixed-layout tables with knowledgebase_read_table."
 
 	readTableDescription = "Read a fixed-layout table in a document as rows of cells.\n\n" +
 		"First find the header and row lines with knowledgebase_read_document, then pass the same id and revision. Each cell gives its columns on its source line; rows that do not align with the header and ranges without text are reported as gaps. A table spans at most 256 lines and 16 columns. Check values from scanned pages against the page before citing them."
 
-	readResearchDescription = "Read a reviewed research work: its method, accepted claims and cited evidence.\n\n" +
+	readResearchDescription = "Inspect the method, accepted claims and cited evidence of a reviewed research report.\n\n" +
 		"Use it when the user points to reviewed research in the current project. state is current or recheck; recheck means a cited source or the report changed after review, so verify the marked claims and passages before relying on them. If a cited source is gone, the title and method are omitted."
 )
 
-const modelContextPassages = 4
+const defaultModelPassages = 4
 
 const contextContribution = "knowledgebase-context"
 
@@ -180,7 +181,7 @@ func knowledgeTools(library *library) ([]tool.Tool, error) {
 		if err != nil {
 			return nil, err
 		}
-		return modelResult(library.search(ctx, wire.SearchInput{Query: input.Query, Limit: input.Limit, Project: project}))
+		return modelResult(library.search(ctx, wire.SearchInput{Query: input.Query, Limit: cmp.Or(input.Limit, defaultModelPassages), Project: project}))
 	})
 	if err != nil {
 		return nil, err
@@ -261,7 +262,7 @@ func (l *library) contribute(ctx context.Context, input pluginsdk.ModelContextRe
 	query := input.UserMessage.Text()
 	runes := []rune(query)
 	query = string(runes[max(0, len(runes)-knowledge.MaxQueryRunes):])
-	matches, err := l.search(ctx, wire.SearchInput{Query: query, Limit: modelContextPassages, Project: input.Project})
+	matches, err := l.search(ctx, wire.SearchInput{Query: query, Limit: defaultModelPassages, Project: input.Project})
 	if err != nil {
 		return pluginsdk.ModelContextResult{}, err
 	}

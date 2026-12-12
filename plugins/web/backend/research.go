@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	json "encoding/json/v2"
 	"errors"
@@ -96,5 +97,5 @@ func (r *research) browse(ctx context.Context, input wire.BrowseInput) (capture.
 	if err != nil {
 		return capture.Page{}, err
 	}
-	return document.Page(input.Offset, input.Limit)
+	return document.Page(input.Offset, cmp.Or(input.Limit, capture.MaxPageRunes))
 }

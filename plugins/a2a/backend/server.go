@@ -30,11 +30,11 @@ const (
 	listAgentsDescription = "List the remote agents you can message.\n\n" +
 		"The user configures these agents in settings. Listing does not contact them."
 
-	sendMessageDescription = "Send a text message to a remote agent.\n\n" +
-		"The agent sees only this message, and every call starts a new conversation with it, so include all the context it needs. You cannot answer its follow-up questions.\n\n" +
-		"The result holds the agent's reply in value_json, or the task it started. Track a task with a2a_get_task and stop it with a2a_cancel_task, passing the returned request_id. If the call fails, the message may still have arrived; sending it again can start a duplicate task."
+	sendMessageDescription = "Send a self-contained task or question to a remote agent.\n\n" +
+		"Use a2a_list_agents to choose the recipient. Each call starts a new conversation. Include the goal, necessary context and expected result, and share only information the user has authorized. You cannot answer follow-up questions.\n\n" +
+		"The result holds the agent's reply in value_json, or the task it started. Track a task with a2a_get_task and stop it with a2a_cancel_task, passing the returned request_id. If delivery is uncertain, avoid sending again. A second message can start duplicate work."
 
-	getTaskDescription = "Get the state and results of a task started by a2a_send_message.\n\n" +
+	getTaskDescription = "Check the status and results of a remote task started by a2a_send_message.\n\n" +
 		"value_json holds the task with the agent's latest message and results. Check again later until state is TASK_STATE_COMPLETED, TASK_STATE_FAILED, TASK_STATE_CANCELED or TASK_STATE_REJECTED. TASK_STATE_INPUT_REQUIRED or TASK_STATE_AUTH_REQUIRED means the agent needs something these tools cannot send; tell the user."
 
 	cancelTaskDescription = "Ask a remote agent to stop a task started by a2a_send_message.\n\n" +

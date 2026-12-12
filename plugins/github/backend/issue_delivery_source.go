@@ -167,7 +167,7 @@ func (c *connector) reconcileIssueDeliveries(ctx context.Context) error {
 	}
 	filters := url.Values{"state": {"open"}, "labels": {p.Label}, "sort": {"created"}, "direction": {"asc"}}
 	for next := new(int64(1)); next != nil; {
-		page, err := readPage(ctx, c, p.repo.apiPath()+"/issues", filters, *next, 100, func(input issueWire) (wire.Issue, error) {
+		page, err := readPage(ctx, c, p.repo.apiPath()+"/issues", filters, wire.Pagination{Page: *next, Limit: 100}, func(input issueWire) (wire.Issue, error) {
 			return input.admit(p.repo)
 		})
 		if err != nil {

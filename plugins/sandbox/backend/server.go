@@ -24,8 +24,8 @@ const (
 const toolSummary = "Run throwaway shell scripts in an isolated directory without network access."
 
 const executeDescription = "Run a shell script in a fresh, empty sandbox directory without network access.\n\n" +
-	"Use it for experiments or untrusted code that must not touch the user's files or the network. Use shell to work in the workspace.\n\n" +
-	"The directory is deleted after each call, so nothing carries over. The script runs with /bin/sh, can write only inside the directory and cannot see the user's home. HOME and TMPDIR point to the directory; only PATH and LANG are inherited.\n\n" +
+	"Use this for short, self-contained experiments. Use shell for commands that need the workspace.\n\n" +
+	"Each call starts in a new temporary directory. Writes stay there and the directory is removed afterwards. The user's home is hidden, but the script may read other local files. Only PATH and LANG are inherited.\n\n" +
 	"The result has status, exit_code, stdout and stderr. status is timed_out when the script reaches timeout_millis. Long output is truncated, and output that is not UTF-8 is returned as base64."
 
 func newUnit(db sqlite.Database, scratch string) (backend.Unit, error) {

@@ -16,18 +16,18 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-var setDescription = fmt.Sprintf("Write the plan for this session's work as an ordered list of steps, shown to the user as a checklist.\n\n"+
+var setDescription = fmt.Sprintf("Update the checklist the user sees for this session.\n\n"+
 	"Use it for work with several steps, and call it again whenever a step starts or finishes or the plan changes. Each call replaces the whole list, so always pass every step; an empty list clears the plan. "+
 	"Give each step a short description and a status of `%s`, `%s` or `%s`, with at most one step `%s`. Setting the plan does not change files or Plan mode.",
 	plandomain.StatusPending, plandomain.StatusInProgress, plandomain.StatusCompleted, plandomain.StatusInProgress)
 
 type setArgs struct {
-	Steps []stepArg `json:"steps" jsonschema_description:"Every step of the plan, in order. Replaces the current plan; an empty list clears it."`
+	Steps []stepArg `json:"steps" jsonschema_description:"All steps in order, including completed ones. An empty list clears the checklist."`
 }
 
 type stepArg struct {
-	Description string            `json:"description" jsonschema:"minLength=1" jsonschema_description:"Short description of the step, such as Add retry to the upload client."`
-	Status      plandomain.Status `json:"status" jsonschema_description:"Progress of the step."`
+	Description string            `json:"description" jsonschema:"minLength=1" jsonschema_description:"A short action the user can follow, such as Run the upload tests."`
+	Status      plandomain.Status `json:"status" jsonschema_description:"Current progress of this step. Only one step can be in progress at a time."`
 }
 
 func (s setArgs) steps() []plandomain.Step {

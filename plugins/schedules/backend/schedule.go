@@ -25,32 +25,32 @@ const (
 
 const (
 	listSchedulesDescription = "List recurring schedules with their instructions and timing.\n\n" +
-		"Each schedule has the id and revision that schedules_update, schedules_delete and schedules_run need, its cron expression and time zone, workspace, model, next_run_at, and the session its latest run started. A paused schedule has no next_run_at.\n\n" +
+		"Use id to run a schedule now. To edit or delete it, also pass its revision as expected_revision. Check next_run_at for the next start and latest_run for the last session. Paused schedules have no next_run_at.\n\n" +
 		"Schedules are listed newest first. When next_cursor is not empty, pass it as cursor for the next page."
 
 	createScheduleDescription = "Create a recurring schedule that starts a new agent session with the given instructions.\n\n" +
 		"Use it only when the user asks for work to repeat on a schedule, not for the current task, a one-time action or a long-running goal. Each session works alone, so write instructions that make sense without this conversation.\n\n" +
-		"The schedule starts enabled. Change or pause it with schedules_update; try it once with schedules_run."
+		"The schedule starts enabled. Check next_run_at against the requested local time. Change or pause it with schedules_update. Run it immediately only if the user asks."
 
 	updateScheduleDescription = "Change, pause or resume a recurring schedule when the user asks.\n\n" +
 		"Pass id and expected_revision from schedules_list, plus only the fields to change; omitted fields keep their values. Set enabled to false to pause or true to resume.\n\n" +
-		"The revision also changes each time the schedule runs. If the call is refused, list the schedules again before deciding."
+		"Each run also changes the revision. On a conflict, read the latest schedule and check that the intended change still applies."
 
 	deleteScheduleDescription = "Delete a recurring schedule permanently when the user asks.\n\n" +
 		"Pass id and expected_revision from schedules_list. Sessions it already started are kept. To stop a schedule without deleting it, set enabled to false with schedules_update."
 
-	runScheduleDescription = "Run a schedule once now when the user asks.\n\n" +
-		"A new session starts with the schedule's current instructions, workspace and model, even if it is paused; its timetable is unchanged. The result gives the new session_id and run_id once the session starts, not when it finishes."
+	runScheduleDescription = "Start one extra run of an existing schedule now at the user's request.\n\n" +
+		"A new session starts with the schedule's current instructions, workspace and model, even if it is paused; its timetable is unchanged. The returned session_id and run_id confirm that the session started. The work may still be running."
 )
 
 type createScheduleArgs struct {
 	ProjectID       string `json:"project_id,omitempty" jsonschema_description:"Project the sessions start in, as project_id from schedules_list. Omit to start them outside any project."`
-	Title           string `json:"title,omitempty" jsonschema_description:"Short name for the schedule list."`
-	Instructions    string `json:"instructions" jsonschema:"minLength=1" jsonschema_description:"Complete, self-contained instructions for each session."`
+	Title           string `json:"title,omitempty" jsonschema_description:"Short label shown in the schedule list. Omit for an untitled schedule."`
+	Instructions    string `json:"instructions" jsonschema:"minLength=1" jsonschema_description:"Self-contained task for each new session. Include the desired outcome, relevant paths and any restrictions."`
 	CWD             string `json:"cwd,omitempty" jsonschema_description:"Existing working directory for the sessions. Omit for the default workspace."`
-	Provider        string `json:"provider,omitempty" jsonschema_description:"Model provider id, set with model. Omit both for the default model unless the user chose one."`
-	Model           string `json:"model,omitempty" jsonschema_description:"Model id, set with provider. Omit both for the default model unless the user chose one."`
-	ReasoningEffort string `json:"reasoning_effort,omitempty" jsonschema_description:"Reasoning effort the chosen model supports; requires provider and model. Omit for the model's default."`
+	Provider        string `json:"provider,omitempty" jsonschema_description:"Provider ID to use with model. Omit both for the default model unless the user chose one."`
+	Model           string `json:"model,omitempty" jsonschema_description:"Model ID to use with provider. Omit both for the default model unless the user chose one."`
+	ReasoningEffort string `json:"reasoning_effort,omitempty" jsonschema_description:"Reasoning effort supported by the selected provider and model. Omit for the model default."`
 	Cron            string `json:"cron" jsonschema:"minLength=1" jsonschema_description:"Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays."`
 	TimeZone        string `json:"time_zone,omitempty" jsonschema_description:"IANA time zone, such as Asia/Shanghai. Defaults to this computer's time zone."`
 }

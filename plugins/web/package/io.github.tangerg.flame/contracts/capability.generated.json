@@ -17,13 +17,13 @@
         ],
         "properties": {
           "limit": {
-            "description": "Maximum characters to return, up to 8192.",
+            "description": "Maximum number of Unicode characters to return. Defaults to the page limit of 8192.",
             "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
           "offset": {
-            "description": "Character offset to start at: 0, or next_offset from the previous result.",
+            "description": "Start at the previous result's next_offset, or 0 to reread the beginning.",
             "maximum": 9223372036854775807,
             "minimum": 0,
             "type": "integer"
@@ -37,8 +37,7 @@
         },
         "required": [
           "snapshotId",
-          "offset",
-          "limit"
+          "offset"
         ],
         "type": "object"
       },

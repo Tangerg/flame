@@ -34,14 +34,14 @@ const (
 type runtimeGrepRequest struct {
 	Pattern    string `json:"pattern" jsonschema:"minLength=1" jsonschema_description:"Go RE2 regular expression matched against each line, such as func \\w+Handler. Use (?i) for case-insensitive matching."`
 	Path       string `json:"path,omitempty" jsonschema_description:"Workspace-relative file or directory to search. Defaults to the workspace root."`
-	MaxResults *int   `json:"max_results,omitzero" jsonschema_description:"Maximum matching lines to return."`
+	MaxResults *int   `json:"max_results,omitzero" jsonschema_description:"Stop searching after this many matching lines."`
 	ScanAll    bool   `json:"scan_all,omitzero" jsonschema_description:"Keep scanning after max_results lines are found so that total is an exact count. Slower; set it only when you need the count."`
 }
 
 type runtimeGlobRequest struct {
 	Pattern    string `json:"pattern" jsonschema:"minLength=1" jsonschema_description:"Doublestar glob matched against workspace-relative paths, such as **/*.go or src/**/*.ts."`
 	Path       string `json:"path,omitempty" jsonschema_description:"Workspace-relative directory to search under. Defaults to the workspace root."`
-	MaxResults *int   `json:"max_results,omitzero" jsonschema_description:"Maximum paths to return; total still counts every match."`
+	MaxResults *int   `json:"max_results,omitzero" jsonschema_description:"Maximum paths to return. The total includes matches beyond this limit."`
 }
 
 func runtimeSearchConstraints(patternBytes int) jsonschema.Constraints {
@@ -118,8 +118,8 @@ func newRuntimeSearchTools(root string, files workspaceadapter.FileBrowser) runt
 	grep := mustRuntimeSearchFunc(
 		toolcontract.FuncConfig{
 			Name: string(builtincontract.Grep), Effect: toolcontract.EffectSafe,
-			Description: "Search workspace file contents with a regular expression and return matching lines with their paths and line numbers.\n\n" +
-				fmt.Sprintf("Files excluded by .gitignore are skipped. The search stops after max_results matching lines (default %d), so total is a lower bound unless complete is true; coverage reports files that were skipped or not read. ", workspaceapp.DefaultGrepLimit) +
+			Description: "Find lines matching a regular expression in workspace files.\n\n" +
+				fmt.Sprintf("Each match includes its path and line number. Search skips .gitignore exclusions and stops at max_results matches (default %d). Unless complete is true, total is a lower bound. Check coverage for missed files. ", workspaceapp.DefaultGrepLimit) +
 				"Narrow the search with path, use glob to find files by name, and use read to see the lines around a match.",
 		},
 		func(ctx context.Context, request runtimeGrepRequest) (runtimeSearchResponse, error) {

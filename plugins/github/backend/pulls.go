@@ -102,7 +102,7 @@ func (c *connector) listPulls(ctx context.Context, input contractwire.PullListIn
 	if input.Head != nil {
 		filters.Set("head", *input.Head)
 	}
-	page, err := readPage(ctx, c, repository.apiPath()+"/pulls", filters, input.Page, input.Limit, func(wire pullWire) (contractwire.PullRequest, error) { return wire.admit(repository) })
+	page, err := readPage(ctx, c, repository.apiPath()+"/pulls", filters, input.Pagination, func(wire pullWire) (contractwire.PullRequest, error) { return wire.admit(repository) })
 	return contractwire.PullPage{PullRequests: page.rows, NextPage: page.next}, err
 }
 
@@ -129,11 +129,12 @@ func (c *connector) listPullFiles(ctx context.Context, input contractwire.Thread
 		return contractwire.FilePage{}, err
 	}
 	const fileLimit = 3000
-	if input.Limit < 1 || input.Page < 1 || input.Page > int64((fileLimit-1)/input.Limit+1) {
+	current, limit := pageBounds(input.Pagination)
+	if current > int64((fileLimit-1)/limit+1) {
 		return contractwire.FilePage{}, refused(refusalInvalidQuery, "pull request files are limited to the first 3000 entries")
 	}
 	path := repository.apiPath() + "/pulls/" + strconv.FormatInt(input.Number, 10) + "/files"
-	page, err := readPage(ctx, c, path, nil, input.Page, input.Limit, func(wire struct {
+	page, err := readPage(ctx, c, path, nil, input.Pagination, func(wire struct {
 		Path         string  `json:"filename"`
 		PreviousPath *string `json:"previous_filename"`
 		SHA          string  `json:"sha"`
@@ -148,7 +149,7 @@ func (c *connector) listPullFiles(ctx context.Context, input contractwire.Thread
 		}
 		return contractwire.ChangedFile{Path: wire.Path, PreviousPath: wire.PreviousPath, SHA: wire.SHA, Status: wire.Status, Additions: *wire.Additions, Deletions: *wire.Deletions, Changes: *wire.Changes, Patch: wire.Patch}, nil
 	})
-	result := contractwire.FilePage{Files: page.rows, NextPage: page.next, LimitReached: (input.Page-1)*int64(input.Limit)+int64(len(page.rows)) >= fileLimit}
+	result := contractwire.FilePage{Files: page.rows, NextPage: page.next, LimitReached: (current-1)*int64(limit)+int64(len(page.rows)) >= fileLimit}
 	if result.LimitReached {
 		result.NextPage = nil
 	}

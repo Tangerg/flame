@@ -280,6 +280,10 @@ Use generic `plugins.call` / `plugins call --request ...` with the contribution'
 installation, release, contract and an installation target. Queries have no command
 key or mutation receipt.
 
+List queries default to page 1 and 32 results. Issues and pull requests
+default to open items. Use the returned next page with the same filters
+and page size to continue. An absent next page ends the list.
+
 | Typed method                                 | Model Tool                   | Input                                                                               |
 | -------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------- |
 | `flame.github/list-issues.v1`                | `list_issues`                | `repository`, `state` (`open`, `closed`, `all`), `page` (positive), `limit` (1–100) |

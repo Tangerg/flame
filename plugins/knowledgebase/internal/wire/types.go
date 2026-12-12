@@ -86,7 +86,7 @@ type ToolReadInput struct {
 	ID       string                 `json:"id" jsonschema:"minLength=1" jsonschema_description:"Document id from knowledgebase_list_documents or knowledgebase_search."`
 	Revision int64                  `json:"revision,omitzero" jsonschema:"minimum=1" jsonschema_description:"Document revision, such as one cited by a search result or claim. Defaults to the current revision."`
 	Page     int                    `json:"page,omitzero" jsonschema:"minimum=1" jsonschema_description:"Page to read in full. Omit page and range for the overview."`
-	Range    *knowledge.SourceRange `json:"range,omitzero" jsonschema_description:"Lines of one page, from first_line to last_line inclusive. On a single line, first_column and last_column select characters. Use instead of page."`
+	Range    *knowledge.SourceRange `json:"range,omitzero" jsonschema_description:"Select first_line through last_line on one page instead of passing page. On a single line, first_column and last_column select characters."`
 }
 
 func (ToolReadInput) JSONSchemaConstraints() jsonschema.Constraints {
@@ -130,8 +130,8 @@ func (SearchInput) JSONSchemaConstraints() jsonschema.Constraints {
 }
 
 type ToolSearchInput struct {
-	Query string `json:"query" jsonschema:"minLength=1" jsonschema_description:"What to look for, in natural language."`
-	Limit int    `json:"limit" jsonschema:"minimum=1" jsonschema_description:"Maximum passages to return, from 1 to 8."`
+	Query string `json:"query" jsonschema:"minLength=1" jsonschema_description:"Question or topic to search for in the imported documents."`
+	Limit int    `json:"limit,omitzero" jsonschema:"minimum=1" jsonschema_description:"Maximum number of passages, from 1 to 8. Defaults to 4."`
 }
 
 func (ToolSearchInput) JSONSchemaConstraints() jsonschema.Constraints {

@@ -13,11 +13,11 @@ import (
 )
 
 type lspInput struct {
-	Operation LSPOperation `json:"operation" jsonschema_description:"Lookup to run."`
+	Operation LSPOperation `json:"operation" jsonschema_description:"Use workspace_symbols for a name, document_symbols or diagnostics for a file, or a position lookup for a symbol."`
 	Path      string       `json:"path,omitempty" jsonschema_description:"File path, absolute or relative to the workspace root. Required except for workspace_symbols."`
 	Line      *int         `json:"line,omitzero" jsonschema:"minimum=1" jsonschema_description:"Symbol line, from 1. Required for definition, references, implementation, hover and call lookups."`
 	Character *int         `json:"character,omitzero" jsonschema:"minimum=1" jsonschema_description:"Symbol column, from 1, in UTF-16 code units. Required with line."`
-	Query     string       `json:"query,omitempty" jsonschema_description:"Symbol name or part of one. Required for workspace_symbols."`
+	Query     string       `json:"query,omitempty" jsonschema_description:"Full or partial symbol name. Use only with workspace_symbols."`
 }
 
 type lspPosition struct {
@@ -116,7 +116,7 @@ func (l lspInput) position() (lspPosition, bool, error) {
 	}
 }
 
-const lspDescription = "Query a language server for definitions, references, implementations, hover, calls, symbols or diagnostics.\n\n" +
+const lspDescription = "Find symbol definitions, references, implementations and callers, or inspect file diagnostics.\n\n" +
 	"`definition`, `references`, `implementation`, `hover`, `incoming_calls` (callers) and `outgoing_calls` (callees) take path, line and character. `document_symbols` and `diagnostics` take path. `workspace_symbols` takes query.\n\n" +
 	"Positions start at 1, and character counts UTF-16 code units; results use path:line:character. Go and TypeScript are supported by default. Use grep for plain-text search."
 
@@ -127,7 +127,7 @@ type lspRunner struct {
 func newQuery(ci *analyzer.Analyzer) (toolcontract.Tool, error) {
 	t := &lspRunner{analyzer: ci}
 	return pluginsdk.NewTool[lspInput, string](
-		pluginsdk.ToolConfig{Name: "lsp", Title: "Inspect workspace code", Description: lspDescription, Effect: toolcontract.EffectSafe},
+		pluginsdk.ToolConfig{Name: "lsp", Title: "Look up code symbols and diagnostics", Description: lspDescription, Effect: toolcontract.EffectSafe},
 		func(ctx context.Context, input lspInput) (string, error) {
 			result, err := t.query(ctx, input)
 			return result, pluginsdk.DefiniteToolFailure(err)

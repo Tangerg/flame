@@ -63,13 +63,13 @@ export function wireInput(
 }
 
 const documentId = schemas.header.shape.id.describe(
-  "The document id, from deliverables_list or a result's document_id.",
+  "Document ID from deliverables_list or the document_id in a previous result.",
 );
 const expectedRevision = schemas.expected.shape.expectedRevision.describe(
-  "The current revision id. The call is refused if the document changed since.",
+  "Current revision ID from the document head. Read the document again if the revision has changed.",
 );
 const before = schemas.page.shape.before.describe(
-  "The next value from the previous page. Omit to start with the newest.",
+  "Cursor from the previous page's next field. Omit for the newest entries.",
 );
 const limit = schemas.page.shape.limit.describe(
   "How many entries to return, from 1 to 32.",
@@ -131,9 +131,9 @@ const stagedEdits = Object.entries(STAGED_OPERATIONS)
 export const modelTools = {
   catalog: {
     name: "read_catalog",
-    title: "Read the format catalog",
+    title: "Look up document formats",
     description: [
-      "Read the supported formats and the JSON schemas for creating and editing them.",
+      "Look up document formats, input schemas and examples before creating or editing a file.",
       "Call this before deliverables_create, deliverables_edit or deliverables_suggest for the exact shape of content_json or operations_json. The overview lists each format's limitations, the rendering engines and size limits. Pass format with section `create`, `edit` or `example` for that format's content schema, edit schema or a complete example; sections `engines` and `limits` take no format. PDFs can be imported and edited but not created.",
       "Large sections come back in pages: pass path to open part of a section, append an entry's key to go deeper, and continue from next_offset.",
     ].join("\n\n"),
@@ -167,7 +167,7 @@ export const modelTools = {
     name: "read",
     title: "Read a document",
     description: [
-      "Read a document revision's summary, then page through its content, checks and provenance.",
+      "Read a document, spreadsheet, presentation or PDF and inspect its content, checks and sources.",
       'Without path it returns the document, the revision (the current one unless you pass revision) with its source_sha256, and counts of inspection items, checks, renders and reviews. For more, call again with that revision, its source_sha256 and a path into document, revision, inspection, processing or assessments, such as ["inspection","items"], ["inspection","checks"] or ["revision","provenance"]. Append an entry\'s key to open it, and continue from next_offset. Text offsets count Unicode code points.',
       "Inspection items carry text runs, slides, sheets, pages and form fields with the ids edits use. For editable structure with edit preconditions, use deliverables_read_slides, deliverables_read_sheets or deliverables_read_blocks. To open a render or review listed under assessments, use deliverables_read_assessment.",
     ].join("\n\n"),
@@ -177,7 +177,7 @@ export const modelTools = {
     name: "read_slides",
     title: "Read presentation slides",
     description: [
-      "Read a PPTX revision's slides, elements and text with the ids slide edits need.",
+      "Read presentation slides, elements and text with the IDs needed to edit a PPTX.",
       'Without path it returns the slide size, the layouts insertSlide accepts, and each slide with its element and note counts. Then call again with the returned revision, its source_sha256 and a path such as ["slides","0","elements"] or ["slides","0","notes"]. Each element has its id, kind, frame in EMUs (914400 per inch), text runs with the ids replaceText needs, and chart data; a chart whose workbook is `mixed` cannot take setChartData.',
       "Copy current values into an operation's expect exactly, then send the operations with deliverables_edit or deliverables_suggest. For XLSX use deliverables_read_sheets; for DOCX, deliverables_read_blocks.",
     ].join("\n\n"),
@@ -187,7 +187,7 @@ export const modelTools = {
     name: "read_sheets",
     title: "Read workbook sheets",
     description: [
-      "Read an XLSX revision's sheets and cells with the values setCell edits need.",
+      "Read worksheet names and spreadsheet cells with the values needed to edit an XLSX workbook.",
       'Without path it returns each sheet\'s id, name, size and cell counts. Then call again with the returned revision, its source_sha256 and a path such as ["sheets","0","cells"] or ["sheets","0","locked"]. Each cell has its ref, its exact expect, the value it shows (a formula result stays blank until deliverables_recalculate runs) and, when one exists, the setCell value that reproduces it. Locked ranges in merges, tables and shared formulas refuse setCell.',
       'Address a cell in setCell as "<sheet id>!<ref>" and copy its expect exactly; an empty cell\'s expect is "". A sheet id is also the sheet_part for CSV export with deliverables_export. For PPTX use deliverables_read_slides; for DOCX, deliverables_read_blocks.',
     ].join("\n\n"),
@@ -197,7 +197,7 @@ export const modelTools = {
     name: "read_blocks",
     title: "Read document blocks",
     description: [
-      "Read a DOCX revision's paragraphs and tables with the ids block edits need.",
+      "Read paragraphs and tables with the IDs needed to edit a DOCX file.",
       'Without path it returns block, paragraph and table counts and each heading with its block index. Then call again with the returned revision, its source_sha256 and a path such as ["blocks"] or ["blocks","12"]. A paragraph has its block id, expect, style ("" when none), list and alignment, and text runs with the ids replaceText needs; a table has its cell text.',
       "Copy a block's expect exactly into insertParagraph (with after), deleteBlock or setParagraphStyle, and a run's text into replaceText's expect. Block ids are positions in that revision. Text in headers, footers and text boxes is in the inspection items of deliverables_read. For PPTX use deliverables_read_slides; for XLSX, deliverables_read_sheets.",
     ].join("\n\n"),
@@ -205,9 +205,9 @@ export const modelTools = {
   },
   assessment: {
     name: "read_assessment",
-    title: "Read a render or review",
+    title: "Read a render or review report",
     description: [
-      "Read the report of a render or review of a document revision.",
+      "Inspect the rendering results or visual review for a document revision.",
       'Without path it returns a summary: for a render, the page count and the number of error, warning and info checks; for a review, its verdict, pages and reviewer. Use path ["report","pages"] for each page\'s image asset_id, ["report","checks"], ["report","extracted_text"], ["report","notes"] for a review\'s notes, or ["assets"] for every file. Append an entry\'s key to open it, and continue from next_offset.',
       "To look at a page, pass its asset_id to deliverables_view_page.",
     ].join("\n\n"),
@@ -236,14 +236,14 @@ export const modelTools = {
     name: "create",
     title: "Create a document",
     description: [
-      "Create a DOCX, XLSX or PPTX file from structured content.",
-      "Read the format's content schema with deliverables_read_catalog (section `create`, or `example` for a complete sample) and pass the content as content_json. The file is saved in the current project as the document's first revision.",
+      "Create a Word document (DOCX), spreadsheet (XLSX) or presentation (PPTX) from structured content.",
+      "Read the format's content schema with deliverables_read_catalog (section `create`, or `example` for a complete sample) and pass the content as content_json. The result identifies the new document and its first revision.",
       "Formula results are not computed on creation; run deliverables_recalculate before relying on them. Check the layout with deliverables_render. To start from an existing file instead, use deliverables_copy or deliverables_import.",
     ].join("\n\n"),
     input: schemas.create.omit({ project: true }).extend({
       title,
       format: schemas.create.shape.format.describe(
-        "The file format to create.",
+        "Use docx for text, xlsx for a workbook or pptx for slides.",
       ),
       contentJSON: schemas.create.shape.contentJSON.describe(
         "The content as a JSON string matching the format's create schema from deliverables_read_catalog.",
@@ -255,8 +255,8 @@ export const modelTools = {
     name: "edit",
     title: "Edit a document",
     description: [
-      "Apply edit operations to a document's current revision, saving a new revision.",
-      "Read the format's edit schema with deliverables_read_catalog (section `edit`), and the ids and expect values with deliverables_read_slides, deliverables_read_sheets or deliverables_read_blocks, or deliverables_read for PDFs. All operations apply together or not at all, and parts of the file you do not touch stay as they are.",
+      "Edit a document, spreadsheet, presentation or PDF and save a new revision.",
+      "Read the format's edit schema with deliverables_read_catalog (section `edit`), and the IDs and expected values with deliverables_read_slides, deliverables_read_sheets or deliverables_read_blocks, or deliverables_read for PDFs. All operations apply together or not at all, and parts of the file you do not touch stay as they are.",
       "The new revision starts without renders or reviews. In an XLSX, edits clear formula results until deliverables_recalculate runs. To propose changes for the user to adopt instead, use deliverables_suggest.",
     ].join("\n\n"),
     input: schemas.edit.extend({
@@ -384,7 +384,7 @@ export const modelTools = {
     name: "export",
     title: "Export a document",
     description: [
-      "Prepare a revision as a file: the native file, a PDF, one sheet as CSV, or a ZIP bundle.",
+      "Export a revision in its original format, as a PDF or ZIP bundle, or as a CSV for one sheet.",
       "`native` returns the DOCX, XLSX, PPTX or PDF file itself. `pdf` returns the PDF from this revision's latest render, so run deliverables_render first; a PDF document returns itself. `csv` exports the XLSX sheet named by sheet_part and needs calculated formula results without errors; values that look like formulas are escaped. `bundle` is a ZIP with the native file, the latest render and a manifest of the revision's checks, renders and reviews.",
       "The result is the file's asset id, filename, size and SHA-256. Exporting does not send, publish or save the file anywhere.",
     ].join("\n\n"),
@@ -472,9 +472,9 @@ export const modelTools = {
   },
   remove: {
     name: "remove",
-    title: "Remove a document",
+    title: "Delete a document",
     description: [
-      "Permanently remove a document with all its revisions, renders, comments and files.",
+      "Permanently delete a document and all its revisions, renders, comments and files.",
       "This cannot be undone. Only remove a document when the user asks for it.",
     ].join("\n\n"),
     input: schemas.expected.extend({ id: documentId, expectedRevision }),

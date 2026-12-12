@@ -15,14 +15,14 @@ import (
 	"github.com/Tangerg/scope/core/tool"
 )
 
-const toolSummary = "Read the Dock terminal and browser views the user shares with you."
+const toolSummary = "Read a live terminal or browser page the user shared from the Dock."
 
 const (
 	readTerminalDescription = "Read recent output from the Dock terminal the user shared.\n\n" +
-		"Pass the share reference from the user's message; the user creates it with Share with AI. If it stops working, ask the user to share again. Output may contain terminal control sequences. This tool only reads; run commands with shell."
+		"Use the reference in the user's message. If sharing ended, ask the user to share the terminal again. The output can contain terminal control sequences. Use shell to run your own commands."
 
 	readBrowserPageDescription = "Read the URL, title and visible text of the Dock browser page the user shared.\n\n" +
-		"Pass the share reference from the user's message; the user creates it with Share with AI. If it stops working, ask the user to share again. Text after the first 12,000 characters is cut off."
+		"Use the reference in the user's message to inspect the shared tab, including pages that require sign-in. If sharing ended, ask the user to share it again. Only the first 12,000 characters of visible text are returned."
 )
 
 func run(ctx context.Context, directory string) (err error) {

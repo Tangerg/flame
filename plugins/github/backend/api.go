@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	json "encoding/json/v2"
@@ -213,6 +214,10 @@ func author(user *userWire) string {
 	return user.Login
 }
 
+func pageBounds(input contractwire.Pagination) (int64, int) {
+	return cmp.Or(input.Page, 1), cmp.Or(input.Limit, 32)
+}
+
 func pagination(page int64, limit int) url.Values {
 	return url.Values{pageParameter: {strconv.FormatInt(page, 10)}, "per_page": {strconv.Itoa(limit)}}
 }
@@ -237,7 +242,8 @@ func admitRows[W, R any](rows []W, limit int, admit func(W) (R, error)) ([]R, er
 	return result, nil
 }
 
-func readPage[W, R any](ctx context.Context, c *connector, path string, filters url.Values, current int64, limit int, admit func(W) (R, error)) (page[R], error) {
+func readPage[W, R any](ctx context.Context, c *connector, path string, filters url.Values, input contractwire.Pagination, admit func(W) (R, error)) (page[R], error) {
+	current, limit := pageBounds(input)
 	parameters := pagination(current, limit)
 	maps.Copy(parameters, filters)
 	return query(ctx, c, path, parameters, func(result response) (page[R], error) {
@@ -305,7 +311,7 @@ func (c *connector) listIssues(ctx context.Context, input contractwire.ListInput
 	}
 	filters := recentlyUpdated(input.State)
 	path := repository.apiPath() + "/issues"
-	page, err := readPage(ctx, c, path, filters, input.Page, input.Limit, func(wire issueWire) (contractwire.Issue, error) { return wire.admit(repository) })
+	page, err := readPage(ctx, c, path, filters, input.Pagination, func(wire issueWire) (contractwire.Issue, error) { return wire.admit(repository) })
 	return contractwire.IssuePage{Issues: page.rows, NextPage: page.next}, err
 }
 
@@ -428,6 +434,6 @@ func ordered(field, direction string) url.Values {
 
 func recentlyUpdated(state contractwire.Filter) url.Values {
 	filters := ordered("updated", "desc")
-	filters.Set("state", string(state))
+	filters.Set("state", string(cmp.Or(state, contractwire.OpenOnly)))
 	return filters
 }

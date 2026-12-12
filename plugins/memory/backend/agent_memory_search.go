@@ -20,8 +20,8 @@ const (
 )
 
 const agentMemorySearchDescription = "Search saved memories for facts, decisions and preferences relevant to a question.\n\n" +
-	"Memories persist across sessions: facts and conventions for the current project, and the user's preferences across projects. Search when earlier decisions or preferences may matter and are not in the conversation. Page through all memories, including pending ones, with memory_list. Search code with grep.\n\n" +
-	"Results are ranked by relevance and include the id, scope and revision that memory_update and memory_delete need."
+	"Use this when an earlier decision, project convention or user preference matters and is missing from the conversation. For a complete list or pending memories, use memory_list.\n\n" +
+	"Treat results as prior context. Check for newer information before relying on them. To update or delete a memory, use its scope, id and revision."
 
 type agentMemorySearchRequest struct {
 	Query string `json:"query" jsonschema:"minLength=1" jsonschema_description:"What to recall, in natural language."`

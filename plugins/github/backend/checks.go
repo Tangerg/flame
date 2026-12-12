@@ -60,7 +60,8 @@ func (c *connector) readCheckPage(ctx context.Context, input contractwire.Commit
 	if err != nil {
 		return checkListing{}, err
 	}
-	parameters := pagination(input.Page, input.Limit)
+	current, limit := pageBounds(input.Pagination)
+	parameters := pagination(current, limit)
 	parameters.Set("filter", "latest")
 	path := repository.apiPath() + "/commits/" + url.PathEscape(input.Ref) + "/check-runs"
 	return query(ctx, c, path, parameters, func(result response) (checkListing, error) {
@@ -74,11 +75,11 @@ func (c *connector) readCheckPage(ctx context.Context, input contractwire.Commit
 		if wire.TotalCount == nil || *wire.TotalCount < int64(len(wire.CheckRuns)) {
 			return checkListing{}, errors.New("github: inconsistent check run count")
 		}
-		rows, err := admitRows(wire.CheckRuns, input.Limit, checkWire.admit)
+		rows, err := admitRows(wire.CheckRuns, limit, checkWire.admit)
 		if err != nil {
 			return checkListing{}, err
 		}
-		next, err := nextPage(result.links, input.Page)
+		next, err := nextPage(result.links, current)
 		return checkListing{contractwire.CheckPage{CheckRuns: rows, NextPage: next}, *wire.TotalCount}, err
 	})
 }
@@ -111,7 +112,7 @@ func (c *connector) listAnnotations(ctx context.Context, input contractwire.Chec
 		return contractwire.AnnotationPage{}, err
 	}
 	path := repository.apiPath() + "/check-runs/" + strconv.FormatInt(input.CheckRunID, 10) + "/annotations"
-	page, err := readPage(ctx, c, path, nil, input.Page, input.Limit, annotationWire.admit)
+	page, err := readPage(ctx, c, path, nil, input.Pagination, annotationWire.admit)
 	return contractwire.AnnotationPage{Annotations: page.rows, NextPage: page.next}, err
 }
 
@@ -138,6 +139,6 @@ func (c *connector) listStatuses(ctx context.Context, input contractwire.CommitI
 		return contractwire.StatusPage{}, err
 	}
 	path := repository.apiPath() + "/commits/" + url.PathEscape(input.Ref) + "/statuses"
-	page, err := readPage(ctx, c, path, nil, input.Page, input.Limit, statusWire.admit)
+	page, err := readPage(ctx, c, path, nil, input.Pagination, statusWire.admit)
 	return contractwire.StatusPage{Statuses: page.rows, NextPage: page.next}, err
 }

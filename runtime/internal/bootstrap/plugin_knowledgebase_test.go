@@ -95,7 +95,7 @@ func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
 }
 
 func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore(t *testing.T) {
-	kb := &knowledgeProvider{t: t, toolArguments: `{"query":"apple","limit":2}`, referenced: map[string]string{}, retrieved: map[string]string{}}
+	kb := &knowledgeProvider{t: t, toolArguments: `{"query":"apple"}`, referenced: map[string]string{}, retrieved: map[string]string{}}
 	kb.toolName.Store("")
 	kb.toolOutput.Store("")
 	provider := httptest.NewServer(kb)
@@ -139,7 +139,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	if replay := call(testsupport.KnowledgebaseImportV1Method, input, "knowledge-import"); replay.Output != first.Output || kb.embeddings.Load() != 1 {
 		t.Fatalf("import repeated its model exchange: %+v, count=%d", replay, kb.embeddings.Load())
 	}
-	typed := call(testsupport.KnowledgebaseSearchV2Method, testsupport.KnowledgebaseSearchV2Input{Query: "apple", Limit: generatedNumber(t, "2")}, "")
+	typed := call(testsupport.KnowledgebaseSearchV2Method, testsupport.KnowledgebaseSearchV2Input{Query: "apple", Limit: generatedNumber(t, "4")}, "")
 	contextContract, err := pluginsdk.ModelContextContract()
 	if err != nil {
 		t.Fatal(err)

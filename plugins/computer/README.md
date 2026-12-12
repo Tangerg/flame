@@ -226,7 +226,7 @@ or import the Node descriptor implementation.
 
 ## Model tools and typed operations
 
-The MCP server publishes raw tools `context`, `js` and `reset`; the standard
+The backend publishes tools `context`, `js` and `reset`; the standard
 Runtime namespace presents them as `computer_context`, `computer_js`, and
 `computer_reset`. Host-only upstream tools, including `turn_ended` and
 `js_add_node_module_dir`, are never published to the model.
@@ -234,8 +234,11 @@ Runtime namespace presents them as `computer_context`, `computer_js`, and
 `computer_context` returns the current control session and worker identities,
 captured surface digest, lease end, exact original instructions and `js` /
 `js_reset` schemas. `computer_js` and `computer_reset` require those captured
-identities and `argumentsJSON`, containing one original upstream argument object.
-That object is validated against the actual captured tool schema. Numeric values
+identities. Pass the original argument object as `arguments` using the
+schema under `tools`. Reset accepts an omitted object when the captured
+schema admits `{}`. Typed `execute.v1` callers still send `argumentsJSON`.
+Both routes validate against the same captured tool schema before dispatch.
+Numeric values
 that cannot be represented by the external JavaScript MCP transport are refused
 before dispatch; original admitted request evidence retains its exact JSON.
 

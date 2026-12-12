@@ -1486,13 +1486,13 @@
           "type": "integer"
         },
         "limit": {
-          "description": "Maximum results per page, from 1 to 100.",
+          "description": "Results per page, from 1 to 100, defaulting to 32. Keep the same limit when continuing.",
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
         },
         "page": {
-          "description": "Page to read, from 1. The previous result gives the next page.",
+          "description": "Page number, starting at 1 by default. Use next_page from the previous result to continue.",
           "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
@@ -1506,9 +1506,7 @@
       },
       "required": [
         "repository",
-        "checkRunId",
-        "page",
-        "limit"
+        "checkRunId"
       ],
       "type": "object"
     },
@@ -1536,13 +1534,13 @@
       "additionalProperties": false,
       "properties": {
         "limit": {
-          "description": "Maximum results per page, from 1 to 100.",
+          "description": "Results per page, from 1 to 100, defaulting to 32. Keep the same limit when continuing.",
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
         },
         "page": {
-          "description": "Page to read, from 1. The previous result gives the next page.",
+          "description": "Page number, starting at 1 by default. Use next_page from the previous result to continue.",
           "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
@@ -1562,9 +1560,7 @@
       },
       "required": [
         "repository",
-        "ref",
-        "page",
-        "limit"
+        "ref"
       ],
       "type": "object"
     },
@@ -1651,13 +1647,13 @@
       "additionalProperties": false,
       "properties": {
         "limit": {
-          "description": "Maximum results per page, from 1 to 100.",
+          "description": "Results per page, from 1 to 100, defaulting to 32. Keep the same limit when continuing.",
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
         },
         "page": {
-          "description": "Page to read, from 1. The previous result gives the next page.",
+          "description": "Page number, starting at 1 by default. Use next_page from the previous result to continue.",
           "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
@@ -1677,9 +1673,7 @@
       },
       "required": [
         "repository",
-        "ref",
-        "page",
-        "limit"
+        "ref"
       ],
       "type": "object"
     },
@@ -1707,7 +1701,7 @@
       "additionalProperties": false,
       "properties": {
         "limit": {
-          "description": "Maximum results per page, from 1 to 100.",
+          "description": "Results per page, from 1 to 100, defaulting to 32. Keep the same limit when continuing.",
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
@@ -1719,7 +1713,7 @@
           "type": "integer"
         },
         "page": {
-          "description": "Page to read, from 1. The previous result gives the next page.",
+          "description": "Page number, starting at 1 by default. Use next_page from the previous result to continue.",
           "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
@@ -1733,9 +1727,7 @@
       },
       "required": [
         "repository",
-        "number",
-        "page",
-        "limit"
+        "number"
       ],
       "type": "object"
     },
@@ -1799,13 +1791,13 @@
       "additionalProperties": false,
       "properties": {
         "limit": {
-          "description": "Maximum results per page, from 1 to 100.",
+          "description": "Results per page, from 1 to 100, defaulting to 32. Keep the same limit when continuing.",
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
         },
         "page": {
-          "description": "Page to read, from 1. The previous result gives the next page.",
+          "description": "Page number, starting at 1 by default. Use next_page from the previous result to continue.",
           "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
@@ -1817,7 +1809,7 @@
           "type": "string"
         },
         "state": {
-          "description": "State to list: open, closed or all.",
+          "description": "Filter by state, defaulting to open. Use all to include closed items.",
           "enum": [
             "open",
             "closed",
@@ -1827,10 +1819,7 @@
         }
       },
       "required": [
-        "repository",
-        "state",
-        "page",
-        "limit"
+        "repository"
       ],
       "type": "object"
     },
@@ -1858,7 +1847,7 @@
       "additionalProperties": false,
       "properties": {
         "limit": {
-          "description": "Maximum results per page, from 1 to 100.",
+          "description": "Results per page, from 1 to 100, defaulting to 32. Keep the same limit when continuing.",
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
@@ -1870,7 +1859,7 @@
           "type": "integer"
         },
         "page": {
-          "description": "Page to read, from 1. The previous result gives the next page.",
+          "description": "Page number, starting at 1 by default. Use next_page from the previous result to continue.",
           "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
@@ -1884,9 +1873,7 @@
       },
       "required": [
         "repository",
-        "number",
-        "page",
-        "limit"
+        "number"
       ],
       "type": "object"
     },
@@ -1914,7 +1901,7 @@
       "additionalProperties": false,
       "properties": {
         "limit": {
-          "description": "Maximum results per page, from 1 to 100.",
+          "description": "Results per page, from 1 to 100, defaulting to 32. Keep the same limit when continuing.",
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
@@ -1926,7 +1913,7 @@
           "type": "integer"
         },
         "page": {
-          "description": "Page to read, from 1. The previous result gives the next page.",
+          "description": "Page number, starting at 1 by default. Use next_page from the previous result to continue.",
           "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
@@ -1940,9 +1927,7 @@
       },
       "required": [
         "repository",
-        "number",
-        "page",
-        "limit"
+        "number"
       ],
       "type": "object"
     },
@@ -1974,7 +1959,7 @@
       "additionalProperties": false,
       "properties": {
         "limit": {
-          "description": "Maximum results per page, from 1 to 100.",
+          "description": "Results per page, from 1 to 100, defaulting to 32. Keep the same limit when continuing.",
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
@@ -1986,7 +1971,7 @@
           "type": "integer"
         },
         "page": {
-          "description": "Page to read, from 1. The previous result gives the next page.",
+          "description": "Page number, starting at 1 by default. Use next_page from the previous result to continue.",
           "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
@@ -2000,9 +1985,7 @@
       },
       "required": [
         "repository",
-        "number",
-        "page",
-        "limit"
+        "number"
       ],
       "type": "object"
     },
@@ -2042,13 +2025,13 @@
           "type": "string"
         },
         "limit": {
-          "description": "Maximum results per page, from 1 to 100.",
+          "description": "Results per page, from 1 to 100, defaulting to 32. Keep the same limit when continuing.",
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
         },
         "page": {
-          "description": "Page to read, from 1. The previous result gives the next page.",
+          "description": "Page number, starting at 1 by default. Use next_page from the previous result to continue.",
           "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
@@ -2060,7 +2043,7 @@
           "type": "string"
         },
         "state": {
-          "description": "State to list: open, closed or all.",
+          "description": "Filter by state, defaulting to open. Use all to include closed items.",
           "enum": [
             "open",
             "closed",
@@ -2070,10 +2053,7 @@
         }
       },
       "required": [
-        "repository",
-        "state",
-        "page",
-        "limit"
+        "repository"
       ],
       "type": "object"
     },
@@ -2150,7 +2130,7 @@
           "type": "string"
         },
         "mergeMethod": {
-          "description": "merge adds a merge commit, squash combines the commits into one, and rebase replays them onto the base branch.",
+          "description": "Use merge for a merge commit, squash for a single combined commit, or rebase to replay the commits on the base branch.",
           "enum": [
             "merge",
             "squash",
@@ -3845,7 +3825,7 @@
           "type": "string"
         },
         "duplicateIssueId": {
-          "description": "ID, not number, of the duplicated issue. Required when the state reason is duplicate.",
+          "description": "Internal ID of the original issue from github_get_issue. Required when state_reason is duplicate.",
           "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
@@ -3878,7 +3858,7 @@
           "type": "string"
         },
         "stateReason": {
-          "description": "completed, not_planned or duplicate when closing; reopened when reopening. Requires state.",
+          "description": "Use completed, not_planned or duplicate when closing, or reopened when reopening. Requires state.",
           "enum": [
             "completed",
             "not_planned",

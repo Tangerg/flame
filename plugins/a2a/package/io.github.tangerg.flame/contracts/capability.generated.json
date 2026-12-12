@@ -54,7 +54,7 @@
         "additionalProperties": false,
         "properties": {
           "requestId": {
-            "description": "Request ID returned by a2a_send_message for the task.",
+            "description": "Copy request_id from the a2a_send_message result for this task.",
             "type": "string"
           }
         },
@@ -112,11 +112,11 @@
         "additionalProperties": false,
         "properties": {
           "agent": {
-            "description": "Agent name from a2a_list_agents.",
+            "description": "Exact remote agent name from a2a_list_agents.",
             "type": "string"
           },
           "message": {
-            "description": "Text to send, up to 64 KiB.",
+            "description": "Complete message for the remote agent, up to 64 KiB. The current conversation stays private.",
             "type": "string"
           }
         },
@@ -175,7 +175,7 @@
         "additionalProperties": false,
         "properties": {
           "requestId": {
-            "description": "Request ID returned by a2a_send_message for the task.",
+            "description": "Copy request_id from the a2a_send_message result for this task.",
             "type": "string"
           }
         },

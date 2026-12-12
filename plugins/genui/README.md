@@ -11,13 +11,14 @@ schemas. A2UI parses the messages and validates their graph before acceptance.
 
 ## Discovery and presentation
 
-`genui_catalog` with `kind: "catalog"` returns the official protocol schema and the
+`genui_catalog` defaults to `kind: "catalog"` and returns the official protocol schema and the
 complete trusted catalog. Its identity is `https://flame.app/a2ui/catalog/v1`.
 The catalog supports Text, Row, Column, List, Card, Divider, Button,
 TextField, CheckBox, Tabs, Dialog, Slider, DataTable, BarChart and Evidence.
 Dynamic functions are restricted to the registered basic functions.
 
-`genui_present` accepts `{title, messages, operations}`. Messages must use version
+`genui_present` takes a title and messages. Omit `operations` for a view
+without plugin actions. Messages must use version
 `1.0`. Each initial `createSurface` names the trusted catalog and sets
 `sendDataModel: false`. Component graphs and bindings are validated strictly by
 the official processor before the result is accepted. Admission bounds message

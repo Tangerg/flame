@@ -6,8 +6,8 @@ import (
 )
 
 type ExecuteInput struct {
-	Script        string `json:"script" jsonschema:"minLength=1" jsonschema_description:"Script run with /bin/sh in the sandbox directory."`
-	TimeoutMillis int    `json:"timeoutMillis" jsonschema:"minimum=1" jsonschema_description:"Time limit in milliseconds, up to 30000."`
+	Script        string `json:"script" jsonschema:"minLength=1" jsonschema_description:"Self-contained /bin/sh script, up to 64 KiB. Include any input data it needs."`
+	TimeoutMillis int    `json:"timeoutMillis" jsonschema:"minimum=1" jsonschema_description:"Time limit in milliseconds, from 1 to 30000. The script stops when the time runs out."`
 }
 
 type Limits struct {

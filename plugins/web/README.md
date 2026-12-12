@@ -24,7 +24,7 @@ an immutable content-qualified `snapshotId`, source URL, total Unicode codepoint
 and a first page of up to 8192 codepoints. The source URL records the requested
 resource, rather than inventing the reader's final redirect target.
 
-Use `browse.v1` with that ID, an explicit `offset` and a `limit` from 1 to 8192 to
+Use `browse.v1` with that ID, an explicit `offset` and an optional `limit` from 1 to 8192 (default 8192) to
 continue. `nextOffset` is absent at the end. Browse reads exactly that captured
 version without provider I/O, even when a later fetch observes changed content.
 It is a snapshot reader; it does not run JavaScript or control a graphical browser.

@@ -78,7 +78,10 @@ export class Session {
     );
   }
 
-  begin(input: ExecuteInput, operation: Operation): void {
+  begin(
+    input: Pick<ExecuteInput, "sessionId" | "workerId" | "surfaceDigest">,
+    operation: Operation,
+  ): void {
     this.assertCurrent(input.sessionId);
     if (this.#phase.state !== "ready")
       throw refusal(

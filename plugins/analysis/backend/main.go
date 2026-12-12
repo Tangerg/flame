@@ -22,8 +22,8 @@ const salesContribution = "sales-analysis"
 
 const toolSummary = "Read the sales analysis results the user calculated in this project."
 
-const readSalesResultDescription = "Read a calculated sales result: its monthly and total amounts and whether it is current.\n\n" +
-	"The user imports data and runs calculations in the project's Sales analysis view; this tool reads finished results only. Amounts are in USD cents. current is false once the dataset or its calculation has a newer version."
+const readSalesResultDescription = "Read monthly sales, totals and freshness for a sales result shared by the user.\n\n" +
+	"Amounts are in US cents. Check current before using the figures. A false value means the data or calculation has changed since this result was produced. Only completed calculations in the current project are available."
 
 func classify(err error) (string, bool) {
 	switch {

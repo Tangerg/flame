@@ -31,7 +31,7 @@ func (c *connector) listComments(ctx context.Context, input contractwire.ThreadI
 		return contractwire.CommentPage{}, err
 	}
 	path := repository.apiPath() + "/issues/" + strconv.FormatInt(input.Number, 10) + "/comments"
-	page, err := readPage(ctx, c, path, nil, input.Page, input.Limit, commentWire.admit)
+	page, err := readPage(ctx, c, path, nil, input.Pagination, commentWire.admit)
 	return contractwire.CommentPage{Comments: page.rows, NextPage: page.next}, err
 }
 
@@ -58,7 +58,7 @@ func (c *connector) listReviews(ctx context.Context, input contractwire.ThreadIn
 		return contractwire.ReviewPage{}, err
 	}
 	path := repository.apiPath() + "/pulls/" + strconv.FormatInt(input.Number, 10) + "/reviews"
-	page, err := readPage(ctx, c, path, nil, input.Page, input.Limit, reviewWire.admit)
+	page, err := readPage(ctx, c, path, nil, input.Pagination, reviewWire.admit)
 	return contractwire.ReviewPage{Reviews: page.rows, NextPage: page.next}, err
 }
 
@@ -95,6 +95,6 @@ func (c *connector) listReviewComments(ctx context.Context, input contractwire.T
 	}
 	path := repository.apiPath() + "/pulls/" + strconv.FormatInt(input.Number, 10) + "/comments"
 	filters := ordered("created", "asc")
-	page, err := readPage(ctx, c, path, filters, input.Page, input.Limit, reviewCommentWire.admit)
+	page, err := readPage(ctx, c, path, filters, input.Pagination, reviewCommentWire.admit)
 	return contractwire.ReviewCommentPage{Comments: page.rows, NextPage: page.next}, err
 }
