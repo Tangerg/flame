@@ -1,7 +1,6 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { type RefObject, useRef, useState } from "react";
-import { clsx } from "clsx";
 import {
   type ComposerDraftReference,
   type ComposerImage,
@@ -14,6 +13,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { chipPresence } from "@/lib/motion";
 import { Chip } from "@/ui/index";
 import {
+  Chip as UIChip,
   ImagePreview,
   ButtonPrimitive,
   TextEditorDialog,
@@ -23,7 +23,6 @@ import {
   Icon,
 } from "@flame/ui";
 
-import { reveal } from "@/ui/index";
 import { useT, type Translate } from "@/lib/i18n/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { face, type as typeStep } from "@flame/ui/tokens.stylex";
@@ -211,7 +210,7 @@ function ImageThumb({
   const t = useT();
   const src = `data:${image.mime};base64,${image.data}`;
   return (
-    <div className={clsx("media-edge", stylex.props(reveal.host, composerStyles.thumb).className)}>
+    <UIChip variant="secondary" color="default" {...stylex.props(composerStyles.thumb)}>
       <ImagePreview
         src={src}
         alt={name}
@@ -238,9 +237,7 @@ function ImageThumb({
         <Button
           aria-label={t("composer.removeImage", { name })}
           onClick={onRemove}
-          data-reveal="hover"
-          className={stylex.props(reveal.shown, composerStyles.thumbRemove).className}
-          variant="ghost"
+          variant="tertiary"
           isIconOnly
           size="sm"
         >
@@ -248,7 +245,7 @@ function ImageThumb({
         </Button>
         <Tooltip.Content>{t("composer.removeImage", { name })}</Tooltip.Content>
       </Tooltip>
-    </div>
+    </UIChip>
   );
 }
 

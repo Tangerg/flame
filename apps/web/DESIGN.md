@@ -757,6 +757,8 @@ label and editor title. When previews match, their occurrence appears before the
 text so it stays visible when clipped. Blank text uses its size as a label.
 Attachment chips use a quiet fill. Their rows grow to contain the review and
 remove targets, including the full touch height when attachments wrap.
+The entire image thumbnail opens the preview. Its remove button sits beside the
+image on the chip's neutral fill, keeping both actions clear on any image.
 The add menu names local images and workspace file references by source. A local
 image becomes ready when the client can display it. An unreadable image has its
 own row in the scrollable attachment tray. Its recovery message wraps and its
