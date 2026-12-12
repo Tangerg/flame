@@ -49,10 +49,10 @@ func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 
 func TestPluginConfigurationCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	cfg := testRuntimeConfig(t)
-	r := poMCPOpen(t, cfg)
 	const server = "reviews"
 	source := poMCPPackage(t, echoPackage(t, echoBackend(t, server, "record")))
 	authorPluginPackage(t, source)
+	r := poMCPOpen(t, cfg)
 	installed := r.installAndInspect(source, "install-for-configuration")
 	disable := protocol.ConfigurePluginRequest{
 		InstallationID: installed.ID, Digest: installed.Selected.Digest,

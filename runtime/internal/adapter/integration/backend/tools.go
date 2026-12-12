@@ -105,7 +105,7 @@ func (t Tool) borrowListed(ctx context.Context) (*Lease, error) {
 	if err != nil {
 		return nil, unavailable(t.server.ID(), err)
 	}
-	if lease.instance != t.instance.id {
+	if lease.process.id != t.instance.id {
 		return nil, unavailable(t.server.ID(), errors.Join(ErrUnavailable, lease.Close()))
 	}
 	return lease, nil

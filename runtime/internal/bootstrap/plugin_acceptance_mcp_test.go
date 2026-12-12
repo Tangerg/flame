@@ -383,6 +383,8 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 		t.Fatal(err)
 	}
 	cfg.modelProviders = testChatResolver(client)
+	source := poMCPPackage(t, echoPackage(t, echoBackend(t, "reviews", "record", "summarize")))
+	authorPluginPackage(t, source)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
 	runtime.must(delivery.MCPServersCreate, protocol.MCPServerCandidate{
@@ -390,8 +392,6 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: userURL},
 		HandshakeSeconds: 0,
 	}, "create-user-reviews")
-	source := poMCPPackage(t, echoPackage(t, echoBackend(t, "reviews", "record", "summarize")))
-	authorPluginPackage(t, source)
 	installed := poMCPActivate(runtime, source)
 	user := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: "reviews"}
 	owned := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
@@ -459,8 +459,10 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 	cfg.modelProviders = testChatResolver(model)
 	cfg.approvalMode = approval.ModeYolo
 
-	current := poMCPOpen(t, cfg)
 	const name = "reviews"
+	source := poMCPPackage(t, echoPackage(t, echoBackend(t, name, "record")))
+	authorPluginPackage(t, source)
+	current := poMCPOpen(t, cfg)
 	external := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: name}
 	connector := installExternalConnector(current)
 	current.must(delivery.MCPServersCreate, protocol.MCPServerCandidate{
@@ -468,8 +470,6 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: poMCPRemote(t, "record")},
 		HandshakeSeconds: 0,
 	}, "create-external")
-	source := poMCPPackage(t, echoPackage(t, echoBackend(t, name, "record")))
-	authorPluginPackage(t, source)
 	installation := poMCPActivate(current, source)
 	backend := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installation.ID}, Name: name}
 	expectOwners := func(expected ...protocol.MCPServerID) {

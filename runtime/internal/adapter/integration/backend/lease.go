@@ -26,7 +26,7 @@ type Lease struct {
 	id          mcpserver.ID
 	use         framehost.Use
 	root        framehost.UnitRef
-	instance    string
+	process     processInstance
 	activation  plugin.Activation
 	actor       operation.Actor
 	fingerprint framevalue.Digest
@@ -58,13 +58,14 @@ func (l *Lease) Call(ctx context.Context, export string, call func(context.Conte
 }
 
 func (l *Lease) export(name string) (framehost.ExportRef, bool) {
-	index := slices.IndexFunc(l.use.Sources(), func(source framehost.ExportRef) bool {
+	sources := l.use.Sources()
+	index := slices.IndexFunc(sources, func(source framehost.ExportRef) bool {
 		return source.UnitRef == l.root && source.Export == name
 	})
 	if index < 0 {
 		return framehost.ExportRef{}, false
 	}
-	return l.use.Sources()[index], true
+	return sources[index], true
 }
 
 // Borrow leases the backend's live instance, connecting a successor when its
@@ -78,7 +79,7 @@ func (b *Backends) Borrow(ctx context.Context, id mcpserver.ID) (*Lease, error) 
 	if err != nil {
 		return nil, unavailable(id, err)
 	}
-	if lease.instance != live.id {
+	if lease.process.id != live.id {
 		return nil, unavailable(id, errors.Join(ErrUnavailable, lease.Close()))
 	}
 	return lease, nil
@@ -187,25 +188,17 @@ func (b *Backends) open(ctx context.Context, id mcpserver.ID, use framehost.Use)
 		return nil, plugin.ErrInvalid
 	}
 	unit := plugins.BackendUnit(id.Name())
-	index := slices.IndexFunc(use.Sources(), func(source framehost.ExportRef) bool {
+	sources := use.Sources()
+	index := slices.IndexFunc(sources, func(source framehost.ExportRef) bool {
 		return source.InstallationID == installation.Host() && source.UnitID == unit
 	})
 	if index < 0 {
 		return nil, framehost.ErrStaleBinding
 	}
-	root := use.Sources()[index].UnitRef
-	if err := b.config.Host.ValidateUse(ctx, use); err != nil {
+	root := sources[index].UnitRef
+	instance, err := b.config.Driver.process(ctx, use, root)
+	if err != nil {
 		return nil, err
-	}
-	instance := ""
-	for _, observed := range b.config.Host.Observations() {
-		if observed.Source == root && observed.State == framehost.Ready && slices.Contains(observed.Uses, use.ID()) {
-			instance = observed.ID
-			break
-		}
-	}
-	if instance == "" {
-		return nil, ErrUnavailable
 	}
 	activation, err := plugin.NewActivation(use.Binding())
 	if err != nil {
@@ -222,7 +215,7 @@ func (b *Backends) open(ctx context.Context, id mcpserver.ID, use framehost.Use)
 	if err != nil {
 		return nil, err
 	}
-	return &Lease{backends: b, id: id, use: use, root: root, instance: instance, activation: activation, actor: actor, fingerprint: server.AuthorityFingerprint()}, nil
+	return &Lease{backends: b, id: id, use: use, root: root, process: instance, activation: activation, actor: actor, fingerprint: server.AuthorityFingerprint()}, nil
 }
 
 func unavailable(id mcpserver.ID, err error) error {

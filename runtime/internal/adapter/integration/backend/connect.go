@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -35,7 +36,7 @@ type attempt struct {
 	entry  *entry
 	target mcpserver.Server
 	resume *instance
-	// retiring is the replaced instance a fresh plan must not overlap.
+	// The slot remains occupied until Frame releases all original holds.
 	retiring *instance
 	ctx      context.Context
 	cancel   context.CancelFunc
@@ -99,7 +100,7 @@ func (b *Backends) beginLocked(ctx context.Context, target mcpserver.Server, pol
 	attemptCtx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(b.config.Lifetime.Context(), cancel)
 	started := &attempt{
-		owner: b, entry: current, target: target.Clone(), resume: resume, retiring: retired,
+		owner: b, entry: current, target: target.Clone(), resume: resume, retiring: cmp.Or(retired, current.resume),
 		ctx: attemptCtx, cancel: func() { stop(); cancel() },
 		start: make(chan struct{}), done: make(chan struct{}),
 	}
@@ -196,7 +197,7 @@ func (a *attempt) connect(ctx context.Context) (_ *instance, _ mcpserver.Connect
 	if err != nil {
 		return nil, mcpserver.FailureToolDiscovery, err
 	}
-	live := &instance{id: lease.instance, plan: plan, activation: lease.activation, server: server}
+	live := &instance{processInstance: lease.process, plan: plan, activation: lease.activation, server: server}
 	for _, tool := range tools {
 		tool.instance = live
 		live.tools = append(live.tools, tool)
@@ -204,12 +205,14 @@ func (a *attempt) connect(ctx context.Context) (_ *instance, _ mcpserver.Connect
 	return live, "", nil
 }
 
-// watch marks an instance Frame retired, such as one whose process exited.
-// The next call resumes its successor with the same collaborators.
+// Cancellation withdraws the catalog immediately. Waiting for retirement
+// here would leave a dead process listed while callers still hold its Use.
 func (b *Backends) watch(current *entry, live *instance) {
 	defer b.watchers.Done()
-	if err := b.config.Host.WaitInstanceRetired(b.config.Lifetime.Context(), live.id); err != nil {
+	select {
+	case <-b.config.Lifetime.Context().Done():
 		return
+	case <-live.done:
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()

@@ -29,9 +29,9 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 				return backend.Prepared{ToolSummary: "Record code reviews.", Tools: tools, Activate: block}, nil
 			}})
 			cfg := testRuntimeConfig(t)
-			first := poMCPOpen(t, cfg)
 			source := poMCPPackage(t, echoPackage(t, reviews, echoBackend(t, "healthy", "ping")))
 			authorPluginPackage(t, source)
+			first := poMCPOpen(t, cfg)
 			installed := poMCPActivate(first, source)
 			if len(installed.Selected.Servers) != 2 {
 				t.Fatalf("fixture backend was not admitted: %+v", installed.Selected)
