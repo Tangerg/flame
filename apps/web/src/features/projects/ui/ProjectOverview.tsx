@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode } from "react";
 import { compareRuntimeInstants } from "@flame/runtime-client";
-import { PanelSection, vocab } from "@flame/ui";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { Card, PanelSection, vocab } from "@flame/ui";
+import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   type AgentSessionRootOutcome,
   sessionDisplayTitle,
@@ -17,15 +17,24 @@ import {
   type WorkSession,
 } from "@/features/navigation/public/workIndex";
 import { selectWorkspaceChat } from "@/features/workspace/public/navigation";
-import { useWorkspaceViews } from "@/features/workspace/public/views";
+import { describeWorkspaceViews, useWorkspaceViews } from "@/features/workspace/public/views";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { labelText, useT } from "@/lib/i18n/index";
 import { formatRelative } from "@/lib/i18n/relativeTime";
 import { AgentRow } from "@/ui/agent/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
-import { DataError } from "@/ui/index";
+import { DataError, Icon } from "@/ui/index";
 
 const styles = stylex.create({
+  overview: {
+    display: "flex",
+    alignItems: "flex-start",
+    flexWrap: "wrap",
+    gap: layout.contentGap,
+  },
+  panel: { minWidth: 0, padding: layout.cardPadding },
+  activity: { flex: "3 1 24rem", gap: layout.sectionGap },
+  tools: { flex: "2 1 16rem" },
   list: {
     display: "grid",
     gap: space.s0_5,
@@ -53,27 +62,34 @@ function ProjectTools({ projectId }: { projectId: string }) {
   const workspace = useWorkspace();
   const views = useWorkspaceViews().filter((view) => view.projectView);
   if (views.length === 0) return null;
+  const describe = describeWorkspaceViews(views, (view) => labelText(view.title, t));
   return (
-    <PanelSection title={t("projects.home.tools")}>
-      <ProjectList>
-        {views.map((view) => (
-          <li key={view.id}>
-            <AgentRow
-              revealOverflow
-              onClick={({ currentTarget }) =>
-                workspace.navigation.openView(view.id, { origin: currentTarget, target: projectId })
-              }
-            >
-              {labelText(view.title)}
-            </AgentRow>
-          </li>
-        ))}
-      </ProjectList>
-    </PanelSection>
+    <Card {...stylex.props(styles.panel, styles.tools)}>
+      <PanelSection title={t("projects.home.tools")}>
+        <ProjectList>
+          {views.map((view) => (
+            <li key={view.id}>
+              <AgentRow
+                revealOverflow
+                trailing={<Icon name="chevron-right" size="xs" {...stylex.props(vocab.muted)} />}
+                onClick={({ currentTarget }) =>
+                  workspace.navigation.openView(view.id, {
+                    origin: currentTarget,
+                    target: projectId,
+                  })
+                }
+              >
+                {describe(view).label}
+              </AgentRow>
+            </li>
+          ))}
+        </ProjectList>
+      </PanelSection>
+    </Card>
   );
 }
 
-export function ProjectOverview({ projectId }: { projectId: string }) {
+function ProjectActivity({ projectId }: { projectId: string }) {
   const t = useT();
   const workspace = useWorkspace();
   const actions = useWorkIndexActions();
@@ -125,6 +141,7 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
     return (
       <li key={session.id}>
         <AgentRow
+          icon={run ? "circle-check" : "chat"}
           revealOverflow
           trailing={
             <span {...stylex.props(styles.stamp, typeStep.uiXs)}>
@@ -140,7 +157,7 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
   };
 
   return (
-    <>
+    <Card {...stylex.props(styles.panel, styles.activity)}>
       {(pending.length > 0 || inputFailure) && (
         <PanelSection title={t("workIndex.section.pending")}>
           {pending.length > 0 && (
@@ -148,6 +165,7 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
               {pending.map(({ id, title, detail, open }) => (
                 <li key={id}>
                   <AgentRow
+                    icon="bell"
                     revealOverflow
                     detail={<bdi>{detail}</bdi>}
                     onClick={({ currentTarget }) => open(currentTarget)}
@@ -180,7 +198,6 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
           <ProjectList>{results.map(({ session, run }) => sessionRow(session, run))}</ProjectList>
         </PanelSection>
       )}
-      <ProjectTools projectId={projectId} />
       {(others.length > 0 || members.length === 0 || catalog.isError) && (
         <PanelSection title={t("projects.home.sessions")}>
           {catalog.isError && (
@@ -206,6 +223,15 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
           ) : null}
         </PanelSection>
       )}
-    </>
+    </Card>
+  );
+}
+
+export function ProjectOverview({ projectId }: { projectId: string }) {
+  return (
+    <div {...stylex.props(styles.overview)}>
+      <ProjectActivity projectId={projectId} />
+      <ProjectTools projectId={projectId} />
+    </div>
   );
 }

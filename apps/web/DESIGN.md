@@ -1119,8 +1119,10 @@ narrative line is what replaced it.
 
 ### Select values, run actions, and read records
 
-Project Home puts pending requests, active sessions, and recent results on one
-reading edge below the project name. Pending rows open the exact request or
+Project Home groups pending requests, active sessions, recent results and other
+sessions on one reading edge below the project name. Installed tools occupy a
+separate column that wraps below activity in narrow views. Matching tool names
+show their sources. Pending rows open the exact request or
 deliverable. A result row opens the latest completed run for that session and
 reveals its reply or tool result. Installed Project tools link to their own
 views. New session stays beside the project name, and Manage project holds the

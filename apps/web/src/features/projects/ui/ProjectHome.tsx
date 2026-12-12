@@ -25,6 +25,7 @@ import { space } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   header: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s3 },
   actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s1 },
+  actionIcon: { display: { default: "block", "@container (max-width: 360px)": "none" } },
 });
 
 type ProjectEdit =
@@ -111,6 +112,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                 disabled={!actions.canCreateSession}
                 onClick={() => actions.createSession(project.id)}
               >
+                <Icon name="plus" size="sm" {...stylex.props(styles.actionIcon)} />
                 {t("projects.home.newSession")}
               </Button>
               {browser && (
@@ -128,6 +130,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                   variant="tertiary"
                   size="sm"
                 >
+                  <Icon name="folder-open" size="sm" {...stylex.props(styles.actionIcon)} />
                   {t("projects.home.browseFiles")}
                 </Button>
               )}
