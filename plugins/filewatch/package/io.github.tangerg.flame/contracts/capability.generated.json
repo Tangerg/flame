@@ -26,9 +26,6 @@
               }
             ],
             "properties": {
-              "capturePartitions": {
-                "type": "boolean"
-              },
               "instructions": {
                 "minLength": 1,
                 "type": "string"
@@ -118,9 +115,6 @@
               }
             ],
             "properties": {
-              "capturePartitions": {
-                "type": "boolean"
-              },
               "instructions": {
                 "minLength": 1,
                 "type": "string"
@@ -228,12 +222,6 @@
                 "format": "date-time",
                 "type": "string"
               },
-              "partitions": {
-                "items": {
-                  "$ref": "#/$defs/Partition"
-                },
-                "type": "array"
-              },
               "paths": {
                 "items": {
                   "type": "string"
@@ -295,9 +283,6 @@
               }
             ],
             "properties": {
-              "capturePartitions": {
-                "type": "boolean"
-              },
               "instructions": {
                 "minLength": 1,
                 "type": "string"
@@ -364,34 +349,6 @@
               "id",
               "origin",
               "target"
-            ],
-            "type": "object"
-          },
-          "Partition": {
-            "additionalProperties": false,
-            "properties": {
-              "path": {
-                "type": "string"
-              },
-              "sha256": {
-                "type": "string"
-              },
-              "state": {
-                "enum": [
-                  "read",
-                  "missing",
-                  "unavailable",
-                  "truncated"
-                ],
-                "type": "string"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "path",
-              "state"
             ],
             "type": "object"
           },
@@ -536,9 +493,6 @@
               }
             ],
             "properties": {
-              "capturePartitions": {
-                "type": "boolean"
-              },
               "instructions": {
                 "minLength": 1,
                 "type": "string"

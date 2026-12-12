@@ -204,8 +204,10 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		}
 		return run.Outcome != nil && run.Outcome.Type == runoutcome.Completed
 	})
-	if calls.Load() != 1 || !strings.Contains(input.Load().(string), draft.Instructions) || !strings.Contains(input.Load().(string), watchedName) {
-		t.Fatal("core execution did not consume the original captured input")
+	modelInput := input.Load().(string)
+	if calls.Load() != 1 || !strings.Contains(modelInput, draft.Instructions) || !strings.Contains(modelInput, watchedName) ||
+		!strings.Contains(modelInput, `\"revision\":2`) || strings.Contains(modelInput, "external source edit") {
+		t.Fatal("the Run must receive the original rule and observed paths without file contents")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
@@ -220,9 +222,8 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	}
 	if follow {
 		recovered := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: existing.ID}, "").(*protocol.Session)
-		if recovered.Provider != existing.Provider || recovered.Model != existing.Model ||
-			!strings.Contains(input.Load().(string), "methodRevision") {
-			t.Fatal("continuation changed the Session default or lost its method identity")
+		if recovered.Provider != existing.Provider || recovered.Model != existing.Model {
+			t.Fatal("continuation changed the Session default")
 		}
 	}
 	if replay := call(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "1"), Trigger: &draft}, "configure-source"); replay != configured {

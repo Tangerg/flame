@@ -122,21 +122,6 @@ func (s *store) capture(ctx context.Context, observation filewatch.Observation) 
 		if !bytes.Equal(definition, captured) {
 			return errStored
 		}
-		if capture.Kind == filewatch.Changed && len(capture.Partitions) != 0 {
-			var latest string
-			err := connection.QueryRowContext(ctx, `SELECT capture FROM events ORDER BY rowid DESC LIMIT 1`).Scan(&latest)
-			if err == nil {
-				var previous filewatch.Capture
-				if err := json.Unmarshal([]byte(latest), &previous); err != nil {
-					return errors.Join(errStored, err)
-				}
-				if capture.RepeatsPartitionReads(previous) {
-					return nil
-				}
-			} else if !errors.Is(err, sql.ErrNoRows) {
-				return err
-			}
-		}
 		var pending int
 		if err := connection.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE admitted_run_id IS NULL`).Scan(&pending); err != nil {
 			return err

@@ -11,7 +11,6 @@ import { asRunId, type MutationPromise } from "@flame/runtime-client";
 import type { RunRef } from "@flame/runtime-client/wire";
 import {
   Button,
-  Checkbox,
   Form,
   FormActions,
   FormField,
@@ -25,7 +24,6 @@ import {
   TextArea,
   ListBox,
   Input,
-  Label,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -205,7 +203,6 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
     setEditor({ revision: settings.revision, draft });
   };
   const observed = details?.id === inspected ? details : undefined;
-  const evidence = observed?.observation?.capture.partitions;
   const time = (value: string) => new Date(value).toLocaleString(locale);
 
   return (
@@ -300,7 +297,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
             <Metadata>
               {editor.draft.targetSessionId} · {editor.draft.workspace}
             </Metadata>
-            <FormField label={t("method")}>
+            <FormField label={t("ruleName")}>
               <Input
                 required
                 disabled={locked}
@@ -345,23 +342,6 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
                 }
               />
             </FormField>
-            <Checkbox
-              checked={editor.draft.capturePartitions ?? false}
-              disabled={locked}
-              onCheckedChange={(capturePartitions) =>
-                setEditor({
-                  ...editor,
-                  draft: { ...editor.draft, capturePartitions },
-                })
-              }
-            >
-              <Checkbox.Content>
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                <Label>{t("capture")}</Label>
-              </Checkbox.Content>
-            </Checkbox>
             <FormActions label={t("rule")}>
               <Button type="submit" disabled={locked} variant="ghost">
                 {t("enable")}
@@ -432,30 +412,11 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
               )}
             </Metadata>
             {observed.observation.capture.kind === "resync" && (
-              <Metadata>{t("coverageGap")}</Metadata>
+              <Metadata>{t("resyncPaths")}</Metadata>
             )}
-            {evidence && (
-              <>
-                <Metadata>
-                  {t("coverage", {
-                    read: evidence.filter((part) => part.state === "read")
-                      .length,
-                    total: evidence.length,
-                  })}
-                </Metadata>
-                {evidence.map((part) => (
-                  <details key={part.path}>
-                    <summary>
-                      {part.path} · {t(part.state)}
-                    </summary>
-                    {part.sha256 && <Metadata>SHA-256 {part.sha256}</Metadata>}
-                    {part.text !== undefined && (
-                      <RecordBody>{part.text}</RecordBody>
-                    )}
-                  </details>
-                ))}
-              </>
-            )}
+            {observed.observation.capture.paths.map((path) => (
+              <RecordBody key={path}>{path}</RecordBody>
+            ))}
             {context.openSession && (
               <Button
                 onClick={() => {

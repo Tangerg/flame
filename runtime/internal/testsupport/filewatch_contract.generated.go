@@ -25,19 +25,6 @@ func (FilewatchHeaderKind) JSONSchemaEnum() []string {
 	return []string{string(FilewatchHeaderKindChanged), string(FilewatchHeaderKindResync)}
 }
 
-type FilewatchPartitionState string
-
-const (
-	FilewatchPartitionStateRead        FilewatchPartitionState = "read"
-	FilewatchPartitionStateMissing     FilewatchPartitionState = "missing"
-	FilewatchPartitionStateUnavailable FilewatchPartitionState = "unavailable"
-	FilewatchPartitionStateTruncated   FilewatchPartitionState = "truncated"
-)
-
-func (FilewatchPartitionState) JSONSchemaEnum() []string {
-	return []string{string(FilewatchPartitionStateRead), string(FilewatchPartitionStateMissing), string(FilewatchPartitionStateUnavailable), string(FilewatchPartitionStateTruncated)}
-}
-
 type FilewatchStatusV1OutputPhase string
 
 const (
@@ -56,7 +43,6 @@ type FilewatchCapture struct {
 	Invocation *FilewatchInvocation         `json:"invocation"`
 	Kind       FilewatchCaptureKind         `json:"kind"`
 	ObservedAt string                       `json:"observedAt"`
-	Partitions *[]*FilewatchPartition       `json:"partitions,omitzero"`
 	Paths      []string                     `json:"paths"`
 	Revision   framevalue.Number            `json:"revision"`
 	RunId      string                       `json:"runId"`
@@ -71,16 +57,15 @@ type FilewatchConfigureV1Input struct {
 }
 
 type FilewatchConfigureV1InputDraft struct {
-	CapturePartitions *bool    `json:"capturePartitions,omitzero"`
-	Instructions      string   `json:"instructions"`
-	Model             *string  `json:"model,omitzero"`
-	Paths             []string `json:"paths"`
-	ProjectId         *string  `json:"projectId,omitzero"`
-	Provider          *string  `json:"provider,omitzero"`
-	ReasoningEffort   *string  `json:"reasoningEffort,omitzero"`
-	TargetSessionId   *string  `json:"targetSessionId,omitzero"`
-	Title             string   `json:"title"`
-	Workspace         string   `json:"workspace"`
+	Instructions    string   `json:"instructions"`
+	Model           *string  `json:"model,omitzero"`
+	Paths           []string `json:"paths"`
+	ProjectId       *string  `json:"projectId,omitzero"`
+	Provider        *string  `json:"provider,omitzero"`
+	ReasoningEffort *string  `json:"reasoningEffort,omitzero"`
+	TargetSessionId *string  `json:"targetSessionId,omitzero"`
+	Title           string   `json:"title"`
+	Workspace       string   `json:"workspace"`
 }
 
 type FilewatchConfigureV1Output struct {
@@ -89,16 +74,15 @@ type FilewatchConfigureV1Output struct {
 }
 
 type FilewatchConfigureV1OutputDraft struct {
-	CapturePartitions *bool    `json:"capturePartitions,omitzero"`
-	Instructions      string   `json:"instructions"`
-	Model             *string  `json:"model,omitzero"`
-	Paths             []string `json:"paths"`
-	ProjectId         *string  `json:"projectId,omitzero"`
-	Provider          *string  `json:"provider,omitzero"`
-	ReasoningEffort   *string  `json:"reasoningEffort,omitzero"`
-	TargetSessionId   *string  `json:"targetSessionId,omitzero"`
-	Title             string   `json:"title"`
-	Workspace         string   `json:"workspace"`
+	Instructions    string   `json:"instructions"`
+	Model           *string  `json:"model,omitzero"`
+	Paths           []string `json:"paths"`
+	ProjectId       *string  `json:"projectId,omitzero"`
+	Provider        *string  `json:"provider,omitzero"`
+	ReasoningEffort *string  `json:"reasoningEffort,omitzero"`
+	TargetSessionId *string  `json:"targetSessionId,omitzero"`
+	Title           string   `json:"title"`
+	Workspace       string   `json:"workspace"`
 }
 
 type FilewatchEventV1Input struct {
@@ -112,16 +96,15 @@ type FilewatchEventV1Output struct {
 }
 
 type FilewatchEventV1OutputDraft struct {
-	CapturePartitions *bool    `json:"capturePartitions,omitzero"`
-	Instructions      string   `json:"instructions"`
-	Model             *string  `json:"model,omitzero"`
-	Paths             []string `json:"paths"`
-	ProjectId         *string  `json:"projectId,omitzero"`
-	Provider          *string  `json:"provider,omitzero"`
-	ReasoningEffort   *string  `json:"reasoningEffort,omitzero"`
-	TargetSessionId   *string  `json:"targetSessionId,omitzero"`
-	Title             string   `json:"title"`
-	Workspace         string   `json:"workspace"`
+	Instructions    string   `json:"instructions"`
+	Model           *string  `json:"model,omitzero"`
+	Paths           []string `json:"paths"`
+	ProjectId       *string  `json:"projectId,omitzero"`
+	Provider        *string  `json:"provider,omitzero"`
+	ReasoningEffort *string  `json:"reasoningEffort,omitzero"`
+	TargetSessionId *string  `json:"targetSessionId,omitzero"`
+	Title           string   `json:"title"`
+	Workspace       string   `json:"workspace"`
 }
 
 type FilewatchEventsV1Input struct {
@@ -138,16 +121,15 @@ type FilewatchGetV1Output struct {
 }
 
 type FilewatchGetV1OutputDraft struct {
-	CapturePartitions *bool    `json:"capturePartitions,omitzero"`
-	Instructions      string   `json:"instructions"`
-	Model             *string  `json:"model,omitzero"`
-	Paths             []string `json:"paths"`
-	ProjectId         *string  `json:"projectId,omitzero"`
-	Provider          *string  `json:"provider,omitzero"`
-	ReasoningEffort   *string  `json:"reasoningEffort,omitzero"`
-	TargetSessionId   *string  `json:"targetSessionId,omitzero"`
-	Title             string   `json:"title"`
-	Workspace         string   `json:"workspace"`
+	Instructions    string   `json:"instructions"`
+	Model           *string  `json:"model,omitzero"`
+	Paths           []string `json:"paths"`
+	ProjectId       *string  `json:"projectId,omitzero"`
+	Provider        *string  `json:"provider,omitzero"`
+	ReasoningEffort *string  `json:"reasoningEffort,omitzero"`
+	TargetSessionId *string  `json:"targetSessionId,omitzero"`
+	Title           string   `json:"title"`
+	Workspace       string   `json:"workspace"`
 }
 
 type FilewatchHeader struct {
@@ -168,13 +150,6 @@ type FilewatchInvocation struct {
 	Target *FilewatchTarget `json:"target"`
 }
 
-type FilewatchPartition struct {
-	Path   string                  `json:"path"`
-	Sha256 *string                 `json:"sha256,omitzero"`
-	State  FilewatchPartitionState `json:"state"`
-	Text   *string                 `json:"text,omitzero"`
-}
-
 type FilewatchStatusV1Input struct {
 }
 
@@ -190,7 +165,7 @@ type FilewatchTarget struct {
 	Scope     string `json:"scope"`
 }
 
-const FilewatchCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Replace or rearm the trigger at its current revision; omitting trigger disables observation. Configuration acceptance does not claim a live watch. Captured work remains immutable.\",\"input\":{\"$defs\":{\"Draft\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"instructions\":{\"maxLength\":16384},\"paths\":{\"maxItems\":32},\"title\":{\"maxLength\":200},\"workspace\":{\"maxLength\":4096}}}],\"properties\":{\"capturePartitions\":{\"type\":\"boolean\"},\"instructions\":{\"minLength\":1,\"type\":\"string\"},\"model\":{\"minLength\":1,\"type\":\"string\"},\"paths\":{\"items\":{\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"projectId\":{\"type\":\"string\"},\"provider\":{\"minLength\":1,\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"},\"targetSessionId\":{\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"},\"workspace\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"title\",\"workspace\",\"paths\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"trigger\":{\"$ref\":\"#/$defs/Draft\"}},\"required\":[\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.filewatch/configure.v1\",\"output\":{\"$defs\":{\"Draft\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"instructions\":{\"maxLength\":16384},\"paths\":{\"maxItems\":32},\"title\":{\"maxLength\":200},\"workspace\":{\"maxLength\":4096}}}],\"properties\":{\"capturePartitions\":{\"type\":\"boolean\"},\"instructions\":{\"minLength\":1,\"type\":\"string\"},\"model\":{\"minLength\":1,\"type\":\"string\"},\"paths\":{\"items\":{\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"projectId\":{\"type\":\"string\"},\"provider\":{\"minLength\":1,\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"},\"targetSessionId\":{\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"},\"workspace\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"title\",\"workspace\",\"paths\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"trigger\":{\"$ref\":\"#/$defs/Draft\"}},\"required\":[\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read one retained observation and its complete original dispatch capture.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.filewatch/event.v1\",\"output\":{\"$defs\":{\"Capture\":{\"additionalProperties\":false,\"properties\":{\"generation\":{\"type\":\"string\"},\"invocation\":{\"$ref\":\"#/$defs/Invocation\"},\"kind\":{\"enum\":[\"changed\",\"resync\"],\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"partitions\":{\"items\":{\"$ref\":\"#/$defs/Partition\"},\"type\":\"array\"},\"paths\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"runId\":{\"type\":\"string\"},\"sequence\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"sessionId\":{\"type\":\"string\"},\"trigger\":{\"$ref\":\"#/$defs/Draft\"}},\"required\":[\"generation\",\"sequence\",\"revision\",\"kind\",\"paths\",\"observedAt\",\"trigger\",\"sessionId\",\"runId\",\"invocation\"],\"type\":\"object\"},\"Draft\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"instructions\":{\"maxLength\":16384},\"paths\":{\"maxItems\":32},\"title\":{\"maxLength\":200},\"workspace\":{\"maxLength\":4096}}}],\"properties\":{\"capturePartitions\":{\"type\":\"boolean\"},\"instructions\":{\"minLength\":1,\"type\":\"string\"},\"model\":{\"minLength\":1,\"type\":\"string\"},\"paths\":{\"items\":{\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"projectId\":{\"type\":\"string\"},\"provider\":{\"minLength\":1,\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"},\"targetSessionId\":{\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"},\"workspace\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"title\",\"workspace\",\"paths\",\"instructions\"],\"type\":\"object\"},\"Invocation\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"parent\":{\"type\":\"string\"},\"target\":{\"$ref\":\"#/$defs/Target\"}},\"required\":[\"id\",\"origin\",\"target\"],\"type\":\"object\"},\"Partition\":{\"additionalProperties\":false,\"properties\":{\"path\":{\"type\":\"string\"},\"sha256\":{\"type\":\"string\"},\"state\":{\"enum\":[\"read\",\"missing\",\"unavailable\",\"truncated\"],\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"path\",\"state\"],\"type\":\"object\"},\"Target\":{\"additionalProperties\":false,\"properties\":{\"reference\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"}},\"required\":[\"scope\",\"reference\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"accepted\":{\"type\":\"boolean\"},\"admittedRunId\":{\"type\":\"string\"},\"capture\":{\"$ref\":\"#/$defs/Capture\"}},\"required\":[\"capture\",\"accepted\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read at most 256 retained observation headers, newest first. Accepted means core confirmed the captured Run opening, not that execution completed. Pending intents are never pruned.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.filewatch/events.v1\",\"output\":{\"$defs\":{\"Header\":{\"additionalProperties\":false,\"properties\":{\"accepted\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"changed\",\"resync\"],\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"pathCount\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"kind\",\"observedAt\",\"pathCount\",\"sessionId\",\"runId\",\"accepted\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/Header\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"Read this installation's single persistent file trigger and configuration revision.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.filewatch/get.v1\",\"output\":{\"$defs\":{\"Draft\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"instructions\":{\"maxLength\":16384},\"paths\":{\"maxItems\":32},\"title\":{\"maxLength\":200},\"workspace\":{\"maxLength\":4096}}}],\"properties\":{\"capturePartitions\":{\"type\":\"boolean\"},\"instructions\":{\"minLength\":1,\"type\":\"string\"},\"model\":{\"minLength\":1,\"type\":\"string\"},\"paths\":{\"items\":{\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"projectId\":{\"type\":\"string\"},\"provider\":{\"minLength\":1,\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"},\"targetSessionId\":{\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"},\"workspace\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"title\",\"workspace\",\"paths\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"trigger\":{\"$ref\":\"#/$defs/Draft\"}},\"required\":[\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm; accepted dispatch intents continue reconciliation.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.filewatch/status.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"dispatchError\":{\"type\":\"string\"},\"error\":{\"type\":\"string\"},\"phase\":{\"enum\":[\"inactive\",\"disabled\",\"watching\",\"failed\"],\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"revision\",\"phase\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.filewatch.v1\",\"scope\":\"installation\"}"
+const FilewatchCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Replace or rearm the trigger at its current revision; omitting trigger disables observation. Configuration acceptance does not claim a live watch. Captured work remains immutable.\",\"input\":{\"$defs\":{\"Draft\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"instructions\":{\"maxLength\":16384},\"paths\":{\"maxItems\":32},\"title\":{\"maxLength\":200},\"workspace\":{\"maxLength\":4096}}}],\"properties\":{\"instructions\":{\"minLength\":1,\"type\":\"string\"},\"model\":{\"minLength\":1,\"type\":\"string\"},\"paths\":{\"items\":{\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"projectId\":{\"type\":\"string\"},\"provider\":{\"minLength\":1,\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"},\"targetSessionId\":{\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"},\"workspace\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"title\",\"workspace\",\"paths\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"trigger\":{\"$ref\":\"#/$defs/Draft\"}},\"required\":[\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.filewatch/configure.v1\",\"output\":{\"$defs\":{\"Draft\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"instructions\":{\"maxLength\":16384},\"paths\":{\"maxItems\":32},\"title\":{\"maxLength\":200},\"workspace\":{\"maxLength\":4096}}}],\"properties\":{\"instructions\":{\"minLength\":1,\"type\":\"string\"},\"model\":{\"minLength\":1,\"type\":\"string\"},\"paths\":{\"items\":{\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"projectId\":{\"type\":\"string\"},\"provider\":{\"minLength\":1,\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"},\"targetSessionId\":{\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"},\"workspace\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"title\",\"workspace\",\"paths\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"trigger\":{\"$ref\":\"#/$defs/Draft\"}},\"required\":[\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read one retained observation and its complete original dispatch capture.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.filewatch/event.v1\",\"output\":{\"$defs\":{\"Capture\":{\"additionalProperties\":false,\"properties\":{\"generation\":{\"type\":\"string\"},\"invocation\":{\"$ref\":\"#/$defs/Invocation\"},\"kind\":{\"enum\":[\"changed\",\"resync\"],\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"paths\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"runId\":{\"type\":\"string\"},\"sequence\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"sessionId\":{\"type\":\"string\"},\"trigger\":{\"$ref\":\"#/$defs/Draft\"}},\"required\":[\"generation\",\"sequence\",\"revision\",\"kind\",\"paths\",\"observedAt\",\"trigger\",\"sessionId\",\"runId\",\"invocation\"],\"type\":\"object\"},\"Draft\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"instructions\":{\"maxLength\":16384},\"paths\":{\"maxItems\":32},\"title\":{\"maxLength\":200},\"workspace\":{\"maxLength\":4096}}}],\"properties\":{\"instructions\":{\"minLength\":1,\"type\":\"string\"},\"model\":{\"minLength\":1,\"type\":\"string\"},\"paths\":{\"items\":{\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"projectId\":{\"type\":\"string\"},\"provider\":{\"minLength\":1,\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"},\"targetSessionId\":{\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"},\"workspace\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"title\",\"workspace\",\"paths\",\"instructions\"],\"type\":\"object\"},\"Invocation\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"parent\":{\"type\":\"string\"},\"target\":{\"$ref\":\"#/$defs/Target\"}},\"required\":[\"id\",\"origin\",\"target\"],\"type\":\"object\"},\"Target\":{\"additionalProperties\":false,\"properties\":{\"reference\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"}},\"required\":[\"scope\",\"reference\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"accepted\":{\"type\":\"boolean\"},\"admittedRunId\":{\"type\":\"string\"},\"capture\":{\"$ref\":\"#/$defs/Capture\"}},\"required\":[\"capture\",\"accepted\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read at most 256 retained observation headers, newest first. Accepted means core confirmed the captured Run opening, not that execution completed. Pending intents are never pruned.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.filewatch/events.v1\",\"output\":{\"$defs\":{\"Header\":{\"additionalProperties\":false,\"properties\":{\"accepted\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"changed\",\"resync\"],\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"pathCount\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"kind\",\"observedAt\",\"pathCount\",\"sessionId\",\"runId\",\"accepted\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/Header\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"Read this installation's single persistent file trigger and configuration revision.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.filewatch/get.v1\",\"output\":{\"$defs\":{\"Draft\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"instructions\":{\"maxLength\":16384},\"paths\":{\"maxItems\":32},\"title\":{\"maxLength\":200},\"workspace\":{\"maxLength\":4096}}}],\"properties\":{\"instructions\":{\"minLength\":1,\"type\":\"string\"},\"model\":{\"minLength\":1,\"type\":\"string\"},\"paths\":{\"items\":{\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"projectId\":{\"type\":\"string\"},\"provider\":{\"minLength\":1,\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"},\"targetSessionId\":{\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"},\"workspace\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"title\",\"workspace\",\"paths\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"trigger\":{\"$ref\":\"#/$defs/Draft\"}},\"required\":[\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm; accepted dispatch intents continue reconciliation.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.filewatch/status.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"dispatchError\":{\"type\":\"string\"},\"error\":{\"type\":\"string\"},\"phase\":{\"enum\":[\"inactive\",\"disabled\",\"watching\",\"failed\"],\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"revision\",\"phase\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.filewatch.v1\",\"scope\":\"installation\"}"
 
 const FilewatchConfigureV1Method = "flame.filewatch/configure.v1"
 

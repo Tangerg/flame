@@ -32,7 +32,6 @@
     "locale-zh-tw": true,
     "mcp": true,
     "memory": true,
-    "methods": true,
     "modelrouter": true,
     "notifications": true,
     "plans": true,

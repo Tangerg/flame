@@ -261,7 +261,7 @@ func (l *observationLoop) observe(ctx context.Context, notice observationNotice)
 	if position == filewatch.AlreadyObserved {
 		return
 	}
-	observation, relevant, err := l.watcher.captureNotice(ctx, l.current, l.generation, notice.event, position == filewatch.ObservationGap)
+	observation, relevant, err := l.watcher.captureNotice(l.current, l.generation, notice.event, position == filewatch.ObservationGap)
 	if err != nil || !relevant {
 		if err != nil {
 			l.fail(ctx, err)
@@ -283,7 +283,7 @@ func (l *observationLoop) observe(ctx context.Context, notice observationNotice)
 	}
 }
 
-func (w *watcher) captureNotice(ctx context.Context, configuration filewatch.Configuration, generation string, event protocol.RuntimeEvent, gap bool) (filewatch.Observation, bool, error) {
+func (w *watcher) captureNotice(configuration filewatch.Configuration, generation string, event protocol.RuntimeEvent, gap bool) (filewatch.Observation, bool, error) {
 	trigger, enabled := configuration.Trigger()
 	if !enabled {
 		return filewatch.Observation{}, false, filewatch.ErrInvalid
@@ -325,18 +325,6 @@ func (w *watcher) captureNotice(ctx context.Context, configuration filewatch.Con
 		return filewatch.Observation{}, false, err
 	}
 	capture := filewatch.Capture{Generation: generation, Sequence: event.Sequence, Revision: configuration.Revision(), Kind: kind, Paths: paths, ObservedAt: time.Now(), Trigger: draft, SessionID: sessionID, RunID: runID, Invocation: invocation}
-	if draft.CapturePartitions {
-		read, cancel := context.WithTimeout(ctx, triggerAdmissionTimeout)
-		defer cancel()
-		read, err = framecall.WithInvocation(read, capture.Invocation)
-		if err != nil {
-			return filewatch.Observation{}, false, err
-		}
-		capture.Partitions, err = w.host.readPartitions(read, draft)
-		if err != nil {
-			return filewatch.Observation{}, false, err
-		}
-	}
 	observation, err := filewatch.NewObservation(capture)
 	return observation, true, err
 }

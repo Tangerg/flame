@@ -123,7 +123,7 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 				}
 			}
 		}
-		return filewatchToolCall(chat.ToolCall{ID: "verify-worktree", Name: "ask_user", Arguments: `{"questions":[{"question":"Continue the verification in this task workspace?"}]}`})
+		return toolCallResponse(chat.ToolCall{ID: "verify-worktree", Name: "ask_user", Arguments: `{"questions":[{"question":"Continue the verification in this task workspace?"}]}`}), nil
 	})}
 	chatClient, err := chatclient.New(model)
 	if err != nil {

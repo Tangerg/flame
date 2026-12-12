@@ -32,7 +32,6 @@ type Capture struct {
 	SessionID  identity.SessionID   `json:"sessionId"`
 	RunID      identity.RunID       `json:"runId"`
 	Invocation framecall.Invocation `json:"invocation"`
-	Partitions []Partition          `json:"partitions,omitempty"`
 }
 
 type Observation struct{ capture Capture }
@@ -62,12 +61,11 @@ func NewObservation(capture Capture) (Observation, error) {
 	if capture.Invocation.Origin != extension.Automatic || capture.Invocation.Parent != "" || capture.Invocation.Target.Scope != extension.ScopeInstallation {
 		return Observation{}, ErrInvalid
 	}
-	if !capture.observesTriggerPaths() || !validPartitions(capture.Trigger, capture.Partitions) {
+	if !capture.observesTriggerPaths() {
 		return Observation{}, ErrInvalid
 	}
 	capture.Trigger = trigger.Draft()
 	capture.Paths = slices.Clone(capture.Paths)
-	capture.Partitions = slices.Clone(capture.Partitions)
 	capture.ObservedAt = capture.ObservedAt.UTC()
 	return Observation{capture: capture}, nil
 }
@@ -92,29 +90,17 @@ func (o Observation) Capture() Capture {
 	value := o.capture
 	value.Paths = slices.Clone(value.Paths)
 	value.Trigger.Paths = slices.Clone(value.Trigger.Paths)
-	value.Partitions = slices.Clone(value.Partitions)
 	return value
 }
 
 func (o Observation) Input() (string, error) {
-	type positionedObservation struct {
+	payload := struct {
+		Revision   int64     `json:"revision"`
 		Kind       Kind      `json:"kind"`
 		Paths      []string  `json:"paths"`
 		ObservedAt time.Time `json:"observedAt"`
-	}
-	position := positionedObservation{o.capture.Kind, o.capture.Paths, o.capture.ObservedAt}
-	var payload any = position
-	// Existing captures must reproduce their original opening fingerprint.
-	if o.capture.Trigger.TargetSessionID != "" {
-		payload = struct {
-			positionedObservation
-			Revision      int64              `json:"methodRevision"`
-			SessionID     string             `json:"targetSessionId"`
-			RequiredPaths []string           `json:"requiredPaths"`
-			Coverage      *partitionCoverage `json:"partitionCoverage,omitzero"`
-		}{position, o.capture.Revision, o.capture.SessionID.String(), o.capture.Trigger.Paths, coverage(o.capture.Partitions)}
-	}
-	context, err := json.Marshal(payload, json.Deterministic(true), jsontext.EscapeForHTML(len(o.capture.Partitions) != 0))
+	}{o.capture.Revision, o.capture.Kind, o.capture.Paths, o.capture.ObservedAt}
+	context, err := json.Marshal(payload, jsontext.EscapeForHTML(true))
 	if err != nil {
 		return "", err
 	}

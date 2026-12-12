@@ -56,34 +56,6 @@ func (h *runHost) checkTarget(ctx context.Context, id, workspace, projectID stri
 	return nil
 }
 
-func (h *runHost) readPartitions(ctx context.Context, draft filewatch.Draft) ([]filewatch.Partition, error) {
-	if err := h.checkTarget(ctx, draft.TargetSessionID, draft.Workspace, draft.ProjectID); err != nil {
-		return nil, err
-	}
-	values := make([]filewatch.Partition, 0, len(draft.Paths))
-	for _, path := range draft.Paths {
-		result, err := h.client.ReadWorkspaceFile(ctx, protocol.ReadFileRequest{
-			Workspace: protocol.WorkspaceRef{Path: draft.Workspace}, Path: path, MaxBytes: new(filewatch.PartitionReadLimit),
-		}, protocol.CallOptions{})
-		if ctx.Err() != nil {
-			return nil, context.Cause(ctx)
-		}
-		partition := filewatch.Partition{Path: path}
-		switch {
-		case errors.Is(err, protocol.ErrWorkspaceFileNotFound):
-			partition.State = filewatch.PartitionMissing
-		case err != nil:
-			partition.State = filewatch.PartitionUnavailable
-		case result.Truncated:
-			partition.State = filewatch.PartitionTruncated
-		default:
-			partition = filewatch.ReadPartition(path, result.Content)
-		}
-		values = append(values, partition)
-	}
-	return values, nil
-}
-
 func (h *runHost) Admit(ctx context.Context, namespace string, observation filewatch.Observation) (identity.RunID, error) {
 	capture := observation.Capture()
 	input, err := observation.Input()
@@ -111,7 +83,7 @@ func (h *runHost) Admit(ctx context.Context, namespace string, observation filew
 		start.Provider, start.Model, start.ReasoningEffort = capture.Trigger.Provider, capture.Trigger.Model, capture.Trigger.ReasoningEffort
 	}
 	options := protocol.CommandOptions{IdempotencyKey: key}
-	if capture.Trigger.CapturePartitions || start.Background != nil {
+	if start.Background != nil {
 		options.RequestMeta.ClientCapabilities = &protocol.ClientCapabilities{
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval},
 		}

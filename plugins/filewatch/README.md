@@ -33,17 +33,11 @@ may coalesce. Only notifications attributed to this watch can originate ordinary
 observations. Git invalidation, subscription resync or a sequence gap instead
 captures a `resync` observation requesting inspection of every configured path.
 The cursor ignores repeated or late sequences in the same watch generation.
-Each resync asks for a fresh inspection. The original instructions and a JSON
-observation block become the captured Run input. By default it contains path
-metadata only.
-
-For a followed Session, explicitly enable `capturePartitions` to treat the exact
-paths as required UTF-8 data partitions. Each observation retains the separately
-read text and its SHA-256 (up to 2048 bytes per file) or its missing, truncated or
-unavailable status. The Run input includes the evidence and the read/expected
-denominator. Each partition reflects its own file inspection. Repeated file
-notifications with identical, determinate evidence under the same configuration
-keep one dispatch. Resync remains a separate observation.
+Each resync asks for a fresh inspection. Both new and
+continued Sessions receive the rule instructions and the same metadata block
+with the rule revision, observation kind, affected paths and time. The plugin
+never archives file contents. A Run can read the current files through the
+workspace tools when the instructions call for it.
 
 An initialization or streaming failure stops that watch and remains visible until
 an explicit configuration rearm. No blind reconnect hides a coverage gap. Disable,
