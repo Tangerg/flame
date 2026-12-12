@@ -1232,6 +1232,7 @@ export interface MCPTool {
   name: string;
   nameConflicts: ToolRef[];
   server: MCPServerID;
+  title?: string;
 }
 
 export interface MCPToolExposure {

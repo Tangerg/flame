@@ -129,13 +129,13 @@ export function ApprovalCard({
     runtimeAvailable,
   });
 
-  const headline = approvalHeadline(t, tool.name, tool.category);
+  const headline = approvalHeadline(t, tool);
   const explanation = approvalReasonLabel(t, reason);
 
   // The receipt keeps the request's own title, so adjacent decisions stay distinguishable
   // after the card collapses and when the session is reopened.
   if (decision === "approve" || decision === "deny") {
-    const receipt = `${approvalDecisionLabel(t, decision)} · ${explanation || headline}`;
+    const receipt = `${approvalDecisionLabel(t, decision)} · ${headline}`;
     const target = path ?? command?.split("\n", 1)[0];
     return (
       <div

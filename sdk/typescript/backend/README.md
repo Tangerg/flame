@@ -36,6 +36,11 @@ requirement slot whose planned providers arrive in `SetupContext.requirements`.
 Setup failures begin closing the resources acquired for that activation;
 register cleanup with `defer`.
 
+Register each model Tool with `backend.tool`. Its descriptor requires a
+stable `name`, a short action `title` for people, a `description` whose
+first line explains when to use it, and an object `inputSchema`. Use
+`toolSummary` on the backend for the directory's one-sentence overview.
+
 A model Tool call's `context.toolContext` names the calling Run's working
 directory and captured Project. Use that Project to scope project data.
 

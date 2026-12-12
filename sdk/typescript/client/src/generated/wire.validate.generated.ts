@@ -2609,6 +2609,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     name: allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")]),
     nameConflicts: array(ref(() => CHECKS.ToolRef)),
     server: ref(() => CHECKS.MCPServerID),
+    title: text(),
   }, ["modelName", "name", "nameConflicts", "server"]),
   MCPToolExposure: object({
     disabledTools: maxItems(2048, allOf([array(allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")])), uniqueItems()])),

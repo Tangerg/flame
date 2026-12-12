@@ -82,9 +82,9 @@ func settleWriteReply[R any](ctx context.Context, command *pluginstorage.Prepare
 
 type toolReceiptReader func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error)
 
-func addWrite[P, R any](o *operations, c *connector, method frame.TypedMethod[P, R], name, description string, call func(context.Context, P) (R, error)) {
+func addWrite[P, R any](o *operations, c *connector, method frame.TypedMethod[P, R], config pluginsdk.ToolConfig, call func(context.Context, P) (R, error)) {
 	contract := method.Method()
-	model, err := pluginsdk.NewTool(tool.FuncConfig{Name: name, Description: description}, func(ctx context.Context, _ P) (R, error) {
+	model, err := pluginsdk.NewTool(config, func(ctx context.Context, _ P) (R, error) {
 		var zero R
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {
@@ -102,7 +102,7 @@ func addWrite[P, R any](o *operations, c *connector, method frame.TypedMethod[P,
 	o.add(implementCommand(method, func(ctx context.Context, invocation frame.Invocation, _ P) (R, error) {
 		return mutate(ctx, c, contract, invocation.CommandID(), invocation.Input(), call)
 	}))
-	o.receipts[name] = func(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
+	o.receipts[config.Name] = func(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
 		input.Method = method.Method().Name()
 		receipt, err := pluginstorage.ReadReceipt(ctx, c.store.db, input)
 		if err != nil || !receipt.Found {

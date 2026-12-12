@@ -6472,6 +6472,9 @@
         },
         "server": {
           "$ref": "#/$defs/MCPServerID"
+        },
+        "title": {
+          "type": "string"
         }
       },
       "required": [

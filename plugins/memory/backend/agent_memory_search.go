@@ -48,9 +48,9 @@ func newAgentMemorySearch(search toolSearch) (toolcontract.Tool, error) {
 	return pluginsdk.NewTool[agentMemorySearchRequest, memoryResults](agentMemorySearchDefinition(), (&agentMemorySearcher{search: search}).run)
 }
 
-func agentMemorySearchDefinition() toolcontract.FuncConfig {
-	return toolcontract.FuncConfig{
-		Name: rpc.ModelCallerPolicy().SearchToolName, Effect: toolcontract.EffectSafe, Description: agentMemorySearchDescription,
+func agentMemorySearchDefinition() pluginsdk.ToolConfig {
+	return pluginsdk.ToolConfig{
+		Name: rpc.ModelCallerPolicy().SearchToolName, Title: "Search saved memories", Effect: toolcontract.EffectSafe, Description: agentMemorySearchDescription,
 	}
 }
 

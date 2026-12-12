@@ -27,9 +27,9 @@ const (
 // discoveryDescription is static because the tool declarations open the
 // provider prompt-cache prefix. The Run's deferred catalog changes whenever an
 // integration or plugin does, so it travels in a per-request message instead.
-const discoveryDescription = "Load deferred tools so you can call them. The deferred-tools directory in the conversation lists them, grouped by the plugin or server that provides them.\n\n" +
-	"Load exact tools with query=\"select:name1,name2\" (up to 20 names), or describe the capability you need, such as query=\"edit a spreadsheet\", to load the best keyword matches. " +
-	"Prefix a keyword with + to require it. Loaded tools become callable on your next step."
+const discoveryDescription = "Find tools by capability or load specific tools from the deferred-tools directory.\n\n" +
+	"Use the exact names in the directory when you know them. Otherwise search by action and object, such as edit spreadsheet. " +
+	"Only the tools listed as loaded become callable on the next step. Read their parameters before calling them."
 
 const discoverySelectPrefix = "select:"
 
@@ -45,18 +45,20 @@ func groupRank(source string) int {
 }
 
 type discoveryArgs struct {
-	Query string `json:"query" jsonschema:"minLength=1,maxLength=4096" jsonschema_description:"Exact tool names as select:name1,name2, or keywords describing the capability you need. Prefix a keyword with + to require it."`
-	Limit *int   `json:"limit,omitzero" jsonschema:"minimum=1,maximum=20" jsonschema_description:"Maximum keyword matches to load. Defaults to 5; ignored for select: queries."`
+	Query string `json:"query" jsonschema:"minLength=1,maxLength=4096" jsonschema_description:"Use select:name1,name2 for up to 20 exact names, or enter keywords such as +spreadsheet edit. A leading + makes a keyword required."`
+	Limit *int   `json:"limit,omitzero" jsonschema:"minimum=1,maximum=20" jsonschema_description:"Maximum number of keyword matches to load, from 1 to 20. Defaults to 5 and does not limit an exact selection."`
 }
 
 type discoverableTool struct {
-	definition toolcontract.Definition
-	source     string
-	label      string
-	summary    string
-	nameTerms  []string
-	nameLower  string
-	descLower  string
+	name         string
+	headline     string
+	source       string
+	label        string
+	summary      string
+	intentTerms  []string
+	nameLower    string
+	purposeLower string
+	detailsLower string
 }
 
 type Discovery struct {
@@ -91,14 +93,18 @@ func newDiscovery(withheld []toolcontract.Tool) (*Discovery, error) {
 			summary = described.ServerSummary()
 		}
 		def := executable.Definition()
+		lead, details, _ := strings.Cut(def.Description, "\n")
+		purpose := def.Title + "\n" + lead
 		e := discoverableTool{
-			definition: def,
-			source:     source,
-			label:      label,
-			summary:    summary,
-			nameTerms:  tokenize(def.Name),
-			nameLower:  strings.ToLower(def.Name),
-			descLower:  strings.ToLower(def.Description + "\n" + summary),
+			name:         def.Name,
+			headline:     cmp.Or(strings.TrimSpace(lead), def.Title),
+			source:       source,
+			label:        label,
+			summary:      summary,
+			intentTerms:  tokenize(def.Name + " " + def.Title),
+			nameLower:    strings.ToLower(def.Name),
+			purposeLower: strings.ToLower(purpose),
+			detailsLower: strings.ToLower(details + "\n" + summary),
 		}
 		t.entries = append(t.entries, e)
 		t.byName[def.Name] = e
@@ -108,7 +114,7 @@ func newDiscovery(withheld []toolcontract.Tool) (*Discovery, error) {
 			cmp.Compare(groupRank(a.source), groupRank(b.source)),
 			strings.Compare(a.label, b.label),
 			strings.Compare(a.source, b.source),
-			strings.Compare(a.definition.Name, b.definition.Name),
+			strings.Compare(a.name, b.name),
 		)
 	})
 	inner, err := toolcontract.NewFunc(
@@ -133,17 +139,17 @@ func (d *Discovery) Unwrap() toolcontract.Tool { return d.inner }
 
 func (d *Discovery) Catalog() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d more tools are available. Load the ones you need with search_tools, by name (query=\"select:name1,name2\") or by capability (query=\"edit a spreadsheet\"), then call them.", len(d.entries))
+	fmt.Fprintf(&b, "Load any of these %d tools with search_tools before calling them. Copy names exactly, including any suffix.", len(d.entries))
 	lastSource := ""
 	omitted := 0
 	for _, e := range d.entries {
-		entry := ", " + e.definition.Name
+		entry := ", " + e.name
 		if e.source != lastSource {
 			entry = "\n[" + e.label + "] "
 			if e.summary != "" {
 				entry += e.summary + " Tools: "
 			}
-			entry += e.definition.Name
+			entry += e.name
 		}
 		if b.Len()+len(entry)+omissionNoticeBytes > discoveryCatalogBytes {
 			omitted++
@@ -153,7 +159,7 @@ func (d *Discovery) Catalog() string {
 		lastSource = e.source
 	}
 	if omitted > 0 {
-		fmt.Fprintf(&b, "\n%d more tools are not listed here; find them with search_tools by capability.", omitted)
+		fmt.Fprintf(&b, "\n%d tools are omitted. Search by capability to find them.", omitted)
 	}
 	return b.String()
 }
@@ -207,27 +213,31 @@ func (d *Discovery) search(_ context.Context, args discoveryArgs) (discoveryResu
 	limit := lo.FromPtrOr(args.Limit, discoveryDefaultLimit)
 
 	var matches []discoverableTool
+	var missing []string
 	if rest, ok := strings.CutPrefix(query, discoverySelectPrefix); ok {
-		matches = d.selectByName(rest)
-		if len(matches) > discoveryMaxLimit {
+		matches, missing = d.selectByName(rest)
+		if len(matches)+len(missing) > discoveryMaxLimit {
 			return discoveryResult{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("search_tools: select at most %d tools per call", discoveryMaxLimit))
 		}
 	} else {
 		matches = d.searchByKeyword(query, limit)
 	}
 	if len(matches) == 0 {
-		return discoveryResult{Message: d.renderNoMatch(query)}, nil
+		return discoveryResult{Message: renderNoMatch(query)}, nil
 	}
 
 	names := make([]string, len(matches))
 	for index, match := range matches {
-		names[index] = match.definition.Name
+		names[index] = match.name
 	}
-	return discoveryResult{Names: names, Message: d.renderMatches(matches)}, nil
+	message := renderMatches(matches)
+	if len(missing) != 0 {
+		message += fmt.Sprintf("\nNot loaded: %q. Check the current directory or search by capability.", missing)
+	}
+	return discoveryResult{Names: names, Message: message}, nil
 }
 
-func (d *Discovery) selectByName(list string) []discoverableTool {
-	var out []discoverableTool
+func (d *Discovery) selectByName(list string) (matches []discoverableTool, missing []string) {
 	seen := make(map[string]struct{})
 	for name := range strings.SplitSeq(list, ",") {
 		name = strings.TrimSpace(name)
@@ -237,12 +247,14 @@ func (d *Discovery) selectByName(list string) []discoverableTool {
 		if _, dup := seen[name]; dup {
 			continue
 		}
+		seen[name] = struct{}{}
 		if e, ok := d.byName[name]; ok {
-			seen[name] = struct{}{}
-			out = append(out, e)
+			matches = append(matches, e)
+		} else {
+			missing = append(missing, name)
 		}
 	}
-	return out
+	return matches, missing
 }
 
 type rankedTool struct {
@@ -251,104 +263,86 @@ type rankedTool struct {
 }
 
 func (d *Discovery) searchByKeyword(query string, limit int) []discoverableTool {
-	terms := strings.Fields(strings.ToLower(query))
-	if len(terms) == 0 {
-		return nil
+	if entry, ok := d.byName[query]; ok {
+		return []discoverableTool{entry}
 	}
-	var hits []rankedTool
-	for _, e := range d.entries {
-		if s, ok := scoreEntry(terms, e); ok {
-			hits = append(hits, rankedTool{tool: e, score: s})
+	var terms []string
+	for _, word := range strings.Fields(strings.ToLower(query)) {
+		switch term := strings.Trim(word, ",.!?\":;()"); term {
+		case "", "+", "a", "an", "the", "of", "for", "to", "with", "in", "on", "and":
+			continue
+		default:
+			terms = append(terms, term)
 		}
 	}
-	slices.SortStableFunc(hits, func(a, b rankedTool) int {
+	// Prefer tools that cover the whole request. A shared verb alone should
+	// not load unrelated actions when the object also matched elsewhere.
+	var hits []rankedTool
+	bestCoverage := 0
+	for _, e := range d.entries {
+		coverage, score := scoreEntry(terms, e)
+		if score == 0 || coverage < bestCoverage {
+			continue
+		}
+		if coverage > bestCoverage {
+			hits = hits[:0]
+			bestCoverage = coverage
+		}
+		hits = append(hits, rankedTool{tool: e, score: score})
+	}
+	slices.SortFunc(hits, func(a, b rankedTool) int {
 		if a.score != b.score {
 			return cmp.Compare(b.score, a.score)
 		}
-		return strings.Compare(a.tool.definition.Name, b.tool.definition.Name)
+		return strings.Compare(a.tool.name, b.tool.name)
 	})
-	return roundRobinBySource(hits, limit)
+	matches := make([]discoverableTool, min(limit, len(hits)))
+	for index := range matches {
+		matches[index] = hits[index].tool
+	}
+	return matches
 }
 
-func scoreEntry(terms []string, e discoverableTool) (int, bool) {
-	total := 0
+func scoreEntry(terms []string, e discoverableTool) (coverage, score int) {
 	for _, term := range terms {
 		required := strings.HasPrefix(term, "+")
 		term = strings.TrimPrefix(term, "+")
-		if term == "" {
+		switch {
+		case term == e.nameLower:
+			score += 5
+		case slices.Contains(e.intentTerms, term):
+			score += 4
+		case strings.Contains(e.nameLower, term), strings.Contains(e.purposeLower, term):
+			score += 2
+		case strings.Contains(e.detailsLower, term):
+			score++
+			continue
+		case required:
+			return 0, 0
+		default:
 			continue
 		}
-		s := 0
-		switch {
-		case slices.Contains(e.nameTerms, term):
-			s = 3
-		case strings.Contains(e.nameLower, term):
-			s = 2
-		case strings.Contains(e.descLower, term):
-			s = 1
-		}
-		if s == 0 && required {
-			return 0, false
-		}
-		total += s
+		coverage++
 	}
-	return total, total > 0
+	return coverage, score
 }
 
-func roundRobinBySource(hits []rankedTool, limit int) []discoverableTool {
-	if len(hits) == 0 {
-		return nil
-	}
-	perSource := make(map[string][]discoverableTool)
-	var order []string
-	for _, h := range hits {
-		if _, ok := perSource[h.tool.source]; !ok {
-			order = append(order, h.tool.source)
-		}
-		perSource[h.tool.source] = append(perSource[h.tool.source], h.tool)
-	}
-	out := make([]discoverableTool, 0, min(limit, len(hits)))
-	for len(out) < limit {
-		progressed := false
-		for _, source := range order {
-			queue := perSource[source]
-			if len(queue) == 0 {
-				continue
-			}
-			out = append(out, queue[0])
-			perSource[source] = queue[1:]
-			progressed = true
-			if len(out) >= limit {
-				break
-			}
-		}
-		if !progressed {
-			break
-		}
-	}
-	return out
-}
-
-func (d *Discovery) renderMatches(matches []discoverableTool) string {
+func renderMatches(matches []discoverableTool) string {
 	var b strings.Builder
-	if len(matches) == 1 {
-		b.WriteString("Loaded 1 tool; call it from your next step:\n")
-	} else {
-		fmt.Fprintf(&b, "Loaded %d tools; call them from your next step:\n", len(matches))
-	}
+	b.WriteString("Available on the next step:\n")
 	for _, m := range matches {
 		b.WriteString("  - ")
-		b.WriteString(m.definition.Name)
-		if desc := firstLine(m.definition.Description); desc != "" {
+		b.WriteString(m.name)
+		if m.headline != "" {
 			b.WriteString(": ")
-			b.WriteString(desc)
+			b.WriteString(m.headline)
 		}
 		b.WriteByte('\n')
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
 
-func (d *Discovery) renderNoMatch(query string) string {
+func renderNoMatch(query string) string {
 	return fmt.Sprintf("No tool matched %q. Try broader keywords, or load a tool from the deferred-tools directory with select:name.", query)
 }
 
@@ -378,13 +372,6 @@ func tokenize(name string) []string {
 }
 
 func isUpper(r rune) bool { return r >= 'A' && r <= 'Z' }
-
-func firstLine(s string) string {
-	if line, _, ok := strings.Cut(s, "\n"); ok {
-		return strings.TrimSpace(line)
-	}
-	return strings.TrimSpace(s)
-}
 
 func (d *Discovery) ToolRef() tool.Ref {
 	ref, _ := tool.BuiltIn(builtincontract.SearchTools)

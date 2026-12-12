@@ -106,6 +106,9 @@ func mcpToolsDocument(server *protocol.MCPServerID, tools []protocol.MCPTool) (r
 	sections := make([]toolSection, 0, len(tools)*2)
 	for _, tool := range tools {
 		title := mcp.ServerLabel(tool.Server) + "/" + tool.Name
+		if tool.Title != "" {
+			title = tool.Title + format.Separator + title
+		}
 		sections = append(sections, toolSection{Title: title, Style: toolSectionParagraph, Text: tool.Description})
 		if len(tool.NameConflicts) > 0 {
 			sources := make([]string, 0, len(tool.NameConflicts))

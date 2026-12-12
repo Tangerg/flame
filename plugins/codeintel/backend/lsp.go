@@ -127,7 +127,7 @@ type lspRunner struct {
 func newQuery(ci *analyzer.Analyzer) (toolcontract.Tool, error) {
 	t := &lspRunner{analyzer: ci}
 	return pluginsdk.NewTool[lspInput, string](
-		toolcontract.FuncConfig{Name: "lsp", Description: lspDescription, Effect: toolcontract.EffectSafe},
+		pluginsdk.ToolConfig{Name: "lsp", Title: "Inspect workspace code", Description: lspDescription, Effect: toolcontract.EffectSafe},
 		func(ctx context.Context, input lspInput) (string, error) {
 			result, err := t.query(ctx, input)
 			return result, pluginsdk.DefiniteToolFailure(err)

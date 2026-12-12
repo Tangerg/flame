@@ -105,8 +105,12 @@ func projectInterrupt(value protocol.Interrupt) (conversation.Interrupt, error) 
 		if err != nil {
 			return nil, fmt.Errorf("approval %s: %w", value.ItemID, err)
 		}
+		title := "Approve " + tool.Name
+		if declared := value.Payload.Tool.Title; tool.Kind == "" && declared != "" {
+			title += " · " + declared
+		}
 		return conversation.Approval{
-			RunID: value.RunID, ItemID: value.ItemID, Title: "Approve " + tool.Name, Detail: value.Payload.Reason,
+			RunID: value.RunID, ItemID: value.ItemID, Title: title, Detail: value.Payload.Reason,
 			Tool: &tool, Risk: value.Payload.Risk, Rememberable: value.Payload.Rememberable,
 		}, nil
 	case protocol.InterruptQuestion:

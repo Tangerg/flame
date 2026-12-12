@@ -1,6 +1,7 @@
 package runtimebinding
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -242,7 +243,7 @@ func projectTool(projection toolProjection) (conversation.ToolCall, error) {
 		return conversation.ToolCall{}, fmt.Errorf("encode tool arguments: %w", err)
 	}
 	tool := conversation.ToolCall{
-		Kind: value.Category, Name: value.Name, Summary: value.Name,
+		Kind: value.Category, Name: value.Name, Summary: cmp.Or(value.Title, value.Name),
 		Safety:    projection.safety,
 		StartedAt: projection.startedAt, FinishedAt: projection.finishedAt,
 	}

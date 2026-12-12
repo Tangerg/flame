@@ -18,8 +18,9 @@ import (
 	"github.com/Tangerg/scope/tools/web"
 )
 
-func readTool[P, R any](name, description string, read func(context.Context, P) (R, error)) (tool.Tool, error) {
-	return pluginsdk.NewTool(tool.FuncConfig{Name: name, Description: description, Effect: tool.EffectSafe}, func(ctx context.Context, input P) (R, error) {
+func readTool[P, R any](config pluginsdk.ToolConfig, read func(context.Context, P) (R, error)) (tool.Tool, error) {
+	config.Effect = tool.EffectSafe
+	return pluginsdk.NewTool(config, func(ctx context.Context, input P) (R, error) {
 		result, err := read(ctx, input)
 		if err == nil {
 			return result, nil
@@ -128,21 +129,21 @@ func newUnit(research *research, requests *requests) (backend.Unit, error) {
 }
 
 func webTools(contracts rpc.Contracts, research *research, requests *requests) ([]tool.Tool, error) {
-	search, err := readTool(searchTool, searchDescription, func(ctx context.Context, args searchArgs) (wire.SearchResponse, error) {
+	search, err := readTool(pluginsdk.ToolConfig{Name: searchTool, Title: "Search the web", Description: searchDescription}, func(ctx context.Context, args searchArgs) (wire.SearchResponse, error) {
 		return research.searchWeb(ctx, args.request())
 	})
 	if err != nil {
 		return nil, err
 	}
-	fetch, err := readTool(fetchTool, fetchDescription, research.fetchPage)
+	fetch, err := readTool(pluginsdk.ToolConfig{Name: fetchTool, Title: "Read a web page", Description: fetchDescription}, research.fetchPage)
 	if err != nil {
 		return nil, err
 	}
-	readPage, err := readTool(readPageTool, readPageDescription, research.browse)
+	readPage, err := readTool(pluginsdk.ToolConfig{Name: readPageTool, Title: "Continue reading a web page", Description: readPageDescription}, research.browse)
 	if err != nil {
 		return nil, err
 	}
-	request, err := pluginsdk.NewTool(tool.FuncConfig{Name: requestTool, Description: requestDescription}, func(ctx context.Context, _ requestArgs) (httpreq.Response, error) {
+	request, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: requestTool, Title: "Send an HTTP request", Description: requestDescription}, func(ctx context.Context, _ requestArgs) (httpreq.Response, error) {
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {
 			return httpreq.Response{}, err

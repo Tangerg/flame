@@ -42,7 +42,7 @@ func newUnit(db sqlite.Database, scratch string) (backend.Unit, error) {
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			executeTool, err := pluginsdk.NewTool(tool.FuncConfig{Name: executeToolName, Description: executeDescription}, func(ctx context.Context, _ wire.ExecuteInput) (sandbox.Result, error) {
+			executeTool, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: executeToolName, Title: "Run a sandboxed script", Description: executeDescription}, func(ctx context.Context, _ wire.ExecuteInput) (sandbox.Result, error) {
 				id, err := pluginsdk.ToolCommandID(ctx)
 				if err != nil {
 					return sandbox.Result{}, err

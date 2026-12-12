@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -41,9 +42,13 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 				}
 			}
 		}
-		call := chat.ToolCall{ID: "discover-web", Name: "search_tools", Arguments: `{"query":"select:` + target + `"}`}
+		call := chat.ToolCall{ID: "discover-web", Name: "search_tools", Arguments: `{"query":"select:` + target + `,web_missing"}`}
 		for _, definition := range request.Tools {
 			if definition.Name == target {
+				result := toolResultNamed(request, "search_tools")
+				if result == nil || len(result.Output.Content) != 1 || !strings.Contains(result.Output.Content[0].Text, "web_missing") {
+					t.Error("partial selection silently discarded the unavailable tool")
+				}
 				call = chat.ToolCall{ID: "search-web", Name: target, Arguments: `{"query":"fixture query","max_results":1}`}
 			}
 		}
@@ -70,6 +75,9 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })
 	for _, tool := range tools {
 		if tool.Name == "search" {
+			if tool.Title == "" {
+				t.Fatal("the installed search tool has no display title")
+			}
 			name.Store(tool.ModelName)
 		}
 	}

@@ -111,9 +111,10 @@ against a private SQLite file.
 
 ## Tools
 
-`plugin.NewTool` builds a model Tool from typed wire input and result. The model
-sees both in snake_case, matching built-in Tools; the camelCase wire types stay
-the published contract. `Prepared.Tools` and `ToolSummary` become the `tools`
+`plugin.NewTool` takes a `plugin.ToolConfig` and a typed function. Give the
+Tool a stable `Name`, a short action `Title` for people and a `Description`
+whose first line explains when to use it. The model sees arguments and
+results in snake_case. Published wire types keep their camelCase keys. `Prepared.Tools` and `ToolSummary` become the `tools`
 export. A Tool call carries its Frame command identity, read with
 `ToolCommandID(ctx)`, and its original arguments, read with `ToolInput(ctx)`; a
 receipt owner stores and compares that input rather than a decoded copy.

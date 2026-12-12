@@ -102,7 +102,7 @@ func serve(ctx context.Context, data string) (err error) {
 	if err := errors.Join(ingestErr, calculateErr, datasetsErr, sourceErr, resultsErr, readErr, normalizeErr); err != nil {
 		return err
 	}
-	readResult, err := pluginsdk.NewTool(tool.FuncConfig{Name: "read_sales_result", Description: readSalesResultDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input struct {
+	readResult, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: "read_sales_result", Title: "Read sales results", Description: readSalesResultDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input struct {
 		ResultID string `json:"result_id" jsonschema:"minLength=1,maxLength=128" jsonschema_description:"Sales result ID from a delivery reference the user shared."`
 	}) (wire.ResultView, error) {
 		owner, err := pluginsdk.ToolContextFromContext(ctx)

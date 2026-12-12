@@ -15,21 +15,33 @@ import (
 	"github.com/Tangerg/scope/jsonschema"
 )
 
+type ToolConfig struct {
+	Name        string
+	Title       string
+	Description string
+	Effect      tool.Effect
+}
+
 // NewTool builds a model Tool over wire types. Published Flame JSON is
 // camelCase while every Tool the model reads is snake_case, so the wire types
 // stay the single owner of each field and only their names are projected.
 // The projection follows the wire schema: map keys and opaque values keep
 // their spelling.
-func NewTool[P, R any](config tool.FuncConfig, function func(context.Context, P) (R, error)) (tool.Tool, error) {
-	wire, err := tool.NewFunc(config, function)
-	if err != nil {
-		return nil, err
+func NewTool[P, R any](config ToolConfig, function func(context.Context, P) (R, error)) (tool.Tool, error) {
+	if function == nil {
+		return nil, fmt.Errorf("plugin: Tool %q requires a function", config.Name)
+	}
+	if strings.TrimSpace(config.Title) == "" || strings.TrimSpace(config.Description) == "" {
+		return nil, fmt.Errorf("plugin: Tool %q requires a title and description", config.Name)
 	}
 	signature, err := tool.NewSignature[P, R]()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("plugin: Tool %q signature: %w", config.Name, err)
 	}
-	definition := wire.Definition()
+	definition := tool.Definition{
+		Name: config.Name, Title: config.Title, Description: config.Description, Effect: config.Effect,
+		InputSchema: signature.InputSchema(), OutputSchema: signature.OutputSchema(),
+	}
 	input, err := newProjection(definition.InputSchema.JSON())
 	if err != nil {
 		return nil, fmt.Errorf("plugin: Tool %q input: %w", config.Name, err)
@@ -53,7 +65,6 @@ func NewTool[P, R any](config tool.FuncConfig, function func(context.Context, P)
 		definition: definition,
 		input:      input,
 		output:     output,
-		validate:   wire.InputValidator(),
 		signature:  signature,
 		function:   function,
 	}, nil
@@ -95,7 +106,6 @@ type modelTool[P, R any] struct {
 	definition tool.Definition
 	input      *projection
 	output     *projection
-	validate   func([]byte) error
 	signature  tool.Signature[P, R]
 	function   func(context.Context, P) (R, error)
 }
@@ -103,15 +113,13 @@ type modelTool[P, R any] struct {
 func (t modelTool[P, R]) Definition() tool.Definition { return t.definition }
 
 func (t modelTool[P, R]) InputValidator() func([]byte) error {
+	validate := t.signature.InputValidator()
 	return func(arguments []byte) error {
 		wire, err := t.input.toWire(arguments)
 		if err != nil {
 			return err
 		}
-		if t.validate == nil {
-			return nil
-		}
-		return t.validate(wire)
+		return validate(wire)
 	}
 }
 

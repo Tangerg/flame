@@ -17,12 +17,10 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-// The transcript names an installed Tool by the title it declares, not by the
-// name the model calls it.
-func TestTranscriptRecordsAnInstalledToolByItsDeclaredTitle(t *testing.T) {
+func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 	const (
 		modelTool = "notes_create"
-		title     = "Create a note"
+		title     = "Create a journal entry"
 	)
 	remote := sdk.NewServer(&sdk.Implementation{Name: "notes"}, nil)
 	remote.AddTool(&sdk.Tool{Name: "create", Title: title, InputSchema: jsontext.Value(`{"type":"object"}`)},
@@ -43,8 +41,12 @@ func TestTranscriptRecordsAnInstalledToolByItsDeclaredTitle(t *testing.T) {
 				return toolCallResponse(chat.ToolCall{ID: "create-note", Name: modelTool, Arguments: `{}`}), nil
 			}
 		}
+		if result := toolResultNamed(request, string(builtin.SearchTools)); result != nil {
+			t.Errorf("search by title did not make %s callable: %+v", modelTool, result.Output)
+			return completedTextResponse("missing tool"), nil
+		}
 		return toolCallResponse(chat.ToolCall{
-			ID: "discover-note", Name: string(builtin.SearchTools), Arguments: `{"query":"select:` + modelTool + `"}`,
+			ID: "discover-note", Name: string(builtin.SearchTools), Arguments: `{"query":"+journal entry","limit":1}`,
 		}), nil
 	})})
 	if err != nil {
@@ -59,14 +61,17 @@ func TestTranscriptRecordsAnInstalledToolByItsDeclaredTitle(t *testing.T) {
 		Name: "notes", Enabled: true, HandshakeSeconds: 0,
 		Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: transport.URL},
 	}, "register-notes")
-	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
+	tools := runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
+	if tools[0].Title != title || tools[0].ModelName != modelTool {
+		t.Fatalf("advertised tool lost its title or call name: %+v", tools[0])
+	}
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "titled tool"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Create a note."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Create a journal entry."}},
 	})
 	if err != nil {
 		t.Fatal(err)

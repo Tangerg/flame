@@ -175,7 +175,7 @@ func (l *library) operations(contracts rpc.Contracts) ([]frame.Implementation, e
 
 // The model reads only the documents of the Project its Run captured.
 func knowledgeTools(library *library) ([]tool.Tool, error) {
-	search, err := pluginsdk.NewTool(tool.FuncConfig{Name: searchTool, Description: searchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolSearchInput) ([]knowledge.Match, error) {
+	search, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: searchTool, Title: "Search the knowledge base", Description: searchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolSearchInput) ([]knowledge.Match, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return nil, err
@@ -185,7 +185,7 @@ func knowledgeTools(library *library) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	list, err := pluginsdk.NewTool(tool.FuncConfig{Name: listDocumentsTool, Description: listDocumentsDescription, Effect: tool.EffectSafe}, func(ctx context.Context, _ struct{}) ([]knowledge.Summary, error) {
+	list, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: listDocumentsTool, Title: "List knowledge base documents", Description: listDocumentsDescription, Effect: tool.EffectSafe}, func(ctx context.Context, _ struct{}) ([]knowledge.Summary, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return nil, err
@@ -195,7 +195,7 @@ func knowledgeTools(library *library) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	read, err := pluginsdk.NewTool(tool.FuncConfig{Name: readDocumentTool, Description: readDocumentDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolReadInput) (wire.DocumentRead, error) {
+	read, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: readDocumentTool, Title: "Read a knowledge base document", Description: readDocumentDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolReadInput) (wire.DocumentRead, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return wire.DocumentRead{}, err
@@ -205,7 +205,7 @@ func knowledgeTools(library *library) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	table, err := pluginsdk.NewTool(tool.FuncConfig{Name: readTableTool, Description: readTableDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolTableInput) (wire.TableRead, error) {
+	table, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: readTableTool, Title: "Read a document table", Description: readTableDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolTableInput) (wire.TableRead, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return wire.TableRead{}, err
@@ -215,7 +215,7 @@ func knowledgeTools(library *library) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	work, err := pluginsdk.NewTool(tool.FuncConfig{Name: readResearchTool, Description: readResearchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolWorkInput) (wire.WorkView, error) {
+	work, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: readResearchTool, Title: "Read reviewed research", Description: readResearchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolWorkInput) (wire.WorkView, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return wire.WorkView{}, err

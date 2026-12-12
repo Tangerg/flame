@@ -207,7 +207,7 @@ export function TaskOverview() {
       input.type === "question"
         ? input.prompt || t("question.action.open")
         : t("workIndex.pending.approval", {
-            action: approvalHeadline(t, input.tool.name, input.tool.category),
+            action: approvalHeadline(t, input.tool),
           });
     return {
       input,

@@ -147,6 +147,7 @@ func presentMCPTool(tool mcpapp.ToolView) (protocol.MCPTool, error) {
 		NameConflicts: conflicts,
 		Server:        presentMCPServerID(server),
 		Name:          name.String(),
+		Title:         tool.Definition.Title,
 		Description:   tool.Definition.Description,
 		InputSchema:   schema,
 	}, nil

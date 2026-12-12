@@ -24,36 +24,37 @@ type resultProjectionContract struct {
 }
 
 type builtInDescriptor struct {
+	title         string
 	safety        tool.SafetyClass
 	orchestration bool
 	outcome       outcomeProjection
 }
 
 var builtInDescriptors = map[builtincontract.Name]builtInDescriptor{
-	builtincontract.Read:              builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.Glob:              builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.Grep:              builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.ReadShellOutput:   builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.ListSkills:        builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.LoadSkill:         builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.ReadSkillResource: builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.SearchTools:       builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.AskUser:           builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.EnterPlanMode:     builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.ExitPlanMode:      builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.SetPlan:           builtInDescriptor{safety: tool.SafetyClassSafe, outcome: planOutcomeProjection},
-	builtincontract.ReadToolResult:    builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.RunScript:         builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.DelegateTask:      builtInDescriptor{safety: tool.SafetyClassSafe, orchestration: true},
-	builtincontract.CreateGoal:        builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.GetGoal:           builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.ReportGoalOutcome: builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.ProposeSkill:      builtInDescriptor{safety: tool.SafetyClassSafe},
-	builtincontract.Edit:              builtInDescriptor{safety: tool.SafetyClassWrite},
-	builtincontract.ApplyPatch:        builtInDescriptor{safety: tool.SafetyClassWrite},
-	builtincontract.Shell:             builtInDescriptor{safety: tool.SafetyClassExec},
-	builtincontract.StopShell:         builtInDescriptor{safety: tool.SafetyClassExec},
-	builtincontract.ReleaseShell:      builtInDescriptor{safety: tool.SafetyClassExec},
+	builtincontract.Read:              {title: "Read a file", safety: tool.SafetyClassSafe},
+	builtincontract.Glob:              {title: "Find files", safety: tool.SafetyClassSafe},
+	builtincontract.Grep:              {title: "Search file contents", safety: tool.SafetyClassSafe},
+	builtincontract.ReadShellOutput:   {title: "Read command output", safety: tool.SafetyClassSafe},
+	builtincontract.ListSkills:        {title: "List available skills", safety: tool.SafetyClassSafe},
+	builtincontract.LoadSkill:         {title: "Load a skill", safety: tool.SafetyClassSafe},
+	builtincontract.ReadSkillResource: {title: "Read a skill resource", safety: tool.SafetyClassSafe},
+	builtincontract.SearchTools:       {title: "Find and load tools", safety: tool.SafetyClassSafe},
+	builtincontract.AskUser:           {title: "Ask the user", safety: tool.SafetyClassSafe},
+	builtincontract.EnterPlanMode:     {title: "Enter plan mode", safety: tool.SafetyClassSafe},
+	builtincontract.ExitPlanMode:      {title: "Exit plan mode", safety: tool.SafetyClassSafe},
+	builtincontract.SetPlan:           {title: "Update the plan", safety: tool.SafetyClassSafe, outcome: planOutcomeProjection},
+	builtincontract.ReadToolResult:    {title: "Read a tool result", safety: tool.SafetyClassSafe},
+	builtincontract.RunScript:         {title: "Run a script", safety: tool.SafetyClassSafe},
+	builtincontract.DelegateTask:      {title: "Delegate a task", safety: tool.SafetyClassSafe, orchestration: true},
+	builtincontract.CreateGoal:        {title: "Create a goal", safety: tool.SafetyClassSafe},
+	builtincontract.GetGoal:           {title: "Check goal progress", safety: tool.SafetyClassSafe},
+	builtincontract.ReportGoalOutcome: {title: "Report the goal outcome", safety: tool.SafetyClassSafe},
+	builtincontract.ProposeSkill:      {title: "Propose a skill", safety: tool.SafetyClassSafe},
+	builtincontract.Edit:              {title: "Edit a file", safety: tool.SafetyClassWrite},
+	builtincontract.ApplyPatch:        {title: "Apply a patch", safety: tool.SafetyClassWrite},
+	builtincontract.Shell:             {title: "Run a command", safety: tool.SafetyClassExec},
+	builtincontract.StopShell:         {title: "Stop a command", safety: tool.SafetyClassExec},
+	builtincontract.ReleaseShell:      {title: "Discard saved command output", safety: tool.SafetyClassExec},
 }
 
 func resultContractFor(name builtincontract.Name) (resultProjectionContract, bool) {

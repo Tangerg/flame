@@ -1,11 +1,10 @@
 import { type Translate } from "@/lib/i18n/index";
-import type { ToolCategory } from "@/foundation/protocolValues.generated";
+import type { AgentToolInvocation } from "@/features/agent/public/events";
 export function approvalHeadline(
   t: Translate,
-  toolName: string,
-  category: ToolCategory | undefined,
+  tool: Pick<AgentToolInvocation, "name" | "title" | "category">,
 ): string {
-  switch (category) {
+  switch (tool.category) {
     case "shell":
       return t("approval.what.command");
     case "edit":
@@ -15,6 +14,8 @@ export function approvalHeadline(
     case "task":
       return t("approval.what.subagent");
     default:
-      return t("approval.what.generic", { tool: toolName });
+      return tool.title
+        ? `${tool.title} · ${tool.name}`
+        : t("approval.what.generic", { tool: tool.name });
   }
 }

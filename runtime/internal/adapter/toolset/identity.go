@@ -38,6 +38,13 @@ type builtInTool struct {
 	ref tool.Ref
 }
 
+func (t builtInTool) Definition() toolcontract.Definition {
+	definition := t.Tool.Definition()
+	descriptor, _ := descriptorFor(t.ref)
+	definition.Title = descriptor.title
+	return definition
+}
+
 func (t builtInTool) ToolRef() tool.Ref         { return t.ref }
 func (t builtInTool) Unwrap() toolcontract.Tool { return t.Tool }
 

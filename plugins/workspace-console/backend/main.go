@@ -47,11 +47,11 @@ func run(ctx context.Context, directory string) (err error) {
 	if err != nil {
 		return err
 	}
-	terminal, err := console.readTool("read_terminal", "terminal", readTerminalDescription)
+	terminal, err := console.readTool("terminal", pluginsdk.ToolConfig{Name: "read_terminal", Title: "Read shared terminal output", Description: readTerminalDescription})
 	if err != nil {
 		return err
 	}
-	browser, err := console.readTool("read_browser_page", "browser", readBrowserPageDescription)
+	browser, err := console.readTool("browser", pluginsdk.ToolConfig{Name: "read_browser_page", Title: "Read a shared browser tab", Description: readBrowserPageDescription})
 	if err != nil {
 		return err
 	}
@@ -72,8 +72,9 @@ type shareInput struct {
 	Reference string `json:"reference" jsonschema:"required" jsonschema_description:"Share reference from the user's message."`
 }
 
-func (c *console) readTool(name, surface, description string) (tool.Tool, error) {
-	return pluginsdk.NewTool(tool.FuncConfig{Name: name, Description: description, Effect: tool.EffectSafe}, func(ctx context.Context, input shareInput) (observation, error) {
+func (c *console) readTool(surface string, config pluginsdk.ToolConfig) (tool.Tool, error) {
+	config.Effect = tool.EffectSafe
+	return pluginsdk.NewTool(config, func(ctx context.Context, input shareInput) (observation, error) {
 		result, err := c.inspect(ctx, surface, input.Reference)
 		return result, pluginsdk.RefusedToolFailure(err)
 	})

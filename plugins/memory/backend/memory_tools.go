@@ -131,23 +131,23 @@ func buildMemoryTools(coordinator *coordination.Coordinator, db framesqlite.Data
 		return nil, errors.New("memory: coordinator and database are required")
 	}
 	t := memoryTools{coordinator: coordinator, db: db}
-	list, err := pluginsdk.NewTool[listMemoryArgs, memoryPage](tool.FuncConfig{Name: listMemoriesTool, Effect: tool.EffectSafe, Description: listMemoriesDescription}, t.list)
+	list, err := pluginsdk.NewTool[listMemoryArgs, memoryPage](pluginsdk.ToolConfig{Name: listMemoriesTool, Title: "List saved memories", Effect: tool.EffectSafe, Description: listMemoriesDescription}, t.list)
 	if err != nil {
 		return nil, err
 	}
-	add, err := pluginsdk.NewTool[addMemoryArgs, memoryView](tool.FuncConfig{Name: addMemoryTool, Description: addMemoryDescription}, t.add)
+	add, err := pluginsdk.NewTool[addMemoryArgs, memoryView](pluginsdk.ToolConfig{Name: addMemoryTool, Title: "Save a memory", Description: addMemoryDescription}, t.add)
 	if err != nil {
 		return nil, err
 	}
-	update, err := pluginsdk.NewTool[updateMemoryArgs, memoryView](tool.FuncConfig{Name: updateMemoryTool, Description: updateMemoryDescription}, t.update)
+	update, err := pluginsdk.NewTool[updateMemoryArgs, memoryView](pluginsdk.ToolConfig{Name: updateMemoryTool, Title: "Update a memory", Description: updateMemoryDescription}, t.update)
 	if err != nil {
 		return nil, err
 	}
-	remove, err := pluginsdk.NewTool[memoryItemArgs, rpc.Ack](tool.FuncConfig{Name: deleteMemoryTool, Description: deleteMemoryDescription}, t.remove)
+	remove, err := pluginsdk.NewTool[memoryItemArgs, rpc.Ack](pluginsdk.ToolConfig{Name: deleteMemoryTool, Title: "Delete a memory", Description: deleteMemoryDescription}, t.remove)
 	if err != nil {
 		return nil, err
 	}
-	review, err := pluginsdk.NewTool[reviewMemoryArgs, rpc.Ack](tool.FuncConfig{Name: reviewMemoryTool, Description: reviewMemoryDescription}, t.review)
+	review, err := pluginsdk.NewTool[reviewMemoryArgs, rpc.Ack](pluginsdk.ToolConfig{Name: reviewMemoryTool, Title: "Review a pending memory", Description: reviewMemoryDescription}, t.review)
 	if err != nil {
 		return nil, err
 	}

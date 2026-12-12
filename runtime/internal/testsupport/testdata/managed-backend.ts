@@ -43,6 +43,7 @@ backend.implement(
 backend.tool(
   {
     name: "usage_probe",
+    title: "Read usage details",
     description: "Read the calling Runtime accounting evidence.",
     inputSchema: { type: "object", additionalProperties: false },
   },

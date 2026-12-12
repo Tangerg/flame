@@ -86,19 +86,19 @@ func newUnit(connector *connector) (backend.Unit, error) {
 }
 
 func (c *connector) tools(contracts rpc.Contracts) ([]tool.Tool, error) {
-	agents, err := pluginsdk.NewTool(tool.FuncConfig{Name: listAgentsTool, Description: listAgentsDescription}, c.list)
+	agents, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: listAgentsTool, Title: "List remote agents", Description: listAgentsDescription}, c.list)
 	if err != nil {
 		return nil, err
 	}
-	status, err := pluginsdk.NewTool(tool.FuncConfig{Name: getTaskTool, Description: getTaskDescription}, c.statusTool)
+	status, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: getTaskTool, Title: "Check a remote task", Description: getTaskDescription}, c.statusTool)
 	if err != nil {
 		return nil, err
 	}
-	send, err := commandTool[wire.SendRequest](sendMessageTool, sendMessageDescription, contracts.Send.Method().Name(), c.send)
+	send, err := commandTool[wire.SendRequest](pluginsdk.ToolConfig{Name: sendMessageTool, Title: "Message a remote agent", Description: sendMessageDescription}, contracts.Send.Method().Name(), c.send)
 	if err != nil {
 		return nil, err
 	}
-	cancel, err := commandTool[wire.TaskRequest](cancelTaskTool, cancelTaskDescription, contracts.Cancel.Method().Name(), c.cancel)
+	cancel, err := commandTool[wire.TaskRequest](pluginsdk.ToolConfig{Name: cancelTaskTool, Title: "Cancel a remote task", Description: cancelTaskDescription}, contracts.Cancel.Method().Name(), c.cancel)
 	if err != nil {
 		return nil, err
 	}
@@ -144,8 +144,8 @@ func (c *connector) implementMethods(contracts rpc.Contracts) ([]frame.Implement
 	return []frame.Implementation{agents, status, send, cancel}, nil
 }
 
-func commandTool[P any](name, description, method string, execute func(context.Context, string, string, framevalue.JSON) (wire.Result, error)) (tool.Tool, error) {
-	return pluginsdk.NewTool(tool.FuncConfig{Name: name, Description: description}, func(ctx context.Context, _ P) (wire.Result, error) {
+func commandTool[P any](config pluginsdk.ToolConfig, method string, execute func(context.Context, string, string, framevalue.JSON) (wire.Result, error)) (tool.Tool, error) {
+	return pluginsdk.NewTool(config, func(ctx context.Context, _ P) (wire.Result, error) {
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {
 			return wire.Result{}, err

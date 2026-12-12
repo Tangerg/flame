@@ -40,7 +40,7 @@ interface ContentBlockMap {
   tool: { kind: "tool"; itemId: string };
   approval: {
     kind: "approval";
-    tool: Pick<ToolInvocation, "name" | "category" | "arguments">;
+    tool: Pick<ToolInvocation, "name" | "title" | "category" | "arguments">;
     reason: string;
     itemId?: string;
     rememberable?: boolean;

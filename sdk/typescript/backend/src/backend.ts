@@ -161,7 +161,7 @@ export interface ObjectSchema {
 
 export interface ToolDescriptor {
   readonly name: string;
-  readonly title?: string;
+  readonly title: string;
   readonly description: string;
   readonly inputSchema: ObjectSchema;
   readonly outputSchema?: ObjectSchema;
@@ -343,7 +343,10 @@ export class Backend {
     if (
       !validName(name) ||
       this.#tools.has(name) ||
-      typeof description !== "string"
+      typeof title !== "string" ||
+      !title.trim() ||
+      typeof description !== "string" ||
+      !description.trim()
     )
       throw new Error("plugin: invalid or duplicate Tool");
     const input = freezeJSON(inputSchema);
@@ -351,7 +354,7 @@ export class Backend {
     this.#tools.set(name, {
       definition: {
         name,
-        ...(title === undefined ? {} : { title }),
+        title,
         description,
         ...(effect === undefined ? {} : { effect }),
         input_schema: input,

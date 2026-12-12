@@ -163,6 +163,7 @@ type MCPTool struct {
 	NameConflicts []ToolRef      `json:"nameConflicts"`
 	Server        MCPServerID    `json:"server"`
 	Name          string         `json:"name"`
+	Title         string         `json:"title,omitempty"`
 	Description   string         `json:"description,omitempty"`
 	InputSchema   map[string]any `json:"inputSchema,omitempty"`
 }

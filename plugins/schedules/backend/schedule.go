@@ -56,23 +56,23 @@ type createScheduleArgs struct {
 }
 
 func buildSchedules(t toolCommands) ([]toolcontract.Tool, error) {
-	list, err := pluginsdk.NewTool[wire.ListInput, wire.Page](toolcontract.FuncConfig{Name: listSchedulesTool, Description: listSchedulesDescription}, t.list)
+	list, err := pluginsdk.NewTool[wire.ListInput, wire.Page](pluginsdk.ToolConfig{Name: listSchedulesTool, Title: "List schedules", Description: listSchedulesDescription}, t.list)
 	if err != nil {
 		return nil, err
 	}
-	create, err := pluginsdk.NewTool[createScheduleArgs, schedule.Snapshot](toolcontract.FuncConfig{Name: createScheduleTool, Description: createScheduleDescription}, t.create)
+	create, err := pluginsdk.NewTool[createScheduleArgs, schedule.Snapshot](pluginsdk.ToolConfig{Name: createScheduleTool, Title: "Create a schedule", Description: createScheduleDescription}, t.create)
 	if err != nil {
 		return nil, err
 	}
-	update, err := pluginsdk.NewTool[scheduling.UpdateCommand, schedule.Snapshot](toolcontract.FuncConfig{Name: updateScheduleTool, Description: updateScheduleDescription}, t.update)
+	update, err := pluginsdk.NewTool[scheduling.UpdateCommand, schedule.Snapshot](pluginsdk.ToolConfig{Name: updateScheduleTool, Title: "Update a schedule", Description: updateScheduleDescription}, t.update)
 	if err != nil {
 		return nil, err
 	}
-	deleteSchedule, err := pluginsdk.NewTool[wire.DeleteInput, wire.DeleteResult](toolcontract.FuncConfig{Name: deleteScheduleTool, Description: deleteScheduleDescription}, t.delete)
+	deleteSchedule, err := pluginsdk.NewTool[wire.DeleteInput, wire.DeleteResult](pluginsdk.ToolConfig{Name: deleteScheduleTool, Title: "Delete a schedule", Description: deleteScheduleDescription}, t.delete)
 	if err != nil {
 		return nil, err
 	}
-	manualRun, err := pluginsdk.NewTool[wire.ItemInput, schedule.RunReference](toolcontract.FuncConfig{Name: runScheduleTool, Description: runScheduleDescription}, t.run)
+	manualRun, err := pluginsdk.NewTool[wire.ItemInput, schedule.RunReference](pluginsdk.ToolConfig{Name: runScheduleTool, Title: "Run a schedule now", Description: runScheduleDescription}, t.run)
 	if err != nil {
 		return nil, err
 	}

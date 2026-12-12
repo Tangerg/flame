@@ -85,7 +85,7 @@ export function ToolControls({
             {tools.data.map((tool) => (
               <ListRow key={tool.name} data-focus-unit="">
                 <RecordHeading
-                  title={tool.name}
+                  title={tool.title ? `${tool.title} · ${tool.name}` : tool.name}
                   description={
                     <>
                       {tool.description && (
