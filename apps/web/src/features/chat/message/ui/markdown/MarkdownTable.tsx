@@ -350,12 +350,19 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
     if (!visible || !root || !actions || !table) return;
     const head = table.querySelector(":scope > thead");
     const cell = table.querySelector(":scope > tbody > tr > :is(td, th)");
-    // A small reading budget must not let the sticky header cover every body line.
     const measure = () => {
-      let height =
-        actions.getBoundingClientRect().height +
-        parseFloat(getComputedStyle(root).rowGap) +
-        (head?.getBoundingClientRect().height ?? 0);
+      const toolbar = actions.getBoundingClientRect();
+      const header = head?.getBoundingClientRect();
+      const style = getComputedStyle(root);
+      // Measure the intrinsic table, so placing the controls never forces a horizontal scroll.
+      const beside =
+        !hasClippedRows &&
+        header !== undefined &&
+        header.width + toolbar.width + parseFloat(style.columnGap) <=
+          root.getBoundingClientRect().width;
+      root.toggleAttribute("data-actions-beside", beside);
+      // Keep one body line visible below the sticky header in a short reading viewport.
+      let height = (header?.height ?? 0) + (beside ? 0 : toolbar.height + parseFloat(style.rowGap));
       if (cell) {
         const line = getComputedStyle(cell);
         height +=
@@ -366,15 +373,26 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
       root.style.setProperty("--table-min-height", `${height}px`);
     };
     measure();
-    const resize = new ResizeObserver(measure);
+    // Moving the toolbar changes the observed frame height.
+    let frame: number | undefined;
+    const resize = new ResizeObserver(() => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        measure();
+      });
+    });
+    resize.observe(root);
     resize.observe(actions);
     if (head) resize.observe(head);
     if (cell) resize.observe(cell);
     return () => {
       resize.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      root.removeAttribute("data-actions-beside");
       root.style.removeProperty("--table-min-height");
     };
-  }, [children, visible]);
+  }, [children, visible, hasClippedRows]);
   const writeTable = useCallback(
     (plainText: string) =>
       copyRichText({
