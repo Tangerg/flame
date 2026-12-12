@@ -30,9 +30,9 @@ export const ko = {
   move: "자료 이동",
   targetProject: "대상 프로젝트",
   pdfImport: "렌더링된 PDF 가져오기",
-  pdfReference: "결과물에서 복사한 조사 참조를 붙여넣으세요",
+  pdfReference: "렌더링된 PDF의 조사 참조를 붙여넣으세요",
   pdfFirstPageText: "1페이지 텍스트(선택 사항)",
-  pdfInvalidReference: "결과물에서 복사한 올바른 조사 참조를 입력하세요.",
+  pdfInvalidReference: "올바른 PDF 조사 참조를 입력하세요.",
   pdfOriginalPage: "PDF 원본 페이지 열기",
   pdfExtractionGap:
     "원래 추출에서 이 페이지의 읽을 수 있는 텍스트를 찾지 못했습니다.",

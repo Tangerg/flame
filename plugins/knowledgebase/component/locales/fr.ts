@@ -30,10 +30,9 @@ export const fr = {
   move: "Déplacer le document",
   targetProject: "Projet de destination",
   pdfImport: "Importer un PDF rendu",
-  pdfReference: "Collez la référence de recherche copiée depuis les livrables",
+  pdfReference: "Collez la référence de recherche du rendu PDF",
   pdfFirstPageText: "Texte de la page 1 (facultatif)",
-  pdfInvalidReference:
-    "Saisissez une référence de recherche valide provenant des livrables.",
+  pdfInvalidReference: "Saisissez une référence de recherche PDF valide.",
   pdfOriginalPage: "Ouvrir la page PDF d’origine",
   pdfExtractionGap:
     "L’extraction initiale n’a trouvé aucun texte lisible sur cette page.",

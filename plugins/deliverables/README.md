@@ -578,7 +578,12 @@ with `make generate`. Deliverables implements the Research Artifact contract,
 so its Go definition lives in `contractgen/researchartifact` and publishes
 `contracts/research-artifact.json`; consumers such as Knowledgebase pull that
 descriptor. The author export omits `contractgen/` and carries the published
-contract. Build and export through the ordinary first-party tooling:
+contract. A provider can expose its document reader as a workspace view
+with material `document`. The research link target is JSON with `document`
+and `revision` IDs and an optional `render` containing the render `id` and
+one-based `page`. The view validates that selection before opening it.
+
+Build and export through the ordinary first-party tooling:
 
 ```sh
 node tooling/plugins/build-packages.mjs --plugin deliverables --output /absolute/new/packages

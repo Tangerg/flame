@@ -30,9 +30,9 @@ export const ja = {
   move: "資料を移動",
   targetProject: "移動先のプロジェクト",
   pdfImport: "レンダリング済み PDF を取り込む",
-  pdfReference: "成果物からコピーした調査参照を貼り付けてください",
+  pdfReference: "レンダリング済み PDF の調査参照を貼り付けてください",
   pdfFirstPageText: "1 ページ目のテキスト（任意）",
-  pdfInvalidReference: "成果物から取得した有効な調査参照を入力してください。",
+  pdfInvalidReference: "有効な PDF の調査参照を入力してください。",
   pdfOriginalPage: "PDF の元ページを開く",
   pdfExtractionGap:
     "元の抽出では、このページに読み取れる文字が見つかりませんでした。",

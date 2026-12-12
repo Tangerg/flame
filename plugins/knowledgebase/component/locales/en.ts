@@ -30,9 +30,9 @@ export const en = {
   move: "Move material",
   targetProject: "Destination Project",
   pdfImport: "Import a rendered PDF",
-  pdfReference: "Paste the research reference copied from Deliverables",
+  pdfReference: "Paste the research reference for the rendered PDF",
   pdfFirstPageText: "Text for page 1 (optional)",
-  pdfInvalidReference: "Enter a valid research reference from Deliverables.",
+  pdfInvalidReference: "Enter a valid PDF research reference.",
   pdfOriginalPage: "Open original PDF page",
   pdfExtractionGap:
     "The original extraction found no readable text on this page.",

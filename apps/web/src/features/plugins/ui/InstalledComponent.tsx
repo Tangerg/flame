@@ -67,6 +67,8 @@ import {
   type PluginOperationBinding,
 } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
+import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
+import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
 import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
@@ -299,12 +301,12 @@ function captureViews(
       signal.aborted
         ? undefined
         : navigation.taskViewReference(view(componentId), target, openedTarget),
-    openRelated:
+    openRelatedMaterial:
       owner &&
       (async (
         dependency: string,
         installationId: string,
-        componentId: string,
+        material: string,
         target?: string,
         origin?: HTMLElement,
       ) => {
@@ -317,12 +319,22 @@ function captureViews(
           },
           signal,
         );
-        const admitted = requirements.data.find((entry) => entry.id === dependency);
-        if (!admitted?.bindings.some((binding) => binding.installationId === installationId)) {
-          throw new Error("A related view requires a currently admitted plugin dependency.");
-        }
         signal.throwIfAborted();
-        navigation.openView(packageScopedId(installationId, componentId), { origin, target });
+        const provider = requirements.data
+          .find((entry) => entry.id === dependency)
+          ?.bindings.find((binding) => binding.installationId === installationId);
+        if (!provider)
+          throw new Error("A related view requires a currently admitted plugin dependency.");
+        const matches = lookupExtensionPoint(WORKSPACE_VIEW).filter(
+          (entry) =>
+            !entry.projectView &&
+            entry.material === material &&
+            entry.release?.installationId === installationId &&
+            entry.release.digest === provider.digest,
+        );
+        if (matches.length !== 1)
+          throw new Error("The selected provider must offer exactly one matching workspace view.");
+        navigation.openView(matches[0]!.id, { origin, target });
       }),
     subscribeTarget(listener: (target: string) => void) {
       signal.throwIfAborted();

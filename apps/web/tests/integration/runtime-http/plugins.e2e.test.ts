@@ -21,9 +21,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     await expect(fixture.client.plugins.install({ source: "relative/package" })).rejects.toSatisfy(
       (error: unknown) => error instanceof RpcError && error.data.type === "invalid_params",
     );
-    const defaultTrajectory = (await fixture.client.plugins.list()).data.find(
-      (item) => item.selected.name === "flame.trajectory",
-    )!;
+    const { data: packages } = await fixture.client.plugins.list();
+    const workspaceViews = packages
+      .filter((item) => item.enabled)
+      .flatMap((item) => item.selected.components)
+      .filter((entry) => entry.placement === "workspaceView" && entry.scope === "workspace");
+    for (const role of ["files", "worktrees"]) {
+      expect(workspaceViews.filter((view) => view.material === role)).toHaveLength(1);
+    }
+    const defaultTrajectory = packages.find((item) => item.selected.name === "flame.trajectory")!;
     await fixture.client.plugins.setEnablement({
       installationId: defaultTrajectory.id,
       enabled: false,
@@ -41,7 +47,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       expect(installed.selected.skills).toHaveLength(1);
       await fixture.client.plugins.setEnablement({ installationId: installed.id, enabled: true });
       const component = installed.selected.components.find((value) => value.id === "trajectory")!;
-      expect(component.scope).toBe("session");
+      expect(component).toMatchObject({
+        scope: "session",
+        placement: "workspaceView",
+        material: "trajectory",
+      });
       const effect = installed.selected.components.find(
         (value) => value.placement === "clientEffect",
       )!;

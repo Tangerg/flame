@@ -31,10 +31,9 @@ export const de = {
   move: "Material verschieben",
   targetProject: "Zielprojekt",
   pdfImport: "Gerendertes PDF importieren",
-  pdfReference: "Füge den aus Deliverables kopierten Rechercheverweis ein",
+  pdfReference: "Füge den Rechercheverweis der PDF-Vorschau ein",
   pdfFirstPageText: "Text für Seite 1 (optional)",
-  pdfInvalidReference:
-    "Gib einen gültigen Rechercheverweis aus Deliverables ein.",
+  pdfInvalidReference: "Gib einen gültigen PDF-Rechercheverweis ein.",
   pdfOriginalPage: "PDF-Originalseite öffnen",
   pdfExtractionGap:
     "Auf dieser Seite wurde ursprünglich kein lesbarer Text extrahiert.",

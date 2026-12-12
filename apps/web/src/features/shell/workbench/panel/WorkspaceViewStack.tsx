@@ -19,7 +19,7 @@ import { type InstalledViewIssue } from "@/features/plugins/public/views";
 import { dockViewMarker, WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 import { useT } from "@/lib/i18n/index";
-import { type WorkspaceViewSpec } from "@/features/workspace/public/views";
+import { soleFileBrowser, type WorkspaceViewSpec } from "@/features/workspace/public/views";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import {
   CATALOG_VIEW_TITLE,
@@ -96,8 +96,8 @@ export function WorkspaceViewStack({
   const expiredFolder = main && folderVisit === "expired";
   const preferredBrowserId = scopedFolder?.browserId;
   const browserViewId = preferredBrowserId
-    ? (viewsById.has(preferredBrowserId) ? preferredBrowserId : undefined)
-    : [...viewsById.values()].find((view) => view.fileBrowser)?.id;
+    ? (viewsById.get(preferredBrowserId)?.fileBrowser ? preferredBrowserId : undefined)
+    : soleFileBrowser(viewsById.values())?.id;
   const readingFile =
     browserViewId !== undefined && shown && presentedViewId !== null &&
     fileViewIds.has(presentedViewId) && !expiredFolder;

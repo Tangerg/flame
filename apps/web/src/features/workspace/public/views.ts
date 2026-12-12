@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { PluginReleaseRef } from "@flame/runtime-client/wire";
 import { useLocale, type Label, labelText } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { type ComponentType, type ReactNode } from "react";
@@ -26,6 +27,7 @@ export interface WorkspaceFileRendererSpec {
 export type ContextDockGroupId = "outputs" | "files" | "activity" | "environment";
 
 export interface WorkspaceViewSpec {
+  release?: PluginReleaseRef;
   material?: string;
   id: string;
   title: Label;
@@ -92,6 +94,16 @@ export function describeWorkspaceViews(
       : source;
     return { label: `${label} · ${displaySource}`, unqualified: label, qualifier: displaySource };
   };
+}
+
+export function soleFileBrowser(views: Iterable<WorkspaceViewSpec>): WorkspaceViewSpec | undefined {
+  let browser: WorkspaceViewSpec | undefined;
+  for (const view of views) {
+    if (!view.fileBrowser) continue;
+    if (browser) return undefined;
+    browser = view;
+  }
+  return browser;
 }
 
 export function useWorkspaceViews(): WorkspaceViewSpec[] {

@@ -18,11 +18,10 @@ import type {
   MethodInputs,
   MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import type { readMaterial } from "./operations";
+import { openResearchDocument, type readMaterial } from "./operations";
 
 export const importPDF = "flame.knowledgebase/import-pdf.v1";
 export const correctPDF = "flame.knowledgebase/correct-pdf-page.v1";
-export const researchArtifacts = "research-artifacts";
 type PDFImportSelection = Pick<
   MethodInputs[typeof importPDF],
   "source" | "firstPageText"
@@ -157,27 +156,19 @@ export function PDFPageActions({
   const [draft, setDraft] = useState<PageCorrection>();
   const original = document?.document.pdf;
   if (!original || document.document.project !== project) return null;
-  const open = context.views?.openRelated;
   const hasGap = original.gaps?.some((value) => projectNumber(value) === page);
   const revision = document.document.revision;
   const conflicted =
     draft && String(draft.expectedRevision) !== String(revision);
   return (
     <>
-      {open && (
+      {context.views?.openRelatedMaterial && (
         <Button
           onClick={(event) => {
-            void open(
-              researchArtifacts,
-              original.installationId,
-              "deliverables",
-              JSON.stringify({
-                document: original.id,
-                revision: original.revision,
-                render: { id: original.render, page },
-              }),
-              event.currentTarget,
-            ).catch((cause) => onError(failureText(cause)));
+            void openResearchDocument(context, original, event.currentTarget, {
+              id: original.render,
+              page,
+            })?.catch((cause) => onError(failureText(cause)));
           }}
           variant="ghost"
         >

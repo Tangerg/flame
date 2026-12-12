@@ -429,10 +429,10 @@ export interface ComponentViews {
   reference(componentId: string, target: string): string;
   // Only an inspection of the given opened target can supply a task source.
   taskReference?(componentId: string, target: string, openedTarget: string): string | undefined;
-  openRelated?(
+  openRelatedMaterial?(
     dependency: string,
     installationId: string,
-    componentId: string,
+    material: string,
     target?: string,
     origin?: HTMLElement,
   ): Promise<void>;

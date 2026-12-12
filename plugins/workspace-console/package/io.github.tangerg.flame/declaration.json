@@ -47,6 +47,7 @@
       },
       "scope": "client",
       "placement": "workspaceView",
+      "material": "browser",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "BrowserView",
       "contribution": "console"

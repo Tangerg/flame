@@ -52,6 +52,11 @@ const fileReader = { defaultPlacement: "dock", group: "files" } satisfies DockPl
 const environmentPanel = { defaultPlacement: "main", group: "environment" } satisfies DockPlacement;
 
 const materialDockPlacement = new Map<string, DockPlacement>([
+  ["files", { ...fileReader, icon: "folder" }],
+  ["worktrees", { ...fileReader, icon: "fork" }],
+  ["terminal", { ...fileReader, icon: "terminal" }],
+  ["browser", { ...fileReader, icon: "globe" }],
+  ["trajectory", { defaultPlacement: "dock", group: "activity", icon: "activity" }],
   ["diff", { ...fileReader, icon: "file-diff", minInlineSize: 600 }],
   [
     "document",
@@ -60,22 +65,6 @@ const materialDockPlacement = new Map<string, DockPlacement>([
   ["diagnostics", { ...environmentPanel, icon: "bug" }],
   ["usage", { ...environmentPanel, icon: "chart" }],
   ["usage-live", { defaultPlacement: "dock", group: "environment", icon: "gauge" }],
-]);
-
-const installedWorkspaceViews = new Map<string, Pick<WorkspaceViewSpec, "dock" | "fileBrowser">>([
-  [
-    tupleKey("flame.file-browser", "files"),
-    { dock: { ...fileReader, icon: "folder" }, fileBrowser: true },
-  ],
-  [tupleKey("flame.task-worktrees", "tasks"), { dock: { ...fileReader, icon: "fork" } }],
-  [tupleKey("flame.workspace-console", "terminal"), { dock: { ...fileReader, icon: "terminal" } }],
-  [tupleKey("flame.workspace-console", "browser"), { dock: { ...fileReader, icon: "globe" } }],
-  [
-    tupleKey("flame.trajectory", "trajectory"),
-    {
-      dock: { defaultPlacement: "dock", group: "activity", icon: "activity" },
-    },
-  ],
 ]);
 
 export function operationBinding(
@@ -373,19 +362,21 @@ function contributePlacedComponent(
       { key: id },
     );
   }
-  const installedView = placement === "workspaceView"
-    ? installedWorkspaceViews.get(tupleKey(installation.selected.name, entry.id))
-    : undefined;
   lifetime.add(
     WORKSPACE_VIEW,
     {
       id,
       ...installedWorkspaceViewTitle(installation, entry),
+      release: { installationId: installation.id, digest: installation.selected.digest },
       material: entry.material,
-      dock: placement === "workspaceView"
-        ? (entry.material ? materialDockPlacement.get(entry.material) : undefined) ?? installedView?.dock
-        : undefined,
-      fileBrowser: installedView?.fileBrowser,
+      dock:
+        placement === "workspaceView" && entry.material
+          ? materialDockPlacement.get(entry.material)
+          : undefined,
+      fileBrowser:
+        placement === "workspaceView" && entry.scope === "workspace" && entry.material === "files"
+          ? true
+          : undefined,
       projectView: placement === "projectView",
       resource: placement === "workspaceView" && entry.scope === "client",
       component: PlacedComponent,

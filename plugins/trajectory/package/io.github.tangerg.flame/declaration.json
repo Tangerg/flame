@@ -49,6 +49,7 @@
       },
       "scope": "session",
       "placement": "workspaceView",
+      "material": "trajectory",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "Trajectory"
     },

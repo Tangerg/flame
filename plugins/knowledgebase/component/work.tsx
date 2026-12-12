@@ -26,8 +26,11 @@ import type {
   MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { citationTarget, researchTarget, researchView } from "./researchTarget";
-import type { ResearchOperations } from "./operations";
-import { researchArtifacts } from "./pdfMaterial";
+import {
+  openResearchDocument,
+  researchArtifacts,
+  type ResearchOperations,
+} from "./operations";
 
 export const listWork = "flame.knowledgebase/list-work.v1";
 export const readWork = "flame.knowledgebase/read-work.v1";
@@ -203,9 +206,15 @@ export function WorkReview({
     (selected) =>
       !currentClaims.some((claim) => sameClaimVersion(claim, selected)),
   );
+  const selected = draft.artifact.installationId;
+  const provider = selected
+    ? providers.find((id) => id === selected)
+    : providers.length === 1
+      ? providers[0]
+      : undefined;
   const canSubmit =
     claims !== undefined &&
-    providers.length > 0 &&
+    provider !== undefined &&
     draft.claims.length > 0 &&
     unavailableClaims.length === 0;
   function selectClaim(claim: SelectedClaim, checked: boolean) {
@@ -251,20 +260,10 @@ export function WorkReview({
   }
   function openArtifact(work: Work, latest: boolean, origin: HTMLElement) {
     if (!work.artifact || !work.evidence) return;
-    const { id: document, revision, installationId } = work.artifact;
-    const target = JSON.stringify({
-      document,
-      revision: latest ? work.evidence.head : revision,
-    });
-    void context.views
-      ?.openRelated?.(
-        researchArtifacts,
-        installationId,
-        "deliverables",
-        target,
-        origin,
-      )
-      .catch((cause) => setError(failureText(cause) ?? t.error));
+    const revision = latest ? work.evidence.head : work.artifact.revision;
+    if (!revision) return;
+    void openResearchDocument(context, { ...work.artifact, revision }, origin)
+      ?.catch((cause) => setError(failureText(cause) ?? t.error));
   }
   function editAcceptance(work: Work) {
     if (!work.artifact || !work.method || !work.evidence) return;
@@ -347,6 +346,7 @@ export function WorkReview({
           {visible.artifact && (
             <FormActions label={t.title}>
               <Button
+                disabled={!context.views?.openRelatedMaterial}
                 onClick={(event) =>
                   openArtifact(visible, false, event.currentTarget)
                 }
@@ -356,6 +356,7 @@ export function WorkReview({
                 {t.pinned}
               </Button>
               <Button
+                disabled={!context.views?.openRelatedMaterial || !visible.evidence?.head}
                 onClick={(event) =>
                   openArtifact(visible, true, event.currentTarget)
                 }
@@ -414,9 +415,7 @@ export function WorkReview({
                 revision,
               })),
               artifact: {
-                ...draft.artifact,
-                installationId:
-                  draft.artifact.installationId || providers[0] || "",
+                installationId: provider,
                 id: draft.artifact.id.trim(),
                 revision: draft.artifact.revision.trim(),
               },
@@ -509,10 +508,10 @@ export function WorkReview({
               );
             })}
           </fieldset>
-          {providers.length > 1 && (
+          {(providers.length > 1 || (selected && !provider)) && (
             <FormField label={t.provider}>
               <Select
-                value={draft.artifact.installationId || providers[0]}
+                value={provider ?? null}
                 onValueChange={(installationId) =>
                   installationId !== null &&
                   setDraft({

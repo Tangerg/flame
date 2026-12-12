@@ -107,6 +107,10 @@ describe("Workspace Console through the installed package", () => {
       "browser",
       "terminal",
     ]);
+    expect(installation.selected.components.find(({ id }) => id === surface)).toMatchObject({
+      placement: "workspaceView",
+      material: surface,
+    });
     const contribution = installation.selected.contributions.find(({ id }) => id === "console");
     if (!contribution) throw new Error("Workspace Console has no callable contribution");
     const lifetime = new AbortController();

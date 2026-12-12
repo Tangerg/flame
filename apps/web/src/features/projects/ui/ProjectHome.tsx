@@ -19,7 +19,7 @@ import { useProjectHomeTarget } from "@/features/projects/application/projectHom
 import { useProjects, type ProjectSummary } from "@/features/projects/application/projectQueries";
 import { ProjectNameDialog } from "@/features/projects/ui/ProjectNameDialog";
 import { ProjectOverview } from "@/features/projects/ui/ProjectOverview";
-import { useWorkspaceViews } from "@/features/workspace/public/views";
+import { soleFileBrowser, useWorkspaceViews } from "@/features/workspace/public/views";
 import { space } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
@@ -64,7 +64,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const access = useProjectsAccess();
   const actions = useWorkIndexActions();
   const directory = useWorkingDirectory();
-  const browser = useWorkspaceViews().find((view) => view.fileBrowser);
+  const browser = soleFileBrowser(useWorkspaceViews());
   const [edit, setEdit] = useState<ProjectEdit | null>(null);
   const [pending, setPending] = useState<ProjectAction | null>(null);
   const manageTrigger = useRef<HTMLButtonElement>(null);

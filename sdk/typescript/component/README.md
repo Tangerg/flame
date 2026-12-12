@@ -217,11 +217,17 @@ retires the captured context. Calls honor its signal and track boundary. A
 component may publish an optional generic material key for a navigation consumer;
 the loader projects it without a business-specific branch.
 
-`context.views.open` and `openRelated` use the Host's ordinary opening rule for
-the installed view. The captured target and origin still carry its item and
-return context. Opening the same material from a command or result uses the
-same default location; the Host can present a document beside an active Session
-or in the main pane when a Dock is unavailable.
+`context.views.open` opens a component of the same installation.
+Use `openRelatedMaterial(dependency, installationId, material, target?, origin?)`
+for a declared dependency. Its bound release must contribute exactly one
+workspace view for that material. The provider and consumer agree on the
+opaque target. The provider chooses its own component ID.
+
+The Host chooses the initial location by material. `files`, `worktrees`, `browser`,
+`terminal`, `trajectory`, `diff`, `document` and `usage-live` open in
+the Dock when available. `diagnostics` and `usage` open in the
+main pane by default. A workspace-scoped `files` view can accompany a file
+reader. Automatic navigation requires a single eligible file browser.
 
 Within one workspace, a `workspaceChangesAction` keeps its mounted source
 control across file-focus revisions so the Host can restore focus when the user

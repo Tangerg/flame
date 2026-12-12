@@ -30,10 +30,9 @@ export const es = {
   move: "Mover material",
   targetProject: "Proyecto de destino",
   pdfImport: "Importar un PDF renderizado",
-  pdfReference: "Pega la referencia de investigación copiada de Entregables",
+  pdfReference: "Pega la referencia de investigación del PDF renderizado",
   pdfFirstPageText: "Texto de la página 1 (opcional)",
-  pdfInvalidReference:
-    "Introduce una referencia de investigación válida de Entregables.",
+  pdfInvalidReference: "Introduce una referencia de investigación de PDF válida.",
   pdfOriginalPage: "Abrir la página original del PDF",
   pdfExtractionGap:
     "La extracción original no encontró texto legible en esta página.",

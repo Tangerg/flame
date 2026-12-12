@@ -6,6 +6,23 @@ import {
   type MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 
+export const researchArtifacts = "research-artifacts";
+
+export function openResearchDocument(
+  context: ComponentContext,
+  source: { installationId: string; id: string; revision: string },
+  origin: HTMLElement,
+  render?: { id: string; page: number },
+) {
+  return context.views?.openRelatedMaterial?.(
+    researchArtifacts,
+    source.installationId,
+    "document",
+    JSON.stringify({ document: source.id, revision: source.revision, render }),
+    origin,
+  );
+}
+
 export const importMaterial = "flame.knowledgebase/import.v1";
 export const readMaterial = "flame.knowledgebase/read.v2";
 
