@@ -319,7 +319,7 @@
   "goal.error.pause": "無法暫停目標",
   "goal.error.resume": "無法繼續目標",
   "goal.error.clear": "無法清除目標",
-  "slash.goal": "設定一個讓智慧代理持續追求的目標",
+  "slash.goal": "設定目標並持續追蹤",
   "goal.error.unavailable": "現在無法設定目標——該 Runtime 可能不支援目標，或者已有一個在執行",
   "goal.replace.title": "替換目前的目標？",
   "goal.replace.body": "「{{objective}}」將就此結束，對話會保留。",

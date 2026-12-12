@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
+import { color, corner, motion, space } from "@flame/ui/tokens.stylex";
+import { Icon } from "@/ui/icons/index";
 import { labelText, useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -14,20 +15,61 @@ import { useRuntimeCommandsAvailable } from "@/features/connection/public/servic
 import { needsProviderSetup, useProviders } from "@/features/providers/public/queries";
 import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
 
-const MAX_STARTERS = 2;
+const MAX_COMMANDS = 2;
 
 const styles = stylex.create({
   list: {
     display: "flex",
     flexWrap: "wrap",
-    gap: space.s1,
+    justifyContent: "center",
+    gap: space.s2,
     minWidth: 0,
-    // A small Button's label sits s2 inside its fill, which bleeds past the Composer text edge.
-    paddingInline: `calc(var(--composer-editor-start) - ${space.s2})`,
+  },
+  suggestion: {
+    paddingInline: space.s4,
+    "--starter-active": {
+      default: "0",
+      ":focus-visible": "1",
+      "@media (hover: hover)": { ":hover": "1" },
+    },
+  },
+  label: {
+    minWidth: 0,
+    position: "relative",
+    insetInlineEnd: `calc(var(--starter-active) * ${space.s1_5})`,
+    transitionProperty: "inset-inline-end",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeState,
+  },
+  arrow: {
+    display: "flex",
+    position: "absolute",
+    insetInlineEnd: space.s1_5,
+    color: color.muted,
+    opacity: "var(--starter-active)",
+    transform: { default: null, ":dir(rtl)": "scaleX(-1)" },
+    transitionProperty: "opacity",
+    transitionDuration: motion.fast,
   },
   // Keeps its room while a draft exists so the centered Composer does not move under typing.
   withheld: { visibility: "hidden" },
 });
+
+function Starter({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={onClick}
+      {...stylex.props(styles.suggestion, corner.pill)}
+    >
+      <span {...stylex.props(styles.label)}>{label}</span>
+      <span aria-hidden {...stylex.props(styles.arrow)}>
+        <Icon name="chevron-right" size="xs" />
+      </span>
+    </Button>
+  );
+}
 
 // A starter only begins the draft; the person completes and sends it.
 function ComposerStarters() {
@@ -57,29 +99,23 @@ function ComposerStarters() {
       {...stylex.props(styles.list, !blank && styles.withheld)}
     >
       {material && (
-        <Button
-          size="sm"
-          variant="ghost"
+        <Starter
+          label={t(`composer.starters.${material}`)}
           onClick={() => {
             composerAccess.startFileReference(t(`composer.starters.${material}.prompt`));
             focusComposer(composerAccess);
           }}
-        >
-          {t(`composer.starters.${material}`)}
-        </Button>
+        />
       )}
-      {starters.slice(0, MAX_STARTERS).map(({ command, description }) => (
-        <Button
+      {starters.slice(0, MAX_COMMANDS).map(({ command, description }) => (
+        <Starter
           key={command}
-          size="sm"
-          variant="ghost"
+          label={labelText(description, t)}
           onClick={() => {
             startComposerSlashCommand(composerAccess, command);
             focusComposer(composerAccess);
           }}
-        >
-          {labelText(description, t)}
-        </Button>
+        />
       ))}
     </div>
   );

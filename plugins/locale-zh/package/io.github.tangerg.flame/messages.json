@@ -325,7 +325,7 @@
   "goal.error.pause": "无法暂停目标",
   "goal.error.resume": "无法继续目标",
   "goal.error.clear": "无法清除目标",
-  "slash.goal": "设定一个让智能体持续追求的目标",
+  "slash.goal": "设定目标并持续跟进",
   "goal.error.unavailable": "现在无法设定目标——该 Runtime 可能不支持目标，或者已有一个在运行",
   "goal.replace.title": "替换当前目标？",
   "goal.replace.body": "“{{objective}}”将就此结束，对话会保留。",

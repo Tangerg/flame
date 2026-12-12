@@ -761,11 +761,12 @@ subagent's detail keeps that identity pinned above a region named after it. A
 delegated Run carries no user input of its own: its instructions are the
 delegation's arguments, so every user bubble is something the person wrote.
 
-An empty conversation keeps its welcome heading separate from controls. Above
-the editor, the working path and Project lead the context row. The working
-location and Git checkout follow at the trailing edge or wrap below the
-controls when space is tight. A Runtime sharing
-the desktop filesystem reads "This computer". A named remote Runtime appears
+An empty conversation keeps its welcome heading separate from controls. In a
+short pane the companion sits beside the heading, leaving room for the editor
+and suggested prompts. Above the editor, the working path and Project lead
+the context row. The working location and Git checkout follow at the trailing
+edge or wrap below the controls when space is tight. A Runtime sharing the
+desktop filesystem reads "This computer". A named remote Runtime appears
 under its verified registration. Other connections show the host and any route
 prefix. Connection settings show the full address. The folder control chooses
 an initial folder or changes the current Session's working directory. Moving a
@@ -780,11 +781,12 @@ New session on the Project home uses that Project, including the sidebar and
 keyboard actions. It opens the folder dialog when the target has no available
 folder. The folder dialog names the Project and the Runtime that owns the path.
 
-A new Session with a folder may offer up to two starters beneath the Composer:
-slash commands whose owners mark them usable with no prior conversation, such as
-`/goal` while a goal provider is selected and `/explain` from the coding prompts.
-A starter only begins the draft with its command and focuses the Composer; the
-person completes and sends it. Starters appear only while a message can be sent
+A new Session with a folder may offer a file reference and up to two commands
+that work without prior conversation, such as `/goal` and `/explain`.
+Center the suggested prompts beneath the Composer. Each uses an outlined pill
+with a trailing chevron on hover and keyboard focus. Starting one inserts the
+reference prompt or command and focuses the editor. The person completes and
+sends the draft. Starters appear only while a message can be sent
 and the provider is set up, follow the installed plugins, and yield to a draft
 without giving up their room, so the centered Composer does not move under typing.
 

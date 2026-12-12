@@ -46,6 +46,9 @@ import {
   notificationInsets,
 } from "@/features/shell/workbench/panel/notificationSpace";
 import { useHistoryLoading } from "./historyLoading";
+
+const shortWelcome = "@container empty-conversation (max-height: 36rem)";
+
 const cst = stylex.create({
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },
   notices: {
@@ -68,7 +71,7 @@ const cst = stylex.create({
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "safe center",
-    gap: space.s5,
+    gap: { default: space.s5, [shortWelcome]: space.s3 },
     overflowY: "auto",
     overscrollBehavior: "contain",
     scrollPaddingBlock: space.s2,
@@ -76,28 +79,19 @@ const cst = stylex.create({
   },
   identity: {
     display: "flex",
-    flexDirection: "column",
-    gap: {
-      default: space.s4,
-      "@container empty-conversation (max-height: 30rem)": space.s3,
-    },
+    flexDirection: { default: "column", [shortWelcome]: "row" },
+    alignItems: "center",
+    justifyContent: "center",
+    gap: { default: space.s4, [shortWelcome]: space.s2 },
   },
   companion: {
     display: "block",
-    alignSelf: "center",
     flexShrink: 0,
-    width: {
-      default: space.s24,
-      "@container empty-conversation (max-height: 30rem)": space.s16,
-    },
-    height: {
-      default: space.s24,
-      "@container empty-conversation (max-height: 30rem)": space.s16,
-    },
+    width: { default: space.s24, [shortWelcome]: space.s10 },
+    height: { default: space.s24, [shortWelcome]: space.s10 },
     objectFit: "contain",
   },
   heading: {
-    marginInline: "auto",
     maxWidth: "620px",
     textWrap: "balance",
     textAlign: "center",
