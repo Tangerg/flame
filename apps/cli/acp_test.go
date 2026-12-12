@@ -171,11 +171,11 @@ func TestProductionACPAgent(t *testing.T) {
 		}
 
 		const resourceName, resourceURI, closingText = "Reference", "https://example.invalid/reference", "  finish here  "
-		reply, err := promptAndWait(ctx, session, &acp.PromptParams{Prompt: []acp.ContentBlock{
+		reply, err := sendACPPrompt(t, ctx, session,
 			&acp.TextContent{Text: runtimefixture.DelegateApprovalProbe},
 			&acp.ResourceLink{Name: resourceName, URI: resourceURI},
 			&acp.TextContent{Text: closingText},
-		}})
+		).Wait(ctx)
 		if err != nil || reply.StopReason != acp.StopReasonEndTurn {
 			t.Fatalf("approved ACP prompt = %+v, %v", reply, err)
 		}
@@ -266,15 +266,15 @@ func TestProductionACPAgent(t *testing.T) {
 	scenario("cancel streamed output", func(t *testing.T, ctx context.Context) {
 		conn := connect(t, ctx)
 		streaming := open(t, ctx, conn, workspace)
-		startACPCancelPrompt(t, ctx, streaming, cancelPrompt, func() {
-			for {
-				note := receiveACP(t, ctx, updates)
-				update, ok := note.Update.(*acp.AgentMessageChunk)
-				if note.SessionID == streaming.ID() && ok && acpContentText(update.Content) == fragment {
-					return
-				}
+		turn := sendACPPrompt(t, ctx, streaming, &acp.TextContent{Text: cancelPrompt})
+		for {
+			note := receiveACP(t, ctx, updates)
+			update, ok := note.Update.(*acp.AgentMessageChunk)
+			if note.SessionID == streaming.ID() && ok && acpContentText(update.Content) == fragment {
+				break
 			}
-		})
+		}
+		cancelACPTurn(t, ctx, turn)
 		receiveACP(t, ctx, providerStopped)
 
 		checkRun(t, streaming, protocol.RunStatusFinished, runoutcome.Lost)
@@ -283,21 +283,20 @@ func TestProductionACPAgent(t *testing.T) {
 	scenario("cancel a parked permission", func(t *testing.T, ctx context.Context) {
 		conn := connect(t, ctx)
 		waiting := open(t, ctx, conn, workspace)
-		startACPCancelPrompt(t, ctx, waiting, runtimefixture.DelegateApprovalProbe, func() {
-			if request := receiveACP(t, ctx, permissions); request.SessionID != waiting.ID() {
-				t.Fatalf("permission session = %s, want %s", request.SessionID, waiting.ID())
-			}
-		})
+		turn := sendACPPrompt(t, ctx, waiting, &acp.TextContent{Text: runtimefixture.DelegateApprovalProbe})
+		if request := receiveACP(t, ctx, permissions); request.SessionID != waiting.ID() {
+			t.Fatalf("permission session = %s, want %s", request.SessionID, waiting.ID())
+		}
+		cancelACPTurn(t, ctx, turn)
 		checkRun(t, waiting, protocol.RunStatusFinished, runoutcome.Canceled)
 	})
 	scenario("disconnect while permission is pending", func(t *testing.T, ctx context.Context) {
 		conn := connect(t, ctx)
 		detached := open(t, ctx, conn, workspace)
+		turn := sendACPPrompt(t, ctx, detached, &acp.TextContent{Text: runtimefixture.DelegateApprovalProbe})
 		promptClosed := make(chan error, 1)
 		go func() {
-			_, err := promptAndWait(ctx, detached, &acp.PromptParams{Prompt: []acp.ContentBlock{
-				&acp.TextContent{Text: runtimefixture.DelegateApprovalProbe},
-			}})
+			_, err := turn.Wait(ctx)
 			promptClosed <- err
 		}()
 		select {
@@ -323,8 +322,6 @@ func TestProductionACPAgent(t *testing.T) {
 
 func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
 	binary := standaloneBinary(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
 	continueReply := make(chan struct{})
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -373,19 +370,14 @@ func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
 	conn := connectACPBinary(t, ctx, client, binary, workspace, environment)
 	session, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: workspace, McpServers: []acp.McpServer{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	finished := make(chan error, 1)
-	go func() {
-		reply, err := promptAndWait(ctx, session, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: "Return two text blocks."}}})
-		if err == nil && reply.StopReason != acp.StopReasonEndTurn {
-			err = fmt.Errorf("stop reason = %s, want end_turn", reply.StopReason)
-		}
-		finished <- err
-	}()
+	turn := sendACPPrompt(t, ctx, session, &acp.TextContent{Text: "Return two text blocks."})
 	for {
 		note := receiveACP(t, ctx, updates)
 		if chunk, ok := note.Update.(*acp.AgentMessageChunk); note.SessionID == session.ID() && ok {
@@ -396,8 +388,8 @@ func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
 		}
 	}
 	close(continueReply)
-	if err := receiveACP(t, ctx, finished); err != nil {
-		t.Fatalf("ACP prompt failed after receiving a valid two-block answer: %v", err)
+	if reply, err := turn.Wait(ctx); err != nil || reply.StopReason != acp.StopReasonEndTurn {
+		t.Fatalf("two-block ACP prompt = %+v, %v", reply, err)
 	}
 	if remainder := acpAssistantText(drainACPUpdates(updates, session.ID())); remainder != "Beta" {
 		t.Fatalf("remaining ACP output = %q, want Beta", remainder)
@@ -430,22 +422,22 @@ func connectACPBinary(t *testing.T, ctx context.Context, client *acp.Client, bin
 	return conn
 }
 
-func startACPCancelPrompt(t *testing.T, ctx context.Context, session *acp.ClientSession, text string, waitForTurn func()) {
+func sendACPPrompt(t *testing.T, ctx context.Context, session *acp.ClientSession, blocks ...acp.ContentBlock) *acp.PromptTurn {
 	t.Helper()
-	signal := make(chan error, 1)
-	go func() {
-		reply, err := promptAndWait(ctx, session, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: text}}})
-		if err == nil && reply.StopReason != acp.StopReasonCancelled {
-			err = fmt.Errorf("stop reason = %s, want cancelled", reply.StopReason)
-		}
-		signal <- err
-	}()
-	waitForTurn()
-	if err := session.Cancel(ctx, nil); err != nil {
+	turn, err := session.Prompt(ctx, &acp.PromptParams{Prompt: blocks})
+	if err != nil {
+		t.Fatalf("send ACP prompt: %v", err)
+	}
+	return turn
+}
+
+func cancelACPTurn(t *testing.T, ctx context.Context, turn *acp.PromptTurn) {
+	t.Helper()
+	if err := turn.Cancel(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := receiveACP(t, ctx, signal); err != nil {
-		t.Fatalf("wait for cancelled ACP prompt: %v", err)
+	if reply, err := turn.Wait(ctx); err != nil || reply.StopReason != acp.StopReasonCancelled {
+		t.Fatalf("cancelled ACP prompt = %+v, %v", reply, err)
 	}
 }
 
@@ -489,12 +481,4 @@ func acpContentText(content acp.ContentBlock) string {
 		return text.Text
 	}
 	return ""
-}
-
-func promptAndWait(ctx context.Context, session *acp.ClientSession, params *acp.PromptParams) (*acp.PromptResponse, error) {
-	turn, err := session.Prompt(ctx, params)
-	if err != nil {
-		return nil, err
-	}
-	return turn.Wait(ctx)
 }
