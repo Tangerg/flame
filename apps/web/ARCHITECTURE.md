@@ -343,25 +343,19 @@ The generation reads Runtime admission directly before reconciling its resources
 publishes that snapshot into the Settings query cache. Cancelling or refreshing that
 cache cannot cancel realization or create a contribution transition.
 
-Extension contribution handles preserve Dougong's `update` operation. The SDK
-translates the item into its existing envelope without withdrawing the
-contribution or changing its domain key, owner, or precedence. Dynamic appearance
-preferences update the same contribution, so readers never observe a temporary
-missing theme. Extension point identity and key policy are captured and immutable.
-Contribution options are captured when registered; `update` never rereads the caller's
-options. Ordering belongs only to the contribution value's `order`; the registration
-options and envelope carry no separate sorting hint.
-The kernel reads contribution values through Dougong's `ContributionView.retain`
-leases and disposes them when the view reports a new snapshot, so a retiring
-contribution scope withdraws its values before its lifetime stops.
+Dougong identifies each contribution by its installation and key. Flame captures
+the extension point's key policy and registration options, then passes the value
+directly to Dougong. Updating a theme preserves its identity and precedence
+without temporarily withdrawing it. The kernel uses `retainContributions` to
+select the last contribution per key for single-valued points and all entries for
+multi-valued points. Flame orders the selection by the values' `order` field.
+Dougong releases the previous selection's leases when the view changes or closes.
 
 Dougong's `SerialQueue` owns ordered execution. Client task cohorts partition
 queues by product identity and fence retired generations, releasing pending
 callers even when a remote operation ignores cancellation. Retirement cannot
 start queued dependencies or publish a late result into a successor generation.
-Each `settled()` barrier covers only previously submitted work. A cohort releases
-an identity's queue only if that barrier still belongs to its latest registration;
-it does not infer the queue's current work from Promise identity.
+Only the latest registration for an identity can remove its queue when the caller leaves.
 
 ## Query ownership
 
@@ -385,10 +379,10 @@ Agent usage query keys include the owning instance. Replacing a gateway or
 retiring its Workspace observation only invalidates that instance's usage
 queries, even when another renderer reads the same Session ID.
 
-Each data provider owns its read generation. Adding another provider to the same Host
-preserves unchanged providers and their pending reads. Replacement or removal retires
-only the affected provider; Host replacement retires every predecessor provider. Cache
-handoff checks that exact provider identity, so unrelated contributions cannot strand it.
+For each query key, Flame keeps cached data and pending reads only while the Host,
+Dougong installation and provider value all remain the same. An installation taking
+over a key starts fresh even if it shares the previous provider object. Changes to
+other keys leave the existing reads intact.
 
 A complete list uses the SDK's paging surface. A deliberately bounded preview
 names its limit. Awaiting one page and discarding its continuation is not a

@@ -3,12 +3,11 @@ import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { useMemo, useSyncExternalStore } from "react";
 import { type Query, type QueryCache, type UseQueryResult } from "@tanstack/react-query";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Host } from "dougong";
+import type { Host, RetainedContribution } from "dougong";
 import { queryClient } from "@/lib/queryClient";
-import { type RetainedContribution } from "dougong";
-import { DATA_PROVIDER } from "@/extensions/dataProvider";
+import { DATA_PROVIDER, type DataProviderSpec } from "@/extensions/dataProvider";
 import { contributionsTo, publishedKernel, subscribeContributions } from "@/extensions/kernel";
-import { type DataProviderSpec } from "@/extensions/dataProvider";
+
 const STATIC_QUERY_OPTIONS = {
   staleTime: 5 * 60_000,
   refetchOnWindowFocus: false as const,
@@ -17,17 +16,14 @@ const STATIC_QUERY_OPTIONS = {
 class DataProviderGeneration {
   readonly #lifetime = new AbortController();
 
-  constructor(readonly provider: DataProviderSpec) {}
+  constructor(readonly entry: RetainedContribution<DataProviderSpec>) {}
 
   async load<T, P>(params: P | undefined, querySignal: AbortSignal): Promise<T> {
     this.#lifetime.signal.throwIfAborted();
     const attempt = AbortSignal.any([querySignal, this.#lifetime.signal]);
-    const value = await (this.provider.fetcher as (params?: P, signal?: AbortSignal) => Promise<T>)(
-      params,
-      attempt,
-    );
+    const value = await this.entry.value.fetcher(params, attempt);
     this.#lifetime.signal.throwIfAborted();
-    return value;
+    return value as T;
   }
 
   retire(): void {
@@ -39,7 +35,7 @@ class DataQueryOwner {
   #owner: Host | undefined = publishedKernel();
   #entries: ReadonlyArray<RetainedContribution<DataProviderSpec>> = contributionsTo(DATA_PROVIDER);
   #providers = new Map(
-    this.#entries.map(({ key, value }) => [key, new DataProviderGeneration(value)]),
+    this.#entries.map((entry) => [entry.key, new DataProviderGeneration(entry)]),
   );
   readonly #unsubscribe: () => void;
   #disposed = false;
@@ -69,14 +65,13 @@ class DataQueryOwner {
     if (owner === this.#owner && entries === this.#entries) return;
     const predecessor = this.#providers;
     const successor = new Map(
-      entries.map(({ key, value }) => {
-        const previous = predecessor.get(key);
-        return [
-          key,
-          owner === this.#owner && previous?.provider === value
-            ? previous
-            : new DataProviderGeneration(value),
-        ] as const;
+      entries.map((entry) => {
+        const previous = predecessor.get(entry.key);
+        const unchanged =
+          owner === this.#owner &&
+          previous?.entry.installation === entry.installation &&
+          previous.entry.value === entry.value;
+        return [entry.key, unchanged ? previous : new DataProviderGeneration(entry)] as const;
       }),
     );
     this.#owner = owner;

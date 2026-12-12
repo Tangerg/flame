@@ -12,11 +12,14 @@ import {
 } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
+import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { fetchParameterizedData } from "@/extensions/dataQuery";
 import { definePlugin } from "@/extensions/definePlugin";
+import { lookupExtensionOwner } from "@/extensions/selectors/extensions";
 import { registerAgentDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
 import {
   readRuntimeSessionSummaries,
+  readRuntimeSessionSummary,
   toAgentSessionSummary,
 } from "@/features/agent/adapters/runtimeSessionSummary";
 import { editAgentSession } from "@/features/agent/application/session/editSession";
@@ -24,6 +27,7 @@ import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
 import { buildWorkIndex } from "@/features/navigation/application/buildWorkIndex";
 import {
   AGENT_SESSIONS_KEY,
+  AGENT_SESSION_SUMMARY_KEY,
   fetchAgentSessionSummary,
   type AgentSessionSummary,
 } from "@/features/agent/application/session/sessionQueries";
@@ -339,6 +343,42 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         await fixture.client.sessions.delete(asSessionId(session.id));
       await fixture.client.sessions.delete(asSessionId(seed.id));
     }
+  }, 30_000);
+
+  it("refreshes the Session summary when a new installation reuses the same provider", async () => {
+    const session = await fixture.client.sessions.create({ title: "Original title" });
+    const sessionId = asSessionId(session.id);
+    onTestFinished(async () => {
+      await fixture.client.sessions.delete(sessionId);
+    });
+    const provider = {
+      key: AGENT_SESSION_SUMMARY_KEY,
+      fetcher: () => readRuntimeSessionSummary(fixture.client, sessionId),
+    };
+    const plugin = definePlugin({
+      name: "flame.test.summary",
+      setup({ contributions }) {
+        contributions.add(DATA_PROVIDER, provider);
+      },
+    });
+    const host = await startKernel([plugin]);
+    onTestFinished(() => stopKernel(host));
+    await expect(fetchAgentSessionSummary(sessionId)).resolves.toMatchObject({
+      title: session.title,
+    });
+    const updated = await fixture.client.sessions.update({
+      sessionId,
+      expectedRevision: session.revision,
+      title: "Updated title",
+    });
+
+    const change = host.change();
+    change.install("flame.test.replacement", { plugin });
+    await host.apply(await host.plan(change));
+    expect(lookupExtensionOwner(DATA_PROVIDER, provider.key)).toBe("flame.test.replacement");
+    await expect(fetchAgentSessionSummary(sessionId)).resolves.toEqual(
+      toAgentSessionSummary(updated),
+    );
   }, 30_000);
 
   it("retires an approval policy read that completes after reconnection", async () => {
