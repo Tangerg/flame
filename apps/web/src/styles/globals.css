@@ -995,12 +995,8 @@ body:has([data-slot="notification-toast"])
   backdrop-filter: var(--composer-backdrop);
 }
 
-.agent-composer-surface:has([data-slot="composer-input"]:focus):not([data-dropping]) {
+.agent-composer-surface:has([data-slot="composer-input"]:focus) {
   --composer-fill: color-mix(in oklab, var(--default) 25%, var(--app-composer-surface));
-}
-
-.agent-composer-surface[data-dropping] {
-  outline: var(--focus-ring);
 }
 
 @media (forced-colors: active) {
@@ -1008,7 +1004,10 @@ body:has([data-slot="notification-toast"])
     outline: 1px solid CanvasText;
   }
 
-  .agent-composer-surface:has([data-slot="composer-input"]:focus-visible) {
+  .agent-composer-surface:has(
+    [data-slot="composer-input"]:focus-visible,
+    [data-slot="composer-drop-cue"]
+  ) {
     outline: var(--focus-ring);
   }
 }

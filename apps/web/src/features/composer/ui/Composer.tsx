@@ -8,7 +8,10 @@ import { useLocale, useT } from "@/lib/i18n/index";
 import { isImageFile } from "@/features/composer/adapters/imageFiles";
 import { type ComposerImageIntake } from "@/features/composer/application/state";
 import { Slot } from "@/extensions/host/Slot";
-import { ComposerAttachments, draftAttachmentNames } from "@/features/composer/ui/ComposerAttachments";
+import {
+  ComposerAttachments,
+  draftAttachmentNames,
+} from "@/features/composer/ui/ComposerAttachments";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
 import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
@@ -97,7 +100,6 @@ export function Composer({
       ref={bindSurface}
       data-slot="composer-root"
       data-surface-pending={draftLoading ? "" : undefined}
-      data-dropping={dropping ? "" : undefined}
       className={stylex.props(composerStyles.surface).className}
     >
       <ComposerImageDelivery

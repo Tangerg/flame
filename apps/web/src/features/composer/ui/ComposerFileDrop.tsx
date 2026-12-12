@@ -39,10 +39,6 @@ export function useComposerFileDrop(
         preventUnhandled.start();
         return true;
       },
-      onDragStart({ source }) {
-        if (!current() || observed !== source) return;
-        setDragging(true);
-      },
       onDrop() {
         if (phase === "retired") return;
         observed = null;
@@ -54,6 +50,8 @@ export function useComposerFileDrop(
     const stopTarget = dropTargetForExternal({
       element,
       canDrop: (args) => current() && observed === args.source && containsFiles(args),
+      onDragEnter: () => setDragging(true),
+      onDragLeave: () => setDragging(false),
       onDrop({ source, location }) {
         if (!current() || !observed || location.current.dropTargets[0]?.element !== element) return;
         deliver(getFiles({ source }), intake);
@@ -95,7 +93,7 @@ export function ComposerFileDropCue({ acceptsImages }: { acceptsImages: boolean 
       aria-live="polite"
       {...stylex.props(composerStyles.dropCue, !acceptsImages && composerStyles.dropCueRefused)}
     >
-      <Icon name={acceptsImages ? "image" : "alert"} size="md" />
+      <Icon name={acceptsImages ? "image" : "alert"} size="lg" />
       <span {...stylex.props(composerStyles.dropLabel, typeStep.uiMd)}>
         {acceptsImages ? t("composer.drop.files") : t("composer.attachImage.unsupported")}
       </span>

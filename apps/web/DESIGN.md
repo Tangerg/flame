@@ -246,7 +246,7 @@ the status ink (`--{accent,success,warning,danger}-soft-foreground`). Titles rea
 Forbidden: accent as a section or card fill, decorative borders, a second
 accent hue, and a bright ring or halo on input focus or click. Bordered inputs
 strengthen their edge on focus. The composer uses an accent caret while editing
-and reserves its accent outline for a file drop.
+and a filled drop target with a status icon during file drags.
 
 ### Semantic palette
 
@@ -926,7 +926,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   the full first row, with approval and submission controls together below it.
   Long model names and translated labels can wrap within their controls.
   Text editing deepens the composer's neutral fill. Toolbar actions show
-  focus on the active control, and file drops have an accent cue. Place the
+  focus on the active control. A file drag shows the drop cue only over the
+  composer. Leaving the target reveals the draft immediately. Place the
   tooltips of the leading and trailing actions beside the toolbar to keep
   the draft visible.
   When focus moves to the conversation, the reading budget reserves the wrapped
