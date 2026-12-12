@@ -22,30 +22,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
-
-type nativePermission struct {
-	ID      string
-	Status  string
-	Options []struct {
-		ID   string
-		Kind string
-	}
-}
-
-type nativeOpenCodeSession struct {
-	ID, NativeID, Agent, Machine, CWD string
-	Connected                         bool
-	Turn                              *struct {
-		ID, Status, StopReason string
-		CancelRequested        bool
-	}
-	Permissions []nativePermission
-}
 
 func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.T) {
 	executable := os.Getenv("FLAME_OPENCODE_NATIVE_EXECUTABLE")
@@ -112,65 +90,18 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		}
 	}
 	native := seedOpenCodeSession(t, launcher, cwd)
-	cfg := testRuntimeConfig(t)
-	cfg.defaultWorkspacePath = cwd
-	r := poMCPOpen(t, cfg)
-	installation := r.installAndInspect(filepath.Join(firstPartyPackages, "acp"), "install-acp")
-	if installation.Selected.Name != "flame.acp" {
-		t.Fatalf("ACP package identity = %q", installation.Selected.Name)
-	}
-	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
-		InstallationID: installation.ID, Digest: installation.Selected.Digest,
-		ValueChanges: map[string]protocol.PluginValueChange{
-			"executable": {Type: protocol.PluginValueSet, Value: &launcher},
-		},
-	}, "configure-acp")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installation.ID, Enabled: true}, "enable-acp")
-	waitCallContributorState(t, r, installation.ID, protocol.MCPServerConnected)
-
-	reply := func(method, command string, input any) *protocol.CallPluginResponse {
-		t.Helper()
-		current := r.pluginInstallation(installation.ID)
-		contract, err := plugincontract.ParseCapability([]byte(current.Selected.Contributions[0].Contract))
-		if err != nil {
-			t.Fatal(err)
-		}
-		raw, err := json.Marshal(input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		result := r.must(delivery.PluginsCall, protocol.CallPluginRequest{
-			Route: protocol.PluginCallRoute{
-				InstallationID: current.ID, Digest: current.Selected.Digest, Contribution: "native-sessions",
-				Contract: contract.Identity().String(), Method: "flame.acp/" + method + ".v1",
-				Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: current.ID},
-			}, Input: string(raw),
-		}, command).(*protocol.CallPluginResponse)
-		if result.Failure != nil {
-			t.Fatalf("%s: %+v", method, result.Failure)
-		}
-		return result
-	}
-	call := func(method, command string, input any) nativeOpenCodeSession {
-		t.Helper()
-		var out nativeOpenCodeSession
-		if err := json.Unmarshal([]byte(reply(method, command, input).Output), &out); err != nil {
-			t.Fatal(err)
-		}
-		return out
-	}
+	r := installACP(t, cwd, "executable", launcher)
+	call := r.call
 	var catalog struct {
 		DefaultAgentID string
 		Agents         []struct{ ID, Name string }
 	}
-	if err := json.Unmarshal([]byte(reply("agents", "", struct{}{}).Output), &catalog); err != nil {
-		t.Fatal(err)
-	}
+	decodeACP(t, r.invoke("agents", "", struct{}{}), &catalog)
 	if catalog.DefaultAgentID != "opencode" || len(catalog.Agents) != 1 || catalog.Agents[0].ID != catalog.DefaultAgentID {
 		t.Fatalf("ACP default does not identify the OpenCode profile: %+v", catalog)
 	}
-	list := reply("list", "", map[string]string{"cwd": cwd})
-	if !strings.Contains(list.Output, native) {
+	list := r.invoke("list", "", map[string]string{"cwd": cwd})
+	if list.Failure != nil || !strings.Contains(list.Output, native) {
 		t.Fatalf("native list did not find the existing session: %s", list.Output)
 	}
 	openInput := map[string]string{"cwd": cwd, "nativeId": native}
@@ -179,29 +110,19 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		t.Fatalf("incorrect native binding: %+v", got)
 	}
 	ref := map[string]string{"id": got.ID}
-	read := func() nativeOpenCodeSession { return call("get", "", ref) }
-	await := func(label string, condition func(nativeOpenCodeSession) bool) nativeOpenCodeSession {
+	read := func() nativeACPSession { return call("get", "", ref) }
+	await := func(label string, condition func(nativeACPSession) bool) nativeACPSession {
 		t.Helper()
-		deadline := time.Now().Add(15 * time.Second)
-		for {
-			current := read()
-			if condition(current) {
-				return current
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("%s: %+v", label, current)
-			}
-			time.Sleep(50 * time.Millisecond)
-		}
+		return waitACP(t, read, label, condition)
 	}
-	openTurn := func(key, previous, text string) nativeOpenCodeSession {
+	openTurn := func(key, previous, text string) nativeACPSession {
 		t.Helper()
 		return call("prompt", key, map[string]string{"id": got.ID, "previousTurn": previous, "text": text})
 	}
-	pending := func(current nativeOpenCodeSession) bool {
+	pending := func(current nativeACPSession) bool {
 		return slices.ContainsFunc(current.Permissions, func(permission nativePermission) bool { return permission.Status == "requested" })
 	}
-	currentPermission := func(current nativeOpenCodeSession) nativePermission {
+	currentPermission := func(current nativeACPSession) nativePermission {
 		t.Helper()
 		i := slices.IndexFunc(current.Permissions, func(permission nativePermission) bool { return permission.Status == "requested" })
 		if i < 0 {
@@ -222,7 +143,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 	answer := map[string]string{"id": got.ID, "permissionId": permission.ID, "optionId": permission.Options[choice].ID}
 	call("permission", "allow-original", answer)
 	call("permission", "allow-original", answer)
-	done := await("approved native prompt", func(value nativeOpenCodeSession) bool {
+	done := await("approved native prompt", func(value nativeACPSession) bool {
 		return value.Turn != nil && value.Turn.ID == first.Turn.ID && value.Turn.StopReason == "end_turn"
 	})
 	if raw, err := os.ReadFile(path); err != nil || string(raw) != "OpenCode ACP acceptance\n" {
@@ -240,7 +161,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 	if requested := call("cancel", "cancel-original", cancel); !requested.Turn.CancelRequested || requested.Turn.StopReason != "" {
 		t.Fatalf("cancellation request was reported as already settled: %+v", requested.Turn)
 	}
-	await("original prompt cancellation confirmed by OpenCode", func(value nativeOpenCodeSession) bool {
+	await("original prompt cancellation confirmed by OpenCode", func(value nativeACPSession) bool {
 		return value.Turn != nil && value.Turn.ID == second.Turn.ID && value.Turn.StopReason == "cancelled"
 	})
 
@@ -261,7 +182,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 	if err := process.Kill(); err != nil {
 		t.Fatal(err)
 	}
-	await("original process disconnected", func(value nativeOpenCodeSession) bool {
+	await("original process disconnected", func(value nativeACPSession) bool {
 		return !value.Connected && value.Turn != nil && value.Turn.Status == "unconfirmed"
 	})
 	cancel = map[string]string{"id": got.ID, "turnId": third.Turn.ID}
@@ -269,8 +190,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 	if !offline.Turn.CancelRequested || offline.Turn.StopReason != "" {
 		t.Fatalf("offline cancel invented a remote confirmation: %+v", offline.Turn)
 	}
-	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installation.ID, protocol.MCPServerConnected)
+	r.restart()
 	recovered := call("open", "reopen-original", openInput)
 	if recovered.ID != got.ID || recovered.NativeID != native || !recovered.Connected ||
 		recovered.Turn == nil || recovered.Turn.ID != third.Turn.ID || !recovered.Turn.CancelRequested ||

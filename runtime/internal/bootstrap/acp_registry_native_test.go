@@ -25,11 +25,136 @@ import (
 
 const piRegistryVersion = "0.0.35"
 
-type piSessionObservation struct {
-	nativeOpenCodeSession
+type nativePermission struct {
+	ID      string
+	Status  string
+	Options []struct {
+		ID   string
+		Kind string
+	}
+}
+
+type nativeACPSession struct {
+	ID, NativeID, Agent, Machine, CWD string
+	Connected                         bool
+	Turn                              *struct {
+		ID, Status, StopReason string
+		CancelRequested        bool
+	}
+	Permissions  []nativePermission
 	AgentID      string
 	Capabilities *struct{ List, Load, Resume bool }
 	Events       []struct{ Kind, Text string }
+}
+
+type acpHost struct {
+	*poMCPRuntime
+	cfg   assemblyConfig
+	route protocol.PluginCallRoute
+}
+
+func installACP(t *testing.T, cwd, setting, value string) *acpHost {
+	t.Helper()
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = cwd
+	r := poMCPOpen(t, cfg)
+	installation := r.installAndInspect(filepath.Join(firstPartyPackages, "acp"), "install-acp-registry")
+	if installation.Selected.Name != "flame.acp" {
+		t.Fatalf("ACP package identity = %q", installation.Selected.Name)
+	}
+	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
+		InstallationID: installation.ID, Digest: installation.Selected.Digest,
+		ValueChanges: map[string]protocol.PluginValueChange{setting: {Type: protocol.PluginValueSet, Value: &value}},
+	}, "configure-acp-registry")
+	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installation.ID, Enabled: true}, "enable-acp-registry")
+	waitCallContributorState(t, r, installation.ID, protocol.MCPServerConnected)
+	contract, err := plugincontract.ParseCapability([]byte(installation.Selected.Contributions[0].Contract))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &acpHost{r, cfg, protocol.PluginCallRoute{
+		InstallationID: installation.ID, Digest: installation.Selected.Digest, Contribution: "native-sessions",
+		Contract: contract.Identity().String(), Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
+	}}
+}
+
+func (h *acpHost) restart() {
+	h.t.Helper()
+	h.poMCPRuntime = reopenPluginRuntime(h.t, h.poMCPRuntime, &h.cfg)
+	waitCallContributorState(h.t, h.poMCPRuntime, h.route.InstallationID, protocol.MCPServerConnected)
+}
+
+func (h *acpHost) invoke(method, key string, input any) *protocol.CallPluginResponse {
+	h.t.Helper()
+	raw, err := json.Marshal(input)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	route := h.route
+	route.Method = "flame.acp/" + method + ".v1"
+	return h.must(delivery.PluginsCall, protocol.CallPluginRequest{Route: route, Input: string(raw)}, key).(*protocol.CallPluginResponse)
+}
+
+func (h *acpHost) call(method, key string, input any) nativeACPSession {
+	h.t.Helper()
+	var out nativeACPSession
+	decodeACP(h.t, h.invoke(method, key, input), &out)
+	return out
+}
+
+func TestACPCancellationSurvivesABlockedPromptWrite(t *testing.T) {
+	cwd := t.TempDir()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(gate.Close)
+	// Stop draining the OS pipe until the cancellation receipt is committed.
+	// JSON escaping expands the prompt beyond the pipe's capacity.
+	const peer = `import {createInterface} from "node:readline"
+const lines = createInterface({input: process.stdin})[Symbol.asyncIterator]()
+const read = async () => JSON.parse((await lines.next()).value)
+const reply = ({id}, result) => console.log(JSON.stringify({jsonrpc:"2.0", id, result}))
+reply(await read(), {protocolVersion:1, agentCapabilities:{}})
+const create = await read()
+process.stdin.pause()
+reply(create, {sessionId:"original"})
+await fetch(process.argv[2])
+process.stdin.resume()
+const first = await read()
+if (first.method !== "session/prompt" || (await read()).method !== "session/cancel") process.exit(1)
+reply(first, {stopReason:"cancelled"})
+const next = await read()
+if (next.method !== "session/prompt") process.exit(1)
+reply(next, {stopReason:"end_turn"})`
+	script := filepath.Join(cwd, "pipe.mjs")
+	if err := os.WriteFile(script, []byte(peer), 0600); err != nil {
+		t.Fatal(err)
+	}
+	profile := fmt.Sprintf(`[{"id":"pipe","executable":%q,"args":[%q,%q]}]`, node, script, gate.URL)
+	r := installACP(t, cwd, "agents", profile)
+	session := r.call("create", "create", map[string]string{"cwd": cwd, "agentId": "pipe"})
+	read := func() nativeACPSession { return r.call("get", "", map[string]string{"id": session.ID}) }
+	first := r.call("prompt", "blocked", map[string]string{"id": session.ID, "text": strings.Repeat("\x01", 63*1024)})
+	request := r.call("cancel", "cancel", map[string]string{"id": session.ID, "turnId": first.Turn.ID})
+	close(release)
+	if !request.Turn.CancelRequested || request.Turn.StopReason != "" {
+		t.Fatalf("premature cancellation outcome: %+v", request.Turn)
+	}
+	waitACP(t, read, "original cancellation", func(s nativeACPSession) bool {
+		return s.Turn != nil && s.Turn.ID == first.Turn.ID && s.Turn.StopReason == "cancelled"
+	})
+	next := r.call("prompt", "next", map[string]string{"id": session.ID, "previousTurn": first.Turn.ID, "text": "next"})
+	waitACP(t, read, "successor", func(s nativeACPSession) bool {
+		return s.Turn != nil && s.Turn.ID == next.Turn.ID && s.Turn.StopReason == "end_turn"
+	})
 }
 
 func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.T) {
@@ -38,47 +163,14 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 		t.Skip("set the Pi ACP Registry executable and Pi binary to run their installed lifecycle")
 	}
 	cwd, launcher, pendingModel := preparePiRegistryFixture(t, adapter, pi)
-	cfg := testRuntimeConfig(t)
-	cfg.defaultWorkspacePath = cwd
-	r := poMCPOpen(t, cfg)
-	installation := r.installAndInspect(filepath.Join(firstPartyPackages, "acp"), "install-acp-registry")
 	profiles := fmt.Sprintf(`[{"id":"pi","name":"Pi","executable":%q,"nativeName":"pi-acp","registry":"pi-acp","version":%q}]`, launcher, piRegistryVersion)
-	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
-		InstallationID: installation.ID, Digest: installation.Selected.Digest,
-		ValueChanges: map[string]protocol.PluginValueChange{"agents": {Type: protocol.PluginValueSet, Value: &profiles}},
-	}, "configure-pi-registry")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installation.ID, Enabled: true}, "enable-acp-registry")
-	waitCallContributorState(t, r, installation.ID, protocol.MCPServerConnected)
-	contract, err := plugincontract.ParseCapability([]byte(installation.Selected.Contributions[0].Contract))
-	if err != nil {
-		t.Fatal(err)
-	}
-	invoke := func(method, key string, input any) *protocol.CallPluginResponse {
-		t.Helper()
-		raw, err := json.Marshal(input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return r.must(delivery.PluginsCall, protocol.CallPluginRequest{
-			Route: protocol.PluginCallRoute{
-				InstallationID: installation.ID, Digest: installation.Selected.Digest, Contribution: "native-sessions",
-				Contract: contract.Identity().String(), Method: "flame.acp/" + method + ".v1",
-				Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
-			}, Input: string(raw),
-		}, key).(*protocol.CallPluginResponse)
-	}
-	call := func(method, key string, input any) piSessionObservation {
-		t.Helper()
-		response := invoke(method, key, input)
-		var value piSessionObservation
-		decodePiACP(t, response, &value)
-		return value
-	}
+	r := installACP(t, cwd, "agents", profiles)
+	call, invoke := r.call, r.invoke
 	var catalog struct {
 		Agents         []struct{ ID, Version string }
 		DefaultAgentID string
 	}
-	decodePiACP(t, invoke("agents", "", struct{}{}), &catalog)
+	decodeACP(t, invoke("agents", "", struct{}{}), &catalog)
 	if catalog.DefaultAgentID != "opencode" || len(catalog.Agents) != 2 || catalog.Agents[0].ID != "opencode" || catalog.Agents[1].ID != "pi" || catalog.Agents[1].Version != piRegistryVersion {
 		t.Fatalf("native ACP agent catalogue omitted a configured profile: %+v", catalog)
 	}
@@ -94,9 +186,9 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	}
 	ref := map[string]string{"id": created.ID}
 
-	read := func() piSessionObservation { return call("get", "", ref) }
+	read := func() nativeACPSession { return call("get", "", ref) }
 	begin := call("prompt", "pi-read-with-permission", map[string]string{"id": created.ID, "text": "Read the fixture after permission."})
-	waiting := waitPiACP(t, read, "Pi native permission", func(value piSessionObservation) bool {
+	waiting := waitACP(t, read, "Pi native permission", func(value nativeACPSession) bool {
 		return len(value.Permissions) > 0 && value.Permissions[0].Status == "requested"
 	})
 	permission := waiting.Permissions[0]
@@ -105,14 +197,14 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 		t.Fatalf("Pi did not return an original permission choice: %+v", permission)
 	}
 	call("permission", "approve-pi-read", map[string]string{"id": created.ID, "permissionId": permission.ID, "optionId": permission.Options[choice].ID})
-	finished := waitPiACP(t, read, "authorized Pi prompt", func(value piSessionObservation) bool {
+	finished := waitACP(t, read, "authorized Pi prompt", func(value nativeACPSession) bool {
 		return value.Turn != nil && value.Turn.ID == begin.Turn.ID && value.Turn.StopReason == "end_turn"
 	})
 	if finished.Permissions[0].ID != permission.ID || finished.Permissions[0].Status != "closed" {
 		t.Fatalf("the original permission failed to settle with its turn: %+v", finished.Permissions)
 	}
 	var listed struct{ Rows []struct{ ID string } }
-	decodePiACP(t, invoke("list", "", target), &listed)
+	decodeACP(t, invoke("list", "", target), &listed)
 	if len(listed.Rows) != 1 || listed.Rows[0].ID != created.NativeID {
 		t.Fatalf("the Pi process did not retain exactly the native session: %+v", listed)
 	}
@@ -127,11 +219,10 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	if !request.Turn.CancelRequested || request.Turn.StopReason != "" {
 		t.Fatalf("delivery was confused with the original cancellation result: %+v", request)
 	}
-	waitPiACP(t, read, "Pi native terminal cancellation", func(value piSessionObservation) bool {
+	waitACP(t, read, "Pi native terminal cancellation", func(value nativeACPSession) bool {
 		return value.Turn != nil && value.Turn.ID == cancelling.Turn.ID && value.Turn.StopReason == "cancelled"
 	})
-	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installation.ID, protocol.MCPServerConnected)
+	r.restart()
 	rebound := call("open", "reopen-pi-by-original-id", map[string]string{"id": created.ID, "mode": "load"})
 	if rebound.ID != created.ID || rebound.NativeID != created.NativeID || rebound.CWD != cwd ||
 		!rebound.Connected || rebound.Turn == nil || rebound.Turn.ID != cancelling.Turn.ID || rebound.Turn.StopReason != "cancelled" ||
@@ -151,15 +242,14 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	if err := os.WriteFile(launcher, append(program, '\n'), 0700); err != nil {
 		t.Fatal(err)
 	}
-	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installation.ID, protocol.MCPServerConnected)
+	r.restart()
 	changed := invoke("open", "pi-refuse-replaced-program", ref)
 	if changed.Failure == nil || changed.Failure.Code != "native_session_unavailable" {
 		t.Fatalf("the original Session attached to a replaced executable: %+v", changed)
 	}
 }
 
-func decodePiACP(t *testing.T, response *protocol.CallPluginResponse, target any) {
+func decodeACP(t *testing.T, response *protocol.CallPluginResponse, target any) {
 	t.Helper()
 	if response.Failure != nil {
 		t.Fatalf("ACP operation failed: %+v", response.Failure)
@@ -169,7 +259,7 @@ func decodePiACP(t *testing.T, response *protocol.CallPluginResponse, target any
 	}
 }
 
-func waitPiACP(t *testing.T, read func() piSessionObservation, phase string, ready func(piSessionObservation) bool) piSessionObservation {
+func waitACP(t *testing.T, read func() nativeACPSession, phase string, ready func(nativeACPSession) bool) nativeACPSession {
 	t.Helper()
 	deadline := time.NewTimer(15 * time.Second)
 	defer deadline.Stop()

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	frame "github.com/Tangerg/frame/sdk/go"
 	"log/slog"
 	"slices"
 	"strings"
@@ -12,15 +11,13 @@ import (
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/google/uuid"
 )
 
 type turnHandle struct {
-	id string
-	// sent closes once the prompt is on the wire; a cancellation sent earlier
-	// would name no turn.
-	sent chan struct{}
-	done chan struct{}
+	id     string
+	cancel chan struct{}
 }
 
 type sessionAction[P any] func(context.Context, P, string) (nativeSession, func(), error)
@@ -73,7 +70,7 @@ func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command s
 	}
 	value.Turn = &wire.Turn{ID: command, Status: "running"}
 	return value, func() {
-		turn := &turnHandle{id: command, sent: make(chan struct{}), done: make(chan struct{})}
+		turn := &turnHandle{id: command, cancel: make(chan struct{})}
 		c.mu.Lock()
 		bound.turn = turn
 		c.mu.Unlock()
@@ -81,11 +78,9 @@ func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command s
 			var response *acp.PromptResponse
 			sent, err := bound.handle.Prompt(c.ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: in.Text}}})
 			if err == nil {
-				close(turn.sent)
-				response, err = sent.Wait(c.ctx)
+				response, err = turn.wait(c.ctx, bound.handle, sent)
 			}
 			c.reconcilePrompt(in.ID, turn.id, response, err)
-			close(turn.done)
 			c.mu.Lock()
 			if bound.turn == turn {
 				bound.turn = nil
@@ -93,6 +88,27 @@ func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command s
 			c.mu.Unlock()
 		})
 	}, nil
+}
+
+// ACP cancellation names a session. Deliver a queued request only after the
+// prompt is sent, and join the write before admitting the next turn.
+func (t *turnHandle) wait(ctx context.Context, session *acp.ClientSession, sent *acp.PromptTurn) (*acp.PromptResponse, error) {
+	var response *acp.PromptResponse
+	var err error
+	answered := make(chan struct{})
+	go func() {
+		response, err = sent.Wait(ctx)
+		close(answered)
+	}()
+	select {
+	case <-t.cancel:
+		if cause := session.Cancel(ctx, nil); cause != nil && ctx.Err() == nil {
+			slog.WarnContext(ctx, "ACP cancellation failed", "error", cause)
+		}
+		<-answered
+	case <-answered:
+	}
+	return response, err
 }
 
 func (c *connector) reconcilePrompt(id, turn string, response *acp.PromptResponse, cause error) {
@@ -134,29 +150,13 @@ func (c *connector) cancel(ctx context.Context, in wire.TurnRequest, _ string) (
 	value.Turn.CancelRequested = true
 	c.mu.Lock()
 	_, bound := c.live(value)
-	var original *turnHandle
+	var after func()
 	if bound != nil && bound.turn != nil && bound.turn.id == in.TurnID {
-		original = bound.turn
+		original := bound.turn
+		after = func() { close(original.cancel) }
 	}
 	c.mu.Unlock()
-	if original == nil {
-		return value, nil, nil
-	}
-	return value, func() {
-		deadline, stop := context.WithTimeout(c.ctx, 10*time.Second)
-		defer stop()
-		select {
-		case <-original.sent:
-			select {
-			case <-original.done:
-				return
-			default:
-			}
-			c.report(deadline, bound.handle.Cancel(deadline, nil))
-		case <-original.done:
-		case <-deadline.Done():
-		}
-	}, nil
+	return value, after, nil
 }
 
 func (c *connector) answer(ctx context.Context, in wire.AnswerRequest, _ string) (nativeSession, func(), error) {
