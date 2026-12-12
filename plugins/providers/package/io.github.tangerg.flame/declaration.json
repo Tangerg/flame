@@ -3,14 +3,14 @@
   "managedBackends": [
     {
       "id": "providers",
-      "command": "./bin/providers"
+      "runtime": "native",
+      "entry": "bin/providers"
     }
   ],
   "inputs": [
     {
       "id": "azure-deployments",
       "server": "providers",
-      "target": "env",
       "key": "AZURE_DEPLOYMENTS",
       "required": false,
       "secret": false

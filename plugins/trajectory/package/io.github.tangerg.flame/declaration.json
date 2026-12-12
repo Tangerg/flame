@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "trajectory",
-      "command": "./bin/trajectory"
+      "runtime": "native",
+      "entry": "bin/trajectory"
     }
   ],
   "onDemandServers": [

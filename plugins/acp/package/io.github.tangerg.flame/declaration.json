@@ -3,14 +3,14 @@
   "managedBackends": [
     {
       "id": "acp",
-      "command": "./bin/acp"
+      "runtime": "native",
+      "entry": "bin/acp"
     }
   ],
   "inputs": [
     {
       "id": "executable",
       "server": "acp",
-      "target": "env",
       "key": "OPENCODE_EXECUTABLE",
       "secret": false,
       "required": false
@@ -18,7 +18,6 @@
     {
       "id": "agents",
       "server": "acp",
-      "target": "env",
       "key": "FLAME_ACP_AGENTS",
       "secret": false,
       "required": false

@@ -188,16 +188,11 @@ func processVariants(declaration plugin.Declaration, unitID framehost.UnitID, ta
 		return nil, plugin.ErrInvalid
 	}
 	server := declaration.Servers[index]
-	managed, ok := server.Startup.(plugin.ManagedBackend)
-	if !ok {
-		path, found := server.PackagedCommand()
-		if !found {
-			return nil, fmt.Errorf("%w: installed process entry must be a packaged executable", plugin.ErrInvalid)
-		}
+	if server.Runtime == plugin.Native {
 		if !target.native() {
 			return nil, fmt.Errorf("%w: native package target is required", plugin.ErrInvalid)
 		}
-		return []distribution.Variant{{OS: target.OS, Arch: target.Arch, Path: path}}, nil
+		return []distribution.Variant{{OS: target.OS, Arch: target.Arch, Path: server.Entry}}, nil
 	}
 	targets, err := localruntime.NodeTargets()
 	if err != nil {
@@ -210,8 +205,8 @@ func processVariants(declaration plugin.Declaration, unitID framehost.UnitID, ta
 			return nil, fmt.Errorf("node %s/%s executable: %w", selected.OS, selected.Arch, err)
 		}
 		variants = append(variants, distribution.Variant{
-			OS: selected.OS, Arch: selected.Arch, Path: managed.Entry,
-			Runtime: &distribution.RuntimeReference{Name: string(managed.Runtime), Version: selected.Version, Digest: executable},
+			OS: selected.OS, Arch: selected.Arch, Path: server.Entry,
+			Runtime: &distribution.RuntimeReference{Name: string(server.Runtime), Version: selected.Version, Digest: executable},
 		})
 	}
 	return variants, nil

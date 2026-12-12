@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "schedules",
-      "command": "./bin/schedules"
+      "runtime": "native",
+      "entry": "bin/schedules"
     }
   ],
   "contributions": [

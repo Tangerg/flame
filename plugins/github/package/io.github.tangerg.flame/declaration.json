@@ -3,14 +3,14 @@
   "managedBackends": [
     {
       "id": "github",
-      "command": "./bin/github"
+      "runtime": "native",
+      "entry": "bin/github"
     }
   ],
   "inputs": [
     {
       "id": "token",
       "server": "github",
-      "target": "env",
       "key": "GITHUB_TOKEN",
       "secret": true,
       "required": false
@@ -18,7 +18,6 @@
     {
       "id": "review-checks",
       "server": "github",
-      "target": "env",
       "key": "GITHUB_REVIEW_CHECKS",
       "secret": false,
       "required": false
@@ -26,7 +25,6 @@
     {
       "id": "issue-delivery",
       "server": "github",
-      "target": "env",
       "key": "GITHUB_ISSUE_DELIVERY",
       "secret": false,
       "required": false
@@ -34,7 +32,6 @@
     {
       "id": "webhook-port",
       "server": "github",
-      "target": "env",
       "key": "GITHUB_WEBHOOK_PORT",
       "secret": false,
       "required": false
@@ -42,7 +39,6 @@
     {
       "id": "webhook-secret",
       "server": "github",
-      "target": "env",
       "key": "GITHUB_WEBHOOK_SECRET",
       "secret": true,
       "required": false
@@ -50,7 +46,6 @@
     {
       "id": "team-origin",
       "server": "github",
-      "target": "env",
       "key": "FLAME_GITHUB_TEAM_ORIGIN",
       "secret": false,
       "required": false
@@ -58,7 +53,6 @@
     {
       "id": "team-secret",
       "server": "github",
-      "target": "env",
       "key": "FLAME_GITHUB_TEAM_SECRET",
       "secret": true,
       "required": false
@@ -66,7 +60,6 @@
     {
       "id": "work-intake",
       "server": "github",
-      "target": "env",
       "key": "FLAME_GITHUB_WORK_INTAKE",
       "secret": false,
       "required": false
@@ -74,7 +67,6 @@
     {
       "id": "linear-secret",
       "server": "github",
-      "target": "env",
       "key": "FLAME_LINEAR_SIGNING_SECRET",
       "secret": true,
       "required": false
@@ -82,7 +74,6 @@
     {
       "id": "slack-secret",
       "server": "github",
-      "target": "env",
       "key": "FLAME_SLACK_SIGNING_SECRET",
       "secret": true,
       "required": false

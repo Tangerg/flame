@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "guardrails",
-      "command": "./bin/guardrails"
+      "runtime": "native",
+      "entry": "bin/guardrails"
     }
   ],
   "onDemandServers": [

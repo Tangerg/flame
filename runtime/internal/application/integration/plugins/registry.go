@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -150,19 +149,12 @@ func (r *Registry) BackendPlan(ctx context.Context, id mcpserver.ID) (framehost.
 	if !installed {
 		return framehost.BindingPlan{}, plugin.ErrInvalid
 	}
-	observed, exists, err := r.installations.Get(ctx, installationID)
-	if err != nil {
-		return framehost.BindingPlan{}, err
-	}
-	if !exists || !slices.ContainsFunc(observed.Selected.Declaration().Servers, func(server plugin.Server) bool { return server.Name == id.Name() }) {
-		return framehost.BindingPlan{}, mcpapp.ErrUnknownServer
-	}
 	catalog, err := readRequirementCatalog(ctx, r.installations, r.selections, r.compositions)
 	if err != nil {
 		return framehost.BindingPlan{}, err
 	}
 	root, found := catalog.installations[installationID]
-	if !found {
+	if _, declared := root.Selected.Server(id.Name()); !found || !declared {
 		return framehost.BindingPlan{}, mcpapp.ErrUnknownServer
 	}
 	if !root.Installation.ServerEnabled(id.Name()) {

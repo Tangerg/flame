@@ -31,7 +31,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		}
 		directory := poMCPPackage(t, map[string]string{
 			"plugin.json": `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"isolation-probe","version":"` + version + `","extensions":{"io.github.tangerg.flame":{"declaration":"io.github.tangerg.flame/declaration.json"}}}`,
-			"io.github.tangerg.flame/declaration.json": `{"protocol":"io.github.tangerg.flame/plugin/1",` + profile + `"managedBackends":[{"id":"inspect","command":"` + fixturePluginCommand + `","args":["isolation","--fixture"]}],"contributions":[{"id":"` + backendfixture.IsolationExport + `","server":"inspect","contract":"io.github.tangerg.flame/inspect.json"}]}`,
+			"io.github.tangerg.flame/declaration.json": `{"protocol":"io.github.tangerg.flame/plugin/1",` + profile + `"managedBackends":[{"id":"inspect","runtime":"native","entry":"` + fixturePluginEntry + `","args":["isolation","--fixture"]}],"contributions":[{"id":"` + backendfixture.IsolationExport + `","server":"inspect","contract":"io.github.tangerg.flame/inspect.json"}]}`,
 			"io.github.tangerg.flame/inspect.json":     contract.Identity().String(),
 			"input.txt":                                "fixture",
 		})

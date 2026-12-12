@@ -601,7 +601,11 @@ export const VISUAL_PACKAGES: PluginInstallation[] = (
       pointValues: [],
       terminalViews: [],
       components: [],
-      servers: [{ type: "stdio", name: server, command: `/visual/bin/${server}` }],
+      servers: [
+        server === "usagereports"
+          ? { name: server, runtime: "node", entry: "backend/start.mjs" }
+          : { name: server, runtime: "native", entry: `bin/${server}` },
+      ],
       inputs: [],
       skills: [],
       locales: [],

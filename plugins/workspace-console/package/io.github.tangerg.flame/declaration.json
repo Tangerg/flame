@@ -3,14 +3,14 @@
   "managedBackends": [
     {
       "id": "workspace_console",
-      "command": "./bin/workspace_console"
+      "runtime": "native",
+      "entry": "bin/workspace_console"
     }
   ],
   "inputs": [
     {
       "id": "chrome",
       "server": "workspace_console",
-      "target": "env",
       "key": "FLAME_WORKSPACE_CONSOLE_CHROME",
       "secret": false,
       "required": false

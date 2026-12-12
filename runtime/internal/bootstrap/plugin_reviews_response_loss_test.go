@@ -35,7 +35,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build response-loss fixture: %s, %v", output, err)
 	}
-	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "command": "./bin/response-loss", "args": []string{evidence, "./bin/reviews", method, "", "response"}})
+	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "runtime": "native", "entry": "bin/response-loss", "args": []string{evidence, "./bin/reviews", method, "", "response"}})
 	authorPluginPackage(t, source)
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
@@ -170,7 +170,7 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build transport probe: %s, %v", output, err)
 	}
-	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "command": "./bin/response-loss", "args": []string{evidencePath, "./bin/reviews", "call", "update_review", "response"}})
+	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "runtime": "native", "entry": "bin/response-loss", "args": []string{evidencePath, "./bin/reviews", "call", "update_review", "response"}})
 	authorPluginPackage(t, source)
 	var modelCalls atomic.Int32
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {

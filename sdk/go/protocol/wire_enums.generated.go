@@ -370,6 +370,13 @@ func (PlanStatus) wireEnumValues() []string {
 	}
 }
 
+func (PluginBackendRuntime) wireEnumValues() []string {
+	return []string{
+		string(PluginBackendNative),
+		string(PluginBackendNode),
+	}
+}
+
 func (PluginComponentChange) wireEnumValues() []string {
 	return []string{
 		string(PluginComponentEnable),
@@ -407,14 +414,6 @@ func (PluginInputStateType) wireEnumValues() []string {
 	}
 }
 
-func (PluginInputTarget) wireEnumValues() []string {
-	return []string{
-		string(PluginInputEnvironment),
-		string(PluginInputHeader),
-		string(PluginInputAuthorization),
-	}
-}
-
 func (PluginPresentation) wireEnumValues() []string {
 	return []string{
 		string(PluginPresentationAdmitted),
@@ -426,14 +425,6 @@ func (PluginRealizationType) wireEnumValues() []string {
 	return []string{
 		string(PluginRealizationAvailable),
 		string(PluginRealizationReleaseUnavailable),
-	}
-}
-
-func (PluginServerType) wireEnumValues() []string {
-	return []string{
-		string(PluginServerStdio),
-		string(PluginServerHTTP),
-		string(PluginServerNode),
 	}
 }
 

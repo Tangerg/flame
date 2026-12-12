@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -18,12 +17,10 @@ import (
 )
 
 func (r *Releases) Program(ctx context.Context, installation plugin.Installation, release plugin.Release, name mcpserver.ServerName) (program managed.Program, err error) {
-	declaration := release.Declaration()
-	index := slices.IndexFunc(declaration.Servers, func(server plugin.Server) bool { return server.Name == name })
-	if index < 0 || !installation.ServerEnabled(name) {
+	declared, found := release.Server(name)
+	if !found || !installation.ServerEnabled(name) {
 		return program, plugin.ErrUnavailable
 	}
-	declared := declaration.Servers[index]
 	lease, err := r.content.Acquire(ctx, release.Digest())
 	if err != nil {
 		return program, errors.Join(plugin.ErrUnavailable, err)
@@ -43,25 +40,21 @@ func (r *Releases) Program(ctx context.Context, installation plugin.Installation
 		return program, err
 	}
 	data := r.dataRoot(installation.ID())
-	server, err := r.descriptorServer(installation, release, declaration, declared, directory, data)
+	process, err := r.process(installation, release, declared, directory, data)
 	if err != nil {
 		return program, err
 	}
-	process, ok := server.Connection.(mcpserver.StdioConnection)
-	if !ok {
-		return program, fmt.Errorf("%w: server %q requires a process", plugin.ErrInvalid, name)
-	}
-	if err := r.prepareBackend(installation.ID(), declared); err != nil {
+	if err := r.prepareData(installation.ID()); err != nil {
 		return program, fmt.Errorf("%w: prepare server %q backend: %w", plugin.ErrUnavailable, name, err)
 	}
-	if err := r.realizeBackend(ctx, server, declared, directory, data, declaration.Isolated); err != nil {
+	if err := r.realizeBackend(ctx, declared, data, release.Isolated()); err != nil {
 		return program, fmt.Errorf("%w: server %q backend: %w", plugin.ErrUnavailable, name, err)
 	}
 	expected, err := r.expectedExecutable(declared, variant, manifest)
 	if err != nil {
 		return program, err
 	}
-	if declaration.Isolated {
+	if release.Isolated() {
 		program, err = r.isolatedProgram(process, directory, data)
 		if err != nil {
 			return program, err
@@ -74,7 +67,7 @@ func (r *Releases) Program(ctx context.Context, installation plugin.Installation
 }
 
 func (r *Releases) expectedExecutable(declared plugin.Server, variant distribution.Variant, manifest distribution.Manifest) (framevalue.Digest, error) {
-	if _, managed := declared.Startup.(plugin.ManagedBackend); managed {
+	if declared.Runtime == plugin.Node {
 		node, err := r.deployment.Node()
 		if err != nil {
 			return framevalue.Digest{}, err
@@ -88,16 +81,12 @@ func (r *Releases) expectedExecutable(declared plugin.Server, variant distributi
 		}
 		return expected, nil
 	}
-	command, packaged := declared.PackagedCommand()
-	if !packaged {
-		return framevalue.Digest{}, fmt.Errorf("%w: installed process entry must be a packaged executable", plugin.ErrInvalid)
-	}
 	for _, artifact := range manifest.Artifacts {
-		if artifact.Path == command && artifact.Executable {
+		if artifact.Path == declared.Entry && artifact.Executable {
 			return artifact.Digest, artifact.Digest.Validate()
 		}
 	}
-	return framevalue.Digest{}, fmt.Errorf("%w: packaged executable %q is missing from the release", plugin.ErrInvalid, command)
+	return framevalue.Digest{}, fmt.Errorf("%w: packaged executable %q is missing from the release", plugin.ErrInvalid, declared.Entry)
 }
 
 func selectedVariant(manifest distribution.Manifest, server mcpserver.ServerName) (distribution.Variant, error) {

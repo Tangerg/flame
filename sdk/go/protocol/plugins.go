@@ -160,43 +160,27 @@ type PluginRendererSelector struct {
 }
 
 //flame:enum
-type PluginServerType string
+type PluginBackendRuntime string
 
 const (
-	PluginServerStdio PluginServerType = "stdio"
-	PluginServerHTTP  PluginServerType = "streamableHttp"
-	PluginServerNode  PluginServerType = "managedNode"
+	PluginBackendNative PluginBackendRuntime = "native"
+	PluginBackendNode   PluginBackendRuntime = "node"
 )
 
 type PluginServerDeclaration struct {
-	Name    string            `json:"name"`
-	Type    PluginServerType  `json:"type"`
-	Entry   string            `json:"entry,omitempty"`
-	Command string            `json:"command,omitempty"`
-	Args    []string          `json:"args,omitempty"`
-	Env     map[string]string `json:"env,omitempty"`
-	Dir     string            `json:"dir,omitempty"`
-	URL     string            `json:"url,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
+	Name    string               `json:"name"`
+	Runtime PluginBackendRuntime `json:"runtime"`
+	Entry   string               `json:"entry"`
+	Args    []string             `json:"args,omitempty"`
 }
 
 type PluginInput struct {
-	ID       string            `json:"id"`
-	Secret   bool              `json:"secret"`
-	Required bool              `json:"required"`
-	Server   string            `json:"server"`
-	Target   PluginInputTarget `json:"target"`
-	Key      string            `json:"key,omitempty"`
+	ID       string `json:"id"`
+	Secret   bool   `json:"secret"`
+	Required bool   `json:"required"`
+	Server   string `json:"server"`
+	Key      string `json:"key"`
 }
-
-//flame:enum
-type PluginInputTarget string
-
-const (
-	PluginInputEnvironment   PluginInputTarget = "env"
-	PluginInputHeader        PluginInputTarget = "header"
-	PluginInputAuthorization PluginInputTarget = "authorization"
-)
 
 type PluginTheme struct {
 	ID     string            `json:"id"`

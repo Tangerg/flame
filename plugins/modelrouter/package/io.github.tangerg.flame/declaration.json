@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "modelrouter",
-      "command": "./bin/modelrouter"
+      "runtime": "native",
+      "entry": "bin/modelrouter"
     }
   ],
   "onDemandServers": [

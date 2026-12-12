@@ -1400,6 +1400,8 @@ export interface PlanStep {
   status: PlanStatus;
 }
 
+export type PluginBackendRuntime = "native" | "node";
+
 export interface PluginBrowserAuthority {
   epoch: string;
   id: string;
@@ -1560,11 +1562,10 @@ export interface PluginEnablement {
 
 export interface PluginInput {
   id: string;
-  key?: string;
+  key: string;
   required: boolean;
   secret: boolean;
   server: string;
-  target: PluginInputTarget;
 }
 
 export type PluginInputState =
@@ -1573,8 +1574,6 @@ export type PluginInputState =
   | { type: "value"; value: string };
 
 export type PluginInputStateType = "unset" | "configured" | "value";
-
-export type PluginInputTarget = "env" | "header" | "authorization";
 
 export interface PluginInstallation {
   disabledServers: string[];
@@ -1692,12 +1691,12 @@ export interface PluginResource {
   mediaType: string;
 }
 
-export type PluginServerDeclaration =
-  | { type: "stdio"; args?: string[]; command: string; dir?: string; env?: Record<string, string>; name: string }
-  | { type: "streamableHttp"; headers?: Record<string, string>; name: string; url: string }
-  | { type: "managedNode"; entry: string; name: string };
-
-export type PluginServerType = "stdio" | "streamableHttp" | "managedNode";
+export interface PluginServerDeclaration {
+  args?: string[];
+  entry: string;
+  name: string;
+  runtime: PluginBackendRuntime;
+}
 
 export interface PluginSkill {
   description: string;
@@ -2973,16 +2972,15 @@ export const WIRE_ENUMS = {
   ModelEndpointKind: ["chat", "embedding"],
   ModelInvocationState: ["started", "completed", "failed", "unknown"],
   PlanStatus: ["pending", "in_progress", "completed"],
+  PluginBackendRuntime: ["native", "node"],
   PluginBrowserContractKind: ["service", "point", "event"],
   PluginBrowserContractMode: ["native", "portable"],
   PluginComponentChange: ["enable", "disable"],
   PluginComponentType: ["manifestField", "flameExtension", "extensionField", "contribution", "skills", "skill"],
   PluginDiagnosticCode: ["unknownField", "invalidDeclaration", "unsupportedContribution", "componentLimit", "invalidDependencies", "unavailableComponent"],
   PluginInputStateType: ["unset", "configured", "value"],
-  PluginInputTarget: ["env", "header", "authorization"],
   PluginPresentation: ["admitted", "withheld"],
   PluginRealizationType: ["available", "releaseUnavailable"],
-  PluginServerType: ["stdio", "streamableHttp", "managedNode"],
   PluginStreamKind: ["chunk", "result", "failure"],
   PluginThemeScheme: ["dark", "light"],
   PluginValueChangeType: ["set", "clear"],

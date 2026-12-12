@@ -2143,34 +2143,6 @@ func (p PluginRealization) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (p PluginServerDeclaration) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("name", p.Name, "^[a-z0-9][a-z0-9._-]{0,31}$"),
-		requiredWhen(object.equals("type", "stdio"), "name", object),
-		requiredWhen(object.equals("type", "stdio"), "command", object),
-		forbiddenWhen(object.equals("type", "stdio"), "url", object),
-		forbiddenWhen(object.equals("type", "stdio"), "headers", object),
-		forbiddenWhen(object.equals("type", "stdio"), "entry", object),
-		requiredWhen(object.equals("type", "streamableHttp"), "name", object),
-		requiredWhen(object.equals("type", "streamableHttp"), "url", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "command", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "args", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "env", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "dir", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "entry", object),
-		requiredWhen(object.equals("type", "managedNode"), "name", object),
-		requiredWhen(object.equals("type", "managedNode"), "entry", object),
-		forbiddenWhen(object.equals("type", "managedNode"), "command", object),
-		forbiddenWhen(object.equals("type", "managedNode"), "args", object),
-		forbiddenWhen(object.equals("type", "managedNode"), "env", object),
-		forbiddenWhen(object.equals("type", "managedNode"), "dir", object),
-		forbiddenWhen(object.equals("type", "managedNode"), "url", object),
-		forbiddenWhen(object.equals("type", "managedNode"), "headers", object),
-	)
-	return violations
-}
-
 func (p PluginInputState) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -2747,13 +2719,11 @@ func (t ToolAttempt) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (p PluginInput) validateWire(object wireObject) []FieldError {
+func (p PluginServerDeclaration) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("server", p.Server, "^[a-z0-9][a-z0-9._-]{0,31}$"),
-		requiredWhen(object.equals("target", "env"), "key", object),
-		requiredWhen(object.equals("target", "header"), "key", object),
-		forbiddenWhen(object.equals("target", "authorization"), "key", object),
+		textPattern("name", p.Name, "^[a-z0-9][a-z0-9._-]{0,31}$"),
+		forbiddenWhen(object.equals("runtime", "node"), "args", object),
 	)
 	return violations
 }
@@ -4289,6 +4259,14 @@ func (p PluginThemeColors) validateWire(object wireObject) []FieldError {
 			textPattern("border", p.Border, "^#[0-9a-fA-F]{6}$"),
 		)
 	}
+	return violations
+}
+
+func (p PluginInput) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("server", p.Server, "^[a-z0-9][a-z0-9._-]{0,31}$"),
+	)
 	return violations
 }
 

@@ -282,12 +282,12 @@ func modelProviderProbe(t *testing.T, evidence, method, mode string) string {
 	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, "providers"))); err != nil {
 		t.Fatal(err)
 	}
-	const probe = "./bin/response-probe"
+	const probe = "bin/response-probe"
 	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-o", filepath.Join(source, probe), "./testdata/managed-message-loss")
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build provider response probe: %v: %s", err, output)
 	}
-	replaceManagedBackend(t, source, map[string]any{"id": "providers", "command": probe, "args": []string{evidence, "./bin/providers", method, "", mode}})
+	replaceManagedBackend(t, source, map[string]any{"id": "providers", "runtime": "native", "entry": probe, "args": []string{evidence, "./bin/providers", method, "", mode}})
 	authorPluginPackage(t, source)
 	return source
 }

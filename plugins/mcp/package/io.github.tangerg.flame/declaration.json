@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "connector",
-      "command": "./bin/connector"
+      "runtime": "native",
+      "entry": "bin/connector"
     }
   ],
   "components": [

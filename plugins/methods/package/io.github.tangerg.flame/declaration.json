@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "methods",
-      "command": "./bin/methods"
+      "runtime": "native",
+      "entry": "bin/methods"
     }
   ],
   "contributions": [

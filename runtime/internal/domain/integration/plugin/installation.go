@@ -129,7 +129,7 @@ func (r Record) validateDisabled(selected Release) error {
 		if err := name.Validate(); err != nil {
 			return fmt.Errorf("%w: disabled server: %w", ErrInvalid, err)
 		}
-		if _, declared := selected.server(name); !declared {
+		if _, declared := selected.Server(name); !declared {
 			return fmt.Errorf("%w: unknown disabled server %q", ErrInvalid, name)
 		}
 	}
@@ -221,7 +221,7 @@ func (i Installation) Select(selected Release, candidate StagedRelease) (Install
 		}
 	}
 	for _, name := range i.record.DisabledServers {
-		if _, found := staged.server(name); found {
+		if _, found := staged.Server(name); found {
 			next.DisabledServers = append(next.DisabledServers, name)
 		}
 	}
@@ -238,8 +238,7 @@ func (i Installation) Select(selected Release, candidate StagedRelease) (Install
 	return Installation{record: next}, nil
 }
 
-// A secret also requires the same recipient, so a credential never follows a
-// changed endpoint or executable.
+// A secret is bound to the exact release that received it.
 func retainsInput(selected, staged Release, id string) bool {
 	before, declared := selected.input(id)
 	after, redeclared := staged.input(id)
@@ -247,12 +246,7 @@ func retainsInput(selected, staged Release, id string) bool {
 	if !declared || !redeclared || before != after {
 		return false
 	}
-	if !after.Secret {
-		return true
-	}
-	previous, _ := selected.recipient(before.Server)
-	current, _ := staged.recipient(after.Server)
-	return previous == current
+	return !after.Secret || selected.Digest() == staged.Digest()
 }
 
 func (i Installation) Enable(release Release) (Installation, error) {
@@ -292,7 +286,7 @@ func (i Installation) Configure(release Release, configuration Configuration) (I
 		return Installation{}, err
 	}
 	servers, err := applyEnablement(i.record.DisabledServers, configuration.ServerEnablement, func(name mcpserver.ServerName) bool {
-		_, declared := release.server(name)
+		_, declared := release.Server(name)
 		return declared
 	}, mcpserver.ServerName.String)
 	if err != nil {
@@ -341,23 +335,11 @@ func validateValueText(key, value string) error {
 
 func validateValues(release Release, values map[string]string) error {
 	for key, value := range values {
-		input, declared := release.input(key)
-		if !declared {
+		if _, declared := release.input(key); !declared {
 			return fmt.Errorf("%w: unknown input %q", ErrInvalid, key)
 		}
 		if err := validateValueText(key, value); err != nil {
 			return err
-		}
-		var err error
-		switch input.Target {
-		case Header:
-			err = mcpserver.ValidateHTTPHeaders("", map[string]string{input.Key: value})
-		case Authorization:
-			err = mcpserver.ValidateHTTPHeaders(value, nil)
-		case Environment:
-		}
-		if err != nil {
-			return fmt.Errorf("%w: input %q: %w", ErrInvalid, input.ID, err)
 		}
 	}
 	return nil

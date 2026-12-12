@@ -51,19 +51,10 @@ func (s *ToolResults) toolSource(ctx context.Context, ref tool.Ref, release fram
 	if snapshot.Selected.Digest() != release {
 		return zero, false, nil
 	}
-	for _, declared := range snapshot.Selected.Declaration().Servers {
-		if !snapshot.Installation.ServerEnabled(declared.Name) {
-			continue
-		}
-		id, err := snapshot.Installation.ServerID(declared.Name)
-		if err != nil {
-			return zero, false, err
-		}
-		if id == server {
-			return server, true, nil
-		}
+	if _, declared := snapshot.Selected.Server(server.Name()); !declared || !snapshot.Installation.ServerEnabled(server.Name()) {
+		return zero, false, nil
 	}
-	return zero, false, nil
+	return server, true, nil
 }
 
 func (s *ToolResults) OriginalToolResult(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation, callID string, arguments tool.Arguments) (_ *toolcontract.Output, err error) {

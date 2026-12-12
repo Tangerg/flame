@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "analysis",
-      "command": "./bin/analysis"
+      "runtime": "native",
+      "entry": "bin/analysis"
     }
   ],
   "contributions": [

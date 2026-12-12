@@ -42,10 +42,10 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 		t.Fatalf("GitHub release diagnostics: %+v", installed.Selected.Diagnostics)
 	}
 	for _, input := range []protocol.PluginInput{
-		{ID: "token", Secret: true, Server: "github", Target: protocol.PluginInputEnvironment, Key: "GITHUB_TOKEN"},
-		{ID: "review-checks", Server: "github", Target: protocol.PluginInputEnvironment, Key: "GITHUB_REVIEW_CHECKS"},
-		{ID: "webhook-port", Server: "github", Target: protocol.PluginInputEnvironment, Key: "GITHUB_WEBHOOK_PORT"},
-		{ID: "webhook-secret", Secret: true, Server: "github", Target: protocol.PluginInputEnvironment, Key: "GITHUB_WEBHOOK_SECRET"},
+		{ID: "token", Secret: true, Server: "github", Key: "GITHUB_TOKEN"},
+		{ID: "review-checks", Server: "github", Key: "GITHUB_REVIEW_CHECKS"},
+		{ID: "webhook-port", Server: "github", Key: "GITHUB_WEBHOOK_PORT"},
+		{ID: "webhook-secret", Secret: true, Server: "github", Key: "GITHUB_WEBHOOK_SECRET"},
 	} {
 		if !slices.Contains(installed.Selected.Inputs, input) {
 			t.Fatalf("GitHub input %q is invalid: %+v", input.ID, installed.Selected.Inputs)

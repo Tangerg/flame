@@ -2,29 +2,21 @@ package delivery
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func presentPluginInput(v plugin.Input) (protocol.PluginInput, error) {
-	result := protocol.PluginInput{ID: v.ID, Secret: v.Secret, Required: v.Required, Server: v.Server.String(), Key: v.Key}
-	switch v.Target {
-	case plugin.Environment:
-		result.Target = protocol.PluginInputEnvironment
-	case plugin.Header:
-		result.Target = protocol.PluginInputHeader
-	case plugin.Authorization:
-		result.Target = protocol.PluginInputAuthorization
-	default:
-		return protocol.PluginInput{}, fmt.Errorf("plugin: project input target %q", v.Target)
-	}
-	return result, nil
+func presentPluginInput(v plugin.Input) protocol.PluginInput {
+	return protocol.PluginInput{ID: v.ID, Secret: v.Secret, Required: v.Required, Server: v.Server.String(), Key: v.Key}
+}
+
+var pluginBackendRuntimes = wireVocabulary[plugin.BackendRuntime, protocol.PluginBackendRuntime]{
+	{plugin.Native, protocol.PluginBackendNative},
+	{plugin.Node, protocol.PluginBackendNode},
 }
 
 var pluginThemeSchemes = wireVocabulary[plugin.ThemeScheme, protocol.PluginThemeScheme]{
@@ -60,25 +52,8 @@ func presentPluginSkill(v plugin.Skill) protocol.PluginSkill {
 	return result
 }
 
-func presentPluginServerDeclaration(v plugin.Server) (protocol.PluginServerDeclaration, error) {
-	result := protocol.PluginServerDeclaration{Name: v.Name.String()}
-	switch startup := v.Startup.(type) {
-	case plugin.ManagedBackend:
-		result.Type = protocol.PluginServerNode
-		result.Entry = startup.Entry
-	case plugin.DeclaredConnection:
-		switch connection := startup.Connection.(type) {
-		case mcpserver.StdioConnection:
-			result.Type = protocol.PluginServerStdio
-			result.Command, result.Args, result.Env, result.Dir = connection.Command, slices.Clone(connection.Args), maps.Clone(connection.Env), connection.Dir
-		case mcpserver.HTTPConnection:
-			result.Type = protocol.PluginServerHTTP
-			result.URL, result.Headers = connection.URL, maps.Clone(connection.Headers)
-		}
-	default:
-		return protocol.PluginServerDeclaration{}, fmt.Errorf("plugin: project server %q startup", v.Name)
-	}
-	return result, nil
+func presentPluginServerDeclaration(v plugin.Server) protocol.PluginServerDeclaration {
+	return protocol.PluginServerDeclaration{Name: v.Name.String(), Runtime: pluginBackendRuntimes.mustWire(v.Runtime), Entry: v.Entry, Args: v.Args}
 }
 
 func presentPluginDiagnostic(v plugin.Diagnostic) (protocol.PluginDiagnostic, error) {
@@ -95,14 +70,6 @@ func presentPluginDiagnostic(v plugin.Diagnostic) (protocol.PluginDiagnostic, er
 
 func presentPluginRelease(release plugin.Release) (protocol.PluginRelease, error) {
 	v := release.Declaration()
-	servers, err := presentAllOrError(v.Servers, presentPluginServerDeclaration)
-	if err != nil {
-		return protocol.PluginRelease{}, err
-	}
-	inputs, err := presentAllOrError(v.Inputs, presentPluginInput)
-	if err != nil {
-		return protocol.PluginRelease{}, err
-	}
 	diagnostics, err := presentAllOrError(v.Diagnostics, presentPluginDiagnostic)
 	if err != nil {
 		return protocol.PluginRelease{}, err
@@ -118,8 +85,8 @@ func presentPluginRelease(release plugin.Release) (protocol.PluginRelease, error
 			return protocol.PluginPointValue{ID: value.ID.String(), Contract: string(value.Contract.Bytes()), Value: string(value.Value.Bytes())}
 		}),
 		Contributions: presentAll(v.Contributions, presentContribution),
-		Servers:       servers,
-		Inputs:        inputs,
+		Servers:       presentAll(v.Servers, presentPluginServerDeclaration),
+		Inputs:        presentAll(v.Inputs, presentPluginInput),
 		Themes:        presentAll(v.Themes, presentPluginTheme),
 		Locales: presentAll(v.Locales, func(item plugin.Locale) protocol.PluginLocale {
 			return protocol.PluginLocale{Tag: item.Tag, Title: item.Title}

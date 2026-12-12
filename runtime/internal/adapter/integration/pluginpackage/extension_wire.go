@@ -24,24 +24,9 @@ type wireContribution struct {
 // Node entry.
 type wireManagedBackend struct {
 	ID      mcpserver.ServerName  `json:"id"`
-	Command string                `json:"command,omitzero"`
+	Runtime plugin.BackendRuntime `json:"runtime"`
+	Entry   string                `json:"entry"`
 	Args    []string              `json:"args,omitzero"`
-	Runtime plugin.ManagedRuntime `json:"runtime,omitzero"`
-	Entry   string                `json:"entry,omitzero"`
-}
-
-func (w wireManagedBackend) server() (plugin.Server, error) {
-	switch {
-	case w.Command == "" && w.Args == nil:
-		return plugin.Server{Name: w.ID, Startup: plugin.ManagedBackend{Runtime: w.Runtime, Entry: w.Entry}}, nil
-	case w.Command == "" || w.Runtime != "" || w.Entry != "":
-		return plugin.Server{}, errors.New("a backend starts from either a command or a Node entry")
-	}
-	server := plugin.Server{Name: w.ID, Startup: plugin.DeclaredConnection{Connection: mcpserver.StdioConnection{Command: w.Command, Args: w.Args}}}
-	if _, packaged := server.PackagedCommand(); !packaged {
-		return plugin.Server{}, errors.New("a backend command must be a packaged executable")
-	}
-	return server, nil
 }
 
 type wireRequirement struct {
@@ -84,8 +69,7 @@ type wireInput struct {
 	Secret   bool                 `json:"secret,omitzero"`
 	Required bool                 `json:"required,omitzero"`
 	Server   mcpserver.ServerName `json:"server"`
-	Target   string               `json:"target"`
-	Key      string               `json:"key,omitempty"`
+	Key      string               `json:"key"`
 }
 type wireTheme struct {
 	ID     string          `json:"id"`
@@ -112,7 +96,7 @@ type wireThemeColors struct {
 }
 
 func (v wireInput) domain() plugin.Input {
-	return plugin.Input{ID: v.ID, Secret: v.Secret, Required: v.Required, Server: v.Server, Target: plugin.InputTarget(v.Target), Key: v.Key}
+	return plugin.Input{ID: v.ID, Secret: v.Secret, Required: v.Required, Server: v.Server, Key: v.Key}
 }
 
 func (v wireTheme) domain() (plugin.Theme, error) {

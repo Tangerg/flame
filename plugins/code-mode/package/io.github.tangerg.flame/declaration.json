@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "code-mode",
-      "command": "./bin/code-mode"
+      "runtime": "native",
+      "entry": "bin/code-mode"
     }
   ],
   "contributions": [

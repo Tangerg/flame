@@ -7351,6 +7351,13 @@
         "status"
       ]
     },
+    "PluginBackendRuntime": {
+      "type": "string",
+      "enum": [
+        "native",
+        "node"
+      ]
+    },
     "PluginBrowserAuthority": {
       "type": "object",
       "properties": {
@@ -8035,70 +8042,14 @@
         "server": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
-        },
-        "target": {
-          "$ref": "#/$defs/PluginInputTarget"
         }
       },
       "required": [
         "id",
+        "key",
         "required",
         "secret",
-        "server",
-        "target"
-      ],
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "target": {
-                "const": "env"
-              }
-            },
-            "required": [
-              "target"
-            ]
-          },
-          "then": {
-            "required": [
-              "key"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "target": {
-                "const": "header"
-              }
-            },
-            "required": [
-              "target"
-            ]
-          },
-          "then": {
-            "required": [
-              "key"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "target": {
-                "const": "authorization"
-              }
-            },
-            "required": [
-              "target"
-            ]
-          },
-          "then": {
-            "properties": {
-              "key": false
-            }
-          }
-        }
+        "server"
       ]
     },
     "PluginInputState": {
@@ -8153,14 +8104,6 @@
         "unset",
         "configured",
         "value"
-      ]
-    },
-    "PluginInputTarget": {
-      "type": "string",
-      "enum": [
-        "env",
-        "header",
-        "authorization"
       ]
     },
     "PluginInstallation": {
@@ -8685,97 +8628,40 @@
             "type": "string"
           }
         },
-        "command": {
-          "type": "string"
-        },
-        "dir": {
-          "type": "string"
-        },
         "entry": {
           "type": "string"
-        },
-        "env": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
-        },
-        "headers": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
         },
         "name": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
         },
-        "type": {
-          "$ref": "#/$defs/PluginServerType"
-        },
-        "url": {
-          "type": "string"
+        "runtime": {
+          "$ref": "#/$defs/PluginBackendRuntime"
         }
       },
-      "oneOf": [
+      "required": [
+        "entry",
+        "name",
+        "runtime"
+      ],
+      "allOf": [
         {
-          "properties": {
-            "entry": false,
-            "headers": false,
-            "type": {
-              "const": "stdio"
+          "if": {
+            "properties": {
+              "runtime": {
+                "const": "node"
+              }
             },
-            "url": false
+            "required": [
+              "runtime"
+            ]
           },
-          "required": [
-            "command",
-            "name",
-            "type"
-          ]
-        },
-        {
-          "properties": {
-            "args": false,
-            "command": false,
-            "dir": false,
-            "entry": false,
-            "env": false,
-            "type": {
-              "const": "streamableHttp"
+          "then": {
+            "properties": {
+              "args": false
             }
-          },
-          "required": [
-            "name",
-            "type",
-            "url"
-          ]
-        },
-        {
-          "properties": {
-            "args": false,
-            "command": false,
-            "dir": false,
-            "env": false,
-            "headers": false,
-            "type": {
-              "const": "managedNode"
-            },
-            "url": false
-          },
-          "required": [
-            "entry",
-            "name",
-            "type"
-          ]
+          }
         }
-      ]
-    },
-    "PluginServerType": {
-      "type": "string",
-      "enum": [
-        "stdio",
-        "streamableHttp",
-        "managedNode"
       ]
     },
     "PluginSkill": {

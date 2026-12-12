@@ -58,7 +58,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build request probe: %s, %v", output, err)
 	}
-	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "command": "./bin/request-probe", "args": []string{evidence, "./bin/reviews", method, "", "request"}})
+	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "runtime": "native", "entry": "bin/request-probe", "args": []string{evidence, "./bin/reviews", method, "", "request"}})
 	authorPluginPackage(t, source)
 	cfg := testRuntimeConfig(t)
 	var closeConnections func(context.Context) error

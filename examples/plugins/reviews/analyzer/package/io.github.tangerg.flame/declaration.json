@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "analyzer",
-      "command": "./bin/review-analyzer"
+      "runtime": "native",
+      "entry": "bin/review-analyzer"
     }
   ],
   "contributions": [

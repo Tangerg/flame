@@ -104,34 +104,34 @@ export async function readBuildPlan(source) {
   if (!Array.isArray(backends))
     throw new Error("managed backends must be an array");
   const ids = new Set();
-  const keys = (backend, expected) =>
-    Object.keys(backend).length === expected.length &&
-    Object.keys(backend).every((key) => expected.includes(key));
-  for (const backend of backends) {
+  for (const { id, runtime, entry, args, ...extra } of backends) {
     const node =
-      backend.runtime === "node" &&
-      resourcePath(backend.entry).endsWith(".mjs") &&
-      keys(backend, ["id", "runtime", "entry"]);
+      runtime === "node" &&
+      args === undefined &&
+      resourcePath(entry).endsWith(".mjs");
     const native =
-      backend.command === `./bin/${backend.id}` &&
-      keys(backend, ["id", "command"]);
+      runtime === "native" &&
+      entry === `bin/${id}` &&
+      (args === undefined ||
+        (Array.isArray(args) && args.every((arg) => typeof arg === "string")));
     if (
-      typeof backend.id !== "string" ||
-      !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(backend.id) ||
-      ids.has(backend.id) ||
+      typeof id !== "string" ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(id) ||
+      ids.has(id) ||
+      Object.keys(extra).length !== 0 ||
       !(node || native)
     )
       throw new Error(
         "invalid or duplicate managed backend startup declaration",
       );
-    ids.add(backend.id);
+    ids.add(id);
   }
   return {
     resources,
     manifest,
     declaration,
     managed: backends.filter((backend) => backend.runtime === "node"),
-    native: backends.filter((backend) => backend.command !== undefined),
+    native: backends.filter((backend) => backend.runtime === "native"),
   };
 }
 // Go builds and pluginpack can report large diagnostics; keep them whole.
@@ -157,7 +157,7 @@ async function buildNativeBackends(plan, { source, output, os, arch }) {
         maxBuffer: TOOL_OUTPUT_BYTES,
       },
     );
-    backend.command = `./bin/${executable}`;
+    backend.entry = `bin/${executable}`;
   }
   // The packaged declaration names each executable as built for its target.
   if (os === "windows")

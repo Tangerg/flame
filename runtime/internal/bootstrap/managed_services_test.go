@@ -297,7 +297,7 @@ func managedMessageLossPackage(t *testing.T, name, method, stage string) (string
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build message-loss fixture: %s %v", output, err)
 	}
-	replaceManagedBackend(t, source, map[string]any{"id": name, "command": "./bin/message-loss", "args": []string{evidence, "./bin/" + name, method, "", stage}})
+	replaceManagedBackend(t, source, map[string]any{"id": name, "runtime": "native", "entry": "bin/message-loss", "args": []string{evidence, "./bin/" + name, method, "", stage}})
 	authorPluginPackage(t, source)
 	return source, evidence
 }

@@ -85,15 +85,16 @@ func admitManagedBackends(raw jsontext.Value, release *plugin.Builder, root pack
 		return fmt.Errorf("%w: managed backend declarations: %w", plugin.ErrInvalid, err)
 	}
 	for _, value := range values {
-		server, err := value.server()
-		if err == nil {
-			err = inspectServerFiles(root, server)
-		}
-		if err == nil {
-			err = release.AdmitServer(server)
-		}
-		if err != nil {
+		server := plugin.Server{Name: value.ID, Runtime: value.Runtime, Entry: value.Entry, Args: value.Args}
+		if err := release.AdmitServer(server); err != nil {
 			return fmt.Errorf("%w: managed backend %s: %w", plugin.ErrInvalid, value.ID, err)
+		}
+		file, err := root.openRegular(server.Entry, maxPackageBytes)
+		if err != nil {
+			return fmt.Errorf("%w: open backend %s: %w", plugin.ErrInvalid, value.ID, packageInputError(err))
+		}
+		if err := file.Close(); err != nil {
+			return fmt.Errorf("pluginpackage: inspect backend %s: %w", value.ID, err)
 		}
 	}
 	return nil

@@ -48,11 +48,10 @@ func (i Installation) ServerSource(release Release, server mcpserver.ServerName)
 	if err := i.bound(release); err != nil {
 		return mcpserver.Source{}, err
 	}
-	recipient, found := release.recipient(server)
-	if !found {
+	if _, found := release.Server(server); !found {
 		return mcpserver.Source{}, fmt.Errorf("%w: release %s does not declare server %q", ErrInvalid, release.Digest(), server)
 	}
-	return mcpserver.InstallationSource(i.record.ID, i.record.Selected, i.ServerAuthority(server), recipient)
+	return mcpserver.InstallationSource(i.record.ID, i.record.Selected, i.ServerAuthority(server))
 }
 
 func (i Installation) authorizePresentation(release Release, digest framevalue.Digest) error {
@@ -69,32 +68,17 @@ func (i Installation) ServerEnabled(name mcpserver.ServerName) bool {
 	return i.Enabled() && !slices.Contains(i.record.DisabledServers, name)
 }
 
-type ServerInputs struct {
-	Env           map[string]string
-	Headers       map[string]string
-	Authorization string
-}
-
-func (i Installation) ServerInputs(release Release, server mcpserver.ServerName) (ServerInputs, error) {
+func (i Installation) ServerEnvironment(release Release, server mcpserver.ServerName) (map[string]string, error) {
 	if err := i.bound(release); err != nil {
-		return ServerInputs{}, err
+		return nil, err
 	}
-	result := ServerInputs{Env: map[string]string{}, Headers: map[string]string{}}
+	env := make(map[string]string)
 	for _, input := range release.declaration.Inputs {
-		value, configured := i.record.Values[input.ID]
-		if input.Server != server || !configured {
-			continue
-		}
-		switch input.Target {
-		case Environment:
-			result.Env[input.Key] = value
-		case Header:
-			result.Headers[input.Key] = value
-		case Authorization:
-			result.Authorization = value
+		if value, configured := i.record.Values[input.ID]; input.Server == server && configured {
+			env[input.Key] = value
 		}
 	}
-	return result, nil
+	return env, nil
 }
 
 func (i Installation) ExecutionChanged(previous Installation) bool {

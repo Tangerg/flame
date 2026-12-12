@@ -22,15 +22,22 @@ func validateProcessConfiguration(command string, args []string, environment map
 	if strings.ContainsRune(command, 0) {
 		return errors.New("command contains NUL")
 	}
-	for index, argument := range args {
-		if strings.ContainsRune(argument, 0) {
-			return fmt.Errorf("args[%d] contains NUL", index)
-		}
+	if err := ValidateArguments(args); err != nil {
+		return err
 	}
 	if strings.ContainsRune(dir, 0) {
 		return errors.New("dir contains NUL")
 	}
 	return ValidateEnvironment(environment)
+}
+
+func ValidateArguments(args []string) error {
+	for index, argument := range args {
+		if strings.ContainsRune(argument, 0) {
+			return fmt.Errorf("args[%d] contains NUL", index)
+		}
+	}
+	return nil
 }
 
 func ValidateEnvironment(environment map[string]string) error {

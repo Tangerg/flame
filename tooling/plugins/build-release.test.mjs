@@ -37,7 +37,14 @@ test("exported native author plans load without a Node backend SDK", async () =>
     await writeFile(
       join(author, "package/declaration.json"),
       JSON.stringify({
-        managedBackends: [{ id: "native", command: "./bin/native" }],
+        managedBackends: [
+          {
+            id: "native",
+            runtime: "native",
+            entry: "bin/native",
+            args: ["--serve"],
+          },
+        ],
       }),
     );
     await cp(
@@ -54,7 +61,7 @@ import { pathToFileURL } from "node:url";
 const author = process.argv[1];
 const { readBuildPlan } = await import(pathToFileURL(author + "/build.mjs"));
 const plan = await readBuildPlan(author);
-assert.deepEqual(plan.native.map(({ id }) => id), ["native"]);
+assert.deepEqual(plan.native.map(({ id, args }) => [id, args]), [["native", ["--serve"]]]);
 assert.deepEqual(plan.managed, []);
 `,
         author,

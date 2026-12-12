@@ -380,7 +380,7 @@ func githubIssueFixturePackage(t *testing.T, endpoint, origin string) string {
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("build GitHub fixture: %v\n%s", err, output)
 	}
-	replaceManagedBackend(t, source, map[string]any{"id": "github", "command": "./bin/github", "args": []string{"issue-fixture", endpoint, origin}})
+	replaceManagedBackend(t, source, map[string]any{"id": "github", "runtime": "native", "entry": "bin/github", "args": []string{"issue-fixture", endpoint, origin}})
 	authorPluginPackage(t, source)
 	return source
 }

@@ -44,11 +44,7 @@ func (s *ReleaseStore) Get(ctx context.Context, digest framevalue.Digest) (plugi
 		if err := decodeStoredJSON([]byte(body), &stored); err != nil {
 			return plugin.Release{}, fmt.Errorf("sqlite: decode release %s: %w", digest, err)
 		}
-		declaration, err := stored.declaration()
-		if err != nil {
-			return plugin.Release{}, fmt.Errorf("sqlite: decode release %s: %w", digest, err)
-		}
-		release, err := plugin.NewRelease(digest, declaration)
+		release, err := plugin.NewRelease(digest, stored.declaration())
 		if err != nil {
 			return plugin.Release{}, err
 		}

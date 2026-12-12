@@ -258,7 +258,7 @@ func (c requirementCatalog) plan(ctx context.Context, host framehost.Host, root 
 		if !found || !snapshot.Installation.Enabled() || snapshot.Selected.Digest() != current.Release {
 			return framehost.BindingPlan{}, fmt.Errorf("%s%s: %w", next.path, current, plugin.ErrUnavailable)
 		}
-		hosted, err := hostChoices(current, snapshot.Selected.Declaration().Isolated)
+		hosted, err := hostChoices(current, snapshot.Selected.Isolated())
 		if err != nil {
 			return framehost.BindingPlan{}, err
 		}

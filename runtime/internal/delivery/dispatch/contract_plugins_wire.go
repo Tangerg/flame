@@ -50,15 +50,8 @@ func registerPluginUnions(s *Shapes) {
 		{Tag: string(protocol.PluginRealizationAvailable), Optional: []string{"unavailableBackends"}},
 		{Tag: string(protocol.PluginRealizationReleaseUnavailable)},
 	}})
-	s.union(UnionSpec{GoType: typeOf[protocol.PluginServerDeclaration](), Variants: []VariantSpec{
-		{Tag: string(protocol.PluginServerStdio), Required: []string{"name", "command"}, Optional: []string{"args", "env", "dir"}},
-		{Tag: string(protocol.PluginServerHTTP), Required: []string{"name", "url"}, Optional: []string{"headers"}},
-		{Tag: string(protocol.PluginServerNode), Required: []string{"name", "entry"}},
-	}})
-	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.PluginInput](), Rules: []ConditionalRule{
-		{When: whenEquals("target", string(protocol.PluginInputEnvironment)), Required: []string{"key"}},
-		{When: whenEquals("target", string(protocol.PluginInputHeader)), Required: []string{"key"}},
-		{When: whenEquals("target", string(protocol.PluginInputAuthorization)), Forbidden: []string{"key"}},
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.PluginServerDeclaration](), Rules: []ConditionalRule{
+		{When: whenEquals("runtime", string(protocol.PluginBackendNode)), Forbidden: []string{"args"}},
 	}})
 	s.union(UnionSpec{GoType: typeOf[protocol.PluginInputState](), Variants: []VariantSpec{
 		{Tag: string(protocol.PluginInputUnset)},

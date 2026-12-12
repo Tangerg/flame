@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "feedback",
-      "command": "./bin/feedback"
+      "runtime": "native",
+      "entry": "bin/feedback"
     }
   ],
   "onDemandServers": [

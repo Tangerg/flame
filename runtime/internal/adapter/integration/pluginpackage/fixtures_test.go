@@ -31,7 +31,6 @@ func writePackage(t *testing.T, files map[string]string) string {
 		}
 		writeFixtureFile(t, directory, name, []byte(body))
 	}
-	markServerCommandsExecutable(t, directory, files)
 	for name, body := range files {
 		if strings.HasSuffix(name, "declaration.json") {
 			writeComponentGraphs(t, directory, files, body)
@@ -63,30 +62,6 @@ func writeFixtureFile(t *testing.T, directory, name string, body []byte) {
 	}
 	if err := os.WriteFile(destination, body, 0600); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func markServerCommandsExecutable(t *testing.T, directory string, files map[string]string) {
-	t.Helper()
-	var declaration struct {
-		Backends []struct {
-			Command string `json:"command"`
-		} `json:"managedBackends"`
-	}
-	if json.Unmarshal([]byte(files[plugin.Namespace+"/declaration.json"]), &declaration) != nil {
-		return
-	}
-	for _, backend := range declaration.Backends {
-		command, ok := strings.CutPrefix(backend.Command, "./")
-		if !ok || !plugin.ValidResourcePath(command) {
-			continue
-		}
-		if _, exists := files[command]; !exists {
-			continue
-		}
-		if err := os.Chmod(filepath.Join(directory, command), 0700); err != nil {
-			t.Fatal(err)
-		}
 	}
 }
 

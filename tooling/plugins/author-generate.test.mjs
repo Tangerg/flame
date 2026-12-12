@@ -408,7 +408,9 @@ test("root generation follows declared names and leaves native contract owners t
     });
     await source(managed, "control.ts", typedDescriptor);
     await writeProject(native, {
-      managedBackends: [{ id: "native", command: "./bin/native" }],
+      managedBackends: [
+        { id: "native", runtime: "native", entry: "bin/native" },
+      ],
       contributions: [{ ...contribution(), server: "native" }],
     });
     await writeProject(toolOnly);

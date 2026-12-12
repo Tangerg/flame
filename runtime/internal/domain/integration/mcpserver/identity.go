@@ -140,7 +140,6 @@ type Source struct {
 	origin    Origin
 	release   framevalue.Digest
 	authority framevalue.Digest
-	recipient framevalue.Digest
 }
 
 func UserSource() Source { return Source{origin: UserOrigin()} }
@@ -152,7 +151,7 @@ func ConnectorSource(id identity.InstallationID) (Source, error) {
 	return Source{origin: UserOrigin(), connector: id}, nil
 }
 
-func InstallationSource(installation identity.InstallationID, release, authority, recipient framevalue.Digest) (Source, error) {
+func InstallationSource(installation identity.InstallationID, release, authority framevalue.Digest) (Source, error) {
 	origin, err := InstallationOrigin(installation)
 	if err != nil {
 		return Source{}, fmt.Errorf("mcpserver: installation source: %w", err)
@@ -163,10 +162,7 @@ func InstallationSource(installation identity.InstallationID, release, authority
 	if err := authority.Validate(); err != nil {
 		return Source{}, fmt.Errorf("%w: authority: %w", errInvalidOrigin, err)
 	}
-	if err := recipient.Validate(); err != nil {
-		return Source{}, fmt.Errorf("%w: credential recipient: %w", errInvalidOrigin, err)
-	}
-	return Source{origin: origin, release: release, authority: authority, recipient: recipient}, nil
+	return Source{origin: origin, release: release, authority: authority}, nil
 }
 
 func (s Source) Origin() Origin { return s.origin }

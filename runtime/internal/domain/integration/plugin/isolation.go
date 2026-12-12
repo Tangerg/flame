@@ -13,7 +13,7 @@ func (d Declaration) validateIsolation() error {
 		return fmt.Errorf("%w: isolated release requires one native backend and at least one contribution", ErrInvalid)
 	}
 	server := d.Servers[0]
-	if _, packaged := server.PackagedCommand(); !packaged || len(server.stdio().Env) > 0 {
+	if server.Runtime != Native {
 		return fmt.Errorf("%w: isolated backend requires a packaged executable and a host-owned environment", ErrInvalid)
 	}
 	if len(d.Inputs)+len(d.Components)+len(d.TerminalViews)+len(d.Points)+len(d.PointValues)+len(d.Themes)+len(d.Locales)+len(d.Skills)+len(d.Diagnostics) > 0 {

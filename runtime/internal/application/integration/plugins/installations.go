@@ -171,7 +171,7 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	}
 	defer finishCandidate(ctx, candidate, id, &err)
 	release := candidate.Release()
-	if request.RequireIsolation && !release.Declaration().Isolated {
+	if request.RequireIsolation && !release.Isolated() {
 		return fmt.Errorf("%w: source does not declare the isolated execution profile", plugin.ErrInvalid)
 	}
 	installation, err := plugin.New(id, request.Source, release)

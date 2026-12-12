@@ -432,7 +432,7 @@ func scheduleLossPackage(t *testing.T, module, packages string) (string, string)
 	if err := json.Unmarshal(data, &declaration); err != nil {
 		t.Fatal(err)
 	}
-	declaration["managedBackends"] = []any{map[string]any{"id": "schedules", "command": "./bin/message-loss", "args": []string{evidence, "./bin/schedules", "", "", "durable"}}}
+	declaration["managedBackends"] = []any{map[string]any{"id": "schedules", "runtime": "native", "entry": "bin/message-loss", "args": []string{evidence, "./bin/schedules", "", "", "durable"}}}
 	if data, err = json.Marshal(declaration); err != nil {
 		t.Fatal(err)
 	}

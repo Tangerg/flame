@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "reviews",
-      "command": "./bin/reviews"
+      "runtime": "native",
+      "entry": "bin/reviews"
     }
   ],
   "contributions": [

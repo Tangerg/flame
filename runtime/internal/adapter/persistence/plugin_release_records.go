@@ -1,8 +1,6 @@
 package persistence
 
 import (
-	"fmt"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/builtin"
@@ -29,21 +27,11 @@ type storedDeclaration struct {
 }
 
 type storedServer struct {
-	OnDemand  bool                  `json:"onDemand,omitzero"`
-	Name      mcpserver.ServerName  `json:"name"`
-	Managed   *storedManagedBackend `json:"managed,omitzero"`
-	Transport mcpserver.Transport   `json:"transport"`
-	Command   string                `json:"command"`
-	Args      []string              `json:"args"`
-	Env       map[string]string     `json:"env"`
-	Dir       string                `json:"dir"`
-	URL       string                `json:"url"`
-	Headers   map[string]string     `json:"headers"`
-}
-
-type storedManagedBackend struct {
-	Runtime plugin.ManagedRuntime `json:"runtime"`
-	Entry   string                `json:"entry"`
+	Name     mcpserver.ServerName  `json:"name"`
+	Runtime  plugin.BackendRuntime `json:"runtime"`
+	Entry    string                `json:"entry"`
+	Args     []string              `json:"args,omitzero"`
+	OnDemand bool                  `json:"onDemand,omitzero"`
 }
 
 type storedContribution struct {
@@ -104,7 +92,6 @@ type storedInput struct {
 	Secret   bool                 `json:"secret"`
 	Required bool                 `json:"required"`
 	Server   mcpserver.ServerName `json:"server"`
-	Target   plugin.InputTarget   `json:"target"`
 	Key      string               `json:"key"`
 }
 
@@ -220,7 +207,7 @@ func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 		Name:        declaration.Name,
 		Version:     declaration.Version,
 		Description: declaration.Description,
-		Servers:     convertEach(declaration.Servers, storeServer),
+		Servers:     convertEach(declaration.Servers, func(value plugin.Server) storedServer { return storedServer(value) }),
 		Contributions: convertEach(declaration.Contributions, func(value plugin.Contribution) storedContribution {
 			return storedContribution{
 				ModelProviders: value.ModelProviders, Background: value.Background, AfterRun: value.AfterRun, ID: value.ID, Server: value.Server,
@@ -244,24 +231,13 @@ func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 	}
 }
 
-func (s storedDeclaration) declaration() (plugin.Declaration, error) {
-	servers := make([]plugin.Server, len(s.Servers))
-	for index, record := range s.Servers {
-		server, err := record.server()
-		if err != nil {
-			return plugin.Declaration{}, err
-		}
-		servers[index] = server
-	}
-	if s.Servers == nil {
-		servers = nil
-	}
+func (s storedDeclaration) declaration() plugin.Declaration {
 	return plugin.Declaration{
 		Isolated:    s.Isolated,
 		Name:        s.Name,
 		Version:     s.Version,
 		Description: s.Description,
-		Servers:     servers,
+		Servers:     convertEach(s.Servers, func(value storedServer) plugin.Server { return plugin.Server(value) }),
 		Contributions: convertEach(s.Contributions, func(value storedContribution) plugin.Contribution {
 			return plugin.Contribution{
 				ModelProviders: value.ModelProviders, Background: value.Background, AfterRun: value.AfterRun, ID: value.ID, Server: value.Server,
@@ -282,39 +258,7 @@ func (s storedDeclaration) declaration() (plugin.Declaration, error) {
 		Diagnostics: convertEach(s.Diagnostics, func(value storedDiagnostic) plugin.Diagnostic {
 			return plugin.Diagnostic{Component: plugin.Component(value.Component), Code: value.Code}
 		}),
-	}, nil
-}
-
-func storeServer(server plugin.Server) storedServer {
-	record := storedServer{Name: server.Name, Transport: server.Transport(), OnDemand: server.OnDemand}
-	switch startup := server.Startup.(type) {
-	case plugin.ManagedBackend:
-		managed := storedManagedBackend(startup)
-		record.Managed = &managed
-	case plugin.DeclaredConnection:
-		switch connection := startup.Connection.(type) {
-		case mcpserver.StdioConnection:
-			record.Command, record.Args, record.Env, record.Dir = connection.Command, connection.Args, connection.Env, connection.Dir
-		case mcpserver.HTTPConnection:
-			record.URL, record.Headers = connection.URL, connection.Headers
-		}
 	}
-	return record
-}
-
-func (s storedServer) server() (plugin.Server, error) {
-	server := plugin.Server{Name: s.Name, OnDemand: s.OnDemand}
-	switch {
-	case s.Managed != nil:
-		server.Startup = plugin.ManagedBackend(*s.Managed)
-	case s.Transport == mcpserver.TransportStdio:
-		server.Startup = plugin.DeclaredConnection{Connection: mcpserver.StdioConnection{Command: s.Command, Args: s.Args, Env: s.Env, Dir: s.Dir}}
-	case s.Transport == mcpserver.TransportStreamableHTTP:
-		server.Startup = plugin.DeclaredConnection{Connection: mcpserver.HTTPConnection{URL: s.URL, Headers: s.Headers}}
-	default:
-		return plugin.Server{}, fmt.Errorf("server %q has unknown transport %q", s.Name, s.Transport)
-	}
-	return server, nil
 }
 
 func storeComponent(component plugin.ClientComponent) storedComponent {

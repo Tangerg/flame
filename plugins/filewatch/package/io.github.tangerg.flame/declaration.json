@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "filewatch",
-      "command": "./bin/filewatch"
+      "runtime": "native",
+      "entry": "bin/filewatch"
     }
   ],
   "contributions": [

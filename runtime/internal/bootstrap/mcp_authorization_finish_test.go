@@ -55,7 +55,7 @@ func connectorWithLostFinish(t *testing.T) (source, evidence string) {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build message-loss fixture: %v\n%s", err, output)
 	}
-	replaceManagedBackend(t, source, map[string]any{"id": "connector", "command": "./bin/message-loss", "args": []string{evidence, "./bin/connector", methods.Finish.Method().Name(), "", "request"}})
+	replaceManagedBackend(t, source, map[string]any{"id": "connector", "runtime": "native", "entry": "bin/message-loss", "args": []string{evidence, "./bin/connector", methods.Finish.Method().Name(), "", "request"}})
 	authorPluginPackage(t, source)
 	return source, evidence
 }

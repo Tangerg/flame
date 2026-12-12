@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "memory",
-      "command": "./bin/memory"
+      "runtime": "native",
+      "entry": "bin/memory"
     }
   ],
   "contributions": [

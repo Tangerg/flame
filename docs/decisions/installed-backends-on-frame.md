@@ -8,8 +8,11 @@ MCP, and a backend has no loopback HTTP endpoint or bearer credential.
 
 ## Package
 
-The Flame declaration's `managedBackends` names each backend and how it starts:
-a packaged executable (`command`) or a Node entry (`runtime` and `entry`).
+Each `managedBackends` item declares an `id`, a `runtime` (`native` or `node`),
+and an `entry` relative to the package root. Native entries are packaged
+executables and may take `args`. Node entries are ES modules with a host-owned
+launch policy. Inputs bind a `key` in the named backend's environment. A secret
+stays with the release that received it.
 `mcp.json` is not part of a package. A backend is the Frame unit
 `backend/<name>`. Each contribution is one export of its backend, named by the
 contribution ID; each requirement is one import slot. The backend binary

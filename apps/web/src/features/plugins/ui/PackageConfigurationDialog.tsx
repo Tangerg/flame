@@ -442,7 +442,7 @@ function ConfigurationInput({
   return (
     <div {...stylex.props(styles.input, stored && styles.inputWithAction)}>
       <FormField label={label}>
-        {input.target === "env" && !input.secret ? (
+        {!input.secret ? (
           <TextArea
             {...field}
             rows={1}

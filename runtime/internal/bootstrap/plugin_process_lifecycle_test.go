@@ -114,7 +114,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	marker := filepath.Join(t.TempDir(), "pid")
-	source := poMCPPackage(t, echoPackage(t, map[string]any{"id": "reviews", "command": fixturePluginCommand, "args": []string{"blocked", marker}}))
+	source := poMCPPackage(t, echoPackage(t, map[string]any{"id": "reviews", "runtime": "native", "entry": fixturePluginEntry, "args": []string{"blocked", marker}}))
 	authorPluginPackage(t, source)
 	first := poMCPOpen(t, cfg)
 	installed := poMCPActivate(first, source)

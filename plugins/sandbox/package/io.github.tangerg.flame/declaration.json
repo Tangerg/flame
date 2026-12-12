@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "sandbox",
-      "command": "./bin/sandbox"
+      "runtime": "native",
+      "entry": "bin/sandbox"
     }
   ],
   "contributions": [

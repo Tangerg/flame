@@ -25,7 +25,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
     const contract = stdout.trim();
     const declaration = {
       protocol: "io.github.tangerg.flame/plugin/1",
-      managedBackends: [{ id: "stream", command: "./stream" }],
+      managedBackends: [{ id: "stream", runtime: "native", entry: "stream" }],
       contributions: [{ id: "stream", server: "stream", contract: extension + "/stream.json" }],
     };
     const manifest = {

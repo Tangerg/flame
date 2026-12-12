@@ -3,14 +3,14 @@
   "managedBackends": [
     {
       "id": "codeintel",
-      "command": "./bin/codeintel"
+      "runtime": "native",
+      "entry": "bin/codeintel"
     }
   ],
   "inputs": [
     {
       "id": "lsp-servers",
       "server": "codeintel",
-      "target": "env",
       "key": "LSP_SERVERS",
       "secret": false,
       "required": false
@@ -18,7 +18,6 @@
     {
       "id": "prettier-workspaces",
       "server": "codeintel",
-      "target": "env",
       "key": "PRETTIER_WORKSPACES",
       "secret": false,
       "required": false

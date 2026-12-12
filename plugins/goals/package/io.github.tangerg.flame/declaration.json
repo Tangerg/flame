@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "goals",
-      "command": "./bin/goals"
+      "runtime": "native",
+      "entry": "bin/goals"
     }
   ],
   "onDemandServers": [

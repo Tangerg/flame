@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "plans",
-      "command": "./bin/plans"
+      "runtime": "native",
+      "entry": "bin/plans"
     }
   ],
   "onDemandServers": [

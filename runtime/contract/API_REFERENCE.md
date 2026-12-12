@@ -448,14 +448,6 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `available` | — | `unavailableBackends` |
 | `releaseUnavailable` | — | — |
 
-### `PluginServerDeclaration`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `stdio` | `name`, `command` | `args`, `env`, `dir` |
-| `streamableHttp` | `name`, `url` | `headers` |
-| `managedNode` | `name`, `entry` | — |
-
 ### `PluginInputState`
 
 | tag | required | optional |

@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "hooks",
-      "command": "./bin/hooks"
+      "runtime": "native",
+      "entry": "bin/hooks"
     }
   ],
   "onDemandServers": [

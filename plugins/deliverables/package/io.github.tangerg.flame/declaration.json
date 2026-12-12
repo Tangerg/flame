@@ -198,7 +198,6 @@
     {
       "id": "office-executable",
       "server": "deliverables",
-      "target": "env",
       "key": "FLAME_DELIVERABLES_OFFICE",
       "secret": false,
       "required": false
@@ -206,7 +205,6 @@
     {
       "id": "pdfinfo-executable",
       "server": "deliverables",
-      "target": "env",
       "key": "FLAME_DELIVERABLES_PDFINFO",
       "secret": false,
       "required": false
@@ -214,7 +212,6 @@
     {
       "id": "pdftoppm-executable",
       "server": "deliverables",
-      "target": "env",
       "key": "FLAME_DELIVERABLES_PDFTOPPM",
       "secret": false,
       "required": false
@@ -222,7 +219,6 @@
     {
       "id": "pdftotext-executable",
       "server": "deliverables",
-      "target": "env",
       "key": "FLAME_DELIVERABLES_PDFTOTEXT",
       "secret": false,
       "required": false
@@ -230,7 +226,6 @@
     {
       "id": "tesseract-executable",
       "server": "deliverables",
-      "target": "env",
       "key": "FLAME_DELIVERABLES_TESSERACT",
       "secret": false,
       "required": false
@@ -238,7 +233,6 @@
     {
       "id": "tesseract-data-directory",
       "server": "deliverables",
-      "target": "env",
       "key": "FLAME_DELIVERABLES_TESSDATA",
       "secret": false,
       "required": false
@@ -246,7 +240,6 @@
     {
       "id": "tool-installation-roots",
       "server": "deliverables",
-      "target": "env",
       "key": "FLAME_DELIVERABLES_TOOL_ROOTS",
       "secret": false,
       "required": false

@@ -26,8 +26,8 @@ import (
 )
 
 const (
-	fixturePluginName    = "backend-fixture"
-	fixturePluginCommand = "./bin/" + fixturePluginName
+	fixturePluginName  = "backend-fixture"
+	fixturePluginEntry = "bin/" + fixturePluginName
 )
 
 func preparePluginFixture(ctx context.Context, destination string) error {
@@ -104,7 +104,7 @@ func listenTestBackend(t *testing.T, serve func(context.Context, net.Conn)) stri
 // relayBackend is the managed backend entry whose process relays the real
 // wire to a unit served at address, so a test can hold the unit in process.
 func relayBackend(name, address string) map[string]any {
-	return map[string]any{"id": name, "command": fixturePluginCommand, "args": []string{"proxy", address}}
+	return map[string]any{"id": name, "runtime": "native", "entry": fixturePluginEntry, "args": []string{"proxy", address}}
 }
 
 // testPackage returns the files of a package whose Flame declaration holds
@@ -160,7 +160,7 @@ func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(declaration), fixturePluginCommand) {
+	if strings.Contains(string(declaration), fixturePluginEntry) {
 		binary, err := os.ReadFile(filepath.Join(filepath.Dir(firstPartyPackages), fixturePluginName))
 		if err != nil {
 			t.Fatal(err)

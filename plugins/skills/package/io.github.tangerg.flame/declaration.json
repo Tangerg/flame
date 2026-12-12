@@ -3,7 +3,8 @@
   "managedBackends": [
     {
       "id": "skills",
-      "command": "./bin/skills"
+      "runtime": "native",
+      "entry": "bin/skills"
     }
   ],
   "components": [

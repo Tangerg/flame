@@ -3,14 +3,14 @@
   "managedBackends": [
     {
       "id": "a2a",
-      "command": "./bin/a2a"
+      "runtime": "native",
+      "entry": "bin/a2a"
     }
   ],
   "inputs": [
     {
       "id": "agents",
       "server": "a2a",
-      "target": "env",
       "key": "A2A_AGENTS",
       "secret": true,
       "required": false

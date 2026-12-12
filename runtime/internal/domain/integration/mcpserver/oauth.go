@@ -22,12 +22,7 @@ type OAuthTarget struct {
 func (o OAuthTarget) ID() ID { return o.Source.ID(o.Name) }
 
 func (o OAuthTarget) Fingerprint() framevalue.Digest {
-	installation, installed := o.Source.Origin().Installation()
-	fields := []string{string(o.Source.Origin().Kind()), installation.String(), o.Name.String()}
-	if installed {
-		return identity.DigestStrings(append(fields, o.Source.recipient.String())...)
-	}
-	fields = append(fields, o.Source.connector.String(), o.URL)
+	fields := []string{string(o.Source.Origin().Kind()), o.Source.origin.installation.String(), o.Name.String(), o.Source.connector.String(), o.URL}
 	for _, name := range slices.Sorted(maps.Keys(o.Headers)) {
 		fields = append(fields, name, o.Headers[name])
 	}
@@ -36,7 +31,7 @@ func (o OAuthTarget) Fingerprint() framevalue.Digest {
 
 func (s Server) OAuthTarget() (OAuthTarget, bool) {
 	connection, ok := s.Connection.(HTTPConnection)
-	if !ok || connection.Authorization != "" {
+	if !ok || s.Source.Origin().Kind() != OriginUser || connection.Authorization != "" {
 		return OAuthTarget{}, false
 	}
 	return OAuthTarget{Source: s.Source, Name: s.Name, URL: connection.URL, Headers: maps.Clone(connection.Headers)}, true

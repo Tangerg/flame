@@ -85,7 +85,7 @@ func (b *Builder) AdmitContribution(value Contribution) error {
 	if slices.ContainsFunc(b.declaration.PointValues, func(current PointValue) bool { return current.ID == value.ID }) {
 		return refuse(DiagnosticInvalidDeclaration, "duplicate contribution %q", value.ID)
 	}
-	server, found := b.release().server(value.Server)
+	server, found := b.release().Server(value.Server)
 	if !found {
 		return refuse(DiagnosticInvalidDependencies, "contribution %q requires a declared server", value.ID)
 	}
