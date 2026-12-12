@@ -215,14 +215,14 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 		if err != nil || reply.Failure != nil {
 			t.Fatalf("read independent Memory: %+v, %v", reply, err)
 		}
-		var page memorycontract.Page
+		var page memorycontract.ListV3Output
 		if err := json.Unmarshal([]byte(reply.Output), &page, json.RejectUnknownMembers(true)); err != nil {
 			t.Fatal(err)
 		}
-		if len(page.Rows) != 1 || page.Rows[0].Content != "independent author fact" {
+		if len(page.Rows) != 1 || page.Rows[0] == nil || page.Rows[0].Content != "independent author fact" {
 			t.Fatalf("recovery changed the private business result: %+v", page)
 		}
-		var added memorycontract.AddResult
+		var added memorycontract.AddV3Output
 		if err := json.Unmarshal([]byte(original.Output), &added, json.RejectUnknownMembers(true)); err != nil {
 			t.Fatal(err)
 		}
