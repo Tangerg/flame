@@ -782,8 +782,9 @@ and suggested prompts. Above the editor, the working path and Project lead
 the context row as ghost buttons. Align the first icon with the draft and
 reserve the accent for choosing an initial folder. The working location and
 Git checkout follow at the trailing edge or wrap below the controls when
-space is tight. A Runtime sharing the
-desktop filesystem reads "This computer". A named remote Runtime appears
+space is tight. Start each value beside its label and wrap long addresses
+and branches within the value column. A Runtime sharing the desktop
+filesystem reads "This computer". A named remote Runtime appears
 under its verified registration. Other connections show the host and any route
 prefix. Connection settings show the full address. The folder control chooses
 an initial folder or changes the current Session's working directory. Moving a

@@ -42,7 +42,13 @@ const styles = stylex.create({
     rowGap: space.s0_5,
     margin: 0,
   },
-  fact: { display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: space.s1, minWidth: 0 },
+  fact: {
+    display: "grid",
+    gridTemplateColumns: "fit-content(8rem) minmax(0, 1fr)",
+    alignItems: "baseline",
+    gap: space.s1,
+    minWidth: 0,
+  },
 });
 
 function EnvironmentFact({
