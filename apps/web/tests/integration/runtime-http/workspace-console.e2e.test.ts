@@ -17,6 +17,7 @@ type Packet = {
   message?: string;
   reference?: string;
   title?: string;
+  url?: string;
 };
 
 function connect(url: string, origin: string) {
@@ -249,12 +250,12 @@ describe("Workspace Console through the installed package", () => {
       );
 
       const { channel, sessionId } = await open("browser");
-      const url = "http://127.0.0.1:" + (await within(listening.promise, "test website"));
+      const url = "http://127.0.0.1:" + (await within(listening.promise, "test website")) + "/";
+      channel.send({ type: "watch", enabled: true });
       channel.send({ type: "navigate", url });
       await within(started.promise, "page script after navigation");
-      channel.send({ type: "frame" });
       const rendered = await channel.next(
-        (packet) => packet.type === "frame",
+        (packet) => packet.type === "frame" && packet.url === url && Boolean(packet.title),
         "rendered browser frame",
       );
       expect(rendered.title).toBe("Dock evidence");
