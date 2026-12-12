@@ -40,6 +40,10 @@ completion.
 Caller cancellation preserves its standard context error and its specific cause.
 Stopped observations discard buffered frames. Client shutdown reports `ErrClosed`.
 
+`RemoteConfig.MaxMessageBytes` limits each JSON-RPC envelope to that many
+bytes, including an envelope delivered over SSE. SSE field prefixes and
+delimiters are outside that budget.
+
 HTTP metadata must retain its exact value. Invalid field bytes and surrounding
 HTTP whitespace are refused before dispatch, rather than changing a command's
 identity or reporting an unknown acknowledgement for a local encoding failure.

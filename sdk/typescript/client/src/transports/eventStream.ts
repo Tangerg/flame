@@ -16,7 +16,7 @@ export function admitStreamFrame(
 ): RpcMessage {
   if (
     maximumFrameBytes !== undefined &&
-    new TextEncoder().encode(event.data).byteLength + 1 > maximumFrameBytes
+    new TextEncoder().encode(event.data).byteLength > maximumFrameBytes
   )
     throw new RpcTransportError(
       "event-stream frame exceeds its byte capacity",

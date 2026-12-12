@@ -143,7 +143,10 @@ func (r *Client) readStreamAcknowledgement(call *remoteCall, body io.ReadCloser,
 	// SSE's web-standard decoder repairs malformed UTF-8. Runtime JSON is exact,
 	// so reject those bytes before the SSE reader can replace their meaning.
 	reader := sse.NewReader(transform.NewReader(body, encoding.UTF8Validator))
-	reader.MaxLineBytes = r.maxMessageBytes
+	// The wire line includes the SSE field prefix. Only the assembled
+	// JSON-RPC envelope counts against the message budget.
+	const prefix = len("data: ")
+	reader.MaxLineBytes = min(r.maxMessageBytes, math.MaxInt-prefix) + prefix
 	reader.MaxEventBytes = r.maxMessageBytes
 	for frame, err := range reader.Messages() {
 		if err != nil {

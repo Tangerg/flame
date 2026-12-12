@@ -122,7 +122,7 @@ func TestRemoteRunStreamRejectsAChildUsingTheRootSegment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := connectBufferedRunObserver(t, host, discovery.ServerInfo, misrouteRootTerminal)
+	client := connectBufferedRunObserver(t, host, discovery.ServerInfo, 0, misrouteRootTerminal)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -191,7 +191,7 @@ func TestRemoteRunStreamDropsBufferedEventsWhenObservationStops(t *testing.T) {
 		{name: "observer-cancel", kind: context.Canceled, cause: detached},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			client := connectBufferedRunObserver(t, host, discovery.ServerInfo, nil)
+			client := connectBufferedRunObserver(t, host, discovery.ServerInfo, 0, nil)
 			options := protocol.CommandOptions{
 				IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace,
 				IdempotencyKey:       test.name + "-session",
@@ -232,7 +232,61 @@ func TestRemoteRunStreamDropsBufferedEventsWhenObservationStops(t *testing.T) {
 	}
 }
 
-func connectBufferedRunObserver(t *testing.T, host *Instance, info protocol.ServerInfo, transform func(string) (string, error)) *runtimeclient.Client {
+func TestRemoteRunMessageLimitAppliesToTheJSONEnvelope(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	host, api := openProtocolRuntime(t, newReplyStub("completed"))
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	discovery, err := api.Discover(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const limit = 16 << 10
+	for _, test := range []struct {
+		name string
+		size int
+	}{
+		{"at-limit", limit}, {"over-limit", limit + 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client := connectBufferedRunObserver(t, host, discovery.ServerInfo, limit, func(body string) (string, error) {
+				prefix, data, found := strings.Cut(body, "data: ")
+				envelope, tail, complete := strings.Cut(data, "\n")
+				if !found || !complete || len(envelope) > test.size {
+					return "", errors.New("unexpected Run acknowledgement")
+				}
+				return prefix + "data: " + envelope + strings.Repeat(" ", test.size-len(envelope)) + "\n" + tail, nil
+			})
+			options := protocol.CommandOptions{IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace, IdempotencyKey: test.name + "-session"}
+			session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			options.IdempotencyKey = test.name + "-start"
+			_, events, err := client.StartRun(ctx, protocol.StartRunRequest{
+				SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "reply"}},
+			}, options)
+			if test.size > limit {
+				if !errors.Is(err, protocol.ErrInvalidResponse) {
+					t.Fatalf("oversized acknowledgement: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			waitForRunEvents(t, collectRunEvents(events), "at-limit Run")
+		})
+	}
+}
+
+func connectBufferedRunObserver(t *testing.T, host *Instance, info protocol.ServerInfo, limit int, transform func(string) (string, error)) *runtimeclient.Client {
 	t.Helper()
 	const token = "run-stream-test-token"
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
@@ -277,7 +331,7 @@ func connectBufferedRunObserver(t *testing.T, host *Instance, info protocol.Serv
 	}))
 	t.Cleanup(remote.Close)
 
-	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token})
+	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token, MaxMessageBytes: limit})
 	if err != nil {
 		t.Fatal(err)
 	}

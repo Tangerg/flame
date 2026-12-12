@@ -31,6 +31,9 @@ determines whether that end rejects the pending response or settles the active
 stream. A 200 JSON document may carry a streaming call's refusal.
 Every notification must use the method bound to the original observation.
 SSE frames use the default message name and carry a JSON-RPC envelope.
+The optional `maximumEventStreamFrameBytes` bounds the UTF-8 bytes of that
+envelope, excluding field prefixes and delimiters. The parser's character
+budget applies independently.
 Custom transports identify stream acknowledgements and notifications with
 `TransportMessageMetadata.eventStream`.
 Replayable Run notifications carry an SSE id matching their admitted JSON
