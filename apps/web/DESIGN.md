@@ -414,7 +414,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   because the one fact you must be able to read without scrolling is where the next
   command will run.
 - Search workbench, New session, and Tools & plugins sit above the scrolling
-  index. Search workbench and Mod+K open one palette with Sessions, actions,
+  index. Search uses a raised surface. Section headings align their leading
+  icons with the navigation actions and leave room for trailing controls.
+  Search workbench and Mod+K open one palette with Sessions, actions,
   and workspace files. It names the connected Runtime and the folder that supplies
   file matches. Each Session shows its Project and workspace. Mod+Shift+P opens
   the actions scope of the same palette. Text search belongs to the active reader.
@@ -458,7 +460,10 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - An empty Project or Folder section offers its first action in the heading.
   A populated section uses the compact add button above its rows.
   The new Project dialog keeps its name and focus when the sidebar switches
-  between a docked panel and a compact drawer.
+  between a docked panel and a compact drawer. Opening a Project home reveals
+  it in Projects. The section can be collapsed again while that home is open.
+  The Session and its folder show selection only while the conversation is the
+  main view. Opening a Dock panel keeps that selection.
 - Resources lists installed client-scoped workspace views even with no Session
   selected. Choosing a resource opens the main pane, and the existing Dock keeps
   its material address. Tools & plugins opens its fixed Settings page.

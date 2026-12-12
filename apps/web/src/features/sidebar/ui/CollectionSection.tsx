@@ -2,32 +2,42 @@ import * as stylex from "@stylexjs/stylex";
 import { Children, type ReactNode, type Ref, useId, useState } from "react";
 import { Button, ContentVisibility, Tooltip, vocab } from "@flame/ui";
 import { color, font, space, type, weight } from "@flame/ui/tokens.stylex";
-import { Icon } from "@/ui/index";
+import { Icon, type IconName } from "@/ui/index";
+import { AgentRow } from "@/ui/agent/index";
 
 const styles = stylex.create({
   header: {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: space.s2,
-    minHeight: "var(--control-height-sm)",
+    gap: space.s1,
+    minHeight: "max(var(--density-row-height), var(--control-target-min))",
     paddingInlineEnd: space.s1,
   },
   heading: {
     minWidth: 0,
+    flex: 1,
     margin: 0,
     fontFamily: font.sans,
     fontWeight: weight.medium,
     color: color.muted,
   },
-  plain: { paddingInlineStart: space.s2 },
-  trigger: { paddingInline: space.s2, borderWidth: 0, color: color.muted },
+  label: {
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--density-row-gap)",
+    paddingInline: space.s2,
+    textAlign: "start",
+  },
+  trigger: { fontWeight: weight.medium },
   count: { fontVariantNumeric: "tabular-nums", flexShrink: 0 },
   content: { paddingBlockStart: space.s1 },
 });
 
 export function CollectionSection({
   title,
+  icon,
+  reveal,
   action,
   collapsible = false,
   defaultOpen = false,
@@ -35,6 +45,8 @@ export function CollectionSection({
   children,
 }: {
   title: string;
+  icon: IconName;
+  reveal?: string;
   action?: {
     ref?: Ref<HTMLButtonElement>;
     label: string;
@@ -48,7 +60,12 @@ export function CollectionSection({
   children?: ReactNode;
 }) {
   const contentId = useId();
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(defaultOpen || Boolean(reveal));
+  const [previous, setPrevious] = useState(reveal);
+  if (previous !== reveal) {
+    setPrevious(reveal);
+    if (reveal) setOpen(true);
+  }
   const hasContent = Children.toArray(children).length > 0;
   const toggles = collapsible && hasContent;
   const expanded = !toggles || open;
@@ -56,24 +73,31 @@ export function CollectionSection({
   return (
     <>
       <div {...stylex.props(styles.header)}>
-        <h2 {...stylex.props(styles.heading, !toggles && styles.plain, type.uiXs)}>
+        <h2 {...stylex.props(styles.heading, !toggles && styles.label, type.uiSm)}>
           {toggles ? (
-            <Button
+            <AgentRow
+              icon={icon}
+              look="quiet"
+              styles={[styles.trigger, type.uiSm]}
               aria-expanded={open}
               aria-controls={contentId}
               onClick={() => setOpen((value) => !value)}
-              variant="ghost"
-              size="sm"
-              {...stylex.props([styles.trigger, type.uiXs])}
+              trailing={
+                <span {...stylex.props(vocab.line)}>
+                  {!open && collapsedCount > 0 && (
+                    <span {...stylex.props(styles.count)}>{collapsedCount}</span>
+                  )}
+                  <Icon name={open ? "chevron-down" : "chevron-right"} size="xs" />
+                </span>
+              }
             >
-              <span {...stylex.props(vocab.truncate)}>{title}</span>
-              {!open && collapsedCount > 0 && (
-                <span {...stylex.props(styles.count)}>{collapsedCount}</span>
-              )}
-              <Icon name={open ? "chevron-down" : "chevron-right"} size="xs" />
-            </Button>
+              {title}
+            </AgentRow>
           ) : (
-            title
+            <>
+              <Icon name={icon} size="md" {...stylex.props(vocab.hold)} />
+              <span {...stylex.props(vocab.truncate)}>{title}</span>
+            </>
           )}
         </h2>
         {action && (

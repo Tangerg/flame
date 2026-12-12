@@ -18,7 +18,7 @@ function PinnedSection() {
   if (pinned.length === 0) return null;
 
   return (
-    <CollectionSection title={t("workIndex.section.pinned")} collapsible defaultOpen>
+    <CollectionSection icon="pin" title={t("workIndex.section.pinned")} collapsible defaultOpen>
       <SessionList
         sessions={pinned}
         actions={actions}
@@ -38,7 +38,7 @@ function RecentSection() {
   if (catalog.data !== undefined && sessions.length === 0) return null;
 
   return (
-    <CollectionSection title={t("workIndex.section.recent")}>
+    <CollectionSection icon="clock" title={t("workIndex.section.recent")}>
       <DataView
         items={sessions}
         isLoading={catalog.isPending}
@@ -61,7 +61,7 @@ function HiddenSection() {
   if (hidden.length === 0) return null;
 
   return (
-    <CollectionSection title={t("workIndex.section.hidden")} collapsible>
+    <CollectionSection icon="eye-off" title={t("workIndex.section.hidden")} collapsible>
       <SessionList sessions={hidden} actions={actions} activeSessionId={activeSessionId} />
     </CollectionSection>
   );

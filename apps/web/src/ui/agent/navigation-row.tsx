@@ -81,7 +81,7 @@ const rowStyles = stylex.create({
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeState,
   },
-  glyph: { flexShrink: 0, color: color.foreground },
+  glyph: { flexShrink: 0, color: color.muted },
   glyphStacked: { marginTop: "1px" },
   stack: { display: "flex", minWidth: 0, flex: 1, flexDirection: "column", gap: "1px" },
   line: { display: "flex", minWidth: 0, alignItems: "center", gap: space.s2 },
@@ -116,9 +116,13 @@ const rowStyles = stylex.create({
     },
   },
   search: {
+    minHeight:
+      "max(var(--control-height-lg), var(--density-row-height), var(--control-target-min))",
+    borderRadius: radius.card,
+    boxShadow: "var(--surface-shadow)",
     backgroundColor: {
-      default: surface.hover,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.navCurrent,
+      default: surface.card,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.surfaceSecondary,
     },
   },
 });

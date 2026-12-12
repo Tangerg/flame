@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
+import { useActiveWorkspaceViewId } from "@/features/workspace/public/navigation";
 import { useProjects } from "@/features/projects/public/projects";
 import {
   resolvedWorkspaceCwd,
@@ -25,7 +26,7 @@ export function useWorkIndex(): WorkIndex {
   const hiddenSessions = useHiddenSessions();
   const activeSessionId = useActiveSessionId();
   const workspace = useActiveSessionWorkspace();
-  const activeCwd = resolvedWorkspaceCwd(workspace);
+  const showingConversation = useActiveWorkspaceViewId() === null;
   const reviews = useSessionReviews();
 
   const content = useMemo(() => {
@@ -46,8 +47,8 @@ export function useWorkIndex(): WorkIndex {
 
   return {
     ...content,
-    activeSessionId,
-    activeCwd,
+    activeSessionId: showingConversation ? activeSessionId : "",
+    activeCwd: showingConversation ? resolvedWorkspaceCwd(workspace) : undefined,
     isLoading: folders.isPending && groups === undefined,
     error: folders.isError && groups === undefined ? folders.error : undefined,
     retry: () => void folders.refetch(),

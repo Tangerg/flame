@@ -21,6 +21,7 @@ export function AttentionSection() {
   return (
     <CollectionSection
       title={t("workIndex.section.pending")}
+      icon="bell"
       collapsible
       defaultOpen
       collapsedCount={pending.length}
