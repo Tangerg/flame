@@ -41,7 +41,6 @@ import { Capabilities, inspectRevision, readCatalog } from "./capabilities";
 import { Notices, PendingCommands } from "./notices";
 import { Inspector } from "./inspector";
 import { EvidencePanel } from "./evidence";
-import { SalesPublication } from "./salesPublication";
 import type { DraftFormat, DraftOperation } from "../contracts/content";
 import { DraftStore } from "./draft-storage";
 import type { DraftUpdate } from "./live-draft";
@@ -347,12 +346,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
           </Disclosure.Content>
         </Disclosure>
       )}
-      <SalesPublication
-        state={state}
-        document={document}
-        reading={!archiveOpen}
-        locale={locale}
-      />
       {document && (
         <Inspector
           key={document.revision.id}

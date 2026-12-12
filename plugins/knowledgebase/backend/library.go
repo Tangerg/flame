@@ -37,16 +37,16 @@ func hostEmbedding(host frame.Service) resolveEmbedding {
 }
 
 type library struct {
-	imports map[string][]process.Import
-	store   *store
-	resolve resolveEmbedding
+	artifacts []process.Import
+	store     *store
+	resolve   resolveEmbedding
 }
 
-func newLibrary(store *store, resolve resolveEmbedding, imports map[string][]process.Import) (*library, error) {
+func newLibrary(store *store, resolve resolveEmbedding, artifacts []process.Import) (*library, error) {
 	if store == nil || !store.db.Valid() || resolve == nil {
 		return nil, errors.New("knowledge base: store and embedding resolver are required")
 	}
-	return &library{store: store, resolve: resolve, imports: imports}, nil
+	return &library{store: store, resolve: resolve, artifacts: artifacts}, nil
 }
 
 func (l *library) importDocument(ctx context.Context, method, id string, admitted framevalue.JSON) (knowledge.Header, error) {

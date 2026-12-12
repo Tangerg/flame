@@ -129,32 +129,6 @@ read-only directory that contains `eng.traineddata`. Admit the binary, library a
 through the existing installation settings. OCR shares the renderer's
 confinement, limits, cancellation and scratch cleanup.
 
-### Sales analysis publications
-
-Enable Sales Analysis and Deliverables, then paste a current result's delivery
-reference under **Publish sales analysis**. The installed Analysis dependency
-supplies the exact Project result. Deliverables projects its existing values
-into editable Word or Excel bytes, including a monthly chart in Excel.
-
-Update a selected publication with a newer result for the same dataset.
-The command requires the inspected native head and records a new revision
-of that document with the new result, input checksum and SQL evidence. A Word
-update replaces its generated body text in place and retains the title, styling,
-and unrelated edits. Excel updates keep other cells and formulas in the original
-workbook. They update the generated cells and chart after comparing them with the
-last published Analysis result. A changed generated field, or author content
-occupying a cell needed by the next calculation, requires review in the native editor.
-Earlier revisions and their sources remain available in the history.
-
-An `edit` command can replace the provenance of its new revision along with the
-targeted changes. A Filewatch workflow can use the retained document's exact
-head, update a chart and its coverage note, and record the sources used for the
-new values in one command.
-
-Changing Analysis enablement withdraws the old dependency binding. Reconnect
-the Deliverables backend to read its archive under the new
-binding. Reading a saved Office revision does not require Analysis to run.
-
 ## Interaction
 
 The workspace page supplies guided document, table and slide creation, advanced
@@ -603,10 +577,8 @@ Install dependencies at the repository root. Generate contracts and components
 with `make generate`. Deliverables implements the Research Artifact contract,
 so its Go definition lives in `contractgen/researchartifact` and publishes
 `contracts/research-artifact.json`; consumers such as Knowledgebase pull that
-descriptor. `contractgen/` also pulls the optional Analysis contract this
-package requires. The author export omits `contractgen/` and carries the
-published and pulled files. Build and export through the ordinary first-party
-tooling:
+descriptor. The author export omits `contractgen/` and carries the published
+contract. Build and export through the ordinary first-party tooling:
 
 ```sh
 node tooling/plugins/build-packages.mjs --plugin deliverables --output /absolute/new/packages

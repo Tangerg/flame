@@ -7,7 +7,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/quotes"
 	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 	rpc "github.com/Tangerg/flame/plugins/knowledgebase/internal/contract"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
@@ -54,7 +53,10 @@ const (
 
 const defaultModelPassages = 4
 
-const contextContribution = "knowledgebase-context"
+const (
+	contribution        = "knowledgebase-operations"
+	contextContribution = "knowledgebase-context"
+)
 
 func newUnit(store *store) (backend.Unit, error) {
 	if store == nil {
@@ -72,10 +74,7 @@ func newUnit(store *store) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	comparison, _, err := quotes.Contract()
-	if err != nil {
-		return backend.Unit{}, err
-	}
+	artifactSlot := backend.RequirementSlot(contribution, "research-artifacts")
 	return backend.Unit{
 		Name: "knowledgebase",
 		Contributions: map[string]*plugincontract.Capability{
@@ -83,11 +82,10 @@ func newUnit(store *store) (backend.Unit, error) {
 			contextContribution: contextContract,
 		},
 		Requirements: map[string]*plugincontract.Capability{
-			requirementSlot(researchArtifacts): artifacts,
-			requirementSlot(quotes.Export):     comparison,
+			artifactSlot: artifacts,
 		},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			library, err := newLibrary(store, hostEmbedding(setup.Host), setup.Requirements)
+			library, err := newLibrary(store, hostEmbedding(setup.Host), setup.Requirements[artifactSlot])
 			if err != nil {
 				return backend.Prepared{}, err
 			}
@@ -169,7 +167,6 @@ func (l *library) operations(contracts rpc.Contracts) ([]frame.Implementation, e
 	}))
 	add(query(contracts.Read, l.read))
 	add(query(contracts.ReadTable, l.readTable))
-	add(query(contracts.CompareQuotes, l.compareQuotes))
 	add(query(contracts.Search, l.search))
 	return implementations, errors.Join(failures...)
 }

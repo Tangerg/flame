@@ -56,13 +56,6 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	compareQuotes, err := frame.NewTypedMethod[wire.QuoteComparisonInput, wire.QuoteComparison](frame.MethodConfig{
-		Name: wire.CompareQuotes, Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "Compare supplier offers in a Project from exact price and terms evidence and the confirmed normalization inputs. Stale or unavailable evidence withdraws the affected calculation and the group summary.",
-	})
-	if err != nil {
-		return nil, err
-	}
 	moveMethod, err := frame.NewTypedMethod[wire.MoveInput, knowledge.Header](frame.MethodConfig{
 		Name: "flame.knowledgebase/move.v1", Kind: frame.Command, Target: extension.ScopeInstallation,
 		Description: "Move an inspected material to another Project without re-embedding its content. This withdraws access from the original Project.",
@@ -106,5 +99,5 @@ func define() (*plugincontract.Capability, error) {
 	if err := errors.Join(e1, e2, e3); err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.knowledgebase.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, importMethod.Descriptor(), importPDF.Descriptor(), correctPDF.Descriptor(), reindexMethod.Descriptor(), deleteMethod.Descriptor(), listMethod.Descriptor(), readMethod.Descriptor(), readTable.Descriptor(), compareQuotes.Descriptor(), searchMethod.Descriptor(), claimAccept.Descriptor(), claimRead.Descriptor(), claimList.Descriptor(), moveMethod.Descriptor(), acceptWork.Descriptor(), readWork.Descriptor(), listWork.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.knowledgebase.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, importMethod.Descriptor(), importPDF.Descriptor(), correctPDF.Descriptor(), reindexMethod.Descriptor(), deleteMethod.Descriptor(), listMethod.Descriptor(), readMethod.Descriptor(), readTable.Descriptor(), searchMethod.Descriptor(), claimAccept.Descriptor(), claimRead.Descriptor(), claimList.Descriptor(), moveMethod.Descriptor(), acceptWork.Descriptor(), readWork.Descriptor(), listWork.Descriptor())
 }

@@ -7,7 +7,7 @@ export const zh: Record<string, string> = {
   "interaction.unknown":
     "原动作尚未确认。请先恢复原动作，再次提交前需确认其结果。",
   "interaction.recover": "恢复原动作",
-  "interaction.review": "确认业务命令",
+  "interaction.review": "确认操作",
   "interaction.reviewDescription":
     "此动作将调用以下已安装插件。请核对目标和实际提交内容。",
   "interaction.cancel": "取消",
@@ -30,15 +30,4 @@ export const zh: Record<string, string> = {
   "evidence.unavailable": "无法读取这一确切来源，未打开其他版本。",
   "evidence.line": "修订版本 {{revision}} · 第 {{page}} 页第 {{start}} 行",
   "evidence.range": "修订版本 {{revision}} · 第 {{page}} 页第 {{start}}–{{end}} 行",
-  "interaction.reviewAction": "要{{action}}吗？",
-  "interaction.reviewBusinessTarget": "请核对这项操作涉及的项目和数据集。",
-  "interaction.details": "技术详情",
-  "interaction.sales.import": "导入销售数据",
-  "interaction.sales.calculate": "计算销售情景",
-  "interaction.project": "项目",
-  "interaction.dataset": "数据集",
-  "interaction.expectedRevision": "预期修订版本",
-  "interaction.revision": "修订版本",
-  "interaction.file": "文件",
-  "interaction.cost": "成本系数（基点）",
 };

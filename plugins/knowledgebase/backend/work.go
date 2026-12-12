@@ -48,11 +48,12 @@ func (l *library) readArtifact(ctx context.Context, project string, selected wir
 }
 
 func callArtifact[Input, Output any](ctx context.Context, l *library, installation string, method frame.TypedMethod[Input, Output], input Input) (result Output, err error) {
-	service, present := l.dependency(researchArtifacts, installation)
-	if !present {
-		return result, nil
+	for _, provider := range l.artifacts {
+		if string(provider.Source.InstallationID) == installation {
+			return method.Query(ctx, provider.Service, input)
+		}
 	}
-	return callDependency(ctx, service, method, input)
+	return result, nil
 }
 
 func (l *library) acceptWork(ctx context.Context, invocation frame.Invocation, input wire.WorkAccept) (wire.WorkReceipt, error) {

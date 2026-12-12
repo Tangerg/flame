@@ -28,7 +28,6 @@ import type { Format, OfficeFormat } from "../contracts/content";
 import { confinedPlan, type PrivateDirectory } from "./confinement";
 import { runProcess, UnconfirmedProcessExit } from "./process";
 import { refusal } from "./refusal";
-import { updateSalesWorkbook } from "./formats/sales-workbook";
 
 type Request =
   | { operation: "create"; format: Exclude<Format, "pdf">; contentJSON: string }
@@ -42,12 +41,6 @@ type Request =
       format: Format;
       base64: string;
       operationsJSON: string;
-    }
-  | {
-      operation: "updateSalesWorkbook";
-      base64: string;
-      originalJSON: string;
-      replacementJSON: string;
     }
   | {
       operation: "validateSuggestion";
@@ -123,16 +116,6 @@ export async function serveFormatProcess(): Promise<never> {
             input.format,
             unpack(input.base64),
             input.operationsJSON,
-          ),
-        ).toString("base64"),
-      };
-    else if (input.operation === "updateSalesWorkbook")
-      response = {
-        bytes: Buffer.from(
-          updateSalesWorkbook(
-            unpack(input.base64),
-            input.originalJSON,
-            input.replacementJSON,
           ),
         ).toString("base64"),
       };
@@ -431,28 +414,6 @@ export class Formats {
       throw new Error(
         "deliverables: format process did not validate the suggestion",
       );
-  }
-
-  async updateSalesWorkbook(
-    bytes: Uint8Array,
-    originalJSON: string,
-    replacementJSON: string,
-    signal: AbortSignal,
-  ): Promise<Uint8Array> {
-    const result = await this.#call(
-      {
-        operation: "updateSalesWorkbook",
-        base64: Buffer.from(bytes).toString("base64"),
-        originalJSON,
-        replacementJSON,
-      },
-      signal,
-    );
-    if (!("bytes" in result))
-      throw new Error(
-        "deliverables: workbook update did not return native bytes",
-      );
-    return unpack(result.bytes);
   }
 
   #stopAdmission(): void {

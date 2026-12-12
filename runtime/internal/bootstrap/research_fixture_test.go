@@ -20,7 +20,7 @@ type researchFixture struct {
 	provider                        *knowledgeProvider
 	knowledgebase                   *protocol.PluginInstallation
 	project, otherProject           string
-	analysisID, deliverablesID      string
+	deliverablesID                  string
 	knowledgeRequest, nativeRequest func(string, any) protocol.CallPluginRequest
 }
 
@@ -54,8 +54,6 @@ func openResearchFixture(t *testing.T) *researchFixture {
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "knowledge-model")
 	r := poMCPOpen(t, cfg)
 	configureKnowledgeProviders(r, provider.URL+"/v1", "local-research-fixture")
-	analysis := r.installAndInspect(filepath.Join(firstPartyPackages, "analysis"), "install-quote-analysis")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: analysis.ID, Enabled: true}, "enable-quote-analysis")
 	deliverables := r.installAndInspect(filepath.Join(firstPartyPackages, "deliverables"), "install-research-deliverables")
 	if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") == "1" {
 		values := map[string]protocol.PluginValueChange{}
@@ -86,7 +84,7 @@ func openResearchFixture(t *testing.T) *researchFixture {
 	}
 	return &researchFixture{
 		runtime: r, config: cfg, provider: kb, knowledgebase: installed, project: first.ID, otherProject: second.ID,
-		analysisID: analysis.ID, deliverablesID: deliverables.ID,
+		deliverablesID:   deliverables.ID,
 		knowledgeRequest: knowledgebaseRequests(t, installed),
 		nativeRequest:    installedCapabilityRequests(t, deliverables, "deliverables", deliverables.Selected.Contributions[contribution].Contract),
 	}

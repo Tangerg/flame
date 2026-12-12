@@ -139,24 +139,24 @@ export function interfaceRequest(
 
 export function dataReviewRequest() {
   return {
-    title: "Sales evidence",
+    title: "Monthly changes",
     operations: [],
     messages: [
       {
         version: A2UI_VERSION,
         createSurface: {
-          surfaceId: "sales-evidence",
+          surfaceId: "monthly-changes",
           catalogId: CATALOG_ID,
           sendDataModel: false,
           dataModel: {
             data: {
               months: [
-                { month: "2026-01", margin: "6731" },
-                { month: "2026-02", margin: "-4970" },
+                { month: "2026-01", change: "6731" },
+                { month: "2026-02", change: "-4970" },
               ],
-              excerpt: "A1   120   420.00",
+              excerpt: "January: 6,731 more records.",
             },
-            draft: { costBasisPoints: 12500 },
+            draft: { threshold: 12500 },
           },
           components: [
             {
@@ -167,36 +167,40 @@ export function dataReviewRequest() {
             {
               id: "table",
               component: "DataTable",
-              label: "Monthly sales",
+              label: "Changes by month",
               columns: [
                 { field: "month", label: "Month", kind: "rowHeader" },
-                { field: "margin", label: "Margin (USD cents)", kind: "quantity" },
+                {
+                  field: "change",
+                  label: "Change (records)",
+                  kind: "quantity",
+                },
               ],
               rows: { "@path": "/data/months" },
             },
             {
               id: "chart",
               component: "BarChart",
-              label: "Scenario margin (USD cents)",
+              label: "Monthly change (records)",
               categoryField: "month",
-              valueField: "margin",
+              valueField: "change",
               rows: { "@path": "/data/months" },
             },
             {
               id: "source",
               component: "Evidence",
-              title: "Supplier A",
+              title: "January activity log",
               location: "Revision 1 · page 2 · line 4",
               excerpt: { "@path": "/data/excerpt" },
             },
             {
               id: "parameter",
               component: "Slider",
-              label: "Cost scenario (basis points)",
+              label: "Alert threshold (records)",
               min: 0,
               max: 20000,
               steps: 20000,
-              value: { "@path": "/draft/costBasisPoints" },
+              value: { "@path": "/draft/threshold" },
             },
             {
               id: "submit",
@@ -206,15 +210,15 @@ export function dataReviewRequest() {
                 event: {
                   name: "followup",
                   context: {
-                    message: "Review this scenario",
+                    message: "Review this threshold",
                     payload: {
-                      costBasisPoints: { "@path": "/draft/costBasisPoints" },
+                      threshold: { "@path": "/draft/threshold" },
                     },
                   },
                 },
               },
             },
-            { id: "caption", component: "Text", text: "Review scenario" },
+            { id: "caption", component: "Text", text: "Review threshold" },
           ],
         },
       },
@@ -222,38 +226,43 @@ export function dataReviewRequest() {
   };
 }
 
-export function quoteReviewRequest() {
-  const rows = { "@path": "/data/quotes" };
+export function sourceReviewRequest() {
+  const rows = { "@path": "/data/sources" };
   return {
-    title: "Supplier quote comparison",
+    title: "Source comparison",
     operations: [],
     messages: [
       {
         version: A2UI_VERSION,
         createSurface: {
-          surfaceId: "supplier-quotes",
+          surfaceId: "source-comparison",
           catalogId: CATALOG_ID,
           sendDataModel: false,
           dataModel: {
             data: {
-              quotes: [
+              sources: [
                 {
-                  label: "Supplier A",
+                  label: "Report A",
                   state: "current",
                   evidence: { excerpt: "420.00", revision: 1, page: 2 },
-                  calculation: { unitPrice: "35.00" },
+                  measurement: { value: "420.00" },
                 },
                 {
-                  label: "Supplier B",
+                  label: "Report B",
                   state: "recheck",
                   evidence: { excerpt: "310.00", revision: 1, page: 1 },
-                  calculation: { unitPrice: "" },
+                  measurement: { value: "" },
                 },
                 {
-                  label: "Pacific Northern Materials and Logistics Consortium · 华北工业设备与运输联合采购中心",
+                  label:
+                    "Monthly measurements from the northern observation network · 北部观测网络月度测量汇总",
                   state: "current",
-                  evidence: { excerpt: "9007199254740993.00", revision: 2, page: 4 },
-                  calculation: { unitPrice: "9007199254740993.00" },
+                  evidence: {
+                    excerpt: "9007199254740993.00",
+                    revision: 2,
+                    page: 4,
+                  },
+                  measurement: { value: "9007199254740993.00" },
                 },
               ],
             },
@@ -267,12 +276,16 @@ export function quoteReviewRequest() {
             {
               id: "table",
               component: "DataTable",
-              label: "Supplier quote evidence",
+              label: "Reported measurements",
               columns: [
-                { field: "label", label: "Supplier", kind: "rowHeader" },
+                { field: "label", label: "Source", kind: "rowHeader" },
                 { field: "state", label: "Source state" },
-                { field: "calculation/unitPrice", label: "USD per unit", kind: "quantity" },
-                { field: "evidence/excerpt", label: "Inspected price" },
+                {
+                  field: "measurement/value",
+                  label: "Distance (m)",
+                  kind: "quantity",
+                },
+                { field: "evidence/excerpt", label: "Source text" },
                 { field: "evidence/revision", label: "Revision" },
                 { field: "evidence/page", label: "Page" },
               ],
@@ -281,9 +294,9 @@ export function quoteReviewRequest() {
             {
               id: "chart",
               component: "BarChart",
-              label: "Comparable prices (USD per unit)",
+              label: "Measured distance (m)",
               categoryField: "label",
-              valueField: "calculation/unitPrice",
+              valueField: "measurement/value",
               rows,
             },
           ],

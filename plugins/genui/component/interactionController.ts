@@ -1,6 +1,5 @@
 import type {
   ComponentContext,
-  CapturedProject,
   InteractionSubmission,
 } from "@flame/component-sdk";
 import {
@@ -33,7 +32,7 @@ export interface OperationObservation {
 type Review = {
   binding: PluginCallRoute;
   input: string;
-  readProject(id: string, signal: AbortSignal): Promise<CapturedProject>;
+  description: string;
   approve(): void;
   cancel(): void;
 };
@@ -347,7 +346,11 @@ export class InteractionController {
     );
   }
 
-  async #review(binding: PluginCallRoute, input: string): Promise<void> {
+  async #review(
+    binding: PluginCallRoute,
+    input: string,
+    description: string,
+  ): Promise<void> {
     const approved = await new Promise<boolean>((resolve) => {
       const abort = () => resolve(false);
       this.#context.signal.addEventListener("abort", abort, { once: true });
@@ -360,10 +363,7 @@ export class InteractionController {
         review: {
           binding,
           input,
-          readProject: (id, signal) =>
-            this.#context.track((lifetime) =>
-              this.#context.runtime.projects.get(id, AbortSignal.any([signal, lifetime])),
-            ),
+          description,
           approve: () => decide(true),
           cancel: () => decide(false),
         },
@@ -387,7 +387,7 @@ export class InteractionController {
       const intent = this.#commandIntents.get(id);
       if (intent === undefined)
         throw new Error("genui: the captured command intent is unavailable");
-      await this.#review(route, input);
+      await this.#review(route, input, method.description);
       if (this.#commands().length) return "idle";
       const { contract, method: name, ...binding } = route;
       const command = { contract, method: name, input };

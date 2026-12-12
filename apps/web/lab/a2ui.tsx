@@ -11,7 +11,7 @@ import { Presentation, PresentationRequest } from "../../../plugins/genui/contra
 import {
   dataReviewRequest,
   interfaceRequest,
-  quoteReviewRequest,
+  sourceReviewRequest,
 } from "../../../plugins/genui/contracts/fixture";
 import { createLabEnvironment } from "./environment";
 import { failureSelection } from "./selection";
@@ -38,9 +38,9 @@ const GenUI = definition.create({ runtimeIdentity: runtime, component, signal: l
 const query = new URLSearchParams(window.location.search);
 const scenario = query.get("scenario");
 const request =
-  scenario === "quotes"
-    ? quoteReviewRequest()
-    : scenario === "analysis"
+  scenario === "sources"
+    ? sourceReviewRequest()
+    : scenario === "data"
       ? dataReviewRequest()
       : interfaceRequest(scenario === "validation" ? "validation" : "default");
 const result = Presentation.accept(PresentationRequest.parse(request), []).json();

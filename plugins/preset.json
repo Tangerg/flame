@@ -2,7 +2,6 @@
   "packages": {
     "a2a": true,
     "acp": true,
-    "analysis": true,
     "brand": true,
     "code-mode": true,
     "codeintel": true,

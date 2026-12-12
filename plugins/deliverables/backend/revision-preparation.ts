@@ -15,8 +15,6 @@ import { Engine } from "./engine";
 import { encodeArchive, type Format } from "./formats";
 import { Formats } from "./format-process";
 import { refusal } from "./refusal";
-import { salesProcessing, type SalesPublication } from "../contracts/sales";
-import { salesPublication, salesTextChanges, type SalesReader } from "./sales";
 
 export function asset(
   command: string,
@@ -116,122 +114,6 @@ export class RevisionPreparation {
       operation: "create",
       bytes,
     });
-  }
-
-  async prepareSalesPublication(
-    context: CallContext,
-    value: SalesPublication,
-    readSales: SalesReader,
-    command: string,
-    now: string,
-  ) {
-    const { current, result } = await readSales(context, value.source);
-    if (!current)
-      throw refusal(
-        "stale_analysis",
-        "publish the current sales result for this dataset",
-      );
-    if ("title" in value) {
-      const { contentJSON, basis, provenance } = salesPublication(
-        value,
-        result,
-        value.title,
-      );
-      const bytes = await this.#formats.create(
-        value.format,
-        contentJSON,
-        context.signal,
-      );
-      return this.#initial(context, command, now, {
-        title: value.title,
-        format: value.format,
-        project: basis.project,
-        bytes,
-        operation: "create",
-        provenance,
-        processing: { salesAnalysis: basis },
-      });
-    }
-    const owner = this.#archive.document(value.update.id);
-    const header = owner.snapshot();
-    if (
-      header.project !== value.source.project ||
-      header.format !== value.format
-    )
-      throw refusal(
-        "document_not_found",
-        "no matching sales publication in this project",
-      );
-    owner.requireHead(value.update.expectedRevision);
-    const previous = this.#archive.revision(
-      header.id,
-      value.update.expectedRevision,
-    );
-    const retained = salesProcessing.safeParse(previous.processing);
-    if (
-      !retained.success ||
-      retained.data.salesAnalysis.installationId !==
-        value.source.installationId ||
-      retained.data.salesAnalysis.datasetId !== result.dataset.datasetId
-    )
-      throw refusal(
-        "publication_changed",
-        "the inspected revision is not a generated publication from this dataset",
-      );
-    const { contentJSON, basis, provenance } = salesPublication(
-      value,
-      result,
-      header.title,
-    );
-    return this.prepareRevision(
-      context,
-      value.update,
-      command,
-      now,
-      async (source) => {
-        let bytes: Uint8Array;
-        if (value.format === "xlsx") {
-          const original = await readSales(
-            context,
-            retained.data.salesAnalysis,
-          );
-          bytes = await this.#formats.updateSalesWorkbook(
-            source.bytes,
-            salesPublication(value, original.result, header.title).contentJSON,
-            contentJSON,
-            context.signal,
-          );
-        } else {
-          const textBase = retained.data.salesTextBase
-            ? this.#archive.revision(header.id, retained.data.salesTextBase)
-            : previous;
-          const nextDocument = await this.#formats.create(
-            "docx",
-            contentJSON,
-            context.signal,
-          );
-          const next = await this.#formats.inspect(
-            "docx",
-            nextDocument,
-            context.signal,
-          );
-          const operations = salesTextChanges(
-            next,
-            textBase.inspection,
-            previous.inspection,
-          );
-          bytes = operations.length
-            ? await this.#formats.edit(
-                "docx",
-                source.bytes,
-                canonicalJSON({ operations }),
-                context.signal,
-              )
-            : source.bytes;
-        }
-        return { bytes, provenance, processing: { salesAnalysis: basis } };
-      },
-    );
   }
 
   async prepareImport(
@@ -339,22 +221,7 @@ export class RevisionPreparation {
       bytes,
       provenance: provenance ?? source.metadata.provenance,
     });
-    const sales = salesProcessing.safeParse(source.processing).data;
-    const carriedProcessing =
-      origin.operation === "edit" && provenance === undefined && sales
-        ? {
-            salesAnalysis: sales.salesAnalysis,
-            ...(header.format === "docx" && {
-              salesTextBase: sales.salesTextBase ?? source.metadata.id,
-            }),
-          }
-        : undefined;
-    const prepared = {
-      metadata,
-      bytes,
-      inspection,
-      processing: processing ?? carriedProcessing,
-    };
+    const prepared = { metadata, bytes, inspection, processing };
     return () => this.#archive.reviseDocument(prepared);
   }
 

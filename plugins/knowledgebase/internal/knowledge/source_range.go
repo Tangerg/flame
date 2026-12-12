@@ -1,9 +1,6 @@
 package knowledge
 
-import (
-	"strings"
-	"unicode"
-)
+import "strings"
 
 const pageBreak = '\f'
 
@@ -55,23 +52,7 @@ type SourceRange struct {
 	LastColumn  int `json:"lastColumn,omitzero" jsonschema:"minimum=1" jsonschema_description:"Last character, inclusive, when the range is one line."`
 }
 
-// A whole line and a column selection can identify the same field despite their padding.
-func (r SourceRange) FirstContentPosition(excerpt string) SourcePosition {
-	position := SourcePosition{PageLine: PageLine{Page: r.Page, Line: r.FirstLine}, Column: max(1, r.FirstColumn)}
-	content := strings.TrimLeftFunc(excerpt, unicode.IsSpace)
-	position.advance(excerpt[:len(excerpt)-len(content)])
-	return position
-}
-
 func (r SourceRange) Excerpt(text string) (string, bool) {
-	return r.excerpt(text, false)
-}
-
-func (r SourceRange) FieldExcerpt(text string) (string, bool) {
-	return r.excerpt(text, true)
-}
-
-func (r SourceRange) excerpt(text string, requireWholeFields bool) (string, bool) {
 	lines, ok := r.lines(SourcePages(text))
 	if !ok {
 		return "", false
@@ -85,12 +66,6 @@ func (r SourceRange) excerpt(text string, requireWholeFields bool) (string, bool
 	columns := []rune(lines[0])
 	if r.LastColumn > len(columns) {
 		return "", false
-	}
-	if requireWholeFields {
-		start, end := r.FirstColumn-1, r.LastColumn
-		if (start > 0 && !unicode.IsSpace(columns[start-1])) || (end < len(columns) && !unicode.IsSpace(columns[end])) {
-			return "", false
-		}
 	}
 	return string(columns[r.FirstColumn-1 : r.LastColumn]), true
 }

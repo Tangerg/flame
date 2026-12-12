@@ -22,12 +22,10 @@ import (
 
 func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	study := openResearchFixture(t)
-	for _, name := range []string{"review-supplier-quotes", "review-research-evidence"} {
-		if !slices.ContainsFunc(study.knowledgebase.Selected.Skills, func(skill protocol.PluginSkill) bool {
-			return skill.Name == name
-		}) {
-			t.Fatalf("the installed research package did not admit %q", name)
-		}
+	if !slices.ContainsFunc(study.knowledgebase.Selected.Skills, func(skill protocol.PluginSkill) bool {
+		return skill.Name == "review-research-evidence"
+	}) {
+		t.Fatal("the installed research package did not admit review-research-evidence")
 	}
 	if !slices.ContainsFunc(study.knowledgebase.Selected.Components, func(component protocol.PluginClientComponent) bool {
 		return component.ID == "work-inbox" && component.Placement == extension.ComponentPlacementWorkspaceView &&

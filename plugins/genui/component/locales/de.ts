@@ -7,7 +7,7 @@ export const de: Record<string, string> = {
   "interaction.unknown":
     "Die ursprüngliche Aktion ist nicht bestätigt. Stelle sie vor erneutem Senden wieder her.",
   "interaction.recover": "Ursprüngliche Aktion wiederherstellen",
-  "interaction.review": "Geschäftsbefehl prüfen",
+  "interaction.review": "Befehl prüfen",
   "interaction.reviewDescription":
     "Diese Aktion ruft das unten angegebene installierte Plugin auf. Prüfe Ziel und genaue Eingabedaten.",
   "interaction.cancel": "Abbrechen",
@@ -30,15 +30,4 @@ export const de: Record<string, string> = {
   "evidence.unavailable": "Diese genaue Quelle ist nicht verfügbar. Es wurde keine andere Version geöffnet.",
   "evidence.line": "Revision {{revision}} · Seite {{page}} · Zeile {{start}}",
   "evidence.range": "Revision {{revision}} · Seite {{page}} · Zeilen {{start}}–{{end}}",
-  "interaction.reviewAction": "{{action}}?",
-  "interaction.reviewBusinessTarget": "Prüfe, welches Projekt und welcher Datensatz betroffen sind.",
-  "interaction.details": "Technische Details",
-  "interaction.sales.import": "Umsatzdaten importieren",
-  "interaction.sales.calculate": "Umsatzszenario berechnen",
-  "interaction.project": "Projekt",
-  "interaction.dataset": "Datensatz",
-  "interaction.expectedRevision": "Erwartete Revision",
-  "interaction.revision": "Revision",
-  "interaction.file": "Datei",
-  "interaction.cost": "Kostenfaktor (Basispunkte)",
 };

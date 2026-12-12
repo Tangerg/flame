@@ -19,7 +19,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.deliverables/history.v1` | query | installation | Read immutable revision history; previous previews and reviews do not apply to later revisions. |
 | `flame.deliverables/import.v1` | command | installation | Import the completed, hash-verified native upload, preserving its admitted original bytes. Unsafe or unsupported packages are refused without silent feature stripping. |
 | `flame.deliverables/list.v1` | query | installation | List retained deliverables newest first, only the caller's Project's own when it works in a Project. Content and evidence remain owned by exact immutable native revisions. |
-| `flame.deliverables/publish-sales-analysis.v1` | command | installation | Publish an editable workbook or report from the current retained sales result or update an inspected publication for the same dataset. Updates preserve unrelated edits and refuse changed generated fields. |
 | `flame.deliverables/read.v1` | query | installation | Inspect a deliverable and exact native revision, its editable item identities and source-bound checks. Omitting revision reads the current head once. |
 | `flame.deliverables/recalculate.v1` | command | installation | Recalculate an XLSX through confined LibreOffice into a new native revision. Conversion may change Office formatting; the exact original is retained. Inspect resulting formula errors and missing caches. |
 | `flame.deliverables/remove.v1` | command | installation | Remove one deliverable and its native/derived bytes only if the expected current revision still matches. Original receipts remain and cannot resurrect removed content. |
@@ -38,6 +37,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.deliverables/upload.v1` | command | installation | Reserve a bounded native-file upload for the exact size and SHA-256. No host path or URL is read. |
 | `flame.deliverables/uploads.v1` | query | installation | Read admitted staging uploads and their current acknowledged offsets. Reselect only bytes matching the declared SHA-256 to resume. |
 
-Capability `flame.deliverables.v1` exposes the declared methods. The published contract digest is `f2cb3d9fc5f5c966176101eb819cea66d42ca78a70c24da79a1bb450607442bd`.
+Capability `flame.deliverables.v1` exposes the declared methods. The published contract digest is `4a9716acfd3e0802d50ba930610cea31582b717bf4fa4f81dc72e0d05714a8d3`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

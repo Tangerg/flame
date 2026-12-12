@@ -66,30 +66,16 @@ locked while an original claim is active or recoverable, including across views.
 Recovery reads the original receipt. The card publishes operation output when
 its own attempt or recovery observes that output.
 
-Reviews of captured sales imports and calculations name the action, exact
-dataset and revision, and the file or cost factor. The Project name is read on
-request using its submitted ID; the ID remains visible if the name cannot be
-read. Technical details retain the original route and input. Commands without
-a recognized review keep their exact route and input in the first view.
+Before a command runs, the confirmation shows the captured method description
+when available, the installation, operation, target and exact submitted data.
 
-### Analysis and source review
+### Data and source review
 
-Discover the selected `sales-analysis` contribution with `genui_catalog`. Capture
-`flame.analysis/read-sales-result.v1` as a query and bind `DataTable.rows` and
-`BarChart.rows` to `/data/operations/<read id>/data/result/months`. Use the
-published `month` and `scenarioMargin` fields. Label monetary values in USD cents.
-Bind a `Slider` to `/draft/costBasisPoints` and include that numeric value at
-`parameters.costBasisPoints` in the explicit event context of a captured
-`flame.analysis/run-sales.v1` command. The command also takes the exact Project,
-dataset ID, and revision. Its receipt publishes rows at
-`/data/operations/<command id>/data/months`.
+Bind tables and charts to the rows returned by a captured operation. Use data
+paths within each row for nested values. Missing values have no plotted bar.
+The component Lab scene `/lab/a2ui.html?scenario=sources` shows a comparison
+with a source needing recheck.
 
-Table columns and chart categories or values accept A2UI data paths within
-each row. For example, supplier comparison rows expose the normalized price
-at `calculation/unitPrice` and the inspected text at `evidence/excerpt`.
-Missing values have no plotted bar. The component Lab scene
-`/lab/a2ui.html?scenario=quotes` shows a comparison with a source needing
-recheck.
 Use the optional DataTable column `kind` of `rowHeader` for the row identity or
 `quantity` for numeric values and exact decimal strings. Name units in the
 column labels. Quantity cells keep their original precision and align to the
@@ -106,7 +92,7 @@ the draft mounted while the original text is expanded. Missing revisions
 never fall back to the latest. Text-only evidence has no source action.
 The optional trusted child remains available for other explicit actions.
 The component Lab also shows the portable table, chart, source card, and
-numeric draft at `/lab/a2ui.html?scenario=analysis`.
+numeric draft at `/lab/a2ui.html?scenario=data`.
 
 ## Lifetime and scrolling
 

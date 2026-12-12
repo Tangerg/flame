@@ -28,7 +28,6 @@ import { Formats } from "./format-process";
 import { RevisionPreparation } from "./revision-preparation";
 import { refusal } from "./refusal";
 import { Thread } from "./thread";
-import type { salesReader } from "./sales";
 
 type Input = Record<string, unknown>;
 export type Operation = keyof typeof METHODS;
@@ -102,19 +101,12 @@ export class Application {
   readonly #engine: Engine;
   readonly #formats: Formats;
   readonly #preparation: RevisionPreparation;
-  readonly #readSales: ReturnType<typeof salesReader>;
 
-  constructor(
-    archive: Archive,
-    engine: Engine,
-    formats: Formats,
-    readSales: ReturnType<typeof salesReader>,
-  ) {
+  constructor(archive: Archive, engine: Engine, formats: Formats) {
     this.#archive = archive;
     this.#engine = engine;
     this.#formats = formats;
     this.#preparation = new RevisionPreparation(archive, engine, formats);
-    this.#readSales = readSales;
   }
 
   catalog() {
@@ -402,16 +394,6 @@ export class Application {
     if (isAnnotation(operation))
       return this.#annotate(context, operation, input, command, now);
     switch (operation) {
-      case "publishSales": {
-        const value = schemas.publishSales.parse(input);
-        return this.#preparation.prepareSalesPublication(
-          context,
-          value,
-          this.#readSales,
-          command,
-          now,
-        );
-      }
       case "create":
         return this.#preparation.prepareCreate(
           context,

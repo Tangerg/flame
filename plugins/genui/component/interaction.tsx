@@ -1,13 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import {
-  failureText,
-  type CapturedProject,
-  type Translate,
-} from "@flame/component-sdk";
+import { useSyncExternalStore } from "react";
+import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   CodeBlock,
-  Disclosure,
   Facts,
   Metadata,
   RecordGroup,
@@ -15,7 +10,6 @@ import {
   Modal,
 } from "@flame/ui";
 import type { InteractionController } from "./interactionController";
-import { describeCommand } from "./commandReview";
 
 export function InteractionFeedback({
   controller,
@@ -29,7 +23,7 @@ export function InteractionFeedback({
     controller.snapshot,
     controller.snapshot,
   );
-  const feedback = (
+  return (
     <>
       {view.status === "running" && (
         <p role="status" aria-live="polite">
@@ -67,7 +61,6 @@ export function InteractionFeedback({
       )}
     </>
   );
-  return feedback;
 }
 
 type Review = Extract<
@@ -76,48 +69,6 @@ type Review = Extract<
 >["review"];
 
 function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
-  const presentation = describeCommand(review, t);
-  const projectId = presentation.project;
-  const [project, setProject] = useState<CapturedProject>();
-  useEffect(() => {
-    if (!projectId) return;
-    const controller = new AbortController();
-    void review.readProject(projectId, controller.signal).then(
-      (value) => {
-        if (!controller.signal.aborted && value.id === projectId)
-          setProject(value);
-      },
-      () => {
-        // The submitted ID remains visible if its optional display name cannot be read.
-      },
-    );
-    return () => controller.abort();
-  }, [projectId, review]);
-  const details = (
-    <>
-      <Facts
-        values={[
-          [t("interaction.installation"), review.binding.installationId],
-          [t("interaction.method"), review.binding.method],
-          [
-            t("interaction.target"),
-            `${review.binding.target.scope}: ${review.binding.target.reference}`,
-          ],
-        ]}
-      />
-      <CodeBlock
-        language="json"
-        label={t("interaction.input")}
-        labels={{
-          copy: t("code.copy"),
-          wrap: t("code.wrap"),
-          unwrap: t("code.unwrap"),
-        }}
-      >
-        {review.input}
-      </CodeBlock>
-    </>
-  );
   return (
     <Modal
       open
@@ -130,61 +81,46 @@ function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
           <Modal.Dialog>
             <Modal.CloseTrigger aria-label={t("interaction.cancel")} />
             <Modal.Header>
-              <Modal.Heading>
-                {presentation.action
-                  ? t("interaction.reviewAction", {
-                      action: presentation.action,
-                    })
-                  : t("interaction.review")}
-              </Modal.Heading>
+              <Modal.Heading>{t("interaction.review")}</Modal.Heading>
             </Modal.Header>
             <Modal.Body>
               <Modal.Description>
-                {t(
-                  presentation.action
-                    ? "interaction.reviewBusinessTarget"
-                    : "interaction.reviewDescription",
-                )}
+                {t("interaction.reviewDescription")}
               </Modal.Description>
-              {presentation.facts && projectId ? (
-                <>
-                  <Facts
-                    values={[
-                      [
-                        t("interaction.project"),
-                        (project?.id === projectId && project.name) ||
-                          projectId,
-                      ],
-                      ...presentation.facts,
-                    ]}
-                  />
-                  <Disclosure>
-                    <Disclosure.Heading>
-                      <Disclosure.Trigger>
-                        {t("interaction.details")}
-                        <Disclosure.Indicator />
-                      </Disclosure.Trigger>
-                    </Disclosure.Heading>
-                    <Disclosure.Content>
-                      <Disclosure.Body>{details}</Disclosure.Body>
-                    </Disclosure.Content>
-                  </Disclosure>
-                </>
-              ) : (
-                <>
-                  {presentation.description && (
-                    <RecordBody>{presentation.description}</RecordBody>
-                  )}
-                  {details}
-                </>
+              {review.description && (
+                <RecordBody>{review.description}</RecordBody>
               )}
+              <Facts
+                values={[
+                  [
+                    t("interaction.installation"),
+                    review.binding.installationId,
+                  ],
+                  [t("interaction.method"), review.binding.method],
+                  [
+                    t("interaction.target"),
+                    `${review.binding.target.scope}: ${review.binding.target.reference}`,
+                  ],
+                ]}
+              />
+              <CodeBlock
+                language="json"
+                label={t("interaction.input")}
+                labels={{
+                  copy: t("code.copy"),
+                  wrap: t("code.wrap"),
+                  unwrap: t("code.unwrap"),
+                }}
+              >
+                {review.input}
+              </CodeBlock>
             </Modal.Body>
             <Modal.Footer>
               <Button onClick={review.cancel} variant="secondary">
                 {t("interaction.cancel")}
               </Button>
               <Button variant="primary" onClick={review.approve}>
-                {presentation.action ?? t("interaction.confirm")}
+                {t("interaction.confirm")}
               </Button>
             </Modal.Footer>
           </Modal.Dialog>

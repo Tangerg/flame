@@ -3,7 +3,6 @@ import { Refusal } from "@flame/backend-sdk";
 // Every category this backend reports to the model and its callers. A code is a
 // stable branch point, so all raise sites share this one closed spelling.
 export type RefusalCode =
-  | "analysis_not_found"
   | "archive_capacity"
   | "assessment_capacity"
   | "assessment_not_found"
@@ -49,7 +48,6 @@ export type RefusalCode =
   | "invalid_restore"
   | "invalid_review"
   | "invalid_suggestion"
-  | "not_allowed"
   | "process_failed"
   | "process_input_failed"
   | "process_input_limit"
@@ -60,7 +58,6 @@ export type RefusalCode =
   | "process_unavailable"
   | "projection_capacity"
   | "projection_path_capacity"
-  | "publication_changed"
   | "receipt_capacity"
   | "render_not_found"
   | "render_required"
@@ -70,7 +67,6 @@ export type RefusalCode =
   | "revision_not_found"
   | "revision_required"
   | "source_conflict"
-  | "stale_analysis"
   | "suggestion_capacity"
   | "suggestion_not_found"
   | "suggestion_state"

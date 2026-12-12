@@ -16,14 +16,6 @@
     "output": "schema.json#/$defs/AcceptWorkV1Output"
   },
   {
-    "name": "flame.knowledgebase/compare-quotes.v2",
-    "kind": "query",
-    "target": "installation",
-    "description": "Compare supplier offers in a Project from exact price and terms evidence and the confirmed normalization inputs. Stale or unavailable evidence withdraws the affected calculation and the group summary.",
-    "input": "schema.json#/$defs/CompareQuotesV2Input",
-    "output": "schema.json#/$defs/CompareQuotesV2Output"
-  },
-  {
     "name": "flame.knowledgebase/correct-pdf-page.v1",
     "kind": "command",
     "target": "installation",

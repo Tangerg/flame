@@ -3,12 +3,7 @@ import type {
   WorkbookChart,
   CellValue,
 } from "../../contracts/content";
-import {
-  OfficePackage,
-  CONTENT_TYPES_PART,
-  relationshipsPath,
-  relationshipTarget,
-} from "./archive";
+import { OfficePackage, CONTENT_TYPES_PART } from "./archive";
 import { HOUSE_STYLE } from "./style";
 import { cellAddress, cellRange, rangeAddresses } from "./workbook-cells";
 import { escapeXML, namespaces, patchXML, type XmlDocument } from "./xml";
@@ -19,28 +14,6 @@ const drawingType = "application/vnd.openxmlformats-officedocument.drawing+xml";
 const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const drawingID = "flameCharts";
 const chartID = (position: number) => `rId${position + 1}`;
-
-export function authoredWorkbookChartPart(
-  archive: OfficePackage,
-  sheet: string,
-  position: number,
-): string | undefined {
-  const related = (part: string, id: string, type: string) => {
-    const path = relationshipsPath(part);
-    if (!archive.parts.has(path)) return;
-    const node = archive
-      .xml(path)
-      .root.children.find(
-        (entry) =>
-          entry.attributes.Id === id &&
-          entry.attributes.Type === `${namespaces.officeRelationships}/${type}`,
-      );
-    if (node?.attributes.Target)
-      return relationshipTarget(part, node.attributes.Target);
-  };
-  const drawing = related(sheet, drawingID, "drawing");
-  return drawing && related(drawing, chartID(position), "chart");
-}
 
 export function withoutWorkbookChartCaches(document: XmlDocument): string {
   return patchXML(
@@ -61,7 +34,7 @@ function formula(sheet: string, range: string): string {
   );
 }
 
-export function workbookChartXML(
+function workbookChartXML(
   chart: WorkbookChart,
   sheet: string,
   cells: Map<string, CellValue>,

@@ -7,7 +7,7 @@ export const ko: Record<string, string> = {
   "interaction.unknown":
     "원래 작업의 결과가 확인되지 않았습니다. 다시 제출하기 전에 원래 작업을 복구하세요.",
   "interaction.recover": "원래 작업 복구",
-  "interaction.review": "업무 명령 확인",
+  "interaction.review": "명령 확인",
   "interaction.reviewDescription":
     "아래 설치된 플러그인을 호출합니다. 대상과 실제 제출 내용을 확인하세요.",
   "interaction.cancel": "취소",
@@ -30,15 +30,4 @@ export const ko: Record<string, string> = {
   "evidence.unavailable": "정확히 지정된 출처를 읽을 수 없습니다. 다른 버전을 열지 않았습니다.",
   "evidence.line": "리비전 {{revision}} · {{page}}페이지 {{start}}행",
   "evidence.range": "리비전 {{revision}} · {{page}}페이지 {{start}}–{{end}}행",
-  "interaction.reviewAction": "‘{{action}}’을 실행할까요?",
-  "interaction.reviewBusinessTarget": "이 작업의 프로젝트와 데이터 세트를 확인하세요.",
-  "interaction.details": "기술 세부 정보",
-  "interaction.sales.import": "판매 데이터 가져오기",
-  "interaction.sales.calculate": "판매 시나리오 계산",
-  "interaction.project": "프로젝트",
-  "interaction.dataset": "데이터 세트",
-  "interaction.expectedRevision": "예상 리비전",
-  "interaction.revision": "리비전",
-  "interaction.file": "파일",
-  "interaction.cost": "비용 계수(베이시스 포인트)",
 };

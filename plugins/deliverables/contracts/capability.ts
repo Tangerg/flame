@@ -8,7 +8,6 @@ import {
   provenance,
 } from "./content";
 import { authorSchema } from "./evidence";
-import { publishSales } from "./sales";
 
 import { METHODS } from "./methods";
 export { METHODS } from "./methods";
@@ -204,7 +203,6 @@ export const schemas = Object.freeze({
     provenance,
     project: project.optional(),
   }),
-  publishSales,
   edit: expected.extend({
     operationsJSON: json,
     provenance: provenance.optional(),
@@ -316,14 +314,6 @@ function method(
 }
 
 export const definitions = [
-  method(
-    "publishSales",
-    "command",
-    "Publish an editable workbook or report from the current retained sales result or update an inspected publication for the same dataset. Updates preserve unrelated edits and refuse changed generated fields.",
-    schemas.publishSales,
-    schemas.revision,
-    "host",
-  ),
   method(
     "catalog",
     "query",

@@ -27,8 +27,6 @@ import {
 } from "./model";
 import { snakeKeys } from "./model-view";
 import { Application, decodeInput, type Operation } from "./application";
-import { salesReader } from "./sales";
-import { salesDependency } from "../contracts/sales";
 import { Engine } from "./engine";
 import { Formats } from "./format-process";
 import { z } from "zod";
@@ -57,13 +55,6 @@ export function createBackend(
     throw new Error(
       "deliverables: absolute plugin resource and data directories are required",
     );
-  // Published descriptors are read as text so their int64 bounds parse exactly.
-  const published = (path: string) =>
-    new Capability(
-      parseJSON(
-        readFileSync(join(root, "io.github.tangerg.flame", path), "utf8"),
-      ),
-    );
   const backend = new Backend({
     name: "deliverables",
     toolSummary:
@@ -71,16 +62,20 @@ export function createBackend(
   });
   const tools: Partial<Record<Operation, ModelTool>> = modelTools;
   const contract = new Capability(descriptor);
-  const artifact = published(
-    "research-artifact/research-artifact.generated.json",
+  // Parse the published descriptor as text to preserve its int64 bounds.
+  const artifact = new Capability(
+    parseJSON(
+      readFileSync(
+        join(
+          root,
+          "io.github.tangerg.flame/research-artifact/research-artifact.generated.json",
+        ),
+        "utf8",
+      ),
+    ),
   );
   backend.contribute("deliverables", contract);
   backend.contribute("research-artifact", artifact);
-  const sales = backend.requires(
-    "deliverables",
-    salesDependency,
-    published("sales-analysis/analysis.generated.json"),
-  );
   let archive: Archive;
   let application: Application;
   backend.onSetup((context) => {
@@ -98,12 +93,7 @@ export function createBackend(
     context.defer(() => archive.close());
     const engine = new Engine(environment, data);
     const formats = new Formats(formatEntry);
-    application = new Application(
-      archive,
-      engine,
-      formats,
-      salesReader(context.requirements[sales]!),
-    );
+    application = new Application(archive, engine, formats);
     context.defer(async () => {
       const results = await Promise.allSettled([
         engine.close(),

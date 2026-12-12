@@ -7,7 +7,7 @@ export const ja: Record<string, string> = {
   "interaction.unknown":
     "元の操作はまだ確認されていません。再送信する前に元の操作を復旧してください。",
   "interaction.recover": "元の操作を復旧",
-  "interaction.review": "業務コマンドの確認",
+  "interaction.review": "コマンドの確認",
   "interaction.reviewDescription":
     "以下のインストール済みプラグインを呼び出します。対象と送信内容を確認してください。",
   "interaction.cancel": "キャンセル",
@@ -30,15 +30,4 @@ export const ja: Record<string, string> = {
   "evidence.unavailable": "指定された出典を読み込めません。別の版は開いていません。",
   "evidence.line": "リビジョン {{revision}} · {{page}} ページ {{start}} 行",
   "evidence.range": "リビジョン {{revision}} · {{page}} ページ {{start}}–{{end}} 行",
-  "interaction.reviewAction": "「{{action}}」を実行しますか？",
-  "interaction.reviewBusinessTarget": "操作の対象となるプロジェクトとデータセットを確認してください。",
-  "interaction.details": "技術情報",
-  "interaction.sales.import": "売上データをインポート",
-  "interaction.sales.calculate": "売上シナリオを計算",
-  "interaction.project": "プロジェクト",
-  "interaction.dataset": "データセット",
-  "interaction.expectedRevision": "想定リビジョン",
-  "interaction.revision": "リビジョン",
-  "interaction.file": "ファイル",
-  "interaction.cost": "コスト係数（ベーシスポイント）",
 };

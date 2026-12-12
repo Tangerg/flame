@@ -52,7 +52,7 @@ const rowField = z
       throw error;
     }
   }, "The field must be a valid A2UI data path.")
-  .describe("A JSON Pointer within each row, such as calculation/unitPrice.");
+  .describe("A JSON Pointer within each row, such as measurement/value.");
 const tableColumnKind = z.enum(["rowHeader", "quantity"]);
 export type TableColumnKind = z.infer<typeof tableColumnKind>;
 
@@ -149,10 +149,10 @@ export function createCatalog<T extends ComponentApi>(
   return new Catalog(CATALOG_ID, A2UI_VERSION, components, functions, {
     instructions:
       "Flame trusted controls. Bind editable values only below /draft. " +
-      `Read operation results below ${OPERATION_RESULTS_PATH}. Actions use explicit event context; ` +
-      "followup requires {message, payload}; resetDraft restores the initial draft. " +
+      `Read operation results below ${OPERATION_RESULTS_PATH}. Use explicit event context for actions. ` +
+      "Pass {message, payload} to followup. Use resetDraft to restore the initial draft. " +
       "Use strings for exact identifiers and quantities. DataTable and BarChart can bind to the result rows of a query or command. " +
-      "Select nested values with row-relative paths such as calculation/unitPrice.",
+      "Select nested values with row-relative paths such as measurement/value.",
   });
 }
 export const catalog = createCatalog(Object.values(trustedComponentApis));

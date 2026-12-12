@@ -35,7 +35,6 @@ export const COMMAND_EFFECTS: Record<CommandMethod, CommandEffect> = {
     reload: "views",
     scoped: true,
   },
-  [METHODS.publishSales]: { notice: "revision", reload: "views" },
   [METHODS.import]: {
     notice: "revision",
     reload: "views",

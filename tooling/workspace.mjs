@@ -110,7 +110,6 @@ async function generateRuntimeContract(repository, env) {
     go(
       [
         "generate",
-        "./analysis/contractgen/quotes",
         "./deliverables/contractgen/researchartifact/cmd/descriptor",
         "./knowledgebase/contractgen",
       ],

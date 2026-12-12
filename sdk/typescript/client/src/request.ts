@@ -90,6 +90,7 @@ export function pluginMethod(request: PluginMethodReference) {
   }
   return {
     kind: method.kind,
+    description: typeof method.description === "string" ? method.description.trim() : "",
     target: method.target,
     delivery: Object.hasOwn(method, "stream") ? "plugins.stream" : "plugins.call",
   } as const;

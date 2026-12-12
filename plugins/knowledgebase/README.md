@@ -141,25 +141,12 @@ The correction draft stays with the page during a refresh and keeps the
 revision where editing began. Loading newer page text replaces that draft.
 Historical citations keep their inspected text. Claims whose passages changed
 need a new acceptance. Import a newer native revision or render into the same
-material to review supplier changes. A PDF material remains in the Project
+material to review source changes. A PDF material remains in the Project
 that granted access to its native source.
 
 Research deliverable drafts keep the exact revision of each selected claim.
 If a selected revision becomes unavailable, remove it or explicitly select
 the current revision before accepting the work.
-
-In a Project Session, use the installed `review-supplier-quotes` skill to
-review a supplier comparison in the conversation. The review button calls the
-captured comparison query for the exact price cells, terms evidence and confirmed
-normalization inputs. For each offer, select a separate citation from the same
-material revision for the quoted terms. The table shows the inspected evidence
-and the standardized unit prices from Analysis. A change to either cited range
-withdraws that offer's calculation and the group summary until the offer is
-reviewed. Calculations for unaffected offers stay available.
-Open the original selection in Project research to review evidence or accept a
-new conclusion.
-Recreate existing quote-review panels with `flame.knowledgebase/compare-quotes.v2`
-to supply the terms citation.
 
 Use the installed `review-research-evidence` skill to verify competing evidence
 and reuse an accepted research method in a new Project Session. Open the
@@ -234,36 +221,7 @@ package and client projections. Handwritten DTOs and schema hooks in
 exported author implementation bind the published contract with `plugincontract.BindMethod`;
 an author's local `go generate` refreshes projections without redefining identity
 from relocated Go types.
-`contractgen/` pulls the Analysis quote contract and the Research Artifact
-contract published by Deliverables before the Knowledgebase feature contract is
-generated; neither provider writes into this plugin. The Go bindings copy each
-provider's definition verbatim because Knowledgebase embeds those types in its
-own model-facing schema. The exported author project omits `contractgen/` and
-carries the pulled bindings and exact descriptors.
-
-## Compare supplier quotes
-
-Enable Analysis before connecting Knowledgebase and Deliverables. Reconnect
-the consumers after changing an already captured optional provider.
-Open **Project research** and cite
-the complete decimal price cell from each offer using the table inspector.
-After two cells are selected, enter a label for each offer to include. Enter
-the comparison currency and unit, the quantity covered by each price expressed
-in that unit, and the tax and exchange-rate terms you verified. An offer in
-the comparison currency uses a rate of 1. For example, a 10% tax is 1,000
-basis points. Select **Compare prices** to see the normalized prices, spread,
-and exact excerpts. Expand the price and terms excerpts independently to read or
-copy their original text. Each source lists its revision and location and opens the
-exact citation from its own action.
-
-Price and terms columns must cover whole fields, bounded by whitespace or the
-ends of the source line. A terms citation can cover a whole line containing both
-the price and its terms. A line containing only the price supplies one piece of
-evidence. The same number in a separate quantity field has its own location. Extending a price
-from `12` to `120`, or extending a quoted quantity, requires recheck even
-when the old columns still contain the original digits. The comparison keeps
-the historical excerpt. An unavailable source returns no excerpt or price.
-An unchanged cell remains usable after changes elsewhere on the page. Use
-**Add comparison to claim reason** to retain the reviewed prices, supplied
-terms, and calculation rule in the existing claim draft. Accept the claim with
-its original citations through the Project's research workflow.
+`contractgen/` pulls the Research Artifact contract from Deliverables before
+generating the Knowledgebase feature contract. The Go bindings copy the provider's
+definition with its constraints. The exported author project omits `contractgen/`
+and carries the bindings and exact descriptor.
