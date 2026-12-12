@@ -9,7 +9,7 @@ import {
   runFailureProblem,
 } from "@/features/agent/public/run";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { UnresolvedRunEffects } from "@/features/chat/message/ui/UnresolvedRunEffects";
 const ro = stylex.create({
   frame: { marginTop: space.s4, display: "flex", flexDirection: "column", gap: space.s3 },
@@ -26,7 +26,13 @@ const ro = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
-  failure: { gap: space.s2 },
+  failure: {
+    gap: space.s2,
+    boxShadow: "none",
+    outline: { "@media (forced-colors: active)": "1px solid CanvasText" },
+  },
+  danger: { backgroundColor: surface.dangerSoft },
+  warning: { backgroundColor: surface.warningSoft },
   summary: {
     display: "flex",
     alignItems: "flex-start",
@@ -51,6 +57,7 @@ export function RootRunOutcome({
   const t = useT();
   const reasonId = useId();
   const unconfirmed = outcome.type === "lost";
+  const status = unconfirmed ? "warning" : "danger";
   const canceled = outcome.type === "canceled";
   const failure = isAgentRunFailure(outcome)
     ? describeSessionProblem(t, runFailureProblem(outcome))
@@ -69,11 +76,7 @@ export function RootRunOutcome({
     >
       {failure && (
         // The transcript announces live changes. Loading history must stay silent.
-        <Alert
-          status={unconfirmed ? "warning" : "danger"}
-          role="presentation"
-          {...stylex.props(ro.failure)}
-        >
+        <Alert status={status} role="presentation" {...stylex.props(ro.failure, ro[status])}>
           <div {...stylex.props(ro.summary)}>
             <Alert.Indicator />
             <Alert.Content id={reasonId} {...stylex.props(vocab.min)}>
@@ -87,7 +90,7 @@ export function RootRunOutcome({
           </div>
           {onRestore && (
             <Button
-              variant="tertiary"
+              variant="ghost"
               size="sm"
               aria-describedby={reasonId}
               onClick={(event) => onRestore(event.currentTarget)}

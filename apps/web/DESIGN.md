@@ -226,6 +226,8 @@ those roles rather than drawing their own region boundaries.
   **Floating overlays** use one optical ring with elevation, without a second
   border. Wells and row states use fill.
 - **Semantic attention** uses HeroUI's `Alert` with its status tint and icon.
+  Failed and unconfirmed runs sit on a soft status fill in the transcript.
+  A ghost action restores the original message. Only forced colors outline the alert.
   Hairline colors are opaque per theme so they do not shift across surface lifts.
 
 Optional paper grain sits behind the reading surfaces and navigation. The
