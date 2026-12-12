@@ -11,7 +11,7 @@ import { useModelCatalog } from "@/features/providers/public/queries";
 import { contextUsageReadout } from "@/features/chat/context-usage/contextUsageReadout";
 import { chatStyles as ct } from "@/ui/agent/chatStyles";
 const cu = stylex.create({
-  trigger: { flexShrink: 0, marginInlineStart: "auto" },
+  trigger: { flexShrink: 0 },
   panel: { width: "calc(var(--spacing) * 38)" },
 });
 

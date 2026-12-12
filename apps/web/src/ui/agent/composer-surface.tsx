@@ -20,34 +20,25 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easeState,
   },
   footer: {
-    display: "grid",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr) auto",
-      ":has([data-composer-steer])": {
-        default: "minmax(0, 1fr) auto",
-        "@container composer (max-width: 540px)": "minmax(0, 1fr)",
-      },
+    display: "flex",
+    flexWrap: {
+      default: "nowrap",
+      [compactComposer]: "wrap",
+      "@container composer (max-width: 540px)": { ":has([data-composer-steer])": "wrap" },
     },
+    alignItems: "center",
     flexShrink: 0,
     rowGap: space.s1_5,
     columnGap: { default: space.s1_5, [compactComposer]: space.s1 },
     paddingInline: "var(--composer-footer)",
     paddingBlockEnd: "var(--composer-footer)",
   },
-  controls: {
-    display: "flex",
-    minWidth: 0,
-    flexWrap: { default: "nowrap", [compactComposer]: "wrap" },
-    alignItems: { default: "center", [compactComposer]: "flex-end" },
-    rowGap: space.s1_5,
-    columnGap: { default: space.s1_5, [compactComposer]: space.s1 },
-  },
   actions: {
     display: "flex",
+    flexShrink: 0,
+    marginInlineStart: "auto",
     maxWidth: "100%",
     alignItems: "center",
-    alignSelf: "end",
-    justifySelf: "end",
     justifyContent: "end",
     gap: space.s1_5,
   },
@@ -85,7 +76,7 @@ export function AgentComposerFooter({
       data-slot="composer-footer"
       className={clsx("agent-composer-footer", stylex.props(styles.footer).className)}
     >
-      <div {...stylex.props(styles.controls)}>{controls}</div>
+      {controls}
       <div {...stylex.props(styles.actions)}>{actions}</div>
     </div>
   );

@@ -7,6 +7,7 @@ import { Icon } from "@/ui/icons/index";
 interface Props extends Omit<ButtonProps, "children" | "size" | "aria-label" | "aria-labelledby"> {
   leading: ReactNode;
   label: string;
+  compactLabel?: string;
   actionLabel: string;
   shrink?: "holds" | "gives";
   labelVisibility?: "always" | "wide";
@@ -52,12 +53,14 @@ const chipStyles = stylex.create({
     textAlign: "start",
   },
   wide: { display: { default: null, [narrowComposer]: "none" } },
+  compact: { display: { default: "none", [narrowComposer]: "inline" } },
 });
 
 export function AgentComposerChip({
   variant = "ghost",
   leading,
   label,
+  compactLabel,
   actionLabel,
   className,
   shrink = "holds",
@@ -89,7 +92,14 @@ export function AgentComposerChip({
           labelVisibility === "wide" && chipStyles.wide,
         )}
       >
-        {label}
+        {compactLabel ? (
+          <>
+            <span {...stylex.props(chipStyles.wide)}>{label}</span>
+            <span {...stylex.props(chipStyles.compact)}>{compactLabel}</span>
+          </>
+        ) : (
+          label
+        )}
       </span>
       <Icon
         name="chevron-down"

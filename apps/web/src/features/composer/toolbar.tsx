@@ -60,16 +60,15 @@ const styles = stylex.create({
   inputOptions: {
     display: "flex",
     minWidth: 0,
-    // Wrap secondary controls when the model name needs its preferred width.
-    flex: { default: null, "@container composer (width < 480px)": "1 1 auto" },
-    maxWidth: { default: "100%", "@container composer (width < 480px)": "max-content" },
-    alignItems: { default: "center", "@container composer (width < 480px)": "flex-end" },
+    flexBasis: { default: "auto", "@container composer (width < 416px)": "100%" },
+    maxWidth: "100%",
+    alignItems: "center",
     gap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
   },
   modelOptions: {
     display: "flex",
     minWidth: 0,
-    alignItems: { default: "center", "@container composer (width < 480px)": "flex-end" },
+    alignItems: "center",
     gap: space.s0_5,
     paddingInlineEnd: { default: space.s1, "@container composer (width < 480px)": 0 },
   },
@@ -252,6 +251,7 @@ function ApprovalModePill() {
       ? t(sessionApproval.isError ? "approvals.mode.unavailable" : "common.loading")
       : t(sessionMode === "plan" ? "approvals.mode.plan" : APPROVAL_MODE_LABEL_KEY[sessionMode]);
   const full = mode === "yolo";
+  const modeLabel = t(APPROVAL_MODE_LABEL_KEY[mode]);
   const onSelect = async (next: ApprovalMode) => {
     if (runtime.connection.connectionGeneration() !== generation) return;
     const resumeDraft = popup.captureDraftResume();
@@ -277,7 +277,8 @@ function ApprovalModePill() {
         actionLabel={t("composer.changeApprovalDefault")}
         className={full ? stylex.props(styles.fullAccess).className : undefined}
         leading={<Icon name={MODE_ICON[mode]} size="composer" full />}
-        label={t("composer.approvalDefault", { mode: t(APPROVAL_MODE_LABEL_KEY[mode]) })}
+        label={t("composer.approvalDefault", { mode: modeLabel })}
+        compactLabel={modeLabel}
         shrink="gives"
       />
       <Dropdown.Popover
