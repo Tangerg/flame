@@ -17,15 +17,11 @@ const (
 )
 
 func modelInvocationID(invocation modelCallSource) (runs.InvocationID, error) {
-	return modelInvocationIDFrom(invocation.effect, invocation.sequence)
-}
-
-func modelInvocationIDFrom(effectID scoperun.EffectID, modelCallSequence uint64) (runs.InvocationID, error) {
 	digest := sha256.New()
-	_, _ = digest.Write([]byte(effectID.String()))
+	_, _ = digest.Write([]byte(invocation.effect.String()))
 	_, _ = digest.Write([]byte{0})
-	_, _ = digest.Write([]byte(strconv.FormatUint(modelCallSequence, 10)))
-	return parsedInvocationID(modelInvocationNamespace, digest.Sum(nil), modelCallSequence)
+	_, _ = digest.Write([]byte(strconv.FormatUint(invocation.sequence, 10)))
+	return parsedInvocationID(modelInvocationNamespace, digest.Sum(nil), invocation.sequence)
 }
 
 func logicalToolCallID(

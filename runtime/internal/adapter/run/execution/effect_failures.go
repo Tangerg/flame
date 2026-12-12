@@ -1,7 +1,6 @@
 package execution
 
 import (
-	"errors"
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -26,7 +25,7 @@ func (i *interactionEffectFailures) record(id scoperun.EffectID, cause error) {
 	}
 	if _, exists := i.causes[id]; !exists {
 		observation := effectObservation{Detail: run.Diagnostic(cause)}
-		if evidence, found := errors.AsType[*toolcontract.CallError](cause); found && evidence.Validate() == nil {
+		if evidence, found := toolcontract.ClassifyCallError(cause); found {
 			observation.Output = new(evidence.Evidence())
 		}
 		i.causes[id] = observation

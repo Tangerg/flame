@@ -14,15 +14,15 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 	if preparation.sequence < 2 {
 		return nil
 	}
-	history, err := i.committedTree(ctx, preparation.process.Root())
+	history, err := i.committedTree(ctx, preparation.effect.Process.Root())
 	if err != nil {
 		return err
 	}
-	calls, settled, err := i.unexecutedProposals(history, preparation.process, preparation.sequence-1)
+	calls, settled, err := i.unexecutedProposals(history, preparation.effect.Process, preparation.sequence-1)
 	if err != nil || len(calls) == 0 {
 		return err
 	}
-	pending, modelResults, err := i.rejectedFeedback(ctx, preparation.process, preparation.sequence-1, calls, settled, latestToolFeedback(request.Messages))
+	pending, modelResults, err := i.rejectedFeedback(ctx, preparation.effect.Process, preparation.sequence-1, calls, settled, latestToolFeedback(request.Messages))
 	if err != nil {
 		return err
 	}

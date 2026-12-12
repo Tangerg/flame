@@ -34,7 +34,7 @@ require (
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	modernc.org/libc v1.83.0 // indirect
@@ -47,17 +47,17 @@ require (
 	github.com/Tangerg/flame/sdk/go v0.0.0
 	github.com/Tangerg/frame v0.18.0
 	github.com/Tangerg/go-sdk v1.9.1-scope.2
-	github.com/Tangerg/scope/agent v0.69.0
-	github.com/Tangerg/scope/core v0.69.0
-	github.com/Tangerg/scope/httpguard v0.69.0
-	github.com/Tangerg/scope/jsonschema v0.69.0
-	github.com/Tangerg/scope/mcp v0.69.0
-	github.com/Tangerg/scope/models/catalog v0.69.0
-	github.com/Tangerg/scope/otel v0.69.0
-	github.com/Tangerg/scope/otel/agent v0.69.0
-	github.com/Tangerg/scope/skills v0.69.0
-	github.com/Tangerg/scope/tools v0.69.0
-	github.com/Tangerg/scope/tools/skills v0.69.0
+	github.com/Tangerg/scope/agent v0.70.0
+	github.com/Tangerg/scope/core v0.70.0
+	github.com/Tangerg/scope/httpguard v0.70.0
+	github.com/Tangerg/scope/jsonschema v0.70.0
+	github.com/Tangerg/scope/mcp v0.70.0
+	github.com/Tangerg/scope/models/catalog v0.70.0
+	github.com/Tangerg/scope/otel v0.70.0
+	github.com/Tangerg/scope/otel/agent v0.70.0
+	github.com/Tangerg/scope/skills v0.70.0
+	github.com/Tangerg/scope/tools v0.70.0
+	github.com/Tangerg/scope/tools/skills v0.70.0
 	github.com/Tangerg/sse v0.2.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0

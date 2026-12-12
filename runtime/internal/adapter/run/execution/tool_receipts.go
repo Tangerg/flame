@@ -61,11 +61,12 @@ func (i *interactionSession) retainedToolReceipt(tree scoperun.Log, request scop
 	if err != nil || !toolEffect {
 		return toolCallCapture{}, nil, err
 	}
-	reference, call, err := i.toolAttribution(tree, request)
+	attribution, err := i.toolAttribution(tree, request.ProgramRef(), request.ID())
 	if err != nil {
 		return toolCallCapture{}, nil, err
 	}
-	identity, err := logicalToolCallID(reference.process, reference.sequence, reference.index, call.ID, call.Name)
+	call := attribution.ToolCall()
+	identity, err := logicalToolCallID(attribution.Reference().Process, attribution.ModelCallSequence(), attribution.ToolCallIndex(), call.ID, call.Name)
 	if err != nil {
 		return toolCallCapture{}, nil, err
 	}

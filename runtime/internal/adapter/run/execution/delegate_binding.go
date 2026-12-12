@@ -161,17 +161,17 @@ func (i *interactionSession) registerDelegateCalls(
 			return err
 		}
 		identity := delegateCallIdentity{
-			parentID: invocation.process, childKey: childKey,
+			parentID: invocation.effect.Process, childKey: childKey,
 		}
 		callID, err := logicalToolCallID(
-			invocation.process, invocation.sequence, toolCallIndex, call.ID, call.Name,
+			invocation.effect.Process, invocation.sequence, toolCallIndex, call.ID, call.Name,
 		)
 		if err != nil {
 			return err
 		}
 		managedCall := &managedDelegateCall{
 			source:   deployments.delegateSource,
-			identity: identity, parentRelation: invocation.process, target: target.ProgramRef(),
+			identity: identity, parentRelation: invocation.effect.Process, target: target.ProgramRef(),
 			call: call, arguments: arguments,
 			modelCallSequence: invocation.sequence, toolCallIndex: toolCallIndex,
 			callID: callID,
@@ -181,7 +181,7 @@ func (i *interactionSession) registerDelegateCalls(
 			i.state.mu.Unlock()
 			return fmt.Errorf(
 				"execution: Delegate child %q was registered more than once for parent %s",
-				childKey, invocation.process,
+				childKey, invocation.effect.Process,
 			)
 		}
 		i.state.delegateCalls[identity] = managedCall

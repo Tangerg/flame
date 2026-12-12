@@ -15,11 +15,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -70,8 +67,7 @@ func (i *interactionModelContextReducer) PrepareContext(
 	preparation interaction.ContextInvocation,
 	request *corechat.Request,
 ) (_ interaction.PreparedContext, err error) {
-	invocation := modelCallSource{process: preparation.Effect.ID().Process, effect: preparation.Effect.ID(),
-		program: preparation.Effect.ProgramRef(), sequence: preparation.Sequence}
+	invocation := modelSource(preparation.Effect, preparation.Sequence)
 	if i == nil || i.session == nil || request == nil || !invocation.valid() {
 		return interaction.PreparedContext{}, errors.New("execution: model-context reduction requires an attributed Interaction request")
 	}
@@ -85,7 +81,7 @@ func (i *interactionModelContextReducer) PrepareContext(
 	defer func() {
 		if err != nil {
 			if failure, ok := errors.AsType[*run.FailureError](err); ok && failure.Kind == run.FailureModelCallLimit {
-				err = &interaction.ContextFailure{Cause: errors.Join(err, i.session.rememberModelFailure(invocation.process, failure))}
+				err = &interaction.ContextFailure{Cause: errors.Join(err, i.session.rememberModelFailure(invocation.effect.Process, failure))}
 			}
 			i.session.effectFailures.record(invocation.effect, err)
 			i.session.lifetime.wakeUnknown()
@@ -136,8 +132,8 @@ func (i *interactionModelContextReducer) prepareContextView(ctx context.Context,
 	if err != nil {
 		return nil, modelRequestContext{}, nil, err
 	}
-	calling := i.session.modelCallContext(ctx, i.session.executorMember(invocation.process), "")
-	calling, err = framecall.WithInvocation(calling, framecall.Invocation{ID: identity.String(), Origin: extension.Automatic, Parent: effectInvocationParent(invocation.effect), Target: framecall.Target{Scope: extension.ScopeCall, Reference: identity.String()}})
+	calling := i.session.modelCallContext(ctx, i.session.executorMember(invocation.effect.Process), "")
+	calling, err = invocation.bind(calling, identity.String())
 	if err != nil {
 		return nil, modelRequestContext{}, nil, err
 	}
@@ -164,7 +160,7 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 	preCompact := func(ctx context.Context) (bool, error) {
 		return i.session.compactionHook.BeforeCompaction(ctx, i.start.SessionID, i.start.WorkspaceCWD)
 	}
-	calibration := i.session.calibrations.calibration(invocation.process)
+	calibration := i.session.calibrations.calibration(invocation.effect.Process)
 
 	input := ModelContextCompactionInput{
 		SessionID:    i.start.SessionID,
@@ -279,7 +275,7 @@ func (i *interactionModelContextReducer) admitContext(ctx context.Context, prepa
 }
 
 func invocationCompaction(invocation modelCallSource, input ModelContextCompactionInput, pending bool) (ModelContextCompaction, error) {
-	if invocation.process.Depth() == 0 {
+	if invocation.effect.Process.Depth() == 0 {
 		if invocation.sequence == 1 {
 			input.ProtectedTail = rootOpeningMessageCount
 		}

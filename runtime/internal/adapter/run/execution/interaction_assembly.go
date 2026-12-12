@@ -163,7 +163,6 @@ func (i *InteractionExecutor) assembleInteraction(
 		Store: storeTelemetry.Store(session), Build: i.buildID.String(),
 		ProcessAdmitter: scoperun.ProcessAdmitterFunc(session.admitProcess),
 		Deltas:          session.deltas, TreeLimits: interactionTreeLimits(start),
-		DispatchMiddlewares: []scoperun.DispatchMiddleware{bindDispatchRequest},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("execution: build Interaction Runtime: %w", err)

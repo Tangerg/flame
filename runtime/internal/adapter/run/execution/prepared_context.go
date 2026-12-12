@@ -68,11 +68,6 @@ func decodePreparedAnnotation(intent interaction.ModelCallIntent) (preparedAnnot
 	if annotation.EstimatedTokens < 0 {
 		return preparedAnnotation{}, errors.New("execution: prepared request token estimate is negative")
 	}
-	if annotation.Compaction != nil {
-		if _, err := annotation.Compaction.fact(); err != nil {
-			return preparedAnnotation{}, err
-		}
-	}
 	return annotation, nil
 }
 

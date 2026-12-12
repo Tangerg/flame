@@ -5,16 +5,16 @@ go 1.27.5
 require (
 	github.com/Tangerg/frame v0.18.0
 	github.com/Tangerg/go-sdk v1.9.1-scope.2
-	github.com/Tangerg/scope/core v0.69.0
-	github.com/Tangerg/scope/httpguard v0.69.0
-	github.com/Tangerg/scope/jsonschema v0.69.0
-	github.com/Tangerg/scope/models/catalog v0.69.0
-	github.com/Tangerg/scope/tools v0.69.0
+	github.com/Tangerg/scope/core v0.70.0
+	github.com/Tangerg/scope/httpguard v0.70.0
+	github.com/Tangerg/scope/jsonschema v0.70.0
+	github.com/Tangerg/scope/models/catalog v0.70.0
+	github.com/Tangerg/scope/tools v0.70.0
 	github.com/Tangerg/sse v0.2.0
 	github.com/google/uuid v1.6.0
 	github.com/samber/lo v1.53.0
 	golang.org/x/mod v0.43.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.44.0
 	golang.org/x/tools v0.53.1-0.20261126161324-9b1bd87ef490

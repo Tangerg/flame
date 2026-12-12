@@ -5,17 +5,17 @@ go 1.27.5
 require (
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/Tangerg/go-sdk v1.9.1-scope.2 // indirect
-	github.com/Tangerg/scope/agent v0.69.0 // indirect
-	github.com/Tangerg/scope/core v0.69.0 // indirect
-	github.com/Tangerg/scope/httpguard v0.69.0 // indirect
-	github.com/Tangerg/scope/jsonschema v0.69.0 // indirect
-	github.com/Tangerg/scope/mcp v0.69.0 // indirect
-	github.com/Tangerg/scope/models/catalog v0.69.0 // indirect
-	github.com/Tangerg/scope/otel v0.69.0 // indirect
-	github.com/Tangerg/scope/otel/agent v0.69.0 // indirect
-	github.com/Tangerg/scope/skills v0.69.0 // indirect
-	github.com/Tangerg/scope/tools v0.69.0 // indirect
-	github.com/Tangerg/scope/tools/skills v0.69.0 // indirect
+	github.com/Tangerg/scope/agent v0.70.0 // indirect
+	github.com/Tangerg/scope/core v0.70.0 // indirect
+	github.com/Tangerg/scope/httpguard v0.70.0 // indirect
+	github.com/Tangerg/scope/jsonschema v0.70.0 // indirect
+	github.com/Tangerg/scope/mcp v0.70.0 // indirect
+	github.com/Tangerg/scope/models/catalog v0.70.0 // indirect
+	github.com/Tangerg/scope/otel v0.70.0 // indirect
+	github.com/Tangerg/scope/otel/agent v0.70.0 // indirect
+	github.com/Tangerg/scope/skills v0.70.0 // indirect
+	github.com/Tangerg/scope/tools v0.70.0 // indirect
+	github.com/Tangerg/scope/tools/skills v0.70.0 // indirect
 	github.com/Tangerg/sse v0.2.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/bluekeyes/go-gitdiff v0.9.0 // indirect
@@ -56,7 +56,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect

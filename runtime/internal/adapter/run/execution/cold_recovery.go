@@ -326,11 +326,15 @@ func (i *interactionSession) validateCapturedTools(tree scoperun.Log, inspection
 			if pending.Request.ID() != id {
 				continue
 			}
-			reference, call, err := i.toolAttribution(tree, pending.Request)
+			attribution, err := i.toolAttribution(tree, pending.Request.ProgramRef(), id)
 			if err != nil {
 				return err
 			}
-			if reference.process != tree.Root || reference.sequence != metadata.Start.ModelCallSequence || reference.index != metadata.Start.ToolCallIndex || call.ID != metadata.Start.SourceCallID || call.Name != metadata.Start.ToolName {
+			call := attribution.ToolCall()
+			if attribution.Reference().Process != tree.Root ||
+				attribution.ModelCallSequence() != metadata.Start.ModelCallSequence ||
+				attribution.ToolCallIndex() != metadata.Start.ToolCallIndex ||
+				call.ID != metadata.Start.SourceCallID || call.Name != metadata.Start.ToolName {
 				return errors.New("execution: retained request differs from its captured attribution")
 			}
 		}
