@@ -10,14 +10,15 @@ import (
 )
 
 type Binding struct {
-	Action settings.Action
-	Keys   input.Keys
+	Action    settings.Action
+	Sequences []input.Keys
 }
 
 func Parse(actions map[settings.Action][]string) ([]Binding, error) {
-	var bindings []Binding
+	bindings := make([]Binding, 0, len(actions))
 	owners := make(map[string]settings.Action)
 	for _, action := range slices.Sorted(maps.Keys(actions)) {
+		binding := Binding{Action: action}
 		for _, encoded := range actions[action] {
 			sequence, ok := input.ParseKeys(encoded)
 			if !ok {
@@ -28,8 +29,9 @@ func Parse(actions map[settings.Action][]string) ([]Binding, error) {
 				return nil, fmt.Errorf("session settings: key %q is bound to both %s and %s", identity, owner, action)
 			}
 			owners[identity] = action
-			bindings = append(bindings, Binding{Action: action, Keys: sequence})
+			binding.Sequences = append(binding.Sequences, sequence)
 		}
+		bindings = append(bindings, binding)
 	}
 	return bindings, nil
 }

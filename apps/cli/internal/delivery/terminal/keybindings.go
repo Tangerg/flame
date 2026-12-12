@@ -30,18 +30,12 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 	if err != nil {
 		return keyBindings{}, err
 	}
-	// Retained toolkit bindings would keep replaced shortcuts active and override the configured hint order.
-	for action := range configured.Keys {
-		for _, sequence := range bindings.editor.Keys(keymap.Action(action)) {
-			bindings.editor.Unbind(sequence...)
-		}
-	}
 	for _, binding := range parsed {
 		action := keymap.Action(binding.Action)
-		bindings.editor.Bind(action, binding.Keys...)
-		bindings.application.Bind(action, binding.Keys...)
+		bindings.editor.Rebind(action, binding.Sequences...)
+		bindings.application.Rebind(action, binding.Sequences...)
 		if action == cancelRun || action == quitApp {
-			bindings.global.Bind(action, binding.Keys...)
+			bindings.global.Rebind(action, binding.Sequences...)
 		}
 	}
 	return bindings, nil
