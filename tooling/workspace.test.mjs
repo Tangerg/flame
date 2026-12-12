@@ -70,26 +70,21 @@ test("desktop staging retains the embedded Web distribution when preparation fai
     const bundle = join(repository, "apps/web/dist");
     await mkdir(output, { recursive: true });
     await mkdir(join(repository, "apps/web"), { recursive: true });
-    await mkdir(join(repository, "plugins"));
     await writeFile(
       join(repository, "package.json"),
       JSON.stringify({
         name: "desktop-stage-fixture",
         private: true,
-        workspaces: ["apps/web", "plugins"],
+        workspaces: ["apps/web"],
       }),
     );
-    for (const [directory, name] of [
-      ["apps/web", "@flame/web"],
-      ["plugins", "@flame/plugins"],
-    ])
-      await writeFile(
-        join(repository, directory, "package.json"),
-        JSON.stringify({
-          name,
-          scripts: { build: "node --version" },
-        }),
-      );
+    await writeFile(
+      join(repository, "apps/web/package.json"),
+      JSON.stringify({
+        name: "@flame/web",
+        scripts: { build: "node --version" },
+      }),
+    );
     const stage = () =>
       execFileSync(process.execPath, ["tooling/workspace.mjs", "stage-web"], {
         cwd: repository,

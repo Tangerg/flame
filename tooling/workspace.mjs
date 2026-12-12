@@ -319,20 +319,17 @@ export async function checkGenerated() {
 }
 async function buildWeb() {
   await buildShared();
-  const packages = await workspaces();
-  for (const name of ["@flame/plugins", "@flame/web"]) {
-    const p = packages.find((p) => p.name === name);
-    run("npm", ["run", "build"], p.directory);
-  }
+  const web = join(root, "apps/web");
+  run("npm", ["run", "build"], web);
+  return join(web, "dist");
 }
 
 async function stageWeb() {
   const { publishDirectory } = await import("./publish-directory.mjs");
-  await buildWeb();
+  const bundle = await buildWeb();
   const destination = join(root, "apps/desktop/assets/web");
   await publishDirectory(destination, {
-    prepare: (candidate) =>
-      cp(join(root, "apps/web/dist"), candidate, { recursive: true }),
+    prepare: (candidate) => cp(bundle, candidate, { recursive: true }),
   });
 }
 
@@ -525,7 +522,7 @@ async function buildProduct(kind) {
   const { publishDirectory } = await import("./publish-directory.mjs");
   const { stageProductDistribution } =
     await import("./product-distribution.mjs");
-  if (kind === "runtime") await buildWeb();
+  const bundle = kind === "runtime" ? await buildWeb() : undefined;
   await publishDirectory(directory, {
     prepare: async (candidate) => {
       await stageProductDistribution(candidate, {
@@ -533,8 +530,8 @@ async function buildProduct(kind) {
         products: [kind],
         env: productBuildEnvironment(),
       });
-      if (kind === "runtime") {
-        await cp(join(root, "apps/web/dist"), join(candidate, "web"), { recursive: true });
+      if (bundle) {
+        await cp(bundle, join(candidate, "web"), { recursive: true });
         if (target.GOOS === "darwin")
           await cp(join(root, "tooling/install-user-runtime.sh"), join(candidate, "install-user-runtime"));
       }
