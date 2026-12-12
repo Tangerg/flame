@@ -70,7 +70,7 @@ require (
 require (
 	github.com/Tangerg/acp v0.7.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.16.0
+	github.com/Tangerg/frame v0.18.0
 	github.com/Tangerg/scope/a2a v0.69.0
 	github.com/Tangerg/scope/core v0.69.0
 	github.com/Tangerg/scope/httpguard v0.69.0

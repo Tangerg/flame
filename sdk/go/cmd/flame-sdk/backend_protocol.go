@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -22,18 +21,14 @@ import (
 )
 
 type backendProtocolConstants struct {
-	ContractProtocol    string `json:"contractProtocol"`
-	PortableProtocol    string `json:"portableProtocol"`
-	MaxCommandIDLength  int    `json:"maxCommandIDCharacters"`
-	DeclarationPattern  string `json:"declarationPattern"`
-	InstallationPattern string `json:"installationPattern"`
-	NodeTarget          string `json:"nodeTarget"`
-	ToolCommandPrefix   string `json:"toolCommandPrefix"`
-	UnitPrefix          string `json:"unitPrefix"`
-	RuntimeImport       string `json:"runtimeImport"`
-	HostImport          string `json:"hostImport"`
-	ReceiptsExport      string `json:"receiptsExport"`
-	ToolsExport         string `json:"toolsExport"`
+	ContractProtocol string `json:"contractProtocol"`
+	PortableProtocol string `json:"portableProtocol"`
+	NodeTarget       string `json:"nodeTarget"`
+	UnitPrefix       string `json:"unitPrefix"`
+	RuntimeImport    string `json:"runtimeImport"`
+	HostImport       string `json:"hostImport"`
+	ReceiptsExport   string `json:"receiptsExport"`
+	ToolsExport      string `json:"toolsExport"`
 }
 
 func runBackendProtocol(args []string) error {
@@ -66,18 +61,14 @@ func generateBackendProtocol(nodeReleasePath, output string) error {
 		return fmt.Errorf("node distribution version is required")
 	}
 	constants := backendProtocolConstants{
-		ContractProtocol:    plugincontract.Protocol,
-		PortableProtocol:    frame.CapabilityProtocol,
-		MaxCommandIDLength:  frame.MaxCommandIDCharacters,
-		DeclarationPattern:  identity.DeclarationIDPattern,
-		InstallationPattern: identity.InstallationIDPattern(),
-		NodeTarget:          "node" + strings.Split(node.Version, ".")[0],
-		ToolCommandPrefix:   pluginsdk.ToolCommandPrefix,
-		UnitPrefix:          string(backend.UnitID("")),
-		RuntimeImport:       backend.RuntimeImport,
-		HostImport:          backend.HostImport,
-		ReceiptsExport:      backend.ReceiptsExport,
-		ToolsExport:         backend.ToolsExport,
+		ContractProtocol: plugincontract.Protocol,
+		PortableProtocol: frame.CapabilityProtocol,
+		NodeTarget:       "node" + strings.Split(node.Version, ".")[0],
+		UnitPrefix:       string(backend.UnitID("")),
+		RuntimeImport:    backend.RuntimeImport,
+		HostImport:       backend.HostImport,
+		ReceiptsExport:   backend.ReceiptsExport,
+		ToolsExport:      backend.ToolsExport,
 	}
 	runtime, runtimeErr := protocol.RuntimeCapability()
 	host, hostErr := backend.HostCapability()

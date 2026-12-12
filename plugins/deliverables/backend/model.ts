@@ -1,4 +1,8 @@
-import { canonicalJSON, parseJSON } from "@flame/backend-sdk";
+import {
+  canonicalJSON,
+  parseJSON,
+  type CommandReply,
+} from "@flame/backend-sdk";
 import { projectNumbers } from "@frame/sdk/json";
 import { z } from "zod";
 import {
@@ -19,7 +23,6 @@ import {
 import { renderReportSchema, reviewReportSchema } from "../contracts/evidence";
 import { LIMITS, MODEL_LIMITS } from "../contracts/limits";
 import type { Application, Operation } from "./application";
-import type { Reply } from "./archive";
 import {
   project,
   selectedPath,
@@ -918,7 +921,7 @@ export async function queryProjection(
 
 // Text is the bounded model projection; structured content remains the exact
 // original result. Recovery calls this same pure projection over the original receipt.
-export function toolResult(reply: Reply, modelValue?: unknown) {
+export function toolResult(reply: CommandReply, modelValue?: unknown) {
   const retained = "value" in reply ? { value: reply.value } : reply;
   let model: unknown =
     "value" in reply

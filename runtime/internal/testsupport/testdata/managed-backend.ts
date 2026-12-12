@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   Backend,
   Capability,
   canonicalJSON,
+  originalCommand,
   parseJSON,
   type RuntimeClient,
 } from "@flame/backend-sdk";
@@ -29,11 +31,14 @@ function host(): RuntimeClient {
 backend.implement(
   contract.portable.method("fixture.usage"),
   (value) => value as { sinceDays: number },
-  (context, input) =>
-    host()["usage.summary"]!(input, {
+  (context, input) => {
+    if (context.command)
+      throw new Error("fixture: a query cannot be settled as a command");
+    return host()["usage.summary"]!(input, {
       signal: context.signal,
       invocation: context.invocation,
-    }),
+    });
+  },
 );
 backend.tool(
   {
@@ -48,6 +53,15 @@ backend.tool(
       !context.invocation.parent
     )
       throw new Error("fixture: original tool invocation is required");
+    const command = originalCommand(context);
+    if (
+      !command.id ||
+      command.kind !== "tool" ||
+      command.method !== "usage_probe" ||
+      command.input !== "{}" ||
+      command.inputDigest !== createHash("sha256").update("{}").digest("hex")
+    )
+      throw new Error("fixture: cannot retain the original tool request");
     const summary = await host()["usage.summary"]!(
       {},
       { signal: context.signal, invocation: context.invocation },

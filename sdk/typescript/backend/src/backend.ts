@@ -7,12 +7,12 @@ import {
   type Cleanup,
   type Release,
 } from "@frame/sdk";
-import { canonicalJSON, freezeJSON, parseJSON } from "@frame/sdk/json";
+import { freezeJSON, parseJSON } from "@frame/sdk/json";
 import {
   Capability as PortableCapability,
   collection,
   compileSchema,
-  digestJSON,
+  identifyJSON,
   optional,
   serve,
   type CallContext as FrameCallContext,
@@ -21,7 +21,8 @@ import {
   type Invocation as FrameInvocation,
   type Provider,
 } from "@frame/sdk/node";
-import { validCommand, type Capability, type Method } from "./contract.ts";
+import type { Capability, Method } from "./contract.ts";
+import type { CommandReply } from "./reply.ts";
 import wire from "./protocol.generated.json";
 
 export type { Provider };
@@ -82,13 +83,15 @@ export interface ToolContext {
 
 export interface CallContext {
   readonly signal: AbortSignal;
-  readonly commandId?: string;
+  readonly command?: CommandEvidence;
   // Relay it on every import call made for the same work.
   readonly invocation?: Invocation;
   readonly toolContext?: ToolContext;
-  // The admitted input's canonical JSON, which a retained receipt compares.
-  readonly requestInput: string;
-  readonly inputDigest: string;
+}
+
+export interface CommandEvidence extends ReceiptRequest {
+  readonly kind: "command" | "tool";
+  readonly input: string;
 }
 
 export interface ReceiptRequest {
@@ -97,10 +100,15 @@ export interface ReceiptRequest {
   readonly inputDigest: string;
 }
 
-export interface Receipt {
-  readonly found: boolean;
-  readonly reply?: unknown;
+function receiptRequest(request: ReceiptRequest): ReceiptRequest {
+  if (!validName(request.method))
+    throw new Error("plugin: invalid receipt method");
+  return request;
 }
+
+export type Receipt =
+  | { readonly found: false }
+  | { readonly found: true; readonly reply: CommandReply };
 
 export interface ToolCitation {
   readonly source: {
@@ -176,7 +184,7 @@ export interface SetupContext {
   defer(cleanup: () => Awaitable<void | Release>): Cleanup;
 }
 
-type Decoder<P> = (value: unknown, source: string) => P;
+type Decoder<P> = (value: unknown) => P;
 
 interface Bound {
   readonly method: Method;
@@ -205,11 +213,30 @@ export function requirementSlot(
   return contribution + "/" + requirement;
 }
 
-// The Frame command identity Runtime gives a model Tool call.
-export function toolCommandId(context: CallContext): string {
-  if (!context.toolContext || !validCommand(context.commandId))
-    throw new Error("plugin: Tool call identity is required");
-  return context.commandId;
+function callContext(
+  frame: FrameCallContext<unknown>,
+  method: string,
+  input: unknown,
+  toolContext?: ToolContext,
+): CallContext {
+  const { signal, commandID: id } = frame;
+  const invocation = flameInvocation(frame.invocation);
+  if (id === undefined) return Object.freeze({ signal, invocation });
+  const { canonical, digest } = identifyJSON(input);
+  const command: CommandEvidence = Object.freeze({
+    id,
+    kind: toolContext ? "tool" : "command",
+    method,
+    input: canonical,
+    inputDigest: digest,
+  });
+  return Object.freeze({ signal, invocation, command, toolContext });
+}
+
+export function originalCommand(context: CallContext): CommandEvidence {
+  if (!context.command)
+    throw new Error("plugin: a query has no command identity");
+  return context.command;
 }
 
 function refusedTool(refusal: Refusal): ToolResult {
@@ -376,15 +403,8 @@ export class Backend {
     frame: FrameCallContext<unknown>,
   ): Promise<unknown> {
     frame.signal.throwIfAborted();
-    const requestInput = canonicalJSON(input);
-    const context: CallContext = Object.freeze({
-      signal: frame.signal,
-      commandId: frame.commandID,
-      invocation: flameInvocation(frame.invocation),
-      requestInput,
-      inputDigest: digestJSON(input),
-    });
-    const decoded = bound.decode(input, requestInput);
+    const context = callContext(frame, bound.method.descriptor.name, input);
+    const decoded = bound.decode(input);
     if (bound.handler) return await bound.handler(context, decoded);
     let final: { value: unknown } | undefined;
     for await (const part of bound.stream!(context, decoded)) {
@@ -427,15 +447,7 @@ export class Backend {
         isError: true,
       };
     }
-    const requestInput = canonicalJSON(admitted);
-    const context: CallContext = Object.freeze({
-      signal: frame.signal,
-      commandId: frame.commandID,
-      invocation: flameInvocation(frame.invocation),
-      toolContext: call.context,
-      requestInput,
-      inputDigest: digestJSON(admitted),
-    });
+    const context = callContext(frame, call.name, admitted, call.context);
     let result: ToolResult;
     try {
       result = await bound.handler(context, admitted);
@@ -463,7 +475,7 @@ export class Backend {
       receipt: (request: ReceiptRequest) => {
         if (!receipts)
           throw new Error("plugin: backend retains no Tool outcome");
-        return receipts(request);
+        return receipts(receiptRequest(request));
       },
     } as never);
   }
@@ -474,7 +486,7 @@ export class Backend {
       get: (request: ReceiptRequest) => {
         if (!receipts)
           throw new Error("plugin: backend retains no command outcome");
-        return receipts(request);
+        return receipts(receiptRequest(request));
       },
     } as never);
   }

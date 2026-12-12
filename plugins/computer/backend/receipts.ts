@@ -3,18 +3,24 @@ import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { isAbsolute } from "node:path";
 import {
   Refusal,
+  admitReply,
   commandConflictCode,
+  type CommandReply,
+  type Receipt,
   InvocationScope,
   canonicalJSON,
-  digestJSON,
+  identifyJSON,
   parseJSON,
-  validCommand,
+  validCommandID,
+  validName,
+  type CommandEvidence,
   type Invocation,
   type ReceiptRequest,
   type ToolReceipt,
+  type ToolResult,
 } from "@flame/backend-sdk";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { admitToolResult, toolResult } from "./tool-result";
+import { toolResult } from "./tool-result";
 import { evidenceBytes, receiptUsageSQL } from "./receiptEvidence";
 import { refusal } from "./refusal";
 import {
@@ -22,28 +28,19 @@ import {
   type ReceiptLimits,
 } from "../contracts/limits";
 
-export interface OriginalCommand {
-  readonly id: string;
-  readonly kind: "tool" | "command";
-  readonly method: string;
-  readonly input: string;
-  readonly inputDigest: string;
+export interface OriginalCommand extends CommandEvidence {
   readonly invocation: Invocation;
   readonly admittedAt: string;
 }
-
-export type CommandReply =
-  | { readonly value: unknown }
-  | { readonly failure: { readonly code: string; readonly message: string } };
 
 export type ReceiptRecord = OriginalCommand & {
   readonly dispatched: boolean;
 } & (
     | { readonly state: "pending" }
-    | {
-        readonly state: "settled";
-        readonly outcome: CallToolResult | CommandReply;
-      }
+    | ({ readonly state: "settled"; readonly outcomeJSON: string } & (
+        | { readonly kind: "tool"; readonly result: ToolResult }
+        | { readonly kind: "command"; readonly reply: CommandReply }
+      ))
   );
 
 export interface ReceiptSummary {
@@ -79,11 +76,6 @@ function conflict(): never {
   );
 }
 
-function object(value: unknown): asserts value is Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error("computer: receipt evidence must be an object");
-}
-
 // Callers pass originals built from SDK-admitted call context; only the
 // receipt's own capacity remains to be enforced.
 function evidence(
@@ -102,18 +94,17 @@ function evidence(
 
 function storedOriginal(row: ReceiptRow): OriginalCommand {
   const invocation = parseJSON(row.invocation) as unknown as Invocation;
-  const input = parseJSON(row.input);
+  const input = identifyJSON(parseJSON(row.input));
   if (
     invocation?.target?.scope !== InvocationScope.Installation ||
     canonicalJSON(invocation) !== row.invocation ||
-    !validCommand(row.id) ||
-    !validCommand(row.method) ||
-    !/^[a-f0-9]{64}$/.test(row.digest) ||
+    !validCommandID(row.id) ||
+    !validName(row.method) ||
     !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(row.admitted_at) ||
     !Number.isFinite(Date.parse(row.admitted_at)) ||
     new Date(row.admitted_at).toISOString() !== row.admitted_at ||
-    canonicalJSON(input) !== row.input ||
-    digestJSON(input) !== row.digest
+    input.canonical !== row.input ||
+    input.digest !== row.digest
   )
     throw new Error("computer: stored receipt evidence is invalid");
   return {
@@ -125,24 +116,6 @@ function storedOriginal(row: ReceiptRow): OriginalCommand {
     invocation,
     admittedAt: row.admitted_at,
   };
-}
-
-function commandReply(value: unknown): asserts value is CommandReply {
-  object(value);
-  const keys = Object.keys(value);
-  if (keys.length !== 1)
-    throw new Error("computer: receipt requires one known command outcome");
-  if (Object.hasOwn(value, "value")) return;
-  if (!Object.hasOwn(value, "failure"))
-    throw new Error("computer: receipt command outcome is invalid");
-  object(value.failure);
-  if (
-    Object.keys(value.failure).length !== 2 ||
-    typeof value.failure.code !== "string" ||
-    !value.failure.code ||
-    typeof value.failure.message !== "string"
-  )
-    throw new Error("computer: receipt refusal is invalid");
 }
 
 interface ReceiptRow {
@@ -174,11 +147,9 @@ function assertReceiptRow(row: Row): asserts row is Row & ReceiptRow {
 
 function summary(row: Row): ReceiptSummary {
   if (
-    typeof row.id !== "string" ||
-    !validCommand(row.id) ||
+    !validCommandID(row.id) ||
     (row.kind !== "tool" && row.kind !== "command") ||
-    typeof row.method !== "string" ||
-    !validCommand(row.method) ||
+    !validName(row.method) ||
     typeof row.admitted_at !== "string" ||
     !Number.isFinite(Date.parse(row.admitted_at)) ||
     (row.dispatched !== 0n && row.dispatched !== 1n) ||
@@ -224,18 +195,24 @@ export class Receipts {
     const base = { ...original, dispatched: row.dispatched === 1n };
     if (row.outcome === null) return { ...base, state: "pending" };
     const outcome = parseJSON(row.outcome);
-    this.#validateOutcome(original.kind, original.method, outcome);
     if (canonicalJSON(outcome) !== row.outcome)
       throw new Error("computer: stored outcome is not canonical");
-    return {
+    const settled = {
       ...base,
-      state: "settled",
-      outcome: outcome as CallToolResult | CommandReply,
+      state: "settled" as const,
+      outcomeJSON: row.outcome,
     };
+    return original.kind === "tool"
+      ? {
+          ...settled,
+          kind: "tool",
+          result: toolResult(original.method, outcome),
+        }
+      : { ...settled, kind: "command", reply: admitReply(outcome) };
   }
 
   read(id: string): ReceiptRecord | undefined {
-    if (!validCommand(id)) throw new Error("computer: receipt id is invalid");
+    if (!validCommandID(id)) throw new Error("computer: receipt id is invalid");
     const row = this.#db
       .prepare(`SELECT ${columns} FROM commands WHERE id=?`)
       .get(id);
@@ -318,19 +295,7 @@ export class Receipts {
     });
   }
 
-  #validateOutcome(
-    kind: OriginalCommand["kind"],
-    method: string,
-    outcome: unknown,
-  ): void {
-    if (kind === "tool") {
-      admitToolResult(outcome);
-      toolResult(method, outcome);
-    } else commandReply(outcome);
-  }
-
-  #settle(id: string, kind: OriginalCommand["kind"], outcome: unknown): void {
-    const encoded = canonicalJSON(outcome);
+  #settle(id: string, kind: OriginalCommand["kind"], encoded: string): void {
     if (Buffer.byteLength(encoded) > this.#limits.maxResultBytes)
       throw new Error(
         "computer: observed result exceeds retained result capacity",
@@ -339,9 +304,8 @@ export class Receipts {
       const current = this.read(id);
       if (!current || current.kind !== kind)
         throw new Error("computer: settlement requires its original admission");
-      this.#validateOutcome(kind, current.method, outcome);
       if (current.state === "settled") {
-        if (canonicalJSON(current.outcome) !== encoded) conflict();
+        if (current.outcomeJSON !== encoded) conflict();
         return;
       }
       this.#db
@@ -350,47 +314,42 @@ export class Receipts {
     });
   }
 
-  settleTool(id: string, result: CallToolResult): void {
-    this.#settle(id, "tool", result);
+  settleTool(original: OriginalCommand, result: CallToolResult): ToolResult {
+    const encoded = canonicalJSON(result);
+    const projected = toolResult(original.method, parseJSON(encoded));
+    this.#settle(original.id, "tool", encoded);
+    return projected;
   }
 
   settleCommand(id: string, reply: CommandReply): void {
-    this.#settle(id, "command", reply);
+    this.#settle(id, "command", canonicalJSON(admitReply(reply)));
   }
 
-  #original(
-    request: ReceiptRequest,
-    kind: OriginalCommand["kind"],
-  ): ReceiptRecord | undefined {
-    if (
-      !validCommand(request.method) ||
-      !/^[a-f0-9]{64}$/.test(request.inputDigest)
-    )
-      throw new Error("computer: receipt request is invalid");
+  #original(request: ReceiptRequest): ReceiptRecord | undefined {
     const original = this.read(request.id);
     if (
       original &&
-      (original.kind !== kind ||
-        original.method !== request.method ||
+      (original.method !== request.method ||
         original.inputDigest !== request.inputDigest)
     )
       conflict();
     return original;
   }
 
-  receipt(request: ReceiptRequest): { found: boolean; reply?: CommandReply } {
-    const original = this.#original(request, "command");
-    return original?.state === "settled"
-      ? { found: true, reply: original.outcome as CommandReply }
+  receipt(request: ReceiptRequest): Receipt {
+    const original = this.#original(request);
+    if (!original) return { found: false };
+    if (original.kind !== "command") conflict();
+    return original.state === "settled"
+      ? { found: true, reply: original.reply }
       : { found: false };
   }
 
   toolReceipt(request: ReceiptRequest): ToolReceipt {
-    const original = this.#original(request, "tool");
-    if (original?.state !== "settled") return {};
-    return {
-      result: toolResult(original.method, original.outcome as CallToolResult),
-    };
+    const original = this.#original(request);
+    if (!original) return {};
+    if (original.kind !== "tool") conflict();
+    return original.state === "settled" ? { result: original.result } : {};
   }
 
   list(input: { before?: string; limit: number }): ReceiptPage {
@@ -398,7 +357,7 @@ export class Receipts {
       !Number.isInteger(input.limit) ||
       input.limit < 1 ||
       input.limit > this.#limits.maxRecords ||
-      (input.before !== undefined && !validCommand(input.before))
+      (input.before !== undefined && !validCommandID(input.before))
     )
       throw refusal("invalid_receipt_page", "receipt page bounds are invalid");
     const cursor = input.before

@@ -20,15 +20,6 @@ export interface CapabilityDescriptor {
   readonly methods: readonly MethodDescriptor[];
 }
 
-export function validCommand(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    !/\p{Surrogate}/u.test(value) &&
-    [...value].length <= wire.constants.maxCommandIDCharacters
-  );
-}
-
 // A Flame contract adds composition and scope to the portable service a
 // backend exports or imports.
 export class Capability {

@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.16.0
+	github.com/Tangerg/frame v0.18.0
 	github.com/Tangerg/scope/core v0.69.0
 	github.com/Tangerg/scope/jsonschema v0.69.0
 )

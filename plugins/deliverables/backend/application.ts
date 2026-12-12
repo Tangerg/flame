@@ -2,13 +2,13 @@ import { ASSET_MIME } from "../contracts/media";
 import {
   canonicalJSON,
   Refusal,
-  toolCommandId,
+  originalCommand,
   type CallContext,
 } from "@flame/backend-sdk";
 import { z } from "zod";
 import {
   schemas,
-  METHODS,
+  type METHODS,
   type DocumentRead,
   type PendingSuggestion,
   type ThreadMessage,
@@ -67,7 +67,7 @@ function revisionExcerpt(
   return undefined;
 }
 
-export function decodeInput(schema: z.ZodType, value: unknown): unknown {
+export function decodeInput<T>(schema: z.ZodType<T>, value: unknown): T {
   // Envelope numbers are bounded integer counts and offsets. Content numbers
   // stay inside the format owner's original JSON string until format admission.
   // Frame admits method and tool input as frozen JSON.
@@ -379,21 +379,11 @@ export class Application {
     context: CallContext,
     operation: Operation,
     input: Input,
-    kind: "command" | "tool" = "command",
   ): Promise<unknown> {
     if (!context.invocation)
       throw new Error("deliverables: trusted invocation is required");
-    const id = kind === "tool" ? toolCommandId(context) : context.commandId;
-    if (!id) throw new Error("deliverables: original command is required");
     return this.#archive.command(
-      {
-        id,
-        kind,
-        method: kind === "tool" ? operation : METHODS[operation],
-        input: context.requestInput,
-        inputDigest: context.inputDigest,
-        invocation: context.invocation,
-      },
+      { ...originalCommand(context), invocation: context.invocation },
       context.signal,
       (command) => this.#prepare(context, operation, input, command),
       operation === "remove" || operation === "discard"

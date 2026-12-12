@@ -4,11 +4,10 @@ import { isAbsolute, join } from "node:path";
 import {
   Backend,
   Capability,
-  canonicalJSON,
   parseJSON,
   type RuntimeClient,
 } from "@flame/backend-sdk";
-import { Archive } from "./archive";
+import { Archive, type Capture } from "./archive";
 
 const root = process.env.PLUGIN_ROOT;
 const data = process.env.PLUGIN_DATA;
@@ -35,16 +34,14 @@ backend.onSetup((context) => {
 });
 backend.implement(
   contract.portable.method(METHODS.capture),
-  (value) => value,
-  async (context) =>
-    archive.capture(context, async (days) => {
+  (value) => value as Capture,
+  (context, input) =>
+    archive.capture(context, input, async (days) => {
       if (!runtime)
         throw new Error("usage reports: Runtime accounting is unavailable");
-      return canonicalJSON(
-        await runtime["usage.summary"]!(
-          { sinceDays: days },
-          { signal: context.signal, invocation: context.invocation },
-        ),
+      return runtime["usage.summary"]!(
+        { sinceDays: days },
+        { signal: context.signal, invocation: context.invocation },
       );
     }),
 );
@@ -60,8 +57,8 @@ backend.implement(
 );
 backend.implement(
   contract.portable.method(METHODS.delete),
-  (value) => value,
-  (context) => archive.remove(context),
+  (value) => value as { id: string },
+  (context, input) => archive.remove(context, input),
 );
 backend.receipts((request) => archive.receipt(request));
 export default backend;

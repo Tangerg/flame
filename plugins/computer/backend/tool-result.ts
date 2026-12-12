@@ -1,7 +1,5 @@
 import { MIMEType } from "node:util";
 import {
-  canonicalJSON,
-  parseJSON,
   type ToolCitation,
   type ToolOutput,
   type ToolResult,
@@ -289,19 +287,17 @@ function projectContent(content: ContentBlock): ToolContent | undefined {
   return part;
 }
 
-export function admitToolResult(
-  value: unknown,
-): asserts value is CallToolResult {
+function admitToolResult(value: unknown): asserts value is CallToolResult {
   CallToolResultSchema.parse(value);
   const result = record(value);
   if (!Array.isArray(result.content) || result.resultType === "input_required")
     throw new Error("computer: a complete MCP tool result is required");
-  canonicalJSON(value);
 }
 
 // Receipts retain the engine's admitted MCP result once; this is only its
 // Scope Tool result projection.
-export function toolResult(method: string, result: CallToolResult): ToolResult {
+export function toolResult(method: string, result: unknown): ToolResult {
+  admitToolResult(result);
   return {
     output: projectToolOutput(method, result),
     ...(result.isError ? { isError: true } : {}),
@@ -309,16 +305,14 @@ export function toolResult(method: string, result: CallToolResult): ToolResult {
 }
 
 function projectToolOutput(method: string, result: CallToolResult): ToolOutput {
-  admitToolResult(result);
-  const detached = parseJSON(canonicalJSON(result)) as CallToolResult;
-  const content = detached.content.flatMap((value) => {
+  const content = result.content.flatMap((value) => {
     const projected = projectContent(value);
     return projected ? [projected] : [];
   });
   if (
     !content.length &&
-    detached.structuredContent === undefined &&
-    detached.isError
+    result.structuredContent === undefined &&
+    result.isError
   )
     content.push({
       kind: "text",
@@ -326,8 +320,8 @@ function projectToolOutput(method: string, result: CallToolResult): ToolOutput {
     });
   return {
     ...(content.length ? { content } : {}),
-    ...(Object.hasOwn(detached, "structuredContent")
-      ? { details: detached.structuredContent }
+    ...(Object.hasOwn(result, "structuredContent")
+      ? { details: result.structuredContent }
       : {}),
   };
 }

@@ -1,4 +1,3 @@
-import { METHODS } from "../contracts/methods";
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import {
@@ -9,7 +8,7 @@ import {
   decodeReply,
   digestJSON,
   parseJSON,
-  toolCommandId,
+  originalCommand,
   type CallContext,
   type Invocation,
   type ToolResult,
@@ -46,7 +45,6 @@ import { Receipts, type OriginalCommand, type ReceiptRecord } from "./receipts";
 import { Session } from "./session";
 import type { Configuration } from "./configuration";
 import { Cua } from "./cua";
-import { toolResult } from "./tool-result";
 import { refusal } from "./refusal";
 
 export type EngineConnection = Pick<Engine, "surface" | "call" | "close">;
@@ -253,40 +251,31 @@ export class Control {
     };
   }
 
-  #original(
-    context: CallContext,
-    kind: "tool" | "command",
-    method: string,
-  ): OriginalCommand {
-    const invocation = capturedCaller(context);
-    const id = kind === "tool" ? toolCommandId(context) : context.commandId;
-    if (!id) throw new Error("computer: original command identity is required");
+  #original(context: CallContext): OriginalCommand {
     return {
-      id,
-      kind,
-      method,
-      input: context.requestInput,
-      inputDigest: context.inputDigest,
-      invocation,
+      ...originalCommand(context),
+      invocation: capturedCaller(context),
       admittedAt: new Date().toISOString(),
     };
   }
 
   async #command<T>(
     context: CallContext,
-    method: string,
     action: (id: string) => T | Promise<T>,
     admission: "ordinary" | "reserved" = "ordinary",
   ): Promise<T> {
     context.signal.throwIfAborted();
-    const original = this.#original(context, "command", method);
+    const original = this.#original(context);
     const admitted = this.#receipts.admit(original, admission);
     if (!admitted.fresh) {
-      if (admitted.record.state !== "settled")
+      if (
+        admitted.record.state !== "settled" ||
+        admitted.record.kind !== "command"
+      )
         throw new Error(
           "computer: original command outcome remains unconfirmed",
         );
-      return decodeReply(admitted.record.outcome) as T;
+      return decodeReply(admitted.record.reply) as T;
     }
     try {
       const value = await action(original.id);
@@ -318,7 +307,7 @@ export class Control {
   }
 
   open(context: CallContext, leaseSeconds: number): Promise<ControlSession> {
-    return this.#command(context, METHODS.open, async (id) => {
+    return this.#command(context, async (id) => {
       humanCaller(context);
       this.#signal.throwIfAborted();
       if (this.#closing)
@@ -450,7 +439,6 @@ export class Control {
   ): Promise<ControlSession> {
     return this.#command(
       context,
-      METHODS.close,
       async (id) => {
         humanCaller(context);
         const resource = this.#current(sessionId);
@@ -470,7 +458,6 @@ export class Control {
   ): Promise<ControlSession> {
     return this.#command(
       context,
-      METHODS.stop,
       async (id) => {
         humanCaller(context);
         const resource = this.#current(sessionId);
@@ -530,7 +517,7 @@ export class Control {
   }
 
   reply(context: CallContext, input: ReplyInput): Promise<boolean> {
-    return this.#command(context, METHODS.reply, (id) => {
+    return this.#command(context, (id) => {
       humanCaller(context);
       const resource = this.#current(input.sessionId);
       const pending = resource.permission;
@@ -642,34 +629,31 @@ export class Control {
   }
 
   execute(context: CallContext, input: ExecuteInput): Promise<ExecutionResult> {
-    return this.#command(context, METHODS.execute, async (id) => {
+    return this.#command(context, async (id) => {
       const result = await this.#execute(context, input, id);
       return { commandId: id, ...result };
     });
   }
 
-  async tool(
-    context: CallContext,
-    name: "js" | "reset",
-    input: ExecuteInput,
-  ): Promise<ToolResult> {
+  async tool(context: CallContext, input: ExecuteInput): Promise<ToolResult> {
     context.signal.throwIfAborted();
-    const original = this.#original(context, "tool", name);
+    const original = this.#original(context);
     const admitted = this.#receipts.admit(original);
     if (!admitted.fresh) {
-      if (admitted.record.state !== "settled")
+      if (
+        admitted.record.state !== "settled" ||
+        admitted.record.kind !== "tool"
+      )
         throw new Error("computer: original tool outcome remains unconfirmed");
-      return toolResult(name, admitted.record.outcome as CallToolResult);
+      return admitted.record.result;
     }
     try {
       const result = await this.#execute(context, input, original.id);
-      this.#receipts.settleTool(original.id, result.result);
-      return toolResult(name, result.result);
+      return this.#receipts.settleTool(original, result.result);
     } catch (cause) {
       if (!(cause instanceof Refusal)) throw cause;
       const result = toolFailure(cause);
-      this.#receipts.settleTool(original.id, result);
-      return toolResult(name, result);
+      return this.#receipts.settleTool(original, result);
     } finally {
       this.#changed();
     }
@@ -708,7 +692,7 @@ export class Control {
       inputJSON: record.input,
       invocationJSON: canonicalJSON(record.invocation),
       ...(record.state === "settled"
-        ? { outcomeJSON: canonicalJSON(record.outcome) }
+        ? { outcomeJSON: record.outcomeJSON }
         : {}),
     });
   }

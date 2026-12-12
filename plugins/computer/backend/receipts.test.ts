@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
   canonicalJSON,
-  digestJSON,
+  identifyJSON,
   InvocationOrigin,
   InvocationScope,
 } from "@flame/backend-sdk";
@@ -24,13 +24,15 @@ const limits = {
 };
 
 function command(id: string, method: string): OriginalCommand {
-  const input = { sessionId: "computer-test-session" };
+  const { canonical, digest } = identifyJSON({
+    sessionId: "computer-test-session",
+  });
   return {
     id,
     kind: "command",
     method,
-    input: canonicalJSON(input),
-    inputDigest: digestJSON(input),
+    input: canonical,
+    inputDigest: digest,
     invocation: {
       id,
       origin: InvocationOrigin.Human,

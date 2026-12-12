@@ -1,5 +1,4 @@
 import { METHODS } from "../contracts/methods";
-import type { SQLOutputValue } from "node:sqlite";
 import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { Temporal } from "@js-temporal/polyfill";
 import {
@@ -7,11 +6,17 @@ import {
   Refusal,
   commandConflictCode,
   canonicalJSON,
+  admitReply,
   decodeReply,
+  type CommandReply,
   digestJSON,
+  identifyJSON,
+  originalCommand,
   parseJSON,
-  validCommand,
+  validCommandID,
   type CallContext,
+  type CommandEvidence,
+  type ReceiptRequest,
   type Method,
   type Receipt,
 } from "@flame/backend-sdk";
@@ -20,10 +25,7 @@ import { LIMITS } from "../contracts/limits";
 
 type Period = "daily" | "weekly";
 type RecordValue = Record<string, unknown>;
-type Command = Pick<
-  CallContext,
-  "commandId" | "requestInput" | "inputDigest" | "signal"
->;
+export type Capture = { period: Period };
 type Header = { id: string; period: Period; observedAt: string; since: string };
 type ReportRemoval = { id: string };
 type Snapshot = {
@@ -32,7 +34,12 @@ type Snapshot = {
   period: Period;
   value: RecordValue;
 };
-type Row = Record<string, SQLOutputValue>;
+type StoredCommand = {
+  method: string;
+  input: string;
+  digest: string;
+  reply: CommandReply | null;
+};
 
 const refusalCode = {
   accountingUnavailable: "accounting_unavailable",
@@ -131,21 +138,10 @@ function unconfirmed(): never {
 
 export class Archive {
   readonly #db: Database;
-  readonly #capture: Method;
-  readonly #remove: Method;
-  readonly #get: Method;
-  readonly #commands: ReadonlyMap<string, Method>;
+  readonly #contract: Capability["portable"];
 
   constructor(path: string, contract: Capability) {
-    this.#capture = contract.portable.method(METHODS.capture);
-    this.#remove = contract.portable.method(METHODS.delete);
-    this.#get = contract.portable.method(METHODS.get);
-    this.#commands = new Map(
-      [this.#capture, this.#remove].map((method) => [
-        method.descriptor.name,
-        method,
-      ]),
-    );
+    this.#contract = contract.portable;
     this.#db = openPrivateDatabase(path, "usage reports", { objects: schemas });
     try {
       // Publication and settlement share one commit. The exclusive lock rules
@@ -153,8 +149,10 @@ export class Archive {
       const reply = canonicalJSON({ failure: interruptedCapture });
       this.#db.transaction(() =>
         this.#db
-          .prepare("UPDATE commands SET reply=? WHERE method=? AND reply IS NULL")
-          .run(reply, this.#capture.descriptor.name),
+          .prepare(
+            "UPDATE commands SET reply=? WHERE method=? AND reply IS NULL",
+          )
+          .run(reply, METHODS.capture),
       );
     } catch (cause) {
       try {
@@ -169,8 +167,15 @@ export class Archive {
     }
   }
 
-  #command(id: string): Row | undefined {
-    if (!validCommand(id))
+  #method(name: string): Method {
+    const method = this.#contract.method(name);
+    if (method.descriptor.kind !== "command")
+      throw new Error("usage reports: a query cannot have a receipt");
+    return method;
+  }
+
+  #command(id: string): StoredCommand | undefined {
+    if (!validCommandID(id))
       throw new Error("usage reports: invalid stored command identity");
     const row = this.#db
       .prepare("SELECT id,method,input,digest,reply FROM commands WHERE id=?")
@@ -184,23 +189,28 @@ export class Archive {
       (row.reply !== null && typeof row.reply !== "string")
     )
       throw new Error("usage reports: invalid stored command");
-    const method = this.#commands.get(row.method);
-    if (!method)
-      throw new Error("usage reports: stored command method is not published");
+    const method = this.#method(row.method);
     const input = method.admitInput(parseJSON(row.input));
-    if (canonicalJSON(input) !== row.input || digestJSON(input) !== row.digest)
+    const identity = identifyJSON(input);
+    if (identity.canonical !== row.input || identity.digest !== row.digest)
       throw new Error("usage reports: corrupt original command evidence");
-    if (row.reply !== null)
-      this.#assertReplyMatches(method, row.reply as string, input);
-    return row;
+    const reply =
+      row.reply === null
+        ? null
+        : this.#reply(method, admitReply(parseJSON(row.reply)));
+    if (reply && canonicalJSON(reply) !== row.reply)
+      throw new Error("usage reports: corrupt original outcome");
+    if (reply) this.#assertReplyMatches(method, reply, input);
+    return { method: row.method, input: row.input, digest: row.digest, reply };
   }
-  #assertReplyMatches(method: Method, raw: string, input: unknown): void {
-    const reply = this.#reply(method, raw) as RecordValue;
-    if (!Object.hasOwn(reply, "value")) return;
-    if (method === this.#capture) {
-      if (
-        (reply.value as Header).period !== (input as { period: Period }).period
-      )
+  #assertReplyMatches(
+    method: Method,
+    reply: CommandReply,
+    input: unknown,
+  ): void {
+    if (!("value" in reply)) return;
+    if (method.descriptor.name === METHODS.capture) {
+      if ((reply.value as Header).period !== (input as Capture).period)
         throw new Error(
           "usage reports: capture receipt differs from its original period",
         );
@@ -213,91 +223,59 @@ export class Archive {
     }
   }
 
-  #reply(method: Method, raw: string): unknown {
-    const reply = parseJSON(raw);
-    if (canonicalJSON(reply) !== raw)
-      throw new Error("usage reports: corrupt original outcome");
-    try {
-      const output = method.admitOutput(decodeReply(reply));
-      if (method === this.#capture) admitHeader(output);
-    } catch (error) {
-      if (
-        !(error instanceof Refusal) ||
-        !receiptRefusals.has(error.code)
-      )
-        throw error;
+  #reply(method: Method, reply: CommandReply): CommandReply {
+    if ("failure" in reply) {
+      if (!receiptRefusals.has(reply.failure.code))
+        throw new Error("usage reports: unknown retained refusal");
+    } else {
+      const output = method.admitOutput(reply.value);
+      if (method.descriptor.name === METHODS.capture) admitHeader(output);
     }
     return reply;
   }
-  #admit(
-    method: Method,
-    context: Command,
-  ): { fresh: true } | { fresh: false; reply: unknown } {
-    const id = context.commandId;
-    if (!validCommand(id))
-      throw new Error("usage reports: original command is required");
-    const input = method.admitInput(parseJSON(context.requestInput));
-    if (
-      canonicalJSON(input) !== context.requestInput ||
-      digestJSON(input) !== context.inputDigest
-    )
-      throw new Error("usage reports: original input evidence differs");
+
+  #admit(command: CommandEvidence): CommandReply | undefined {
+    const { id, method, input, inputDigest } = command;
     const previous = this.#command(id);
     if (previous) {
       if (
-        previous.method !== method.descriptor.name ||
-        previous.input !== context.requestInput ||
-        previous.digest !== context.inputDigest
+        previous.method !== method ||
+        previous.input !== input ||
+        previous.digest !== inputDigest
       )
         conflict();
       if (previous.reply === null) unconfirmed();
-      return {
-        fresh: false,
-        reply: this.#reply(method, previous.reply as string),
-      };
+      return previous.reply;
     }
     this.#db
       .prepare("INSERT INTO commands(id,method,input,digest) VALUES(?,?,?,?)")
-      .run(
-        id,
-        method.descriptor.name,
-        context.requestInput,
-        context.inputDigest,
-      );
-    return { fresh: true };
+      .run(id, method, input, inputDigest);
   }
-  #settle(method: Method, context: Command, reply: unknown): unknown {
-    const raw = canonicalJSON(reply);
-    this.#reply(method, raw);
+
+  #settle(command: CommandEvidence, reply: CommandReply): CommandReply {
+    const raw = canonicalJSON(this.#reply(this.#method(command.method), reply));
     const result = this.#db
       .prepare(
         "UPDATE commands SET reply=? WHERE id=? AND method=? AND input=? AND digest=? AND reply IS NULL",
       )
-      .run(
-        raw,
-        context.commandId!,
-        method.descriptor.name,
-        context.requestInput,
-        context.inputDigest,
-      );
+      .run(raw, command.id, command.method, command.input, command.inputDigest);
     if (result.changes !== 1n)
       throw new Error("usage reports: original admission is not pending");
     return reply;
   }
 
   async capture(
-    context: Command,
-    read: (days: number) => Promise<string>,
+    context: CallContext,
+    input: Capture,
+    read: (days: number) => Promise<unknown>,
   ): Promise<Header> {
     context.signal.throwIfAborted();
-    const admission = this.#db.transaction(() =>
-      this.#admit(this.#capture, context),
-    );
-    if (!admission.fresh) return decodeReply(admission.reply) as Header;
-    const input = parseJSON(context.requestInput) as { period: Period };
+    const command = originalCommand(context);
+    const previous = this.#db.transaction(() => this.#admit(command));
+    if (previous) return decodeReply(previous) as Header;
     let value: RecordValue;
     try {
-      const observation = parseJSON(await read(input.period === "daily" ? 1 : 7));
+      const observation = await read(input.period === "daily" ? 1 : 7);
       context.signal.throwIfAborted();
       summary(observation);
       value = observation;
@@ -306,16 +284,15 @@ export class Archive {
         ? interruptedCapture
         : {
             code: refusalCode.accountingUnavailable,
-            message: "could not capture Runtime accounting before saving the report",
+            message:
+              "could not capture Runtime accounting before saving the report",
           };
-      this.#db.transaction(() =>
-        this.#settle(this.#capture, context, { failure }),
-      );
+      this.#db.transaction(() => this.#settle(command, { failure }));
       throw new Refusal(failure.code, failure.message);
     }
     const snapshot: Snapshot = {
-      id: reportId(context.commandId!, input.period, value),
-      command: context.commandId!,
+      id: reportId(command.id, input.period, value),
+      command: command.id,
       period: input.period,
       value,
     };
@@ -337,14 +314,16 @@ export class Archive {
           "remove a saved report before capturing another",
         );
       if (refusal)
-        return this.#settle(this.#capture, context, {
+        return this.#settle(command, {
           failure: { code: refusal.code, message: refusal.message },
         });
-      this.#get.admitOutput({ ...header(snapshot), summary: value });
+      this.#contract
+        .method(METHODS.get)
+        .admitOutput({ ...header(snapshot), summary: value });
       this.#db
         .prepare("INSERT INTO reports(id,snapshot) VALUES(?,?)")
         .run(snapshot.id, canonicalJSON(snapshot));
-      return this.#settle(this.#capture, context, { value: header(snapshot) });
+      return this.#settle(command, { value: header(snapshot) });
     });
     return decodeReply(reply) as Header;
   }
@@ -368,21 +347,19 @@ export class Archive {
     const original = this.#command(snapshot.command);
     if (
       !original ||
-      original.method !== this.#capture.descriptor.name ||
+      original.method !== METHODS.capture ||
       original.reply === null ||
       original.input !== canonicalJSON({ period: snapshot.period })
     )
       throw new Error("usage reports: saved report lacks original settlement");
     const projected = header(snapshot as Snapshot);
-    if (
-      canonicalJSON(
-        decodeReply(this.#reply(this.#capture, original.reply as string)),
-      ) !== canonicalJSON(projected)
-    )
+    if (canonicalJSON(decodeReply(original.reply)) !== canonicalJSON(projected))
       throw new Error(
         "usage reports: saved report differs from its settlement",
       );
-    this.#get.admitOutput({ ...projected, summary: snapshot.value });
+    this.#contract
+      .method(METHODS.get)
+      .admitOutput({ ...projected, summary: snapshot.value });
     return { snapshot: snapshot as Snapshot, header: projected };
   }
   read(id: string): RecordValue {
@@ -390,7 +367,10 @@ export class Archive {
       .prepare("SELECT snapshot FROM reports WHERE id=?")
       .get(id);
     if (!row)
-      throw new Refusal(refusalCode.missingReport, "saved report was not found");
+      throw new Refusal(
+        refusalCode.missingReport,
+        "saved report was not found",
+      );
     if (typeof row.snapshot !== "string")
       throw new Error("usage reports: invalid stored report");
     const report = this.#report(id, row.snapshot);
@@ -408,18 +388,18 @@ export class Archive {
       return this.#report(row.id, row.snapshot).header;
     });
   }
-  remove(context: Command): ReportRemoval {
+  remove(context: CallContext, { id }: ReportRemoval): ReportRemoval {
     context.signal.throwIfAborted();
+    const command = originalCommand(context);
     return decodeReply(
       this.#db.transaction(() => {
-        const admission = this.#admit(this.#remove, context);
-        if (!admission.fresh) return admission.reply;
-        const { id } = parseJSON(context.requestInput) as ReportRemoval;
+        const previous = this.#admit(command);
+        if (previous) return previous;
         const row = this.#db
           .prepare("DELETE FROM reports WHERE id=? RETURNING id,snapshot")
           .get(id);
         if (!row)
-          return this.#settle(this.#remove, context, {
+          return this.#settle(command, {
             failure: {
               code: refusalCode.missingReport,
               message: "saved report was not found",
@@ -428,15 +408,11 @@ export class Archive {
         if (typeof row.id !== "string" || typeof row.snapshot !== "string")
           throw new Error("usage reports: invalid stored report");
         this.#report(row.id, row.snapshot);
-        return this.#settle(this.#remove, context, { value: { id: row.id } });
+        return this.#settle(command, { value: { id: row.id } });
       }),
     ) as ReportRemoval;
   }
-  receipt(request: {
-    id: string;
-    method: string;
-    inputDigest: string;
-  }): Receipt {
+  receipt(request: ReceiptRequest): Receipt {
     const original = this.#command(request.id);
     if (!original) return { found: false };
     if (
@@ -445,13 +421,7 @@ export class Archive {
     )
       conflict();
     if (original.reply === null) return { found: false };
-    return {
-      found: true,
-      reply: this.#reply(
-        this.#commands.get(request.method)!,
-        original.reply as string,
-      ),
-    };
+    return { found: true, reply: original.reply };
   }
   close(): void {
     this.#db.close();

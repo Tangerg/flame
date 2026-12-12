@@ -1,7 +1,7 @@
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 h1:N3IGoHHp9pb6mj1cbXbuaSXV/UMKwmbKLf53nQmtqMA=
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3/go.mod h1:QtOLZGz8olr4qH2vWK0QH0w0O4T9fEIjMuWpKUsH7nc=
-github.com/Tangerg/frame v0.16.0 h1:KkAHWpeAo7bSfL1SObNEEeCqkGNbSHvTxXuYo2uPD9w=
-github.com/Tangerg/frame v0.16.0/go.mod h1:towsyM7I88/4KqrDq3oz/IVDlfbxw6RfYEJ+aNPRSks=
+github.com/Tangerg/frame v0.18.0 h1:fQm/z6DaskhwE47vS9KhZplFaT0+BDmnUEqI3KH0kd0=
+github.com/Tangerg/frame v0.18.0/go.mod h1:towsyM7I88/4KqrDq3oz/IVDlfbxw6RfYEJ+aNPRSks=
 github.com/Tangerg/scope/httpguard v0.69.0 h1:gAhytgjMebhJGO681wrEbyjW13GLoBYdOPiHuDRdzuU=
 github.com/Tangerg/scope/httpguard v0.69.0/go.mod h1:SQCfykeXewYbMVKXFI9a4E9BXIOpAAmmYp9KgO5EO9A=
 github.com/Tangerg/scope/jsonschema v0.69.0 h1:Tl8Hcm3nghVD2G6bUZHEHvzYmg1GBsyIrBbTduIM9jw=

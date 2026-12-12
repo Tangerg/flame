@@ -185,7 +185,7 @@ export function createBackend(
       },
       (context, value) => {
         const parsed = input.parse(value);
-        return control.tool(context, name, {
+        return control.tool(context, {
           sessionId: parsed.session_id,
           workerId: parsed.worker_id,
           surfaceDigest: parsed.surface_digest,

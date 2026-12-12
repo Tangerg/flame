@@ -167,12 +167,7 @@ export function createBackend(
             );
             return toolResult({ value: result.retained }, result.model);
           }
-          const result = await application.command(
-            context,
-            operation,
-            decoded,
-            "tool",
-          );
+          const result = await application.command(context, operation, decoded);
           return toolResult(
             { value: result },
             commandProjection(operation, result),
@@ -225,7 +220,7 @@ export function createBackend(
   backend.toolReceipts((request) => {
     const receipt = archive.receipt(request, "tool");
     if (!receipt.found) return {};
-    const reply = receipt.reply!;
+    const reply = receipt.reply;
     return {
       result: toolResult(
         reply,
@@ -243,7 +238,7 @@ export function createBackend(
   });
   backend.implement(
     artifact.portable.method("flame.research-artifact/read.v1"),
-    (value) => artifactInput.parse(decodeInput(artifactInput, value)),
+    (value) => decodeInput(artifactInput, value),
     (context, value) => application.researchEvidence(value, context.signal),
   );
   const pdfInput = artifactInput.omit({ object: true }).extend({
@@ -251,7 +246,7 @@ export function createBackend(
   });
   backend.implement(
     artifact.portable.method("flame.research-artifact/extract-pdf.v1"),
-    (value) => pdfInput.parse(decodeInput(pdfInput, value)),
+    (value) => decodeInput(pdfInput, value),
     (_context, value) => application.researchExtraction(value),
   );
   return backend;

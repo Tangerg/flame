@@ -37,12 +37,18 @@ Setup failures begin closing the resources acquired for that activation;
 register cleanup with `defer`.
 
 A model Tool call's `context.toolContext` names the calling Run's working
-directory and captured Project. Key project-scoped objects on that Project,
-not on a directory or a model argument. `toolCommandId(context)` returns the
-call's Frame command identity. `receipts` and `toolReceipts` answer a caller
-whose reply was lost with the retained outcome; return `{}` when none was
-retained. Without them a lost reply stays unknown. Neither helper caches
-results or repeats business execution.
+directory and captured Project. Use that Project to scope project data.
+
+The decoder receives the admitted input value. Commands and Tool calls also
+receive frozen evidence in `context.command`. Use `originalCommand(context)`
+to require it. Its `id`, `kind`, published `method`, canonical `input` and
+`inputDigest` identify the request before application decoding or argument
+rewrites. Queries never acquire command evidence. Register `receipts` and
+`toolReceipts` to return retained outcomes after a lost reply. Return `{}` for
+an unknown Tool outcome and `{ found: false }` for a missing command. A
+settled command requires `{ found: true, reply }`. Use `admitReply` at the
+storage boundary and `decodeReply` to return its value or throw the retained
+refusal. The application decides what to retain and when to settle.
 
 `@flame/backend-sdk/sqlite` supplies `Database` for synchronous private SQLite
 transactions. A file receives the declared objects it lacks, in the same

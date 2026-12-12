@@ -5,7 +5,11 @@ import {
   Refusal,
   commandConflictCode,
   canonicalJSON,
+  admitReply,
   decodeReply,
+  type CommandReply,
+  type Receipt,
+  type CommandEvidence,
   type ReceiptRequest,
   type Invocation,
 } from "@flame/backend-sdk";
@@ -27,16 +31,9 @@ import { Document, digest } from "./document";
 import { Thread } from "./thread";
 import { refusal, type RefusalCode } from "./refusal";
 
-export interface Original {
-  id: string;
-  kind: "command" | "tool";
-  method: string;
-  input: string;
-  inputDigest: string;
+export interface Original extends CommandEvidence {
   invocation: Invocation;
 }
-export type Reply =
-  { value: unknown } | { failure: { code: string; message: string } };
 interface PreparedRevision {
   readonly metadata: Revision;
   readonly bytes: Uint8Array;
@@ -112,7 +109,7 @@ export function retainedJSON(value: unknown): string {
   return encoded;
 }
 
-function encodeReply(reply: Reply): string {
+function encodeReply(reply: CommandReply): string {
   const encoded = canonicalJSON(reply);
   if (Buffer.byteLength(encoded) > LIMITS.reportBytes * 2)
     throw new Error(
@@ -195,24 +192,9 @@ export class Archive {
       );
   }
 
-  #reply(row: Row): Reply | undefined {
+  #reply(row: Row): CommandReply | undefined {
     if (row.reply === null) return undefined;
-    const reply = json(row.reply) as Reply;
-    if (
-      !reply ||
-      typeof reply !== "object" ||
-      Array.isArray(reply) ||
-      Object.keys(reply).length !== 1 ||
-      (!("value" in reply) &&
-        (!("failure" in reply) ||
-          !reply.failure ||
-          Object.keys(reply.failure).length !== 2 ||
-          typeof reply.failure.code !== "string" ||
-          !reply.failure.code ||
-          typeof reply.failure.message !== "string"))
-    )
-      throw new Error("deliverables: original outcome is corrupt");
-    return reply;
+    return admitReply(json(row.reply));
   }
 
   async command(
@@ -284,7 +266,7 @@ export class Archive {
       return decodeReply(
         this.#db.transaction(() => {
           const value = publish();
-          const reply: Reply = { value };
+          const reply: CommandReply = { value };
           this.#settle(original.id, reply);
           this.#capacity();
           return reply;
@@ -308,7 +290,7 @@ export class Archive {
     }
   }
 
-  #settle(id: string, reply: Reply): void {
+  #settle(id: string, reply: CommandReply): void {
     const result = this.#db
       .prepare("UPDATE commands SET reply=? WHERE id=? AND reply IS NULL")
       .run(encodeReply(reply), id);
@@ -318,10 +300,7 @@ export class Archive {
       );
   }
 
-  receipt(
-    request: ReceiptRequest,
-    kind: Original["kind"],
-  ): { found: boolean; reply?: Reply } {
+  receipt(request: ReceiptRequest, kind: Original["kind"]): Receipt {
     const row = this.#db
       .prepare("SELECT * FROM commands WHERE id=?")
       .get(request.id);

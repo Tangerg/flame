@@ -3,8 +3,9 @@ export {
   InvocationOrigin,
   InvocationScope,
   requirementSlot,
-  toolCommandId,
+  originalCommand,
   type CallContext,
+  type CommandEvidence,
   type Invocation,
   type Provider,
   type Receipt,
@@ -23,15 +24,19 @@ export {
 } from "./backend.ts";
 export {
   Capability,
-  validCommand,
   PROTOCOL,
   type CapabilityDescriptor,
   type Method,
   type MethodDescriptor,
 } from "./contract.ts";
-export { commandConflictCode, decodeReply } from "./reply.ts";
-export { Refusal } from "@frame/sdk";
-export { digestJSON } from "@frame/sdk/node";
+export {
+  admitReply,
+  commandConflictCode,
+  decodeReply,
+  type CommandReply,
+} from "./reply.ts";
+export { Refusal, validName } from "@frame/sdk";
+export { digestJSON, identifyJSON, validCommandID } from "@frame/sdk/node";
 export {
   canonicalJSON,
   ExactNumber,

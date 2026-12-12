@@ -1,4 +1,4 @@
-import { Refusal } from "@frame/sdk";
+import { Refusal, validName } from "@frame/sdk";
 import { exactFields } from "@frame/sdk/node";
 
 // Frame's refusal of a command identity reused for another request.
@@ -6,19 +6,31 @@ export const commandConflictCode = "command_conflict";
 
 // A retained reply is the original value or the original refusal, the same
 // envelope the Go SDK's EncodeReply writes.
-export function decodeReply(value: unknown): unknown {
-  if (value === null || typeof value !== "object")
+export type CommandReply =
+  | { readonly value: unknown }
+  | { readonly failure: { readonly code: string; readonly message: string } };
+
+export function admitReply(reply: unknown): CommandReply {
+  if (reply === null || typeof reply !== "object")
     throw new Error("plugin: invalid operation reply");
-  if (Object.hasOwn(value, "failure")) {
-    exactFields(value, ["failure"]);
-    exactFields(value.failure, ["code", "message"]);
+  if (Object.hasOwn(reply, "failure")) {
+    exactFields(reply, ["failure"]);
+    exactFields(reply.failure, ["code", "message"]);
+    const { code, message } = reply.failure;
     if (
-      typeof value.failure.code !== "string" ||
-      typeof value.failure.message !== "string"
+      !validName(code) ||
+      typeof message !== "string" ||
+      !message.isWellFormed()
     )
       throw new Error("plugin: invalid refusal");
-    throw new Refusal(value.failure.code, value.failure.message);
+    return { failure: { code, message } };
   }
-  exactFields(value, ["value"]);
-  return value.value;
+  exactFields(reply, ["value"]);
+  return { value: reply.value };
+}
+
+export function decodeReply(reply: CommandReply): unknown {
+  if ("failure" in reply)
+    throw new Refusal(reply.failure.code, reply.failure.message);
+  return reply.value;
 }

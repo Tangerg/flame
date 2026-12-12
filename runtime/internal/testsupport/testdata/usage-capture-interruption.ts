@@ -4,11 +4,11 @@ import { Archive } from "../../../../plugins/usagereports/backend/archive";
 
 const marker = join(process.env.PLUGIN_DATA!, "interrupt-capture");
 const capture = Archive.prototype.capture;
-Archive.prototype.capture = function (context, read) {
-  if (!existsSync(marker)) return capture.call(this, context, read);
+Archive.prototype.capture = function (context, input, read) {
+  if (!existsSync(marker)) return capture.call(this, context, input, read);
   const controller = new AbortController();
   const signal = AbortSignal.any([context.signal, controller.signal]);
-  return capture.call(this, { ...context, signal }, async (days) => {
+  return capture.call(this, { ...context, signal }, input, async (days) => {
     const cut = readFileSync(marker, "utf8");
     unlinkSync(marker);
     // Exercise the real Runtime import with a rejected accounting period.
