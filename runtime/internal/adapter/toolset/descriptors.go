@@ -91,3 +91,8 @@ func descriptorFor(ref tool.Ref) (builtInDescriptor, bool) {
 	descriptor, found := builtInDescriptors[name]
 	return descriptor, found
 }
+
+func BuiltInTitle(ref tool.Ref) string {
+	descriptor, _ := descriptorFor(ref)
+	return descriptor.title
+}

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -58,7 +59,8 @@ func (m *managedDelegateCall) toolStart() runs.ToolCallStarted {
 	return runs.ToolCallStarted{
 		CallID: m.callID.String(), ModelCallSequence: m.modelCallSequence,
 		ToolCallIndex: m.toolCallIndex, SourceCallID: m.call.ID,
-		ToolName: m.call.Name, Source: m.source, Input: transcript.AdmittedInput(m.arguments), SafetyClass: tool.SafetyClassExec,
+		ToolName: m.call.Name, Title: toolset.BuiltInTitle(m.source), Source: m.source,
+		Input: transcript.AdmittedInput(m.arguments), SafetyClass: tool.SafetyClassExec,
 	}
 }
 

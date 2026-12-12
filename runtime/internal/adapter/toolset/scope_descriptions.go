@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
@@ -56,16 +57,18 @@ func describeParameters(schema jsonschema.Schema, parameters map[string]string) 
 	if err := decoder.Decode(&root); err != nil {
 		return jsonschema.Schema{}, err
 	}
-	object := root
-	if ref, ok := root["$ref"].(string); ok {
-		definitions, _ := root["$defs"].(map[string]any)
-		object, _ = definitions[strings.TrimPrefix(ref, "#/$defs/")].(map[string]any)
-	}
-	properties, _ := object["properties"].(map[string]any)
-	for name, description := range parameters {
-		property, ok := properties[name].(map[string]any)
-		if !ok {
-			return jsonschema.Schema{}, fmt.Errorf("schema has no parameter %q", name)
+	definitions, _ := root["$defs"].(map[string]any)
+	for path, description := range parameters {
+		property := root
+		for name := range strings.SplitSeq(path, ".") {
+			if ref, ok := property["$ref"].(string); ok {
+				property, _ = definitions[strings.TrimPrefix(ref, "#/$defs/")].(map[string]any)
+			}
+			properties, _ := property["properties"].(map[string]any)
+			property, _ = properties[name].(map[string]any)
+			if property == nil {
+				return jsonschema.Schema{}, fmt.Errorf("schema has no parameter %q", path)
+			}
 		}
 		property["description"] = description
 	}
@@ -120,30 +123,36 @@ new file mode 100644
 	},
 }
 
-const skillContinuation = "Copy the entire next_cursor from the previous call, keeping its snapshot and offset together. Omit for the first page."
+func skillParameters(fields map[string]string) map[string]string {
+	parameters := map[string]string{
+		"cursor":          "Copy next_cursor from the previous result to continue. Omit for the first page.",
+		"cursor.offset":   "The next position from next_cursor. Keep it unchanged.",
+		"cursor.snapshot": "The snapshot from the same next_cursor. Start over if the source has changed.",
+	}
+	maps.Copy(parameters, fields)
+	return parameters
+}
 
 var skillCopies = map[builtincontract.Name]toolCopy{
 	builtincontract.ListSkills: {
 		description: "List available skills by name and description.\n\n" +
-			"Call it when a task may have a matching skill, then load that skill with load_skill before following it. When next_cursor is returned, pass it as cursor for the next page.",
-		parameters: map[string]string{"cursor": "The next_cursor from the previous page. Omit for the first page."},
+			"Use it to find saved instructions for the task. Call load_skill with a matching name before following the instructions.",
+		parameters: skillParameters(nil),
 	},
 	builtincontract.LoadSkill: {
 		description: "Load a skill's instructions by its exact name.\n\n" +
-			"Follow these instructions when the task matches the skill's description. While next_cursor is returned, call again with it as cursor and join the content. Read files the instructions name with read_skill_resource.",
-		parameters: map[string]string{
-			"cursor": skillContinuation,
-			"name":   "The skill's exact name from list_skills.",
-		},
+			"Read all pages in order before following the instructions. Use read_skill_resource for files referenced by the skill.",
+		parameters: skillParameters(map[string]string{
+			"name": "The exact skill name from list_skills.",
+		}),
 	},
 	builtincontract.ReadSkillResource: {
 		description: "Read a reference document, script or other text file bundled with a skill.\n\n" +
-			"While next_cursor is returned, call again with it as cursor and join the content. Scripts are returned, not run; files that are not UTF-8 text are refused.",
-		parameters: map[string]string{
-			"cursor": skillContinuation,
-			"name":   "The exact name of the skill whose instructions name the file.",
-			"path":   "The file's path relative to the skill directory, as the instructions give it, such as references/REFERENCE.md.",
-		},
+			"Read pages in order. This tool accepts UTF-8 text only and never executes scripts.",
+		parameters: skillParameters(map[string]string{
+			"name": "The exact name used with load_skill.",
+			"path": "Path from the skill's instructions, relative to its directory, such as references/REFERENCE.md.",
+		}),
 	},
 }
 

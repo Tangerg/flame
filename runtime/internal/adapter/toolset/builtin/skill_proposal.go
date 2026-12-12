@@ -14,7 +14,7 @@ import (
 	"github.com/samber/lo"
 )
 
-const proposalDescription = "Propose saving a reusable workflow as a skill that future sessions can load.\n\n" +
+const proposalDescription = "Propose saving a reusable workflow as a skill for the user to review.\n\n" +
 	"Use it only when the user explicitly asks to save or create a reusable workflow, not just because one seems useful. Do not use it for one-off facts, task progress, temporary fixes or secrets. " +
 	"The proposal waits for the user's review; it does not activate or run the skill."
 
