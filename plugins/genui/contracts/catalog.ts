@@ -96,31 +96,19 @@ const BarChartApi = {
     })
     .strict(),
 };
-const evidenceOrdinal = z.number().int().positive().safe();
-const evidenceLocation = z
-  .object({
-    operation: z.string().min(1).max(1024),
-    documentId: z.string().min(1).max(256),
-    project: z.string().min(1).max(256).optional(),
-    revision: evidenceOrdinal,
-    page: evidenceOrdinal,
-    firstLine: evidenceOrdinal,
-    lastLine: evidenceOrdinal,
-  })
-  .strict()
-  .refine((source) => source.firstLine <= source.lastLine, "The source line range is reversed.")
-  .describe("A Knowledgebase line range to cite. operation names a flame.knowledgebase/read.v2 query declared in this interface's operations.");
-export type EvidenceLocation = z.infer<typeof evidenceLocation>;
 
 const EvidenceApi = {
   name: "Evidence",
   schema: z
     .object({
       title: DynamicStringSchema,
-      location: DynamicStringSchema,
-      excerpt: DynamicStringSchema,
-      source: evidenceLocation.optional(),
-      child: componentId().optional(),
+      location: DynamicStringSchema.describe(
+        "Where to find the excerpt in the cited source, including its revision when available.",
+      ),
+      excerpt: DynamicStringSchema.describe("Text quoted from the source."),
+      child: componentId()
+        .optional()
+        .describe("An optional child, such as a button for a declared query."),
     })
     .strict(),
 };

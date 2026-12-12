@@ -94,7 +94,10 @@ func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
 func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 	const presentation = `{"title":"Summary","messages":[{"version":"1.0","createSurface":{
 		"surfaceId":"summary","catalogId":"https://flame.app/a2ui/catalog/v1","sendDataModel":false,
-		"dataModel":{"data":{},"draft":{}},"components":[{"id":"root","component":"Text","text":"All done"}]
+		"dataModel":{"data":{},"draft":{}},"components":[
+			{"id":"root","component":"Evidence","title":"Build log","location":"Build 42, line 8","excerpt":"All checks passed","child":"note"},
+			{"id":"note","component":"Text","text":"Verified locally"}
+		]
 	}}]}`
 	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 || toolResultNamed(request, "genui_present") != nil {

@@ -83,14 +83,11 @@ end. Empty quantities use the table's missing-value label. When there is room,
 a leading row header stays visible during horizontal scrolling. In narrower
 readers the whole row pans to give long values the full viewport.
 
-Use `Evidence` for a title, exact revision and location, and an excerpt from
-a material or claim query. Optional `source` names a captured
-`flame.knowledgebase/read.v2` query plus its exact `documentId`, optional
-`project`, `revision`, `page`, `firstLine`, and `lastLine`. View original
-source reads that range on demand, checks the returned identity, and keeps
-the draft mounted while the original text is expanded. Missing revisions
-never fall back to the latest. Text-only evidence has no source action.
-The optional trusted child remains available for other explicit actions.
+Use `Evidence` to quote a source. Supply its title, location (including the
+revision when available) and excerpt. To offer a lookup, add a child Button
+that invokes a declared query with the exact source identifiers. Bind the
+returned fields through `/data/operations/<id>/data`. Displaying the citation
+alone never reads the source.
 The component Lab also shows the portable table, chart, source card, and
 numeric draft at `/lab/a2ui.html?scenario=data`.
 
