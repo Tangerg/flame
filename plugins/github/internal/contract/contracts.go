@@ -11,12 +11,6 @@ import (
 
 type Contracts struct {
 	Capability            *plugincontract.Capability
-	TeamBoard             frame.TypedMethod[wire.TeamProject, wire.TeamBoard]
-	TeamGrant             frame.TypedMethod[wire.TeamGrantInput, wire.TeamGrant]
-	TeamRevoke            frame.TypedMethod[wire.TeamGrantRef, wire.TeamGrant]
-	TeamInvite            frame.TypedMethod[wire.TeamGrantRef, wire.TeamInvite]
-	IssueDeliveries       frame.TypedMethod[wire.IssueDeliveriesInput, wire.IssueDeliveryPage]
-	PublishIssueDelivery  frame.TypedMethod[wire.PublishIssueDeliveryInput, wire.IssueDeliveryReceipt]
 	ReviewWork            frame.TypedMethod[wire.ReviewWorkInput, wire.ReviewWork]
 	ProjectReviewLinks    frame.TypedMethod[wire.ProjectReviewTarget, wire.ProjectReviewLinks]
 	CheckoutReview        frame.TypedMethod[wire.CheckoutReviewInput, wire.CheckoutReviewResult]
@@ -56,12 +50,6 @@ func NewContracts() (Contracts, error) {
 	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability:            capability,
-		TeamBoard:             plugincontract.Bind[wire.TeamProject, wire.TeamBoard](methods, published.TeamBoardV1Method),
-		TeamGrant:             plugincontract.Bind[wire.TeamGrantInput, wire.TeamGrant](methods, published.TeamGrantV1Method),
-		TeamRevoke:            plugincontract.Bind[wire.TeamGrantRef, wire.TeamGrant](methods, published.TeamRevokeV1Method),
-		TeamInvite:            plugincontract.Bind[wire.TeamGrantRef, wire.TeamInvite](methods, published.TeamInviteV1Method),
-		IssueDeliveries:       plugincontract.Bind[wire.IssueDeliveriesInput, wire.IssueDeliveryPage](methods, published.IssueDeliveriesV1Method),
-		PublishIssueDelivery:  plugincontract.Bind[wire.PublishIssueDeliveryInput, wire.IssueDeliveryReceipt](methods, published.PublishIssueDeliveryV1Method),
 		ReviewWork:            plugincontract.Bind[wire.ReviewWorkInput, wire.ReviewWork](methods, published.ReviewWorkV1Method),
 		ProjectReviewLinks:    plugincontract.Bind[wire.ProjectReviewTarget, wire.ProjectReviewLinks](methods, published.ProjectReviewLinksV1Method),
 		CheckoutReview:        plugincontract.Bind[wire.CheckoutReviewInput, wire.CheckoutReviewResult](methods, published.CheckoutReviewV1Method),

@@ -17,8 +17,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const (
@@ -44,37 +42,25 @@ func (c *connector) configureReview() error {
 		return nil
 	}
 	value, err := strconv.Atoi(port)
-	shared := os.Getenv(teamOriginEnv) != "" || os.Getenv(intakeEnv) != ""
-	if err != nil || value < 1 || value > 65535 || (strings.TrimSpace(secret) == "" && !shared) || len(secret) > maxTokenBytes {
+	if err != nil || value < 1 || value > 65535 || strings.TrimSpace(secret) == "" || len(secret) > maxTokenBytes {
 		return errors.New("github: webhook requires a loopback port and a nonempty signing secret")
 	}
 	c.webhook = reviewWebhook{port: value, secret: secret}
 	return nil
 }
 
-func (c *connector) startReviewWebhook(ctx context.Context, host *runtimeclient.Client, background backgroundCall, publish *frame.Method) (func() error, error) {
+func (c *connector) startReviewWebhook(ctx context.Context) (func() error, error) {
 	if c.webhook.port == 0 {
 		return nil, nil
 	}
 	mux := http.NewServeMux()
-	if c.webhook.secret != "" {
-		mux.HandleFunc("POST "+reviewWebhookPath, c.receiveReviewWebhook)
-	}
-	c.registerTeamHTTP(mux, host, publish)
+	mux.HandleFunc("POST "+reviewWebhookPath, c.receiveReviewWebhook)
 	listener, err := new(net.ListenConfig).Listen(ctx, "tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(c.webhook.port)))
 	if err != nil {
 		return nil, err
 	}
 	server := &http.Server{
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Each delivery is the backend's own work, not part of a Runtime call.
-			ctx, err := background(r.Context())
-			if err != nil {
-				w.WriteHeader(http.StatusServiceUnavailable)
-				return
-			}
-			mux.ServeHTTP(w, r.WithContext(ctx))
-		}),
+		Handler:           mux,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 3 * time.Second,
 		ReadTimeout:       8 * time.Second,
@@ -138,12 +124,7 @@ func (c *connector) receiveReviewWebhook(w http.ResponseWriter, r *http.Request)
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	eventKind := r.Header.Get("X-GitHub-Event")
-	if eventKind == "issues" {
-		c.receiveIssueDelivery(w, r, raw)
-		return
-	}
-	if eventKind != "pull_request" {
+	if r.Header.Get("X-GitHub-Event") != "pull_request" {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

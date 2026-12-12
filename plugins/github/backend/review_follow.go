@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -22,20 +21,24 @@ type followedReview struct {
 	scope string
 }
 
-func (c *connector) startReviewFollow(setup backend.Setup, publish *frame.Method) error {
+func (c *connector) startReviewFollow(setup backend.Setup) error {
 	if setup.Runtime == nil {
 		return nil
 	}
 	lifetime := setup.Lifetime.Context()
-	closeWebhook, err := c.startReviewWebhook(lifetime, setup.Runtime, setup.Background, publish)
+	closeWebhook, err := c.startReviewWebhook(lifetime)
 	if err != nil {
 		return err
 	}
 	notify := func(ctx context.Context) error {
-		return setup.Runtime.NotifyPluginChange(ctx, protocol.PluginChangeNotice{Contribution: contribution}, protocol.CallOptions{})
+		call, err := setup.Background(ctx)
+		if err != nil {
+			return err
+		}
+		return setup.Runtime.NotifyPluginChange(call, protocol.PluginChangeNotice{Contribution: contribution}, protocol.CallOptions{})
 	}
 	err = setup.Lifetime.Go(lifetime, func(ctx context.Context) {
-		c.followReviews(ctx, reviewPollInterval, setup.Runtime, setup.Background, notify)
+		c.followReviews(ctx, reviewPollInterval, notify)
 		if closeWebhook != nil {
 			if err := closeWebhook(); err != nil {
 				slog.WarnContext(ctx, "github: close webhook", "error", err)
@@ -48,90 +51,21 @@ func (c *connector) startReviewFollow(setup backend.Setup, publish *frame.Method
 	return err
 }
 
-// background attaches the invocation under which one piece of the backend's own
-// work reaches Runtime.
-type backgroundCall func(context.Context) (context.Context, error)
-
-func (c *connector) followReviews(ctx context.Context, interval time.Duration, client *runtimeclient.Client, background backgroundCall, notify func(context.Context) error) {
+func (c *connector) followReviews(ctx context.Context, interval time.Duration, notify func(context.Context) error) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
-	// Issue work advances when a Runtime Run changes; GitHub itself is
-	// only rescanned on the review interval.
-	var progress <-chan struct{}
-	if c.issuePolicy != nil && client != nil {
-		watch, err := background(ctx)
-		if err != nil {
-			slog.ErrorContext(ctx, "github: start background work", "error", err)
-			return
-		}
-		changed := make(chan struct{}, 1)
-		go client.WatchRuntimeTopics(watch, []protocol.RuntimeTopic{protocol.TopicRunsChanged, protocol.TopicProjectsChanged}, func(protocol.RuntimeEvent) {
-			select {
-			case changed <- struct{}{}:
-			default:
-			}
-		}, func(err error) {
-			slog.WarnContext(ctx, "github: watch Runtime changes", "error", err)
-		})
-		progress = changed
-	}
 	announce := func() {
-		pass, err := background(ctx)
-		if err == nil {
-			err = notify(pass)
-		}
-		if err != nil && ctx.Err() == nil {
+		if err := notify(ctx); err != nil && ctx.Err() == nil {
 			slog.WarnContext(ctx, "github: notify review change", "error", err)
 		}
 	}
-	scan := true
-	failures := 0
-	var retry <-chan time.Time
-	for {
-		if scan {
-			c.pollReviews(ctx, announce)
-			if progress != nil {
-				if err := c.reconcileIssueDeliveries(ctx); err != nil && ctx.Err() == nil {
-					slog.WarnContext(ctx, "github: reconcile Issue deliveries", "error", err)
-				}
-				// GitHub can change the visible Issues between scans without changing any local workflow.
-				announce()
-			}
-		}
-		advanced := false
-		if progress != nil {
-			pass, err := background(ctx)
-			if err != nil {
-				slog.ErrorContext(ctx, "github: start background pass", "error", err)
-				return
-			}
-			var failed bool
-			advanced, failed = c.advanceIssueDeliveries(pass, client, scan, announce)
-			retry = nil
-			if failed {
-				retry = time.After(min(time.Second<<min(failures, 5), 30*time.Second))
-				failures++
-			} else {
-				failures = 0
-			}
-		}
-		scan = true
-		if advanced {
-			scan = false
-			continue
-		}
+	for ctx.Err() == nil {
+		c.pollReviews(ctx, announce)
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 		case <-c.reviewWake:
-		case <-c.teamWake:
-			announce()
-			scan = false
-		case <-progress:
-			scan = false
-		case <-retry:
-			scan = false
 		}
 	}
 }

@@ -172,18 +172,7 @@ func newUnit(connector *connector) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	publishIssue := contracts.PublishIssueDelivery.Method()
 	o := &operations{receipts: make(map[string]toolReceiptReader)}
-	o.add(implementQuery(contracts.IssueDeliveries, func(ctx context.Context, input wire.IssueDeliveriesInput) (wire.IssueDeliveryPage, error) {
-		return connector.listIssueDeliveries(ctx, input, publishIssue)
-	}))
-	o.add(implementCommand(contracts.PublishIssueDelivery, func(ctx context.Context, invocation frame.Invocation, _ wire.PublishIssueDeliveryInput) (wire.IssueDeliveryReceipt, error) {
-		return connector.publishIssueDelivery(ctx, invocation, publishIssue)
-	}))
-	o.add(teamQuery(contracts.TeamBoard, connector.projectTeam))
-	o.add(teamQuery(contracts.TeamInvite, connector.teamInvite))
-	o.add(teamGrant(connector, contracts.TeamGrant))
-	o.add(teamRevoke(connector, contracts.TeamRevoke))
 	addRead(o, contracts.ReviewWork, pluginsdk.ToolConfig{Name: "get_review_work", Title: "Read saved review findings", Description: getReviewWorkDescription}, connector.readReviewWork)
 	o.add(implementQuery(contracts.ProjectReviewLinks, func(ctx context.Context, input wire.ProjectReviewTarget) (wire.ProjectReviewLinks, error) {
 		project, err := identity.ParseProject(input.ProjectID)
@@ -226,7 +215,6 @@ func newUnit(connector *connector) (backend.Unit, error) {
 		Name:          "github",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			connector.runtime = setup.Runtime
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{contribution: o.implementations},
 				ToolSummary:   toolSummary,
@@ -240,7 +228,7 @@ func newUnit(connector *connector) (backend.Unit, error) {
 				},
 				Receipts: pluginstorage.Receipts(connector.store.db),
 				Activate: func(context.Context) error {
-					return connector.startReviewFollow(setup, publishIssue)
+					return connector.startReviewFollow(setup)
 				},
 			}, nil
 		},

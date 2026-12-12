@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -25,30 +24,6 @@ import (
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
-
-// issueFixtureMode makes the test binary the installed backend of a Runtime
-// test, which passes the GitHub endpoint and Git origin as arguments.
-const issueFixtureMode = "issue-fixture"
-
-func TestMain(tests *testing.M) {
-	if len(os.Args) == 4 && os.Args[1] == issueFixtureMode {
-		endpoint, origin := os.Args[2], os.Args[3]
-		backend.Main("github", func(ctx context.Context, data string) error {
-			address, err := url.Parse(endpoint)
-			if err != nil {
-				return err
-			}
-			transport := roundTrip(func(request *http.Request) (*http.Response, error) {
-				request = request.Clone(request.Context())
-				request.URL.Scheme, request.URL.Host = address.Scheme, address.Host
-				return http.DefaultTransport.RoundTrip(request)
-			})
-			return serveGitHub(ctx, data, transport, origin)
-		})
-		os.Exit(0)
-	}
-	os.Exit(tests.Run())
-}
 
 type githubBackend struct {
 	connector *connector
@@ -104,18 +79,13 @@ func openGitHub(t *testing.T, database string, transport http.RoundTripper, toke
 		if c.webhook.port != 0 {
 			interval = time.Hour
 		}
-		contracts, err := rpc.NewContracts()
-		if err != nil {
-			t.Fatal(err)
-		}
-		pass := func(ctx context.Context) (context.Context, error) { return ctx, nil }
 		ctx := lifetime.Context()
-		closeWebhook, err := c.startReviewWebhook(ctx, nil, pass, contracts.PublishIssueDelivery.Method())
+		closeWebhook, err := c.startReviewWebhook(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := lifetime.Go(ctx, func(ctx context.Context) {
-			c.followReviews(ctx, interval, nil, pass, notify)
+			c.followReviews(ctx, interval, notify)
 			if closeWebhook != nil {
 				if err := closeWebhook(); err != nil {
 					t.Error(err)

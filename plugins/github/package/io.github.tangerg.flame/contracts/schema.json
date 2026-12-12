@@ -93,6 +93,65 @@
       ],
       "type": "object"
     },
+    "CheckRun": {
+      "additionalProperties": false,
+      "properties": {
+        "annotationsCount": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "completedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "conclusion": {
+          "type": "string"
+        },
+        "headSha": {
+          "type": "string"
+        },
+        "id": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "startedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "headSha",
+        "status",
+        "url",
+        "title",
+        "summary",
+        "text",
+        "annotationsCount"
+      ],
+      "type": "object"
+    },
     "CheckoutReview": {
       "additionalProperties": false,
       "properties": {
@@ -156,6 +215,42 @@
           "$ref": "#/$defs/CheckoutReview"
         }
       },
+      "type": "object"
+    },
+    "Comment": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "createdAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "author",
+        "body",
+        "createdAt",
+        "updatedAt"
+      ],
       "type": "object"
     },
     "CommitStatus": {
@@ -1150,332 +1245,6 @@
       ],
       "type": "object"
     },
-    "IssueDeliveriesV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "before": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "projectId": {
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "projectId"
-      ],
-      "type": "object"
-    },
-    "IssueDeliveriesV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/IssueDelivery"
-          },
-          "type": "array"
-        },
-        "next": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "items"
-      ],
-      "type": "object"
-    },
-    "IssueDeliveriesV1OutputCheckRun": {
-      "additionalProperties": false,
-      "properties": {
-        "annotationsCount": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "completedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "conclusion": {
-          "type": "string"
-        },
-        "headSha": {
-          "type": "string"
-        },
-        "id": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "name": {
-          "type": "string"
-        },
-        "startedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "summary": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "headSha",
-        "status",
-        "url",
-        "title",
-        "summary",
-        "text",
-        "annotationsCount"
-      ],
-      "type": "object"
-    },
-    "IssueDeliveriesV1OutputComment": {
-      "additionalProperties": false,
-      "properties": {
-        "author": {
-          "type": "string"
-        },
-        "body": {
-          "type": "string"
-        },
-        "createdAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "id": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "updatedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "url",
-        "author",
-        "body",
-        "createdAt",
-        "updatedAt"
-      ],
-      "type": "object"
-    },
-    "IssueDeliveriesV1OutputProjectCheck": {
-      "additionalProperties": false,
-      "properties": {
-        "command": {
-          "type": "string"
-        },
-        "durationMillis": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "exitCode": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "log": {
-          "type": "string"
-        },
-        "logTruncated": {
-          "type": "boolean"
-        },
-        "name": {
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "pending",
-            "passed",
-            "failed",
-            "timed_out",
-            "unavailable",
-            "not_run"
-          ],
-          "type": "string"
-        },
-        "timeoutSeconds": {
-          "maximum": 9223372036854775807,
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "name",
-        "command",
-        "timeoutSeconds",
-        "status"
-      ],
-      "type": "object"
-    },
-    "IssueDeliveriesV1OutputProjectVerification": {
-      "additionalProperties": false,
-      "properties": {
-        "checks": {
-          "items": {
-            "$ref": "#/$defs/IssueDeliveriesV1OutputProjectCheck"
-          },
-          "type": "array"
-        },
-        "environment": {
-          "type": "string"
-        },
-        "policyDigest": {
-          "type": "string"
-        },
-        "runner": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "environment",
-        "policyDigest",
-        "runner",
-        "checks"
-      ],
-      "type": "object"
-    },
-    "IssueDelivery": {
-      "additionalProperties": false,
-      "properties": {
-        "approvedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "branch": {
-          "type": "string"
-        },
-        "ci": {
-          "$ref": "#/$defs/IssueVerificationCI"
-        },
-        "digest": {
-          "type": "string"
-        },
-        "draft": {
-          "type": "string"
-        },
-        "head": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "issueUrl": {
-          "type": "string"
-        },
-        "number": {
-          "description": "Issue or pull request number.",
-          "maximum": 9223372036854775807,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "project": {
-          "$ref": "#/$defs/IssueDeliveriesV1OutputProjectVerification"
-        },
-        "reason": {
-          "type": "string"
-        },
-        "receipt": {
-          "$ref": "#/$defs/IssueDeliveryReceipt"
-        },
-        "repository": {
-          "description": "Repository as owner/name.",
-          "maxLength": 256,
-          "minLength": 3,
-          "type": "string"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "workspace": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "repository",
-        "number",
-        "title",
-        "issueUrl",
-        "branch",
-        "status"
-      ],
-      "type": "object"
-    },
-    "IssueDeliveryReceipt": {
-      "additionalProperties": false,
-      "properties": {
-        "comment": {
-          "$ref": "#/$defs/IssueDeliveriesV1OutputComment"
-        },
-        "digest": {
-          "type": "string"
-        },
-        "head": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "head",
-        "digest",
-        "comment"
-      ],
-      "type": "object"
-    },
-    "IssueVerificationCI": {
-      "additionalProperties": false,
-      "properties": {
-        "checks": {
-          "items": {
-            "$ref": "#/$defs/IssueDeliveriesV1OutputCheckRun"
-          },
-          "type": "array"
-        },
-        "status": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "status",
-        "checks"
-      ],
-      "type": "object"
-    },
     "ListCheckAnnotationsV1Input": {
       "additionalProperties": false,
       "properties": {
@@ -1569,7 +1338,7 @@
       "properties": {
         "checkRuns": {
           "items": {
-            "$ref": "#/$defs/ListCheckRunsV1OutputCheckRun"
+            "$ref": "#/$defs/CheckRun"
           },
           "type": "array"
         },
@@ -1581,65 +1350,6 @@
       },
       "required": [
         "checkRuns"
-      ],
-      "type": "object"
-    },
-    "ListCheckRunsV1OutputCheckRun": {
-      "additionalProperties": false,
-      "properties": {
-        "annotationsCount": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "completedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "conclusion": {
-          "type": "string"
-        },
-        "headSha": {
-          "type": "string"
-        },
-        "id": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "name": {
-          "type": "string"
-        },
-        "startedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "summary": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "headSha",
-        "status",
-        "url",
-        "title",
-        "summary",
-        "text",
-        "annotationsCount"
       ],
       "type": "object"
     },
@@ -1736,7 +1446,7 @@
       "properties": {
         "comments": {
           "items": {
-            "$ref": "#/$defs/ListIssueCommentsV1OutputComment"
+            "$ref": "#/$defs/Comment"
           },
           "type": "array"
         },
@@ -1748,42 +1458,6 @@
       },
       "required": [
         "comments"
-      ],
-      "type": "object"
-    },
-    "ListIssueCommentsV1OutputComment": {
-      "additionalProperties": false,
-      "properties": {
-        "author": {
-          "type": "string"
-        },
-        "body": {
-          "type": "string"
-        },
-        "createdAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "id": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "updatedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "url",
-        "author",
-        "body",
-        "createdAt",
-        "updatedAt"
       ],
       "type": "object"
     },
@@ -2234,80 +1908,6 @@
       "required": [
         "repository",
         "number"
-      ],
-      "type": "object"
-    },
-    "PublishIssueDeliveryV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "digest": {
-          "pattern": "^[0-9a-f]{64}$",
-          "type": "string"
-        },
-        "id": {
-          "pattern": "^[0-9a-f]{64}$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "digest"
-      ],
-      "type": "object"
-    },
-    "PublishIssueDeliveryV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "comment": {
-          "$ref": "#/$defs/PublishIssueDeliveryV1OutputComment"
-        },
-        "digest": {
-          "type": "string"
-        },
-        "head": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "head",
-        "digest",
-        "comment"
-      ],
-      "type": "object"
-    },
-    "PublishIssueDeliveryV1OutputComment": {
-      "additionalProperties": false,
-      "properties": {
-        "author": {
-          "type": "string"
-        },
-        "body": {
-          "type": "string"
-        },
-        "createdAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "id": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "updatedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "url",
-        "author",
-        "body",
-        "createdAt",
-        "updatedAt"
       ],
       "type": "object"
     },
@@ -3444,287 +3044,6 @@
       ],
       "type": "object"
     },
-    "TeamAuditEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "action": {
-          "type": "string"
-        },
-        "at": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "grantId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "grantId",
-        "action",
-        "at"
-      ],
-      "type": "object"
-    },
-    "TeamBoardV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "projectId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "projectId"
-      ],
-      "type": "object"
-    },
-    "TeamBoardV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "audit": {
-          "items": {
-            "$ref": "#/$defs/TeamAuditEvent"
-          },
-          "type": "array"
-        },
-        "grants": {
-          "items": {
-            "$ref": "#/$defs/TeamGrant"
-          },
-          "type": "array"
-        },
-        "sharing": {
-          "type": "boolean"
-        },
-        "sources": {
-          "items": {
-            "$ref": "#/$defs/WorkSource"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "sharing",
-        "grants",
-        "audit",
-        "sources"
-      ],
-      "type": "object"
-    },
-    "TeamGrant": {
-      "additionalProperties": false,
-      "properties": {
-        "deliveryId": {
-          "pattern": "^[0-9a-f]{64}$",
-          "type": "string"
-        },
-        "expiresAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "machineAccess": {
-          "type": "boolean"
-        },
-        "member": {
-          "type": "string"
-        },
-        "projectAccess": {
-          "type": "boolean"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "revokedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "role": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "projectId",
-        "deliveryId",
-        "member",
-        "role",
-        "projectAccess",
-        "machineAccess",
-        "expiresAt"
-      ],
-      "type": "object"
-    },
-    "TeamGrantV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "deliveryId": {
-          "pattern": "^[0-9a-f]{64}$",
-          "type": "string"
-        },
-        "machineAccess": {
-          "type": "boolean"
-        },
-        "member": {
-          "type": "string"
-        },
-        "projectAccess": {
-          "type": "boolean"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "role": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "projectId",
-        "deliveryId",
-        "member",
-        "role",
-        "projectAccess",
-        "machineAccess"
-      ],
-      "type": "object"
-    },
-    "TeamGrantV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "deliveryId": {
-          "pattern": "^[0-9a-f]{64}$",
-          "type": "string"
-        },
-        "expiresAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "machineAccess": {
-          "type": "boolean"
-        },
-        "member": {
-          "type": "string"
-        },
-        "projectAccess": {
-          "type": "boolean"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "revokedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "role": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "projectId",
-        "deliveryId",
-        "member",
-        "role",
-        "projectAccess",
-        "machineAccess",
-        "expiresAt"
-      ],
-      "type": "object"
-    },
-    "TeamInviteV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "projectId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "projectId",
-        "id"
-      ],
-      "type": "object"
-    },
-    "TeamInviteV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "url": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "url"
-      ],
-      "type": "object"
-    },
-    "TeamRevokeV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "projectId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "projectId",
-        "id"
-      ],
-      "type": "object"
-    },
-    "TeamRevokeV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "deliveryId": {
-          "pattern": "^[0-9a-f]{64}$",
-          "type": "string"
-        },
-        "expiresAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "machineAccess": {
-          "type": "boolean"
-        },
-        "member": {
-          "type": "string"
-        },
-        "projectAccess": {
-          "type": "boolean"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "revokedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "role": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "projectId",
-        "deliveryId",
-        "member",
-        "role",
-        "projectAccess",
-        "machineAccess",
-        "expiresAt"
-      ],
-      "type": "object"
-    },
     "UpdateIssueCommentV1Input": {
       "additionalProperties": false,
       "allOf": [
@@ -4534,35 +3853,6 @@
         "baseSha",
         "headSha",
         "title"
-      ],
-      "type": "object"
-    },
-    "WorkSource": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "receivedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind",
-        "id",
-        "title",
-        "url",
-        "receivedAt"
       ],
       "type": "object"
     }

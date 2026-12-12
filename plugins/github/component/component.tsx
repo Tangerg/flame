@@ -55,7 +55,6 @@ import {
   reviewReference,
 } from "./reviewLinks";
 
-export { GitHubIssueDeliveries } from "./issueDelivery";
 
 const catalogs = { en, zh, "zh-TW": zhTW, de, es, fr, ja, ko };
 const read = "flame.github/review-work.v1";
@@ -842,5 +841,3 @@ function PublishForm({
     </form>
   );
 }
-
-export { GitHubProjectTeam } from "./projectTeam";
