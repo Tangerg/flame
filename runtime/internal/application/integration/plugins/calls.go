@@ -2,7 +2,6 @@ package plugins
 
 import (
 	"context"
-	"iter"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -24,24 +23,15 @@ type CallRequest struct {
 	Target       framecall.Target
 }
 
-type Call interface {
-	Kind() frame.MethodKind
-	Invoke(context.Context) (framevalue.JSON, error)
-}
-
-type StreamKind string
+type Delivery uint8
 
 const (
-	StreamChunk  StreamKind = "chunk"
-	StreamResult StreamKind = "result"
+	Unary Delivery = iota + 1
+	Streaming
 )
 
-type StreamEvent struct {
-	Kind  StreamKind
-	Value framevalue.JSON
-}
-
-type StreamCall interface {
+type Call interface {
 	Kind() frame.MethodKind
-	Stream(context.Context) iter.Seq2[StreamEvent, error]
+	// Invoke returns the terminal result after releasing the backend. Only streaming calls accept a chunk sender.
+	Invoke(context.Context, frame.Emit) (framevalue.JSON, error)
 }

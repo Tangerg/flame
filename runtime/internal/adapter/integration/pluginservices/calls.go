@@ -37,14 +37,11 @@ func (c *CommandCalls) RetireCommand(ctx context.Context, id string) error {
 	return c.routing.Retire(ctx, id)
 }
 
-func (c *CommandCalls) Prepare(ctx context.Context, request plugins.CallRequest) (plugins.Call, error) {
+func (c *CommandCalls) Prepare(ctx context.Context, request plugins.CallRequest, delivery plugins.Delivery) (plugins.Call, error) {
 	if err := admitCaller(ctx); err != nil {
 		return nil, err
 	}
-	if request.Contract != nil && request.Contract.Config().Reference == runmaintenance.Reference {
-		return nil, fmt.Errorf("%w: completed Run work is dispatched by Runtime", plugin.ErrInvalid)
-	}
-	method, err := admitCallRequest(request, unaryCall)
+	method, err := admitCallRequest(request, delivery)
 	if err != nil {
 		return nil, err
 	}
@@ -109,30 +106,43 @@ func (c *installedCall) accepts(record plugin.CommandBinding) error {
 
 func (c *installedCall) target(plugins.ContributionBinding) framecall.Target { return c.request.Target }
 
-func (c *installedCall) route() commandRoute {
-	return commandRoute{method: c.request.Method, input: c.request.Input, resolve: c.resolve, target: c.target, accepts: c.accepts}
+func (c *installedCall) route(send frame.Emit) commandRoute {
+	return commandRoute{send: send, method: c.request.Method, input: c.request.Input, resolve: c.resolve, target: c.target, accepts: c.accepts}
 }
 
-func (c *installedCall) Invoke(ctx context.Context) (framevalue.JSON, error) {
+func (c *installedCall) Invoke(ctx context.Context, send frame.Emit) (_ framevalue.JSON, returned error) {
+	if c.method.Streaming() != (send != nil) {
+		return framevalue.JSON{}, plugin.ErrInvalid
+	}
 	if c.Kind() == frame.Command {
-		reply, err := invokeRawCommand(ctx, c.calls, c.route(), framevalue.JSON.Validate)
+		reply, err := invokeRawCommand(ctx, c.calls, c.route(send), framevalue.JSON.Validate)
 		return reply.value, err
 	}
 	ctx, query, err := c.openQuery(ctx)
 	if err != nil {
 		return framevalue.JSON{}, err
 	}
-	defer func() { _ = query.lease.Close() }()
+	defer func() { returned = errors.Join(returned, query.lease.Close()) }()
 	invocation, err := frame.NewQueryInvocation(c.request.Method, c.request.Input)
 	if err != nil {
 		return framevalue.JSON{}, err
 	}
+	return invokeExport(ctx, query.lease, query.location.ContributionID.String(), invocation, send)
+}
+
+func invokeExport(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, send frame.Emit, scoped ...frame.Implementation) (framevalue.JSON, error) {
 	var result framevalue.JSON
-	err = query.lease.Call(ctx, query.location.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+	err := lease.Call(ctx, export, func(ctx context.Context, service frame.Service) error {
 		var err error
-		result, err = service.Invoke(ctx, invocation)
+		if send == nil {
+			result, err = service.Invoke(ctx, invocation)
+		} else if streaming, ok := service.(frame.StreamingService); ok {
+			result, err = streaming.Stream(ctx, invocation, send)
+		} else {
+			return frame.ErrContractMismatch
+		}
 		return err
-	})
+	}, scoped...)
 	return result, err
 }
 
@@ -160,19 +170,10 @@ func (c *installedCall) openQuery(ctx context.Context) (context.Context, openedQ
 	return ctx, openedQuery{location: location, lease: lease}, nil
 }
 
-type callDelivery uint8
-
-const (
-	unaryCall callDelivery = iota + 1
-	streamedCall
-)
-
-func (d callDelivery) admits(method *frame.Method) bool {
-	return method.Streaming() == (d == streamedCall)
-}
-
 func refuseHostOwnedContract(reference string) error {
 	switch reference {
+	case runmaintenance.Reference:
+		return fmt.Errorf("%w: completed Run work is dispatched by Runtime", plugin.ErrInvalid)
 	case mcpconnector.Reference:
 		return fmt.Errorf("%w: external MCP commands require a host-admitted launch grant", plugin.ErrInvalid)
 	case skilllearning.Reference:
@@ -184,7 +185,7 @@ func refuseHostOwnedContract(reference string) error {
 	}
 }
 
-func admitCallRequest(request plugins.CallRequest, delivery callDelivery) (*frame.Method, error) {
+func admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (*frame.Method, error) {
 	if request.Contract == nil {
 		return nil, plugin.ErrInvalid
 	}
@@ -212,7 +213,11 @@ func admitCallRequest(request plugins.CallRequest, delivery callDelivery) (*fram
 			return nil, errors.Join(plugin.ErrInvalid, err)
 		}
 	}
-	if !delivery.admits(method) {
+	expected := plugins.Unary
+	if method.Streaming() {
+		expected = plugins.Streaming
+	}
+	if delivery != expected {
 		return nil, plugin.ErrInvalid
 	}
 	return method, nil

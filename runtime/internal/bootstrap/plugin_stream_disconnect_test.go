@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 
@@ -115,5 +116,63 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 	}
 	if !unknown || starts.Load() != 1 || receipts.Load() == 0 {
 		t.Fatalf("original unknown stream was resubmitted or settled: unknown=%v starts=%d receipts=%d", unknown, starts.Load(), receipts.Load())
+	}
+}
+
+func TestInstalledQueryReleasesPluginOnAbandonmentAndBeforeResult(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "stream-query")
+	if output, err := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./testdata/stream-query").CombinedOutput(); err != nil {
+		t.Fatalf("build query contributor: %s, %v", output, err)
+	}
+	output, err := exec.CommandContext(t.Context(), binary, "describe").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	contract, err := plugincontract.ParseCapability(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stop := range []protocol.PluginStreamKind{protocol.PluginStreamChunk, protocol.PluginStreamResult} {
+		t.Run(string(stop), func(t *testing.T) {
+			r := poMCPOpen(t, testRuntimeConfig(t))
+			defer r.close()
+			installed := installCallContributor(t, r, binary, "stream-query", "", contract)
+			request := protocol.CallPluginRequest{
+				Route: protocol.PluginCallRoute{
+					InstallationID: installed.ID,
+					Digest:         installed.Selected.Digest,
+					Contribution:   "contributor",
+					Contract:       contract.Identity().String(),
+					Method:         contract.Descriptor().Methods[0].Name,
+					Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
+				},
+				Input: `{}`,
+			}
+			stream := r.Endpoint().Invoke(t.Context(), delivery.PluginsStream, request, protocol.CallMetadata{})
+			if stream.Failure != nil {
+				t.Fatal(stream.Failure)
+			}
+			uninstall := func() {
+				r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, "uninstall-stream")
+			}
+			var observed bool
+			for raw, err := range stream.Events {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if event := raw.(protocol.PluginStreamEvent); event.Kind == stop {
+					observed = true
+					if stop == protocol.PluginStreamResult {
+						uninstall()
+						return
+					}
+					break
+				}
+			}
+			if !observed {
+				t.Fatalf("query ended without %s", stop)
+			}
+			uninstall()
+		})
 	}
 }

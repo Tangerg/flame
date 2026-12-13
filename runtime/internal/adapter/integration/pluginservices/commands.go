@@ -90,21 +90,17 @@ func invokeResolvedCommand[P, R any](ctx context.Context, c *CommandCalls, metho
 
 func invokeRawCommand(ctx context.Context, c *CommandCalls, route commandRoute, validate func(framevalue.JSON) error, scoped ...frame.Implementation) (_ commandReply[framevalue.JSON], returned error) {
 	var zero commandReply[framevalue.JSON]
-	record, err := c.admitCommandRoute(ctx, route, unaryCall)
+	ctx, command, err := c.openCommand(ctx, route)
 	if err != nil {
 		return zero, err
 	}
-	ctx, command, err := c.openCommand(ctx, record)
-	if err != nil {
-		return zero, err
-	}
-	defer command.close()
+	defer func() { returned = errors.Join(returned, command.close()) }()
 	var result framevalue.JSON
 	if command.record.Phase == plugin.CommandPrepared {
 		if err := command.dispatch(ctx); err != nil {
 			return zero, err
 		}
-		result, err = command.invoke(ctx, scoped)
+		result, err = command.invoke(ctx, route.send, scoped)
 	} else {
 		result, err = command.readReceipt(ctx)
 	}
@@ -120,11 +116,14 @@ type openedCommand struct {
 	record  plugin.CommandBinding
 	binding plugins.ContributionBinding
 	lease   *backend.Lease
-	method  *frame.Method
 }
 
-func (c *CommandCalls) openCommand(ctx context.Context, record plugin.CommandBinding) (context.Context, *openedCommand, error) {
-	ctx, err := framecall.WithInvocation(ctx, record.Invocation)
+func (c *CommandCalls) openCommand(ctx context.Context, route commandRoute) (context.Context, *openedCommand, error) {
+	record, err := c.admitCommandRoute(ctx, route)
+	if err != nil {
+		return ctx, nil, err
+	}
+	ctx, err = framecall.WithInvocation(ctx, record.Invocation)
 	if err != nil {
 		return ctx, nil, err
 	}
@@ -133,8 +132,10 @@ func (c *CommandCalls) openCommand(ctx context.Context, record plugin.CommandBin
 		if command.record.Phase.WasDispatched() {
 			err = errors.Join(plugin.ErrCommandUnconfirmed, err)
 		}
-		command.close()
-		return ctx, nil, err
+		return ctx, nil, errors.Join(err, command.close())
+	}
+	if _, err := route.commandMethod(record.Contract); err != nil {
+		return fail(err)
 	}
 	binding, err := c.original(ctx, record)
 	if err != nil {
@@ -146,34 +147,15 @@ func (c *CommandCalls) openCommand(ctx context.Context, record plugin.CommandBin
 	}
 	binding.Activation = record.Activation
 	command.binding, command.lease = binding, lease
-	contract, err := plugincontract.ParseCapability(record.Contract.Bytes())
-	if err != nil {
-		return fail(err)
-	}
-	method, found := contract.Method(record.Method)
-	if !found || method.Kind() != frame.Command {
-		return fail(plugin.ErrInvalid)
-	}
-	command.method = method
 	return ctx, command, nil
 }
 
-func (o *openedCommand) invocation() (frame.Invocation, error) {
-	return frame.NewCommandInvocation(o.record.ID, o.record.Method, o.record.Input)
-}
-
-func (o *openedCommand) invoke(ctx context.Context, scoped []frame.Implementation) (framevalue.JSON, error) {
-	invocation, err := o.invocation()
+func (o *openedCommand) invoke(ctx context.Context, send frame.Emit, scoped []frame.Implementation) (framevalue.JSON, error) {
+	invocation, err := frame.NewCommandInvocation(o.record.ID, o.record.Method, o.record.Input)
 	if err != nil {
 		return framevalue.JSON{}, err
 	}
-	var result framevalue.JSON
-	err = o.lease.Call(ctx, o.record.Contribution.String(), func(ctx context.Context, service frame.Service) error {
-		var err error
-		result, err = service.Invoke(ctx, invocation)
-		return err
-	}, scoped...)
-	return result, err
+	return invokeExport(ctx, o.lease, o.record.Contribution.String(), invocation, send, scoped...)
 }
 
 func (o *openedCommand) dispatch(ctx context.Context) error {
@@ -208,13 +190,18 @@ func (o *openedCommand) settle(ctx context.Context, result framevalue.JSON, err 
 	return result, err
 }
 
-func (o *openedCommand) close() {
+func (o *openedCommand) close() error {
+	var err error
 	if o.lease != nil {
-		_ = o.lease.Close()
+		err = o.lease.Close()
 	}
 	if o.record.Phase.WasDispatched() {
 		o.calls.publish.Notify(invalidation.Notice{Resource: invalidation.PluginData})
+		if err != nil {
+			return errors.Join(plugin.ErrCommandUnconfirmed, err)
+		}
 	}
+	return err
 }
 
 func (c *CommandCalls) admitDispatch(ctx context.Context, record plugin.CommandBinding) error {
@@ -250,19 +237,32 @@ func (c *CommandCalls) NotifyChange(ctx context.Context, contribution plugin.Con
 type commandRoute struct {
 	method  string
 	input   framevalue.JSON
+	send    frame.Emit
 	resolve func(context.Context) (plugins.ContributionBinding, error)
 	target  func(plugins.ContributionBinding) framecall.Target
 	accepts func(plugin.CommandBinding) error
 }
 
-func (c *CommandCalls) admitCommandRoute(ctx context.Context, route commandRoute, delivery callDelivery) (plugin.CommandBinding, error) {
+func (r commandRoute) commandMethod(contract framevalue.JSON) (*frame.Method, error) {
+	required, err := plugincontract.ParseCapability(contract.Bytes())
+	if err != nil {
+		return nil, err
+	}
+	method, found := required.Method(r.method)
+	if !found || method.Kind() != frame.Command || method.Streaming() != (r.send != nil) {
+		return nil, plugin.ErrInvalid
+	}
+	return method, nil
+}
+
+func (c *CommandCalls) admitCommandRoute(ctx context.Context, route commandRoute) (plugin.CommandBinding, error) {
 	id := operation.Identity(ctx)
 	capture := func(binding plugins.ContributionBinding) (framecall.Invocation, error) {
 		return operation.Capture(ctx, route.target(binding))
 	}
 	command, found, err := c.routing.Find(ctx, id, route.method, route.input)
 	if err == nil && !found {
-		command, err = c.bindCommandRoute(ctx, id, route, delivery, capture)
+		command, err = c.bindCommandRoute(ctx, id, route, capture)
 	}
 	if errors.Is(err, plugin.ErrCommandConflict) {
 		return plugin.CommandBinding{}, fmt.Errorf("managed plugin: %w", errors.Join(frame.ErrConflict, err))
@@ -286,21 +286,14 @@ func (c *CommandCalls) admitCommandRoute(ctx context.Context, route commandRoute
 	return record, nil
 }
 
-func (c *CommandCalls) bindCommandRoute(ctx context.Context, id string, route commandRoute, delivery callDelivery, capture func(plugins.ContributionBinding) (framecall.Invocation, error)) (_ *plugin.Command, returned error) {
+func (c *CommandCalls) bindCommandRoute(ctx context.Context, id string, route commandRoute, capture func(plugins.ContributionBinding) (framecall.Invocation, error)) (_ *plugin.Command, returned error) {
 	candidate, err := route.resolve(ctx)
 	if err != nil {
 		return nil, err
 	}
-	required, err := plugincontract.ParseCapability(candidate.Contract.Bytes())
+	method, err := route.commandMethod(candidate.Contract)
 	if err != nil {
 		return nil, err
-	}
-	method, found := required.Method(route.method)
-	if !found || !delivery.admits(method) {
-		return nil, plugin.ErrInvalid
-	}
-	if method.Kind() != frame.Command {
-		return nil, errors.New("managed plugin: command requires a command contract")
 	}
 	if err := method.ValidateInput(route.input); err != nil {
 		return nil, errors.Join(plugin.ErrInvalid, err)

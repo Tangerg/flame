@@ -25,8 +25,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
     const contract = stdout.trim();
     const declaration = {
       protocol: "io.github.tangerg.flame/plugin/1",
-      managedBackends: [{ id: "stream", runtime: "native", entry: "stream" }],
-      contributions: [{ id: "stream", server: "stream", contract: extension + "/stream.json" }],
+      managedBackends: [{ id: "contributor", runtime: "native", entry: "stream" }],
+      contributions: [{ id: "contributor", server: "contributor", contract: extension + "/stream.json" }],
     };
     const manifest = {
       $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
@@ -64,7 +64,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
       const request = {
         route: {
           ...installation,
-          contribution: "stream",
+          contribution: "contributor",
           contract,
           method: "example.records/read.v1",
           target: { scope: INSTALLATION_SCOPE, reference: installation.installationId },
@@ -131,21 +131,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
       await expect(outcome).resolves.toEqual({ result: true });
       expect(order).toEqual(["first", "second"]);
       const refusal = new Error("consumer refused a benign stream chunk");
+      const consumed: { chunk: unknown; signal: AbortSignal }[] = [];
       await expect(
         reader.plugins.queryStream(
           request,
-          () => {
+          (chunk, signal) => {
+            consumed.push({ chunk, signal });
             throw refusal;
           },
           (value) => value,
         ),
       ).rejects.toBe(refusal);
+      expect(consumed).toMatchObject([{ chunk: "first", signal: { aborted: true } }]);
     } finally {
-      try {
-        await reader.close();
-      } finally {
-        await fixture.client.plugins.uninstall(installation.installationId);
-      }
+      await reader.close();
     }
   }, 30_000);
 });

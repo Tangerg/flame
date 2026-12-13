@@ -46,10 +46,10 @@ func main() {
 	}
 	backend.Main("stream query", func(ctx context.Context, _ string) error {
 		return backend.Serve(ctx, backend.Unit{
-			Name:          "stream",
-			Contributions: map[string]*contract.Capability{"stream": capability},
+			Name:          "contributor",
+			Contributions: map[string]*contract.Capability{"contributor": capability},
 			Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
-				return backend.Prepared{Contributions: map[string][]frame.Implementation{"stream": {read}}}, nil
+				return backend.Prepared{Contributions: map[string][]frame.Implementation{"contributor": {read}}}, nil
 			},
 		})
 	})
