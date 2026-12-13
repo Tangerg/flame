@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 )
@@ -30,8 +31,11 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 		a.prompt.SetPendingKeySequence("")
 	}
 	matched, handled, pending := a.keys.route(key, modal, a.stack.Element().KeyboardLease().Valid, func(action keymap.Action) bool {
+		if action == voiceInput && key.Transition == input.Repeat {
+			return true
+		}
 		a.disarmConfirmation(event, action)
-		return a.handleConfiguredAction(event, action)
+		return a.handleConfiguredAction(action)
 	})
 	if !modal {
 		a.prompt.SetPendingKeySequence(pending)
@@ -39,44 +43,50 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 	return matched, handled
 }
 
-func (a *app) handleConfiguredAction(event input.Event, action keymap.Action) bool {
-	if action == quitApp {
+func (a *app) handleConfiguredAction(action keymap.Action) bool {
+	switch action {
+	case voiceInput:
+		if a.voice != nil {
+			a.voice.stop()
+			return true
+		}
+	case quitApp:
 		a.handleQuit()
 		return true
-	}
-	// Oolong modal stacks intentionally consume every key so input cannot leak
-	// into covered content. Blocking runtime interrupts are the exception at
-	// the product-policy layer: their cancel action must resolve the interrupt,
-	// not disappear into the modal boundary.
-	if action == cancelRun && a.prompts.answering() {
-		a.handleCancelGesture()
-		return true
-	}
-	if action == cancelRun && a.queueEditor.closable() {
-		a.runs.cancel()
+	case cancelRun:
+		if a.voice != nil {
+			a.voice.dialog.Dismiss()
+			return true
+		}
+		if a.sessions.dashboardOpen() {
+			if a.sessions.dialog.foreground() {
+				a.sessions.dismissCatalog()
+			}
+			return true
+		}
+		// A parked decision must not be answered from the transcript or its overlays.
+		if a.prompts.parked() != nil {
+			return true
+		}
+		if a.queueEditor.closable() {
+			a.runs.cancel()
+		} else {
+			a.handleCancelGesture()
+		}
 		return true
 	}
 	if a.stack.hasModal() {
-		return a.handleGlobalAction(action)
+		return false
 	}
-	if a.handleGlobalAction(action) {
-		return true
+	if a.prompts.parked() != nil {
+		switch action {
+		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
+			return a.handleSessionAction(action)
+		default:
+			return false
+		}
 	}
 	if a.handleSessionAction(action) {
-		return true
-	}
-	return a.handlePromptLayerAction(event, action)
-}
-
-func (a *app) handlePromptLayerAction(event input.Event, action keymap.Action) bool {
-	if action == sendPrompt && a.completion.exactCommandCompletion() {
-		if !a.completion.popup.Dismiss() {
-			return true
-		}
-	} else if a.completion.handleCompletion(event) {
-		return true
-	}
-	if a.shell.PromptFocused() && a.handleHistoryAction(action) {
 		return true
 	}
 	if !a.shell.PromptFocused() {
@@ -84,43 +94,106 @@ func (a *app) handlePromptLayerAction(event input.Event, action keymap.Action) b
 	}
 	switch action {
 	case sendPrompt:
+		if a.completion.popup.Open() {
+			if !a.completion.readyToRun() {
+				return a.completion.popup.Do(base.Accept)
+			}
+			if !a.completion.popup.Dismiss() {
+				return true
+			}
+		}
 		a.submit()
 		return true
 	case insertNewline:
-		before := a.composer.Controller().Revision()
-		if a.composer.Controller().Do(action) {
-			a.scheduleDraftPersistenceAfter(before)
-			a.completion.refreshCompletion()
-			return true
-		}
+		return a.composer.Controller().Do(action)
+	default:
+		return a.handleHistoryAction(action)
 	}
-	return false
 }
 
 func (a *app) handleUnboundEvent(event input.Event) bool {
 	if a.stack.hasModal() {
 		return false
 	}
-	if a.shell.TranscriptFocused() {
-		switch a.transcript.action(event) {
-		case transcriptPrompt:
-			return false
-		case commandPalette:
-			a.showCommandPalette()
-			return true
-		case openReader:
-			a.OpenReader()
-			return true
-		}
+	if a.shell.TranscriptFocused() || a.prompts.parked() != nil {
+		return a.handleTranscriptInput(event)
 	}
-	if a.completion.handleCompletion(event) {
+	key, ok := event.(input.Key)
+	if !ok || !key.Down() || !a.shell.PromptFocused() {
+		return false
+	}
+	if a.completion.handleCompletion(key) {
 		return true
 	}
-	if isEscapeEvent(event) {
-		return a.handleEscape()
+	if key.Mods != 0 {
+		return false
 	}
-	if a.shell.TranscriptFocused() && isPromptTextEvent(event) && a.shell.FocusPrompt() {
-		return a.composer.Controller().Handle(event)
+	switch key.Code {
+	case input.Esc:
+		return a.handleEscape()
+	case input.Up:
+		if a.composer.Controller().Empty() && a.queueEditor.openLatest() {
+			return true
+		}
+		if a.composer.Controller().Empty() || a.composer.recall.offset > 0 {
+			return a.composer.recallPrevious()
+		}
+	case input.Down:
+		return a.composer.recallNext()
+	}
+	return false
+}
+
+func (a *app) handleTranscriptInput(event input.Event) bool {
+	parked := a.prompts.parked()
+	switch action := a.transcript.action(event); action {
+	case searchTranscript, nextMatch, previousMatch:
+		return a.handleSessionAction(action)
+	case transcriptPrompt:
+		if parked == nil {
+			return false
+		}
+		a.prompts.returnToForm(parked)
+		return true
+	case commandPalette:
+		if parked == nil {
+			a.showCommandPalette()
+		}
+		return true
+	case openReader:
+		a.OpenReader()
+		return true
+	case openSource:
+		if block, ok := a.transcript.selectedBlock().(*markdownBlock); ok {
+			a.openTranscriptReader(readerDocument{
+				Title:    block.speaker + " · Markdown",
+				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
+			})
+		}
+		return true
+	case toggleDetails:
+		if a.transcript.selectedDisclosure() != disclosureFixed {
+			return false
+		}
+		a.OpenReader()
+		return true
+	case "":
+		if parked != nil {
+			if key, ok := event.(input.Key); ok && key.Down() && key.Is(input.Tab, input.Shift) {
+				a.prompts.returnToForm(parked)
+				return true
+			}
+			return isPromptTextEvent(event)
+		}
+		if isEscapeEvent(event) {
+			return a.handleEscape()
+		}
+		if a.settings.UI.VimMode {
+			return isPromptTextEvent(event)
+		}
+		if isPromptTextEvent(event) && a.shell.FocusPrompt() {
+			return a.composer.Controller().Handle(event)
+		}
 	}
 	return false
 }
@@ -131,7 +204,11 @@ func (a *app) disarmConfirmation(event input.Event, action keymap.Action) {
 		if !event.Down() {
 			return
 		}
-		if a.confirmation.Armed(confirmClearDraft) && event.Code == input.Esc {
+		a.prompt.clearNotice()
+		if (a.confirmation.Armed(confirmClearDraft) || a.confirmation.Armed(confirmTimeline)) && event.Code == input.Esc {
+			return
+		}
+		if a.confirmation.Armed(confirmNewSession) && action == newSession {
 			return
 		}
 		if a.confirmation.Armed(confirmQuit) && action == quitApp {
@@ -154,35 +231,58 @@ func isEscapeEvent(event input.Event) bool {
 }
 
 func (a *app) handleEscape() bool {
+	if a.shell.TranscriptFocused() && a.transcript.selection.Active() {
+		a.transcript.selection.Clear()
+		return true
+	}
+	if a.shell.PromptFocused() {
+		if _, _, selected := a.composer.Controller().Selection(); selected {
+			a.composer.Controller().SelectNone()
+			return true
+		}
+		if a.composer.recall.offset > 0 {
+			a.composer.leaveHistory()
+			return true
+		}
+	}
 	if a.runs.blocksAdmission() || a.operations.Active(inputPreparationOperation) {
 		a.confirmation.Reset()
-		a.runs.cancel()
+		cancel := formatKeyBindings(a.keys.application, cancelRun, " or ")
+		label := "use " + cancel + " to cancel"
+		if !a.composer.Controller().Empty() && !a.operations.Active(inputPreparationOperation) {
+			label = "use " + cancel + " to clear draft, repeat to cancel"
+		}
+		a.prompt.flash(label, 2*time.Second)
 		return true
 	}
-	message, err := a.composer.message()
-	if err != nil {
-		a.message(err.Error())
+	if a.composer.Controller().Empty() {
+		if a.transcript.content.Len() == 0 {
+			return true
+		}
+		if a.confirmation.Confirm(confirmTimeline, time.Now()) {
+			a.ShowTimeline()
+		} else {
+			a.prompt.flash("press Esc again for the timeline", confirmationWindow)
+		}
 		return true
 	}
-	if message.IsEmpty() || !a.shell.PromptFocused() {
+	if !a.shell.PromptFocused() {
 		a.confirmation.Reset()
 		return false
 	}
 	if !a.confirmation.Confirm(confirmClearDraft, time.Now()) {
-		a.status.note("press Esc again to clear the draft")
+		a.prompt.flash("press Esc again to stash the draft", confirmationWindow)
 		return true
 	}
-	if err := a.retireDraft(message); err != nil {
-		a.message("draft clear blocked: " + err.Error())
-		return true
+	if err := a.composer.stashPrompt(); err != nil {
+		a.message(err.Error())
 	}
-	a.status.note("draft cleared")
 	return true
 }
 
 func (a *app) handleQuit() {
 	if !a.confirmation.Confirm(confirmQuit, time.Now()) {
-		a.message("repeat " + formatKeyBindings(a.keys.application, quitApp, " or ") + " to quit")
+		a.prompt.flash("repeat "+formatKeyBindings(a.keys.application, quitApp, " or ")+" to quit", confirmationWindow)
 		return
 	}
 	a.loop.Quit()
@@ -200,14 +300,6 @@ func isPromptTextEvent(event input.Event) bool {
 		return true
 	}
 	return key.Code == input.Character && key.Rune != 0
-}
-
-func (a *app) handleGlobalAction(action keymap.Action) bool {
-	if action != cancelRun {
-		return false
-	}
-	a.handleCancelGesture()
-	return true
 }
 
 func (a *app) handleCancelGesture() {
@@ -228,7 +320,11 @@ func (a *app) handleCancelGesture() {
 			a.message("draft clear blocked: " + err.Error())
 			return
 		}
-		a.message("draft cleared; repeat " + formatKeyBindings(a.keys.application, cancelRun, " or ") + " to cancel")
+		label := "draft cleared"
+		if a.runs.blocksAdmission() {
+			label += " · repeat " + formatKeyBindings(a.keys.application, cancelRun, " or ") + " to cancel"
+		}
+		a.message(label)
 		return
 	}
 	a.runs.cancel()
@@ -244,6 +340,16 @@ func (a *app) retireDraft(message authoring.Message) error {
 
 func (a *app) handleSessionAction(action keymap.Action) bool {
 	switch action {
+	case newSession:
+		if !a.confirmation.Confirm(confirmNewSession, time.Now()) {
+			a.prompt.flash("repeat "+formatKeyBindings(a.keys.application, newSession, " or ")+" for a new session", confirmationWindow)
+			return true
+		}
+		a.runCommand("new", "", func() {})
+		return true
+	case promptHistory:
+		a.showPromptHistory()
+		return true
 	case commandPalette:
 		a.showCommandPalette()
 		return true
@@ -253,10 +359,18 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 	case showSessions:
 		a.sessions.ShowSessions()
 		return true
+	case showDashboard:
+		a.showDashboard()
+		return true
 	case showTimeline:
 		a.ShowTimeline()
 		return true
-	case chooseModel, editPrompt:
+	case voiceInput:
+		if err := a.startVoice(); err != nil {
+			a.message(err.Error())
+		}
+		return true
+	case chooseModel, editPrompt, stashPrompt:
 		return a.handlePromptAction(action)
 	case searchTranscript:
 		a.search.show()
@@ -291,6 +405,12 @@ func (a *app) handlePromptAction(action keymap.Action) bool {
 		a.screens.options.ChooseModel()
 		return true
 	}
+	if action == stashPrompt {
+		if err := a.composer.toggleStash(); err != nil {
+			a.message(err.Error())
+		}
+		return true
+	}
 	if err := a.composer.editExternally(); err != nil {
 		a.message(err.Error())
 	}
@@ -311,11 +431,5 @@ func (a *app) handleHistoryAction(action keymap.Action) bool {
 		return true
 	default:
 		return false
-	}
-}
-
-func (a *app) scheduleDraftPersistenceAfter(before uint64) {
-	if a.composer.Controller().Revision() != before {
-		a.composer.scheduleDraftPersistence()
 	}
 }

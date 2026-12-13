@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"errors"
-	"fmt"
 	"image"
 
 	"github.com/Tangerg/oolong/ui/core/layout"
@@ -28,7 +27,6 @@ type queueEditor struct {
 	session   *sessionState
 	run       queueRun
 	view      *queueView
-	prompt    *promptView
 	drawer    *queueDrawer
 	dialog    *base.Dialog
 	workspace *workspaceScene
@@ -39,7 +37,6 @@ type queueEditorConfig struct {
 	session *sessionState
 	run     queueRun
 	view    *queueView
-	prompt  *promptView
 	stack   *workspaceScene
 	theme   kit.Theme
 	glyphs  kit.Glyphs
@@ -48,7 +45,7 @@ type queueEditorConfig struct {
 }
 
 func newQueueEditor(cfg queueEditorConfig) *queueEditor {
-	q := &queueEditor{queue: cfg.queue, session: cfg.session, run: cfg.run, view: cfg.view, prompt: cfg.prompt, workspace: cfg.stack}
+	q := &queueEditor{queue: cfg.queue, session: cfg.session, run: cfg.run, view: cfg.view, workspace: cfg.stack}
 	q.drawer = newQueueDrawer(cfg.theme, cfg.glyphs, cfg.keys, cfg.clip, queueDrawerActions{
 		BeginEdit:  q.holdQueuedPrompt,
 		SaveEdit:   q.saveQueuedPrompt,
@@ -75,11 +72,12 @@ func (q *queueEditor) closable() bool {
 func (q *queueEditor) sync() authoring.QueueSnapshot {
 	snapshot := q.queue.Snapshot(q.session.current.ID)
 	q.view.Set(snapshot)
-	q.prompt.SetQueued(len(snapshot.Entries))
 	q.drawer.Set(snapshot)
-	q.dialog.SetTitle("Queue · " + countedNoun(len(snapshot.Entries), promptNoun))
-	q.dialog.SetDescription(fmt.Sprintf("Manage %s waiting behind the current turn", countedNoun(len(snapshot.Entries), promptNoun)))
-	if len(snapshot.Entries) == 0 && q.dialog.Open() {
+	count := len(snapshot.Waiting())
+	label := countedNoun(count, promptNoun)
+	q.dialog.SetTitle("Queue · " + label)
+	q.dialog.SetDescription("Manage " + label + " waiting behind the current turn")
+	if count == 0 && q.dialog.Open() {
 		q.dialog.Dismiss()
 	}
 	return snapshot
@@ -87,14 +85,22 @@ func (q *queueEditor) sync() authoring.QueueSnapshot {
 
 func (q *queueEditor) ShowQueue() {
 	snapshot := q.sync()
-	if len(snapshot.Entries) == 0 {
+	if len(snapshot.Waiting()) == 0 {
 		q.run.message("queue is empty")
 		return
 	}
 	q.drawer.ResetNotice()
 	q.dialog.Show()
 	q.workspace.Show(q.dialog.Element())
-	q.run.message(fmt.Sprintf("queue · %d waiting", len(snapshot.Entries)))
+}
+
+func (q *queueEditor) openLatest() bool {
+	if len(q.view.snapshot.Waiting()) == 0 {
+		return false
+	}
+	q.ShowQueue()
+	q.drawer.selectIndex(len(q.view.snapshot.Waiting()) - 1)
+	return true
 }
 
 func (q *queueEditor) holdQueuedPrompt(entry authoring.QueueEntry) error {
@@ -149,7 +155,7 @@ func (q *queueEditor) removeQueuedPrompt(id authoring.QueueEntryID) error {
 		return err
 	}
 	snapshot := q.sync()
-	if len(snapshot.Entries) == 0 {
+	if len(snapshot.Waiting()) == 0 {
 		q.run.message("queue is empty")
 	}
 	return nil

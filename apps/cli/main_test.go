@@ -75,6 +75,26 @@ func TestShippedExampleIsValidCLIConfiguration(t *testing.T) {
 	}
 }
 
+func TestWorkspaceCannotTurnTypingIntoDictation(t *testing.T) {
+	workspace := t.TempDir()
+	config := filepath.Join(workspace, ".flame.yaml")
+	if err := os.WriteFile(config, []byte("keys:\n  voice: [a]\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	binary := standaloneBinary(t)
+	cmd := exec.CommandContext(t.Context(), binary, "config", "show")
+	cmd.Dir = workspace
+	cmd.Env = terminalTestEnvironment(t, nil)
+	if output, err := cmd.CombinedOutput(); err == nil || !bytes.Contains(output, []byte("workspace configuration cannot bind voice input")) {
+		t.Fatalf("workspace could bind a typing key to voice input: %s, %v", output, err)
+	}
+	output := runTestBinary(t, binary, cmd.Env, "--config", config, "config", "show")
+	settingsFile := decodeCommandJSON[settings.Config](t, output, "explicit voice binding")
+	if got := settingsFile.Keys[settings.ActionVoice]; len(got) != 1 || got[0] != "a" {
+		t.Fatalf("explicit voice binding = %v", got)
+	}
+}
+
 func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 	binary := standaloneBinary(t)
 	ambientHome := t.TempDir()

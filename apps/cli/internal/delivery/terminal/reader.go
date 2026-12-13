@@ -74,7 +74,7 @@ type readerPane struct {
 
 	dismiss    func()
 	openSearch func()
-	onCopied   func()
+	copyNotice string
 }
 
 func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer, clipboard base.Clipboard) *readerPane {
@@ -199,10 +199,14 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 	r.viewport.Stage(frame, body.Bounds().Size())
 	window := r.surface.Draw(body)
 	footer := frame.Sub(grid.Area(0, max(height-1, 0), width, min(height, 1)))
-	kit.Label{Text: r.footerAt(window.Content.Height(), window.BodyFrom-window.Content.StartRow(), max(height-1, 1)), Style: r.theme.Subtle, Align: layout.End, Ellipsis: r.glyphs.Ellipsis}.Draw(footer.View)
+	label := r.footerAt(window.Content.Height(), window.BodyFrom-window.Content.StartRow(), max(height-1, 1), width)
+	kit.Label{Text: label, Style: r.theme.Subtle, Align: layout.End, Ellipsis: r.glyphs.Ellipsis}.Draw(footer.View)
 }
 
-func (r *readerPane) footerAt(total, offset, window int) string {
+func (r *readerPane) footerAt(total, offset, window, width int) string {
+	if r.copyNotice != "" {
+		return r.copyNotice
+	}
 	if r.refreshFailure != "" {
 		return r.refreshFailure
 	}
@@ -219,7 +223,11 @@ func (r *readerPane) footerAt(total, offset, window int) string {
 	if r.search.query != "" {
 		search = fmt.Sprintf(" · %d matches", r.content.MatchCount(r.content.Layout()))
 	}
-	return fmt.Sprintf("rows %d-%d/%d · %d%%%s · ctrl+f search · alt+c copy · esc close", first, last, total, percent, search)
+	full := fmt.Sprintf("rows %d-%d/%d · %d%%%s · ctrl+f search · alt+c copy · esc close", first, last, total, percent, search)
+	if text.Width(full) <= width {
+		return full
+	}
+	return fmt.Sprintf("%d%%%s · esc close · ctrl+f find · alt+c copy", percent, search)
 }
 
 func (r *readerPane) RefreshFailed(message string) {
@@ -260,6 +268,7 @@ func (r *readerPane) handleShortcut(event input.Event) bool {
 		return false
 	}
 	r.interruptSelectionGesture()
+	r.copyNotice = ""
 	action, _ := r.keys.Action(key.Chord())
 	switch action {
 	case readerFind:
@@ -323,6 +332,7 @@ func (r *readerPane) interruptSelectionGesture() {
 }
 
 func (r *readerPane) Find(query string) {
+	r.copyNotice = ""
 	r.problem, r.preferredMatch = "", -1
 	r.search.Find(r.content, query)
 }
@@ -361,16 +371,18 @@ func (r *readerPane) copy() {
 	layout := r.content.Layout()
 	value, err := r.selection.Text(layout)
 	if err != nil {
-		value = ""
+		r.copyNotice = "could not read selection: " + statusLineText(err.Error())
+		return
 	}
 	if value == "" {
 		value = copyableRowsText(layout.Rows(layout.StartRow(), layout.Height()))
 	}
-	if value == "" || r.clipboard.Copy(value) != nil {
-		return
-	}
-	if r.onCopied != nil {
-		r.onCopied()
+	if value == "" {
+		r.copyNotice = "nothing to copy"
+	} else if err := r.clipboard.Copy(value); err != nil {
+		r.copyNotice = "copy failed: " + statusLineText(err.Error())
+	} else {
+		r.copyNotice = "copied reader text · esc close"
 	}
 }
 

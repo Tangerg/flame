@@ -49,17 +49,39 @@ func (d shellDensity) usesMinimalPrompt() bool { return d == shellDensityMinimal
 
 type shellView struct {
 	rows       *scene.Group
+	pane       *scene.Group
 	transcript *transcriptView
 	prompt     *promptView
 }
 
 func newShellView(header *sessionHeader, transcript *transcriptView, activity *activityView, prompts *queueView, status *statusView, authoredPrompt *promptView) *shellView {
 	s := &shellView{transcript: transcript, prompt: authoredPrompt}
+	// Modal focus belongs to this pane for the life of the shell. A Runtime
+	// refresh can replace its contents while a dialog still has the keyboard.
+	s.pane = scene.NewGroup(scene.GroupConfig{Overlay: true, Element: scene.ElementConfig{
+		Key: "conversation", Focusable: func() bool { return true },
+		FocusChanged: func(has bool) { s.transcript.Focus(has) },
+		Preview: func(event scene.Event) scene.EventResult {
+			if _, mouse := event.Input().(input.Mouse); mouse && !event.CurrentLayout() {
+				return scene.EventResult{}
+			}
+			consumed := s.transcript.Handle(event.Input())
+			mouse, pointer := event.Input().(input.Mouse)
+			return scene.EventResult{Consumed: consumed, Capture: consumed && pointer && mouse.Action == input.MouseDown, Focus: consumed && pointer && mouse.Action == input.MouseDown}
+		},
+		Handle: func(event scene.Event) scene.EventResult {
+			if mouse, ok := event.Input().(input.Mouse); ok && mouse.Action == input.MouseCancel {
+				s.transcript.Handle(mouse)
+			}
+			return scene.EventResult{}
+		},
+	}})
+	transcript.mount(s.pane)
 	s.rows = scene.NewGroup(scene.GroupConfig{
 		Axis: layout.Down,
 		Items: []scene.Item{
 			{Key: "header", Element: scene.NewElement(scene.Passive(header))},
-			{Key: transcriptPaneKey, Element: transcript.Element()},
+			{Key: transcriptPaneKey, Element: s.pane.Element()},
 			{Key: "activity", Element: scene.NewElement(scene.Passive(activity))},
 			{Key: "queue", Element: scene.NewElement(scene.Passive(prompts))},
 			{Key: "status", Element: scene.NewElement(scene.Passive(status))},
@@ -101,18 +123,15 @@ func newShellView(header *sessionHeader, transcript *transcriptView, activity *a
 
 func (s *shellView) Element() scene.Element  { return s.rows.Element() }
 func (s *shellView) PromptFocused() bool     { return s.prompt.Element().FocusedWithin() }
-func (s *shellView) TranscriptFocused() bool { return s.transcript.Element().FocusedWithin() }
+func (s *shellView) TranscriptFocused() bool { return s.transcript.Focused() }
 func (s *shellView) FocusPrompt() bool       { return s.prompt.Element().RequestFocusFirst() == nil }
+func (s *shellView) FocusTranscript() error  { return s.pane.Element().RequestFocusFirst() }
 
 func (s *shellView) SetTranscript(transcript *transcriptView) {
+	s.transcript.pane = nil
 	s.transcript = transcript
-	items := s.rows.Items()
-	for i := range items {
-		if items[i].Key == transcriptPaneKey {
-			items[i].Element = transcript.Element()
-		}
-	}
-	if err := s.rows.Set(items...); err != nil {
-		panic(err)
+	transcript.mount(s.pane)
+	if s.TranscriptFocused() && transcript.selected == nil {
+		s.FocusPrompt()
 	}
 }

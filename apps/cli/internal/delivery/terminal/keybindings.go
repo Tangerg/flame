@@ -34,7 +34,7 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		action := keymap.Action(binding.Action)
 		bindings.editor.Rebind(action, binding.Sequences...)
 		bindings.application.Rebind(action, binding.Sequences...)
-		if action == cancelRun || action == quitApp {
+		if action == cancelRun || action == quitApp || action == voiceInput {
 			bindings.global.Rebind(action, binding.Sequences...)
 		}
 	}

@@ -28,17 +28,16 @@ func (l *sessionLifecycle) canPreserveInterruptProjection(next *conversation.Con
 		conversation.InterruptsEqual(l.runs.conversation().Interrupts(), next.Interrupts())
 }
 
-func (l *sessionLifecycle) prepareSessionProjectionReplacement(next conversation.Session, projection *conversation.Conversation) {
+func (l *sessionLifecycle) prepareSessionProjectionReplacement(next conversation.Session, projection sessionProjection) {
 	if next.ID != l.state.current.ID || next.Workspace != l.state.current.Workspace {
 		l.retireSessionContext()
 		return
 	}
-	if l.reader.observingSource() {
-		l.reader.dismiss()
-	}
-	if !l.canPreserveInterruptProjection(projection) {
+	if !l.canPreserveInterruptProjection(projection.conversation) {
 		l.prompts.dismiss()
 	}
+	source := projection.transcript.restoreReading(l.root.currentTranscript(), l.reader.source)
+	l.reader.restoreSource(source)
 }
 
 func (l *sessionLifecycle) retireSessionContext() {
@@ -48,12 +47,16 @@ func (l *sessionLifecycle) retireSessionContext() {
 }
 
 func (a *app) dismissModals() {
+	if a.voice != nil {
+		a.voice.dialog.Dismiss()
+	}
 	a.prompts.dismiss()
 	a.confirm.dismiss()
 	a.reader.dismiss()
 	a.contextEditors.dismiss()
 	a.search.dialog.Dismiss()
 	a.palette.dialog.Dismiss()
+	a.history.dialog.Dismiss()
 	a.timeline.dialog.Dismiss()
 	a.workspaceChoices.dialog.Dismiss()
 	a.screens.options.dismissModelPicker()

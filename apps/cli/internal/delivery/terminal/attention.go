@@ -83,6 +83,9 @@ func (a *app) observeAttention(event input.Event) {
 }
 
 func (a *app) raiseAttention(signal attentionSignal) {
+	if a.voice != nil && signal.priority == attentionActionRequired {
+		a.voice.dialog.Dismiss()
+	}
 	if !a.attention.Raise(signal) {
 		return
 	}

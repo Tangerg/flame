@@ -100,7 +100,7 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 		return fmt.Errorf("reconcile run snapshot: %w", err)
 	}
 
-	l.prepareSessionProjectionReplacement(snapshot.Session, projection.conversation)
+	l.prepareSessionProjectionReplacement(snapshot.Session, projection)
 	l.setActiveSession(snapshot.Session)
 	l.runs.adoptProjection(projection.conversation)
 	previousTranscript := l.root.presentTranscript(projection.transcript)
@@ -166,8 +166,6 @@ func (l *sessionLifecycle) setActiveSession(session conversation.Session) {
 
 func (a *app) presentSession(session conversation.Session) {
 	a.header.SetSession(session)
-	a.brand.SetSession(session)
-	a.brand.SetOptions(a.displayOptions())
 	if a.prompt != nil {
 		a.prompt.SetOptions(a.displayOptions())
 	}

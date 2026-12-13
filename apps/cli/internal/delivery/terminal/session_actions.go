@@ -19,7 +19,7 @@ func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 		if !ok || pending.Restoration != nil {
 			return errors.New("no unconfirmed rollback for this session")
 		}
-		l.runSessionChange("retrying the original rollback", func(ctx context.Context) (rollbackSettlement, error) {
+		l.runSessionChange("retrying the original rollback", editSession, func(ctx context.Context) (rollbackSettlement, error) {
 			result, err := session.SubmitRollback(ctx, l.runtime, l.workbench, pending, l.replayPolicy)
 			return rollbackSettlement{result: result, err: err}, nil
 		}, l.applyRollbackSettlement)
@@ -84,7 +84,7 @@ type rollbackSettlement struct {
 }
 
 func (l *sessionLifecycle) rollbackSession(preview session.RollbackPreview) {
-	l.runSessionChange("rolling back session",
+	l.runSessionChange("rolling back session", editSession,
 		func(ctx context.Context) (rollbackSettlement, error) {
 			result, err := session.Rollback(
 				ctx, l.runtime, l.workbench, preview,

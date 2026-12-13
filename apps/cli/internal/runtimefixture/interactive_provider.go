@@ -2,12 +2,39 @@ package runtimefixture
 
 import (
 	json "encoding/json/v2"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 )
+
+// The test releases the second chunk only once the first is visible and folded.
+func StreamReasoning(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		serveModelTurn(w, r, func(request modelRequest) (modelTurn, bool) {
+			if !request.Stream {
+				return modelTurn{}, false
+			}
+			w.Header().Set(headerContentType, "text/event-stream")
+			for index, chunk := range []string{"Inspecting", " the changes"} {
+				if index > 0 {
+					select {
+					case <-resume:
+					case <-t.Context().Done():
+						return modelTurn{}, false
+					case <-r.Context().Done():
+						return modelTurn{}, false
+					}
+				}
+				_, _ = fmt.Fprintf(w, `data: {"id":"chatcmpl_probe","object":"chat.completion.chunk","created":1,"model":%q,"choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":%q},"finish_reason":null}]}`+"\n\n", request.Model, chunk)
+				w.(http.Flusher).Flush()
+			}
+			return modelTurn{content: "**All clear**\n\n    pass"}, true
+		})
+	}
+}
 
 // HoldModelCall signals when the external provider receives a Run request and
 // leaves its outcome unknown until the request or test ends.
@@ -37,6 +64,32 @@ func HoldModelCall(t *testing.T) (string, <-chan struct{}) {
 	return server.URL, dispatched
 }
 
+func ReadWindows(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		serveModelTurn(w, r, func(request modelRequest) (modelTurn, bool) {
+			for _, message := range slices.Backward(request.Messages) {
+				switch {
+				case message.Role == wireRoleTool:
+					select {
+					case <-resume:
+						return modelTurn{content: "branch completed"}, true
+					case <-t.Context().Done():
+						return modelTurn{}, false
+					case <-r.Context().Done():
+						return modelTurn{}, false
+					}
+				case message.Role == wireRoleUser && strings.Contains(string(message.Content), "read separate windows"):
+					return modelTurn{calls: []modelCall{
+						{"read_first", "read", `{"path":"notes.txt","start_line":2,"max_lines":1}`},
+						{"read_last", "read", `{"path":"notes.txt","start_line":4,"max_lines":1}`},
+					}}, true
+				}
+			}
+			return modelTurn{}, false
+		})
+	}
+}
+
 func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 	serveModelTurn(w, r, func(request modelRequest) (modelTurn, bool) {
 		for _, message := range slices.Backward(request.Messages) {
@@ -49,11 +102,6 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{content: "branch completed"}, true
 			case message.Role != wireRoleUser:
 				continue
-			case strings.Contains(content, "read separate windows"):
-				return modelTurn{calls: []modelCall{
-					{"read_first", "read", `{"path":"notes.txt","start_line":2,"max_lines":1}`},
-					{"read_last", "read", `{"path":"notes.txt","start_line":4,"max_lines":1}`},
-				}}, true
 			case strings.Contains(content, "run after cancellation"):
 				return modelTurn{content: "input received"}, true
 			case strings.Contains(content, "exercise the shell branch"):

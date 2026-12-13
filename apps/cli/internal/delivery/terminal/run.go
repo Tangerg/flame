@@ -134,9 +134,6 @@ func startApp(
 		active.message(problem.Error())
 	}
 	active.reportWorkbenchIssue(workbenchSteerOutbox, prepared.opened.steerIssue)
-	if err := loop.Dispatcher().Post(func() { active.shell.FocusPrompt() }); err != nil {
-		return nil, err
-	}
 	return active, nil
 }
 

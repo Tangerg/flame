@@ -11,7 +11,7 @@ import (
 )
 
 func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable {
-	body := strings.TrimSpace(block.Text)
+	body := block.Text
 	if len(block.Attachments) > 0 {
 		lines := make([]string, 0, len(block.Attachments))
 		for _, item := range block.Attachments {
@@ -35,12 +35,8 @@ func presentMarkdown(speaker string) func(blockPresentation, conversation.Block)
 		if p.Speaker != "" {
 			label = p.Speaker
 		}
-		message := &markdownBlock{theme: p.Theme, speaker: label}
-		look := p.Look
-		if block.Kind == conversation.BlockReasoning {
-			look.Text, look.Strong = p.Theme.Muted, p.Theme.Subtle
-		}
-		message.setSource(context.Background(), block.Text, look)
+		message := newMarkdownBlock(p.Theme, p.Look, label, block.Kind)
+		message.setSource(context.Background(), block.Text)
 		rendered := []grid.Drawable{message}
 		for _, image := range block.Images {
 			if p.Image == nil {

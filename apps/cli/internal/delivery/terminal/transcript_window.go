@@ -5,12 +5,49 @@ import (
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
+func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBlock) *toolBlock {
+	var replacement *toolBlock
+	retained := make(map[entryOrigin]transcriptEntryID, len(previous.order))
+	for _, id := range previous.order {
+		if origin := previous.entries[id].origin; origin.block != "" {
+			retained[origin] = id
+		}
+	}
+	layout := previous.content.Layout()
+	for _, id := range t.order {
+		current := t.entries[id]
+		oldID, found := retained[current.origin]
+		if !found {
+			continue
+		}
+		old := previous.entries[oldID]
+		if old.content == source {
+			replacement, _ = current.content.(*toolBlock)
+		}
+		if previous.isSelected(oldID) && previous.keepsSelection() {
+			t.selected = new(id)
+		}
+		if t.scroll.FollowingEnd() && !previous.scroll.FollowingEnd() {
+			if top, _, ok := layout.Extent(old.nativeID); ok {
+				offset := max(0, layout.StartRow()+previous.scroll.Offset()-top)
+				t.scroll.Reveal(offset, offset+max(previous.viewport.Value(), 1)-1)
+			}
+		}
+		if current.setDisclosure(old.disclosure()) {
+			t.projectEntry(id)
+		}
+	}
+	if query := previous.search.worker.query; query != "" {
+		t.search.worker.Find(t.content, query)
+	}
+	return replacement
+}
+
 func snapshotTranscriptEntry(entry *transcriptEntry) *transcriptEntry {
-	return newTranscriptEntry(entry.theme, entry.glyphs, snapshotTranscriptBlock(entry.content))
+	return &transcriptEntry{content: snapshotTranscriptBlock(entry.content)}
 }
 
 func snapshotTranscriptBlock(block grid.Drawable) grid.Drawable {
@@ -49,7 +86,7 @@ func (t *transcriptView) resetWindow() {
 	t.nativeEntries = make(map[base.BlockID]transcriptEntryID)
 	view.Element().SetPaint(t.Draw)
 	view.Element().SetFocusable(func() bool { return false })
-	if err := t.group.Set(scene.Item{Element: view.Element()}); err != nil {
-		panic(err)
+	if t.pane != nil {
+		t.mount(t.pane)
 	}
 }

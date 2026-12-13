@@ -154,7 +154,7 @@ func (q *queueDrawer) Set(snapshot authoring.QueueSnapshot) {
 	q.hovered = queueTarget{}
 	q.press.cancel()
 	selected, hasSelected := q.selectedEntry()
-	entries := snapshot.Entries
+	entries := snapshot.Waiting()
 	editingIndex := -1
 	if q.Editing() {
 		editingIndex = queueEntryIndex(entries, q.editingEntry.ID)

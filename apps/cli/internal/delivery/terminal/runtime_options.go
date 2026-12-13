@@ -55,7 +55,7 @@ func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) 
 
 func (o *runOptionScreens) selectSessionModel(model protocol.Model) {
 	target := o.lifecycle.state.current
-	o.lifecycle.runSessionChange("selecting model",
+	o.lifecycle.runSessionChange("selecting model", editSession,
 		func(ctx context.Context) (conversation.Session, error) {
 			return o.service.UpdateSession(ctx, conversation.UpdateSession{
 				SessionID:        target.ID,

@@ -72,6 +72,92 @@ Accepted execution continues in Runtime.
 
 ## Terminal interaction
 
+The Workbench opens in the composer. The footer shows actions for the current
+focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`.
+
+| While writing | Default keys |
+| --- | --- |
+| Send a prompt, or queue a follow-up during a Run | `Enter` |
+| Insert a newline | `Shift+Enter` or `Alt+Enter` |
+| Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
+| Complete a command or file | Type `/` at the start or `@` before a path, then use the arrows and `Tab`. `Esc` dismisses suggestions. |
+| Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use `Down` to move forward and `Esc` to return to the original draft before editing. |
+| Search prompt history | `Alt+R` or `/history` with an empty draft |
+| Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. |
+| Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. |
+| Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
+| Start a new Session | Press `Ctrl+N` twice |
+
+### Voice input
+
+Wait for **Listening**, then speak. Press `F8`, `Ctrl+Space` or `Enter` to
+finish. The recognized text replaces the selection or goes at the caret as
+one undoable edit. Review it before sending. `Esc` or `Ctrl+C` discards a
+recording without clearing your draft or canceling a Run. An incoming approval
+or question also stops capture. A recording has a two-minute limit.
+
+The native macOS build uses the system microphone and requires on-device
+speech recognition. Allow Microphone and Speech Recognition when prompted.
+Flame keeps the audio in memory. Set `FLAME_VOICE_LOCALE=zh-CN` to request
+Mandarin or omit it to use the system language. If the language is unavailable
+on this device, recognition stops.
+
+On any platform, `FLAME_VOICE_COMMAND` can point to an absolute path to a
+trusted dictation executable. This is required outside macOS and in builds
+with CGO disabled. The program owns audio capture and its privacy policy.
+Flame starts it directly without arguments, closes its stdin to finish, and
+inserts plain UTF-8 stdout only after a successful exit. Keep diagnostics on
+stderr. Change `keys.voice` in user configuration or an explicit `--config`.
+An automatically discovered workspace file cannot bind voice input.
+
+### Reading
+
+Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
+`Shift+Left` and `Shift+Right` for user turns, and `Ctrl+K` and `Ctrl+J` for
+individual lines without changing the selection. `Left` and `Right` fold and
+unfold tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
+blocks. `Ctrl+O` toggles tool details independently.
+`Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
+`Alt+M` for Markdown source and `Alt+C` to copy the selected entry. `Ctrl+F`
+opens search. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
+`Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
+
+Toggle Vim navigation with `/vim-mode` or start with `--vim-mode` or
+`ui.vim-mode: true`. The composer stays in ordinary text mode. Press `Tab`
+to read and `i`, `Space` or `Tab` to resume the draft or pending decision.
+While reading, unbound letters leave the draft untouched.
+
+| While reading in Vim mode | Keys |
+| --- | --- |
+| Select entries, jump to the start or follow the end | `j` / `k`, `g` / `G` |
+| Previous / next user turn, relative to selection or viewport top | `H` / `L`, `K` / `J` |
+| Scroll half a page up / down | `U` / `D` (`Ctrl+D` keeps its quit binding) |
+| Collapse, expand, toggle one entry or toggle all folds | `h`, `l`, `e`, `E` |
+| Read Markdown source, copy content or copy command, path or IDs | `r`, `y`, `Y` |
+| Search, next match, previous match | `/`, `n`, `N` |
+
+At the first approval or question, `Esc` lets you read the conversation while
+the decision stays pending. Press `Tab` or `Space` to resume the same field.
+Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active.
+`Ctrl+C` clears an ordinary draft to history first. With an empty composer it
+requests cancellation. When idle, pressing `Esc` twice stashes the draft or
+opens the timeline if the composer is empty and the transcript has entries.
+
+### Sessions
+
+Open **Agent Dashboard** with `Ctrl+\` or `/dashboard`. It follows Runtime
+changes and previews the selected session's latest turn, goal, decisions,
+usage and subagent activity. Counts cover the loaded sessions. Use `Alt+L`
+for more, `Ctrl+G` to group by workspace or status, `Ctrl+T` to favorite and
+`Ctrl+R` to rename. Type to filter. In Vim mode, `j` and `k` move the cursor
+and `/` starts a search. `Esc` clears a filter before closing the dashboard.
+
+Press `Enter` to attach or `Ctrl+N` to confirm a new session in the current
+workspace. An accepted Run continues in Runtime while you work elsewhere.
+Come back through the dashboard to resume it. Resolve pending decisions and
+local queued work before leaving. `Ctrl+X` offers to stop the attached running
+session after confirmation. Open another session before stopping its Run.
+
 - `/timeline` browses Runs in the current Session. Use
   `flame sessions show <session-id>` for the complete saved transcript.
 - The Workbench owns drafts, stashes, prompt history, and pending commands for
