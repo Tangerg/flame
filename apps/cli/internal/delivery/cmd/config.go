@@ -93,13 +93,16 @@ func loadConfig(v *viper.Viper, cmd *cobra.Command) error {
 		if err := v.ReadConfig(bytes.NewReader(content)); err != nil {
 			return fmt.Errorf("read configuration %q: %w", source.path, err)
 		}
-		// Workspace preferences cannot grant native code execution or route a process-owned bearer.
+		// Workspace preferences cannot select executables, reroute a bearer or turn typing into microphone access.
 		// Validate the already-read bytes, not a second read of a mutable file.
 		if source.authority == workspaceConfigAuthority && v.InConfig(pluginDirectoriesKey) {
 			return errors.New("workspace configuration cannot select executable plugin directories; use --plugin-dir, user configuration, or an explicit --config")
 		}
 		if source.authority == workspaceConfigAuthority && v.InConfig(runtimeEndpointKey) {
 			return errors.New("workspace configuration cannot select a runtime endpoint; use --runtime-url, FLAME_CLI_RUNTIME_ENDPOINT, user configuration, or an explicit --config")
+		}
+		if source.authority == workspaceConfigAuthority && v.InConfig("keys."+string(settings.ActionVoice)) {
+			return errors.New("workspace configuration cannot bind voice input, use user configuration or an explicit --config")
 		}
 	}
 	_, err = readSettings(v)

@@ -44,6 +44,7 @@ const (
 	ActionScrollTop       Action = "scroll-top"
 	ActionScrollBottom    Action = "scroll-bottom"
 	ActionExternalEditor  Action = "external-editor"
+	ActionVoice           Action = "voice"
 )
 
 type Config struct {
@@ -130,6 +131,7 @@ func Default() Config {
 			ActionScrollTop:       {"ctrl+home"},
 			ActionScrollBottom:    {"ctrl+end"},
 			ActionExternalEditor:  {"ctrl+e"},
+			ActionVoice:           {"f8", "ctrl+space"},
 		},
 	}
 }

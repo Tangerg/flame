@@ -81,6 +81,7 @@ func collectShortcutRows(applicationKeys, transcriptKeys, guideKeys *keymap.Map)
 		{area: commandCategoryComposer, action: promptHistory, description: "search prompts from an empty draft", keys: applicationKeys},
 		{area: commandCategoryComposer, action: stashPrompt, description: "stash draft or restore newest stash", keys: applicationKeys},
 		{area: commandCategoryComposer, action: editPrompt, description: "edit prompt in external editor", keys: applicationKeys},
+		{area: commandCategoryComposer, action: voiceInput, description: "dictate into draft, Esc to discard", keys: applicationKeys},
 		{area: commandCategoryComposer, action: chooseModel, description: "choose provider and model", keys: applicationKeys},
 		{area: commandCategoryApplication, action: commandPalette, description: "open command palette", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showShortcuts, description: "open this shortcut guide", keys: applicationKeys},

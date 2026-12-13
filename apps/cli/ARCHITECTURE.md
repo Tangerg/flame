@@ -181,11 +181,24 @@ one automatic replacement. The terminal keeps the old draft editable until the
 person opens a Session. A subsequent open transfers the draft and retires the
 deleted Session's remaining local state.
 
-The Sessions center filters its accepted catalog locally. Background reads
+The Sessions center and Agent Dashboard filter the same catalog locally. Background reads
 refresh the loaded page range while keeping the search and selected Session.
 An explicit request for another page extends that range. A catalog change
 observed during a read invalidates the whole requested range. The center keeps
 the current selection visible until it can publish the refreshed pages together.
+The dashboard reads one bounded Session snapshot for the selected row. Changing
+selection retires the previous preview lease. Attaching a different Session
+may detach an accepted running observation, but leaves Runtime execution intact.
+Local opening, cancellation, queued input and interrupt obligations block that
+transfer. The lifecycle checks again when the destination snapshot arrives.
+
+Voice input owns one modal and an application operation lease. A same-session
+refresh preserves the draft and its capture. Closing the modal cancels the
+process group. Session retirement or an incoming decision closes the modal.
+Only the final successful result can edit the captured editor revision.
+The macOS child hosts the system recognition callbacks and microphone lifetime
+away from the terminal event loop. External programs are selected explicitly
+by the launching environment and run without a shell.
 
 Configured product actions replace Oolong's default bindings for those actions.
 Input routing and help read the resulting maps; configured sequence order
@@ -321,6 +334,7 @@ A package must own a coherent CLI vocabulary, local aggregate, workflow lifecycl
 | Agent workflows     | `application/agent/run`, `application/agent/session` | Run observation and command workflows over consumer-owned Runtime ports                                                                            |
 | Extensions          | `application/extensions`                             | Plugin activation, command contracts, contribution ownership and cleanup                                                                           |
 | Runtime binding     | `adapter/runtimebinding`                             | HTTP client lifecycle, negotiation and projection translation                                                                            |
+| Voice input         | `adapter/dictation`                                 | Local recording, process lifetime and final transcript validation |
 | Local storage       | `adapter/filesystem`                                 | Scoped filesystem adapters for attachments, editors, session artifacts and opaque state records                                                    |
 | Sideload execution  | `adapter/sideload`                                   | Manifest translation, confined executable invocation and command-protocol validation                                                               |
 | User delivery       | `delivery/cmd`, `delivery/terminal`                  | Cobra commands with private output renderers, Oolong interaction, rendering and view lifetimes                                                     |

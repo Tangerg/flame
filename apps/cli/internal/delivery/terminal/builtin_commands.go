@@ -49,6 +49,7 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant() }},
 		),
 		commandGroup(commandCategoryComposer,
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "voice", Title: "dictate text into the draft"}, Run: func(a *app, _ string) error { return a.startVoice() }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "history", Title: "search previous prompts"}, Available: availableWithEmptyDraft, Run: func(a *app, _ string) error { a.showPromptHistory(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "attach a local file to the next prompt", Arguments: extensions.RequiredArguments}, Run: func(a *app, path string) error { return a.composer.addAttachment(path) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "detach", Title: "remove an attachment by name, number, or all", Arguments: extensions.RequiredArguments}, Run: func(a *app, value string) error { return a.composer.removeAttachment(value) }},

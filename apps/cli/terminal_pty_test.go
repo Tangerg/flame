@@ -574,6 +574,71 @@ func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	path := filepath.Join(t.TempDir(), "speech to text")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nwhile read -r line; do :; done\nprintf '你好 world\\n'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 99, Rows: 22}, map[string]string{
+		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_VOICE_COMMAND": path,
+	})
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	const f8 = "\x1b[19~"
+	writeTerminalInput(t, session, "before !\x1b[D"+f8)
+	waitForVisibleTerminalText(t, session, "Listening", "esc discard")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "❯ before !", "ctrl+s stash")
+	writeTerminalInput(t, session, f8)
+	waitForVisibleTerminalText(t, session, "Listening")
+	writeTerminalInput(t, session, f8)
+	waitForVisibleTerminalText(t, session, "❯ before 你好 world!", "voice input added to draft")
+	writeTerminalInput(t, session, "\x1f")
+	waitForVisibleTerminalText(t, session, "❯ before !")
+	writeTerminalInput(t, session, "\x00")
+	waitForVisibleTerminalText(t, session, "Listening")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "❯ before !", "ctrl+s stash")
+	writeTerminalInput(t, session, "\x13/voice\r")
+	waitForVisibleTerminalText(t, session, "Listening")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "❯ 你好 world", "voice input added to draft")
+	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint)); len(snapshot.Runs) != 0 {
+		t.Fatal("dictation submitted a Run without the user's send gesture")
+	}
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "input received", "complete")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveVoiceFailurePreservesDraftDuringRun(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	resume := make(chan struct{})
+	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	path := filepath.Join(t.TempDir(), "speech")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nprintf 'partial answer'\nexit 7\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 93, Rows: 22}, map[string]string{
+		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_VOICE_COMMAND": path,
+	})
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "inspect\r")
+	waitForVisibleTerminalText(t, session, "Inspecting")
+	writeTerminalInput(t, session, "original\x1b[19~")
+	waitForVisibleTerminalText(t, session, "dictation failed", "❯ original")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "complete", "All clear", "❯ original")
+	writeTerminalInput(t, session, " draft")
+	waitForVisibleTerminalText(t, session, "❯ original draft")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")

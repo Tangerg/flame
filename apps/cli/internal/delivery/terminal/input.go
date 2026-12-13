@@ -31,6 +31,9 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 		a.prompt.SetPendingKeySequence("")
 	}
 	matched, handled, pending := a.keys.route(key, modal, a.stack.Element().KeyboardLease().Valid, func(action keymap.Action) bool {
+		if action == voiceInput && key.Transition == input.Repeat {
+			return true
+		}
 		a.disarmConfirmation(event, action)
 		return a.handleConfiguredAction(action)
 	})
@@ -42,10 +45,19 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 
 func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	switch action {
+	case voiceInput:
+		if a.voice != nil {
+			a.voice.stop()
+			return true
+		}
 	case quitApp:
 		a.handleQuit()
 		return true
 	case cancelRun:
+		if a.voice != nil {
+			a.voice.dialog.Dismiss()
+			return true
+		}
 		if a.sessions.dashboardOpen() {
 			if a.sessions.dialog.foreground() {
 				a.sessions.dismissCatalog()
@@ -352,6 +364,11 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		return true
 	case showTimeline:
 		a.ShowTimeline()
+		return true
+	case voiceInput:
+		if err := a.startVoice(); err != nil {
+			a.message(err.Error())
+		}
 		return true
 	case chooseModel, editPrompt, stashPrompt:
 		return a.handlePromptAction(action)

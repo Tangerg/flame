@@ -238,6 +238,7 @@ func (p *promptView) drawHints(view grid.View) {
 	}
 	action(commandPalette, "commands")
 	action(showShortcuts, "keys")
+	action(voiceInput, "voice")
 	action(showSessions, "sessions")
 	if !p.busy {
 		action(showDashboard, "agents")

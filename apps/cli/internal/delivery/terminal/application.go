@@ -56,6 +56,7 @@ const (
 	scrollTop                      = keymap.Action(settings.ActionScrollTop)
 	scrollBottom                   = keymap.Action(settings.ActionScrollBottom)
 	editPrompt                     = keymap.Action(settings.ActionExternalEditor)
+	voiceInput                     = keymap.Action(settings.ActionVoice)
 )
 
 type app struct {
@@ -74,6 +75,7 @@ type app struct {
 	prompts          *interruptPrompts
 	confirm          *confirmPrompt
 	sessions         *sessionBrowser
+	voice            *voiceCapture
 	lifecycle        *sessionLifecycle
 	screens          screens
 	timeline         *timelineDialog

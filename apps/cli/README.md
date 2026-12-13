@@ -79,6 +79,7 @@ focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`
 | --- | --- |
 | Send a prompt, or queue a follow-up during a Run | `Enter` |
 | Insert a newline | `Shift+Enter` or `Alt+Enter` |
+| Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then use the arrows and `Tab`. `Esc` dismisses suggestions. |
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use `Down` to move forward and `Esc` to return to the original draft before editing. |
 | Search prompt history | `Alt+R` or `/history` with an empty draft |
@@ -86,6 +87,30 @@ focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`
 | Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. |
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
 | Start a new Session | Press `Ctrl+N` twice |
+
+### Voice input
+
+Wait for **Listening**, then speak. Press `F8`, `Ctrl+Space` or `Enter` to
+finish. The recognized text replaces the selection or goes at the caret as
+one undoable edit. Review it before sending. `Esc` or `Ctrl+C` discards a
+recording without clearing your draft or canceling a Run. An incoming approval
+or question also stops capture. A recording has a two-minute limit.
+
+The native macOS build uses the system microphone and requires on-device
+speech recognition. Allow Microphone and Speech Recognition when prompted.
+Flame keeps the audio in memory. Set `FLAME_VOICE_LOCALE=zh-CN` to request
+Mandarin or omit it to use the system language. If the language is unavailable
+on this device, recognition stops.
+
+On any platform, `FLAME_VOICE_COMMAND` can point to an absolute path to a
+trusted dictation executable. This is required outside macOS and in builds
+with CGO disabled. The program owns audio capture and its privacy policy.
+Flame starts it directly without arguments, closes its stdin to finish, and
+inserts plain UTF-8 stdout only after a successful exit. Keep diagnostics on
+stderr. Change `keys.voice` in user configuration or an explicit `--config`.
+An automatically discovered workspace file cannot bind voice input.
+
+### Reading
 
 Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
 `Shift+Left` and `Shift+Right` for user turns, and `Ctrl+K` and `Ctrl+J` for
@@ -117,6 +142,8 @@ Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active
 `Ctrl+C` clears an ordinary draft to history first. With an empty composer it
 requests cancellation. When idle, pressing `Esc` twice stashes the draft or
 opens the timeline if the composer is empty and the transcript has entries.
+
+### Sessions
 
 Open **Agent Dashboard** with `Ctrl+\` or `/dashboard`. It follows Runtime
 changes and previews the selected session's latest turn, goal, decisions,

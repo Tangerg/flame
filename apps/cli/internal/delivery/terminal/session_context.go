@@ -47,6 +47,9 @@ func (l *sessionLifecycle) retireSessionContext() {
 }
 
 func (a *app) dismissModals() {
+	if a.voice != nil {
+		a.voice.dialog.Dismiss()
+	}
 	a.prompts.dismiss()
 	a.confirm.dismiss()
 	a.reader.dismiss()

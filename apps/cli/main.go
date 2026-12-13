@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/Tangerg/acp"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/dictation"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/cmd"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 )
@@ -24,6 +25,9 @@ func main() {
 }
 
 func run() int {
+	if len(os.Args) == 2 && os.Args[1] == dictation.HelperArgument {
+		return dictation.RunHelper()
+	}
 	flameHome, err := localruntime.ProductRoot()
 	if err != nil {
 		return reportFailure(err, failureExitStatus)
