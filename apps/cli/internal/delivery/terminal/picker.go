@@ -21,6 +21,9 @@ type picker[T any] struct {
 	glyphs           kit.Glyphs
 	query            *kit.Editor
 	items            *base.Filter[T]
+	total            int
+	search           func(string)
+	indicator        func(T) text.Line
 	label            func(T) string
 	detail           func(T) string
 	pick             func(T)
@@ -52,16 +55,22 @@ func newPicker[T any](theme kit.Theme, glyphs kit.Glyphs, config pickerConfig[T]
 	})
 	p.query.Controller().SetPlaceholder(config.placeholder)
 	p.items = base.NewFilter(base.FilterConfig[T]{Row: p.row, Same: config.same})
+	p.search = p.items.SetPattern
 	p.query.Controller().Session().Subscribe(func(base.ChangeMap) {
 		p.press.cancel()
-		p.items.SetPattern(p.query.Controller().Text())
+		p.search(p.query.Controller().Text())
 		p.notifySelection()
 	})
 	return p
 }
 
 func (p *picker[T]) SetItems(items []T) {
+	p.setMatches(items, len(items))
+}
+
+func (p *picker[T]) setMatches(items []T, total int) {
 	p.press.cancel()
+	p.total = total
 	p.items.SetItems(items, func(item T) string { return p.label(item) + " " + p.detail(item) })
 }
 
@@ -112,7 +121,7 @@ func (p *picker[T]) Element() scene.Element {
 			if hint == "" {
 				hint = "· up/down move · enter select · esc close"
 			}
-			label := fmt.Sprintf("%d/%d %s", p.items.Matched(), p.items.Len(), hint)
+			label := fmt.Sprintf("%d/%d %s", p.items.Matched(), p.total, hint)
 			if p.items.Matched() == 0 {
 				label = "No matches · edit the search or press esc"
 			}
@@ -222,6 +231,12 @@ func (p *picker[T]) row(view grid.View, _ int, item T, match fuzzy.Match, select
 		view.Text(0, 0, p.glyphs.Marker, base.Merge(p.theme.Accent))
 	}
 	accent := base.Merge(p.theme.Accent)
+	if p.indicator != nil {
+		prefixWidth += p.indicator(item).Draw(view, prefixWidth, 0)
+	}
+	if width <= prefixWidth {
+		return
+	}
 	label := p.label(item)
 	shown := text.Highlight(label, match.At, base, accent).Truncate(width-prefixWidth, p.glyphs.Ellipsis)
 	used := shown.Draw(view, prefixWidth, 0)

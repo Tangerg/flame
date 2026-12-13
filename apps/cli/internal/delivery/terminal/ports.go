@@ -31,6 +31,8 @@ type Runtime interface {
 	Hooks
 	RecordFeedback(context.Context, protocol.FeedbackRequest) error
 	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
+	ListTaskWorktrees(context.Context, string) (protocol.TaskWorktreeCatalog, error)
+	CreateTaskWorktree(context.Context, authoring.CommandID, protocol.CreateTaskWorktreeRequest) (protocol.TaskWorktree, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
 	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)

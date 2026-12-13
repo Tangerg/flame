@@ -198,6 +198,10 @@ func readSessionAfterMutation(ctx context.Context, sessionID string, read func(c
 }
 
 func (l *sessionLifecycle) install(s sessionInstallation) {
+	if delivery := l.sessions.deliveries[s.snapshot.Session.ID]; delivery != nil {
+		l.tasks.operations.Cancel(delivery.slot)
+		delete(l.sessions.deliveries, s.snapshot.Session.ID)
+	}
 	previousSessionID := l.state.current.ID
 	previousWorkspace := l.state.current.Workspace
 	previous := l.runs.conversation()
@@ -235,6 +239,9 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 func (l *sessionLifecycle) installSnapshot(snapshot conversation.SessionSnapshot) error {
 	if snapshot.Session.ID != l.state.current.ID {
 		if err := l.runs.detachBlocker(); err != nil {
+			return err
+		}
+		if err := l.sessions.checkAgentTransfer(snapshot.Session.ID); err != nil {
 			return err
 		}
 	}

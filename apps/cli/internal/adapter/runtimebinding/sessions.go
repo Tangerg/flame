@@ -59,12 +59,16 @@ func projectSessionPage(page *protocol.Page[protocol.Session], query conversatio
 }
 
 func projectSession(value protocol.Session) conversation.Session {
-	return conversation.Session{
+	session := conversation.Session{
 		ID: value.ID, Title: value.Title, Status: value.Status,
 		Provider: value.Provider, Model: value.Model, ReasoningEffort: value.ReasoningEffort,
 		Workspace: projectWorkspace(value.Workspace), CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt,
 		Favorite: value.Favorite, Revision: value.Revision,
 	}
+	if value.LastRootOutcome != nil {
+		session.LastRootOutcome = value.LastRootOutcome.Type
+	}
+	return session
 }
 
 func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (conversation.Session, error) {

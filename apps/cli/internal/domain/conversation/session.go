@@ -13,12 +13,14 @@ import (
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type Session struct {
 	ID              string
 	Title           string
 	Status          protocol.SessionStatus
+	LastRootOutcome runoutcome.Kind
 	Provider        string
 	Model           string
 	ReasoningEffort string
@@ -31,6 +33,7 @@ type Session struct {
 
 func (s Session) Equal(other Session) bool {
 	return s.ID == other.ID && s.Title == other.Title && s.Status == other.Status &&
+		s.LastRootOutcome == other.LastRootOutcome &&
 		s.Provider == other.Provider && s.Model == other.Model && s.ReasoningEffort == other.ReasoningEffort &&
 		s.Workspace == other.Workspace &&
 		s.CreatedAt.Equal(other.CreatedAt) && s.UpdatedAt.Equal(other.UpdatedAt) &&

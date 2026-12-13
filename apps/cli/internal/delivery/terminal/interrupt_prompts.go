@@ -35,6 +35,7 @@ type interruptPrompts struct {
 	review      *interruptReview
 	shell       *shellView
 	parkedField scene.Element
+	leaveReview func()
 
 	approval          *conversation.Approval
 	approvalDraft     *approvalDecisionDraft
@@ -98,12 +99,18 @@ func (p *interruptPrompts) formKeys() (*keymap.Map, []keymap.Action) {
 	leave := keymap.Action("read-chat")
 	if p.canGoBack() {
 		leave = "back"
+	} else if p.leaveReview != nil {
+		leave = "dashboard"
 	}
 	keys.Bind(leave, input.Chord{Code: input.Esc})
 	return keys, []keymap.Action{base.Submit, leave}
 }
 
 func (p *interruptPrompts) park(dialog *presentationDialog, form *kit.Form) {
+	if p.leaveReview != nil {
+		p.leaveReview()
+		return
+	}
 	if field := form.Controller().Focused(); field != nil {
 		p.parkedField = field.Element()
 	}

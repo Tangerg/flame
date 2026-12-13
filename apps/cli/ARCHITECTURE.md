@@ -187,10 +187,44 @@ An explicit request for another page extends that range. A catalog change
 observed during a read invalidates the whole requested range. The center keeps
 the current selection visible until it can publish the refreshed pages together.
 The dashboard reads one bounded Session snapshot for the selected row. Changing
-selection retires the previous preview lease. Attaching a different Session
-may detach an accepted running observation, but leaves Runtime execution intact.
+selection retires the previous preview lease. The roster displays Runtime's
+last root outcome for idle Sessions. Status and title filters run against
+the loaded catalog without additional Session reads. An opening label lasts
+only for the dashboard visit and never writes the Session title.
+
+Attaching another Session may detach a running observation but leaves Runtime
+execution intact.
 Local opening, cancellation, queued input and interrupt obligations block that
 transfer. The lifecycle checks again when the destination snapshot arrives.
+
+Dashboard drafts stay in the terminal, keyed by reply Session or new-agent
+workspace. Submitting independent text appends to the same Workbench FIFO
+without consuming the Session editor's draft. An opening command carries
+the chosen workspace and original Session and Run IDs together. The dashboard
+can therefore recover an unconfirmed opening even before a catalog row exists.
+
+Runtime resolves the source checkout, lists available task worktrees and
+creates a detached checkout on explicit confirmation. An uncertain creation
+keeps its original request and replay guard for retry in this terminal.
+Selecting a checkout changes only the dispatch workspace. A late creation
+result cannot redirect a different target or a newly edited draft.
+
+Only the attached Session uses the live conversation and stream follower.
+For each other queue submitted during this terminal lifetime the Session
+browser owns a separate application lease. It releases the stream on Start
+acknowledgement and settles the exact Workbench command. Runtime changes
+trigger a fresh Session read before the next queued turn. A definitive busy
+refusal returns the head to the queue for a backed-off read. An uncertain
+outcome keeps its replay identity. Attaching takes over a waiting queue only
+after any in-flight Start has settled. Closing the dashboard leaves these
+operations active until the terminal exits.
+
+The dashboard opens the same interrupt forms for an unattached agent. The
+form captures its Session, root Run and member interrupts before the first
+answer. Submission reads a fresh Session snapshot, validates the entire
+review against that root, and stages a durable Resume before delivery.
+Closing a background review leaves the decisions with Runtime. A parked
+review in the attached conversation returns to its original form.
 
 Voice input owns one modal and an application operation lease. A same-session
 refresh preserves the draft and its capture. Closing the modal cancels the
@@ -289,7 +323,7 @@ Session document publication continues to report file visibility and durability
 through the SDK's `filesystem/commit` evidence value.
 
 The Workbench queue owns prompt order, entry identity and the exact Start
-command. Enqueue transfers the draft in the same write. A definitive refusal or
+command. Enqueuing the Session draft transfers it in the same write. A definitive refusal or
 edit can assign a new command identity while retaining the queue entry.
 Preparation and editing claims live only in the current workbench. A durable
 dispatch captures the replay guard and can carry the original cancellation

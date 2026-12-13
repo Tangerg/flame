@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -541,6 +542,302 @@ func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	resume := make(chan struct{})
+	model := runtimefixture.StreamReasoning(t, resume)
+	entered := make(chan struct{}, 2)
+	hosted := startModelRuntime(t, func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		model(w, r)
+	})
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 26}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	connection := observePTYRuntime(t, hosted.endpoint)
+	source := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "original draft\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "ctrl+n new")
+	writeTerminalInput(t, session, "\x0e")
+	waitForVisibleTerminalText(t, session, "Dispatch a new agent")
+	writeTerminalInput(t, session, "inspect parser\rinspect tests\r")
+	waitForVisibleTerminalText(t, session, "2 running", "1 idle", "Dispatch a new agent")
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	for range 2 {
+		select {
+		case <-entered:
+		case <-ctx.Done():
+			t.Fatal("two simultaneous model requests did not reach the provider")
+		}
+	}
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 3 {
+		t.Fatalf("parallel sessions = %+v, %v", page, err)
+	}
+	agents := make(map[string]string)
+	for _, item := range page.Items {
+		if item.ID == source.ID {
+			continue
+		}
+		snapshot, err := connection.GetSession(t.Context(), item.ID)
+		if err != nil || snapshot.Session.Status != protocol.SessionStatusRunning || len(snapshot.Runs) != 1 {
+			t.Fatalf("dispatched agent = %+v, %v", snapshot, err)
+		}
+		for _, block := range snapshot.Transcript {
+			if block.Kind == conversation.BlockUser {
+				agents[block.Text] = item.ID
+			}
+		}
+	}
+	if agents["inspect parser"] == "" || agents["inspect tests"] == "" {
+		t.Fatalf("expected two independent prompts, got %v", agents)
+	}
+	writeTerminalInput(t, session, "\ts:running")
+	waitForVisibleTerminalText(t, session, "2/3 loaded sessions", "inspect parser", "inspect tests")
+	writeTerminalInput(t, session, "\x06a:Parser")
+	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "You · inspect parser")
+	const target, other = "inspect parser", "inspect tests"
+	writeTerminalInput(t, session, "\tcheck edge cases\x1b\rinclude 中文\rreport back\r")
+	waitForVisibleTerminalText(t, session, "2 queued", "2 running")
+	writeTerminalInput(t, session, "\t\x06a:tests")
+	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "You · "+other, "ctrl+x stop")
+	writeTerminalInput(t, session, "\x18")
+	waitForVisibleTerminalText(t, session, "Stop the current run", "Cancel")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "1 running", "lost", "You · "+other)
+	stopped, err := connection.GetSession(t.Context(), agents[other])
+	if err != nil || len(stopped.Runs) != 1 || stopped.Runs[0].Outcome.Loss == nil || stopped.Runs[0].Outcome.Loss.Reason != protocol.LossUnresolvedModelCall {
+		t.Fatalf("stopped agent with an in-flight model call = %+v, %v", stopped.Runs, err)
+	}
+	writeTerminalInput(t, session, "\x06\x1b[H")
+	waitForVisibleTerminalText(t, session, "3/3 loaded sessions", "You · "+target, "2 queued")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "You · report back", "0 running", "All clear")
+	writeTerminalInput(t, session, "s:lost")
+	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "You · "+other)
+	writeTerminalInput(t, session, "\x06s:completed")
+	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "You · report back")
+	for id, want := range map[string][]string{
+		source.ID: nil, agents[target]: {target, "check edge cases\ninclude 中文", "report back"}, agents[other]: {other},
+	} {
+		snapshot, err := connection.ReadSessionTranscript(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, block := range snapshot.Transcript {
+			if block.Kind == conversation.BlockUser {
+				got = append(got, block.Text)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("session %s got prompts %q, want %q", id, got, want)
+		}
+	}
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "❯ original draft")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 85, Rows: 23}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/rename Design\r")
+	waitForVisibleTerminalText(t, session, "renamed session to Design")
+	connection := observePTYRuntime(t, hosted.endpoint)
+	design := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "design draft\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard")
+	writeTerminalInput(t, session, "\x0echeck docs\x13")
+	waitForVisibleTerminalText(t, session, "input received", "enter send")
+	writeTerminalInput(t, session, "docs draft\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard")
+	writeTerminalInput(t, session, "Design\treview colors")
+	waitForVisibleTerminalText(t, session, "❯ review colors", "enter send")
+	writeTerminalInput(t, session, "\x0eunfinished task\x1c")
+	waitForVisibleTerminalText(t, session, "❯ docs draft")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard")
+	writeTerminalInput(t, session, "\x0e")
+	waitForVisibleTerminalText(t, session, "❯ unfinished task")
+	writeTerminalInput(t, session, "\tDesign\t")
+	waitForVisibleTerminalText(t, session, "❯ review colors", "enter send")
+	writeTerminalInput(t, session, "\x13")
+	waitForVisibleTerminalText(t, session, "❯ design draft", "input received")
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), design.ID)
+	if err != nil || len(snapshot.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+		return block.Kind == conversation.BlockUser && block.Text == "review colors"
+	}) {
+		t.Fatalf("target after reply = %+v, %v", snapshot, err)
+	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraft(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	project := filepath.Join(hosted.workspace, "mobile")
+	if err := os.Mkdir(project, 0700); err != nil {
+		t.Fatal(err)
+	}
+	other, err := connection.CreateSession(t.Context(), project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 104, Rows: 27}, nil, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "2 idle")
+	writeTerminalInput(t, session, "\x0c")
+	waitForVisibleTerminalText(t, session, "Workspaces", "mobile")
+	writeTerminalInput(t, session, "mobile\r")
+	waitForVisibleTerminalText(t, session, "Dispatch a new agent", "Dispatch in mobile")
+	writeTerminalInput(t, session, "review layout\r")
+	waitForVisibleTerminalText(t, session, "3 idle", "agent dispatched")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 3 || !slices.ContainsFunc(page.Items, func(item conversation.Session) bool {
+		return item.ID != other.ID && item.Workspace.Path == other.Workspace.Path
+	}) {
+		t.Fatalf("new workspace agent = %+v, %v", page, err)
+	}
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "preserve me\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard")
+	writeTerminalInput(t, session, "here\treview desktop\r")
+	waitForVisibleTerminalText(t, session, "You · review desktop", "input received")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "❯ preserve me", "review desktop")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	for _, args := range [][]string{
+		{"init", "--quiet", "--template=", "--initial-branch=main"},
+		{"commit", "--quiet", "--allow-empty", "-m", "initial"},
+	} {
+		cmd := exec.CommandContext(t.Context(), "git", append([]string{
+			"-c", "user.name=Worktree Fixture", "-c", "user.email=fixture@example.test",
+			"-c", "core.hooksPath=" + os.DevNull, "-c", "commit.gpgSign=false",
+		}, args...)...)
+		cmd.Dir = hosted.workspace
+		cmd.Env = terminalTestEnvironment(t, map[string]string{"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.DevNull})
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("prepare test repository: %v, %s", err, output)
+		}
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 104, Rows: 26}, nil, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
+	writeTerminalInput(t, session, "\x17")
+	waitForVisibleTerminalText(t, session, "Task worktrees", "New worktree from HEAD")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Create a worktree from HEAD?")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "worktree ready", "Dispatch a new agent")
+	writeTerminalInput(t, session, "review isolated\r")
+	waitForVisibleTerminalText(t, session, "agent dispatched", "2 idle")
+	catalog, err := connection.ListTaskWorktrees(t.Context(), hosted.workspace)
+	if err != nil || len(catalog.Tasks) != 1 {
+		t.Fatalf("task worktrees = %+v, %v", catalog, err)
+	}
+	task := catalog.Tasks[0]
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 || task.Workspace.Path == task.Source.Path ||
+		!slices.ContainsFunc(page.Items, func(item conversation.Session) bool {
+			return item.Workspace.Path == task.Workspace.Path && item.Status == protocol.SessionStatusIdle
+		}) {
+		t.Fatalf("isolated agent = %+v, task = %+v, %v", page, task, err)
+	}
+	writeTerminalInput(t, session, "\x17")
+	waitForVisibleTerminalText(t, session, "Task worktrees", "Worktree ·", "Source ·")
+	writeTerminalInput(t, session, "Source\r")
+	waitForVisibleTerminalText(t, session, "Dispatch in "+filepath.Base(task.Source.Path))
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 108, Rows: 29}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	connection := observePTYRuntime(t, hosted.endpoint)
+	source := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "untouched draft\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard")
+	writeTerminalInput(t, session, "\x0eexercise interrupt review\r")
+	waitForVisibleTerminalText(t, session, "1 waiting")
+	writeTerminalInput(t, session, "\t\x1b[H")
+	waitForVisibleTerminalText(t, session, "tab review", "Approval ·", "Question ·")
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "enter submit", "esc dashboard")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "1 waiting", "tab review")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("agent list = %+v, %v", page, err)
+	}
+	var target conversation.SessionSnapshot
+	for _, item := range page.Items {
+		if item.ID == source.ID {
+			continue
+		}
+		target, err = connection.GetSession(t.Context(), item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, ok := target.ActiveRun()
+	if !ok || len(target.Interrupts) != 2 {
+		t.Fatalf("leaving the form changed pending decisions: %+v", target)
+	}
+	writeTerminalInput(t, session, "\t")
+	answerPTYReview(t, session, target.Interrupts, false)
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "review completed", "2 idle")
+	finished, err := connection.GetRun(t.Context(), root.ID)
+	if err != nil || finished.Outcome.Status != runoutcome.Completed {
+		t.Fatalf("reviewed root = %+v, %v", finished, err)
+	}
+	for _, item := range target.Interrupts {
+		blocks, err := connection.ReadRunTranscript(t.Context(), conversation.InterruptRunID(item))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(blocks, func(block conversation.Block) bool {
+			if _, approval := item.(conversation.Approval); approval {
+				return block.Tool != nil && block.Tool.Name == "shell" && strings.Contains(block.Tool.Output, "original")
+			}
+			q := block.Question
+			return q != nil && len(q.Answers) == 3 && slices.Equal(q.Answers[0], []string{"ship safely"}) &&
+				slices.Equal(q.Answers[1], []string{"Darwin"}) && slices.Equal(q.Answers[2], []string{"Unit"})
+		}) {
+			t.Fatalf("missing reviewed decision for %T: %+v", item, blocks)
+		}
+	}
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "❯ untouched draft")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
@@ -846,6 +1143,12 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 	if len(pending) != 2 {
 		t.Fatalf("root did not park on both review decisions: %+v", pending)
 	}
+	answerPTYReview(t, session, pending, edit)
+	return pending
+}
+
+func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversation.Interrupt, edit bool) {
+	t.Helper()
 	for _, interrupt := range pending {
 		switch interrupt.(type) {
 		case conversation.Approval:
@@ -870,7 +1173,6 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 		}
 	}
 	waitForVisibleTerminalText(t, session, "╭─Review interrupts", "Submit all decisions")
-	return pending
 }
 
 func startModelRuntime(t *testing.T, handler http.HandlerFunc) hostedTestRuntime {
