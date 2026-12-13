@@ -69,14 +69,11 @@ function FoldersSection() {
   return (
     <CollectionSection
       title={t("workIndex.section.folders")}
-      icon="folder"
       action={{
         label: t("workIndex.action.addFolder"),
-        showLabel: empty,
         disabled: !actions.canCreateSession,
         run: actions.chooseSessionFolder,
       }}
-      collapsible
     >
       {showRead && !empty && (
         <DataView

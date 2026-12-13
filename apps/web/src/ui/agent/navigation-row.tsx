@@ -19,7 +19,6 @@ import {
   space,
   surface,
   type as typeStep,
-  weight,
 } from "@flame/ui/tokens.stylex";
 const rowStyles = stylex.create({
   base: {
@@ -28,7 +27,7 @@ const rowStyles = stylex.create({
     alignItems: "center",
     justifyContent: "flex-start",
     borderRadius: radius.row,
-    fontWeight: weight.regular,
+    fontWeight: "var(--row-weight, var(--fw-regular))",
     height: "auto",
     minHeight: "max(var(--density-row-height), var(--control-target-min))",
     gap: "var(--density-row-gap)",
@@ -43,9 +42,9 @@ const rowStyles = stylex.create({
       default: "transparent",
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.navHover,
       ":focus-visible": surface.navHover,
-      ":is([data-active])": surface.navCurrent,
+      ":is([data-active])": "var(--wash-nav-current)",
       ":is([data-active]):is(:hover:not(:disabled, [aria-disabled=true], [data-disabled]), :focus-visible)":
-        surface.navCurrentHover,
+        "var(--wash-nav-current-hover)",
     },
     transitionProperty: "background-color, color",
     transitionDuration: motion.color,
@@ -56,9 +55,9 @@ const rowStyles = stylex.create({
       default: "transparent",
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": "transparent",
       ":focus-visible": surface.navHover,
-      ":is([data-active])": surface.navCurrent,
+      ":is([data-active])": "var(--wash-nav-current)",
       ":is([data-active]):is(:hover:not(:disabled, [aria-disabled=true], [data-disabled]), :focus-visible)":
-        surface.navCurrent,
+        "var(--wash-nav-current)",
     },
     position: "relative",
     isolation: "isolate",
