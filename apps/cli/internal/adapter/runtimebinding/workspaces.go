@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -55,6 +56,41 @@ func (r *Connection) List(ctx context.Context) ([]workspace.Summary, error) {
 		}
 	}
 	return summaries, nil
+}
+
+func (r *Connection) ListTaskWorktrees(ctx context.Context, path string) (protocol.TaskWorktreeCatalog, error) {
+	if err := r.requireFeature(protocol.FeatureGit); err != nil {
+		return protocol.TaskWorktreeCatalog{}, err
+	}
+	catalog, err := r.client.ListTaskWorktrees(ctx, protocol.TaskWorktreeCatalogRequest{
+		Workspace: &protocol.WorkspaceRef{Path: path},
+	}, r.callOptions())
+	if err != nil {
+		return protocol.TaskWorktreeCatalog{}, classifyError(err)
+	}
+	if catalog == nil {
+		return protocol.TaskWorktreeCatalog{}, runtimeContractViolation("list task worktrees returned nil")
+	}
+	return *catalog, nil
+}
+
+func (r *Connection) CreateTaskWorktree(ctx context.Context, commandID authoring.CommandID, request protocol.CreateTaskWorktreeRequest) (protocol.TaskWorktree, error) {
+	if err := r.requireFeature(protocol.FeatureGit); err != nil {
+		return protocol.TaskWorktree{}, err
+	}
+	options, err := r.originalCommandOptions(commandID)
+	if err != nil {
+		return protocol.TaskWorktree{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+	}
+	task, err := r.client.CreateTaskWorktree(ctx, request, options)
+	if err != nil {
+		return protocol.TaskWorktree{}, classifyError(err)
+	}
+	if task == nil || task.Source.Path != request.Source.Path || task.Workspace.Path == "" {
+		return protocol.TaskWorktree{}, fmt.Errorf("%w: %w", authoring.ErrCommandOutcomeUnknown,
+			runtimeContractViolation("create task worktree returned an invalid checkout"))
+	}
+	return *task, nil
 }
 
 func (r *Connection) Changes(ctx context.Context, path string) ([]workspace.Change, error) {

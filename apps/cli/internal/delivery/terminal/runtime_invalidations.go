@@ -34,6 +34,7 @@ func (a *app) applyRuntimeInvalidation(event changefeed.Event) {
 		a.screens.options.refreshModelPicker()
 	}
 	if event.Affects(protocol.TopicSessionsChanged, protocol.TopicRunsChanged) {
+		a.sessions.advanceAgentQueues(event)
 		a.sessions.refreshOpenCatalog()
 	} else if a.sessions.dashboardOpen() && event.Affects(protocol.TopicInterruptsChanged, protocol.TopicGoalsChanged) {
 		a.sessions.refreshPreview()

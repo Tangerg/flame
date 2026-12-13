@@ -43,6 +43,7 @@ type Dependencies struct {
 }
 
 type TerminalRequest struct {
+	Dashboard      bool
 	SessionID      string
 	Workspace      string
 	LocalDirectory string
@@ -69,9 +70,10 @@ func (r runtimeProvider) Open(cmd *cobra.Command) (Runtime, error) {
 }
 
 const (
-	groupWork   = "work"
-	groupManage = "manage"
-	groupSetup  = "setup"
+	dashboardCommand = "dashboard"
+	groupWork        = "work"
+	groupManage      = "manage"
+	groupSetup       = "setup"
 )
 
 func NewRoot(dependencies Dependencies, agentTransport acp.Transport) (*cobra.Command, error) {
@@ -99,10 +101,16 @@ func NewRoot(dependencies Dependencies, agentTransport acp.Transport) (*cobra.Co
 	}
 	root := newRootCommand(v, dependencies.StartTerminal, prepare)
 	configureRoot(v, root)
-	root.Flags().StringP(sessionFlag, "s", "", "Open an existing session instead of a new one")
 	root.PersistentFlags().StringP(cwdFlag, "C", "", "Local directory for CLI configuration and attachments")
-	root.Flags().String(workspaceFlag, "", "Workspace path on the selected Runtime (defaults to its workspace)")
-	root.MarkFlagsMutuallyExclusive(sessionFlag, workspaceFlag)
+	dashboard := &cobra.Command{
+		Use: dashboardCommand, Short: "Open the Agent Dashboard", GroupID: groupWork, Args: cobra.NoArgs, RunE: root.RunE,
+	}
+	for _, command := range []*cobra.Command{root, dashboard} {
+		command.Flags().StringP(sessionFlag, "s", "", "Open an existing session instead of a new one")
+		command.Flags().String(workspaceFlag, "", "Workspace path on the selected Runtime (defaults to its workspace)")
+		command.MarkFlagsMutuallyExclusive(sessionFlag, workspaceFlag)
+	}
+	root.AddCommand(dashboard)
 	root.AddGroup(
 		&cobra.Group{ID: groupWork, Title: "Work:"},
 		&cobra.Group{ID: groupManage, Title: "Manage:"},
@@ -197,6 +205,7 @@ func runInteractive(
 	sessionID, _ := cmd.Flags().GetString(sessionFlag)
 
 	err = startTerminal(cmd.Context(), TerminalRequest{
+		Dashboard:      cmd.Name() == dashboardCommand,
 		SessionID:      sessionID,
 		Workspace:      workspacePath,
 		LocalDirectory: localDirectory,

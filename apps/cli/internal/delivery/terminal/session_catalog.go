@@ -71,6 +71,9 @@ func (b *sessionBrowser) dismissCatalog() {
 }
 
 func (b *sessionBrowser) stopCatalogReads() {
+	if b.pane != nil && b.pane.dashboard != nil {
+		b.pane.dashboard.saveDraft()
+	}
 	b.tasks.operations.Cancel(sessionPreviewOperation)
 	b.tasks.operations.Cancel(sessionCatalogOperation)
 	b.catalogRefreshPending = false
@@ -132,6 +135,9 @@ func (b *sessionBrowser) startCatalogRead(slot operationSlot, intent sessionCata
 			}
 			if b.dashboardOpen() {
 				b.refreshPreview()
+				if intent == openSessionCatalog && len(b.pendingOpenings()) > 0 {
+					b.catalogNotice("pending new agents · ctrl+y review")
+				}
 				return
 			}
 			if intent != refreshSessionCatalog {

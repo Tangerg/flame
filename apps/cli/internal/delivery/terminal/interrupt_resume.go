@@ -12,28 +12,29 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
-func (r *runs) resumeInterrupts(review *interruptReview) {
+func (review *interruptReview) pending(source *conversation.Conversation, runID string, policy mutation.ReplayPolicy) (workbench.PendingResume, error) {
 	if !review.completed() {
-		r.fail(errors.New("interrupt review is incomplete"))
-		return
+		return workbench.PendingResume{}, errors.New("interrupt review is incomplete")
 	}
-	runID := r.execution.conversation.RunID()
-	if err := r.execution.conversation.ValidateInterruptReview(runID, review.decisions.Interrupts()); err != nil {
-		failure := fmt.Errorf("resume blocked: %w", err)
-		review.ReportSubmissionFailure(failure)
-		r.fail(failure)
-		return
+	if err := source.ValidateInterruptReview(runID, review.decisions.Interrupts()); err != nil {
+		return workbench.PendingResume{}, fmt.Errorf("resume blocked: %w", err)
 	}
-	replayGuard, err := r.replayPolicy.NewGuard()
+	guard, err := policy.NewGuard()
 	if err != nil {
-		failure := fmt.Errorf("resume blocked: %w", err)
-		review.ReportSubmissionFailure(failure)
-		r.fail(failure)
-		return
+		return workbench.PendingResume{}, fmt.Errorf("resume blocked: %w", err)
 	}
-	pending := workbench.PendingResume{
+	return workbench.PendingResume{
 		CommandID: mutation.NewCommandID(), RunID: runID,
-		Decisions: review.decisions.Clone(), Replay: replayGuard,
+		Decisions: review.decisions.Clone(), Replay: guard,
+	}, nil
+}
+
+func (r *runs) resumeInterrupts(review *interruptReview) {
+	pending, err := review.pending(r.conversation(), r.conversation().RunID(), r.replayPolicy)
+	if err != nil {
+		review.ReportSubmissionFailure(err)
+		r.fail(err)
+		return
 	}
 	if err := r.workbench.StagePendingResume(r.session.current.ID, pending); err != nil {
 		failure := fmt.Errorf("resume blocked: save interrupt decisions: %w", err)

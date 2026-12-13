@@ -27,25 +27,70 @@ func (q *Queue) Head(sessionID string) (PendingRun, bool) {
 }
 
 func (q *Queue) EnqueueCommand(commandID authoring.CommandID, sessionID string, message authoring.Message, options authoring.RunOptions) (authoring.QueueEntry, error) {
+	return q.enqueue(authoring.RunDraft{
+		RunStartParameters: authoring.RunStartParameters{CommandID: commandID, SessionID: sessionID, Options: options},
+		Message:            message,
+	}, transferDraft)
+}
+
+// A prompt written outside the session editor must leave its saved draft intact.
+func (q *Queue) EnqueueIndependent(command authoring.RunDraft) error {
+	_, err := q.enqueue(command, preserveDraft)
+	return err
+}
+
+type draftDisposition uint8
+
+const (
+	transferDraft draftDisposition = iota
+	preserveDraft
+)
+
+func (q *Queue) enqueue(command authoring.RunDraft, draft draftDisposition) (authoring.QueueEntry, error) {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
 	pending := PendingRun{
-		EntryID: authoring.QueueEntryID(commandID),
-		Command: authoring.RunDraft{
-			RunStartParameters: authoring.RunStartParameters{CommandID: commandID, SessionID: sessionID, Options: options.Clone()},
-			Message:            message.Clone(),
-		},
+		EntryID: authoring.QueueEntryID(command.CommandID),
+		Command: command.Clone(),
 	}
-	update := q.store.sessionUpdate(sessionID)
+	update := q.store.sessionUpdate(command.SessionID)
+	if draft == preserveDraft {
+		_, deleting := q.store.sessionDeletions[command.SessionID]
+		if deleting || update.rollback != nil || update.resume != nil || update.steer != nil {
+			return authoring.QueueEntry{}, errors.New("resolve pending session commands before sending a separate prompt")
+		}
+	}
 	update.runs = append(slices.Clone(update.runs), pending)
-	if err := validatePendingRunSequence(sessionID, update.runs); err != nil {
+	if err := validatePendingRunSequence(command.SessionID, update.runs); err != nil {
 		return authoring.QueueEntry{}, err
 	}
-	update.draft = authoring.Message{}
+	if draft == transferDraft {
+		update.draft = authoring.Message{}
+	}
 	if err := q.store.commitSessions([]sessionUpdate{update}); err != nil {
 		return authoring.QueueEntry{}, err
 	}
 	return pending.entry(), nil
+}
+
+// An unconfirmed first prompt may have no Session in the Runtime catalog yet.
+func (q *Queue) PendingOpenings() []PendingRun {
+	q.store.mu.Lock()
+	defer q.store.mu.Unlock()
+	var openings []PendingRun
+	for _, session := range q.store.sessions {
+		if len(session.runs) != 0 && session.runs[0].Command.Opening != nil {
+			openings = append(openings, session.runs[0].clone())
+		}
+	}
+	return openings
+}
+
+func (q *Queue) WaitingCount(sessionID string) int {
+	q.store.mu.Lock()
+	defer q.store.mu.Unlock()
+	pending := q.store.sessions[sessionID].runs
+	return len(pending) - firstWaitingPrompt(pending)
 }
 
 func (q *Queue) Snapshot(sessionID string) authoring.QueueSnapshot {

@@ -41,6 +41,7 @@ func terminalConfig(connection *runtimebinding.Connection, request cmd.TerminalR
 	configured := request.Settings.Clone()
 	return terminal.Config{
 		Runtime:       connection,
+		Dashboard:     request.Dashboard,
 		ClientVersion: cmd.Version(), SessionID: request.SessionID, Workspace: request.Workspace,
 		InitialPrompt: request.InitialPrompt, Settings: configured, LocalDirectory: request.LocalDirectory,
 		OpenWorkbench: func() (*workbench.Store, error) {
