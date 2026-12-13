@@ -487,7 +487,15 @@ export const fr = {
   "comments.resolve": "Résoudre",
   "comments.reopen": "Rouvrir",
   "comments.locate": "Afficher",
-  "suggestions.title": "Suggestions de l’Agent · {{count}}",
+  "suggestions.chosen": "Ajout au brouillon · {{items}}",
+  "suggestions.published": "Enregistré tel quel · {{items}} · Comparer {{id}}",
+  "suggestions.dismissed": "Ignorée",
+  "review.remaining": "Pages sans vérification humaine de ce rendu · {{pages}}",
+  "review.covered": "Chaque page de ce rendu a été vérifiée par une personne.",
+  "timeline.title": "Activité de cette version",
+  "timeline.proposed": "Suggestion reçue",
+  "timeline.saved": "Éléments enregistrés · {{items}}",
+  "suggestions.title": "Suggestions · {{count}} en attente",
   "suggestions.revision": "Faite sur la révision {{id}}",
   "suggestions.elsewhere":
     "Votre brouillon non enregistré porte sur une autre révision. Enregistrez-le ou abandonnez-le pour adopter cette suggestion.",
@@ -495,7 +503,7 @@ export const fr = {
   "suggestions.adopt": "Adopter dans le brouillon",
   "suggestions.dismiss": "Ignorer",
   "handoff.handed":
-    "Ajouté à votre message. Décrivez la modification, puis envoyez-le.",
+    "Référence ajoutée. Complétez votre demande et envoyez le message.",
   "handoff.stale":
     "La conversation a changé ; la référence n’a pas été ajoutée. Réessayez.",
   "research.copySource": "Copier la référence de recherche",

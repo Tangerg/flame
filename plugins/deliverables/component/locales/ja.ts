@@ -482,7 +482,16 @@ export const ja = {
   "comments.resolve": "解決",
   "comments.reopen": "再開",
   "comments.locate": "表示",
-  "suggestions.title": "Agent の提案 · {{count}} 件",
+  "suggestions.chosen": "下書きに追加 · {{items}}",
+  "suggestions.published": "そのまま保存 · {{items}} · {{id}} と比較",
+  "suggestions.dismissed": "却下済み",
+  "review.remaining":
+    "このレンダリングで未確認のページ（人による確認） · {{pages}}",
+  "review.covered": "このレンダリングの全ページを人が確認済みです。",
+  "timeline.title": "この版の履歴",
+  "timeline.proposed": "提案を受信",
+  "timeline.saved": "保存した項目 · {{items}}",
+  "suggestions.title": "提案 · 未対応 {{count}} 件",
   "suggestions.revision": "リビジョン {{id}} に基づく",
   "suggestions.elsewhere":
     "保存していない下書きは別のリビジョンに基づいています。保存または破棄してからこの提案を採用してください。",
@@ -490,7 +499,7 @@ export const ja = {
   "suggestions.adopt": "下書きに採用",
   "suggestions.dismiss": "無視",
   "handoff.handed":
-    "メッセージに追加しました。変更内容を書いて送信してください。",
+    "メッセージに追加しました。依頼内容を添えて送信してください。",
   "handoff.stale":
     "会話が切り替わったため、参照は追加されませんでした。もう一度お試しください。",
   "research.copySource": "調査参照をコピー",

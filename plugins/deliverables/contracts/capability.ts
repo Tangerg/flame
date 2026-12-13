@@ -2,13 +2,14 @@ import { z } from "zod";
 import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 import {
+  adoptedEditSchema,
   STAGED_OPERATIONS,
   contentLimits,
   formatSchema,
   officeFormatSchema,
   provenance,
 } from "./content";
-import { authorSchema } from "./evidence";
+import { authorSchema, reviewReportSchema } from "./evidence";
 
 import { METHODS, REVISION_TOOLS } from "./methods";
 export { METHODS } from "./methods";
@@ -75,6 +76,19 @@ const assessment = z.strictObject({
   reportJSON: z.string().max(LIMITS.reportBytes),
   assets: z.array(asset).max(LIMITS.renderPages + 2),
 });
+const assessmentHeader = assessment.omit({ reportJSON: true });
+const observation = z.discriminatedUnion("kind", [
+  assessmentHeader.extend({ kind: z.literal("render") }),
+  assessmentHeader.extend({
+    kind: z.literal("review"),
+    review: reviewReportSchema.pick({
+      pages: true,
+      renderId: true,
+      verdict: true,
+      reviewer: true,
+    }),
+  }),
+]);
 // A comment is anchored where it was made: the revision, the editor's object
 // identity (a slide or element, "sheet!A1" or a block) and the object's text
 // then, so the comment stays readable after the object changes or goes.
@@ -133,6 +147,9 @@ const settledSuggestion = suggestionFields.extend({
   status: suggestionOutcome,
   chosen: chosenOperations,
   settledAt: timestamp,
+  publication: z
+    .strictObject({ revision: id, choices: chosenOperations.min(1) })
+    .optional(),
 });
 const suggestion = z.discriminatedUnion("status", [
   pendingSuggestion,
@@ -194,9 +211,7 @@ export const schemas = Object.freeze({
     revision,
     inspectionJSON: z.string().max(LIMITS.reportBytes),
     processingJSON: z.string().max(LIMITS.reportBytes).optional(),
-    assessments: z
-      .array(assessment.omit({ reportJSON: true }))
-      .max(LIMITS.assessments),
+    assessments: z.array(observation).max(LIMITS.assessments),
   }),
   description: z.strictObject({
     title,
@@ -233,6 +248,11 @@ export const schemas = Object.freeze({
       .max(contentLimits.editOperations),
   }),
   edit: expected.extend({
+    adopted: z
+      .array(adoptedEditSchema)
+      .min(1)
+      .max(contentLimits.editOperations)
+      .optional(),
     operationsJSON: json,
     provenance: provenance.optional(),
   }),

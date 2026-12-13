@@ -4,12 +4,16 @@ import {
   type PluginComponentProps,
   type SessionReview,
   watchRuntimeTopics,
+  useTranslator,
+  type Translate,
 } from "@flame/component-sdk";
 import { LIMITS } from "../contracts/limits";
 import { METHODS, REVISION_TOOLS } from "../contracts/methods";
 import { bindDeliverableOperations } from "./operations";
 import { producedRevision } from "./produced-revision";
 import { DELIVERABLES_VIEW, encodeTarget } from "./targets";
+import { outstanding } from "./archive";
+import { catalogs } from "./catalogs";
 import { type Header } from "./types";
 import { subscribeViewedRevisions, viewedRevision } from "./viewed-revision";
 
@@ -18,6 +22,7 @@ type Review = SessionReview & { needsAction: boolean };
 async function readReviews(
   context: ComponentContext,
   includeDescendants: boolean,
+  t: Translate,
   signal: AbortSignal,
 ): Promise<Review[]> {
   const operations = bindDeliverableOperations(context);
@@ -72,13 +77,12 @@ async function readReviews(
           const sessionId = sessions.get(item.runId);
           if (!document || document.id !== revision.documentId || !sessionId)
             continue;
+          const action = outstanding(document, t);
           reviews.push({
             id: revision.id,
-            needsAction:
-              Number(document.openThreads) > 0 ||
-              Number(document.pendingSuggestions) > 0,
+            needsAction: !!action,
             sessionId,
-            title: document.title,
+            title: [document.title, action].filter(Boolean).join(" · "),
             componentId: DELIVERABLES_VIEW,
             target: encodeTarget({
               document: document.id,
@@ -97,7 +101,8 @@ async function readReviews(
   return [...byRevision.values()];
 }
 
-export function DeliverableReviews({ context }: PluginComponentProps) {
+export function DeliverableReviews({ context, locale }: PluginComponentProps) {
+  const t = useTranslator(catalogs, locale);
   const register = context.registerSessionReviews;
   useEffect(() => {
     if (!register) return;
@@ -152,6 +157,7 @@ export function DeliverableReviews({ context }: PluginComponentProps) {
                       reviews = await readReviews(
                         context,
                         includeDescendants,
+                        t,
                         signal,
                       );
                       publish();
@@ -173,6 +179,6 @@ export function DeliverableReviews({ context }: PluginComponentProps) {
       stopStorage();
       unregister?.();
     };
-  }, [context, register]);
+  }, [context, register, t]);
   return null;
 }

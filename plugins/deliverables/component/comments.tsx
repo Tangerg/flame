@@ -53,62 +53,42 @@ export function commentLocation(
   };
 }
 
-function Reference({
-  thread,
-  label,
-  document,
-  handoff,
-  t,
-}: {
-  thread: Thread;
-  label: string;
-  document: DocumentRead;
-  handoff: ReturnType<typeof useHandoff>;
-  t: Translate;
-}) {
-  const message = thread.messages.at(-1)!;
-  const attach = (intent: "ask" | "suggest" | "change") => {
-    const action = {
-      ask: "Explain the question in chat. Do not edit the document, add a suggestion or post a reply.",
-      suggest:
-        "Propose changes with deliverables_suggest for review. Do not edit the document directly.",
-      change:
-        "Apply the requested change only if the target still matches. Reply to the thread naming the revision that addresses it.",
-    }[intent];
-    handoff.hand(
-      {
-        label: [t("comments." + intent), label].join(" · "),
-        text: [
-          ...selectionPreamble(document, thread.anchor.revision),
-          "Comment thread: " + thread.id + " (version " + thread.version + ")",
-          ...(thread.anchor.object
-            ? ["Object: " + JSON.stringify(thread.anchor.object)]
-            : []),
-          ...(thread.anchor.quote
-            ? ["Quoted then: " + JSON.stringify(thread.anchor.quote)]
-            : []),
-          "Original comment: " + JSON.stringify(thread.messages[0]!.body),
-          "Latest message " + message.id + ": " + JSON.stringify(message.body),
-          "Read the exact thread with deliverables_list_threads. If the thread has changed, confirm before proceeding.",
-          action,
-        ].join("\n"),
-      },
-      {
-        document: document.document.id,
-        revision: thread.anchor.revision,
-        object: thread.anchor.object,
-      },
-    );
+function messageReference(
+  thread: Thread,
+  message: Thread["messages"][number],
+  label: string,
+  document: DocumentRead,
+) {
+  const first = thread.messages[0]!;
+  return {
+    thread: true,
+    reference: {
+      label,
+      text: [
+        ...selectionPreamble(document, thread.anchor.revision),
+        "Comment thread: " + thread.id + " (version " + thread.version + ")",
+        ...(thread.anchor.object
+          ? ["Object: " + JSON.stringify(thread.anchor.object)]
+          : []),
+        ...(thread.anchor.quote
+          ? ["Quoted then: " + JSON.stringify(thread.anchor.quote)]
+          : []),
+        ...(message.id !== first.id
+          ? ["Original comment " + first.id + ": " + JSON.stringify(first.body)]
+          : []),
+        "Selected message " + message.id + ": " + JSON.stringify(message.body),
+        ...(message.revision
+          ? ["Revision cited in this message: " + message.revision]
+          : []),
+        "Read the exact thread with deliverables_list_threads. If the thread has changed, confirm before proceeding.",
+      ].join("\n"),
+    },
+    target: {
+      document: document.document.id,
+      revision: thread.anchor.revision,
+      object: thread.anchor.object,
+    },
   };
-  return (
-    <>
-      {(["ask", "suggest", "change"] as const).map((intent) => (
-        <Button key={intent} variant="ghost" onClick={() => attach(intent)}>
-          {t("comments." + intent)}
-        </Button>
-      ))}
-    </>
-  );
 }
 
 function ThreadEntry({
@@ -168,6 +148,9 @@ function ThreadEntry({
                   {formatTimestamp(message.createdAt, dateTime)}
                 </Metadata>
                 <RecordBody>{message.body}</RecordBody>
+                {handoff.menu(() =>
+                  messageReference(thread, message, label, document),
+                )}
                 {message.revision && (
                   <Button
                     onClick={() =>
@@ -237,13 +220,6 @@ function ThreadEntry({
                   {t("comments.locate")}
                 </Button>
               )}
-              <Reference
-                thread={thread}
-                label={label}
-                document={document}
-                handoff={handoff}
-                t={t}
-              />
             </Toolbar>
           </Disclosure.Body>
         </Disclosure.Content>

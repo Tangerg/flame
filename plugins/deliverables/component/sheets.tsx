@@ -91,7 +91,7 @@ function selectionReference(
       ...(cells.length > REFERENCE_CELLS
         ? [`${cells.length - REFERENCE_CELLS} more cells are not listed.`]
         : []),
-      "Read this exact revision with the Deliverables sheets tool and carry each cell's expect when editing with setCell.",
+      "Read this exact revision with deliverables_read_sheets. Each cell has its own expect value.",
     ].join("\n"),
   };
 }
@@ -215,19 +215,17 @@ function SheetActions({
   return (
     <>
       <Toolbar label={t("sheets.actions")}>
-        <Button
-          disabled={dirty}
-          onClick={() =>
-            handoff.hand(selectionReference(document, sheet, range), {
+        {handoff.menu(
+          () => ({
+            reference: selectionReference(document, sheet, range),
+            target: {
               document: document.document.id,
               revision: document.revision.id,
               object: cellId(sheet.id, refOf(range.start)),
-            })
-          }
-          variant="ghost"
-        >
-          {handoff.label}
-        </Button>
+            },
+          }),
+          dirty,
+        )}
         {copyLink}
         {uncalculated && (
           <Button

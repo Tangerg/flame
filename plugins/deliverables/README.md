@@ -173,8 +173,9 @@ that choice.
 
 "Hand to Agent" appends the saved revision's document, revision and selected
 identities to the conversation's Composer draft through `context.composer`. The
-user adds the instruction and sends it, and the model resolves the identities
-with the same projection. A Slides reference can be sent while edits are
+user chooses whether to ask a question, request suggestions or request an
+edit and can add instructions before sending. A question requests an answer
+in chat only. The model resolves the identities with the same projection. A Slides reference can be sent while edits are
 unsaved. It names the revision shown beneath the local draft and leaves the draft
 in the editor. Word and workbook references require the draft to be saved or
 discarded. Hosts without a Composer
@@ -214,7 +215,7 @@ and reopen threads; the model reads them with `list_threads` and answers with
 `reply`, optionally naming the revision that addresses the comment, and never
 resolves one. The three handoff actions ask for an explanation, a proposal
 or an edit. Each adds a draft reference anchored to the original revision with
-the thread version, object, quote, first comment and latest message. It does
+the thread version, object, quote, first comment and exact selected message. It does
 not submit a Run. A reply naming a revision opens its Changes comparison.
 Resolution and reopening require the exact thread version shown. A reply or
 status change advances that version. Replies append to the current thread
@@ -227,7 +228,21 @@ Each annotation is stored as one record. SQLite derives its document key,
 identity and filter state from that record. A settled suggestion always
 includes the time of the decision and the ordered, zero-based indices
 adopted into the draft (empty for dismissal). That receipt does not claim
-publication. Both lists read all bounded pages, retain prior results on failure
+publication. A later human save can link the unmodified choices to a new
+revision. The archive checks the original document, parent revision, decision,
+unique indices and exact operation values. The revision and its links commit
+together. Editing a choice drops that attribution, undo restores the prior
+step, and rebasing drops the old links. Reviewers can open the saved comparison
+from the decision history.
+
+Activity for a revision is a read-only view of its creation, comments, suggestion
+decisions, published choices, renders and page reviews. It uses the original
+timestamps and links to the relevant objects, comparisons and renders. A render
+lists pages without a human review of that exact render. Coverage includes
+requests for changes. It does not imply acceptance. A model review, a viewed
+revision or a review of a different render cannot satisfy that coverage.
+
+Both lists read all bounded pages, retain prior results on failure
 and flag incomplete data. The archive reports open threads and pending
 suggestions. A head associated with a recorded tool result stays in the Work
 Index while either count is positive, even if the head has been viewed.

@@ -59,7 +59,7 @@ function blockReference(
             ),
           ]
         : [`Text: ${JSON.stringify(blockText(block))}`]),
-      "Read this exact revision with the Deliverables blocks tool; carry the block expect for block edits and each run's text as its replaceText expect.",
+      "Read this exact revision with deliverables_read_blocks. Each run's text is its replaceText expect value.",
     ].join("\n"),
   };
 }
@@ -308,18 +308,20 @@ export function DocumentStudio({
                   selected={isSelected(item)}
                   editing={isSelected(item) && !!current?.editing}
                   editable={live.editable}
-                  dirty={live.dirty}
                   apply={live.apply}
                   onSelect={select}
                   onInsert={insertAfter}
-                  onHand={(block) =>
-                    handoff.hand(blockReference(live.document, block), {
-                      document: live.document.document.id,
-                      revision: live.document.revision.id,
-                      object: block.id,
-                    })
-                  }
-                  handLabel={handoff.label}
+                  reference={handoff.menu(
+                    () => ({
+                      reference: blockReference(live.document, item.saved),
+                      target: {
+                        document: live.document.document.id,
+                        revision: live.document.revision.id,
+                        object: item.saved.id,
+                      },
+                    }),
+                    live.dirty,
+                  )}
                   t={t}
                 />
               ) : (

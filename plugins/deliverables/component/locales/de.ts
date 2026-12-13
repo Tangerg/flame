@@ -490,7 +490,18 @@ export const de = {
   "comments.resolve": "Erledigen",
   "comments.reopen": "Wieder öffnen",
   "comments.locate": "Anzeigen",
-  "suggestions.title": "Vorschläge des Agent · {{count}}",
+  "suggestions.chosen": "Im Entwurf übernommen · {{items}}",
+  "suggestions.published":
+    "Unverändert gespeichert · {{items}} · {{id}} vergleichen",
+  "suggestions.dismissed": "Verworfen",
+  "review.remaining":
+    "Seiten ohne menschliche Prüfung dieser Ausgabe · {{pages}}",
+  "review.covered":
+    "Jede Seite dieser Ausgabe wurde von einem Menschen geprüft.",
+  "timeline.title": "Aktivität dieser Version",
+  "timeline.proposed": "Vorschlag eingegangen",
+  "timeline.saved": "Gespeicherte Auswahl · {{items}}",
+  "suggestions.title": "Vorschläge · {{count}} ausstehend",
   "suggestions.revision": "Zu Revision {{id}}",
   "suggestions.elsewhere":
     "Dein ungespeicherter Entwurf gehört zu einer anderen Revision. Speichere oder verwirf ihn, um diesen Vorschlag zu übernehmen.",
@@ -498,7 +509,7 @@ export const de = {
   "suggestions.adopt": "In den Entwurf übernehmen",
   "suggestions.dismiss": "Verwerfen",
   "handoff.handed":
-    "Zur Nachricht hinzugefügt. Beschreibe die Änderung und sende sie.",
+    "Zur Nachricht hinzugefügt. Ergänze deine Anfrage und sende sie.",
   "handoff.stale":
     "Die Unterhaltung hat gewechselt; der Verweis wurde nicht hinzugefügt. Bitte erneut versuchen.",
   "research.copySource": "Rechercheverweis kopieren",

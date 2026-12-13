@@ -286,6 +286,13 @@ export function useLiveEditor<T, Operation>(
   const save = async () => {
     if (!draft || !dirty || !editable) return;
     const captured = draft;
+    const adopted = captured.origins
+      ?.filter((origin) => origin.step === captured.undo.length)
+      .map(({ suggestion, choice, position }) => ({
+        suggestion,
+        choice,
+        position,
+      }));
     setSaving(true);
     try {
       const revision = await state.run(
@@ -293,6 +300,7 @@ export function useLiveEditor<T, Operation>(
         {
           id: documentId,
           expectedRevision: captured.base,
+          ...(adopted?.length ? { adopted } : {}),
           operationsJSON: operationsJSON(captured.operations),
         },
         (value) => {
@@ -557,6 +565,12 @@ export function selectionPreamble(
   ];
 }
 
+type ReferenceSource = {
+  reference: ComposerReference;
+  target: ViewTarget & { revision: string };
+  thread?: boolean;
+};
+
 type Handoff = "handed" | "stale" | "copied" | "failed";
 
 // Hosts without a Composer collaborator still let the user carry the
@@ -564,28 +578,62 @@ type Handoff = "handed" | "stale" | "copied" | "failed";
 export function useHandoff(state: LiveState, t: Translate) {
   const [handoff, setHandoff] = useState<Handoff>();
   const composer = state.context.composer;
+  const attach = (
+    { reference, target, thread }: ReferenceSource,
+    intent: "ask" | "suggest" | "change",
+  ) => {
+    const instructions = {
+      ask: "Answer in chat only. Do not edit the document, add a suggestion or post a reply.",
+      suggest:
+        "Propose changes with deliverables_suggest for review. Do not edit the document directly.",
+      change:
+        "Edit only if the requested target still matches the captured revision and expected values." +
+        (thread
+          ? " Reply to the thread naming the revision that addresses it."
+          : ""),
+    };
+    const href = state.context.views?.reference(
+      DELIVERABLES_VIEW,
+      encodeTarget(target),
+    );
+    const text = [instructions[intent], reference.text].join("\n");
+    const captured = {
+      label: [t("comments." + intent), reference.label]
+        .join(" · ")
+        .replace(/\s+/gu, " ")
+        .trim(),
+      text: href ? withReferenceSource(text, href) : text,
+    };
+    if (composer) {
+      setHandoff(composer.addReference(captured) ? "handed" : "stale");
+      return;
+    }
+    void copyText(captured.text).then((done) =>
+      setHandoff(done ? "copied" : "failed"),
+    );
+  };
   return {
-    label: t(composer ? "handoff.add" : "handoff.copy"),
     clear: () => setHandoff(undefined),
-    hand: (
-      reference: ComposerReference,
-      target: ViewTarget & { revision: string },
-    ) => {
-      const href = state.context.views?.reference(
-        DELIVERABLES_VIEW,
-        encodeTarget(target),
-      );
-      const captured = href
-        ? { ...reference, text: withReferenceSource(reference.text, href) }
-        : reference;
-      if (composer) {
-        setHandoff(composer.addReference(captured) ? "handed" : "stale");
-        return;
-      }
-      void copyText(captured.text).then((done) =>
-        setHandoff(done ? "copied" : "failed"),
-      );
-    },
+    menu: (source: () => ReferenceSource, disabled = false) => (
+      <Dropdown>
+        <Button variant="ghost" disabled={disabled}>
+          {t(composer ? "handoff.add" : "handoff.copy")}
+          <Icon glyph={ChevronDown} size="xs" />
+        </Button>
+        <Dropdown.Popover placement="bottom start">
+          <Dropdown.Menu>
+            {(["ask", "suggest", "change"] as const).map((intent) => (
+              <Dropdown.Item
+                key={intent}
+                onClick={() => attach(source(), intent)}
+              >
+                {t("comments." + intent)}
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
+    ),
     status: handoff && (
       <Metadata role="status">{t(`handoff.${handoff}`)}</Metadata>
     ),

@@ -39,6 +39,7 @@ import type { DocumentRead } from "./types";
 import { catalogs } from "./catalogs";
 import { Capabilities, inspectRevision, readCatalog } from "./capabilities";
 import { Notices, PendingCommands } from "./notices";
+import { RevisionActivity } from "./activity";
 import { Inspector } from "./inspector";
 import { EvidencePanel } from "./evidence";
 import type { DraftFormat, DraftOperation } from "../contracts/content";
@@ -345,6 +346,14 @@ function Workspace({ context, locale }: PluginComponentProps) {
             </Disclosure.Body>
           </Disclosure.Content>
         </Disclosure>
+      )}
+      {document && (
+        <RevisionActivity
+          state={state}
+          document={document}
+          dateTime={dateTime}
+          t={t}
+        />
       )}
       {document && (
         <Inspector

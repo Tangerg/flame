@@ -45,7 +45,7 @@ export function selectionReference(
           `Element ${JSON.stringify(element.name)} (${element.kind}): ${element.id}`,
         ]
       : []),
-    "Read this exact revision with the Deliverables slides tool and carry its current values as expect when editing.",
+    "Read this exact revision with deliverables_read_slides. The current field values are its expect values.",
   ].join("\n");
   return { label: name, text };
 }

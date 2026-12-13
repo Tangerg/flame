@@ -180,7 +180,6 @@ export function useDeliverables(context: ComponentContext) {
     });
     void query(METHODS.suggestions, {
       id: selectedDocument,
-      status: "pending",
       limit: LIMITS.pageSize,
     });
     return historyPager.stop;
@@ -205,7 +204,6 @@ export function useDeliverables(context: ComponentContext) {
             query(METHODS.threads, { id: captured.id, limit: LIMITS.pageSize }),
             query(METHODS.suggestions, {
               id: captured.id,
-              status: "pending",
               limit: LIMITS.pageSize,
             }),
           ]

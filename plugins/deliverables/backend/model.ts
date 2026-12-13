@@ -301,7 +301,7 @@ export const modelTools = {
       "Read the format's edit schema with deliverables_read_catalog (section `edit`), and the IDs and expected values with deliverables_read_slides, deliverables_read_sheets or deliverables_read_blocks, or deliverables_read for PDFs. All operations apply together or not at all, and parts of the file you do not touch stay as they are.",
       "The new revision starts without renders or reviews. In an XLSX, edits clear formula results until deliverables_recalculate runs. To propose changes for the user to adopt instead, use deliverables_suggest.",
     ].join("\n\n"),
-    input: schemas.edit.extend({
+    input: schemas.edit.omit({ adopted: true }).extend({
       id: documentId,
       expectedRevision,
       provenance: provenance
@@ -481,7 +481,7 @@ export const modelTools = {
     title: "List suggested edits",
     description: [
       "List a document's suggested edits and whether each was adopted, newest first.",
-      `Each suggestion shows the revision it was made against, its note and operations, and its status: pending, adopted or dismissed. The chosen indices are zero-based operations taken into a local draft. Adoption is not evidence of a saved revision. Make new suggestions with deliverables_suggest. ${nextPage}`,
+      `Each suggestion shows the revision it was made against, its note and operations, and its status: pending, adopted or dismissed. The chosen indices are zero-based operations taken into a local draft. Only publication links unchanged choices to the saved revision. Make new suggestions with deliverables_suggest. ${nextPage}`,
     ].join("\n\n"),
     input: schemas.suggestionsInput.extend({
       id: documentId,

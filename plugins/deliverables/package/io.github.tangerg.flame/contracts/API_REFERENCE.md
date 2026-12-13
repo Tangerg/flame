@@ -38,6 +38,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.deliverables/upload.v1` | command | installation | Reserve a bounded native-file upload for the exact size and SHA-256. No host path or URL is read. |
 | `flame.deliverables/uploads.v1` | query | installation | Read admitted staging uploads and their current acknowledged offsets. Reselect only bytes matching the declared SHA-256 to resume. |
 
-Capability `flame.deliverables.v1` exposes the declared methods. The published contract digest is `6ee483f0654016659559158cb71b6340edc219c19d3e5c8dce162f02970ef7e7`.
+Capability `flame.deliverables.v1` exposes the declared methods. The published contract digest is `1ebf87d34bc9bae4c165e452fa83e0d6be3aac2c318eaf5bad8444f41615a475`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

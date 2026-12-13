@@ -25,7 +25,7 @@ import {
 import { METHODS } from "../contracts/methods";
 import { Source } from "./provenance";
 import type { DeliverablesState } from "./useDeliverables";
-import type { DocumentRead } from "./types";
+import type { DocumentRead, Header } from "./types";
 
 // The part of the deliverables state this view reads.
 type ArchiveState = Pick<
@@ -122,6 +122,19 @@ function ArchivePaging({
   );
 }
 
+export function outstanding(entry: Header, t: Translate) {
+  return [
+    Number(entry.openThreads)
+      ? t("comments.titleOpen", { count: Number(entry.openThreads) })
+      : undefined,
+    Number(entry.pendingSuggestions)
+      ? t("suggestions.title", { count: Number(entry.pendingSuggestions) })
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 const ALL_FORMATS = "all";
 export function ArchiveList({
   state,
@@ -205,16 +218,7 @@ export function ArchiveList({
               title={entry.title}
               description={[
                 formatTimestamp(entry.createdAt, dateTime),
-                Number(entry.openThreads)
-                  ? t("comments.titleOpen", {
-                      count: Number(entry.openThreads),
-                    })
-                  : undefined,
-                Number(entry.pendingSuggestions)
-                  ? t("suggestions.title", {
-                      count: Number(entry.pendingSuggestions),
-                    })
-                  : undefined,
+                outstanding(entry, t),
               ]
                 .filter(Boolean)
                 .join(" · ")}

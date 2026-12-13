@@ -147,23 +147,33 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 			t.Fatalf("replay changed the thread: %+v", result)
 		}
 	})
-	t.Run("draft adoption records selected edits without publishing", func(t *testing.T) {
-		offered := call("suggest", map[string]any{"id": first.DocumentID, "revision": first.ID, "note": "Edit this paragraph", "operationsJSON": operations.String()}, "paragraph-suggestion")
-		var proposal struct {
-			ID string `json:"id"`
+
+	offered := call("suggest", map[string]any{"id": first.DocumentID, "revision": first.ID, "note": "Edit this paragraph", "operationsJSON": operations.String()}, "paragraph-suggestion")
+	var proposal struct {
+		ID string `json:"id"`
+	}
+	if offered.Failure != nil || json.Unmarshal([]byte(offered.Output), &proposal) != nil || proposal.ID == "" {
+		t.Fatalf("suggestion failed: %+v", offered)
+	}
+	change := map[string]any{"id": first.DocumentID, "suggestion": proposal.ID, "outcome": "adopted", "chosen": []int{1}}
+	if refused := call("settle", change, "nonexistent-edit"); refused.Failure == nil || refused.Failure.Code != "invalid_suggestion" {
+		t.Fatalf("adopted a nonexistent operation: %+v", refused)
+	}
+	change["chosen"] = []int{0}
+	if settled := call("settle", change, "into-draft"); settled.Failure != nil || !strings.Contains(settled.Output, `"chosen":[0]`) {
+		t.Fatalf("selected operations missing from receipt: %+v", settled)
+	}
+	listSuggestions := func() string {
+		t.Helper()
+		result := call("suggestions", map[string]any{"id": first.DocumentID, "limit": 32}, "")
+		if result.Failure != nil {
+			t.Fatal(result.Failure)
 		}
-		if offered.Failure != nil || json.Unmarshal([]byte(offered.Output), &proposal) != nil || proposal.ID == "" {
-			t.Fatalf("suggestion failed: %+v", offered)
-		}
-		change := map[string]any{"id": first.DocumentID, "suggestion": proposal.ID, "outcome": "adopted", "chosen": []int{1}}
-		if refused := call("settle", change, "nonexistent-edit"); refused.Failure == nil || refused.Failure.Code != "invalid_suggestion" {
-			t.Fatalf("adopted a nonexistent operation: %+v", refused)
-		}
-		change["chosen"] = []int{0}
-		if settled := call("settle", change, "into-draft"); settled.Failure != nil || !strings.Contains(settled.Output, `"chosen":[0]`) {
-			t.Fatalf("selected operations missing from receipt: %+v", settled)
-		}
-	})
+		return result.Output
+	}
+	if strings.Contains(listSuggestions(), "publication") {
+		t.Fatal("draft adoption reported as a published revision")
+	}
 	t.Run("workbook results require two current revisions", func(t *testing.T) {
 		create := func(title string) nativeRevision {
 			result := call("create", map[string]any{
@@ -225,7 +235,12 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 			t.Fatalf("accepted outdated source: %+v", stale)
 		}
 	})
-	editInput := map[string]any{"id": first.DocumentID, "expectedRevision": first.ID, "operationsJSON": operations.String()}
+	editInput := map[string]any{"id": first.DocumentID, "expectedRevision": first.ID, "operationsJSON": strings.Replace(operations.String(), "Revised native content", "Different native content", 1),
+		"adopted": []map[string]any{{"suggestion": proposal.ID, "position": 0, "choice": 0}}}
+	if rejected := call("edit", editInput, "misattributed-edit"); rejected.Failure == nil || rejected.Failure.Code != "invalid_suggestion" {
+		t.Fatalf("saved different edits under an adopted suggestion: %+v", rejected)
+	}
+	editInput["operationsJSON"] = operations.String()
 	edited := call("edit", editInput, "original-edit")
 	var second nativeRevision
 	if edited.Failure != nil || json.Unmarshal([]byte(edited.Output), &second) != nil || second.Parent != first.ID || second.SHA256 == first.SHA256 {
@@ -258,6 +273,9 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 	}
 	if recovered := call("edit", editInput, "original-edit"); recovered.Failure != nil || recovered.Output != edited.Output {
 		t.Fatalf("original edit receipt changed: %+v", recovered)
+	}
+	if listed := listSuggestions(); !strings.Contains(listed, `"publication":{"choices":[0],"revision":"`+second.ID+`"}`) {
+		t.Fatalf("missing saved choice after replay: %s", listed)
 	}
 	current := call("read", map[string]any{"id": first.DocumentID}, "")
 	if current.Failure != nil || !strings.Contains(current.Output, "Revised native content") {

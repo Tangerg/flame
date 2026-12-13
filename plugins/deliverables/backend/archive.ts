@@ -4,6 +4,7 @@ import { isAbsolute } from "node:path";
 import {
   Refusal,
   commandConflictCode,
+  parseJSON,
   canonicalJSON,
   admitReply,
   decodeReply,
@@ -13,6 +14,7 @@ import {
   type ReceiptRequest,
   type Invocation,
 } from "@flame/backend-sdk";
+import type { AdoptedEdit } from "../contracts/content";
 import { LIMITS } from "../contracts/limits";
 import {
   schemas,
@@ -604,6 +606,77 @@ export class Archive {
     return value;
   }
 
+  #suggestion(documentId: string, id: string) {
+    const row = this.#db
+      .prepare("SELECT payload FROM suggestions WHERE document_id=? AND id=?")
+      .get(documentId, id);
+    if (!row)
+      throw refusal(
+        "suggestion_not_found",
+        "suggestion was not found in this deliverable",
+      );
+    return schemas.suggestion.parse(json(row.payload));
+  }
+
+  // A link describes an unchanged operation, never a best-effort match after
+  // rebase. The revision, verified links and command receipt share one commit.
+  recordPublication(
+    revision: Revision,
+    operationsJSON: string,
+    adopted: AdoptedEdit[],
+  ) {
+    this.#writing();
+    const edits = (parseJSON(operationsJSON) as { operations: unknown[] })
+      .operations;
+    const positions = new Set<number>();
+    for (const [id, links] of Map.groupBy(adopted, (link) => link.suggestion)) {
+      const suggestion = this.#suggestion(revision.documentId, id);
+      if (
+        suggestion.status !== "adopted" ||
+        suggestion.revision !== revision.parent ||
+        suggestion.publication
+      )
+        throw refusal(
+          "invalid_suggestion",
+          "the suggestion does not belong to this draft",
+        );
+      const offered = (
+        parseJSON(suggestion.operationsJSON) as { operations: unknown[] }
+      ).operations;
+      const choices = new Set<number>();
+      for (const { position, choice } of links) {
+        if (
+          positions.has(position) ||
+          choices.has(choice) ||
+          !suggestion.chosen.includes(choice) ||
+          position >= edits.length ||
+          canonicalJSON(edits[position]) !== canonicalJSON(offered[choice])
+        )
+          throw refusal(
+            "invalid_suggestion",
+            "the saved edit differs from the adopted operation",
+          );
+        positions.add(position);
+        choices.add(choice);
+      }
+      this.#db
+        .prepare(
+          "UPDATE suggestions SET payload=? WHERE document_id=? AND id=?",
+        )
+        .run(
+          canonicalJSON({
+            ...suggestion,
+            publication: {
+              revision: revision.id,
+              choices: [...choices].sort((a, b) => a - b),
+            },
+          }),
+          revision.documentId,
+          id,
+        );
+    }
+  }
+
   // Only a pending suggestion settles, once.
   settleSuggestion(
     documentId: string,
@@ -613,15 +686,7 @@ export class Archive {
     at: string,
   ): SettledSuggestion {
     this.#writing();
-    const row = this.#db
-      .prepare("SELECT payload FROM suggestions WHERE document_id=? AND id=?")
-      .get(documentId, id);
-    if (!row)
-      throw refusal(
-        "suggestion_not_found",
-        "suggestion was not found in this deliverable",
-      );
-    const current = schemas.suggestion.parse(json(row.payload));
+    const current = this.#suggestion(documentId, id);
     if (current.status !== "pending")
       throw refusal(
         "suggestion_state",

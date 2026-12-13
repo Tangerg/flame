@@ -1425,6 +1425,36 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "adopted": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "choice": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "position": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "suggestion": {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "suggestion",
+                "choice",
+                "position"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
           "expectedRevision": {
             "pattern": "^[a-f0-9]{64}$",
             "type": "string"
@@ -2808,82 +2838,213 @@
         "properties": {
           "assessments": {
             "items": {
-              "additionalProperties": false,
-              "properties": {
-                "assets": {
-                  "items": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "filename": {
-                        "maxLength": 240,
-                        "minLength": 1,
-                        "type": "string"
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "assets": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "filename": {
+                            "maxLength": 240,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "id": {
+                            "pattern": "^[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "mime": {
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "sha256": {
+                            "pattern": "^[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "size": {
+                            "maximum": 100663296,
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "filename",
+                          "mime",
+                          "size",
+                          "sha256"
+                        ],
+                        "type": "object"
                       },
-                      "id": {
-                        "pattern": "^[a-f0-9]{64}$",
-                        "type": "string"
-                      },
-                      "mime": {
-                        "maxLength": 100,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "sha256": {
-                        "pattern": "^[a-f0-9]{64}$",
-                        "type": "string"
-                      },
-                      "size": {
-                        "maximum": 100663296,
-                        "minimum": 1,
-                        "type": "integer"
-                      }
+                      "maxItems": 102,
+                      "type": "array"
                     },
-                    "required": [
-                      "id",
-                      "filename",
-                      "mime",
-                      "size",
-                      "sha256"
-                    ],
-                    "type": "object"
+                    "createdAt": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "id": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "render",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "sourceSha256": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    }
                   },
-                  "maxItems": 102,
-                  "type": "array"
+                  "required": [
+                    "id",
+                    "revision",
+                    "sourceSha256",
+                    "createdAt",
+                    "kind",
+                    "assets"
+                  ],
+                  "type": "object"
                 },
-                "createdAt": {
-                  "maxLength": 40,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "id": {
-                  "pattern": "^[a-f0-9]{64}$",
-                  "type": "string"
-                },
-                "kind": {
-                  "enum": [
-                    "render",
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "assets": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "filename": {
+                            "maxLength": 240,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "id": {
+                            "pattern": "^[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "mime": {
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "sha256": {
+                            "pattern": "^[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "size": {
+                            "maximum": 100663296,
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "filename",
+                          "mime",
+                          "size",
+                          "sha256"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 102,
+                      "type": "array"
+                    },
+                    "createdAt": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "id": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "review",
+                      "type": "string"
+                    },
+                    "review": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "pages": {
+                          "items": {
+                            "maximum": 100,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "maxItems": 100,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "renderId": {
+                          "pattern": "^[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "reviewer": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "invocationId": {
+                              "type": "string"
+                            },
+                            "origin": {
+                              "enum": [
+                                "human",
+                                "model",
+                                "automatic"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "origin",
+                            "invocationId"
+                          ],
+                          "type": "object"
+                        },
+                        "verdict": {
+                          "enum": [
+                            "accepted",
+                            "changes_requested"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "pages",
+                        "renderId",
+                        "verdict",
+                        "reviewer"
+                      ],
+                      "type": "object"
+                    },
+                    "revision": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "sourceSha256": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "revision",
+                    "sourceSha256",
+                    "createdAt",
+                    "kind",
+                    "assets",
                     "review"
                   ],
-                  "type": "string"
-                },
-                "revision": {
-                  "pattern": "^[a-f0-9]{64}$",
-                  "type": "string"
-                },
-                "sourceSha256": {
-                  "pattern": "^[a-f0-9]{64}$",
-                  "type": "string"
+                  "type": "object"
                 }
-              },
-              "required": [
-                "id",
-                "revision",
-                "sourceSha256",
-                "createdAt",
-                "kind",
-                "assets"
-              ],
-              "type": "object"
+              ]
             },
             "maxItems": 64,
             "type": "array"
@@ -4797,6 +4958,30 @@
             "minLength": 2,
             "type": "string"
           },
+          "publication": {
+            "additionalProperties": false,
+            "properties": {
+              "choices": {
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              },
+              "revision": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "revision",
+              "choices"
+            ],
+            "type": "object"
+          },
           "revision": {
             "pattern": "^[a-f0-9]{64}$",
             "type": "string"
@@ -5286,6 +5471,30 @@
                       "maxLength": 2097152,
                       "minLength": 2,
                       "type": "string"
+                    },
+                    "publication": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "choices": {
+                          "items": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "maxItems": 1000,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "revision": {
+                          "pattern": "^[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "revision",
+                        "choices"
+                      ],
+                      "type": "object"
                     },
                     "revision": {
                       "pattern": "^[a-f0-9]{64}$",
