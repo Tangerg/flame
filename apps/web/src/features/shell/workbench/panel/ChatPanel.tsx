@@ -439,7 +439,7 @@ export function ChatPanel({ ref }: Props) {
                 />
               </Panel>
               {dockChromeVisible && <AgentDockSeparator label={t("dock.action.resize")} />}
-              <Panel id="dock" defaultSize={480} {...panelSizes.dock}>
+              <Panel id="dock" defaultSize="36%" {...panelSizes.dock}>
                 {viewsReady && (
                   <SessionOwnedWorkspaceState sessionId={activeSessionId}>
                     <AgentContextDock

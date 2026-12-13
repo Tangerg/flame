@@ -1,4 +1,6 @@
 .md {
+  --table-action-size: max(var(--control-height-sm), var(--control-target-min));
+  --table-action-space: calc(2 * var(--table-action-size) + 3 * var(--spacing));
   display: block;
   tab-size: 4;
 }
@@ -74,6 +76,28 @@
   grid-column: 2;
   grid-row: 1;
 }
+/* Share the caption line only with the two icon actions. Overflow needs its own labeled row. */
+.md > [data-prose-level]:has(+ .md-table-container:not([data-clipped], [data-actions-beside])) {
+  min-block-size: var(--table-action-size);
+  /* A heading with dir=auto can read in the opposite direction from its table. */
+  padding-right: var(--table-space-right, var(--table-action-space));
+  padding-left: var(--table-space-left, 0px);
+  margin-block-end: 0;
+}
+.md:dir(rtl) {
+  --table-space-right: 0px;
+  --table-space-left: var(--table-action-space);
+}
+.md > [data-prose-level] + .md-table-container:not([data-clipped], [data-actions-beside]) {
+  margin-block-start: 0;
+  row-gap: calc(2 * var(--prose-space));
+}
+.md > [data-prose-level] + .md-table-container:not([data-clipped], [data-actions-beside])
+  > .md-table-actions {
+  margin-block-start: calc(-1 * var(--table-action-size));
+  padding-block-start: 0;
+  pointer-events: auto;
+}
 .md-table-scroller {
   /* Reserve room for short labels and values as the reading pane narrows. */
   --table-column-limit: clamp(12em, 100cqi - 18em, 40ch);
@@ -88,11 +112,19 @@
   overscroll-behavior: contain auto;
 }
 .md-table-scroller > table {
-  /* Wide tables can pan instead of squeezing prose against numeric columns. */
   inline-size: max-content;
   margin: 0;
   font-size: var(--fs-ui-md);
   line-height: var(--leading-body);
+}
+@container conversation (width >= 480px) {
+  /* Adjacent actions need the intrinsic table width to know when to move away on resize. */
+  .md-table-container:not([data-actions-beside]) .md-table-scroller > table {
+    inline-size: fit-content;
+  }
+  .md-table-scroller > table > tbody > tr > td:not(.md-table-cell-numeric) {
+    min-inline-size: 7em;
+  }
 }
 .md-table-scroller > table > :is(thead, tbody, tfoot) > tr > :is(th, td) {
   padding: 0.5em;
@@ -150,6 +182,7 @@
   pointer-events: auto;
 }
 @media (hover: hover) {
+  .md > [data-prose-level]:hover + .md-table-container .md-table-actions,
   .md-table-container:hover .md-table-actions {
     opacity: 1;
     pointer-events: auto;

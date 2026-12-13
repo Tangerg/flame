@@ -585,7 +585,8 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - Message stream + composer both cap at **`--content-max`**, centered between the
   rails, with a `--reading-gutter` inset.
 - Paragraphs, lists and quotations cap their reading measure at `65ch` within
-  that column. Code, tables and media retain the full available width.
+  that column. Use 1.75 line spacing for prose. Code, tables and media
+  retain the full available width.
   In replies use a short, leading-aligned thematic break. Keep consecutive
   headings together, and tighten section spacing when the conversation
   narrows without changing body size or line height.
@@ -601,10 +602,13 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   first line. Hover and keyboard focus reveal the controls. Highlighted code
   uses its language caption when it helps identify the snippet.
 - Prose tables use alternating row fills. Inline cells take the interface body
-  step and wrap long descriptions within the conversation. The expanded reader
-  uses the prose step. Actions sit beside the header when both fit at their
-  natural widths. Overflow on either axis keeps the full-table action visible
-  above the table. A fading edge shows which side has more columns to read.
+  step and wrap long descriptions within the conversation. Use the natural
+  column widths on small screens where wrapping would leave only a few words
+  on each line. The expanded reader uses the prose step. Actions sit beside
+  the header when both fit at their natural widths. Otherwise, share the
+  preceding heading's line when available. Overflow on either axis keeps the
+  full-table action visible above the table. A fading edge shows which side
+  has more columns to read.
   Long inline tables keep a bounded reading viewport with pinned column headings.
   The entire table remains scrollable. Keyboard focus enters the reader only while it overflows.
   Vertical wheel input continues through the conversation at the reader's limits.
@@ -914,7 +918,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   queries determine reading insets, including when the dock narrows a wide window.
 - Use 24px between turns, 16px from a prompt to its first response in the same
   Run, and 8px between consecutive parts of that response.
-- The automatic dock starts at an auxiliary width and never persists a preference.
+- The automatic dock starts at 36% of the workspace, subject to the reading
+  floor and the active material's minimum. It never persists a preference.
   Only user resizing stores a ratio. When the window cannot hold the dock beside
   the reading floor, the dock toggle opens the current material full width;
   navigation retains its target and the dock returns when space does.
