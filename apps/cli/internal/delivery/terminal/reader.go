@@ -30,15 +30,11 @@ type readerDocument struct {
 	Sections []toolSection
 }
 
-type readerDocumentSource interface {
+type readerTarget interface {
 	readerDocument() readerDocument
-	observe(func()) func()
 }
 
-type readerTarget struct {
-	document readerDocument
-	source   readerDocumentSource
-}
+func (d readerDocument) readerDocument() readerDocument { return d }
 
 type readerSelectionGesture struct {
 	active bool
@@ -76,11 +72,9 @@ type readerPane struct {
 	title            string
 	detail           string
 
-	dismiss         func()
-	openSearch      func()
-	onCopied        func()
-	releaseSource   func()
-	observingSource bool
+	dismiss    func()
+	openSearch func()
+	onCopied   func()
 }
 
 func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer, clipboard base.Clipboard) *readerPane {
@@ -121,20 +115,6 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 	return r
 }
 
-func (r *readerPane) Open(target readerTarget) {
-	r.CloseDocument()
-	r.Find("")
-	if target.source != nil {
-		r.observingSource = true
-		r.releaseSource = target.source.observe(func() {
-			r.replace(target.source.readerDocument(), r.placementFor(readerKeepsPlace))
-		})
-		r.replace(target.document, r.placementFor(readerAtTop))
-		return
-	}
-	r.replace(target.document, readerAtTop)
-}
-
 type readerPlacement uint8
 
 const (
@@ -143,11 +123,11 @@ const (
 	readerFollowsEnd
 )
 
-func (r *readerPane) placementFor(requested readerPlacement) readerPlacement {
+func (r *readerPane) refreshPlacement() readerPlacement {
 	if r.scroll.FollowingEnd() {
 		return readerFollowsEnd
 	}
-	return requested
+	return readerKeepsPlace
 }
 
 func (r *readerPane) replace(document readerDocument, placement readerPlacement) {
@@ -170,7 +150,6 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 	}
 	r.resetContent(blocks, placement)
 	r.selection.Clear()
-
 }
 
 func (r *readerPane) resetContent(blocks []grid.Drawable, placement readerPlacement) {
@@ -343,8 +322,6 @@ func (r *readerPane) interruptSelectionGesture() {
 	r.selection.Done()
 }
 
-func (r *readerPane) Closed() { r.CloseDocument(); r.Find("") }
-
 func (r *readerPane) Find(query string) {
 	r.problem, r.preferredMatch = "", -1
 	r.search.Find(r.content, query)
@@ -380,10 +357,6 @@ func (r *readerPane) StepMatch(delta int) bool {
 	return ok
 }
 
-func (r *readerPane) ObservingSource() bool {
-	return r != nil && r.observingSource
-}
-
 func (r *readerPane) copy() {
 	layout := r.content.Layout()
 	value, err := r.selection.Text(layout)
@@ -401,18 +374,7 @@ func (r *readerPane) copy() {
 	}
 }
 
-func (r *readerPane) CloseDocument() {
-	r.interruptSelectionGesture()
-	release := r.releaseSource
-	r.releaseSource = nil
-	r.observingSource = false
-	if release != nil {
-		release()
-	}
-}
-
 func (r *readerPane) Shutdown() {
-	r.CloseDocument()
 	r.search.Close()
 	r.content.Close()
 }

@@ -55,9 +55,8 @@ type transcriptView struct {
 	tools            map[string]liveTool
 	textStreams      map[string]*liveText
 	pendingQuestions map[string]trackedQuestion
-	toolViews        []trackedToolView
 	history          transcriptHistory
-	activeToolGroup  *trackedToolGroup
+	activeToolGroup  *toolEntry
 	images           *terminalImagePresenter
 	media            *markdownMedia
 	onRenderError    func(error)
@@ -67,9 +66,8 @@ type transcriptView struct {
 const transcriptPrompt keymap.Action = "prompt"
 
 type liveTool struct {
-	id    transcriptEntryID
-	block *toolBlock
-	group *toolGroupBlock
+	*toolEntry
+	index int
 }
 
 type liveText struct {
@@ -79,48 +77,33 @@ type liveText struct {
 	id       transcriptEntryID
 }
 
-type trackedToolView struct {
-	id    transcriptEntryID
-	block toolDisclosure
-}
-
-type trackedToolGroup struct {
+type toolEntry struct {
 	id    transcriptEntryID
 	runID string
-	block *toolGroupBlock
+	block *toolBlock
 }
 
 func (t *transcriptView) ToggleDetails() {
-	first := t.firstEntry()
-	// #nosec G115 -- Transcript.Len is non-negative and cannot exceed the
-	end := first + transcriptEntryID(t.content.Len())
-	expand, hasTool := false, false
-	for _, tracked := range t.toolViews {
-		if tracked.id < first || tracked.id >= end || !tracked.block.Expandable() {
-			continue
+	expand := !t.details
+	for _, id := range t.order {
+		tool := t.tool(id)
+		if tool != nil && tool.expandable() {
+			expand = !tool.expanded
+			if expand {
+				break
+			}
 		}
-		hasTool = true
-		if !tracked.block.Expanded() {
-			expand = true
-			break
-		}
-	}
-	if !hasTool {
-		expand = !t.details
 	}
 	t.details = expand
 	selectedChanged := false
-	for _, tracked := range t.toolViews {
-		if tracked.id < first || tracked.id >= end || !tracked.block.Expandable() {
+	for _, id := range t.order {
+		tool := t.tool(id)
+		if tool == nil || !tool.expandable() || tool.expanded == expand {
 			continue
 		}
-		before := tracked.block.Expanded()
-		tracked.block.SetExpanded(t.details)
-		if tracked.block.Expanded() == before {
-			continue
-		}
-		selectedChanged = selectedChanged || t.focused && t.isSelected(tracked.id)
-		t.projectEntry(tracked.id)
+		tool.expanded = expand
+		selectedChanged = selectedChanged || t.focused && t.isSelected(id)
+		t.projectEntry(id)
 	}
 	if selectedChanged {
 		t.revealSelected()
@@ -456,7 +439,6 @@ func (t *transcriptView) DiscardExcess() {
 		delete(t.entries, id)
 	}
 	first := t.firstEntry()
-	t.toolViews = slices.DeleteFunc(t.toolViews, func(item trackedToolView) bool { return item.id < first })
 	for key, question := range t.pendingQuestions {
 		if question.id < first {
 			delete(t.pendingQuestions, key)
@@ -488,7 +470,6 @@ func (t *transcriptView) Reset() {
 	t.history.Reset()
 	t.activeToolGroup = nil
 	t.press.cancel()
-	t.toolViews = nil
 }
 
 func (t *transcriptView) firstEntry() transcriptEntryID {

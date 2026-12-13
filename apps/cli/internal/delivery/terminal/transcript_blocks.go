@@ -2,9 +2,9 @@ package terminal
 
 import (
 	"fmt"
-	"github.com/Tangerg/oolong/ui/core/grid"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/oolong/ui/core/grid"
 )
 
 func (t *transcriptView) appendCompleted(block conversation.Block) error {
@@ -60,46 +60,30 @@ func (t *transcriptView) placeTool(block conversation.Block, state transcriptEnt
 	if block.Tool == nil {
 		return liveTool{}, fmt.Errorf("terminal transcript: tool block %s has no call", block.ID)
 	}
-	tool := newToolBlock(t.blockPresentation(), *block.Tool)
-	if groupableTool(tool.call) {
-		group := t.addGroupedTool(block.RunID, tool)
-		return liveTool{id: group.id, block: tool, group: group.block}, nil
+	groupable := groupableTool(*block.Tool)
+	if group := t.activeToolGroup; groupable && group != nil && group.runID == block.RunID {
+		index := group.block.add(*block.Tool)
+		t.projectEntry(group.id)
+		return liveTool{toolEntry: group, index: index}, nil
 	}
-	t.sealToolGroup()
-	tool.SetExpanded(t.details)
-	id := t.place(tool, state)
-	t.history.Append(block.RunID, id)
-	t.toolViews = append(t.toolViews, trackedToolView{id: id, block: tool})
-	return liveTool{id: id, block: tool}, nil
-}
 
-func (t *transcriptView) addGroupedTool(runID string, tool *toolBlock) *trackedToolGroup {
-	group := t.activeToolGroup
-	if group == nil || group.runID != runID {
-		t.sealToolGroup()
-		block := newToolGroupBlock(t.theme, t.glyphs, t.details)
-		block.Add(tool)
-		group = &trackedToolGroup{runID: runID, block: block}
-		group.id = t.place(block, liveEntry)
-		t.history.Append(runID, group.id)
-		t.toolViews = append(t.toolViews, trackedToolView{id: group.id, block: block})
-		t.activeToolGroup = group
-		return group
+	t.sealToolGroup()
+	tool := newToolBlock(t.blockPresentation(), *block.Tool)
+	tool.expanded = t.details
+	entry := &toolEntry{runID: block.RunID, block: tool}
+	if groupable {
+		state = liveEntry
+		t.activeToolGroup = entry
 	}
-	group.block.Add(tool)
-	t.projectEntry(group.id)
-	return group
+	entry.id = t.place(tool, state)
+	t.history.Append(block.RunID, entry.id)
+	return liveTool{toolEntry: entry}, nil
 }
 
 func (t *transcriptView) sealToolGroup() {
 	group := t.activeToolGroup
-	if group == nil {
-		return
-	}
-	group.block.Seal()
-	t.projectEntry(group.id)
 	t.activeToolGroup = nil
-	if group.block.ReadyToFinish() {
+	if group != nil && !group.block.running() {
 		t.settleEntry(group.id)
 	}
 }

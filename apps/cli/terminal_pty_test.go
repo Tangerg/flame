@@ -349,6 +349,12 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	if strings.Count(visible, "FIRST_WINDOW") != 1 || strings.Count(visible, "LAST_WINDOW") != 1 || strings.Contains(visible, "UNREQUESTED_") {
 		t.Fatalf("grouped reads lost their requested windows:\n%s", visible)
 	}
+	writeTerminalInput(t, session, "\x0f")
+	waitForVisibleTerminalText(t, session, "tool details collapsed")
+	writeTerminalInput(t, session, "\t\x1b[Av")
+	waitForVisibleTerminalText(t, session, "Reader", "2 resource operations", "total_lines", "FIRST_WINDOW")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "branch completed")
 	quitInteractiveSession(t, session)
 }
 

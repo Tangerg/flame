@@ -35,6 +35,7 @@ type readerSurface struct {
 	searchDialog *presentationDialog
 	searchField  *base.Text
 	shown        *readerQuery
+	source       *toolBlock
 
 	tasks   taskRunner
 	status  *statusView
@@ -139,16 +140,26 @@ func (r *readerSurface) load(query *readerQuery, read func(context.Context) (rea
 }
 
 func (r *readerSurface) open(query *readerQuery, document readerDocument) {
-	r.openTarget(readerTarget{document: document})
+	r.releaseDocument()
 	r.shown = query
+	r.pane.Find("")
+	r.replace(document, readerAtTop)
+	r.dialog.Show()
 }
 
 func (r *readerSurface) openTarget(target readerTarget) {
-	r.tasks.operations.Cancel(readerDocumentOperation)
-	r.shown = nil
-	r.pane.Open(target)
-	r.dialog.Controller().SetDescription(target.document.Title)
-	r.dialog.Show()
+	r.open(nil, target.readerDocument())
+	if tool, ok := target.(*toolBlock); ok {
+		r.source = tool
+		tool.onChange = func() {
+			r.replace(tool.readerDocument(), r.pane.refreshPlacement())
+		}
+	}
+}
+
+func (r *readerSurface) replace(document readerDocument, placement readerPlacement) {
+	r.pane.replace(document, placement)
+	r.dialog.Controller().SetDescription(r.pane.title)
 }
 
 func (r *readerSurface) showing(query *readerQuery) bool {
@@ -157,7 +168,7 @@ func (r *readerSurface) showing(query *readerQuery) bool {
 
 func (r *readerSurface) update(query *readerQuery, document readerDocument) {
 	if r.showing(query) {
-		r.pane.replace(document, r.pane.placementFor(readerKeepsPlace))
+		r.replace(document, r.pane.refreshPlacement())
 	}
 }
 
@@ -189,23 +200,35 @@ func (r *readerSurface) reload() {
 	})
 }
 
-func (r *readerSurface) dismiss() {
+func (r *readerSurface) releaseDocument() {
 	r.tasks.operations.Cancel(readerDocumentOperation)
 	r.shown = nil
-	r.pane.CloseDocument()
+	if r.source != nil {
+		r.source.onChange = nil
+		r.source = nil
+	}
+	r.pane.interruptSelectionGesture()
+}
+
+func (r *readerSurface) dismiss() {
+	r.releaseDocument()
 	r.searchDialog.Dismiss()
 	r.dialog.Dismiss()
 }
 
-func (r *readerSurface) observingSource() bool { return r.pane.ObservingSource() }
+func (r *readerSurface) observingSource() bool { return r.source != nil }
 
-func (r *readerSurface) shutdown() { r.pane.Shutdown() }
+func (r *readerSurface) shutdown() {
+	r.releaseDocument()
+	r.pane.Shutdown()
+}
 
 var _ interface{ Element() scene.Element } = (*readerPane)(nil)
 
 func (a *app) OpenReader() {
-	target, ok := a.transcript.selectedReaderTarget()
-	if !ok {
+	a.transcript.ensureSelection()
+	target := a.transcript.readerTargetForSelected()
+	if target == nil {
 		a.status.note("select a readable transcript entry")
 		return
 	}

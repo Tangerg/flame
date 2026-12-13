@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -21,130 +22,232 @@ const (
 	toolContentInset   = 2
 )
 
-type toolDisclosure interface {
-	grid.Drawable
-	SetExpanded(bool)
-	Expandable() bool
-	Expanded() bool
-	ToggleExpanded() bool
+type toolRow struct {
+	call     conversation.ToolCall
+	label    string
+	sections []toolSection
+	body     []grid.Drawable
+}
+
+func (r *toolRow) expandable() bool {
+	return r.call.Status == conversation.ToolRunning || len(r.sections) > 0
 }
 
 type toolBlock struct {
 	theme    kit.Theme
 	glyphs   kit.Glyphs
 	syntax   highlight.Renderer
-	call     conversation.ToolCall
-	label    string
-	sections []toolSection
+	rows     []toolRow
 	expanded bool
-	body     []grid.Drawable
-	readerDocumentObservers
+	onChange func()
 }
 
 var (
 	_ grid.Drawable  = (*toolBlock)(nil)
 	_ text.Projector = (*toolBlock)(nil)
-	_ toolDisclosure = (*toolBlock)(nil)
+	_ readerTarget   = (*toolBlock)(nil)
 )
 
 func newToolBlock(p blockPresentation, call conversation.ToolCall) *toolBlock {
 	t := &toolBlock{theme: p.Theme, glyphs: p.Glyphs, syntax: p.Syntax}
-	t.Update(call)
+	t.add(call)
 	return t
 }
 
-func (t *toolBlock) Update(call conversation.ToolCall) {
-	t.call = call.Clone()
-	t.rebuild()
+func (t *toolBlock) add(call conversation.ToolCall) int {
+	index := len(t.rows)
+	t.rows = append(t.rows, toolRow{})
+	t.update(index, call)
+	return index
 }
 
-func (t *toolBlock) AppendOutput(chunk string) {
+func (t *toolBlock) update(index int, call conversation.ToolCall) {
+	row := &t.rows[index]
+	row.call = call.Clone()
+	row.label = toolLabel(row.call)
+	t.refresh(row)
+}
+
+func (t *toolBlock) appendOutput(index int, chunk string) {
 	if chunk == "" {
 		return
 	}
-	t.call.Output += chunk
-	t.rebuild()
+	row := &t.rows[index]
+	row.call.Output += chunk
+	t.refresh(row)
 }
 
-func (t *toolBlock) SetExpanded(expanded bool) { t.expanded = expanded && t.Expandable() }
-
-func (t *toolBlock) Expandable() bool {
-	return t.call.Status == conversation.ToolRunning || len(t.sections) > 0
-}
-
-func (t *toolBlock) Expanded() bool { return t.expanded && t.Expandable() }
-
-func (t *toolBlock) ToggleExpanded() bool {
-	if !t.Expandable() {
-		t.expanded = false
-		return false
+func (t *toolBlock) refresh(row *toolRow) {
+	row.sections = toolSections(row.call, inlineToolDetail)
+	row.body = nil
+	if t.onChange != nil {
+		t.onChange()
 	}
-	t.expanded = !t.expanded
-	return t.expanded
 }
 
-func (t *toolBlock) HeightForWidth(width int) int {
-	rows := 1
-	if t.Expanded() {
-		for _, block := range t.detailBlocks() {
-			rows = layout.Sum(rows, block.HeightForWidth(max(width-toolContentInset, 1)))
+func (t *toolBlock) running() bool {
+	for i := range t.rows {
+		if t.rows[i].call.Status == conversation.ToolRunning {
+			return true
 		}
 	}
-	return layout.Sum(rows, 1)
+	return false
+}
+
+func (t *toolBlock) expandable() bool {
+	for i := range t.rows {
+		if t.rows[i].expandable() {
+			return true
+		}
+	}
+	return false
+}
+
+func (t *toolBlock) showingDetails() bool { return t.expanded && t.expandable() }
+
+func (t *toolBlock) HeightForWidth(width int) int {
+	if len(t.rows) == 1 {
+		return t.rowHeight(&t.rows[0], width, t.expanded)
+	}
+	height := 2
+	if t.showingDetails() {
+		for i := range t.rows {
+			height = layout.Sum(height, t.rowHeight(&t.rows[i], max(width-toolContentInset, 1), true))
+		}
+	}
+	return height
+}
+
+func (t *toolBlock) rowHeight(row *toolRow, width int, expanded bool) int {
+	height := 2
+	if expanded {
+		for _, block := range t.detailBlocks(row) {
+			height = layout.Sum(height, block.HeightForWidth(max(width-toolContentInset, 1)))
+		}
+	}
+	return height
+}
+
+func (t *toolBlock) detailBlocks(row *toolRow) []grid.Drawable {
+	if row.body == nil {
+		row.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Syntax: t.syntax}, row.sections, inlineToolDetail)
+	}
+	return row.body
 }
 
 func (t *toolBlock) Draw(view grid.View) {
+	if len(t.rows) == 1 {
+		t.drawRow(view, &t.rows[0], t.expanded)
+		return
+	}
 	width, height := view.Size()
 	if width <= 0 || height <= 0 {
 		return
 	}
-	toggle, label, right, statusStyle := t.header()
-	contentRows := min(t.HeightForWidth(width)-1, height)
-	for row := range contentRows {
-		view.Text(0, row, t.glyphs.Vertical.String(), statusStyle)
-	}
-
-	contentWidth := max(width-toolContentInset, 0)
-	if contentWidth <= 0 {
+	t.drawHeader(view, t.groupHeader(), t.HeightForWidth(width), t.expanded)
+	if !t.showingDetails() {
 		return
 	}
-	toggleStyle := t.theme.Muted
-	if t.Expanded() {
-		toggleStyle = t.theme.Accent
-	}
-	view.Text(toolContentInset, 0, toggle, toggleStyle)
-	labelX := toolContentInset + text.Width(toggle) + 1
-	labelLimit := width
-	if right != "" && text.Width(right)+text.Width(toggle)+2 < contentWidth {
-		rightWidth := text.Width(right)
-		view.Text(width-rightWidth, 0, right, statusStyle)
-		labelLimit = width - rightWidth - 1
-	}
-	if labelWidth := labelLimit - labelX; labelWidth > 0 {
-		text.Of(label, t.theme.Text).Truncate(labelWidth, t.glyphs.Ellipsis).Draw(view, labelX, 0)
-	}
-	if !t.Expanded() {
-		return
-	}
-	y, bodyWidth := 1, max(width-toolContentInset, 0)
-	for _, block := range t.detailBlocks() {
-		rows := block.HeightForWidth(max(bodyWidth, 1))
+	y, childWidth := 1, max(width-toolContentInset, 1)
+	for i := range t.rows {
 		if y >= height {
 			return
 		}
+		row := &t.rows[i]
+		rows := t.rowHeight(row, childWidth, true)
+		t.drawRow(view.Sub(grid.Area(toolContentInset, y, childWidth, min(rows, height-y))), row, true)
+		y += rows
+	}
+}
+
+func (t *toolBlock) drawRow(view grid.View, row *toolRow, expanded bool) {
+	width, height := view.Size()
+	if width <= 0 || height <= 0 {
+		return
+	}
+	t.drawHeader(view, t.rowHeader(row), t.rowHeight(row, width, expanded), expanded)
+	if !expanded || width <= toolContentInset {
+		return
+	}
+	y, bodyWidth := 1, width-toolContentInset
+	for _, block := range t.detailBlocks(row) {
+		if y >= height {
+			return
+		}
+		rows := block.HeightForWidth(bodyWidth)
 		block.Draw(view.Sub(grid.Area(toolContentInset, y, bodyWidth, min(rows, height-y))))
 		y += rows
 	}
 }
 
+type toolHeader struct {
+	label, status string
+	style         grid.Style
+	expandable    bool
+}
+
+func (t *toolBlock) toggle(header toolHeader, expanded bool) string {
+	if !header.expandable {
+		return t.glyphs.Bullet
+	}
+	if expanded {
+		return t.glyphs.Expanded
+	}
+	return t.glyphs.Collapsed
+}
+
+func (t *toolBlock) drawHeader(view grid.View, header toolHeader, rows int, expanded bool) {
+	width, height := view.Size()
+	for row := range min(rows-1, height) {
+		view.Text(0, row, t.glyphs.Vertical.String(), header.style)
+	}
+	if width <= toolContentInset {
+		return
+	}
+	toggle := t.toggle(header, expanded)
+	toggleStyle := t.theme.Muted
+	if expanded && header.expandable {
+		toggleStyle = t.theme.Accent
+	}
+	view.Text(toolContentInset, 0, toggle, toggleStyle)
+	labelX := toolContentInset + text.Width(toggle) + 1
+	limit := width
+	if n := text.Width(header.status); n > 0 && n+labelX+1 < width {
+		view.Text(width-n, 0, header.status, header.style)
+		limit = width - n - 1
+	}
+	if limit > labelX {
+		text.Of(header.label, t.theme.Text).Truncate(limit-labelX, t.glyphs.Ellipsis).Draw(view, labelX, 0)
+	}
+}
+
+func (t *toolBlock) headerRow(header toolHeader, expanded bool) text.Row {
+	value := strings.TrimSpace(t.toggle(header, expanded) + " " + header.label + " " + header.status)
+	return text.Row{Content: text.Of(value, t.theme.Text)}
+}
+
 func (t *toolBlock) Rows(width int) []text.Row {
-	toggle, label, right, _ := t.header()
-	left := toggle + " " + label
-	header := strings.TrimSpace(left + " " + right)
-	rows := []text.Row{{Content: text.Of(header, t.theme.Text)}}
-	if t.Expanded() {
+	if len(t.rows) == 1 {
+		return t.rowText(&t.rows[0], width, t.expanded)
+	}
+	rows := []text.Row{t.headerRow(t.groupHeader(), t.expanded)}
+	if t.showingDetails() {
+		for i := range t.rows {
+			copied := t.rowText(&t.rows[i], max(width-toolContentInset, 1), true)
+			for index := range copied {
+				copied[index].Offset += toolContentInset
+			}
+			rows = append(rows, copied...)
+		}
+	}
+	return append(rows, text.Row{})
+}
+
+func (t *toolBlock) rowText(row *toolRow, width int, expanded bool) []text.Row {
+	rows := []text.Row{t.headerRow(t.rowHeader(row), expanded)}
+	if expanded {
 		bodyWidth := max(width-toolContentInset, 1)
-		for _, block := range t.detailBlocks() {
+		for _, block := range t.detailBlocks(row) {
 			height := block.HeightForWidth(bodyWidth)
 			if copyable, ok := block.(text.Projector); ok {
 				copied := copyable.Rows(bodyWidth)
@@ -163,17 +266,10 @@ func (t *toolBlock) Rows(width int) []text.Row {
 	return append(rows, text.Row{})
 }
 
-func (t *toolBlock) header() (toggle, label, status string, statusStyle grid.Style) {
-	toggle = t.glyphs.Bullet
-	if t.Expandable() {
-		toggle = t.glyphs.Collapsed
-	}
-	if t.Expanded() {
-		toggle = t.glyphs.Expanded
-	}
-	label = t.label
-	statusStyle = t.theme.Muted
-	switch t.call.Status {
+func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
+	var status string
+	statusStyle := t.theme.Muted
+	switch row.call.Status {
 	case conversation.ToolRunning:
 		status = t.glyphs.Marker + " running"
 		statusStyle = t.theme.Info
@@ -187,34 +283,67 @@ func (t *toolBlock) header() (toggle, label, status string, statusStyle grid.Sty
 		status = t.glyphs.Bullet + " canceled"
 		statusStyle = t.theme.Warning
 	default:
-		status = string(t.call.Status)
+		status = string(row.call.Status)
 	}
-	if t.call.ExitCode != nil && *t.call.ExitCode != 0 {
-		status += " exit " + strconv.Itoa(*t.call.ExitCode)
+	if row.call.ExitCode != nil && *row.call.ExitCode != 0 {
+		status += " exit " + strconv.Itoa(*row.call.ExitCode)
 	}
-	if t.call.Duration > 0 {
-		status += " " + format.Duration(t.call.Duration)
+	if row.call.Duration > 0 {
+		status += " " + format.Duration(row.call.Duration)
 	}
-	return toggle, label, strings.TrimSpace(status), statusStyle
+	return toolHeader{label: row.label, status: strings.TrimSpace(status), style: statusStyle, expandable: row.expandable()}
 }
 
-func (t *toolBlock) rebuild() {
-	t.label = toolLabel(t.call)
-	t.sections = toolSections(t.call, inlineToolDetail)
-	t.body = nil
-	t.notify()
-}
-
-func (t *toolBlock) detailBlocks() []grid.Drawable {
-	if t.body == nil {
-		t.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Syntax: t.syntax}, t.sections, inlineToolDetail)
+func (t *toolBlock) groupHeader() toolHeader {
+	var status string
+	label := fmt.Sprintf("%d resource operations", len(t.rows))
+	running, failed, canceled := 0, 0, 0
+	for i := range t.rows {
+		switch t.rows[i].call.Status {
+		case conversation.ToolRunning:
+			running++
+		case conversation.ToolError:
+			failed++
+		case conversation.ToolCanceled:
+			canceled++
+		case conversation.ToolOK:
+		}
 	}
-	return t.body
+	style := t.theme.Success
+	switch {
+	case failed > 0:
+		status, style = countedNoun(failed, "error"), t.theme.Danger
+	case running > 0:
+		status, style = fmt.Sprintf("%d running", running), t.theme.Info
+	case canceled > 0:
+		status, style = fmt.Sprintf("%d canceled", canceled), t.theme.Warning
+	default:
+		status = fmt.Sprintf("%d done", len(t.rows))
+	}
+	return toolHeader{label: label, status: status, style: style, expandable: t.expandable()}
 }
 
 func (t *toolBlock) readerDocument() readerDocument {
-	_, _, status, _ := t.header()
-	return readerDocument{Title: t.label, Detail: status, Sections: toolSections(t.call, fullToolDetail)}
+	if len(t.rows) == 1 {
+		row := &t.rows[0]
+		header := t.rowHeader(row)
+		return readerDocument{Title: header.label, Detail: header.status, Sections: toolSections(row.call, fullToolDetail)}
+	}
+	group := t.groupHeader()
+	document := readerDocument{Title: group.label, Detail: group.status}
+	for index := range t.rows {
+		row := &t.rows[index]
+		header := t.rowHeader(row)
+		prefix := fmt.Sprintf("%d. %s", index+1, header.label)
+		document.Sections = append(document.Sections, toolSection{
+			Title: prefix, Style: toolSectionParagraph, Text: header.status,
+		})
+		for _, section := range toolSections(row.call, fullToolDetail) {
+			section.Title = prefix + format.Separator + section.Title
+			document.Sections = append(document.Sections, section)
+		}
+	}
+	return document
 }
 
 // The transcript shows a bounded inline detail; the reader and approval dialog show all of it.

@@ -93,7 +93,7 @@ The rule covers the error path too: the Runtime validates a problem before proje
 
 A Tool block records the Runtime source kind and model-visible name. Only a built-in source selects the SDK's argument and result types and derives a presentation category. The CLI encodes arguments once for inspection and editing and retains Runtime's result JSON verbatim. Unknown fields remain available in the full reader.
 
-Each live Tool call owns one transcript position, which can belong to a group. Collapsed entries hold the label and inline sections. Expansion builds their display blocks on demand. The reader subscribes to changes and reads the current document from its source. File previews use the recorded starting line and omit line numbers when a shortened excerpt skips lines.
+Each Tool call occupies one row in a transcript entry. Adjacent resource operations in the same Run can share an entry. The entry alone owns expansion for all its rows. Collapsed entries hold labels and inline sections. Expansion builds their display blocks on demand. Selecting an entry does not materialize its full tool results. Only the open reader subscribes to changes and reads the current document from the entry. File previews use the recorded starting line and omit line numbers when a shortened excerpt skips lines.
 
 Management, catalog, and workspace queries transfer fresh Runtime results to their consumer. The adapter does not clone them again. Synchronous calls borrow inputs; a component retaining mutable data acquires its own copy at that boundary, including immutable profiles and live event projections. Test bindings follow the same ownership contracts as Runtime.
 

@@ -1,8 +1,9 @@
 package terminal
 
 import (
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"strings"
+
+	"github.com/Tangerg/oolong/ui/core/grid"
 
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -19,11 +20,11 @@ const (
 	disclosureExpanded
 )
 
-func disclosureOf(tool toolDisclosure) entryDisclosure {
+func disclosureOf(tool *toolBlock) entryDisclosure {
 	switch {
-	case tool == nil || !tool.Expandable():
+	case tool == nil || !tool.expandable():
 		return disclosureFixed
-	case tool.Expanded():
+	case tool.expanded:
 		return disclosureExpanded
 	default:
 		return disclosureCollapsed
@@ -199,41 +200,35 @@ func (t *transcriptView) revealSelected() {
 	}
 }
 
-func (t *transcriptView) tool(id transcriptEntryID) toolDisclosure {
-	for _, tracked := range t.toolViews {
-		if tracked.id == id {
-			return tracked.block
-		}
+func (t *transcriptView) tool(id transcriptEntryID) *toolBlock {
+	entry := t.entries[id]
+	if entry == nil {
+		return nil
 	}
-	return nil
+	tool, _ := entry.content.(*toolBlock)
+	return tool
 }
 
 func (t *transcriptView) toggleSelected() bool {
-	return t.mutateSelectedDisclosure(func(tool toolDisclosure) {
-		tool.ToggleExpanded()
-	})
+	if t.selected != nil {
+		if tool := t.tool(*t.selected); tool != nil {
+			return t.setSelectedExpanded(!tool.expanded)
+		}
+	}
+	return true
 }
 
 func (t *transcriptView) setSelectedExpanded(expanded bool) bool {
-	return t.mutateSelectedDisclosure(func(tool toolDisclosure) {
-		tool.SetExpanded(expanded)
-	})
-}
-
-func (t *transcriptView) mutateSelectedDisclosure(mutate func(toolDisclosure)) bool {
 	if t.selected == nil {
 		return true
 	}
 	tool := t.tool(*t.selected)
-	if tool == nil || !tool.Expandable() {
+	if tool == nil || !tool.expandable() || tool.expanded == expanded {
 		return true
 	}
-	before := tool.Expanded()
-	mutate(tool)
-	if tool.Expanded() != before {
-		t.projectEntry(*t.selected)
-		t.revealSelected()
-	}
+	tool.expanded = expanded
+	t.projectEntry(*t.selected)
+	t.revealSelected()
 	t.announceSelection()
 	return true
 }
@@ -278,24 +273,19 @@ func (t *transcriptView) announceSelection() {
 		t.onSelection(nil)
 		return
 	}
-	_, readable := t.readerTargetForSelected()
-	t.onSelection(&transcriptSelection{disclosure: disclosureOf(t.tool(*t.selected)), readable: readable})
+	t.onSelection(&transcriptSelection{
+		disclosure: disclosureOf(t.tool(*t.selected)),
+		readable:   t.readerTargetForSelected() != nil,
+	})
 }
 
-func (t *transcriptView) selectedReaderTarget() (readerTarget, bool) {
+func (t *transcriptView) readerTargetForSelected() readerTarget {
 	if t.selected == nil {
-		t.ensureSelection()
-	}
-	return t.readerTargetForSelected()
-}
-
-func (t *transcriptView) readerTargetForSelected() (readerTarget, bool) {
-	if t.selected == nil {
-		return readerTarget{}, false
+		return nil
 	}
 	entry := t.entries[*t.selected]
 	if entry == nil || entry.content == nil {
-		return readerTarget{}, false
+		return nil
 	}
 	return readerTargetForBlock(entry.content, t.readerWidth())
 }
@@ -304,17 +294,17 @@ func (t *transcriptView) readerWidth() int {
 	return max(t.content.Layout().Width()-transcriptEntryInset, minimumCopyWidth)
 }
 
-func readerTargetForBlock(block grid.Drawable, width int) (readerTarget, bool) {
-	if source, ok := block.(readerDocumentSource); ok {
-		return readerTarget{document: source.readerDocument(), source: source}, true
+func readerTargetForBlock(block grid.Drawable, width int) readerTarget {
+	if source, ok := block.(readerTarget); ok {
+		return source
 	}
 	copyable, ok := block.(text.Projector)
 	if !ok {
-		return readerTarget{}, false
+		return nil
 	}
 	value := copyableRowsText(copyable.Rows(width))
 	if strings.TrimSpace(value) == "" {
-		return readerTarget{}, false
+		return nil
 	}
 	title := "Transcript entry"
 	switch block := block.(type) {
@@ -329,8 +319,8 @@ func readerTargetForBlock(block grid.Drawable, width int) (readerTarget, bool) {
 			title = block.Label
 		}
 	}
-	return readerTarget{document: readerDocument{
+	return readerDocument{
 		Title:    title,
 		Sections: []toolSection{{Style: toolSectionCode, Text: value}},
-	}}, true
+	}
 }

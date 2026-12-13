@@ -1,10 +1,10 @@
 package terminal
 
 import (
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"slices"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -13,25 +13,14 @@ func snapshotTranscriptEntry(entry *transcriptEntry) *transcriptEntry {
 	return newTranscriptEntry(entry.theme, entry.glyphs, snapshotTranscriptBlock(entry.content))
 }
 
-func snapshotToolBlock(block *toolBlock) *toolBlock {
-	copied := *block
-	copied.call = block.call.Clone()
-	copied.body = slices.Clone(block.body)
-	copied.readerDocumentObservers = readerDocumentObservers{}
-	return &copied
-}
-
 func snapshotTranscriptBlock(block grid.Drawable) grid.Drawable {
 	switch value := block.(type) {
 	case *toolBlock:
-		return snapshotToolBlock(value)
-	case *toolGroupBlock:
 		copied := *value
-		copied.readerDocumentObservers = readerDocumentObservers{}
-		copied.tools = make([]*toolBlock, len(value.tools))
-		for index, tool := range value.tools {
-			copied.tools[index] = snapshotToolBlock(tool)
-		}
+		copied.onChange = nil
+		// Rows replace their call data and sections on update. Only the row
+		// slice and its lazy render caches belong to this frame.
+		copied.rows = slices.Clone(value.rows)
 		return &copied
 	case *questionBlock:
 		return newQuestionBlock(value.theme, value.glyphs, value.question)
