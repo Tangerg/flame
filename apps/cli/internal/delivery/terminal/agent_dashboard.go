@@ -218,6 +218,22 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 
 func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	d := s.dashboard
+	width, height := view.Size()
+	hint := "enter open   esc back"
+	if d.searching || !s.picker.query.Controller().Empty() {
+		hint = "enter open   esc clear search"
+	} else if d.vim {
+		hint += "   j/k move   / search"
+	} else {
+		hint += "   up/down move"
+	}
+	if d.activeRunID != "" {
+		hint += "   ctrl+x stop"
+	}
+	text.Of(hint, s.theme.Subtle).Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, height-1)
+	if height < 2 {
+		return
+	}
 	line := "ctrl+g group   ctrl+t favorite   ctrl+r rename"
 	if key := firstKey(d.keys, newSession); key != "" {
 		line += "   " + key + " new"
@@ -225,15 +241,7 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	if s.catalog.traversal.Cursor() != "" {
 		line = "alt+l load more   " + line
 	}
-	view.Text(0, 0, line, s.theme.Context)
-	hint := "enter open   esc back"
-	if d.vim {
-		hint = "j/k move   / search   " + hint
-	}
-	if d.activeRunID != "" {
-		hint += "   ctrl+x stop"
-	}
-	view.Text(0, 1, hint, s.theme.Subtle)
+	text.Of(line, s.theme.Context).Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, 0)
 }
 
 func (s *sessionCenterPane) drawAgentPreview(view grid.View, session conversation.Session) {

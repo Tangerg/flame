@@ -79,7 +79,7 @@ func (a *app) startVoice() error {
 			},
 		},
 		Scope: a.prompt.theme.Scope(), Glyphs: a.transcript.glyphs,
-		Where: layout.Placement{Width: standardDialogWidth, Height: 7, Anchor: layout.Bottom},
+		Where: layout.Placement{Width: compactDialogWidth, Height: 7},
 	})
 	a.voice = v
 	v.dialog.Show()
