@@ -40,7 +40,7 @@ export function FileWorkspace() {
   const t = useT();
   const { feedback, run, reset } = useAsyncFeedback();
   const folder = use(WorkspaceFolderContext);
-  const viewId = use(FileReaderViewContext);
+  const { viewId, headerTitle } = use(FileReaderViewContext);
   const viewer = workspaceAccess.navigation.useFileViewer(viewId, folder?.id);
   const path = viewer?.intent.path;
   const inspection = useWorkspaceInspection();
@@ -92,6 +92,7 @@ export function FileWorkspace() {
         ])}
         workspace={workspace}
         viewer={viewer}
+        headerTitle={headerTitle}
         folderVisitId={folder?.id}
         navigation={
           browse ? (

@@ -611,8 +611,12 @@ directory starts at the filename's edge and stays on one line, keeping its last
 components visible when clipped. Clipped names and directories reveal the full
 path on hover or keyboard focus. Line and read status stay below the directory.
 Reading mode and contextual actions share a control row that wraps within the
-pane. Markdown starts at the control row’s leading edge in both the Dock and
-the main pane. File tree hover, selection and focus share the directory’s row
+pane. When the window or a single Dock tab already names the file and there
+is no directory, range or read status to show, move tree navigation onto that
+row and omit the repeated filename. A folder visit keeps the file identity
+because the window identifies the folder. Markdown starts at the control row’s
+leading edge in both the Dock and the main pane. File tree hover, selection
+and focus share the directory’s row
 inset. Opening a file from the tree moves focus to its return action. Returning
 restores the tree cursor. Selection changes preserve focus already placed in
 another region. Copy feedback appears only after the clipboard accepts the
@@ -673,6 +677,9 @@ Escape clears the query, then returns to the opener or the conversation when
 the field is empty. Panel tabs and a search button appear while reading a panel,
 including Task Overview. Find a panel stays at the trailing edge of the panel
 toolbar. Material-specific actions come before it.
+One panel uses the available title space without a selection fill. Keep the
+tab's close action, keyboard support and context menu. Multiple tabs use
+bounded labels, an active fill and overflow fades.
 Both ways to browse put a switch-to group above overview and outputs, files
 and changes, task activity, and environment and diagnostics. The switch-to group
 includes file previews and retained tabs whose plugin is unavailable. Both

@@ -296,12 +296,14 @@ function FileReadNotice({
 export function FilePreview({
   workspace,
   viewer,
+  headerTitle,
   folderVisitId,
   navigation,
   fileActions,
 }: {
   workspace: ActiveSessionWorkspaceSelection;
   viewer: WorkspaceFileViewer;
+  headerTitle?: string;
   folderVisitId?: string;
   navigation?: ReactNode;
   fileActions: LocalFileActions;
@@ -370,8 +372,6 @@ export function FilePreview({
 
   const icon = fileIconName(path);
   const { name, directory } = splitFilePath(path);
-  const nameRef = useRef<HTMLSpanElement>(null);
-  const nameClamped = useClampedText(nameRef, name, undefined, filenameClips);
   const {
     refreshFailed,
     rejectedJump,
@@ -404,6 +404,20 @@ export function FilePreview({
     navigationStatus ??
     cachedStatus ??
     (positionReset ? t("file.readPosition.updated") : undefined);
+  const sub = fileSubline({
+    directory: directory ? <FileDirectory directory={directory} path={path} /> : undefined,
+    range: readable && (moreBefore || moreAfter) ? fileRangeText(t, data) : undefined,
+    statusLabel,
+    statusTone: rejectedJump ? "danger" : navigationStatus ? "accent" : "muted",
+  });
+  const showIdentity = headerTitle !== name || sub !== undefined;
+  const nameRef = useRef<HTMLSpanElement>(null);
+  const nameClamped = useClampedText(
+    nameRef,
+    showIdentity ? name : undefined,
+    undefined,
+    filenameClips,
+  );
   const unsupportedTitle = unsupported
     ? t(fileKind(path) === "image" ? "file.unsupported.image" : "file.unsupported.binary")
     : undefined;
@@ -477,29 +491,26 @@ export function FilePreview({
         </>
       }
       navigation={navigation}
-      icon={<Icon name={icon} size="sm" />}
+      icon={showIdentity ? <Icon name={icon} size="sm" /> : undefined}
       identity={
-        <Tooltip disabled={!nameClamped}>
-          <span
-            ref={nameRef}
-            role={nameClamped ? "group" : undefined}
-            aria-label={nameClamped ? name : undefined}
-            tabIndex={nameClamped ? 0 : undefined}
-            {...stylex.props(styles.textBox, vocab.truncate)}
-          >
-            {name}
-          </span>
-          <Tooltip.Content>
-            <span dir="ltr">{path}</span>
-          </Tooltip.Content>
-        </Tooltip>
+        showIdentity ? (
+          <Tooltip disabled={!nameClamped}>
+            <span
+              ref={nameRef}
+              role={nameClamped ? "group" : undefined}
+              aria-label={nameClamped ? name : undefined}
+              tabIndex={nameClamped ? 0 : undefined}
+              {...stylex.props(styles.textBox, vocab.truncate)}
+            >
+              {name}
+            </span>
+            <Tooltip.Content>
+              <span dir="ltr">{path}</span>
+            </Tooltip.Content>
+          </Tooltip>
+        ) : undefined
       }
-      sub={fileSubline({
-        directory: directory ? <FileDirectory directory={directory} path={path} /> : undefined,
-        range: readable && (moreBefore || moreAfter) ? fileRangeText(t, data) : undefined,
-        statusLabel,
-        statusTone: rejectedJump ? "danger" : navigationStatus ? "accent" : "muted",
-      })}
+      sub={sub}
       controls={
         modeSwitch ? (
           <FilePreviewMode ref={readingControlRef} mode={mode} onChange={setDisplayedMode} />

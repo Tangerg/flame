@@ -5,7 +5,9 @@ export type { WorkspaceFolderVisit };
 export const fileBrowserCompanionAttribute = "data-file-browser-companion";
 
 export const WorkspaceFolderContext = createContext<WorkspaceFolderVisit | null>(null);
-export const FileReaderViewContext = createContext("file");
+export const FileReaderViewContext = createContext<{ viewId: string; headerTitle?: string }>({
+  viewId: "file",
+});
 
 export interface FileBrowserControls {
   readonly viewId: string;

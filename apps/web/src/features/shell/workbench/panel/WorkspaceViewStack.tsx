@@ -190,6 +190,9 @@ export function WorkspaceViewStack({
           viewId === scopedFolder?.browserId || viewId === "file" ? scopedFolder : null;
         const visible = companion || (viewId === presentedViewId && shown);
         const file = fileViewIds.has(viewId);
+        const title = viewTitle(viewId);
+        const headerTitle =
+          file && !folderAtView && (main || openPanels.size === 1) ? title : undefined;
         const column = split && visible && (isBrowser || file);
         return (
           <div
@@ -211,7 +214,7 @@ export function WorkspaceViewStack({
               <PanelHost density={main && !companion ? "page" : "compact"}>
                 <FileBrowserContext value={file && visible ? fileBrowser : null}>
                   <WorkspaceFolderContext value={folderAtView}>
-                    <FileReaderViewContext value={viewId}>
+                    <FileReaderViewContext value={{ viewId, headerTitle }}>
                       <WorkspaceViewBody
                         ref={viewId === mainViewId ? mainViewRef : undefined}
                         viewId={viewId}
@@ -220,7 +223,7 @@ export function WorkspaceViewStack({
                             ? ExpiredFolder
                             : viewsById.get(viewId)?.component
                         }
-                        title={viewTitle(viewId)}
+                        title={title}
                         issue={issues.get(viewId)}
                         presentation={companion ? "companion" : presentation}
                         onClose={(origin) => {

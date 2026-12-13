@@ -20,9 +20,9 @@ export function ViewHeader({
   controls,
   actions,
 }: ViewHeaderProps) {
-  const hasIdentity =
-    navigation !== undefined || icon !== undefined || identity !== undefined || sub !== undefined;
-  const hasControls = controls !== undefined || actions !== undefined;
+  const hasIdentity = icon !== undefined || identity !== undefined || sub !== undefined;
+  const hasControls =
+    controls !== undefined || actions !== undefined || (!hasIdentity && navigation !== undefined);
   if (!hasIdentity && !hasControls) return null;
   return (
     <header data-slot="workspace-view-header" {...stylex.props(vs.contentHeader)}>
@@ -40,6 +40,7 @@ export function ViewHeader({
       )}
       {hasControls && (
         <div data-slot="workspace-view-controls" {...stylex.props(vs.headerControls)}>
+          {!hasIdentity && navigation}
           {controls}
           {actions !== undefined && <div {...stylex.props(vs.headerActions)}>{actions}</div>}
         </div>

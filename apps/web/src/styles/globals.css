@@ -773,6 +773,13 @@ body:has([data-slot="notification-toast"])
   scrollbar-width: none;
 }
 
+.agent-dock-tabs[data-single] {
+  --dock-tab-active-surface: transparent;
+  --dock-tab-active-hover-surface: var(--wash-hover);
+  --dock-label-limit: none;
+  --dock-tab-edge: 0px;
+}
+
 .agent-dock-tabs::-webkit-scrollbar {
   display: none;
 }

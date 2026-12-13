@@ -181,7 +181,7 @@ const styles = stylex.create({
     display: "inline-flex",
     height: "100%",
     minWidth: 0,
-    maxWidth: "calc(var(--spacing) * 40)",
+    maxWidth: "var(--dock-label-limit, calc(var(--spacing) * 40))",
     alignItems: "center",
     gap: space.s1_5,
     borderRadius: "inherit",
@@ -192,7 +192,7 @@ const styles = stylex.create({
     color: "inherit",
   },
   labelClosable: { paddingInlineStart: "var(--dock-tab-inset)", paddingInlineEnd: space.s1 },
-  qualifiedFile: { maxWidth: "calc(var(--spacing) * 48)", gap: space.s1 },
+  qualifiedFile: { maxWidth: "var(--dock-label-limit, calc(var(--spacing) * 48))", gap: space.s1 },
   fileName: { flexShrink: 0, maxWidth: "60%" },
   fileDirectory: { minWidth: 0, color: color.muted, fontWeight: weight.regular },
   tabAction: {
@@ -500,6 +500,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
       ref={rootRef}
       tabIndex={-1}
       hidden={tabs.length === 0}
+      data-single={tabs.length === 1 ? "" : undefined}
       className={tabs.length ? "agent-dock-tabs" : undefined}
     >
       <span role="status" aria-live="polite" className="sr-only">
