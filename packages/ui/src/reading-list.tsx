@@ -512,13 +512,19 @@ export function ReadingList<T>({
       setFocused(null);
       setComposing(null);
     };
+    const focusLost = (event: FocusEvent) => {
+      // Clicking a non-focusable surface can leave without a matching focusin.
+      if (!event.relatedTarget && focusOwner.current) focusChanged();
+    };
     selectionChanged();
     focusChanged();
     owner.addEventListener("selectionchange", selectionChanged);
     owner.addEventListener("focusin", focusChanged);
+    owner.addEventListener("focusout", focusLost);
     return () => {
       owner.removeEventListener("selectionchange", selectionChanged);
       owner.removeEventListener("focusin", focusChanged);
+      owner.removeEventListener("focusout", focusLost);
       if (frame !== undefined) view?.cancelAnimationFrame(frame);
     };
   }, [list, rowSelector]);
@@ -567,7 +573,7 @@ export function ReadingList<T>({
         estimatedItemSize={160}
         recycleItems={false}
         maintainVisibleContentPosition
-        maintainScrollAtEnd={{ animated: false }}
+        maintainScrollAtEnd={focused === null && { animated: false }}
         maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
         onReady={initialEnd.onReady}
         onLayout={initialEnd.onLayout}
@@ -592,7 +598,10 @@ export function ReadingList<T>({
                 retainFocusVisibility.current = true;
                 focusOwner.current = { key, target: event.target };
                 setFocused(key);
-                list?.cancelScroll();
+                // Let Legend retain end-follow intent during a focus-only visit.
+                const state = list?.getState();
+                if (!state?.isAtEnd || !state.isFollowingEnd)
+                  list?.cancelScroll();
                 list?.anchorVisibleContent({ key });
               }}
               onCompositionStartCapture={() => {

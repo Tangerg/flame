@@ -778,7 +778,9 @@ navigation. Clipboard receipts are projected by each host's existing Toast feed.
 Focus inside a row stays clear of the viewport’s scroll padding when it returns
 from a popup or the row reflows. A focused invalid control also reveals its
 linked, visible validation alert inside the same row when both fit. A reader’s
-wheel movement releases that reveal.
+wheel movement releases that reveal. Moving focus into a row at the followed
+end pauses maintenance. Leaving the row resumes following unless a scroll,
+selection or navigation has released it.
 The optional `maintainScrollAtEndThreshold` uses Legend's viewport fraction.
 Zero uses the physical edge tolerance for automatic end following.
 
