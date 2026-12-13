@@ -46,8 +46,13 @@ static NSArray<NSString *> *observedProperties(void) {
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
                        change:(NSDictionary *)change context:(void *)context {
-    if (context == (__bridge void *)self) [self publish:@{}];
-    else [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+    if (context != (__bridge void *)self) {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+        return;
+    }
+    // Same-document navigation can change the source of a pending capture without a commit.
+    if ([keyPath isEqualToString:@"URL"]) self.document++;
+    [self publish:@{}];
 }
 
 - (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action

@@ -395,7 +395,9 @@ no path or command from the component.
 
 On a local Desktop connection, `workspaceFiles.openBrowserPreview(element, signal, update)`
 mounts a private WebKit page at the given viewport. The Host hides the page
-when the viewport is covered or hidden. Close it by aborting the signal.
+when the viewport is covered or hidden. If positioning fails, the Host closes
+the view and reports `{ closed: true, error }` so the component can reopen it.
+Close the view explicitly by aborting the signal.
 Component retirement also releases the native view. The component gets
 navigation state and explicitly requested selections and viewport captures.
 The page receives no component context, native bridge or persistent data.

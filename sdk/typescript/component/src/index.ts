@@ -94,7 +94,7 @@ export interface BrowserPreviewState {
 export type OpenBrowserPreview = (
   viewport: HTMLElement,
   signal: AbortSignal,
-  update: (state: BrowserPreviewState) => void,
+  update: (state: BrowserPreviewState | { readonly closed: true; readonly error: string }) => void,
 ) => Promise<BrowserPreview>;
 
 export interface BrowserPreview {

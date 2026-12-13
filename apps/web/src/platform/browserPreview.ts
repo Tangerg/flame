@@ -59,24 +59,28 @@ function followBounds(
   let sent: Bounds | undefined;
   let scheduled = 0;
   let sending = false;
-  const measure = () => {
+  const measure = async () => {
     scheduled = 0;
     if (signal.aborted || sending) return;
-    const next = visibleBounds(element);
-    if (
-      sent &&
-      sent.x === next.x &&
-      sent.y === next.y &&
-      sent.width === next.width &&
-      sent.height === next.height
-    )
-      return;
-    sending = true;
-    void place(next).then(() => {
+    try {
+      const next = visibleBounds(element);
+      if (
+        sent &&
+        sent.x === next.x &&
+        sent.y === next.y &&
+        sent.width === next.width &&
+        sent.height === next.height
+      )
+        return;
+      sending = true;
+      await place(next);
       sent = next;
+      schedule();
+    } catch (error) {
+      if (!signal.aborted) failed(error);
+    } finally {
       sending = false;
-      if (!signal.aborted) schedule();
-    }, failed);
+    }
   };
   const schedule = () => {
     if (!scheduled && !signal.aborted) scheduled = requestAnimationFrame(measure);
@@ -116,8 +120,10 @@ function followBounds(
 }
 
 export function createBrowserPreview(binding: Binding): OpenBrowserPreview {
-  return async (viewport, signal, update) => {
-    signal.throwIfAborted();
+  return async (viewport, owner, update) => {
+    owner.throwIfAborted();
+    const view = new AbortController();
+    const signal = AbortSignal.any([owner, view.signal]);
     const id = DesktopMethods.OpenBrowserPreview.result.parse(
       await callDesktop(binding, "OpenBrowserPreview"),
     );
@@ -151,15 +157,9 @@ export function createBrowserPreview(binding: Binding): OpenBrowserPreview {
         await callDesktop(binding, "PlaceBrowserPreview", id, bounds);
       },
       (error) => {
-        if (!signal.aborted)
-          update({
-            url: "",
-            title: "",
-            loading: false,
-            back: false,
-            forward: false,
-            error: String(error),
-          });
+        // A native child left at the previous bounds could intercept unrelated clicks.
+        view.abort();
+        update({ closed: true, error: String(error) });
       },
     );
     const preview: BrowserPreview = {

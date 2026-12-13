@@ -47,6 +47,11 @@ export function useWebKit(
     try {
       const browser = await create(element, attempt.signal, (state) => {
         if (attempt.signal.aborted) return;
+        if ("closed" in state) {
+          close();
+          setError(state.error);
+          return;
+        }
         setPage(state);
         if (state.error !== undefined) setError(state.error);
         listener.current(state);
