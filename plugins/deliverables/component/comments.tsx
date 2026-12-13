@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Button,
+  Callout,
   Disclosure,
   FormField,
   Metadata,
@@ -65,34 +66,48 @@ function Reference({
   handoff: ReturnType<typeof useHandoff>;
   t: Translate;
 }) {
+  const message = thread.messages.at(-1)!;
+  const attach = (intent: "ask" | "suggest" | "change") => {
+    const action = {
+      ask: "Explain the question in chat. Do not edit the document, add a suggestion or post a reply.",
+      suggest:
+        "Propose changes with deliverables_suggest for review. Do not edit the document directly.",
+      change:
+        "Apply the requested change only if the target still matches. Reply to the thread naming the revision that addresses it.",
+    }[intent];
+    handoff.hand(
+      {
+        label: [t("comments." + intent), label].join(" · "),
+        text: [
+          ...selectionPreamble(document, thread.anchor.revision),
+          "Comment thread: " + thread.id + " (version " + thread.version + ")",
+          ...(thread.anchor.object
+            ? ["Object: " + JSON.stringify(thread.anchor.object)]
+            : []),
+          ...(thread.anchor.quote
+            ? ["Quoted then: " + JSON.stringify(thread.anchor.quote)]
+            : []),
+          "Original comment: " + JSON.stringify(thread.messages[0]!.body),
+          "Latest message " + message.id + ": " + JSON.stringify(message.body),
+          "Read the exact thread with deliverables_list_threads. If the thread has changed, confirm before proceeding.",
+          action,
+        ].join("\n"),
+      },
+      {
+        document: document.document.id,
+        revision: thread.anchor.revision,
+        object: thread.anchor.object,
+      },
+    );
+  };
   return (
-    <Button
-      onClick={() =>
-        handoff.hand(
-          {
-            label: `${t("comments.title")} · ${label}`,
-            text: [
-              ...selectionPreamble(document),
-              `Comment thread: ${thread.id}`,
-              `Anchored to revision ${thread.anchor.revision}${thread.anchor.object ? `, object ${thread.anchor.object}` : ""}`,
-              ...(thread.anchor.quote
-                ? [`Quoted then: ${JSON.stringify(thread.anchor.quote)}`]
-                : []),
-              `Comment: ${thread.messages[0]!.body}`,
-              "Read the thread with the Deliverables threads tool, make the change it asks for, and answer with reply naming the revision that addresses it.",
-            ].join("\n"),
-          },
-          {
-            document: document.document.id,
-            revision: thread.anchor.revision,
-            object: thread.anchor.object,
-          },
-        )
-      }
-      variant="ghost"
-    >
-      {handoff.label}
-    </Button>
+    <>
+      {(["ask", "suggest", "change"] as const).map((intent) => (
+        <Button key={intent} variant="ghost" onClick={() => attach(intent)}>
+          {t("comments." + intent)}
+        </Button>
+      ))}
+    </>
   );
 }
 
@@ -159,6 +174,7 @@ function ThreadEntry({
                       state.open({
                         id: thread.documentId,
                         revision: message.revision!,
+                        changes: true,
                       })
                     }
                     variant="ghost"
@@ -185,7 +201,10 @@ function ThreadEntry({
                   void state
                     .run(METHODS.reply, { ...target, body: reply.trim() })
                     .then((value) => {
-                      if (value) setReply("");
+                      if (value)
+                        setReply((current) =>
+                          current === reply ? "" : current,
+                        );
                     })
                 }
               >
@@ -194,10 +213,16 @@ function ThreadEntry({
               <Button
                 disabled={state.blocked}
                 onClick={() =>
-                  void state.run(
-                    thread.status === "open" ? METHODS.resolve : METHODS.reopen,
-                    target,
-                  )
+                  void state
+                    .run(
+                      thread.status === "open"
+                        ? METHODS.resolve
+                        : METHODS.reopen,
+                      { ...target, expectedVersion: thread.version },
+                    )
+                    .then((result) => {
+                      if (!result) void state.refresh();
+                    })
                 }
                 variant="ghost"
               >
@@ -265,7 +290,8 @@ export function Comments({
         body: captured,
       })
       .then((value) => {
-        if (value) setBody("");
+        if (value)
+          setBody((current) => (current.trim() === captured ? "" : current));
       });
   };
   return (
@@ -313,6 +339,14 @@ export function Comments({
               <ToggleButton value="all">{t("comments.all")}</ToggleButton>
             </ToggleButtonGroup>
           )}
+          {state.threads?.error && (
+            <Callout kind="warning">
+              {t("annotations.incomplete")} {state.threads.error}{" "}
+              <Button variant="ghost" onClick={() => void state.refresh()}>
+                {t("refresh")}
+              </Button>
+            </Callout>
+          )}
           {shown.length ? (
             <RecordGroup variant="list" aria-label={t("comments.title")}>
               {shown.map((thread) => (
@@ -328,6 +362,9 @@ export function Comments({
                 />
               ))}
             </RecordGroup>
+          ) : state.threads?.error ? null : !state.threads?.value ||
+            state.threads.loading ? (
+            <Metadata>{t("reading")}</Metadata>
           ) : (
             <Metadata>
               {t(threads.length ? "comments.noneOpen" : "comments.none")}

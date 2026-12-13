@@ -203,7 +203,21 @@ export function ArchiveList({
           >
             <RecordSummary
               title={entry.title}
-              description={formatTimestamp(entry.createdAt, dateTime)}
+              description={[
+                formatTimestamp(entry.createdAt, dateTime),
+                Number(entry.openThreads)
+                  ? t("comments.titleOpen", {
+                      count: Number(entry.openThreads),
+                    })
+                  : undefined,
+                Number(entry.pendingSuggestions)
+                  ? t("suggestions.title", {
+                      count: Number(entry.pendingSuggestions),
+                    })
+                  : undefined,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
               status={<Chip>{entry.format.toUpperCase()}</Chip>}
             />
           </RecordButton>

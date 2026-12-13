@@ -3,6 +3,7 @@ import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 import {
   STAGED_OPERATIONS,
+  contentLimits,
   formatSchema,
   officeFormatSchema,
   provenance,
@@ -97,12 +98,19 @@ const thread = z.strictObject({
   id,
   documentId: id,
   anchor,
+  version: z.number().int().positive(),
   status: threadStatus,
   createdAt: timestamp,
   updatedAt: timestamp,
   messages: z.array(threadMessage).min(1).max(LIMITS.threadMessages),
 });
 const threadTarget = z.strictObject({ id, thread: id });
+const changeStatus = threadTarget.extend({
+  expectedVersion: thread.shape.version,
+});
+const chosenOperations = z
+  .array(z.number().int().nonnegative())
+  .max(contentLimits.editOperations);
 // Edits proposed against the exact revision their author read. Adopting them
 // into a draft and saving is the person's decision; settling records it.
 const suggestionFields = z.strictObject({
@@ -123,6 +131,7 @@ export const SUGGESTION_STATUSES = [
 const pendingSuggestion = suggestionFields.extend({ status: pendingStatus });
 const settledSuggestion = suggestionFields.extend({
   status: suggestionOutcome,
+  chosen: chosenOperations,
   settledAt: timestamp,
 });
 const suggestion = z.discriminatedUnion("status", [
@@ -169,7 +178,14 @@ export const schemas = Object.freeze({
     limitsJSON: json,
   }),
   list: z.strictObject({
-    entries: z.array(header).max(LIMITS.pageSize),
+    entries: z
+      .array(
+        header.extend({
+          openThreads: z.number().int().nonnegative(),
+          pendingSuggestions: z.number().int().nonnegative(),
+        }),
+      )
+      .max(LIMITS.pageSize),
     next: id.optional(),
   }),
   readInput: z.strictObject({ id, revision: id.optional() }),
@@ -203,6 +219,19 @@ export const schemas = Object.freeze({
     provenance,
     project: project.optional(),
   }),
+  updateCells: expected.extend({
+    source: selected,
+    cells: z
+      .array(
+        z.strictObject({
+          from: z.string().min(1).max(1024),
+          to: z.string().min(1).max(1024),
+          expect: z.string(),
+        }),
+      )
+      .min(1)
+      .max(contentLimits.editOperations),
+  }),
   edit: expected.extend({
     operationsJSON: json,
     provenance: provenance.optional(),
@@ -231,7 +260,7 @@ export const schemas = Object.freeze({
   }),
   thread,
   threadMessage,
-  threadTarget,
+  changeStatus,
   threadsInput: page.extend({
     id,
     status: threadStatus.optional(),
@@ -261,6 +290,7 @@ export const schemas = Object.freeze({
     id,
     suggestion: id,
     outcome: suggestionOutcome,
+    chosen: chosenOperations,
   }),
   reply: threadTarget.extend({ body: comment, revision: id.optional() }),
   review: selected.extend({
@@ -395,6 +425,14 @@ export const definitions = [
     "model",
   ),
   method(
+    "updateCells",
+    "command",
+    "Copy reviewed cell results from an exact current workbook revision in the same project into an unchanged workbook. Preserve the source and target addresses with this edit.",
+    schemas.updateCells,
+    revision,
+    "host",
+  ),
+  method(
     "edit",
     "command",
     "Apply catalog-defined local native edits to the exact current revision. Unaffected package parts are preserved; stale revisions are refused. A new revision has no inherited render or review.",
@@ -525,16 +563,16 @@ export const definitions = [
   method(
     "resolve",
     "command",
-    "Resolve an open comment thread.",
-    threadTarget,
+    "Resolve an open comment thread only at the version the person read.",
+    changeStatus,
     thread,
     "host",
   ),
   method(
     "reopen",
     "command",
-    "Reopen a resolved comment thread.",
-    threadTarget,
+    "Reopen a resolved comment thread only at the version the person read.",
+    changeStatus,
     thread,
     "host",
   ),
@@ -557,7 +595,7 @@ export const definitions = [
   method(
     "settle",
     "command",
-    "Record that the person adopted a pending suggestion into their draft or dismissed it.",
+    "Record which zero-based operation indices were adopted into the draft, or an empty selection on dismissal. This does not publish a revision.",
     schemas.settle,
     settledSuggestion,
     "host",

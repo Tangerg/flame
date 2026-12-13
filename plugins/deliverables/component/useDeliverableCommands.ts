@@ -45,6 +45,7 @@ export const COMMAND_EFFECTS: Record<CommandMethod, CommandEffect> = {
     reload: "views",
     scoped: true,
   },
+  [METHODS.updateCells]: { notice: "revision", reload: "views" },
   [METHODS.edit]: { notice: "revision", reload: "views" },
   [METHODS.recalculate]: {
     notice: "revision",

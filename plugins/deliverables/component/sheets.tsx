@@ -53,6 +53,7 @@ import {
   type Point,
 } from "./sheets-grid";
 import { RevisionChanges, SheetChanges } from "./changes";
+import { WorkbookResults } from "./workbook-results";
 import { Comments } from "./comments";
 import { Suggestions } from "./suggestions";
 import * as token from "@flame/ui/tokens.stylex";
@@ -367,6 +368,16 @@ export function WorkbookStudio({
           )
         }
       />
+      {sheet && (
+        <WorkbookResults
+          state={state}
+          document={live.document}
+          target={sheet}
+          start={range.start}
+          disabled={!editable || dirty || !!editing}
+          t={t}
+        />
+      )}
       <Suggestions
         state={state}
         live={live}

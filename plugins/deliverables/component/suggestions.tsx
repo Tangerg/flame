@@ -69,6 +69,7 @@ function SuggestionCard<T, Operation>({
       id: suggestion.documentId,
       suggestion: suggestion.id,
       outcome,
+      chosen: outcome === "adopted" ? [...chosen].sort((a, b) => a - b) : [],
     });
   return (
     <RecordGroup>
@@ -160,7 +161,8 @@ export function Suggestions<T, Operation>({
       (entry) =>
         entry.status === "pending" && entry.documentId === live.documentId,
     ) ?? [];
-  if (!pending.length) return null;
+  const failure = state.suggestions?.error;
+  if (!pending.length && !failure) return null;
   return (
     <Disclosure defaultOpen>
       <Disclosure.Heading>
@@ -171,6 +173,14 @@ export function Suggestions<T, Operation>({
       </Disclosure.Heading>
       <Disclosure.Content>
         <Disclosure.Body>
+          {failure && (
+            <Callout kind="warning">
+              {t("annotations.incomplete")} {failure}{" "}
+              <Button variant="ghost" onClick={() => void state.refresh()}>
+                {t("refresh")}
+              </Button>
+            </Callout>
+          )}
           {pending.map((suggestion) => (
             <SuggestionCard
               key={suggestion.id}

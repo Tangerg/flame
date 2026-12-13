@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	json "encoding/json/v2"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -89,6 +90,141 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("comments survive paging, stale decisions and receipt replay", func(t *testing.T) {
+		type thread struct {
+			ID       string `json:"id"`
+			Version  int    `json:"version"`
+			Status   string `json:"status"`
+			Messages []struct {
+				Body string `json:"body"`
+			} `json:"messages"`
+		}
+		command := func(method string, in map[string]any, key string) thread {
+			t.Helper()
+			result := call(method, in, key)
+			var value thread
+			if result.Failure != nil || json.Unmarshal([]byte(result.Output), &value) != nil || value.ID == "" {
+				t.Fatalf("%s failed: %+v", method, result)
+			}
+			return value
+		}
+		comment := map[string]any{"id": first.DocumentID, "revision": first.ID, "body": "Explain this paragraph"}
+		old := command("comment", comment, "first-comment")
+		decision := func(on thread) map[string]any {
+			return map[string]any{"id": first.DocumentID, "thread": on.ID, "expectedVersion": on.Version}
+		}
+		for i := range 32 {
+			newer := command("comment", comment, fmt.Sprintf("comment-%d", i))
+			command("resolve", decision(newer), fmt.Sprintf("resolve-%d", i))
+		}
+		readOpen := func() thread {
+			t.Helper()
+			result := call("threads", map[string]any{"id": first.DocumentID, "limit": 32, "status": "open"}, "")
+			var page struct {
+				Entries []thread `json:"entries"`
+			}
+			if result.Failure != nil || json.Unmarshal([]byte(result.Output), &page) != nil || len(page.Entries) != 1 || page.Entries[0].ID != old.ID {
+				t.Fatalf("old comment missing from open threads: %+v", result)
+			}
+			return page.Entries[0]
+		}
+		readOpen()
+		reply := func(body string) thread {
+			return command("reply", map[string]any{"id": first.DocumentID, "thread": old.ID, "body": body}, body)
+		}
+		reply("first-reply")
+		current := reply("second-reply")
+		conflict := call("resolve", decision(old), "obsolete-decision")
+		if conflict.Failure == nil || conflict.Failure.Code != "thread_conflict" {
+			t.Fatalf("old view closed a changed thread: %+v", conflict)
+		}
+		closed := command("resolve", decision(current), "confirmed-close")
+		reopened := command("reopen", decision(closed), "reopen-thread")
+		if result := command("resolve", decision(current), "confirmed-close"); result.Version != closed.Version || result.Status != "resolved" {
+			t.Fatalf("lost original close receipt: %+v", result)
+		}
+		if result := readOpen(); result.Version != reopened.Version || len(result.Messages) != 3 || result.Messages[1].Body != "first-reply" || result.Messages[2].Body != "second-reply" {
+			t.Fatalf("replay changed the thread: %+v", result)
+		}
+	})
+	t.Run("draft adoption records selected edits without publishing", func(t *testing.T) {
+		offered := call("suggest", map[string]any{"id": first.DocumentID, "revision": first.ID, "note": "Edit this paragraph", "operationsJSON": operations.String()}, "paragraph-suggestion")
+		var proposal struct {
+			ID string `json:"id"`
+		}
+		if offered.Failure != nil || json.Unmarshal([]byte(offered.Output), &proposal) != nil || proposal.ID == "" {
+			t.Fatalf("suggestion failed: %+v", offered)
+		}
+		change := map[string]any{"id": first.DocumentID, "suggestion": proposal.ID, "outcome": "adopted", "chosen": []int{1}}
+		if refused := call("settle", change, "nonexistent-edit"); refused.Failure == nil || refused.Failure.Code != "invalid_suggestion" {
+			t.Fatalf("adopted a nonexistent operation: %+v", refused)
+		}
+		change["chosen"] = []int{0}
+		if settled := call("settle", change, "into-draft"); settled.Failure != nil || !strings.Contains(settled.Output, `"chosen":[0]`) {
+			t.Fatalf("selected operations missing from receipt: %+v", settled)
+		}
+	})
+	t.Run("workbook results require two current revisions", func(t *testing.T) {
+		create := func(title string) nativeRevision {
+			result := call("create", map[string]any{
+				"title": title, "format": "xlsx", "provenance": input["provenance"],
+				"contentJSON": `{"title":"Workbook","sheets":[{"name":"Data","cells":[{"address":"A1","value":{"type":"number","value":42}}]}]}`,
+			}, "workbook-"+title)
+			var revision nativeRevision
+			if result.Failure != nil || json.Unmarshal([]byte(result.Output), &revision) != nil || revision.ID == "" {
+				t.Fatalf("workbook creation failed: %+v", result)
+			}
+			t.Cleanup(func() {
+				current := call("read", map[string]any{"id": revision.DocumentID}, "")
+				var state struct {
+					Revision nativeRevision `json:"revision"`
+				}
+				if json.Unmarshal([]byte(current.Output), &state) != nil {
+					t.Errorf("read workbook for removal: %+v", current)
+					return
+				}
+				if removed := call("remove", map[string]any{"id": revision.DocumentID, "expectedRevision": state.Revision.ID}, "remove-"+title); removed.Failure != nil {
+					t.Error(removed.Failure)
+				}
+			})
+			return revision
+		}
+		source, target := create("Source"), create("Target")
+		sheet := func(revision nativeRevision) string {
+			result := call("sheets", map[string]any{"id": revision.DocumentID, "revision": revision.ID}, "")
+			var data struct {
+				LayoutJSON string `json:"layoutJSON"`
+			}
+			var layout struct {
+				Sheets []struct {
+					ID string `json:"id"`
+				} `json:"sheets"`
+			}
+			if result.Failure != nil || json.Unmarshal([]byte(result.Output), &data) != nil || json.Unmarshal([]byte(data.LayoutJSON), &layout) != nil || len(layout.Sheets) != 1 {
+				t.Fatalf("read workbook layout: %+v", result)
+			}
+			return layout.Sheets[0].ID
+		}
+		from, to := sheet(source), sheet(target)
+		update := map[string]any{"id": target.DocumentID, "expectedRevision": target.ID, "source": map[string]string{"id": source.DocumentID, "revision": source.ID}, "cells": []map[string]string{{"from": from + "!A1", "to": to + "!B1", "expect": ""}}}
+		result := call("update-cells", update, "first-transfer")
+		var revision nativeRevision
+		if result.Failure != nil || json.Unmarshal([]byte(result.Output), &revision) != nil || revision.Parent != target.ID {
+			t.Fatalf("transfer failed: %+v", result)
+		}
+		if saved := call("read", map[string]any{"id": target.DocumentID}, ""); !strings.Contains(saved.Output, source.SHA256) || !strings.Contains(saved.Output, "B1") {
+			t.Fatalf("workbook source missing: %+v", saved)
+		}
+		if stale := call("update-cells", update, "outdated-target"); stale.Failure == nil || stale.Failure.Code != "revision_conflict" {
+			t.Fatalf("overwrote newer target: %+v", stale)
+		}
+		update["id"] = source.DocumentID
+		update["expectedRevision"] = source.ID
+		update["source"] = map[string]string{"id": target.DocumentID, "revision": target.ID}
+		if stale := call("update-cells", update, "outdated-source"); stale.Failure == nil || stale.Failure.Code != "revision_conflict" {
+			t.Fatalf("accepted outdated source: %+v", stale)
+		}
+	})
 	editInput := map[string]any{"id": first.DocumentID, "expectedRevision": first.ID, "operationsJSON": operations.String()}
 	edited := call("edit", editInput, "original-edit")
 	var second nativeRevision

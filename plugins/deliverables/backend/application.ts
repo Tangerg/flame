@@ -409,6 +409,13 @@ export class Application {
           command,
           now,
         );
+      case "updateCells":
+        return this.#preparation.prepareCellUpdate(
+          context,
+          schemas.updateCells.parse(input),
+          command,
+          now,
+        );
       case "edit": {
         const value = schemas.edit.parse(input);
         return this.#preparation.prepareRevision(
@@ -543,6 +550,7 @@ export class Application {
             value.id,
             value.suggestion,
             value.outcome,
+            value.chosen,
             now,
           );
       }
@@ -567,11 +575,13 @@ export class Application {
         };
       }
       default: {
-        const value = schemas.threadTarget.parse(input);
+        const value = schemas.changeStatus.parse(input);
         return () => {
           const thread = this.#archive.thread(value.id, value.thread);
           return this.#archive.saveThread(
-            operation === "resolve" ? thread.resolve(now) : thread.reopen(now),
+            operation === "resolve"
+              ? thread.resolve(value.expectedVersion, now)
+              : thread.reopen(value.expectedVersion, now),
           );
         };
       }

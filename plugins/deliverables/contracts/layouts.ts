@@ -159,3 +159,14 @@ export const documentLayoutSchema = z.strictObject({
 export type DocumentLayout = z.infer<typeof documentLayoutSchema>;
 export type BlockView = DocumentLayout["blocks"][number];
 export type ParagraphView = Extract<BlockView, { kind: "paragraph" }>;
+
+// An imported formula cache is not a calculation receipt.
+export function transferable(cell: SheetCellView, operation: string) {
+  return (
+    cell.shown.type !== "error" &&
+    cell.shown.type !== "blank" &&
+    !("representation" in cell.shown) &&
+    ((cell.input !== undefined && cell.input.type !== "formula") ||
+      operation === "recalculate")
+  );
+}

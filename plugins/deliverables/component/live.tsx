@@ -234,6 +234,11 @@ export function useLiveEditor<T, Operation>(
   const [comparing, setComparing] = useState<{ open: boolean; base?: string }>({
     open: false,
   });
+  const selection = state.selection;
+  useLayoutEffect(() => {
+    if (selection?.changes && document.revision.id === selection.revision)
+      setComparing({ open: true });
+  }, [selection, document.revision.id]);
   const history = state.history?.value?.entries ?? [];
   const comparedWith = (revision: Revision) =>
     comparing.open
@@ -541,11 +546,14 @@ export function DraftToolbar<Operation>({
 
 // Every selection handed to the Composer opens with the same identity lines so
 // the model can address the exact document revision it was taken from.
-export function selectionPreamble(document: DocumentRead): string[] {
+export function selectionPreamble(
+  document: DocumentRead,
+  revision = document.revision.id,
+): string[] {
   return [
     "Flame deliverable selection",
     `Document: ${JSON.stringify(document.document.title)} (${document.document.id})`,
-    `Revision: ${document.revision.id}`,
+    `Revision: ${revision}`,
   ];
 }
 

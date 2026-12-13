@@ -481,7 +481,7 @@ export const modelTools = {
     title: "List suggested edits",
     description: [
       "List a document's suggested edits and whether each was adopted, newest first.",
-      `Each suggestion shows the revision it was made against, its note and operations, and its status: pending, adopted or dismissed. Make new suggestions with deliverables_suggest. ${nextPage}`,
+      `Each suggestion shows the revision it was made against, its note and operations, and its status: pending, adopted or dismissed. The chosen indices are zero-based operations taken into a local draft. Adoption is not evidence of a saved revision. Make new suggestions with deliverables_suggest. ${nextPage}`,
     ].join("\n\n"),
     input: schemas.suggestionsInput.extend({
       id: documentId,

@@ -155,7 +155,7 @@
     "name": "flame.deliverables/reopen.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Reopen a resolved comment thread.",
+    "description": "Reopen a resolved comment thread only at the version the person read.",
     "input": "schema.json#/$defs/ReopenV1Input",
     "output": "schema.json#/$defs/ReopenV1Output"
   },
@@ -171,7 +171,7 @@
     "name": "flame.deliverables/resolve.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Resolve an open comment thread.",
+    "description": "Resolve an open comment thread only at the version the person read.",
     "input": "schema.json#/$defs/ResolveV1Input",
     "output": "schema.json#/$defs/ResolveV1Output"
   },
@@ -195,7 +195,7 @@
     "name": "flame.deliverables/settle.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Record that the person adopted a pending suggestion into their draft or dismissed it.",
+    "description": "Record which zero-based operation indices were adopted into the draft, or an empty selection on dismissal. This does not publish a revision.",
     "input": "schema.json#/$defs/SettleV1Input",
     "output": "schema.json#/$defs/SettleV1Output"
   },
@@ -238,6 +238,14 @@
     "description": "List a deliverable's comment threads, newest first: each anchor (the revision, object identity and quoted text it was made on), status and messages. A thread whose object no longer exists keeps its anchor and quote.",
     "input": "schema.json#/$defs/ThreadsV1Input",
     "output": "schema.json#/$defs/ThreadsV1Output"
+  },
+  {
+    "name": "flame.deliverables/update-cells.v1",
+    "kind": "command",
+    "target": "installation",
+    "description": "Copy reviewed cell results from an exact current workbook revision in the same project into an unchanged workbook. Preserve the source and target addresses with this edit.",
+    "input": "schema.json#/$defs/UpdateCellsV1Input",
+    "output": "schema.json#/$defs/UpdateCellsV1Output"
   },
   {
     "name": "flame.deliverables/upload.v1",

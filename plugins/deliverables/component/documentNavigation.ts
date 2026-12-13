@@ -7,6 +7,7 @@ export interface Selection {
 }
 
 interface DocumentSelection extends Selection {
+  readonly changes?: true;
   readonly object?: string;
   readonly render?: RenderTarget;
 }
@@ -89,7 +90,10 @@ export class DocumentNavigation {
   };
 
   async openLink(value: string) {
-    if (this.signal.aborted || (!this.#view.link && value === selectionTarget(this.#view.selection)))
+    if (
+      this.signal.aborted ||
+      (!this.#view.link && value === selectionTarget(this.#view.selection))
+    )
       return;
     this.#retireLink();
     const target = parseTarget(value);

@@ -23,20 +23,21 @@ Generated from the feature's Go-owned method contracts.
 | `flame.deliverables/recalculate.v1` | command | installation | Recalculate an XLSX through confined LibreOffice into a new native revision. Conversion may change Office formatting; the exact original is retained. Inspect resulting formula errors and missing caches. |
 | `flame.deliverables/remove.v1` | command | installation | Remove one deliverable and its native/derived bytes only if the expected current revision still matches. Original receipts remain and cannot resurrect removed content. |
 | `flame.deliverables/render.v1` | command | installation | Render the exact native revision through configured confined LibreOffice/Poppler. Record actual engine versions, PDF/page hashes and extraction checks; successful rendering does not establish visual correctness. |
-| `flame.deliverables/reopen.v1` | command | installation | Reopen a resolved comment thread. |
+| `flame.deliverables/reopen.v1` | command | installation | Reopen a resolved comment thread only at the version the person read. |
 | `flame.deliverables/reply.v1` | command | installation | Reply to a comment thread, optionally naming the revision that addresses it. Replying never resolves a thread; the person who asked decides. |
-| `flame.deliverables/resolve.v1` | command | installation | Resolve an open comment thread. |
+| `flame.deliverables/resolve.v1` | command | installation | Resolve an open comment thread only at the version the person read. |
 | `flame.deliverables/restore.v1` | command | installation | Make an earlier revision of the same deliverable current again as a new revision with its exact native bytes. The exact current revision is required; history is kept, and the new revision has no inherited render or review. |
 | `flame.deliverables/review.v1` | command | installation | Record the caller's visual review of enumerated pages from an exact render. This is attributed review evidence, not an automatic quality certification or approval to publish. |
-| `flame.deliverables/settle.v1` | command | installation | Record that the person adopted a pending suggestion into their draft or dismissed it. |
+| `flame.deliverables/settle.v1` | command | installation | Record which zero-based operation indices were adopted into the draft, or an empty selection on dismissal. This does not publish a revision. |
 | `flame.deliverables/sheets.v1` | query | installation | Project an XLSX revision's sheets and cells from its native bytes: each cell's exact setCell expect, shown value and reproducing setCell value, plus locked ranges setCell refuses. Omitting revision reads the current head once. |
 | `flame.deliverables/slides.v1` | query | installation | Project a PPTX revision's slides, element identities, frames, text runs, notes, chart data and the slide layouts insertSlide accepts from its native bytes. Omitting revision reads the current head once. Use these identities with expect values in catalog-defined presentation edits. |
 | `flame.deliverables/suggest.v1` | command | installation | Propose edits the person can review in the live editor for an exact revision. Nothing changes until they adopt the edits into their draft and save it. The supported operations are PPTX replaceText, setFrame, setChartData, setChartLegend, deleteElement. XLSX setCell. DOCX replaceText, insertParagraph, deleteBlock, setParagraphStyle. For replaceText, use a text run from the revision's slides or blocks projection. Use edit for direct changes, including text outside those projections. |
 | `flame.deliverables/suggestions.v1` | query | installation | List a deliverable's suggested edits newest first, with the revision each was made against and whether the person adopted or dismissed it. |
 | `flame.deliverables/threads.v1` | query | installation | List a deliverable's comment threads, newest first: each anchor (the revision, object identity and quoted text it was made on), status and messages. A thread whose object no longer exists keeps its anchor and quote. |
+| `flame.deliverables/update-cells.v1` | command | installation | Copy reviewed cell results from an exact current workbook revision in the same project into an unchanged workbook. Preserve the source and target addresses with this edit. |
 | `flame.deliverables/upload.v1` | command | installation | Reserve a bounded native-file upload for the exact size and SHA-256. No host path or URL is read. |
 | `flame.deliverables/uploads.v1` | query | installation | Read admitted staging uploads and their current acknowledged offsets. Reselect only bytes matching the declared SHA-256 to resume. |
 
-Capability `flame.deliverables.v1` exposes the declared methods. The published contract digest is `4a9716acfd3e0802d50ba930610cea31582b717bf4fa4f81dc72e0d05714a8d3`.
+Capability `flame.deliverables.v1` exposes the declared methods. The published contract digest is `6ee483f0654016659559158cb71b6340edc219c19d3e5c8dce162f02970ef7e7`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

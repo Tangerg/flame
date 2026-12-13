@@ -25,6 +25,7 @@ export class Thread {
       id,
       documentId,
       anchor,
+      version: 1,
       status: "open",
       createdAt: message.createdAt,
       updatedAt: message.createdAt,
@@ -44,26 +45,38 @@ export class Thread {
       );
     return new Thread({
       ...this.snapshot(),
+      version: this.#value.version + 1,
       updatedAt: message.createdAt,
       messages: [...this.#value.messages, message],
     });
   }
 
-  resolve(at: string): Thread {
-    return this.#status("open", "resolved", at);
+  resolve(expected: number, at: string): Thread {
+    return this.#status(expected, "open", "resolved", at);
   }
 
-  reopen(at: string): Thread {
-    return this.#status("resolved", "open", at);
+  reopen(expected: number, at: string): Thread {
+    return this.#status(expected, "resolved", "open", at);
   }
 
   #status(
+    expected: number,
     from: ThreadValue["status"],
     to: ThreadValue["status"],
     at: string,
   ): Thread {
+    if (expected !== this.#value.version)
+      throw refusal(
+        "thread_conflict",
+        "the thread changed, review the latest replies before changing its status",
+      );
     if (this.#value.status !== from)
       throw refusal("thread_state", `the comment thread is already ${to}`);
-    return new Thread({ ...this.snapshot(), status: to, updatedAt: at });
+    return new Thread({
+      ...this.snapshot(),
+      version: expected + 1,
+      status: to,
+      updatedAt: at,
+    });
   }
 }

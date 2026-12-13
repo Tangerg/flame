@@ -417,12 +417,18 @@
           "maxLength": 40,
           "minLength": 1,
           "type": "string"
+        },
+        "version": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer"
         }
       },
       "required": [
         "id",
         "documentId",
         "anchor",
+        "version",
         "status",
         "createdAt",
         "updatedAt",
@@ -2609,6 +2615,16 @@
                 "pattern": "^[a-f0-9]{64}$",
                 "type": "string"
               },
+              "openThreads": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "pendingSuggestions": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
               "project": {
                 "maxLength": 256,
                 "minLength": 1,
@@ -2625,7 +2641,9 @@
               "title",
               "format",
               "head",
-              "createdAt"
+              "createdAt",
+              "openThreads",
+              "pendingSuggestions"
             ],
             "type": "object"
           },
@@ -3577,6 +3595,11 @@
     "ReopenV1Input": {
       "additionalProperties": false,
       "properties": {
+        "expectedVersion": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer"
+        },
         "id": {
           "pattern": "^[a-f0-9]{64}$",
           "type": "string"
@@ -3588,7 +3611,8 @@
       },
       "required": [
         "id",
-        "thread"
+        "thread",
+        "expectedVersion"
       ],
       "type": "object"
     },
@@ -3697,12 +3721,18 @@
           "maxLength": 40,
           "minLength": 1,
           "type": "string"
+        },
+        "version": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer"
         }
       },
       "required": [
         "id",
         "documentId",
         "anchor",
+        "version",
         "status",
         "createdAt",
         "updatedAt",
@@ -3843,12 +3873,18 @@
           "maxLength": 40,
           "minLength": 1,
           "type": "string"
+        },
+        "version": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer"
         }
       },
       "required": [
         "id",
         "documentId",
         "anchor",
+        "version",
         "status",
         "createdAt",
         "updatedAt",
@@ -3859,6 +3895,11 @@
     "ResolveV1Input": {
       "additionalProperties": false,
       "properties": {
+        "expectedVersion": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer"
+        },
         "id": {
           "pattern": "^[a-f0-9]{64}$",
           "type": "string"
@@ -3870,7 +3911,8 @@
       },
       "required": [
         "id",
-        "thread"
+        "thread",
+        "expectedVersion"
       ],
       "type": "object"
     },
@@ -3979,12 +4021,18 @@
           "maxLength": 40,
           "minLength": 1,
           "type": "string"
+        },
+        "version": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer"
         }
       },
       "required": [
         "id",
         "documentId",
         "anchor",
+        "version",
         "status",
         "createdAt",
         "updatedAt",
@@ -4463,6 +4511,15 @@
     "SettleV1Input": {
       "additionalProperties": false,
       "properties": {
+        "chosen": {
+          "items": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 1000,
+          "type": "array"
+        },
         "id": {
           "pattern": "^[a-f0-9]{64}$",
           "type": "string"
@@ -4482,7 +4539,8 @@
       "required": [
         "id",
         "suggestion",
-        "outcome"
+        "outcome",
+        "chosen"
       ],
       "type": "object"
     },
@@ -4509,6 +4567,15 @@
             "invocationId"
           ],
           "type": "object"
+        },
+        "chosen": {
+          "items": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 1000,
+          "type": "array"
         },
         "createdAt": {
           "maxLength": 40,
@@ -4558,6 +4625,7 @@
         "author",
         "createdAt",
         "status",
+        "chosen",
         "settledAt"
       ],
       "type": "object"
@@ -4958,6 +5026,15 @@
                     ],
                     "type": "object"
                   },
+                  "chosen": {
+                    "items": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
+                  },
                   "createdAt": {
                     "maxLength": 40,
                     "minLength": 1,
@@ -5006,6 +5083,7 @@
                   "author",
                   "createdAt",
                   "status",
+                  "chosen",
                   "settledAt"
                 ],
                 "type": "object"
@@ -5164,12 +5242,18 @@
                 "maxLength": 40,
                 "minLength": 1,
                 "type": "string"
+              },
+              "version": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
               }
             },
             "required": [
               "id",
               "documentId",
               "anchor",
+              "version",
               "status",
               "createdAt",
               "updatedAt",
@@ -5189,6 +5273,387 @@
         "entries"
       ],
       "type": "object"
+    },
+    "UpdateCellsV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "cells": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "expect": {
+                "type": "string"
+              },
+              "from": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              "to": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "expect"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "type": "array"
+        },
+        "expectedRevision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "source": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "revision": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "revision"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "expectedRevision",
+        "source",
+        "cells"
+      ],
+      "type": "object"
+    },
+    "UpdateCellsV1Output": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "createdAt": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "documentId": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "format": {
+              "enum": [
+                "docx",
+                "xlsx",
+                "pptx",
+                "pdf"
+              ],
+              "type": "string"
+            },
+            "id": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "native": {
+              "additionalProperties": false,
+              "properties": {
+                "filename": {
+                  "maxLength": 240,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                "mime": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                "size": {
+                  "maximum": 100663296,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "filename",
+                "mime",
+                "size",
+                "sha256"
+              ],
+              "type": "object"
+            },
+            "operation": {
+              "enum": [
+                "create",
+                "import",
+                "copy",
+                "edit",
+                "recalculate"
+              ],
+              "type": "string"
+            },
+            "parent": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "assumptions": {
+                  "items": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
+                },
+                "reproduction": {
+                  "maxLength": 12000,
+                  "type": "string"
+                },
+                "sources": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "note": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "title": {
+                        "maxLength": 300,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "uri": {
+                        "maxLength": 2048,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "uri",
+                      "note"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
+                },
+                "units": {
+                  "maxLength": 2000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sources",
+                "assumptions",
+                "units",
+                "reproduction"
+              ],
+              "type": "object"
+            },
+            "sha256": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "size": {
+              "maximum": 33554432,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "documentId",
+            "createdAt",
+            "format",
+            "sha256",
+            "size",
+            "provenance",
+            "native",
+            "operation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "createdAt": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "documentId": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "format": {
+              "enum": [
+                "docx",
+                "xlsx",
+                "pptx",
+                "pdf"
+              ],
+              "type": "string"
+            },
+            "id": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "native": {
+              "additionalProperties": false,
+              "properties": {
+                "filename": {
+                  "maxLength": 240,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                "mime": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                "size": {
+                  "maximum": 100663296,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "filename",
+                "mime",
+                "size",
+                "sha256"
+              ],
+              "type": "object"
+            },
+            "operation": {
+              "const": "restore",
+              "type": "string"
+            },
+            "parent": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "assumptions": {
+                  "items": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
+                },
+                "reproduction": {
+                  "maxLength": 12000,
+                  "type": "string"
+                },
+                "sources": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "note": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "title": {
+                        "maxLength": 300,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "uri": {
+                        "maxLength": 2048,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "uri",
+                      "note"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
+                },
+                "units": {
+                  "maxLength": 2000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sources",
+                "assumptions",
+                "units",
+                "reproduction"
+              ],
+              "type": "object"
+            },
+            "restored": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "size": {
+              "maximum": 33554432,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "documentId",
+            "createdAt",
+            "format",
+            "sha256",
+            "size",
+            "provenance",
+            "native",
+            "parent",
+            "operation",
+            "restored"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "UploadV1Input": {
       "additionalProperties": false,

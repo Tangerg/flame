@@ -1,3 +1,4 @@
+import { transferable } from "../contracts/layouts";
 import { ASSET_MIME } from "../contracts/media";
 import { canonicalJSON, type CallContext } from "@flame/backend-sdk";
 import { z } from "zod";
@@ -184,6 +185,77 @@ export class RevisionPreparation {
         outputSha256: digest(result.bytes),
         observation: result.report,
       },
+    };
+  }
+
+  async prepareCellUpdate(
+    context: CallContext,
+    value: z.infer<typeof schemas.updateCells>,
+    command: string,
+    now: string,
+  ) {
+    const target = this.#archive.document(value.id).snapshot();
+    const source = this.#archive.document(value.source.id);
+    const header = source.snapshot();
+    if (
+      header.id === target.id ||
+      header.project !== target.project ||
+      header.format !== "xlsx" ||
+      target.format !== "xlsx"
+    )
+      throw refusal(
+        "invalid_format",
+        "choose another workbook in this project",
+      );
+    source.requireHead(value.source.revision);
+    const revision = this.#archive.revision(header.id, header.head);
+    const layout = await this.#formats.sheets(revision.bytes, context.signal);
+    const inputs = new Map(
+      layout.sheets.flatMap((sheet) =>
+        sheet.cells.map((cell) => [sheet.id + "!" + cell.ref, cell] as const),
+      ),
+    );
+    const occupied = new Set<string>();
+    const operations = value.cells.map(({ from, to, expect }) => {
+      const cell = inputs.get(from);
+      if (
+        !cell ||
+        occupied.has(to) ||
+        !transferable(cell, revision.metadata.operation)
+      )
+        throw refusal(
+          "invalid_projection",
+          "choose distinct destinations and available workbook values",
+        );
+      occupied.add(to);
+      return { type: "setCell", id: to, expect, value: cell.shown };
+    });
+    const publish = await this.prepareRevision(
+      context,
+      value,
+      command,
+      now,
+      async (base) => ({
+        bytes: await this.#formats.edit(
+          "xlsx",
+          base.bytes,
+          canonicalJSON({ operations }),
+          context.signal,
+        ),
+        processing: {
+          sourceWorkbook: {
+            ...value.source,
+            sha256: revision.metadata.sha256,
+            title: header.title,
+          },
+          cells: value.cells.map(({ from, to }) => ({ from, to })),
+        },
+      }),
+    );
+    // Both heads must still match when the revision and its receipt commit.
+    return () => {
+      this.#archive.document(header.id).requireHead(header.head);
+      return publish();
     };
   }
 

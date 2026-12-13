@@ -51,7 +51,7 @@ function annotationTable(
   const allowed = statuses.map((status) => `'${status}'`).join(",");
   return `CREATE TABLE ${name} (
     sequence INTEGER PRIMARY KEY,
-    payload TEXT NOT NULL CHECK(json_valid(payload)),
+    payload TEXT NOT NULL CHECK(json_valid(payload)) CHECK(${name === "threads" ? "json_type(payload,'$.version') IS 'integer'" : "json_extract(payload,'$.status')='pending' OR json_type(payload,'$.chosen') IS 'array'"}),
     id TEXT GENERATED ALWAYS AS (json_extract(payload,'$.id')) STORED NOT NULL UNIQUE,
     document_id TEXT GENERATED ALWAYS AS (json_extract(payload,'$.documentId')) STORED NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     status TEXT GENERATED ALWAYS AS (json_extract(payload,'$.status')) STORED NOT NULL CHECK(status IN (${allowed}))
@@ -383,7 +383,11 @@ export class Archive {
     project?: string,
   ): Revision {
     this.#writing();
-    const header = Document.create(title, prepared.metadata, project).snapshot();
+    const header = Document.create(
+      title,
+      prepared.metadata,
+      project,
+    ).snapshot();
     if (
       (this.#db.prepare("SELECT count(*) AS n FROM documents").get()!
         .n as bigint) >= BigInt(LIMITS.documents)
@@ -444,11 +448,7 @@ export class Archive {
     return metadata;
   }
 
-  list(
-    before: string | undefined,
-    limit: number,
-    project: string | undefined,
-  ): { entries: Header[]; next?: string } {
+  list(before: string | undefined, limit: number, project: string | undefined) {
     const cursor = before
       ? this.#db
           .prepare("SELECT sequence FROM documents WHERE id=?")
@@ -459,22 +459,25 @@ export class Archive {
         "cursor_not_found",
         "deliverable cursor is no longer retained",
       );
-    // The header owns the Project; without one every document is listed.
-    const scope = project ?? null;
-    const rows = cursor
-      ? this.#db
-          .prepare(
-            "SELECT id,header FROM documents WHERE sequence < ?1 AND (?2 IS NULL OR json_extract(header,'$.project') = ?2) ORDER BY sequence DESC LIMIT ?3",
-          )
-          .all(cursor.sequence!, scope, limit + 1)
-      : this.#db
-          .prepare(
-            "SELECT id,header FROM documents WHERE ?1 IS NULL OR json_extract(header,'$.project') = ?1 ORDER BY sequence DESC LIMIT ?2",
-          )
-          .all(scope, limit + 1);
-    const entries = rows
-      .slice(0, limit)
-      .map((row) => this.document(text(row.id)).snapshot());
+    const rows = this.#db
+      .prepare(
+        `SELECT header,
+      (SELECT count(*) FROM threads WHERE document_id=documents.id AND status='open') AS opened,
+      (SELECT count(*) FROM suggestions WHERE document_id=documents.id AND status='pending') AS pending
+      FROM documents WHERE sequence < ? AND (? IS NULL OR json_extract(header,'$.project')=?)
+      ORDER BY sequence DESC LIMIT ?`,
+      )
+      .all(
+        cursor?.sequence ?? Number.MAX_SAFE_INTEGER,
+        project ?? null,
+        project ?? null,
+        limit + 1,
+      );
+    const entries = rows.slice(0, limit).map((row) => ({
+      ...schemas.header.parse(json(row.header)),
+      openThreads: Number(row.opened),
+      pendingSuggestions: Number(row.pending),
+    }));
     return {
       entries,
       ...(rows.length > limit ? { next: entries.at(-1)!.id } : {}),
@@ -606,13 +609,12 @@ export class Archive {
     documentId: string,
     id: string,
     outcome: SettledSuggestion["status"],
+    chosen: number[],
     at: string,
   ): SettledSuggestion {
     this.#writing();
     const row = this.#db
-      .prepare(
-        "SELECT payload FROM suggestions WHERE document_id=? AND id=?",
-      )
+      .prepare("SELECT payload FROM suggestions WHERE document_id=? AND id=?")
       .get(documentId, id);
     if (!row)
       throw refusal(
@@ -625,15 +627,29 @@ export class Archive {
         "suggestion_state",
         `the suggestion is already ${current.status}`,
       );
+    const { operations } = JSON.parse(current.operationsJSON) as {
+      operations: unknown[];
+    };
+    if (
+      (outcome === "adopted") !== chosen.length > 0 ||
+      chosen.some(
+        (index, position) =>
+          index >= operations.length ||
+          (position > 0 && index <= chosen[position - 1]!),
+      )
+    )
+      throw refusal(
+        "invalid_suggestion",
+        "choose distinct operations in their original order for adoption only",
+      );
     const value = schemas.settledSuggestion.parse({
+      chosen,
       ...current,
       status: outcome,
       settledAt: at,
     });
     this.#db
-      .prepare(
-        "UPDATE suggestions SET payload=? WHERE document_id=? AND id=?",
-      )
+      .prepare("UPDATE suggestions SET payload=? WHERE document_id=? AND id=?")
       .run(canonicalJSON(value), documentId, id);
     return value;
   }
@@ -672,9 +688,7 @@ export class Archive {
     this.#writing();
     const value = thread.snapshot();
     this.#db
-      .prepare(
-        "UPDATE threads SET payload=? WHERE document_id=? AND id=?",
-      )
+      .prepare("UPDATE threads SET payload=? WHERE document_id=? AND id=?")
       .run(canonicalJSON(value), value.documentId, value.id);
     return value;
   }
