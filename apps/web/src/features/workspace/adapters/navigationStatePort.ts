@@ -189,8 +189,9 @@ export function createWorkspaceNavigation(
   }
 
   function selectChat(presentation: WorkspaceChatPresentation = "preserve-dock"): void {
+    // An open Dock may stay beside chat, but must no longer replace it on narrow screens.
+    useContextDockStore.setState({ readingDockViewId: null });
     if (presentation === "hide-dock") {
-      useContextDockStore.setState({ readingDockViewId: null });
       navigation.go({ view: null, dock: null });
       return;
     }

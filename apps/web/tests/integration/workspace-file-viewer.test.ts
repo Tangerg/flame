@@ -3,10 +3,11 @@ import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { createContextDockStore } from "@/features/workspace/adapters/contextDockStore";
 import { createWorkspaceNavigation } from "@/features/workspace/adapters/navigationStatePort";
 import { createShellLayoutStore } from "@/features/workspace/adapters/shellLayoutStore";
+import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
 import { fileView } from "@/features/workspace/views";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 
-it("keeps a pinned file in its tab while plain opens reuse the preview", async () => {
+async function fileWorkspace() {
   const host = await startKernel([fileView]);
   onTestFinished(() => stopKernel(host));
   const dock = createContextDockStore();
@@ -21,6 +22,27 @@ it("keeps a pinned file in its tab while plain opens reuse the preview", async (
     },
   );
   onTestFinished(workspace.dispose);
+  return { navigator, workspace };
+}
+
+it("returns to chat in one close without losing the file available beside it", async () => {
+  const { workspace } = await fileWorkspace();
+  workspace.openFile("docs/notes.md", undefined);
+  const id = workspace.dock().activeViewId;
+  if (!id) throw new Error("opening a file did not select its Dock tab");
+
+  workspace.openView(id, { placement: "main" });
+  expect(workspace.activeViewId()).toBe(id);
+  workspace.closeView(id);
+  expect(workspace.activeViewId()).toBeNull();
+  expect(workspace.dock()).toMatchObject({ activeViewId: id, reading: false });
+
+  workspace.showDock(WORKSPACE_DOCK_CATALOG, "when-narrow", undefined);
+  expect(workspace.dock()).toMatchObject({ activeViewId: id, reading: true });
+});
+
+it("keeps a pinned file in its tab while plain opens reuse the preview", async () => {
+  const { navigator, workspace } = await fileWorkspace();
   const path = "docs/notes.md";
   const intent = workspace.openFile(path, undefined);
   const [tab] = workspace.dock().tabs;

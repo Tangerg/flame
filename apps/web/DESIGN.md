@@ -660,7 +660,10 @@ conversation when space allows. The host reserves 560px for document editing
 and 600px for the diff reader. Compact panels such as live usage share the
 320px Dock minimum. Archived usage reports open in the main pane by default.
 The toolbar's full-width action keeps the reader in the main pane until the
-user closes it or moves it back to the Dock. Reader toolbars wrap their groups
+user closes it or moves it back to the Dock. Closing the main reader returns
+to the conversation in one step. An open Dock stays beside it where space
+allows and keeps its tab for reopening in a narrow window.
+Reader toolbars wrap their groups
 within the pane. Comparison details, workbook changes, and comments stay in
 their respective disclosures.
 
