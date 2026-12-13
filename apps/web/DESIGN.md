@@ -583,6 +583,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   rails, with a `--reading-gutter` inset.
 - Paragraphs, lists and quotations cap their reading measure at `65ch` within
   that column. Code, tables and media retain the full available width.
+  In replies use a short, leading-aligned thematic break. Keep consecutive
+  headings together, and tighten section spacing when the conversation
+  narrows without changing body size or line height.
 - A turn is a caption line over a full-width body, not an avatar gutter beside a
   narrowed one: who is speaking is read once, the measure is inhabited for the
   whole turn, and a 38px gutter was taking it from every code block and table.
@@ -759,6 +762,9 @@ focus or touch; edit and regenerate wait for the run to settle. Copy is one
 action: a message copies as its own source, Markdown for a reply and the typed
 text for a prompt. Code, table and diagram actions copy only their block, and a
 selection copies the rendered text.
+On a pointer device the latest settled reply keeps Copy visible. Other actions
+appear in the same reserved space on hover or keyboard focus. Keep selected
+feedback visible. Touch users see the complete row.
 Prompt actions sit at the leading edge of the bubble when the reading column
 has room. They reveal in place on hover or focus, with their hints aligned
 away from the text. The reply can then follow the bubble directly without an

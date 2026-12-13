@@ -884,6 +884,15 @@ body:has([data-slot="notification-toast"])
   overscroll-behavior: contain;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  /* Keep the action row in flow so revealing it cannot move the reading position. */
+  [data-slot="latest-reply-actions"]:not(:has([aria-pressed="true"]))
+    button:not([data-message-copy]) {
+    opacity: var(--reveal, 1);
+    pointer-events: var(--reveal-events, auto);
+  }
+}
+
 .transcript-edges {
   --transcript-fade: 24px;
   --transcript-end-clearance: calc(var(--transcript-fade) + var(--transcript-jump-overlap, 0px));
