@@ -14,8 +14,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	processsandbox "github.com/Tangerg/flame/sdk/go/sandbox"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 
@@ -52,7 +52,8 @@ func (r *runner) limits() wire.Limits {
 	return wire.Limits{Available: processsandbox.Available(), Platform: runtime.GOOS, MaxScriptBytes: sandbox.MaxScriptBytes, MaxTimeoutMillis: sandbox.MaxTimeoutMillis, RetainedBytesPerStream: processsandbox.MaxCommandOutputBytes}
 }
 
-func (r *runner) execute(ctx context.Context, method, id string, original framevalue.JSON) (sandbox.Result, error) {
+func (r *runner) execute(ctx context.Context, command frame.Invocation) (sandbox.Result, error) {
+	method, id, original := command.Member(), command.CommandID(), command.Input()
 	var input wire.ExecuteInput
 	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, original, func(context.Context) (err error) {
 		input, err = pluginsdk.DecodeInput[wire.ExecuteInput](original)

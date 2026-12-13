@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -52,6 +53,8 @@ type Receipt struct {
 	Found bool           `json:"found"`
 	Reply jsontext.Value `json:"reply,omitzero"`
 }
+
+type ReceiptReader func(context.Context, ReceiptRequest) (Receipt, error)
 
 func ReceiptMethod() (frame.TypedMethod[ReceiptRequest, Receipt], error) {
 	return frame.NewTypedMethod[ReceiptRequest, Receipt](frame.MethodConfig{Name: "get", Kind: frame.Query, Description: "Read the retained reply of a command whose answer was lost."})

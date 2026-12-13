@@ -18,45 +18,6 @@ type ToolResult struct {
 	IsError bool        `json:"isError,omitzero"`
 }
 
-func NewToolReceipt(output tool.Output) (ToolReceipt, error) {
-	if err := output.Validate(); err != nil {
-		return ToolReceipt{}, err
-	}
-	return ToolReceipt{Result: &ToolResult{Output: output.Clone()}}, nil
-}
-
-func NewFailedToolReceipt(failure *tool.Failure) (ToolReceipt, error) {
-	if failure == nil {
-		return ToolReceipt{}, errors.New("plugin: Tool failure is required")
-	}
-	receipt, err := NewToolReceipt(failure.Output())
-	if err != nil {
-		return ToolReceipt{}, err
-	}
-	receipt.Result.IsError = true
-	return receipt, nil
-}
-
-// NewJSONToolReceipt projects result exactly as a NewTool call returns it.
-func NewJSONToolReceipt[R any](result R) (ToolReceipt, error) {
-	output, err := modelJSONOutput(result)
-	if err != nil {
-		return ToolReceipt{}, err
-	}
-	return NewToolReceipt(output)
-}
-
-func ToolReceiptFrom[R any](result R, err error, classify func(error) error) (ToolReceipt, error) {
-	if err == nil {
-		return NewJSONToolReceipt(result)
-	}
-	failure, known := tool.ClassifyFailure(classify(err))
-	if !known {
-		return ToolReceipt{}, err
-	}
-	return NewFailedToolReceipt(failure)
-}
-
 // ToolOutcome is the Scope result of a served Tool call.
 func (r ToolResult) ToolOutcome() (tool.Result, error) {
 	if !r.IsError {

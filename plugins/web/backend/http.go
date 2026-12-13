@@ -42,7 +42,8 @@ func newRequests(db sqlite.Database, config httpreq.ClientConfig) (*requests, er
 	return r, nil
 }
 
-func (r *requests) execute(ctx context.Context, method, id string, input framevalue.JSON) (httpreq.Response, error) {
+func (r *requests) execute(ctx context.Context, command frame.Invocation) (httpreq.Response, error) {
+	method, id, input := command.Member(), command.CommandID(), command.Input()
 	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, input, nil)
 	if err != nil {
 		return httpreq.Response{}, err
@@ -82,13 +83,4 @@ func (r *requests) perform(ctx context.Context, input framevalue.JSON) (httpreq.
 		return httpreq.Response{}, err
 	}
 	return *response, nil
-}
-
-func (r *requests) receipt(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-	receipt, err := pluginstorage.ReadReceipt(ctx, r.db, input)
-	if err != nil || !receipt.Found {
-		return pluginsdk.ToolReceipt{}, err
-	}
-	result, err := pluginsdk.DecodeReply[httpreq.Response](receipt.Reply)
-	return pluginsdk.ToolReceiptFrom(result, err, pluginsdk.RefusedToolFailure)
 }

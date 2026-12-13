@@ -97,15 +97,11 @@ func (s *store) receipt(ctx context.Context, request pluginsdk.ReceiptRequest, u
 	if err != nil {
 		return pluginsdk.Receipt{}, err
 	}
-	var input reviews.Update
-	if err := json.Unmarshal(arguments, &input, json.RejectUnknownMembers(true)); err != nil {
-		return pluginsdk.Receipt{}, err
-	}
-	if err := s.inputSchema.Validate(arguments); err != nil {
-		return pluginsdk.Receipt{}, err
-	}
 	admitted, err := framevalue.ParseJSON(arguments)
 	if err != nil {
+		return pluginsdk.Receipt{}, err
+	}
+	if _, err := s.decodeUpdate(admitted); err != nil {
 		return pluginsdk.Receipt{}, err
 	}
 	if admitted.Digest() != request.InputDigest {
@@ -125,18 +121,25 @@ func (s *store) receipt(ctx context.Context, request pluginsdk.ReceiptRequest, u
 	return pluginsdk.Receipt{Found: true, Reply: reply.Bytes()}, nil
 }
 
+func (s *store) decodeUpdate(admitted framevalue.JSON) (reviews.Update, error) {
+	wire, err := pluginsdk.WireInput[reviews.Update](admitted)
+	if err != nil {
+		return reviews.Update{}, err
+	}
+	if err := s.inputSchema.Validate(wire.Bytes()); err != nil {
+		return reviews.Update{}, err
+	}
+	var input reviews.Update
+	err = wire.Decode(&input)
+	return input, err
+}
+
 func (s *store) update(ctx context.Context, invocationID string, admitted framevalue.JSON) (_ reviews.UpdateResult, err error) {
 	if err := validateInvocationID(invocationID); err != nil {
 		return reviews.UpdateResult{}, err
 	}
-	if err := admitted.Validate(); err != nil {
-		return reviews.UpdateResult{}, err
-	}
-	var input reviews.Update
-	if err := admitted.Decode(&input); err != nil {
-		return reviews.UpdateResult{}, err
-	}
-	if err := s.inputSchema.Validate(admitted.Bytes()); err != nil {
+	input, err := s.decodeUpdate(admitted)
+	if err != nil {
 		return reviews.UpdateResult{}, err
 	}
 	arguments := admitted.String()

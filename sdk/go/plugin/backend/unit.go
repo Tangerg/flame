@@ -109,12 +109,11 @@ func (s Setup) Background(ctx context.Context) (context.Context, error) {
 type Prepared struct {
 	Contributions map[string][]frame.Implementation
 	// ToolSummary is the first thing a model reads about Tools before loading them.
-	ToolSummary  string
-	Tools        []tool.Tool
-	ToolReceipts pluginsdk.ToolReceipts
+	ToolSummary string
+	Tools       []tool.Tool
 	// Receipts is nil when the backend retains no command outcome; a lost reply
 	// then stays unknown.
-	Receipts func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error)
+	Receipts pluginsdk.ReceiptReader
 	Activate func(context.Context) error
 }
 
@@ -244,14 +243,14 @@ func (u Unit) open(ctx context.Context, setup Setup, exports map[string]frame.Ca
 	if err != nil {
 		return process.Prepared{}, err
 	}
-	served[ToolsExport], err = pluginsdk.ServeTools(prepared.ToolSummary, prepared.Tools, prepared.ToolReceipts)
+	served[ToolsExport], err = pluginsdk.ServeTools(prepared.ToolSummary, prepared.Tools, prepared.Receipts)
 	if err != nil {
 		return process.Prepared{}, err
 	}
 	return process.Prepared{Exports: served, Activate: prepared.Activate}, nil
 }
 
-func serveReceipts(contract frame.Capability, read func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error)) (frame.Service, error) {
+func serveReceipts(contract frame.Capability, read pluginsdk.ReceiptReader) (frame.Service, error) {
 	if read == nil {
 		read = func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
 			return pluginsdk.Receipt{}, errors.New("backend: no command outcome is retained")

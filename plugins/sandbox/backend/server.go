@@ -42,23 +42,15 @@ func newUnit(db sqlite.Database, scratch string) (backend.Unit, error) {
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			executeTool, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: executeToolName, Title: "Run a sandboxed script", Description: executeDescription}, func(ctx context.Context, _ wire.ExecuteInput) (sandbox.Result, error) {
-				id, err := pluginsdk.ToolCommandID(ctx)
-				if err != nil {
-					return sandbox.Result{}, err
-				}
-				original, err := pluginsdk.ToolInput(ctx)
-				if err != nil {
-					return sandbox.Result{}, err
-				}
-				result, err := runner.execute(ctx, execute, id, original)
-				return result, pluginsdk.RefusedToolFailure(err)
+			executeTool, err := pluginsdk.NewCommandTool[wire.ExecuteInput](pluginsdk.ToolConfig{Name: executeToolName, Title: "Run a sandboxed script", Description: executeDescription}, pluginsdk.ToolCommand[sandbox.Result]{
+				Method: execute, DecodeReply: readOutcome,
+				Execute: runner.execute,
 			})
 			if err != nil {
 				return backend.Prepared{}, err
 			}
 			executeCommand, err := contracts.Execute.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.ExecuteInput) (sandbox.Result, error) {
-				result, err := runner.execute(ctx, execute, invocation.CommandID(), invocation.Input())
+				result, err := runner.execute(ctx, invocation)
 				return result, pluginsdk.Refuse(err, classify)
 			})
 			if err != nil {
@@ -74,19 +66,7 @@ func newUnit(db sqlite.Database, scratch string) (backend.Unit, error) {
 				Contributions: map[string][]frame.Implementation{contribution: {executeCommand, limits}},
 				ToolSummary:   toolSummary,
 				Tools:         []tool.Tool{executeTool},
-				ToolReceipts: func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-					if request.Method != executeToolName {
-						return pluginsdk.ToolReceipt{}, nil
-					}
-					request.Method = execute
-					receipt, err := pluginstorage.ReadReceipt(ctx, db, request)
-					if err != nil || !receipt.Found {
-						return pluginsdk.ToolReceipt{}, err
-					}
-					result, err := readOutcome(receipt.Reply)
-					return pluginsdk.ToolReceiptFrom(result, err, pluginsdk.RefusedToolFailure)
-				},
-				Receipts: pluginstorage.Receipts(db),
+				Receipts:      pluginstorage.Receipts(db),
 			}, nil
 		},
 	}, nil

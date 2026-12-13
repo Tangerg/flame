@@ -105,16 +105,7 @@ func (s reviewService) analyze(ctx context.Context) (reviews.Analysis, error) {
 	return analyzeReview(ctx, s.runtime, s.analyzers, invocation.Target, current[0])
 }
 
-func (s reviewService) updateFromModel(ctx context.Context, _ reviews.Update) (reviews.UpdateResult, error) {
-	id, err := pluginsdk.ToolCommandID(ctx)
-	if err != nil {
-		return reviews.UpdateResult{}, rejected("bounded invocation identity is required")
-	}
-	admitted, err := pluginsdk.ToolInput(ctx)
-	if err != nil {
-		return reviews.UpdateResult{}, err
-	}
-	result, err := s.store.update(ctx, id, admitted)
+func modelUpdate(result reviews.UpdateResult, err error) (reviews.UpdateResult, error) {
 	if err != nil {
 		return reviews.UpdateResult{}, err
 	}
@@ -135,17 +126,28 @@ func (s reviewService) updateFromModel(ctx context.Context, _ reviews.Update) (r
 }
 
 func (s reviewService) modelTools() ([]tool.Tool, error) {
-	list, err := tool.NewFunc(tool.FuncConfig{Name: listReviewsTool, Description: s.contracts.List.Method().Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.ListResult, error) {
+	list, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: listReviewsTool, Title: "List reviews", Description: s.contracts.List.Method().Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.ListResult, error) {
 		return s.read(ctx)
 	})
 	if err != nil {
 		return nil, err
 	}
-	update, err := tool.NewFunc(tool.FuncConfig{Name: updateReviewTool, Description: s.contracts.Update.Method().Descriptor().Description + " Runtime supplies the invocation identity; do not add a retry key to arguments."}, s.updateFromModel)
+	method := s.contracts.Update.Method()
+	update, err := pluginsdk.NewCommandTool[reviews.Update](pluginsdk.ToolConfig{
+		Name: updateReviewTool, Title: "Update a review", Description: method.Descriptor().Description,
+	}, pluginsdk.ToolCommand[reviews.UpdateResult]{
+		Method: method.Name(),
+		Execute: func(ctx context.Context, command frame.Invocation) (reviews.UpdateResult, error) {
+			return modelUpdate(s.store.update(ctx, command.CommandID(), command.Input()))
+		},
+		DecodeReply: func(reply []byte) (reviews.UpdateResult, error) {
+			return modelUpdate(pluginsdk.DecodeReply[reviews.UpdateResult](reply))
+		},
+	})
 	if err != nil {
 		return nil, err
 	}
-	analyze, err := tool.NewFunc(tool.FuncConfig{Name: analyzeReviewTool, Description: s.contracts.Analyzers.Method().Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.Analysis, error) {
+	analyze, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: analyzeReviewTool, Title: "Analyze a review", Description: s.contracts.Analyzers.Method().Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.Analysis, error) {
 		return s.analyze(ctx)
 	})
 	if err != nil {
@@ -165,12 +167,4 @@ func (s reviewService) implementations() ([]frame.Implementation, error) {
 		return s.analyze(ctx)
 	})
 	return []frame.Implementation{list, update, analyze}, errors.Join(listErr, updateErr, analyzeErr)
-}
-
-func rejected(message string) error {
-	failure, err := tool.NewFailure(tool.FailureConfig{Kind: tool.FailureKindRejected, Output: tool.NewTextOutput(message)})
-	if err != nil {
-		return err
-	}
-	return failure
 }

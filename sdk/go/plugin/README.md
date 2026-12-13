@@ -126,9 +126,11 @@ against a private SQLite file.
 Tool a stable `Name`, a short action `Title` for people and a `Description`
 whose first line explains when to use it. The model sees arguments and
 results in snake_case. Published wire types keep their camelCase keys. `Prepared.Tools` and `ToolSummary` become the `tools`
-export. A Tool call carries its Frame command identity, read with
-`ToolCommandID(ctx)`, and its original arguments, read with `ToolInput(ctx)`; a
-receipt owner stores and compares that input rather than a decoded copy.
+export. Use `plugin.NewCommandTool` for a retained command. Register its private
+method, execution function and any owner-specific reply decoder together in
+`plugin.ToolCommand`. Scope supplies the admitted identity and arguments to a
+single Frame invocation. The backend keeps that original input for digest
+comparison and decodes the command at its business boundary.
 `ToolContextFromContext` returns the calling Run's working directory and
 captured Project. Key project-scoped data on that Project, not on a directory or
 a model argument.
@@ -136,9 +138,10 @@ a model argument.
 A Tool that changes nothing declares Scope's safe effect. Runtime trusts that
 annotation only from installed packages: such a Tool may be replayed during
 recovery and called from `run_script`, and each call still passes Runtime's
-ordinary approval. `Prepared.ToolReceipts` reads a retained Tool outcome by its
-`ToolCommandID`; project it with `NewToolReceipt`, `NewFailedToolReceipt` or
-`NewJSONToolReceipt`.
+ordinary approval. A command Tool requires `Prepared.Receipts`. The SDK resolves
+the Tool name to the registered method and reads the original reply through the
+same reader as the business command. Live and recovered replies share one model
+projection. The receipt query cannot execute the command.
 
 ## Host methods
 

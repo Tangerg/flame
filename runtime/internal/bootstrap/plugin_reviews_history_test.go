@@ -99,25 +99,25 @@ func reviewRuntimeBackend(t *testing.T, fixture string) (string, func()) {
 
 func TestReviewReceiptHistoryMatchesModelToolAndExecutableCLI(t *testing.T) {
 	for _, scenario := range []struct {
-		name, input, outcome string
+		name, input, toolInput, outcome string
 	}{
-		{"missing_review", `{"id":"missing-history-review","expectedRevision":1,"status":"resolved"}`, `{"type":"notFound"}`},
-		{"invalid_revision", `{"id":"example-review","expectedRevision":0,"status":"resolved"}`, `{"type":"invalidUpdate"}`},
+		{"missing_review", `{"id":"missing-history-review","expectedRevision":1,"status":"resolved"}`, `{"id":"missing-history-review","expected_revision":1,"status":"resolved"}`, `{"type":"notFound"}`},
+		{"invalid_revision", `{"id":"example-review","expectedRevision":0,"status":"resolved"}`, `{"id":"example-review","expected_revision":0,"status":"resolved"}`, `{"type":"invalidUpdate"}`},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			testReviewReceiptHistoryEntrances(t, scenario.input, scenario.outcome)
+			testReviewReceiptHistoryEntrances(t, scenario.input, scenario.toolInput, scenario.outcome)
 		})
 	}
 }
 
-func testReviewReceiptHistoryEntrances(t *testing.T, updateInput, expected string) {
+func testReviewReceiptHistoryEntrances(t *testing.T, updateInput, toolInput, expected string) {
 	t.Helper()
 	address, closeBackend := reviewRuntimeBackend(t, "TestReceiptHistoryRuntimeFixture")
 	defer closeBackend()
 	source := reviewExamplePackage(t)
 	replaceManagedBackend(t, source, relayBackend("reviews", address))
 	authorPluginPackage(t, source)
-	client := reviewRefusalChat(t, updateInput)
+	client := reviewRefusalChat(t, toolInput)
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = testChatResolver(client)

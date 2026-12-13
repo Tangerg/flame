@@ -169,9 +169,9 @@ func implementProposal(selected mode, trace string) (frame.Implementation, error
 	if err != nil {
 		return frame.Implementation{}, err
 	}
-	arguments := `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
+	arguments := `{"id":"example-review","expected_revision":1,"status":"resolved"}`
 	if selected == invalidProposal {
-		arguments = `{"id":"example-review","expectedRevision":1,"status":17}`
+		arguments = `{"id":"example-review","expected_revision":1,"status":17}`
 	}
 	return method.ImplementQuery(func(ctx context.Context, proposal chat.ToolCall) (chat.ToolCall, error) {
 		owner, found := framecall.InvocationFrom(ctx)

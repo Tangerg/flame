@@ -7,7 +7,7 @@ evidence contains no competing business result.
 
 ## Local commands
 
-`Command` and `CommandImplementation` accept a preparation callback that returns an
+`Command`, `CommandImplementation` and `CommandTool` accept a preparation callback that returns an
 immutable `CommandPlan[R]`. They open one independent Frame write transaction and
 run preparation under `RunReadSnapshot` within that transaction. The read lease
 allows the original snapshot to be inspected but physically prohibits mutation

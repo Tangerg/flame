@@ -106,7 +106,6 @@ func newUnit(research *research, requests *requests) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	request := contracts.Request.Method().Name()
 	return backend.Unit{
 		Name:          "web",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
@@ -115,14 +114,7 @@ func newUnit(research *research, requests *requests) (backend.Unit, error) {
 				Contributions: map[string][]frame.Implementation{contribution: methods},
 				ToolSummary:   toolSummary,
 				Tools:         tools,
-				ToolReceipts: func(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-					if input.Method != requestTool {
-						return pluginsdk.ToolReceipt{}, nil
-					}
-					input.Method = request
-					return requests.receipt(ctx, input)
-				},
-				Receipts: pluginstorage.Receipts(requests.db),
+				Receipts:      pluginstorage.Receipts(requests.db),
 			}, nil
 		},
 	}, nil
@@ -143,27 +135,23 @@ func webTools(contracts rpc.Contracts, research *research, requests *requests) (
 	if err != nil {
 		return nil, err
 	}
-	request, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: requestTool, Title: "Send an HTTP request", Description: requestDescription}, func(ctx context.Context, _ requestArgs) (httpreq.Response, error) {
-		id, err := pluginsdk.ToolCommandID(ctx)
-		if err != nil {
-			return httpreq.Response{}, err
-		}
-		input, err := pluginsdk.ToolInput(ctx)
-		if err != nil {
-			return httpreq.Response{}, err
-		}
-		response, err := requests.execute(ctx, contracts.Request.Method().Name(), id, input)
-		return response, pluginsdk.RefusedToolFailure(err)
-	})
+	request, err := requests.tool(contracts.Request.Method().Name())
 	if err != nil {
 		return nil, err
 	}
 	return []tool.Tool{search, fetch, readPage, request}, nil
 }
 
+func (requests *requests) tool(method string) (tool.Tool, error) {
+	return pluginsdk.NewCommandTool[requestArgs](pluginsdk.ToolConfig{Name: requestTool, Title: "Send an HTTP request", Description: requestDescription}, pluginsdk.ToolCommand[httpreq.Response]{
+		Method:  method,
+		Execute: requests.execute,
+	})
+}
+
 func implementMethods(contracts rpc.Contracts, research *research, requests *requests) ([]frame.Implementation, error) {
 	request, requestErr := contracts.Request.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ httpreq.Request) (httpreq.Response, error) {
-		return requests.execute(ctx, invocation.Member(), invocation.CommandID(), invocation.Input())
+		return requests.execute(ctx, invocation)
 	})
 	search, searchErr := contracts.Search.ImplementQuery(func(ctx context.Context, input web.SearchRequest) (wire.SearchResponse, error) {
 		response, err := research.searchWeb(ctx, input)

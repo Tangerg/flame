@@ -288,7 +288,7 @@ func reviewProposalScript(_ context.Context, request *chat.Request) (*chat.Respo
 	if len(request.Tools) == 0 {
 		return completedTextResponse("auxiliary"), nil
 	}
-	call := deferredToolCall(request, "provider-proposal", chat.ToolCall{ID: "provider-proposal", Name: "reviews_update_review", Arguments: `{"id":"example-review","expectedRevision":1,"status":"open"}`})
+	call := deferredToolCall(request, "provider-proposal", chat.ToolCall{ID: "provider-proposal", Name: "reviews_update_review", Arguments: `{"id":"example-review","expected_revision":1,"status":"open"}`})
 	message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
 }

@@ -115,7 +115,7 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 		} `json:"review"`
 		Findings []struct {
 			Code     string `json:"code"`
-			ReviewID string `json:"reviewId"`
+			ReviewID string `json:"review_id"`
 		} `json:"findings"`
 	}
 	if err := json.Unmarshal(encoded, &result); err != nil {

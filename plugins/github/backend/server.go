@@ -126,7 +126,6 @@ const contribution = "github-operations"
 type operations struct {
 	implementations []frame.Implementation
 	tools           []tool.Tool
-	receipts        map[string]toolReceiptReader
 	failures        []error
 }
 
@@ -172,7 +171,7 @@ func newUnit(connector *connector) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	o := &operations{receipts: make(map[string]toolReceiptReader)}
+	o := &operations{}
 	addRead(o, contracts.ReviewWork, pluginsdk.ToolConfig{Name: "get_review_work", Title: "Read saved review findings", Description: getReviewWorkDescription}, connector.readReviewWork)
 	o.add(implementQuery(contracts.ProjectReviewLinks, func(ctx context.Context, input wire.ProjectReviewTarget) (wire.ProjectReviewLinks, error) {
 		project, err := identity.ParseProject(input.ProjectID)
@@ -219,14 +218,7 @@ func newUnit(connector *connector) (backend.Unit, error) {
 				Contributions: map[string][]frame.Implementation{contribution: o.implementations},
 				ToolSummary:   toolSummary,
 				Tools:         o.tools,
-				ToolReceipts: func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-					read := o.receipts[request.Method]
-					if read == nil {
-						return pluginsdk.ToolReceipt{}, nil
-					}
-					return read(ctx, request)
-				},
-				Receipts: pluginstorage.Receipts(connector.store.db),
+				Receipts:      pluginstorage.Receipts(connector.store.db),
 				Activate: func(context.Context) error {
 					return connector.startReviewFollow(setup)
 				},

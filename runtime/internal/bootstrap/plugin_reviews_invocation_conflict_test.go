@@ -26,7 +26,7 @@ func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *test
 	const input = `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
-	cfg.modelProviders = testChatResolver(reviewRefusalChat(t, input))
+	cfg.modelProviders = testChatResolver(reviewRefusalChat(t, `{"id":"example-review","expected_revision":1,"status":"resolved"}`))
 	runtime := poMCPOpen(t, cfg)
 	defer runtime.close()
 	installed := poMCPActivate(runtime, source)

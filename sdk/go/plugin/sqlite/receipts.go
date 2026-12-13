@@ -13,6 +13,7 @@ import (
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/scope/core/tool"
 )
 
 const CommandsSchema = `CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, method TEXT NOT NULL, business_input_json TEXT NOT NULL CHECK(json_valid(business_input_json)), reply TEXT CHECK(reply IS NULL OR json_valid(reply)))`
@@ -124,6 +125,18 @@ func executeCommandPlan[R any](ctx context.Context, db framesqlite.Database, cla
 	return plan.reply.Bytes(), nil
 }
 
+func CommandTool[P, R any](db framesqlite.Database, config pluginsdk.ToolConfig, method string, classify pluginsdk.Classifier, prepare func(context.Context, P) (CommandPlan[R], error)) (tool.Tool, error) {
+	if !db.Valid() || prepare == nil {
+		return nil, errors.New("managed plugin: command Tool requires a database and preparation")
+	}
+	return pluginsdk.NewCommandTool[P](config, pluginsdk.ToolCommand[R]{
+		Method: method,
+		Execute: func(ctx context.Context, invocation frame.Invocation) (R, error) {
+			return Command(ctx, db, invocation.Member(), invocation.CommandID(), invocation.Input(), classify, prepare)
+		},
+	})
+}
+
 // CommandImplementation retains each command's reply under its Frame command
 // identity, so a lost reply can be read back through the receipts export.
 func CommandImplementation[P, R any](db framesqlite.Database, method frame.TypedMethod[P, R], classify pluginsdk.Classifier, prepare func(context.Context, P) (CommandPlan[R], error)) (frame.Implementation, error) {
@@ -184,7 +197,7 @@ func ReadReceipt(ctx context.Context, db framesqlite.Database, input pluginsdk.R
 	return pluginsdk.Receipt{Found: len(stored.reply) != 0, Reply: stored.reply}, nil
 }
 
-func Receipts(db framesqlite.Database) func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
+func Receipts(db framesqlite.Database) pluginsdk.ReceiptReader {
 	return func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
 		return ReadReceipt(ctx, db, request)
 	}

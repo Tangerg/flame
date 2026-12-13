@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
@@ -31,6 +32,38 @@ func NewTool[P, R any](config ToolConfig, function func(context.Context, P) (R, 
 	if function == nil {
 		return nil, fmt.Errorf("plugin: Tool %q requires a function", config.Name)
 	}
+	model, err := newModelTool[P, R](config)
+	if err != nil {
+		return nil, err
+	}
+	return functionTool[P, R]{model, function}, nil
+}
+
+// ToolCommand binds a model Tool to the same method and retained reply as
+// its business command. Execute receives the admitted JSON used by the receipt
+// digest. The command owner decodes it once, after checking for replay.
+type ToolCommand[R any] struct {
+	Method  string
+	Execute func(context.Context, frame.Invocation) (R, error)
+	// DecodeReply adds any owner-specific checks to the standard reply codec.
+	DecodeReply func([]byte) (R, error)
+}
+
+func NewCommandTool[P, R any](config ToolConfig, command ToolCommand[R]) (tool.Tool, error) {
+	if !frame.ValidName(command.Method) || command.Execute == nil {
+		return nil, fmt.Errorf("plugin: Tool %q requires a command method and handler", config.Name)
+	}
+	if command.DecodeReply == nil {
+		command.DecodeReply = DecodeReply[R]
+	}
+	model, err := newModelTool[P, R](config)
+	if err != nil {
+		return nil, err
+	}
+	return commandTool[P, R]{model, command}, nil
+}
+
+func newModelTool[P, R any](config ToolConfig) (*modelTool[P, R], error) {
 	if strings.TrimSpace(config.Title) == "" || strings.TrimSpace(config.Description) == "" {
 		return nil, fmt.Errorf("plugin: Tool %q requires a title and description", config.Name)
 	}
@@ -61,12 +94,11 @@ func NewTool[P, R any](config ToolConfig, function func(context.Context, P) (R, 
 	if err := definition.Validate(); err != nil {
 		return nil, fmt.Errorf("plugin: Tool %q: %w", config.Name, err)
 	}
-	return modelTool[P, R]{
+	return &modelTool[P, R]{
 		definition: definition,
 		input:      input,
 		output:     output,
 		signature:  signature,
-		function:   function,
 	}, nil
 }
 
@@ -107,7 +139,16 @@ type modelTool[P, R any] struct {
 	input      *projection
 	output     *projection
 	signature  tool.Signature[P, R]
-	function   func(context.Context, P) (R, error)
+}
+
+type functionTool[P, R any] struct {
+	*modelTool[P, R]
+	function func(context.Context, P) (R, error)
+}
+
+type commandTool[P, R any] struct {
+	*modelTool[P, R]
+	command ToolCommand[R]
 }
 
 func (t modelTool[P, R]) Definition() tool.Definition { return t.definition }
@@ -123,7 +164,7 @@ func (t modelTool[P, R]) InputValidator() func([]byte) error {
 	}
 }
 
-func (t modelTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (tool.Result, error) {
+func (t functionTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (tool.Result, error) {
 	if err := ctx.Err(); err != nil {
 		return tool.Result{}, err
 	}
@@ -135,7 +176,35 @@ func (t modelTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (
 	if err := jsonv2.Unmarshal(wire, &input, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return tool.Result{}, fmt.Errorf("plugin: decode Tool arguments: %w", err)
 	}
-	value, err := t.function(ctx, input)
+	return t.result(t.function(ctx, input))
+}
+
+func (t commandTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (tool.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return tool.Result{}, err
+	}
+	input, err := framevalue.ParseJSON(invocation.Arguments())
+	if err != nil {
+		return tool.Result{}, err
+	}
+	command, err := frame.NewCommandInvocation(string(invocation.IdempotencyKey()), t.command.Method, input)
+	if err != nil {
+		return tool.Result{}, err
+	}
+	return t.outcome(t.command.Execute(ctx, command))
+}
+
+func (t commandTool[P, R]) receipt() commandReceipt {
+	return commandReceipt{method: t.command.Method, decode: func(reply []byte) (tool.Result, error) {
+		return t.outcome(t.command.DecodeReply(reply))
+	}}
+}
+
+func (t commandTool[P, R]) outcome(value R, err error) (tool.Result, error) {
+	return t.result(value, RefusedToolFailure(err))
+}
+
+func (t modelTool[P, R]) result(value R, err error) (tool.Result, error) {
 	if err != nil {
 		return tool.Result{}, err
 	}
@@ -147,25 +216,6 @@ func (t modelTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (
 		return tool.Result{}, err
 	}
 	return tool.Result{Output: output}, nil
-}
-
-func modelJSONOutput[R any](result R) (tool.Output, error) {
-	encoded, err := jsonv2.Marshal(result)
-	if err != nil {
-		return tool.Output{}, err
-	}
-	schema, err := jsonschema.For[R]()
-	if err != nil {
-		return tool.Output{}, err
-	}
-	output, err := newProjection(schema.JSON())
-	if err != nil {
-		return tool.Output{}, err
-	}
-	if encoded, err = output.toModel(encoded); err != nil {
-		return tool.Output{}, err
-	}
-	return tool.NewJSONOutput(encoded)
 }
 
 func (p *projection) modelOutput(output tool.Output) (tool.Output, error) {

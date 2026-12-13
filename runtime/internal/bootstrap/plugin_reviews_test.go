@@ -194,7 +194,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 		}
 		name, arguments := "reviews_list_reviews", `{}`
 		if phase.Load() == 2 || phase.Load() == 4 {
-			name, arguments = "reviews_update_review", `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
+			name, arguments = "reviews_update_review", `{"id":"example-review","expected_revision":1,"status":"resolved"}`
 		}
 		conversation := withoutDeferredCatalog(request)
 		for _, part := range conversation[len(conversation)-1].Parts {

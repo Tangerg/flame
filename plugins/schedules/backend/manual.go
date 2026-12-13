@@ -20,24 +20,18 @@ import (
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func runNow(ctx context.Context, db framesqlite.Database, store store, runtime *runtimeclient.Client, command admittedCommand) (schedule.RunReference, error) {
+func runNow(ctx context.Context, db framesqlite.Database, store store, runtime *runtimeclient.Client, command frame.Invocation) (schedule.RunReference, error) {
 	invocation, found := framecall.InvocationFrom(ctx)
-	if !found || invocation.ID != command.id {
+	if !found || invocation.ID != command.CommandID() {
 		return schedule.RunReference{}, errors.New("schedules: manual command differs from its calling owner")
 	}
 	return captureManual(ctx, db, store, runtime, command)
 }
 
-type admittedCommand struct {
-	id       string
-	admitted framevalue.JSON
-}
-
-func captureManual(ctx context.Context, db framesqlite.Database, store store, runtime *runtimeclient.Client, command admittedCommand) (result schedule.RunReference, err error) {
-	input, err := pluginsdk.DecodeInput[wire.ItemInput](command.admitted)
+func captureManual(ctx context.Context, db framesqlite.Database, store store, runtime *runtimeclient.Client, command frame.Invocation) (result schedule.RunReference, err error) {
+	input, err := pluginsdk.DecodeInput[wire.ItemInput](command.Input())
 	if err != nil {
 		return result, err
 	}
@@ -46,15 +40,15 @@ func captureManual(ctx context.Context, db framesqlite.Database, store store, ru
 		return result, errors.New("schedules: manual command requires its calling owner")
 	}
 	receipt, err := pluginstorage.ReadReceipt(ctx, db, pluginsdk.ReceiptRequest{
-		ID: pluginsdk.CommandID(command.id), Method: wire.RunNow, InputDigest: command.admitted.Digest(),
+		ID: pluginsdk.CommandID(command.CommandID()), Method: command.Member(), InputDigest: command.Input().Digest(),
 	})
 	if err != nil {
 		return result, err
 	}
 	if receipt.Found {
-		return pluginsdk.DecodeReply[schedule.RunReference](receipt.Reply)
+		return decodeRunReference(receipt.Reply)
 	}
-	sessionID, runID, err := manualRunIdentity(invocation, command.id)
+	sessionID, runID, err := manualRunIdentity(invocation, command.CommandID())
 	if err != nil {
 		return result, err
 	}
@@ -67,10 +61,10 @@ func captureManual(ctx context.Context, db framesqlite.Database, store store, ru
 		return result, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
 	if admission.prepared == nil {
-		return pluginsdk.DecodeReply[schedule.RunReference](admission.original)
+		return decodeRunReference(admission.original)
 	}
 	captured := admission.captured
-	if captured.Invocation() != invocation || captured.CommandID() != command.id || captured.ScheduleID() != input.ID || captured.SessionID() != sessionID {
+	if captured.Invocation() != invocation || captured.CommandID() != command.CommandID() || captured.ScheduleID() != input.ID || captured.SessionID() != sessionID {
 		return result, errors.New("schedules: manual request differs from its original capture")
 	}
 	return scheduling.Dispatch(ctx, captured, runs, dispatchCommit{store: store, db: db, command: admission.prepared})
@@ -93,7 +87,7 @@ func manualRunIdentity(invocation framecall.Invocation, commandID string) (ident
 
 type manualAdmission struct {
 	store      store
-	command    admittedCommand
+	command    frame.Invocation
 	scheduleID string
 	invocation framecall.Invocation
 	sessionID  identity.SessionID
@@ -105,7 +99,7 @@ type manualAdmission struct {
 }
 
 func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) error {
-	prepared, original, err := pluginstorage.AdmitCommand(ctx, db, wire.RunNow, m.command.id, m.command.admitted, nil)
+	prepared, original, err := pluginstorage.AdmitCommand(ctx, db, m.command.Member(), m.command.CommandID(), m.command.Input(), nil)
 	m.prepared, m.original = prepared, original
 	if errors.Is(err, frame.ErrConflict) {
 		conflict, encodeErr := pluginsdk.EncodeReply(schedule.RunReference{}, frame.ErrConflict, nil)
@@ -121,7 +115,7 @@ func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) er
 	}
 	definition, err := m.store.Get(ctx, m.scheduleID)
 	if err == nil {
-		m.captured, err = definition.ManualRun(m.command.id, m.sessionID, m.runID, time.Now(), m.invocation)
+		m.captured, err = definition.ManualRun(m.command.CommandID(), m.sessionID, m.runID, time.Now(), m.invocation)
 	}
 	if err == nil {
 		return m.store.QueueManual(ctx, m.captured)
@@ -140,4 +134,12 @@ func (m *manualAdmission) refuse(ctx context.Context, refusal error) error {
 	}
 	m.prepared = nil
 	return nil
+}
+
+func decodeRunReference(reply []byte) (schedule.RunReference, error) {
+	reference, err := pluginsdk.DecodeReply[schedule.RunReference](reply)
+	if err != nil {
+		return schedule.RunReference{}, err
+	}
+	return reference, reference.Validate()
 }

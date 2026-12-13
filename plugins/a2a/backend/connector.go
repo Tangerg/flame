@@ -63,7 +63,8 @@ func (c *connector) list(context.Context, struct{}) (wire.Agents, error) {
 	return result, nil
 }
 
-func (c *connector) send(ctx context.Context, method, id string, input framevalue.JSON) (_ wire.Result, err error) {
+func (c *connector) send(ctx context.Context, command frame.Invocation) (_ wire.Result, err error) {
+	method, id, input := command.Member(), command.CommandID(), command.Input()
 	previous, retained, reply, err := pluginstorage.ResumeCommand(ctx, c.db, method, id)
 	if err == nil {
 		if retained.String() != input.String() {
@@ -170,7 +171,8 @@ func (c *connector) status(ctx context.Context, request wire.TaskRequest) (_ wir
 	return binding.project(request.RequestID, task)
 }
 
-func (c *connector) cancel(ctx context.Context, method, id string, input framevalue.JSON) (_ wire.Result, err error) {
+func (c *connector) cancel(ctx context.Context, command frame.Invocation) (_ wire.Result, err error) {
+	method, id, input := command.Member(), command.CommandID(), command.Input()
 	prepared, reply, err := pluginstorage.AdmitCommand(ctx, c.db, method, id, input, nil)
 	if err != nil {
 		return wire.Result{}, err

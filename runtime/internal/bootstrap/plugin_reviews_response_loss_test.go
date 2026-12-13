@@ -163,7 +163,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	r.must(delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, "select-after-receipt")
 }
 
-func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *testing.T) {
+func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *testing.T) {
 	source := reviewExamplePackage(t)
 	evidencePath := filepath.Join(t.TempDir(), "lost-response.json")
 	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(source, "bin", "response-loss"), "./testdata/managed-message-loss")
@@ -173,15 +173,27 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "runtime": "native", "entry": "bin/response-loss", "args": []string{evidencePath, "./bin/reviews", "call", "update_review", "response"}})
 	authorPluginPackage(t, source)
 	var modelCalls atomic.Int32
+	var observed atomic.Value
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("review"), nil
 		}
 		modelCalls.Add(1)
+		conversation := withoutDeferredCatalog(request)
+		for _, part := range conversation[len(conversation)-1].Parts {
+			if result := part.ToolResult; result != nil && result.Name == "reviews_update_review" {
+				text, ok := result.Output.Text()
+				if result.IsError || !ok {
+					return nil, errors.New("expected the committed review result")
+				}
+				observed.Store(text)
+				return completedTextResponse("review updated"), nil
+			}
+		}
 		call := loadToolsCall("provider-reused", "reviews_update_review")
 		for _, definition := range request.Tools {
 			if definition.Name == "reviews_update_review" {
-				call.Name, call.Arguments = definition.Name, `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
+				call.Name, call.Arguments = definition.Name, `{"id":"example-review","expected_revision":1,"status":"resolved"}`
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
@@ -237,25 +249,25 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 	accepted := invoke(delivery.RunsResume, request, "approved")
 	drain(accepted)
 	finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Lost || len(finished.Outcome.UnresolvedEffects) != 1 {
-		t.Fatalf("lost backend response became a known outcome: %+v", finished)
+	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || len(finished.Outcome.UnresolvedEffects) != 0 {
+		t.Fatalf("committed review was not recovered: %+v", finished)
 	}
 	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
 	var updateCalls int
 	for _, item := range items.Data {
 		if item.Tool != nil && item.Tool.Name == "reviews_update_review" {
 			updateCalls++
-			if item.Tool.Result != nil || item.Status == protocol.ItemStatusCompleted {
-				t.Fatalf("unobserved backend result became completed Tool content: %+v", item)
+			if item.Tool.Result == nil || item.Status != protocol.ItemStatusCompleted {
+				t.Fatalf("recovered result missing from Tool history: %+v", item)
 			}
 		}
 	}
-	if updateCalls != 1 || modelCalls.Load() != 2 {
-		t.Fatalf("uncertain update was replaced: update calls=%d, model calls=%d", updateCalls, modelCalls.Load())
+	if updateCalls != 1 || modelCalls.Load() != 3 {
+		t.Fatalf("review recovery duplicated or lost work: update calls=%d, model calls=%d", updateCalls, modelCalls.Load())
 	}
 	replayed := invoke(delivery.RunsResume, request, "approved")
-	if !reflect.DeepEqual(accepted.Value, replayed.Value) || modelCalls.Load() != 2 {
-		t.Fatal("command replay replaced uncertain execution")
+	if !reflect.DeepEqual(accepted.Value, replayed.Value) || modelCalls.Load() != 3 {
+		t.Fatal("command replay replaced the recovered execution")
 	}
 	runtime.close()
 	if err := cfg.stores.Close(); err != nil {
@@ -288,6 +300,9 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 	if invocation.ID == "" || invocation.ID == "provider-reused" || evidence.Request.Params.CommandID == "" || evidence.Response.Result.IsError {
 		t.Fatalf("probe did not witness the canonical committed invocation: %s", encoded)
 	}
+	if committed, ok := evidence.Response.Result.Output.Text(); !ok || observed.Load() != committed {
+		t.Fatalf("model saw %v, want the original withheld result %q", observed.Load(), committed)
+	}
 	dataRoot, err := filepath.EvalSymlinks(cfg.stores.DataDirectory)
 	if err != nil {
 		t.Fatal(err)
@@ -303,8 +318,8 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 	cfg.stores = openTestStores(t, cfg.stores.DataDirectory)
 	runtime = poMCPOpen(t, cfg)
 	restored := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if !reflect.DeepEqual(restored.Outcome, finished.Outcome) || modelCalls.Load() != 2 {
-		t.Fatalf("restart invented settlement of an unobserved effect: %+v", restored)
+	if !reflect.DeepEqual(restored.Outcome, finished.Outcome) || modelCalls.Load() != 3 {
+		t.Fatalf("restart changed the recovered outcome: %+v", restored)
 	}
 	contribution := installed.Selected.Contributions[0]
 	read := protocol.CallPluginRequest{

@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/tool"
 )
 
@@ -50,20 +49,32 @@ func ToolsCapability() (frame.Capability, error) {
 	if err != nil {
 		return frame.Capability{}, err
 	}
+	return methods.capability()
+}
+
+func (methods ToolMethods) capability() (frame.Capability, error) {
 	return frame.NewCapability(ToolsReference, methods.List.Method(), methods.Call.Method(), methods.Receipt.Method())
 }
 
-type ToolReceipts func(context.Context, ReceiptRequest) (ToolReceipt, error)
+type commandReceipt struct {
+	method string
+	decode func([]byte) (tool.Result, error)
+}
+
+type servedTool struct {
+	binding tool.Binding
+	receipt commandReceipt
+}
 
 // ServeTools answers a Tool call with Scope's result or classified failure.
 // Any other failure leaves the call's outcome unknown. Without receipts the
-// backend retains no Tool outcome, so a lost reply stays unknown.
-func ServeTools(summary string, tools []tool.Tool, receipts ToolReceipts) (frame.Service, error) {
+// backend cannot serve a command Tool.
+func ServeTools(summary string, tools []tool.Tool, read ReceiptReader) (frame.Service, error) {
 	methods, err := NewToolMethods()
 	if err != nil {
 		return nil, err
 	}
-	bindings := make(map[string]tool.Binding, len(tools))
+	bindings := make(map[string]servedTool, len(tools))
 	definitions := make([]tool.Definition, 0, len(tools))
 	for _, executable := range tools {
 		binding, err := tool.Bind(executable)
@@ -74,15 +85,17 @@ func ServeTools(summary string, tools []tool.Tool, receipts ToolReceipts) (frame
 		if _, exists := bindings[name]; exists {
 			return nil, fmt.Errorf("plugin: duplicate Tool %q", name)
 		}
-		bindings[name] = binding
+		entry := servedTool{binding: binding}
+		if command, ok := executable.(interface{ receipt() commandReceipt }); ok {
+			if read == nil {
+				return nil, fmt.Errorf("plugin: command Tool %q requires a receipt reader", name)
+			}
+			entry.receipt = command.receipt()
+		}
+		bindings[name] = entry
 		definitions = append(definitions, binding.Contract().Definition())
 	}
-	if receipts == nil {
-		receipts = func(context.Context, ReceiptRequest) (ToolReceipt, error) {
-			return ToolReceipt{}, errors.New("plugin: backend retains no Tool outcomes")
-		}
-	}
-	capability, err := ToolsCapability()
+	capability, err := methods.capability()
 	if err != nil {
 		return nil, err
 	}
@@ -91,13 +104,32 @@ func ServeTools(summary string, tools []tool.Tool, receipts ToolReceipts) (frame
 		return catalog, nil
 	})
 	call, callErr := methods.Call.ImplementCommand(func(ctx context.Context, id string, call ToolCall) (ToolResult, error) {
-		binding, found := bindings[call.Name]
+		entry, found := bindings[call.Name]
 		if !found {
 			return ToolResult{}, &frame.Refusal{Code: unknownToolCode, Message: "plugin: unknown Tool"}
 		}
-		return callTool(ctx, binding, id, call)
+		return callTool(ctx, entry.binding, id, call)
 	})
-	receipt, receiptErr := methods.Receipt.ImplementQuery(receipts)
+	receipt, receiptErr := methods.Receipt.ImplementQuery(func(ctx context.Context, request ReceiptRequest) (ToolReceipt, error) {
+		entry := bindings[request.Method]
+		if entry.receipt.decode == nil {
+			return ToolReceipt{}, nil
+		}
+		request.Method = entry.receipt.method
+		stored, err := read(ctx, request)
+		if err != nil || !stored.Found {
+			return ToolReceipt{}, err
+		}
+		result, err := entry.receipt.decode(stored.Reply)
+		if err == nil {
+			err = entry.binding.Contract().ValidateResult(result)
+		}
+		outcome, err := servedResult(result, err)
+		if err != nil {
+			return ToolReceipt{}, err
+		}
+		return ToolReceipt{Result: &outcome}, nil
+	})
 	if err := errors.Join(listErr, callErr, receiptErr); err != nil {
 		return nil, err
 	}
@@ -105,20 +137,11 @@ func ServeTools(summary string, tools []tool.Tool, receipts ToolReceipts) (frame
 }
 
 func callTool(ctx context.Context, binding tool.Binding, id string, call ToolCall) (ToolResult, error) {
-	arguments := call.Arguments
-	if len(arguments) == 0 {
-		arguments = jsontext.Value("{}")
-	}
-	input, err := framevalue.ParseJSON(arguments)
+	ctx, err := WithToolContext(ctx, call.Context)
 	if err != nil {
 		return ToolResult{}, err
 	}
-	ctx, err = WithToolContext(ctx, call.Context)
-	if err != nil {
-		return ToolResult{}, err
-	}
-	ctx = context.WithValue(ctx, toolCallKey{}, admittedToolCall{id: id, input: input})
-	invocation, err := binding.Contract().Prepare(tool.Request{Name: call.Name, Arguments: string(arguments)}, tool.Admission{})
+	invocation, err := binding.Contract().Prepare(tool.Request{Name: call.Name, Arguments: string(call.Arguments)}, tool.Admission{IdempotencyKey: tool.IdempotencyKey(id)})
 	if err != nil {
 		rejection, public := tool.ClassifyInputRejection(err)
 		if !public {
@@ -126,7 +149,10 @@ func callTool(ctx context.Context, binding tool.Binding, id string, call ToolCal
 		}
 		return ToolResult{Output: tool.NewTextOutput(rejection.Message()), IsError: true}, nil
 	}
-	result, err := binding.Call(ctx, invocation)
+	return servedResult(binding.Call(ctx, invocation))
+}
+
+func servedResult(result tool.Result, err error) (ToolResult, error) {
 	if err != nil {
 		failure, known := tool.ClassifyFailure(err)
 		if !known {
@@ -141,31 +167,6 @@ func callTool(ctx context.Context, binding tool.Binding, id string, call ToolCal
 		return ToolResult{}, err
 	}
 	return ToolResult{Output: result.Output}, nil
-}
-
-type toolCallKey struct{}
-
-type admittedToolCall struct {
-	id    string
-	input framevalue.JSON
-}
-
-// ToolCommandID is the Frame command identity of the Tool call being served.
-func ToolCommandID(ctx context.Context) (string, error) {
-	call, found := ctx.Value(toolCallKey{}).(admittedToolCall)
-	if !found {
-		return "", errors.New("plugin: Tool call identity is required")
-	}
-	return call.id, nil
-}
-
-// ToolInput is the call's original arguments, the authority its receipt compares.
-func ToolInput(ctx context.Context) (framevalue.JSON, error) {
-	call, found := ctx.Value(toolCallKey{}).(admittedToolCall)
-	if !found {
-		return framevalue.JSON{}, errors.New("plugin: Tool call input is required")
-	}
-	return call.input, nil
 }
 
 // ToolCallCommandID derives the command identity Runtime gives a model Tool call.

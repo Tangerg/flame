@@ -3,13 +3,11 @@ package main
 import (
 	"fmt"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -59,19 +57,21 @@ func buildSchedules(t toolCommands) ([]toolcontract.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	create, err := pluginsdk.NewTool[createScheduleArgs, schedule.Snapshot](pluginsdk.ToolConfig{Name: createScheduleTool, Title: "Create a schedule", Description: createScheduleDescription}, t.create)
+	create, err := pluginstorage.CommandTool(t.db, pluginsdk.ToolConfig{Name: createScheduleTool, Title: "Create a schedule", Description: createScheduleDescription}, wire.Create, classify, t.create)
 	if err != nil {
 		return nil, err
 	}
-	update, err := pluginsdk.NewTool[scheduling.UpdateCommand, schedule.Snapshot](pluginsdk.ToolConfig{Name: updateScheduleTool, Title: "Update a schedule", Description: updateScheduleDescription}, t.update)
+	update, err := pluginstorage.CommandTool(t.db, pluginsdk.ToolConfig{Name: updateScheduleTool, Title: "Update a schedule", Description: updateScheduleDescription}, wire.Update, classify, t.update)
 	if err != nil {
 		return nil, err
 	}
-	deleteSchedule, err := pluginsdk.NewTool[wire.DeleteInput, wire.DeleteResult](pluginsdk.ToolConfig{Name: deleteScheduleTool, Title: "Delete a schedule", Description: deleteScheduleDescription}, t.delete)
+	deleteSchedule, err := pluginstorage.CommandTool(t.db, pluginsdk.ToolConfig{Name: deleteScheduleTool, Title: "Delete a schedule", Description: deleteScheduleDescription}, wire.Delete, classify, t.delete)
 	if err != nil {
 		return nil, err
 	}
-	manualRun, err := pluginsdk.NewTool[wire.ItemInput, schedule.RunReference](pluginsdk.ToolConfig{Name: runScheduleTool, Title: "Run a schedule now", Description: runScheduleDescription}, t.run)
+	manualRun, err := pluginsdk.NewCommandTool[wire.ItemInput](pluginsdk.ToolConfig{Name: runScheduleTool, Title: "Run a schedule now", Description: runScheduleDescription}, pluginsdk.ToolCommand[schedule.RunReference]{
+		Method: wire.RunNow, Execute: t.run, DecodeReply: decodeRunReference,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -99,15 +99,4 @@ func (in createScheduleArgs) draft(hostTimeZone func() (string, error)) (schedul
 		TimeZone:       timeZone,
 		Enabled:        true,
 	}, nil
-}
-
-func commandFailure(name string, cause error) error {
-	if cause == nil {
-		return nil
-	}
-	err := fmt.Errorf("%s: %w", name, cause)
-	if _, receipted := frame.RefusalOf(err); receipted {
-		return pluginsdk.DefiniteToolFailure(err)
-	}
-	return err
 }

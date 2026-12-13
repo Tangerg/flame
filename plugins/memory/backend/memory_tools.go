@@ -2,12 +2,8 @@ package main
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"errors"
-	"fmt"
 	"time"
-
-	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
@@ -123,31 +119,30 @@ type reviewMemoryArgs struct {
 
 type memoryTools struct {
 	coordinator *coordination.Coordinator
-	db          framesqlite.Database
 }
 
 func buildMemoryTools(coordinator *coordination.Coordinator, db framesqlite.Database) ([]tool.Tool, error) {
 	if coordinator == nil || !db.Valid() {
 		return nil, errors.New("memory: coordinator and database are required")
 	}
-	t := memoryTools{coordinator: coordinator, db: db}
+	t := memoryTools{coordinator: coordinator}
 	list, err := pluginsdk.NewTool[listMemoryArgs, memoryPage](pluginsdk.ToolConfig{Name: listMemoriesTool, Title: "List saved memories", Effect: tool.EffectSafe, Description: listMemoriesDescription}, t.list)
 	if err != nil {
 		return nil, err
 	}
-	add, err := pluginsdk.NewTool[addMemoryArgs, memoryView](pluginsdk.ToolConfig{Name: addMemoryTool, Title: "Save a memory", Description: addMemoryDescription}, t.add)
+	add, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: addMemoryTool, Title: "Save a memory", Description: addMemoryDescription}, addMemoryTool, classify, t.add)
 	if err != nil {
 		return nil, err
 	}
-	update, err := pluginsdk.NewTool[updateMemoryArgs, memoryView](pluginsdk.ToolConfig{Name: updateMemoryTool, Title: "Update a memory", Description: updateMemoryDescription}, t.update)
+	update, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: updateMemoryTool, Title: "Update a memory", Description: updateMemoryDescription}, updateMemoryTool, classify, t.update)
 	if err != nil {
 		return nil, err
 	}
-	remove, err := pluginsdk.NewTool[memoryItemArgs, rpc.Ack](pluginsdk.ToolConfig{Name: deleteMemoryTool, Title: "Delete a memory", Description: deleteMemoryDescription}, t.remove)
+	remove, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: deleteMemoryTool, Title: "Delete a memory", Description: deleteMemoryDescription}, deleteMemoryTool, classify, t.remove)
 	if err != nil {
 		return nil, err
 	}
-	review, err := pluginsdk.NewTool[reviewMemoryArgs, rpc.Ack](pluginsdk.ToolConfig{Name: reviewMemoryTool, Title: "Review a pending memory", Description: reviewMemoryDescription}, t.review)
+	review, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: reviewMemoryTool, Title: "Review a pending memory", Description: reviewMemoryDescription}, reviewMemoryTool, classify, t.review)
 	if err != nil {
 		return nil, err
 	}
@@ -178,18 +173,16 @@ func (t memoryTools) list(ctx context.Context, input listMemoryArgs) (memoryPage
 	return memoryPage{Memories: memorySearchResults(page.Rows).Memories, NextCursor: page.NextCursor, Capacity: agentmemory.MaxVisiblePerTarget}, nil
 }
 
-func (t memoryTools) add(ctx context.Context, _ addMemoryArgs) (memoryView, error) {
-	return memoryToolCommand(ctx, t.db, addMemoryTool, func(ctx context.Context, input addMemoryArgs) (pluginstorage.CommandPlan[memoryView], error) {
-		location, err := memoryToolLocation(ctx)
-		if err != nil {
-			return pluginstorage.CommandPlan[memoryView]{}, err
-		}
-		mutation, err := t.coordinator.PrepareAdd(ctx, input.Scope, location, input.Content)
-		if err != nil {
-			return pluginstorage.CommandPlan[memoryView]{}, err
-		}
-		return pluginstorage.NewCommandPlan(viewMemory(mutation.Item()), mutation.Apply)
-	})
+func (t memoryTools) add(ctx context.Context, input addMemoryArgs) (pluginstorage.CommandPlan[memoryView], error) {
+	location, err := memoryToolLocation(ctx)
+	if err != nil {
+		return pluginstorage.CommandPlan[memoryView]{}, err
+	}
+	mutation, err := t.coordinator.PrepareAdd(ctx, input.Scope, location, input.Content)
+	if err != nil {
+		return pluginstorage.CommandPlan[memoryView]{}, err
+	}
+	return pluginstorage.NewCommandPlan(viewMemory(mutation.Item()), mutation.Apply)
 }
 
 func (t memoryTools) authorize(ctx context.Context, input memoryItemArgs) error {
@@ -201,80 +194,35 @@ func (t memoryTools) authorize(ctx context.Context, input memoryItemArgs) error 
 	return err
 }
 
-func (t memoryTools) update(ctx context.Context, _ updateMemoryArgs) (memoryView, error) {
-	return memoryToolCommand(ctx, t.db, updateMemoryTool, func(ctx context.Context, input updateMemoryArgs) (pluginstorage.CommandPlan[memoryView], error) {
-		if err := t.authorize(ctx, input.Item); err != nil {
-			return pluginstorage.CommandPlan[memoryView]{}, err
-		}
-		mutation, err := t.coordinator.PrepareUpdate(ctx, input.Item.ID, input.Item.ExpectedRevision, input.Content, input.Pinned)
-		if err != nil {
-			return pluginstorage.CommandPlan[memoryView]{}, err
-		}
-		return pluginstorage.NewCommandPlan(viewMemory(mutation.Item()), mutation.Apply)
-	})
-}
-
-func (t memoryTools) remove(ctx context.Context, _ memoryItemArgs) (rpc.Ack, error) {
-	return memoryToolCommand(ctx, t.db, deleteMemoryTool, func(ctx context.Context, input memoryItemArgs) (pluginstorage.CommandPlan[rpc.Ack], error) {
-		if err := t.authorize(ctx, input); err != nil {
-			return pluginstorage.CommandPlan[rpc.Ack]{}, err
-		}
-		mutation, err := t.coordinator.PrepareDelete(ctx, input.ID, input.ExpectedRevision)
-		if err != nil {
-			return pluginstorage.CommandPlan[rpc.Ack]{}, err
-		}
-		return pluginstorage.NewCommandPlan(rpc.Ack{}, mutation.Apply)
-	})
-}
-
-func (t memoryTools) review(ctx context.Context, _ reviewMemoryArgs) (rpc.Ack, error) {
-	return memoryToolCommand(ctx, t.db, reviewMemoryTool, func(ctx context.Context, input reviewMemoryArgs) (pluginstorage.CommandPlan[rpc.Ack], error) {
-		if err := t.authorize(ctx, input.Item); err != nil {
-			return pluginstorage.CommandPlan[rpc.Ack]{}, err
-		}
-		mutation, err := t.coordinator.PrepareReview(ctx, input.Item.ID, input.Item.ExpectedRevision, input.Decision)
-		if err != nil {
-			return pluginstorage.CommandPlan[rpc.Ack]{}, err
-		}
-		return pluginstorage.NewCommandPlan(rpc.Ack{}, mutation.Apply)
-	})
-}
-
-func memoryToolCommand[P, R any](ctx context.Context, db framesqlite.Database, name string, prepare func(context.Context, P) (pluginstorage.CommandPlan[R], error)) (R, error) {
-	var zero R
-	id, err := pluginsdk.ToolCommandID(ctx)
+func (t memoryTools) update(ctx context.Context, input updateMemoryArgs) (pluginstorage.CommandPlan[memoryView], error) {
+	if err := t.authorize(ctx, input.Item); err != nil {
+		return pluginstorage.CommandPlan[memoryView]{}, err
+	}
+	mutation, err := t.coordinator.PrepareUpdate(ctx, input.Item.ID, input.Item.ExpectedRevision, input.Content, input.Pinned)
 	if err != nil {
-		return zero, pluginsdk.DefiniteToolFailure(err)
+		return pluginstorage.CommandPlan[memoryView]{}, err
 	}
-	admitted, err := pluginsdk.ToolInput(ctx)
+	return pluginstorage.NewCommandPlan(viewMemory(mutation.Item()), mutation.Apply)
+}
+
+func (t memoryTools) remove(ctx context.Context, input memoryItemArgs) (pluginstorage.CommandPlan[rpc.Ack], error) {
+	if err := t.authorize(ctx, input); err != nil {
+		return pluginstorage.CommandPlan[rpc.Ack]{}, err
+	}
+	mutation, err := t.coordinator.PrepareDelete(ctx, input.ID, input.ExpectedRevision)
 	if err != nil {
-		return zero, pluginsdk.DefiniteToolFailure(err)
+		return pluginstorage.CommandPlan[rpc.Ack]{}, err
 	}
-	value, err := pluginstorage.Command(ctx, db, name, id, admitted, classify, prepare)
-	return value, memoryToolFailure(name, err)
+	return pluginstorage.NewCommandPlan(rpc.Ack{}, mutation.Apply)
 }
 
-func memoryToolFailure(name string, err error) error {
-	if err == nil {
-		return nil
+func (t memoryTools) review(ctx context.Context, input reviewMemoryArgs) (pluginstorage.CommandPlan[rpc.Ack], error) {
+	if err := t.authorize(ctx, input.Item); err != nil {
+		return pluginstorage.CommandPlan[rpc.Ack]{}, err
 	}
-	wrapped := fmt.Errorf("%s: %w", name, err)
-	if _, known := frame.RefusalOf(err); known {
-		return pluginsdk.DefiniteToolFailure(wrapped)
+	mutation, err := t.coordinator.PrepareReview(ctx, input.Item.ID, input.Item.ExpectedRevision, input.Decision)
+	if err != nil {
+		return pluginstorage.CommandPlan[rpc.Ack]{}, err
 	}
-	return wrapped
-}
-
-func memoryToolReceipt(ctx context.Context, db framesqlite.Database, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-	switch input.Method {
-	case addMemoryTool, updateMemoryTool, deleteMemoryTool, reviewMemoryTool:
-	default:
-		return pluginsdk.ToolReceipt{}, nil
-	}
-	receipt, err := pluginstorage.ReadReceipt(ctx, db, input)
-	if err != nil || !receipt.Found {
-		return pluginsdk.ToolReceipt{}, err
-	}
-	value, err := pluginsdk.DecodeReply[jsontext.Value](receipt.Reply)
-	return pluginsdk.ToolReceiptFrom(value, err, func(err error) error { return memoryToolFailure(input.Method, err) })
+	return pluginstorage.NewCommandPlan(rpc.Ack{}, mutation.Apply)
 }

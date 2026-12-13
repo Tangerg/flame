@@ -69,7 +69,7 @@ func newUnit(db framesqlite.Database, store store, paths scheduling.CWDResolver)
 				return backend.Prepared{}, err
 			}
 			runNowCommand, err := contracts.RunNow.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.ItemInput) (schedule.RunReference, error) {
-				reference, err := runNow(ctx, db, store, setup.Runtime, admittedCommand{id: invocation.CommandID(), admitted: invocation.Input()})
+				reference, err := runNow(ctx, db, store, setup.Runtime, invocation)
 				return reference, pluginsdk.Refuse(err, classify)
 			})
 			if err != nil {
@@ -79,10 +79,7 @@ func newUnit(db framesqlite.Database, store store, paths scheduling.CWDResolver)
 				Contributions: map[string][]frame.Implementation{contribution: append(management, list, runNowCommand)},
 				ToolSummary:   toolSummary,
 				Tools:         modelTools,
-				ToolReceipts: func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-					return toolReceipt(ctx, db, request)
-				},
-				Receipts: pluginstorage.Receipts(db),
+				Receipts:      pluginstorage.Receipts(db),
 				Activate: func(ctx context.Context) error {
 					return handlers.activate(ctx, setup)
 				},
@@ -139,15 +136,6 @@ type toolCommands struct {
 	runtime     *runtimeclient.Client
 }
 
-func admittedToolCommand(ctx context.Context) (admittedCommand, error) {
-	id, err := pluginsdk.ToolCommandID(ctx)
-	if err != nil {
-		return admittedCommand{}, err
-	}
-	input, err := pluginsdk.ToolInput(ctx)
-	return admittedCommand{id: id, admitted: input}, err
-}
-
 func (t toolCommands) list(ctx context.Context, in wire.ListInput) (wire.Page, error) {
 	page, err := listSchedules(ctx, t.store, in)
 	if err != nil {
@@ -156,50 +144,24 @@ func (t toolCommands) list(ctx context.Context, in wire.ListInput) (wire.Page, e
 	return page, nil
 }
 
-func (t toolCommands) create(ctx context.Context, _ createScheduleArgs) (schedule.Snapshot, error) {
-	command, err := admittedToolCommand(ctx)
+func (t toolCommands) create(ctx context.Context, input createScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
+	draft, err := input.draft(timezone.Host)
 	if err != nil {
-		return schedule.Snapshot{}, commandFailure(createScheduleTool, err)
+		return pluginstorage.CommandPlan[schedule.Snapshot]{}, err
 	}
-	value, err := pluginstorage.Command(ctx, t.db, wire.Create, command.id, command.admitted, classify, func(ctx context.Context, input createScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
-		draft, err := input.draft(timezone.Host)
-		if err != nil {
-			return pluginstorage.CommandPlan[schedule.Snapshot]{}, err
-		}
-		return definitionPlan(t.coordinator.PrepareCreate(ctx, draft))
-	})
-	return value, commandFailure(createScheduleTool, err)
+	return definitionPlan(t.coordinator.PrepareCreate(ctx, draft))
 }
 
-func (t toolCommands) update(ctx context.Context, _ scheduling.UpdateCommand) (schedule.Snapshot, error) {
-	command, err := admittedToolCommand(ctx)
-	if err != nil {
-		return schedule.Snapshot{}, commandFailure(updateScheduleTool, err)
-	}
-	value, err := pluginstorage.Command(ctx, t.db, wire.Update, command.id, command.admitted, classify, func(ctx context.Context, input scheduling.UpdateCommand) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
-		return definitionPlan(t.coordinator.PrepareUpdate(ctx, input))
-	})
-	return value, commandFailure(updateScheduleTool, err)
+func (t toolCommands) update(ctx context.Context, input scheduling.UpdateCommand) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
+	return definitionPlan(t.coordinator.PrepareUpdate(ctx, input))
 }
 
-func (t toolCommands) run(ctx context.Context, _ wire.ItemInput) (schedule.RunReference, error) {
-	command, err := admittedToolCommand(ctx)
-	if err != nil {
-		return schedule.RunReference{}, commandFailure(runScheduleTool, err)
-	}
-	value, err := captureManual(ctx, t.db, t.store, t.runtime, command)
-	return value, commandFailure(runScheduleTool, err)
+func (t toolCommands) run(ctx context.Context, command frame.Invocation) (schedule.RunReference, error) {
+	return captureManual(ctx, t.db, t.store, t.runtime, command)
 }
 
-func (t toolCommands) delete(ctx context.Context, _ wire.DeleteInput) (wire.DeleteResult, error) {
-	command, err := admittedToolCommand(ctx)
-	if err != nil {
-		return wire.DeleteResult{}, commandFailure(deleteScheduleTool, err)
-	}
-	value, err := pluginstorage.Command(ctx, t.db, wire.Delete, command.id, command.admitted, classify, func(ctx context.Context, input wire.DeleteInput) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
-		return prepareScheduleDeletion(ctx, t.coordinator, input)
-	})
-	return value, commandFailure(deleteScheduleTool, err)
+func (t toolCommands) delete(ctx context.Context, input wire.DeleteInput) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
+	return prepareScheduleDeletion(ctx, t.coordinator, input)
 }
 
 func newRunIdentity() (identity.SessionID, identity.RunID, error) {

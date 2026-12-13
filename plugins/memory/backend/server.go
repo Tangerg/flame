@@ -62,10 +62,7 @@ func newUnit(db framesqlite.Database, store store, roots coordination.RootResolv
 				Contributions: map[string][]frame.Implementation{contribution: append(management, list, recall, maintain)},
 				ToolSummary:   toolSummary,
 				Tools:         append(tools, searchTool),
-				ToolReceipts: func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-					return memoryToolReceipt(ctx, db, request)
-				},
-				Receipts: pluginstorage.Receipts(db),
+				Receipts:      pluginstorage.Receipts(db),
 			}, nil
 		},
 	}, nil

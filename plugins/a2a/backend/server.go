@@ -13,7 +13,6 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/tool"
 )
 
@@ -59,7 +58,6 @@ func newUnit(connector *connector) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	send, cancel := contracts.Send.Method().Name(), contracts.Cancel.Method().Name()
 	return backend.Unit{
 		Name:          "a2a",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
@@ -68,18 +66,7 @@ func newUnit(connector *connector) (backend.Unit, error) {
 				Contributions: map[string][]frame.Implementation{contribution: methods},
 				ToolSummary:   toolSummary,
 				Tools:         tools,
-				ToolReceipts: func(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-					switch input.Method {
-					case sendMessageTool:
-						input.Method = send
-					case cancelTaskTool:
-						input.Method = cancel
-					default:
-						return pluginsdk.ToolReceipt{}, nil
-					}
-					return connector.receipt(ctx, input)
-				},
-				Receipts: pluginstorage.Receipts(connector.db),
+				Receipts:      pluginstorage.Receipts(connector.db),
 			}, nil
 		},
 	}, nil
@@ -94,11 +81,15 @@ func (c *connector) tools(contracts rpc.Contracts) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	send, err := commandTool[wire.SendRequest](pluginsdk.ToolConfig{Name: sendMessageTool, Title: "Message a remote agent", Description: sendMessageDescription}, contracts.Send.Method().Name(), c.send)
+	send, err := pluginsdk.NewCommandTool[wire.SendRequest](pluginsdk.ToolConfig{Name: sendMessageTool, Title: "Message a remote agent", Description: sendMessageDescription}, pluginsdk.ToolCommand[wire.Result]{
+		Method: contracts.Send.Method().Name(), Execute: c.send,
+	})
 	if err != nil {
 		return nil, err
 	}
-	cancel, err := commandTool[wire.TaskRequest](pluginsdk.ToolConfig{Name: cancelTaskTool, Title: "Cancel a remote task", Description: cancelTaskDescription}, contracts.Cancel.Method().Name(), c.cancel)
+	cancel, err := pluginsdk.NewCommandTool[wire.TaskRequest](pluginsdk.ToolConfig{Name: cancelTaskTool, Title: "Cancel a remote task", Description: cancelTaskDescription}, pluginsdk.ToolCommand[wire.Result]{
+		Method: contracts.Cancel.Method().Name(), Execute: c.cancel,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -130,40 +121,16 @@ func (c *connector) implementMethods(contracts rpc.Contracts) ([]frame.Implement
 		return nil, err
 	}
 	send, err := contracts.Send.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.SendRequest) (wire.Result, error) {
-		return c.send(ctx, invocation.Member(), invocation.CommandID(), invocation.Input())
+		return c.send(ctx, invocation)
 	})
 	if err != nil {
 		return nil, err
 	}
 	cancel, err := contracts.Cancel.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.TaskRequest) (wire.Result, error) {
-		return c.cancel(ctx, invocation.Member(), invocation.CommandID(), invocation.Input())
+		return c.cancel(ctx, invocation)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return []frame.Implementation{agents, status, send, cancel}, nil
-}
-
-func commandTool[P any](config pluginsdk.ToolConfig, method string, execute func(context.Context, string, string, framevalue.JSON) (wire.Result, error)) (tool.Tool, error) {
-	return pluginsdk.NewTool(config, func(ctx context.Context, _ P) (wire.Result, error) {
-		id, err := pluginsdk.ToolCommandID(ctx)
-		if err != nil {
-			return wire.Result{}, err
-		}
-		input, err := pluginsdk.ToolInput(ctx)
-		if err != nil {
-			return wire.Result{}, err
-		}
-		result, err := execute(ctx, method, id, input)
-		return result, pluginsdk.RefusedToolFailure(err)
-	})
-}
-
-func (c *connector) receipt(ctx context.Context, input pluginsdk.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-	receipt, err := pluginstorage.ReadReceipt(ctx, c.db, input)
-	if err != nil || !receipt.Found {
-		return pluginsdk.ToolReceipt{}, err
-	}
-	result, err := pluginsdk.DecodeReply[wire.Result](receipt.Reply)
-	return pluginsdk.ToolReceiptFrom(result, err, pluginsdk.RefusedToolFailure)
 }

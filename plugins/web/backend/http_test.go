@@ -14,6 +14,7 @@ import (
 
 	rpc "github.com/Tangerg/flame/plugins/web/internal/contract"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/tool"
@@ -60,7 +61,7 @@ func TestHTTPOriginalResultSurvivesRestartWithoutAnotherRequest(t *testing.T) {
 		AllowedNetworks: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")},
 	})
 	input := httpInput(t, httpreq.Request{URL: server.URL})
-	first, err := requests.execute(t.Context(), method, "original", input)
+	first, err := requests.execute(t.Context(), httpCommand(t, method, "original", input))
 	if err != nil || first.Status != http.StatusOK {
 		t.Fatalf("request: %+v %v", first, err)
 	}
@@ -76,7 +77,7 @@ func TestHTTPOriginalResultSurvivesRestartWithoutAnotherRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := restarted.execute(t.Context(), method, "original", input)
+	second, err := restarted.execute(t.Context(), httpCommand(t, method, "original", input))
 	if err != nil || second.Duration != first.Duration || calls.Load() != 1 {
 		t.Fatalf("replay: %+v %v, calls=%d", second, err, calls.Load())
 	}
@@ -84,12 +85,24 @@ func TestHTTPOriginalResultSurvivesRestartWithoutAnotherRequest(t *testing.T) {
 		t.Fatalf("original body: %+v", second.Body)
 	}
 	changed := httpInput(t, httpreq.Request{URL: server.URL + "/changed"})
-	if _, err := restarted.execute(t.Context(), method, "original", changed); !errors.Is(err, frame.ErrConflict) {
+	if _, err := restarted.execute(t.Context(), httpCommand(t, method, "original", changed)); !errors.Is(err, frame.ErrConflict) {
 		t.Fatalf("changed request reused identity: %v", err)
 	}
-	receipt, err := restarted.receipt(t.Context(), pluginsdk.ReceiptRequest{ID: "original", Method: method, InputDigest: input.Digest()})
-	if err != nil || receipt.Result == nil || receipt.Result.IsError {
-		t.Fatalf("original tool receipt: %+v %v", receipt, err)
+	executable, err := restarted.tool(method)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, err := pluginsdk.ServeTools(toolSummary, []tool.Tool{executable}, pluginstorage.Receipts(store.db))
+	if err != nil {
+		t.Fatal(err)
+	}
+	methods, err := pluginsdk.NewToolMethods()
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := methods.Receipt.Query(t.Context(), tools, pluginsdk.ReceiptRequest{ID: "original", Method: requestTool, InputDigest: input.Digest()})
+	if err != nil || receipt.Result == nil || receipt.Result.IsError || calls.Load() != 1 {
+		t.Fatalf("original tool receipt: %+v %v, calls=%d", receipt, err, calls.Load())
 	}
 }
 
@@ -110,7 +123,7 @@ func TestHTTPPolicyRefusalsNeverReachTransport(t *testing.T) {
 				return nil, errors.New("unexpected dispatch")
 			})}
 			requests, method, _ := httpFixture(t, httpreq.ClientConfig{AllowedHosts: test.hosts, HTTPClient: client})
-			_, err := requests.execute(t.Context(), method, "refused", httpInput(t, test.input))
+			_, err := requests.execute(t.Context(), httpCommand(t, method, "refused", httpInput(t, test.input)))
 			if _, known := frame.RefusalOf(err); !known {
 				t.Fatalf("policy failure is unconfirmed: %v", err)
 			}
@@ -132,8 +145,17 @@ func TestHTTPHostGrantDoesNotAuthorizePrivateAddresses(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	requests, method, _ := httpFixture(t, httpreq.ClientConfig{AllowedHosts: []string{server.Listener.Addr().String()}})
-	_, err := requests.execute(t.Context(), method, "private-address", httpInput(t, httpreq.Request{URL: server.URL}))
+	_, err := requests.execute(t.Context(), httpCommand(t, method, "private-address", httpInput(t, httpreq.Request{URL: server.URL})))
 	if err == nil || calls.Load() != 0 {
 		t.Fatalf("host grant bypassed private address policy: calls=%d error=%v", calls.Load(), err)
 	}
+}
+
+func httpCommand(t *testing.T, method, id string, input framevalue.JSON) frame.Invocation {
+	t.Helper()
+	command, err := frame.NewCommandInvocation(id, method, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return command
 }

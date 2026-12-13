@@ -175,7 +175,7 @@ func TestTaskBindingSurvivesRestartAndCardReplacement(t *testing.T) {
 	c := newTestConnector(t, path, remote.spec())
 	contracts := testContracts(t)
 	input := inputValue(t, wire.SendRequest{Agent: "research", Message: "inspect the project"})
-	original, err := c.send(t.Context(), contracts.Send.Method().Name(), "send-original", input)
+	original, err := c.send(t.Context(), agentCommand(t, contracts.Send.Method().Name(), "send-original", input))
 	if err != nil || original.TaskID != "remote-task" || original.ContextID != "remote-context" || original.State != string(a2a.TaskStateWorking) {
 		t.Fatalf("original send: %+v %v", original, err)
 	}
@@ -191,7 +191,7 @@ func TestTaskBindingSurvivesRestartAndCardReplacement(t *testing.T) {
 	if err != nil || status.State != string(a2a.TaskStateCompleted) {
 		t.Fatalf("status: %+v %v", status, err)
 	}
-	replayed, err := c.send(t.Context(), contracts.Send.Method().Name(), "send-original", input)
+	replayed, err := c.send(t.Context(), agentCommand(t, contracts.Send.Method().Name(), "send-original", input))
 	if err != nil || replayed != original {
 		t.Fatalf("original receipt changed: %+v %v", replayed, err)
 	}
@@ -219,7 +219,7 @@ func TestLostMutationRepliesNeverResend(t *testing.T) {
 			contracts := testContracts(t)
 			input := inputValue(t, wire.SendRequest{Agent: "research", Message: "work"})
 			if method == "CancelTask" {
-				if _, err := c.send(t.Context(), contracts.Send.Method().Name(), "original", input); err != nil {
+				if _, err := c.send(t.Context(), agentCommand(t, contracts.Send.Method().Name(), "original", input)); err != nil {
 					t.Fatal(err)
 				}
 				input = inputValue(t, wire.TaskRequest{RequestID: "original"})
@@ -229,9 +229,9 @@ func TestLostMutationRepliesNeverResend(t *testing.T) {
 			remote.mu.Unlock()
 			invoke := func(c *connector) (wire.Result, error) {
 				if method == "SendMessage" {
-					return c.send(t.Context(), contracts.Send.Method().Name(), "lost", input)
+					return c.send(t.Context(), agentCommand(t, contracts.Send.Method().Name(), "lost", input))
 				}
-				return c.cancel(t.Context(), contracts.Cancel.Method().Name(), "lost", input)
+				return c.cancel(t.Context(), agentCommand(t, contracts.Cancel.Method().Name(), "lost", input))
 			}
 			if result, err := invoke(c); err == nil || result.State != "" {
 				t.Fatalf("lost result claimed a state: %+v %v", result, err)
@@ -261,11 +261,12 @@ func TestInterruptedDiscoveryLeavesNoRemoteSendToRecover(t *testing.T) {
 	method := testContracts(t).Send.Method().Name()
 	const id = "interrupted-before-send"
 	input := inputValue(t, wire.SendRequest{Agent: "research", Message: "work"})
+	command := agentCommand(t, method, id, input)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	returned := make(chan error, 1)
 	go func() {
-		_, err := c.send(ctx, method, id, input)
+		_, err := c.send(ctx, command)
 		returned <- err
 	}()
 	select {
@@ -287,7 +288,7 @@ func TestInterruptedDiscoveryLeavesNoRemoteSendToRecover(t *testing.T) {
 		t.Fatal(err)
 	}
 	c = newTestConnector(t, path, remote.spec())
-	result, err := c.send(t.Context(), method, id, input)
+	result, err := c.send(t.Context(), command)
 	if err != nil || result.RequestID != id || result.TaskID != "remote-task" {
 		t.Fatalf("request never dispatched before restart: %+v %v", result, err)
 	}
@@ -305,6 +306,7 @@ func TestConcurrentDiscoverySharesOneSendReceipt(t *testing.T) {
 	method := testContracts(t).Send.Method().Name()
 	const id = "concurrent-send"
 	input := inputValue(t, wire.SendRequest{Agent: "research", Message: "work"})
+	command := agentCommand(t, method, id, input)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	type sendResult struct {
@@ -313,7 +315,7 @@ func TestConcurrentDiscoverySharesOneSendReceipt(t *testing.T) {
 	}
 	first := make(chan sendResult, 1)
 	go func() {
-		reply, err := c.send(ctx, method, id, input)
+		reply, err := c.send(ctx, command)
 		first <- sendResult{reply, err}
 	}()
 	select {
@@ -321,7 +323,7 @@ func TestConcurrentDiscoverySharesOneSendReceipt(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("connector did not start discovery")
 	}
-	winner, err := c.send(ctx, method, id, input)
+	winner, err := c.send(ctx, command)
 	if err != nil || winner.TaskID != "remote-task" {
 		t.Fatalf("send during discovery: %+v %v", winner, err)
 	}
@@ -342,7 +344,7 @@ func TestChangedAgentAndWrongRemoteIdentityAreRefused(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a2a.db")
 	c := newTestConnector(t, path, remote.spec())
 	contracts := testContracts(t)
-	if _, err := c.send(t.Context(), contracts.Send.Method().Name(), "original", inputValue(t, wire.SendRequest{Agent: "research", Message: "work"})); err != nil {
+	if _, err := c.send(t.Context(), agentCommand(t, contracts.Send.Method().Name(), "original", inputValue(t, wire.SendRequest{Agent: "research", Message: "work"}))); err != nil {
 		t.Fatal(err)
 	}
 	remote.mu.Lock()
@@ -351,7 +353,7 @@ func TestChangedAgentAndWrongRemoteIdentityAreRefused(t *testing.T) {
 	if _, err := c.status(t.Context(), wire.TaskRequest{RequestID: "original"}); err == nil {
 		t.Fatal("accepted another task context")
 	}
-	if _, err := c.cancel(t.Context(), contracts.Cancel.Method().Name(), "wrong-task", inputValue(t, wire.TaskRequest{RequestID: "original"})); err == nil {
+	if _, err := c.cancel(t.Context(), agentCommand(t, contracts.Cancel.Method().Name(), "wrong-task", inputValue(t, wire.TaskRequest{RequestID: "original"}))); err == nil {
 		t.Fatal("accepted cancellation of another task context")
 	}
 	if err := c.db.Close(); err != nil {
@@ -365,4 +367,13 @@ func TestChangedAgentAndWrongRemoteIdentityAreRefused(t *testing.T) {
 	if !known || refusal.Code != "agent_changed" {
 		t.Fatalf("changed source: %v", err)
 	}
+}
+
+func agentCommand(t *testing.T, method, id string, input framevalue.JSON) frame.Invocation {
+	t.Helper()
+	command, err := frame.NewCommandInvocation(id, method, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return command
 }

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	json "encoding/json/v2"
-	"errors"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -144,27 +143,28 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	type proof struct {
 		id, method string
 		input      framevalue.JSON
-		output     *tool.Output
-		failed     bool
+		live       pluginsdk.ToolResult
 	}
-	proofs := []proof{{id: "add", method: addMemoryTool, input: addInput}, {id: "update", method: updateMemoryTool, input: updateInput}, {id: "delete", method: deleteMemoryTool, input: removeInput}, {id: "stale", method: updateMemoryTool, input: staleInput, failed: true}}
-	for index := range proofs {
-		p := &proofs[index]
-		p.output, err = pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], p.id, p.method, p.input)
-		_, failed := errors.AsType[*tool.Failure](err)
-		if p.output == nil || failed != p.failed || (err != nil && !failed) {
-			t.Fatalf("missing original %s result: %+v, %v", p.id, p.output, err)
+	proofs := []proof{
+		{"add", addMemoryTool, addInput, add},
+		{"update", updateMemoryTool, updateInput, update},
+		{"delete", deleteMemoryTool, removeInput, remove},
+		{"stale", updateMemoryTool, staleInput, stale},
+	}
+	checkReceipts := func() {
+		t.Helper()
+		for _, p := range proofs {
+			output, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], p.id, p.method, p.input)
+			_, failed := tool.ClassifyFailure(err)
+			if !reflect.DeepEqual(output, &p.live.Output) || failed != p.live.IsError || (err != nil && !failed) {
+				t.Fatalf("receipt differs from live %s result: %+v, %v", p.id, output, err)
+			}
 		}
 	}
+	checkReceipts()
 	owner.close()
 	owner = openMemoryBackend(t, path, nil)
-	for _, p := range proofs {
-		output, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], p.id, p.method, p.input)
-		_, failed := errors.AsType[*tool.Failure](err)
-		if !reflect.DeepEqual(output, p.output) || failed != p.failed || (err != nil && !failed) {
-			t.Fatalf("restart changed original %s result: %+v, %v", p.id, output, err)
-		}
-	}
+	checkReceipts()
 }
 
 func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {

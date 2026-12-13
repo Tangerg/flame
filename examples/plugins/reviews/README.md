@@ -98,7 +98,7 @@ flame --runtime-url http://127.0.0.1:17171 plugins set-enablement \
 
 In a normal agent Session, discover and call `list_reviews`, then request an
 explicit status update for the returned ID and revision. The update input has
-`id`, `expectedRevision`, and `status` (`open` or `resolved`). Approve through
+`id`, `expected_revision`, and `status` (`open` or `resolved`). Approve through
 the existing Tool prompt. Tool definitions come from the backend's frozen Scope
 contracts; neither the package manifest nor Runtime copies their schemas.
 
@@ -212,9 +212,10 @@ Malformed inputs and known business refusals produce explicit Tool failures.
 Unexpected storage or commit errors leave the outcome unknown, so Runtime
 retains execution uncertainty instead of inventing a definite failure. Do not
 automatically submit a replacement mutation after an uncertain response.
-Delivery command replay continues to use the original Run command identity;
-the backend receipt does not replace that owner. Recovering a backend receipt
-does not retroactively settle a finished Run whose response was never observed.
+If a Tool reply is lost, Runtime can read the original reply by command ID,
+method and input digest before continuing the Run. A missing receipt leaves
+the effect unconfirmed. Delivery command replay keeps the original Run identity.
+A later receipt cannot change a finished Run's outcome.
 
 ## Verification
 
