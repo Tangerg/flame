@@ -113,9 +113,11 @@ export function retainedJSON(value: unknown): string {
 
 function encodeReply(reply: CommandReply): string {
   const encoded = canonicalJSON(reply);
-  if (Buffer.byteLength(encoded) > LIMITS.reportBytes * 2)
-    throw new Error(
-      "deliverables: original result exceeds the reserved capacity",
+  // Suggestion receipts retain the full edit input alongside decision evidence.
+  if (Buffer.byteLength(encoded) > LIMITS.inputBytes + LIMITS.reportBytes)
+    throw refusal(
+      "report_capacity",
+      "original result exceeds the deliverable receipt capacity",
     );
   return encoded;
 }
@@ -548,18 +550,27 @@ export class Archive {
       .prepare(
         `SELECT payload FROM ${table} WHERE document_id=? AND (? IS NULL OR status=?) AND sequence < ? ORDER BY sequence DESC LIMIT ?`,
       )
-      .all(
+      .iterate(
         documentId,
         status ?? null,
         status ?? null,
         cursor ? cursor.sequence! : Number.MAX_SAFE_INTEGER,
         limit + 1,
       );
-    const entries = rows.slice(0, limit).map((row) => parse(json(row.payload)));
-    return {
-      entries,
-      ...(rows.length > limit ? { next: entries.at(-1)!.id } : {}),
-    };
+    const entries: T[] = [];
+    let size = 0;
+    for (const row of rows) {
+      size += Buffer.byteLength(text(row.payload));
+      // A full-size suggestion must fit by itself. Stop before combining a
+      // page of such records into a response larger than the transport frame.
+      if (
+        entries.length === limit ||
+        (entries.length > 0 && size > LIMITS.inputBytes)
+      )
+        return { entries, next: entries.at(-1)!.id };
+      entries.push(parse(json(row.payload)));
+    }
+    return { entries };
   }
 
   threads(
@@ -692,7 +703,7 @@ export class Archive {
         "suggestion_state",
         `the suggestion is already ${current.status}`,
       );
-    const { operations } = JSON.parse(current.operationsJSON) as {
+    const { operations } = parseJSON(current.operationsJSON) as {
       operations: unknown[];
     };
     if (

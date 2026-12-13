@@ -225,7 +225,9 @@ The archive owns threads with their document, so removing the document removes
 them, and they count toward the archive's capacity.
 
 Each annotation is stored as one record. SQLite derives its document key,
-identity and filter state from that record. A settled suggestion always
+identity and filter state from that record. Follow the `next` cursor even when
+a page has fewer entries than requested. Large annotations can fill a page
+on their own. A settled suggestion always
 includes the time of the decision and the ordered, zero-based indices
 adopted into the draft (empty for dismissal). That receipt does not claim
 publication. A later human save can link the unmodified choices to a new

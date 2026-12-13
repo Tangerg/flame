@@ -113,9 +113,35 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 		decision := func(on thread) map[string]any {
 			return map[string]any{"id": first.DocumentID, "thread": on.ID, "expectedVersion": on.Version}
 		}
+		ids := []string{old.ID}
 		for i := range 32 {
 			newer := command("comment", comment, fmt.Sprintf("comment-%d", i))
 			command("resolve", decision(newer), fmt.Sprintf("resolve-%d", i))
+			ids = append(ids, newer.ID)
+		}
+		query := map[string]any{"id": first.DocumentID, "limit": 32}
+		for {
+			result := call("threads", query, "")
+			var page struct {
+				Entries []thread `json:"entries"`
+				Next    string   `json:"next"`
+			}
+			if result.Failure != nil || json.Unmarshal([]byte(result.Output), &page) != nil || len(page.Entries) == 0 || len(page.Entries) > 32 {
+				t.Fatalf("cannot read thread page: %+v", result)
+			}
+			for _, item := range page.Entries {
+				if len(ids) == 0 || item.ID != ids[len(ids)-1] {
+					t.Fatalf("unexpected thread %q, remaining in creation order: %v", item.ID, ids)
+				}
+				ids = ids[:len(ids)-1]
+			}
+			if page.Next == "" {
+				break
+			}
+			query["before"] = page.Next
+		}
+		if len(ids) != 0 {
+			t.Fatalf("thread paging lost the oldest comments: %v", ids)
 		}
 		readOpen := func() thread {
 			t.Helper()
@@ -148,14 +174,27 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 		}
 	})
 
-	offered := call("suggest", map[string]any{"id": first.DocumentID, "revision": first.ID, "note": "Edit this paragraph", "operationsJSON": operations.String()}, "paragraph-suggestion")
-	var proposal struct {
-		ID string `json:"id"`
+	suggest := func(edits, key string) string {
+		t.Helper()
+		result := call("suggest", map[string]any{
+			"id": first.DocumentID, "revision": first.ID, "note": "Edit this paragraph", "operationsJSON": edits,
+		}, key)
+		var offer struct {
+			ID string `json:"id"`
+		}
+		if result.Failure != nil || json.Unmarshal([]byte(result.Output), &offer) != nil || offer.ID == "" {
+			t.Fatalf("suggestion %s failed: %+v", key, result.Failure)
+		}
+		return offer.ID
 	}
-	if offered.Failure != nil || json.Unmarshal([]byte(offered.Output), &proposal) != nil || proposal.ID == "" {
-		t.Fatalf("suggestion failed: %+v", offered)
+	// A valid edit can fill the entire input limit before receipt metadata.
+	fullID := suggest(operations.String()+strings.Repeat(" ", (2<<20)-len(operations.String())), "full-suggestion")
+	dismiss := map[string]any{"id": first.DocumentID, "suggestion": fullID, "outcome": "dismissed", "chosen": []int{}}
+	if settled := call("settle", dismiss, "dismiss-full"); settled.Failure != nil || !strings.Contains(settled.Output, `"status":"dismissed"`) {
+		t.Fatalf("could not settle a full suggestion: %+v", settled.Failure)
 	}
-	change := map[string]any{"id": first.DocumentID, "suggestion": proposal.ID, "outcome": "adopted", "chosen": []int{1}}
+	proposal := suggest(operations.String(), "paragraph-suggestion")
+	change := map[string]any{"id": first.DocumentID, "suggestion": proposal, "outcome": "adopted", "chosen": []int{1}}
 	if refused := call("settle", change, "nonexistent-edit"); refused.Failure == nil || refused.Failure.Code != "invalid_suggestion" {
 		t.Fatalf("adopted a nonexistent operation: %+v", refused)
 	}
@@ -163,15 +202,42 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 	if settled := call("settle", change, "into-draft"); settled.Failure != nil || !strings.Contains(settled.Output, `"chosen":[0]`) {
 		t.Fatalf("selected operations missing from receipt: %+v", settled)
 	}
-	listSuggestions := func() string {
-		t.Helper()
-		result := call("suggestions", map[string]any{"id": first.DocumentID, "limit": 32}, "")
-		if result.Failure != nil {
-			t.Fatal(result.Failure)
-		}
-		return result.Output
+	type suggestion struct {
+		ID          string `json:"id"`
+		Status      string `json:"status"`
+		Publication *struct {
+			Revision string `json:"revision"`
+			Choices  []int  `json:"choices"`
+		} `json:"publication"`
 	}
-	if strings.Contains(listSuggestions(), "publication") {
+	readAdoption := func() suggestion {
+		t.Helper()
+		query := map[string]any{"id": first.DocumentID, "limit": 32}
+		var entries []suggestion
+		for {
+			result := call("suggestions", query, "")
+			var page struct {
+				Entries []suggestion `json:"entries"`
+				Next    string       `json:"next"`
+			}
+			if result.Failure != nil || json.Unmarshal([]byte(result.Output), &page) != nil || len(page.Entries) == 0 {
+				t.Fatalf("could not read the suggestions: %+v", result.Failure)
+			}
+			entries = append(entries, page.Entries...)
+			if page.Next == "" {
+				break
+			}
+			if len(entries) >= 2 {
+				t.Fatalf("unexpected suggestions after both decisions: %+v", entries)
+			}
+			query["before"] = page.Next
+		}
+		if len(entries) != 2 || entries[0].ID != proposal || entries[0].Status != "adopted" || entries[1].ID != fullID || entries[1].Status != "dismissed" {
+			t.Fatalf("missing or incorrect decisions: %+v", entries)
+		}
+		return entries[0]
+	}
+	if readAdoption().Publication != nil {
 		t.Fatal("draft adoption reported as a published revision")
 	}
 	t.Run("workbook results require two current revisions", func(t *testing.T) {
@@ -296,7 +362,7 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 		value(sheet(revision), "B1", 42)
 	})
 	editInput := map[string]any{"id": first.DocumentID, "expectedRevision": first.ID, "operationsJSON": strings.Replace(operations.String(), "Revised native content", "Different native content", 1),
-		"adopted": []map[string]any{{"suggestion": proposal.ID, "position": 0, "choice": 0}}}
+		"adopted": []map[string]any{{"suggestion": proposal, "position": 0, "choice": 0}}}
 	if rejected := call("edit", editInput, "misattributed-edit"); rejected.Failure == nil || rejected.Failure.Code != "invalid_suggestion" {
 		t.Fatalf("saved different edits under an adopted suggestion: %+v", rejected)
 	}
@@ -334,8 +400,8 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 	if recovered := call("edit", editInput, "original-edit"); recovered.Failure != nil || recovered.Output != edited.Output {
 		t.Fatalf("original edit receipt changed: %+v", recovered)
 	}
-	if listed := listSuggestions(); !strings.Contains(listed, `"publication":{"choices":[0],"revision":"`+second.ID+`"}`) {
-		t.Fatalf("missing saved choice after replay: %s", listed)
+	if saved := readAdoption().Publication; saved == nil || saved.Revision != second.ID || len(saved.Choices) != 1 || saved.Choices[0] != 0 {
+		t.Fatalf("missing saved choice after replay: %+v", saved)
 	}
 	current := call("read", map[string]any{"id": first.DocumentID}, "")
 	if current.Failure != nil || !strings.Contains(current.Output, "Revised native content") {
