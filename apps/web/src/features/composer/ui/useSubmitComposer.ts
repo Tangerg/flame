@@ -7,7 +7,7 @@ import { useRuntime } from "@/features/connection/public/runtime";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import { useTranscriptReader } from "@/ui/agent/transcript-reader";
-import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
+import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 
 export function useSubmitComposer(): () => void {
   const composer = useComposer();
@@ -18,7 +18,7 @@ export function useSubmitComposer(): () => void {
   const reader = useTranscriptReader();
   const list = reader?.list;
   const sessionId = reader?.sessionId;
-  const { rejectsImages } = use(ComposerImageDelivery);
+  const { rejectsImages } = use(ComposerCapabilities);
 
   return useCallback(() => {
     const submission = composer.captureSubmission();

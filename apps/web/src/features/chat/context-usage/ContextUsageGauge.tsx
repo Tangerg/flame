@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Gauge } from "@/ui/index";
 
-import { gap, Tooltip, vocab, Button } from "@flame/ui";
+import { gap, Popover, vocab, Button } from "@flame/ui";
 import { fmtTokens } from "@/lib/format";
 import { useT } from "@/lib/i18n/index";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
@@ -12,7 +12,7 @@ import { contextUsageReadout } from "@/features/chat/context-usage/contextUsageR
 import { chatStyles as ct } from "@/ui/agent/chatStyles";
 const cu = stylex.create({
   trigger: { flexShrink: 0 },
-  panel: { width: "calc(var(--spacing) * 38)" },
+  panel: { maxWidth: "24ch" },
 });
 
 export function useContextUsage() {
@@ -34,31 +34,28 @@ export function useContextUsage() {
 export function ContextUsageGauge() {
   const t = useT();
   const readout = useContextUsage();
-  if (!readout) return null;
+  if (!readout?.pastHalfway) return null;
 
   const label = t("context.usage.aria", { percent: readout.percent });
   return (
-    <Tooltip>
-      <Button aria-label={label} variant="ghost" isIconOnly size="sm" {...stylex.props(cu.trigger)}>
+    <Popover>
+      <Button aria-label={label} variant="ghost" isIconOnly size="md" {...stylex.props(cu.trigger)}>
         <Gauge value={readout.ratio} label={label} />
       </Button>
-      <Tooltip.Content offset={4} {...stylex.props(cu.panel)}>
-        <div {...stylex.props(vocab.column, gap.s0_5, ct.centre)}>
-          <span {...stylex.props(vocab.muted)}>{t("context.usage.label")}</span>
-          <span {...stylex.props(readout.pastHalfway && vocab.muted)}>
-            {t(readout.pastHalfway ? "context.usage.statusFull" : "context.usage.statusLeft", {
-              percent: readout.percent,
-              remaining: readout.remainingPercent,
-            })}
-          </span>
-          <span>
-            {t("context.usage.tooltip", {
-              used: fmtTokens(readout.usedTokens),
-              window: fmtTokens(readout.windowTokens),
-            })}
-          </span>
-        </div>
-      </Tooltip.Content>
-    </Tooltip>
+      <Popover.Content placement="top end" aria-label={label}>
+        <Popover.Dialog {...stylex.props(cu.panel)}>
+          <div {...stylex.props(vocab.column, gap.s0_5, ct.centre)}>
+            <span {...stylex.props(vocab.muted)}>{t("context.usage.label")}</span>
+            <span>{t("context.usage.statusFull", { percent: readout.percent })}</span>
+            <span>
+              {t("context.usage.tooltip", {
+                used: fmtTokens(readout.usedTokens),
+                window: fmtTokens(readout.windowTokens),
+              })}
+            </span>
+          </div>
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
   );
 }

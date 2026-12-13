@@ -37,15 +37,16 @@ const styles = stylex.create({
     display: "flex",
     minWidth: 0,
     flexWrap: "wrap",
-    alignItems: "baseline",
+    alignItems: "start",
+    color: color.muted,
     columnGap: space.s3,
     rowGap: space.s0_5,
     margin: 0,
   },
   fact: {
     display: "grid",
-    gridTemplateColumns: "fit-content(8rem) minmax(0, 1fr)",
-    alignItems: "baseline",
+    gridTemplateColumns: "auto minmax(0, 1fr)",
+    alignItems: "start",
     gap: space.s1,
     minWidth: 0,
   },
@@ -100,14 +101,20 @@ export function ComposerEnvironment({ path }: { path?: string }) {
   return (
     <dl {...stylex.props(styles.inline, typeStep.uiXs)}>
       <div {...stylex.props(styles.fact)}>
-        <dt {...stylex.props(vocab.muted)}>{t("connection.location.label")}</dt>
+        <dt title={t("connection.location.label")} {...stylex.props(vocab.firstLine)}>
+          <Icon name="server" size="sm" />
+          <span className="sr-only">{t("connection.location.label")}</span>
+        </dt>
         <dd {...stylex.props(styles.value)}>
           <RuntimeLocation endpoint={connection?.endpoint} onThisComputer={onThisComputer} />
         </dd>
       </div>
       {(checkout || checkoutStatus) && (
         <div {...stylex.props(styles.fact)}>
-          <dt {...stylex.props(vocab.muted)}>{t(checkoutLabel)}</dt>
+          <dt title={t(checkoutLabel)} {...stylex.props(vocab.firstLine)}>
+            <Icon name="fork" size="sm" />
+            <span className={checkout?.linked ? undefined : "sr-only"}>{t(checkoutLabel)}</span>
+          </dt>
           <dd {...stylex.props(styles.value)}>
             {checkout ? (
               checkout.branch ? (

@@ -39,7 +39,9 @@ const pl = stylex.create({
     justifyContent: "space-between",
     columnGap: space.s3,
     rowGap: space.s1,
-    marginBlockEnd: space.s3,
+    marginBlockStart: space.s1_5,
+    paddingInline: "var(--composer-editor-start)",
+    flexShrink: 0,
   },
   controls: {
     display: "flex",
@@ -138,7 +140,7 @@ export function ComposerContextPicker() {
     >
       <div {...stylex.props(pl.controls)}>
         <ComposerFolderPicker session={session} />
-        {session && <ComposerProjectPicker session={session} />}
+        {session?.projectId && <ComposerProjectPicker session={session} />}
       </div>
       <ComposerEnvironment
         path={session?.workspace.availability === "available" ? session.workspace.path : undefined}
@@ -238,9 +240,7 @@ function ComposerProjectPicker({ session }: { session: AgentSessionSummary }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [moving, setMoving] = useState(false);
   const project = projects.data?.find((candidate) => candidate.id === session.projectId);
-  const name = session.projectId
-    ? (project?.name ?? t(projects.isPending ? "common.loading" : "projects.unknown"))
-    : t("projects.move.none");
+  const name = project?.name ?? t(projects.isPending ? "common.loading" : "projects.unknown");
 
   return (
     <>
@@ -251,7 +251,7 @@ function ComposerProjectPicker({ session }: { session: AgentSessionSummary }) {
         aria-haspopup="dialog"
         disabled={!canChange}
         title={t("projects.move.title")}
-        className={stylex.props(pl.trigger, vocab.min, !session.projectId && vocab.muted).className}
+        className={stylex.props(pl.trigger, vocab.min).className}
         onClick={() => setMoving(true)}
         variant="ghost"
         size="sm"

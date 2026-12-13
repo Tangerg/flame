@@ -62,9 +62,12 @@ export interface ComposerStatePort {
   registerEditor(editor: ComposerEditor): () => void;
   checkpoint(content: DraftContent): void;
   useText(): string;
-  startFileReference(prefix: string): void;
-  captureFileReferenceInsertion(): (() => boolean) | null;
-  startSlashCommand(command?: string): string;
+  captureInsertion(
+    insertion:
+      | { kind: "file" }
+      | { kind: "reference"; prefix: string }
+      | { kind: "command"; command?: string },
+  ): (() => boolean) | null;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
   useDraftLoading(): boolean;
   usePersistenceState(): ComposerPersistenceState;

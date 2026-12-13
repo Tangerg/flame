@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useComposer } from "@/features/composer/public/composer";
 import { use } from "react";
-import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
+import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import { Button, Tooltip } from "@flame/ui";
 import { Icon } from "@/ui/index";
 import {
@@ -37,7 +37,7 @@ function SendButton() {
   const agentCanSend = useCanSendToAgent();
   const activeSessionId = useActiveSessionId();
   const directory = useWorkingDirectory();
-  const { warningId } = use(ComposerImageDelivery);
+  const { warningId } = use(ComposerCapabilities);
   const ready = runtimeAvailable && attachmentsReady && !deliveryPending && !warningId;
   const canSend = ready && agentCanSend;
   const needsFolder = !activeSessionId && hasInput;

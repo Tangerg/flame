@@ -67,7 +67,7 @@ import {
 } from "@/features/composer/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
-import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
+import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import {
   composerKeyBindingKey,
   composerPasteIntent,
@@ -769,7 +769,7 @@ export function ComposerEditor({ inputRef, ...commands }: EditorProps) {
   const access = useComposer();
   const t = useT();
   const running = useIsCurrentRootRunning();
-  const { warningId } = use(ComposerImageDelivery);
+  const { warningId } = use(ComposerCapabilities);
   const placeholder = t(running ? "composer.placeholder.steer" : "composer.placeholder");
   const [initial] = useState(() => access.initialContent());
   return (

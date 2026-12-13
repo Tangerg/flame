@@ -16,8 +16,7 @@ export const composerStyles = stylex.create({
   },
   editor: { minHeight: "1.5lh", maxHeight: "6lh" },
   cornerAction: {
-    borderRadius: "var(--composer-action-radius)",
-    "corner-shape": "inherit",
+    "--button-radius": "var(--shape-pill)",
   },
   imageNotice: {
     flexShrink: 0,

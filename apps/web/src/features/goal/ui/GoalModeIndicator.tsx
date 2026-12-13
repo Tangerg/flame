@@ -36,6 +36,7 @@ function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
   return (
     <>
       <Button
+        data-composer-goal=""
         type="button"
         aria-label={t("goal.mode.clear")}
         disabled={snapshot?.phase === "starting"}

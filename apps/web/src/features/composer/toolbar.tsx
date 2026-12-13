@@ -6,13 +6,13 @@ import * as stylex from "@stylexjs/stylex";
 import { HiddenFileInput } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Kbd } from "@/ui/index";
-import { vocab, Button, Tooltip, Dropdown } from "@flame/ui";
+import { vocab, Button, Dropdown } from "@flame/ui";
 import { type IconName } from "@/ui/icons/index";
 import { color, space, surface, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
-import { AgentComposerChip } from "@/ui/agent/index";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
-import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
+import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
+import { StarterItems } from "@/features/composer/starters";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import {
   APPROVAL_MODE_LABEL_KEY,
@@ -26,8 +26,7 @@ import { rpcErrorText } from "@/lib/rpcErrors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { definePlugin } from "@/extensions/definePlugin";
-import { startComposerSlashCommand, useComposerText } from "@/features/composer/public/draft";
-import { focusComposer } from "@/features/composer/public/focus";
+import { useComposerText } from "@/features/composer/public/draft";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
 import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
@@ -51,6 +50,7 @@ const addMenu = stylex.create({
 });
 
 const styles = stylex.create({
+  permission: { minWidth: 0, maxWidth: "min(38cqi, 16rem)" },
   fullAccess: {
     "--button-fg": color.warningSoftForeground,
     "--button-bg-hover": surface.warningSoft,
@@ -59,7 +59,6 @@ const styles = stylex.create({
   inputOptions: {
     display: "flex",
     minWidth: 0,
-    flexBasis: { default: "auto", "@container composer (width < 320px)": "100%" },
     maxWidth: "100%",
     alignItems: "center",
     gap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
@@ -92,10 +91,14 @@ function AddToMessageMenu() {
   const inputRef = useRef<HTMLInputElement>(null);
   const imageNoteId = useId();
   const commandNoteId = useId();
-  const { acceptsImages: canAttach } = use(ComposerImageDelivery);
+  const { acceptsImages: canAttach, offerStarters } = use(ComposerCapabilities);
+  const hasInput = composerAccess.useHasInput();
   const value = useComposerText();
   const canStartCommand = value.trim() === "";
-  const finishInsertion = useRef<((currentValue: string) => boolean) | null>(null);
+  const finishInsertion = useRef<(() => boolean) | null>(null);
+  const startCommand = (command?: string) => {
+    finishInsertion.current = composerAccess.captureInsertion({ kind: "command", command });
+  };
 
   return (
     <>
@@ -129,7 +132,7 @@ function AddToMessageMenu() {
           finalFocus={() => {
             const finish = finishInsertion.current;
             finishInsertion.current = null;
-            return finish?.(value) ?? true;
+            return !finish?.();
           }}
         >
           <Dropdown.Menu>
@@ -143,8 +146,7 @@ function AddToMessageMenu() {
             </Dropdown.Item>
             <Dropdown.Item
               onClick={() => {
-                const insert = composerAccess.captureFileReferenceInsertion();
-                finishInsertion.current = insert && (() => !insert());
+                finishInsertion.current = composerAccess.captureInsertion({ kind: "file" });
               }}
             >
               <Icon name="file-text" size="md" />
@@ -158,13 +160,7 @@ function AddToMessageMenu() {
             <Dropdown.Item
               disabled={!canStartCommand}
               aria-describedby={canStartCommand ? undefined : commandNoteId}
-              onClick={() => {
-                const inserted = startComposerSlashCommand(composerAccess);
-                finishInsertion.current = (currentValue) => {
-                  if (currentValue === inserted) focusComposer(composerAccess);
-                  return false;
-                };
-              }}
+              onClick={() => startCommand()}
             >
               <Icon name="command" size="md" />
               <span {...stylex.props(addMenu.line)}>
@@ -174,6 +170,17 @@ function AddToMessageMenu() {
                 </Kbd>
               </span>
             </Dropdown.Item>
+            {offerStarters && !hasInput && (
+              <StarterItems
+                onCommand={startCommand}
+                onReference={(prompt) => {
+                  finishInsertion.current = composerAccess.captureInsertion({
+                    kind: "reference",
+                    prefix: prompt,
+                  });
+                }}
+              />
+            )}
             {(!canAttach || !canStartCommand) && (
               <div {...stylex.props(addMenu.notes, typeStep.uiSm)}>
                 {!canAttach && (
@@ -201,7 +208,7 @@ const MODE_ICON: Record<ApprovalMode, IconName> = {
   yolo: "alert",
 };
 
-function ApprovalModePill() {
+function ApprovalModePicker() {
   const { messages } = useNotifications();
   const agentAccess = useAgent();
   const runtime = useRuntime();
@@ -249,18 +256,25 @@ function ApprovalModePill() {
   };
   return (
     <Dropdown onOpenChange={popup.onOpenChange}>
-      <AgentComposerChip
+      <Button
         ref={popup.triggerRef}
         type="button"
-        actionLabel={t("composer.changeApprovalDefault")}
-        kind="approval"
-        className={full ? stylex.props(styles.fullAccess).className : undefined}
-        leading={<Icon name={MODE_ICON[mode]} size="composer" full />}
-        label={modeLabel}
+        aria-label={`${modeLabel}, ${t("composer.changeApprovalDefault")}`}
         title={t("composer.approvalDefault", { mode: modeLabel })}
-      />
+        variant="ghost"
+        size="md"
+        isIconOnly={mode === "balanced"}
+        {...stylex.props(styles.permission, full && styles.fullAccess)}
+      >
+        <Icon name={full ? "alert" : "shield"} size="composer" full />
+        {mode !== "balanced" && (
+          <span data-slot="permission-label" {...stylex.props(vocab.truncate)}>
+            {modeLabel}
+          </span>
+        )}
+      </Button>
       <Dropdown.Popover
-        placement="bottom start"
+        placement="bottom end"
         ref={popup.popupRef}
         finalFocus={popup.finalFocus}
         aria-labelledby={titleId}
@@ -303,15 +317,7 @@ function ApprovalModePill() {
                       {describeApprovalMode(policy, t, locale)}
                     </span>
                   </span>
-                  <Dropdown.ItemIndicator>
-                    <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
-                      <Icon
-                        name="check"
-                        size="xs"
-                        className={stylex.props(vocab.accent).className}
-                      />
-                    </span>
-                  </Dropdown.ItemIndicator>
+                  <Dropdown.ItemIndicator />
                 </Dropdown.Item>
               );
             })}
@@ -330,10 +336,10 @@ export const composerToolbar = definePlugin({
       order: 0,
       component: InputOptions,
     });
-    contributeLayout(ctx.contributions, "composer.toolbar.start", {
+    contributeLayout(ctx.contributions, "composer.toolbar.end", {
       id: "approval",
-      order: 3,
-      component: ApprovalModePill,
+      order: 70,
+      component: ApprovalModePicker,
     });
   },
 });

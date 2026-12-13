@@ -2,15 +2,14 @@ import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Popover } from "@flame/ui";
 import { AgentComposerChip, AgentRow } from "@/ui/agent/index";
-import { ProviderIcon } from "@/ui/atoms/provider-icon";
 import { businessMessages as messages } from "./businessMessages";
 import { businessStyles as styles } from "./businessStyles";
 import { businessVariant, composerVariants } from "./businessVariants";
 import { localize, type LabExampleProps } from "./story";
 
 const SAMPLE_MODELS = [
-  { id: "local-preview", provider: "openai", label: messages.samples.localModel },
-  { id: "reasoning-preview", provider: "deepseek", label: messages.samples.reasoningModel },
+  { id: "local-preview", label: messages.samples.localModel },
+  { id: "reasoning-preview", label: messages.samples.reasoningModel },
 ] as const;
 
 export function ComposerChipExample({ variant, locale, observe }: LabExampleProps) {
@@ -29,11 +28,9 @@ export function ComposerChipExample({ variant, locale, observe }: LabExampleProp
           }}
         >
           <AgentComposerChip
-            leading={<ProviderIcon provider={selected.provider} />}
             label={label}
             actionLabel={localize(messages.samples.modelChoice, locale)}
             disabled={scenario.disabled}
-            kind="model"
           />
           <Popover.Content
             placement="bottom start"

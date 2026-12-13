@@ -1,16 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import { type ReactNode } from "react";
 import { color, space } from "@flame/ui/tokens.stylex";
 import { Button, type ButtonProps, vocab } from "@flame/ui";
 import { Icon } from "@/ui/icons/index";
 
 interface Props extends Omit<ButtonProps, "children" | "size" | "aria-label" | "aria-labelledby"> {
-  leading: ReactNode;
   label: string;
   detail?: string;
   actionLabel: string;
-  kind: "model" | "approval";
 }
 
 const compact = "@container composer (width < 480px)";
@@ -22,24 +19,19 @@ const styles = stylex.create({
     paddingBlock: space.s0_5,
     paddingInline: { default: space.s2, [compact]: space.s1 },
   },
-  approval: { flexShrink: 0, maxWidth: "44%" },
-  icon: { display: "inline-flex" },
-  modelIcon: { display: { default: "inline-flex", [compact]: "none" } },
   detail: {
-    display: { default: null, [compact]: "none" },
+    display: { default: null, "@container composer (width < 330px)": "none" },
     color: color.muted,
     maxWidth: "12ch",
   },
   chevron: {
     color: color.foregroundFaint,
-    display: { default: null, "@container composer (width < 380px)": "none" },
+    flexShrink: 0,
   },
 });
 
 export function AgentComposerChip({
   variant = "ghost",
-  kind,
-  leading,
   label,
   detail,
   actionLabel,
@@ -47,8 +39,7 @@ export function AgentComposerChip({
   title,
   ...props
 }: Props) {
-  const approval = kind === "approval";
-  const skin = stylex.props(styles.chip, approval && styles.approval);
+  const skin = stylex.props(styles.chip);
   const value = detail ? `${label}, ${detail}` : label;
   return (
     <Button
@@ -60,12 +51,11 @@ export function AgentComposerChip({
       variant={variant}
       size="md"
     >
-      <span {...stylex.props(approval ? styles.icon : styles.modelIcon)}>{leading}</span>
       <span data-slot="composer-chip-label" {...stylex.props(vocab.truncate)}>
         {label}
       </span>
       {detail && <span {...stylex.props(vocab.truncate, styles.detail)}>{detail}</span>}
-      {!approval && <Icon name="chevron-down" size="xs" {...stylex.props(styles.chevron)} />}
+      <Icon name="chevron-down" size="xs" {...stylex.props(styles.chevron)} />
     </Button>
   );
 }

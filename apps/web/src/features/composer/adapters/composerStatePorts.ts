@@ -135,22 +135,27 @@ export function createComposer(
       };
     },
     useText: () => useComposerStore((state) => state.composer.draft.value),
-    startFileReference: (prefix) => {
-      useComposerStore.getState().startFileReference(prefix);
-      presentDraft();
-    },
-    captureFileReferenceInsertion: () => {
+    captureInsertion: (insertion) => {
       const target = editor;
       const source = inputScope;
-      const { activeSessionId } = useComposerStore.getState().composer;
-      if (!target || target.draftKey !== owner.draftKey(activeSessionId)) return null;
-      const insert = target.captureFileReferenceInsertion();
-      return () => !disposed && inputScope === source && editor === target && insert();
-    },
-    startSlashCommand: (command) => {
-      useComposerStore.getState().startSlashCommand(command);
-      presentDraft();
-      return useComposerStore.getState().composer.draft.value;
+      const state = useComposerStore.getState();
+      if (!target || target.draftKey !== owner.draftKey(state.composer.activeSessionId))
+        return null;
+      const draft = state.captureDraft();
+      const current = () =>
+        !disposed && inputScope === source && editor === target && draft.current();
+      if (insertion.kind === "file") {
+        const insert = target.captureFileReferenceInsertion();
+        return () => current() && insert();
+      }
+      return () => {
+        // Restore focus before projecting the starter so Lexical can commit the new caret.
+        if (!current() || !target.restoreFocusWithSelection() || !current()) return false;
+        if (insertion.kind === "command") state.startSlashCommand(insertion.command);
+        else state.startFileReference(insertion.prefix);
+        presentDraft();
+        return true;
+      };
     },
     editLeadingSlashCommand: (command, action) => {
       if (!useComposerStore.getState().editLeadingSlashCommand(command, action)) return false;

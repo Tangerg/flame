@@ -39,7 +39,7 @@ import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
 import { type ApprovalModeResult } from "@/features/agent/public/approvalPolicy";
 import { createComposerBootstrap } from "@/features/composer/index";
 import { composerKeymap } from "@/features/composer/index";
-import { composerSend, composerStarters } from "@/features/composer/index";
+import { composerSend } from "@/features/composer/index";
 import { composerToolbar } from "@/features/composer/index";
 import contextUsage from "@/features/chat/context-usage/index";
 import { messageCopy } from "@/features/chat/message-actions/index";
@@ -595,7 +595,6 @@ export async function installVisualAgentFixture(
     composerToolbar,
     contextUsage,
     composerSend,
-    composerStarters,
     visualConversationExtensions(runtimeClient(), goalAuthor, withoutPlugins),
     workbenchChat,
     workbenchSettings(visual.workspace.access),

@@ -809,12 +809,14 @@ delegation's arguments, so every user bubble is something the person wrote.
 
 An empty conversation keeps its welcome heading separate from controls. In a
 short pane the companion sits beside the heading, leaving room for the editor
-and suggested prompts. Above the editor, the working path and Project lead
-the context row as ghost buttons. Align the first icon with the draft and
-reserve the accent for choosing an initial folder. The working location and
-Git checkout follow at the trailing edge or wrap below the controls when
-space is tight. Start each value beside its label and wrap long addresses
-and branches within the value column. A Runtime sharing the desktop
+and its context. Start the composer with the writing surface. Below it, the
+working folder and any assigned Project lead a separate row of ghost buttons.
+Align the folder icon with the draft and reserve the accent for choosing an
+initial folder. The Session menu can assign a Project. The working location
+and Git checkout follow at the trailing edge or wrap below the controls when
+space is tight. Pair each value with an icon and an accessible label. Keep
+worktree and detached checkout states explicit. Wrap long addresses and
+branches within the value column. A Runtime sharing the desktop
 filesystem reads "This computer". A named remote Runtime appears
 under its verified registration. Other connections show the host and any route
 prefix. Connection settings show the full address. The folder control chooses
@@ -832,13 +834,11 @@ folder. The folder dialog names the Project and the Runtime that owns the path.
 
 A new Session with a folder may offer a file reference and up to two commands
 that work without prior conversation, such as `/goal` and `/explain`.
-Center the suggested prompts beneath the Composer. Each pill uses the resting
-composer fill and smaller text. Hover and keyboard focus reveal a trailing
-chevron. Starting a suggestion inserts the reference prompt or command and
-focuses the editor. The person completes and sends the draft.
-Starters appear only while a message can be sent
-and the provider is set up, follow the installed plugins, and yield to a draft
-without giving up their room, so the centered Composer does not move under typing.
+Group starters in the add menu while the draft is empty and the configured
+provider can accept a message. Match the installed plugins and available files.
+After the menu closes, focus the original editor and insert the prompt or
+command with the caret at its end. Discard the insertion if the draft changed.
+The person completes and sends the draft.
 
 ### Tabs
 
@@ -955,13 +955,15 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   images, the Composer explains how to proceed at the point of sending and
   holds the draft through keyboard and button submission. Steering uses the
   running model's capabilities. Each image's view and remove actions name
-  that image. In the desktop layout, configuration controls share one row.
-  The approval control names the mode. Its Runtime scope stays in the tooltip,
-  accessible name and menu. Long labels keep their full names on the controls.
-  The context gauge stays with the send and stop actions at the trailing edge.
-  In a narrow composer, drop the provider mark and visible effort before
-  shortening the model name. Reserve a second row for steering or when the
-  controls cannot share one row.
+  that image. Keep one toolbar below the text. Lead with Add and a single
+  model and effort picker. Show the provider in the picker and trigger title.
+  Keep the approval control beside the circular send or stop action. A shield
+  shows balanced mode. Other modes name the policy and full access also uses
+  a warning icon and color. The title, accessible name and menu identify the
+  Runtime default. The task overview always shows available context usage.
+  From half a context window, a gauge opens the counts by keyboard or touch.
+  In a narrow composer, hide effort before shortening the model name. Additional
+  actions such as Goal or Steer can wrap when they need more room.
   Text editing deepens the composer's neutral fill. Toolbar actions show
   focus on the active control. A file drag shows the drop cue only over the
   composer. Leaving the target reveals the draft immediately. Place the
@@ -1235,7 +1237,7 @@ production surfaces.
 
 ### No bottom status bar
 
-There is no dense bottom data row. Run telemetry (tokens / cost / rate) lives in the **composer footer**; global status + notifications live in the **sidebar footer**. A persistent mono data strip read as "console" — the chrome stays calm.
+There is no dense bottom data row. Context usage lives in the **task overview**. Global status and notifications live in the **sidebar footer**. A persistent mono data strip read as "console" — the chrome stays calm.
 
 The notification bell opens the in-app history. Marking an entry as read keeps
 it in place. Clearing the history is a separate action available when it has

@@ -471,7 +471,12 @@ export function TaskOverview() {
         <dl {...stylex.props(styles.usage, typeStep.uiSm)}>
           <dt {...stylex.props(vocab.muted)}>{t("taskOverview.context")}</dt>
           <dd {...stylex.props(styles.usageValue, vocab.figures)}>
-            <bdi>{context.percent}%</bdi>
+            <bdi title={t("context.usage.statusLeft", {
+              percent: context.percent,
+              remaining: context.remainingPercent,
+            })}>
+              {context.percent}%
+            </bdi>
             <span {...stylex.props(vocab.muted)}>
               {" · "}
               {t("context.usage.tooltip", {

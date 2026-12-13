@@ -1,5 +1,3 @@
-// Past this share of the window, the gauge speaks in how much is used rather than
-// how much is left.
 const HALFWAY_PERCENT = 50;
 
 interface ContextUsageReadout {

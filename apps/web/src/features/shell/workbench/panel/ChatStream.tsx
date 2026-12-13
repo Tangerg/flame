@@ -396,10 +396,8 @@ export function ChatStream() {
                 request={pendingQuestion}
               />
             )}
-            <ComposerSurface
-              contextControl={!started && <ComposerContextPicker />}
-              footerRef={setComposerFooter}
-            />
+            <ComposerSurface initial={!started} footerRef={setComposerFooter} />
+            {!started && <ComposerContextPicker />}
           </FloatingComposer>
           {!started && (
             <div ref={emptyFooterRef} {...stylex.props(rc.box, rc.gutter, cst.hideWhenEmpty)}>

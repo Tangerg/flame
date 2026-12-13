@@ -318,18 +318,10 @@ export function ModelPicker() {
       trigger={
         <AgentComposerChip
           ref={popup.triggerRef}
-          kind="model"
           actionLabel={detail ? t("composer.modelOptions") : switchLabel}
           detail={detail}
           aria-busy={resolvingLabel || undefined}
           title={title}
-          leading={
-            selection ? (
-              <ProviderIcon provider={selection.provider} size="composer" />
-            ) : (
-              <Icon name="server" size="composer" />
-            )
-          }
           label={label}
         />
       }

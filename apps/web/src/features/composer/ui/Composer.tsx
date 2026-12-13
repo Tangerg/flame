@@ -15,14 +15,14 @@ import {
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
 import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
-import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
-import { useCallback, useId, useMemo, useRef, type ReactNode, type Ref } from "react";
+import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
+import { useCallback, useId, useMemo, useRef, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 export function Composer({
-  contextControl,
+  initial,
   footerRef,
 }: {
-  contextControl?: ReactNode;
+  initial: boolean;
   footerRef?: Ref<HTMLDivElement>;
 }) {
   const t = useT();
@@ -102,8 +102,9 @@ export function Composer({
       data-surface-pending={draftLoading ? "" : undefined}
       className={stylex.props(composerStyles.surface).className}
     >
-      <ComposerImageDelivery
+      <ComposerCapabilities
         value={{
+          offerStarters: initial && !draftLoading,
           acceptsImages,
           rejectsImages: Boolean(rejectingModel),
           warningId: rejectingModel && hasImages ? warningId : undefined,
@@ -112,7 +113,6 @@ export function Composer({
         {dropping && <ComposerFileDropCue acceptsImages={acceptsImages} />}
         <div {...stylex.props(composerStyles.editorInset)}>
           <ComposerPersistenceNotice />
-          {contextControl}
           <ComposerAttachments parts={before} {...attachmentActions} />
           {draftLoading ? (
             <SkeletonText label={t("common.loading")} />
@@ -136,7 +136,7 @@ export function Composer({
           controls={<Slot name="composer.toolbar.start" />}
           actions={<Slot name="composer.toolbar.end" />}
         />
-      </ComposerImageDelivery>
+      </ComposerCapabilities>
     </AgentComposerSurface>
   );
 }
