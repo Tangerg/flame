@@ -10,6 +10,7 @@ import {
 import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import type { PluginCallRoute } from "@flame/runtime-client/wire";
 import type { ActionPayload } from "@a2ui/web_core";
+import { operationResultPath } from "../contracts/surfaceData";
 import { BUILTIN_ACTIONS, Presentation, limits } from "../contracts/document";
 
 export interface InteractionState {
@@ -18,8 +19,7 @@ export interface InteractionState {
 }
 
 type OperationResult =
-  | { status: "success"; data: unknown }
-  | { status: "error"; error: string };
+  { status: "success"; data: unknown } | { status: "error"; error: string };
 
 export interface OperationObservation {
   progress(chunk: unknown): void;
@@ -93,6 +93,14 @@ export class InteractionController {
       this.#listeners.delete(listener);
     };
   };
+
+  sourceOf(path: string) {
+    return this.#presentation
+      .operations()
+      .find(({ request }) =>
+        path.startsWith(operationResultPath(request.id) + "/"),
+      )?.binding;
+  }
 
   get blocked(): boolean {
     return (

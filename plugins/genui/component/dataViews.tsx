@@ -4,13 +4,17 @@ import { ComparisonCell, ComparisonTable, Metadata } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import type { TableColumnKind } from "../contracts/catalog";
 
-export function dataRecords(rows: unknown): Array<Record<string, unknown>> {
-  return Array.isArray(rows)
-    ? rows.filter(
-        (row): row is Record<string, unknown> =>
-          row !== null && typeof row === "object" && !Array.isArray(row),
-      )
-    : [];
+type DataRow = { index: number; value: Record<string, unknown> };
+
+export function dataRecords(rows: unknown): DataRow[] {
+  const records: DataRow[] = [];
+  if (Array.isArray(rows)) {
+    rows.forEach((value, index) => {
+      if (value !== null && typeof value === "object" && !Array.isArray(value))
+        records.push({ value, index });
+    });
+  }
+  return records;
 }
 
 function valueText(value: unknown): string | undefined {
@@ -30,25 +34,33 @@ function quantityText(value: unknown): string | undefined {
 const decimal = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
 function isQuantity(value: unknown): boolean {
-  return isJSONNumber(value) || (typeof value === "string" && decimal.test(value));
+  return (
+    isJSONNumber(value) || (typeof value === "string" && decimal.test(value))
+  );
 }
 
 export function DataTable({
   label,
   columns,
   rows,
+  indexLabel,
   empty,
   missing,
 }: {
   label: string;
-  columns: ReadonlyArray<{ field: string; label: string; kind?: TableColumnKind }>;
-  rows: Array<Record<string, unknown>>;
+  columns: ReadonlyArray<{
+    field: string;
+    label: string;
+    kind?: TableColumnKind;
+  }>;
+  rows: DataRow[];
+  indexLabel?: string;
   empty: string;
   missing: string;
 }) {
   if (rows.length === 0) return <Metadata>{empty}</Metadata>;
 
-  const values = rows.map((row) => {
+  const values = rows.map(({ value: row }) => {
     const data = new DataModel(row);
     return columns.map(({ field }) => data.get<unknown>(field));
   });
@@ -64,7 +76,7 @@ export function DataTable({
     <ComparisonTable label={label} style={{ maxHeight: "24rem" }}>
       <thead>
         <tr>
-          {columns.map(({ label, kind }, i) => (
+          {columns.map(({ label, field, kind }, i) => (
             <ComparisonCell
               key={i}
               scope="col"
@@ -72,8 +84,18 @@ export function DataTable({
               leading={kind === "rowHeader" && i === 0}
             >
               {label}
+              {indexLabel && (
+                <Metadata>
+                  <code>{field}</code>
+                </Metadata>
+              )}
             </ComparisonCell>
           ))}
+          {indexLabel && (
+            <ComparisonCell scope="col" numeric>
+              {indexLabel}
+            </ComparisonCell>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -82,8 +104,10 @@ export function DataTable({
             {row.map((value, j) => {
               const kind = columns[j]?.kind;
               const rowHeader = kind === "rowHeader";
-              const text = kind === "quantity" ? quantityText(value) : valueText(value);
-              const numeric = numericColumns[j] && (text === undefined || isQuantity(value));
+              const text =
+                kind === "quantity" ? quantityText(value) : valueText(value);
+              const numeric =
+                numericColumns[j] && (text === undefined || isQuantity(value));
               return (
                 <ComparisonCell
                   key={j}
@@ -100,6 +124,9 @@ export function DataTable({
                 </ComparisonCell>
               );
             })}
+            {indexLabel && (
+              <ComparisonCell numeric>{rows[i]!.index}</ComparisonCell>
+            )}
           </tr>
         ))}
       </tbody>
@@ -112,15 +139,17 @@ export function BarChart({
   categoryField,
   valueField,
   rows,
+  indexLabel,
   empty,
 }: {
   label: string;
   categoryField: string;
   valueField: string;
-  rows: Array<Record<string, unknown>>;
+  rows: DataRow[];
+  indexLabel?: string;
   empty: string;
 }) {
-  const points = rows.map((row) => {
+  const points = rows.map(({ value: row }) => {
     const data = new DataModel(row);
     const category = valueText(data.get<unknown>(categoryField)) ?? "—";
     const value = quantityText(data.get<unknown>(valueField));
@@ -137,11 +166,22 @@ export function BarChart({
   return (
     <figure aria-label={label} style={{ margin: 0 }}>
       <figcaption>{label}</figcaption>
+      {indexLabel && (
+        <Metadata>
+          <code>{categoryField}</code> · <code>{valueField}</code>
+        </Metadata>
+      )}
       <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
         {points.map(({ category, value, magnitude }, index) => (
           <li key={index}>
             <Metadata>
               {category} · {value ?? "—"}
+              {indexLabel && (
+                <>
+                  {" "}
+                  · {indexLabel} {rows[index]!.index}
+                </>
+              )}
             </Metadata>
             {Number.isFinite(magnitude) && (
               <div

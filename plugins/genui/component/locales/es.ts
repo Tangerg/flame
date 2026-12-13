@@ -19,6 +19,8 @@ export const es: Record<string, string> = {
   "code.copy": "Copiar código",
   "code.wrap": "Activar ajuste de línea",
   "code.unwrap": "Desactivar ajuste de línea",
+  "data.source": "Ver origen de los valores",
+  "data.index": "Índice de matriz",
   "data.empty": "No hay datos para mostrar",
   "data.missing": "Sin valor",
   "slider.label": "Valor del parámetro",

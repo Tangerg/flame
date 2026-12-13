@@ -33,6 +33,7 @@ import {
   RecordGroup,
   RecordHeading,
   Tabs,
+  ToggleButton,
   TextArea,
   Input,
   Modal,
@@ -139,7 +140,10 @@ function createReactCatalog<Components extends Record<string, ComponentApi>>(
   return createCatalog(implementations);
 }
 
-type RenderRows = (rows: ReturnType<typeof dataRecords>) => React.ReactNode;
+type RenderRows = (
+  rows: ReturnType<typeof dataRecords>,
+  indexLabel?: string,
+) => React.ReactNode;
 
 function DirectRows({
   data,
@@ -156,7 +160,45 @@ function DirectRows({
     () => data.resolveSignal({ "@path": path }),
     [data, path],
   );
-  return render(dataRecords(useSignalValue(signal)));
+  const rows = dataRecords(useSignalValue(signal));
+  const [inspecting, inspect] = useState(false);
+  const { controller, t } = useDisplay();
+  const resolved = data.resolvePath(path);
+  const binding = useMemo(
+    () => (inspecting ? controller.sourceOf(resolved) : undefined),
+    [controller, inspecting, resolved],
+  );
+  return (
+    <>
+      {render(rows, inspecting ? t("data.index") : undefined)}
+      <ToggleButton
+        size="sm"
+        variant="ghost"
+        pressed={inspecting}
+        onPressedChange={inspect}
+      >
+        {t("data.source")}
+      </ToggleButton>
+      {inspecting && (
+        <div style={{ overflowWrap: "anywhere" }}>
+          <Metadata>
+            <code>{resolved}</code>
+          </Metadata>
+          {binding && (
+            <>
+              <Metadata>
+                {t("interaction.method")} · {binding.method}
+              </Metadata>
+              <Metadata>
+                {t("interaction.installation")} · {binding.installationId} ·{" "}
+                {binding.contribution}
+              </Metadata>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
 }
 
 function displayRows(
@@ -525,7 +567,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
   },
   dataTable: ({ props, context }) => {
     const { t } = useDisplay();
-    return displayRows(context, props.rows, (rows) => (
+    return displayRows(context, props.rows, (rows, indexLabel) => (
       <DataTable
         label={text(props.label)}
         columns={props.columns.map(({ field, label, kind }) => ({
@@ -534,6 +576,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
           kind,
         }))}
         rows={rows}
+        indexLabel={indexLabel}
         empty={t("data.empty")}
         missing={t("data.missing")}
       />
@@ -541,12 +584,13 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
   },
   barChart: ({ props, context }) => {
     const { t } = useDisplay();
-    return displayRows(context, props.rows, (rows) => (
+    return displayRows(context, props.rows, (rows, indexLabel) => (
       <BarChart
         label={text(props.label)}
         categoryField={props.categoryField}
         valueField={props.valueField}
         rows={rows}
+        indexLabel={indexLabel}
         empty={t("data.empty")}
       />
     ));

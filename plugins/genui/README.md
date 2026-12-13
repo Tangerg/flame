@@ -46,6 +46,12 @@ chart and table rows observe the data model's collection signal so a nested
 draft edit stays visible even when a renderer binding retains the same row
 objects.
 
+Use **Inspect value sources** on a directly bound table or chart to see the
+resolved collection path, original zero-based array indices and field paths.
+An operation result also identifies the installed contribution and method
+captured with the presentation. This reads the displayed binding locally.
+It does not run an operation or infer upstream records, units or filters.
+
 ## Captured actions
 
 An event names a declared operation, `followup`, or `resetDraft`, and carries

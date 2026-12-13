@@ -19,6 +19,8 @@ export const en: Record<string, string> = {
   "code.copy": "Copy code",
   "code.wrap": "Enable word wrap",
   "code.unwrap": "Disable word wrap",
+  "data.source": "Inspect value sources",
+  "data.index": "Array index",
   "data.empty": "No data to display",
   "data.missing": "No value",
   "slider.label": "Parameter value",

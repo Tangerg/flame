@@ -19,6 +19,8 @@ export const de: Record<string, string> = {
   "code.copy": "Code kopieren",
   "code.wrap": "Zeilenumbruch aktivieren",
   "code.unwrap": "Zeilenumbruch deaktivieren",
+  "data.source": "Wertquellen anzeigen",
+  "data.index": "Array-Index",
   "data.empty": "Keine Daten zur Anzeige",
   "data.missing": "Kein Wert",
   "slider.label": "Parameterwert",

@@ -19,6 +19,8 @@ export const zh: Record<string, string> = {
   "code.copy": "复制代码",
   "code.wrap": "启用自动换行",
   "code.unwrap": "关闭自动换行",
+  "data.source": "查看数值来源",
+  "data.index": "数组下标",
   "data.empty": "暂无数据",
   "data.missing": "无值",
   "slider.label": "参数值",
