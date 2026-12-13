@@ -598,7 +598,7 @@ export function Panel({
                 compact && styles.compactControls,
               )}
             >
-              {controls}
+              <SurfaceContext value>{controls}</SurfaceContext>
             </div>
           )}
           <PanelBodyLayout
@@ -705,19 +705,19 @@ export function FilterBar({
   children?: ReactNode;
 }) {
   return (
-    <div role="group" aria-label={label} {...stylex.props(styles.filters)}>
-      <div {...stylex.props(styles.filterLead)}>
-        <div {...stylex.props(styles.filterSearch)}>
-          <SurfaceContext value>{search}</SurfaceContext>
+    <SurfaceContext value>
+      <div role="group" aria-label={label} {...stylex.props(styles.filters)}>
+        <div {...stylex.props(styles.filterLead)}>
+          <div {...stylex.props(styles.filterSearch)}>{search}</div>
+          {actions && (
+            <div {...stylex.props(styles.filterActions)}>{actions}</div>
+          )}
         </div>
-        {actions && (
-          <div {...stylex.props(styles.filterActions)}>{actions}</div>
+        {children && (
+          <div {...stylex.props(styles.filterOptions)}>{children}</div>
         )}
       </div>
-      {children && (
-        <div {...stylex.props(styles.filterOptions)}>{children}</div>
-      )}
-    </div>
+    </SurfaceContext>
   );
 }
 /**

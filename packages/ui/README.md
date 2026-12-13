@@ -215,6 +215,8 @@ explicit focus handoff before removing an editor or action.
 Its title size can use the smaller existing display roles for workbench views.
 Page actions and filters belong in the `Panel.controls` zone. Its vertical flex
 flow keeps controls at their natural height when a native panel first appears.
+This zone supplies the surface context for inset fields. The panel body keeps
+its enclosing context so editors can choose their own field treatment.
 `PanelSection` groups one heading, supporting context, filters and content in
 a single vertical flex flow. Wrapped controls keep their natural height when
 retained content moves between main reading and a narrow Dock; the section
@@ -283,9 +285,9 @@ in a separate React root passes these values through `Placed`. This keeps the
 heading hierarchy, popup visibility and field fills consistent across roots.
 `FilterBar` owns the control zone in three meanings, in reading order: the
 growing search column, the page `actions` after it, and the refining filters as
-`children`. The search slot supplies the surface context for an inset field.
-An explicit field variant still wins. Actions and refining filters keep the
-surrounding panel's context. Search and actions share a row while they fit, where the growing
+`children`. The entire bar supplies the surface context, including when it
+filters a section inside a panel body. Explicit field variants still win.
+Search and actions share a row while they fit, where the growing
 search carries the actions to the inline end; the filters follow, joining that
 row when the width allows. Each group wraps as a unit, so actions never strand
 between filters. Wrapped actions and filters start at the search's inline-start
