@@ -33,6 +33,10 @@ import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/r
 import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 
 const addMenu = stylex.create({
+  // The menu returns focus to the editor on unmount. An animated exit can swallow the next keys.
+  popup: {
+    animationName: { default: null, ":is([data-ending-style])": "none" },
+  },
   line: {
     display: "flex",
     alignItems: "center",
@@ -129,6 +133,7 @@ function AddToMessageMenu() {
         </Button>
         <Dropdown.Popover
           placement="bottom start"
+          {...stylex.props(addMenu.popup)}
           finalFocus={() => {
             const finish = finishInsertion.current;
             finishInsertion.current = null;

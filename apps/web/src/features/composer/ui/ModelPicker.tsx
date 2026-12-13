@@ -1,7 +1,7 @@
 import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { type Translate, useT } from "@/lib/i18n/index";
 import { Icon, ProviderIcon } from "@/ui/index";
 import {
@@ -132,7 +132,8 @@ export function ModelPicker() {
   const emptyCatalog = models?.length === 0 && !readFailed;
   const selection = useSelectedModelSelection();
   const selected = selection?.model;
-  const recent = useRecentModelsStore((state) => state.recent);
+  // A choice updates recents immediately, but its row must stay put until the next opening.
+  const [recent, setRecent] = useState<readonly RecentModel[]>([]);
   const remember = useRecentModelsStore((state) => state.remember);
   const composer = useComposer();
   const popup = useComposerChoicePopup();
@@ -188,7 +189,10 @@ export function ModelPicker() {
   return (
     <RankedCatalogPicker
       popupRef={popup.popupRef}
-      onOpenChange={popup.onOpenChange}
+      onOpenChange={(open) => {
+        if (open) setRecent(useRecentModelsStore.getState().recent);
+        popup.onOpenChange(open);
+      }}
       finalFocus={popup.finalFocus}
       groups={groups}
       renderDetails={(item) => {
@@ -242,7 +246,7 @@ export function ModelPicker() {
           )}
         </>
       }
-      actions={(close) => (
+      actions={
         <>
           {selected && effort !== undefined && (
             <div {...stylex.props(styles.effort, typeStep.uiSm)}>
@@ -262,7 +266,6 @@ export function ModelPicker() {
                     model: selected.id,
                     reasoningEffort: next,
                   });
-                  close();
                 }}
               >
                 {selected.reasoningLevels.map((level) => (
@@ -301,7 +304,7 @@ export function ModelPicker() {
             </Tooltip>
           )}
         </>
-      )}
+      }
       clearLabel={t("common.clearSearch")}
       onSelect={(item) => {
         const model = modelsByItemId.get(item.id);

@@ -836,8 +836,9 @@ A new Session with a folder may offer a file reference and up to two commands
 that work without prior conversation, such as `/goal` and `/explain`.
 Group starters in the add menu while the draft is empty and the configured
 provider can accept a message. Match the installed plugins and available files.
-After the menu closes, focus the original editor and insert the prompt or
-command with the caret at its end. Discard the insertion if the draft changed.
+On selection, focus the original editor and insert the prompt or command with
+the caret at its end. Dismiss the add menu immediately so typing can resume.
+Discard the insertion if the draft changed during the focus handoff.
 The person completes and sends the draft.
 
 ### Tabs
@@ -940,9 +941,13 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   inside the model trigger and the choices in the same picker. Use the current
   model's levels even when a search narrows the catalog.
   Toolbar menus open next to their own trigger, below when space permits
-  and above when needed. Choosing a model or reasoning effort returns to the
-  existing editor selection. An approval choice resumes the draft after
-  Runtime acknowledges the change.
+  and above when needed. Apply model and effort choices immediately in either
+  order. Keep the picker open with its query and row order unchanged. A new
+  model keeps a supported effort or uses its own default. Update recent order
+  on the next opening. Dismiss with Escape, a second trigger press or an outside
+  click. Escape in a populated search field clears it first. Return to the
+  existing draft selection after changes unless focus has moved elsewhere.
+  An approval choice resumes the draft after Runtime acknowledges the change.
   The approval menu groups tool classes with the same gate and names its
   Runtime-wide scope. It shows the current Session's effective mode, including
   read-only Plan mode. Escape returns to the trigger. The add menu keeps action

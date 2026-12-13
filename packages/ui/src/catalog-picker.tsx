@@ -623,7 +623,7 @@ export function RankedCatalogPicker({
     detailsText: string;
     backLabel: string;
     feedback?: ReactNode;
-    actions?: ReactNode | ((close: () => void) => ReactNode);
+    actions?: ReactNode;
   }) {
   const [open, setOpen] = useState(false);
   const { query, setQuery, searching, items } = useCatalogSearch(groups);
@@ -637,16 +637,18 @@ export function RankedCatalogPicker({
   const [details, setDetails] = useState<CatalogPickerDetails>();
   const showingDetails = details !== undefined;
 
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    onOpenChange?.(next);
+    setQuery("");
+    setHeldHeight(undefined);
+    setDetails(undefined);
+  };
   const updateQuery = (value: string) => {
     if (!searching && value.trim() && groups.length > 0) {
       setHeldHeight(popupRef.current?.offsetHeight);
     }
     setQuery(value);
-  };
-  const close = () => setOpen(false);
-  const choose = (item: CatalogPickerItem) => {
-    onSelect(item);
-    close();
   };
   const navigateFromSearch = (event: KeyboardEvent<HTMLInputElement>) => {
     if (
@@ -675,7 +677,7 @@ export function RankedCatalogPicker({
       event.stopPropagation();
       const first = items[0];
       if (!event.repeat && searching && first && !("items" in first))
-        choose(first);
+        onSelect(first);
     }
   };
   useLayoutEffect(() => {
@@ -716,7 +718,7 @@ export function RankedCatalogPicker({
         title={item.label}
         aria-current={item.active || undefined}
         aria-description={item.warning}
-        onClick={() => choose(item)}
+        onClick={() => onSelect(item)}
         {...stylex.props(
           floatingRow(item.leading ? "pick" : "pickPlain", "md"),
           styles.modelChoice,
@@ -753,11 +755,7 @@ export function RankedCatalogPicker({
           setDetails(undefined);
           return;
         }
-        setOpen(nextOpen);
-        onOpenChange?.(nextOpen);
-        setQuery("");
-        setHeldHeight(undefined);
-        setDetails(undefined);
+        changeOpen(nextOpen);
       }}
     >
       {catalogTrigger(trigger, label, className)}
@@ -780,7 +778,22 @@ export function RankedCatalogPicker({
           contentClassName,
         )}
       >
-        <div hidden={showingDetails} {...stylex.props(styles.rankedBody)}>
+        <div
+          hidden={showingDetails}
+          onKeyDownCapture={(event) => {
+            // GridList's tab navigation stops key events from its row buttons.
+            if (
+              event.key !== "Escape" ||
+              isImeKey(event.nativeEvent) ||
+              !listRef.current?.contains(event.target as Node)
+            )
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            changeOpen(false);
+          }}
+          {...stylex.props(styles.rankedBody)}
+        >
           <CatalogSearchField
             value={query}
             placeholder={placeholder}
@@ -836,11 +849,7 @@ export function RankedCatalogPicker({
               );
             })}
           </GridList>
-          {actions && (
-            <div {...stylex.props(styles.footer)}>
-              {typeof actions === "function" ? actions(close) : actions}
-            </div>
-          )}
+          {actions && <div {...stylex.props(styles.footer)}>{actions}</div>}
         </div>
         {details && (
           <>
