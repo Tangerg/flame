@@ -2,7 +2,6 @@ package pluginservices
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
@@ -38,7 +37,7 @@ func (s *SkillGovernance) Discover(ctx context.Context, candidates skilllearning
 		if err != nil {
 			return zero, err
 		}
-		catalog, err := query[skilllearning.Candidates, skilllearning.Catalog](ctx, binding, borrowed, method.Method().Name(), candidates)
+		catalog, err := query(ctx, binding, borrowed, method, candidates)
 		if err != nil {
 			return zero, err
 		}
@@ -73,7 +72,7 @@ func (s *SkillGovernance) restoreCatalog(ctx context.Context, library string, ca
 		return zero, plugin.ErrStale
 	}
 	var original skilllearning.Candidates
-	if err := json.Unmarshal(record.Input.Bytes(), &original, json.RejectUnknownMembers(true)); err != nil {
+	if err := record.Input.Decode(&original); err != nil {
 		return zero, err
 	}
 	if original.Library != library {

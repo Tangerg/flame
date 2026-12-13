@@ -2,13 +2,13 @@ package mcp
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func (c *ExternalConnector) Save(ctx context.Context, server mcpserver.Server, receipt operation.ReplayClaim) (*mcpapp.DirectorySettlement, error) {
@@ -170,7 +169,6 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 type connectorCommand[P, R any] struct {
 	use    *connectorUse
 	method frame.TypedMethod[P, R]
-	id     string
 }
 
 func bindConnectorCommand[P, R any](ctx context.Context, u *connectorUse, source extension.ContributionSource, invocation framecall.Invocation, method frame.TypedMethod[P, R]) (context.Context, connectorCommand[P, R], error) {
@@ -178,34 +176,15 @@ func bindConnectorCommand[P, R any](ctx context.Context, u *connectorUse, source
 		return ctx, connectorCommand[P, R]{}, plugin.ErrStale
 	}
 	ctx, err := framecall.WithInvocation(ctx, invocation)
-	return ctx, connectorCommand[P, R]{use: u, method: method, id: invocation.ID}, err
+	return ctx, connectorCommand[P, R]{use: u, method: method}, err
 }
 
 func (c connectorCommand[P, R]) Call(ctx context.Context, input P) (R, error) {
-	var result R
-	err := c.use.lease.Call(ctx, c.use.source.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
-		var err error
-		result, err = c.method.Command(ctx, service, c.id, input)
-		return err
-	})
-	return result, err
+	return backend.Invoke(ctx, c.use.lease, c.use.source.ContributionID, c.method, input)
 }
 
 func (c connectorCommand[P, R]) Receipt(ctx context.Context, input P) (R, bool, error) {
-	var zero R
-	admitted, err := framevalue.EncodeJSON(input)
-	if err != nil {
-		return zero, false, err
-	}
-	reply, found, err := c.use.lease.Receipt(ctx, c.method.Method().Name(), c.id, admitted)
-	if err != nil || !found {
-		return zero, found, err
-	}
-	var value R
-	if err := json.Unmarshal(reply.Bytes(), &value, json.RejectUnknownMembers(true)); err != nil {
-		return zero, true, err
-	}
-	return value, true, nil
+	return backend.ReadReceipt(ctx, c.use.lease, c.method, input)
 }
 
 func (c *ExternalConnector) verifyGrant(ctx context.Context, u *connectorUse, intent mcpapp.DirectoryIntent, token string) error {

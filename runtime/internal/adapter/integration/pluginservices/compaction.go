@@ -21,8 +21,7 @@ func (c *CommandCalls) CompactionInstructions(ctx context.Context) (_ string, re
 		return "", err
 	}
 	defer func() { returned = errors.Join(returned, session.Close()) }()
-	instructions, err := query[struct{}, pluginsdk.CompactionInstructions](
-		ctx, binding, session, method.Method().Name(), struct{}{})
+	instructions, err := query(ctx, binding, session, method, struct{}{})
 	if err != nil {
 		return "", err
 	}

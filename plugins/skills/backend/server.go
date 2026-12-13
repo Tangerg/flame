@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
@@ -34,8 +33,8 @@ func newUnit(learning *learner) (backend.Unit, error) {
 	}
 	reviews, reviewsErr := reviewMethods(learning.db)
 	discovery, discoveryErr := discoveryMethods(learning.db)
-	archiving, archiveErr := archive.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ skilllearning.ArchiveRequest) (skilllearning.ArchiveAdvice, error) {
-		return learningCommand(ctx, learning, invocation, func(request skilllearning.ArchiveRequest) error {
+	archiving, archiveErr := archive.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request skilllearning.ArchiveRequest) (skilllearning.ArchiveAdvice, error) {
+		return learningCommand(ctx, learning, invocation, request, func(request skilllearning.ArchiveRequest) error {
 			if request.Now.IsZero() {
 				return errors.New("skill learning: archive time is required")
 			}
@@ -52,11 +51,11 @@ func newUnit(learning *learner) (backend.Unit, error) {
 		Contributions: map[string]*plugincontract.Capability{contribution: contract},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			inputs := remoteInputs{host: setup.Host}
-			mining, err := mine.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ skilllearning.Run) (skilllearning.MineResult, error) {
+			mining, err := mine.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request skilllearning.Run) (skilllearning.MineResult, error) {
 				if inputs.host == nil {
 					return skilllearning.MineResult{}, errors.New("skill learning: the Runtime host is required")
 				}
-				return learningCommand(ctx, learning, invocation, skilllearning.Run.Validate, func(ctx context.Context, run skilllearning.Run) (skilllearning.MineResult, error) {
+				return learningCommand(ctx, learning, invocation, request, skilllearning.Run.Validate, func(ctx context.Context, run skilllearning.Run) (skilllearning.MineResult, error) {
 					result, err := learning.mine(ctx, run, inputs)
 					if err != nil || result.Proposal == nil {
 						return result, err
@@ -82,14 +81,10 @@ func newUnit(learning *learner) (backend.Unit, error) {
 	}, nil
 }
 
-func learningCommand[P, R any](ctx context.Context, l *learner, invocation frame.Invocation, validate func(P) error, execute func(context.Context, P) (R, error), prepareRecord func(context.Context, P, R) (func(context.Context) error, error)) (R, error) {
+func learningCommand[P, R any](ctx context.Context, l *learner, invocation frame.Invocation, request P, validate func(P) error, execute func(context.Context, P) (R, error), prepareRecord func(context.Context, P, R) (func(context.Context) error, error)) (R, error) {
 	var zero R
 	input := invocation.Input()
-	var request P
 	prepared, reply, err := pluginstorage.AdmitCommand(ctx, l.db, invocation.Member(), invocation.CommandID(), input, func(context.Context) error {
-		if err := json.Unmarshal(input.Bytes(), &request, json.RejectUnknownMembers(true)); err != nil {
-			return err
-		}
 		if err := validate(request); err != nil {
 			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
 		}

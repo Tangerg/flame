@@ -2,7 +2,6 @@ package pluginservices
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -35,16 +34,13 @@ func originalSkillReceipt[R any](ctx context.Context, calls *CommandCalls, recor
 		return value, err
 	}
 	defer func() { returned = errors.Join(returned, connection.Close()) }()
-	reply, found, err := connection.Receipt(ctx, record.Method, record.ID, record.Input)
+	reply, found, err := connection.Receipt(ctx, method, record.Input)
 	if err != nil {
 		return value, err
 	}
 	if !found {
 		return value, plugin.ErrCommandUnconfirmed
 	}
-	if err := method.ValidateOutput(reply.Bytes()); err != nil {
-		return value, errors.Join(frame.ErrContractMismatch, err)
-	}
-	err = json.Unmarshal(reply.Bytes(), &value, json.RejectUnknownMembers(true))
+	err = reply.Decode(&value)
 	return value, err
 }

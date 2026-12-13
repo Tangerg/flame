@@ -24,6 +24,7 @@ import (
 
 type Memory struct {
 	contract      *plugincontract.Capability
+	recall        frame.TypedMethod[memorycontract.ContextV1Input, memorycontract.ContextV1Output]
 	installations plugins.Store
 	utility       modeladapter.AuxiliaryResolver
 	embedder      func(context.Context) (*modeladapter.Embedder, bool, error)
@@ -53,7 +54,11 @@ func NewMemory(config MemoryConfig) (*Memory, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Memory{contract: contract, installations: config.Installations, utility: config.Utility, embedder: config.Embeddings, commands: config.Commands}, nil
+	recall, err := plugincontract.BindMethod[memorycontract.ContextV1Input, memorycontract.ContextV1Output](contract, memorycontract.ContextV1Method)
+	if err != nil {
+		return nil, err
+	}
+	return &Memory{contract: contract, recall: recall, installations: config.Installations, utility: config.Utility, embedder: config.Embeddings, commands: config.Commands}, nil
 }
 
 func (m *Memory) Context(ctx context.Context, project, text string) (_ execution.MemoryContext, returned error) {
@@ -80,7 +85,7 @@ func (m *Memory) Context(ctx context.Context, project, text string) (_ execution
 			input.EmbeddingSpace = embedder.ID()
 		}
 	}
-	result, err := query[memorycontract.ContextV1Input, memorycontract.ContextV1Output](ctx, location, lease, memorycontract.ContextV1Method, input, scoped...)
+	result, err := query(ctx, location, lease, m.recall, input, scoped...)
 	if err != nil {
 		return execution.MemoryContext{}, err
 	}

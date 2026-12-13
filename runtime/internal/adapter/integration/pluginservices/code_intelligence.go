@@ -46,7 +46,7 @@ func (u *codeIntelligenceUse) Format(document codeintel.Document) (codeintel.Tra
 	if err != nil {
 		return codeintel.Transformation{}, err
 	}
-	result, err := query[codeintel.Document, codeintel.Transformation](u.ctx, u.binding, u.session, method.Method().Name(), document)
+	result, err := query(u.ctx, u.binding, u.session, method, document)
 	if err == nil {
 		err = result.Validate(document)
 	}
@@ -61,7 +61,7 @@ func (u *codeIntelligenceUse) Inspect(input codeintel.Inspection) (codeintel.Rep
 	if err != nil {
 		return codeintel.Report{}, err
 	}
-	result, err := query[codeintel.Inspection, codeintel.Report](u.ctx, u.binding, u.session, method.Method().Name(), input)
+	result, err := query(u.ctx, u.binding, u.session, method, input)
 	if err == nil {
 		err = result.Validate(input.Document)
 	}

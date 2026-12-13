@@ -11,7 +11,6 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
@@ -63,18 +62,16 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 			})
 		})),
 		implement(release.ImplementInvocation(store.closeClient)),
-		implement(call.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ modelprovider.ChatRequest) (modelprovider.ChatResult, error) {
-			return execute(ctx, store, invocation, modelprovider.ChatRequest.Validate, store.call)
+		implement(call.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request modelprovider.ChatRequest) (modelprovider.ChatResult, error) {
+			return execute(ctx, store, invocation, request, modelprovider.ChatRequest.Validate, store.call)
 		})),
-		implement(count.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ modelprovider.ChatRequest) (modelprovider.TokenCount, error) {
-			return execute(ctx, store, invocation, modelprovider.ChatRequest.Validate, store.count)
+		implement(count.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request modelprovider.ChatRequest) (modelprovider.TokenCount, error) {
+			return execute(ctx, store, invocation, request, modelprovider.ChatRequest.Validate, store.count)
 		})),
-		implement(embed.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ modelprovider.EmbeddingRequest) (modelprovider.EmbeddingResult, error) {
-			return execute(ctx, store, invocation, func(input modelprovider.EmbeddingRequest) error { _, err := input.Native(); return err }, store.embed)
+		implement(embed.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request modelprovider.EmbeddingRequest) (modelprovider.EmbeddingResult, error) {
+			return execute(ctx, store, invocation, request, func(input modelprovider.EmbeddingRequest) error { _, err := input.Native(); return err }, store.embed)
 		})),
-		implement(stream.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ modelprovider.ChatRequest, send frame.Send[chat.ResponseDelta]) (modelprovider.StreamReceipt, error) {
-			return store.stream(ctx, invocation, send)
-		})),
+		implement(stream.ImplementInvocation(store.stream)),
 	}
 	if err := errors.Join(errs...); err != nil {
 		return backend.Unit{}, err

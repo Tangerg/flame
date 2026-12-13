@@ -34,7 +34,7 @@ func (c *CommandCalls) AuthorPlan(ctx context.Context, source extension.Contribu
 	if err != nil {
 		return planworkflow.AuthoredDocument{}, err
 	}
-	decision, err := query[planworkflow.Proposal, planworkflow.Decision](ctx, location, borrow, method.Method().Name(), proposal)
+	decision, err := query(ctx, location, borrow, method, proposal)
 	if err != nil {
 		return planworkflow.AuthoredDocument{}, err
 	}
@@ -56,6 +56,6 @@ func (c *CommandCalls) ReviewPlan(ctx context.Context, source extension.Contribu
 	if err != nil {
 		return "", err
 	}
-	text, err := query[planworkflow.Document, string](ctx, location, borrow, method.Method().Name(), document)
+	text, err := query(ctx, location, borrow, method, document)
 	return text, err
 }

@@ -2,7 +2,6 @@ package pluginservices
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -69,11 +69,11 @@ func invokeResolvedCommand[P, R any](ctx context.Context, c *CommandCalls, metho
 		return commandReply[R]{}, err
 	}
 	var value R
-	route := commandRoute{method: method, input: admitted, resolve: resolve, target: func(binding plugins.ContributionBinding) framecall.Target {
-		return framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID.String()}
+	route := commandRoute{method: method, input: admitted, resolve: resolve, target: func(installation identity.InstallationID) framecall.Target {
+		return framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.String()}
 	}}
 	reply, err := invokeRawCommand(ctx, c, route, func(result framevalue.JSON) error {
-		if err := json.Unmarshal(result.Bytes(), &value, json.RejectUnknownMembers(true)); err != nil {
+		if err := result.Decode(&value); err != nil {
 			return err
 		}
 		if validate != nil {
@@ -114,6 +114,7 @@ func invokeRawCommand(ctx context.Context, c *CommandCalls, route commandRoute, 
 type openedCommand struct {
 	calls   *CommandCalls
 	record  plugin.CommandBinding
+	method  frame.Method
 	binding plugins.ContributionBinding
 	lease   *backend.Lease
 }
@@ -134,7 +135,7 @@ func (c *CommandCalls) openCommand(ctx context.Context, route commandRoute) (con
 		}
 		return ctx, nil, errors.Join(err, command.close())
 	}
-	if _, err := route.commandMethod(record.Contract); err != nil {
+	if command.method, err = route.commandMethod(record.Contract); err != nil {
 		return fail(err)
 	}
 	binding, err := c.original(ctx, record)
@@ -168,7 +169,7 @@ func (o *openedCommand) dispatch(ctx context.Context) error {
 }
 
 func (o *openedCommand) readReceipt(ctx context.Context) (framevalue.JSON, error) {
-	result, found, err := o.lease.Receipt(ctx, o.record.Method, o.record.ID, o.record.Input)
+	result, found, err := o.lease.Receipt(ctx, o.method, o.record.Input)
 	if err == nil && !found {
 		err = plugin.ErrCommandUnconfirmed
 	}
@@ -239,7 +240,7 @@ type commandRoute struct {
 	input   framevalue.JSON
 	send    frame.Send[framevalue.JSON]
 	resolve func(context.Context) (plugins.ContributionBinding, error)
-	target  func(plugins.ContributionBinding) framecall.Target
+	target  func(identity.InstallationID) framecall.Target
 	accepts func(plugin.CommandBinding) error
 }
 
@@ -257,8 +258,8 @@ func (r commandRoute) commandMethod(contract framevalue.JSON) (frame.Method, err
 
 func (c *CommandCalls) admitCommandRoute(ctx context.Context, route commandRoute) (plugin.CommandBinding, error) {
 	id := operation.Identity(ctx)
-	capture := func(binding plugins.ContributionBinding) (framecall.Invocation, error) {
-		return operation.Capture(ctx, route.target(binding))
+	capture := func(installation identity.InstallationID) (framecall.Invocation, error) {
+		return operation.Capture(ctx, route.target(installation))
 	}
 	command, found, err := c.routing.Find(ctx, id, route.method, route.input)
 	if err == nil && !found {
@@ -271,7 +272,7 @@ func (c *CommandCalls) admitCommandRoute(ctx context.Context, route commandRoute
 		return plugin.CommandBinding{}, err
 	}
 	record := command.Snapshot()
-	invocation, err := capture(plugins.ContributionBinding{InstallationID: record.Provider.InstallationID})
+	invocation, err := capture(record.Provider.InstallationID)
 	if err != nil {
 		return plugin.CommandBinding{}, err
 	}
@@ -286,7 +287,7 @@ func (c *CommandCalls) admitCommandRoute(ctx context.Context, route commandRoute
 	return record, nil
 }
 
-func (c *CommandCalls) bindCommandRoute(ctx context.Context, id string, route commandRoute, capture func(plugins.ContributionBinding) (framecall.Invocation, error)) (_ *plugin.Command, returned error) {
+func (c *CommandCalls) bindCommandRoute(ctx context.Context, id string, route commandRoute, capture func(identity.InstallationID) (framecall.Invocation, error)) (_ *plugin.Command, returned error) {
 	candidate, err := route.resolve(ctx)
 	if err != nil {
 		return nil, err

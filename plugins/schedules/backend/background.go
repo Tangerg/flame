@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"log/slog"
@@ -118,7 +117,7 @@ func resumeManual(ctx context.Context, db framesqlite.Database, store store, hos
 		return schedule.RunReference{}, err
 	}
 	var item wire.ItemInput
-	if err := json.Unmarshal(input.Bytes(), &item, json.RejectUnknownMembers(true)); err != nil {
+	if err := input.Decode(&item); err != nil {
 		return schedule.RunReference{}, err
 	}
 	if item.ID != request.ScheduleID() {

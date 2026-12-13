@@ -15,6 +15,7 @@ import (
 	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
 
 	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -227,12 +228,16 @@ func unavailable(id mcpserver.ID, err error) error {
 
 // Receipt reads the retained reply of a command whose answer was lost. A
 // retained refusal is returned as the command's settled error.
-func (l *Lease) Receipt(ctx context.Context, method, id string, input framevalue.JSON) (_ framevalue.JSON, found bool, _ error) {
+func (l *Lease) Receipt(ctx context.Context, method frame.Method, input framevalue.JSON) (_ framevalue.JSON, found bool, _ error) {
+	invocation, found := framecall.InvocationFrom(ctx)
+	if !found || method.Kind() != frame.Command {
+		return framevalue.JSON{}, false, frame.ErrInvalid
+	}
 	read, err := pluginsdk.ReceiptMethod()
 	if err != nil {
 		return framevalue.JSON{}, false, err
 	}
-	request := pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method, InputDigest: input.Digest()}
+	request := pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(invocation.ID), Method: method.Name(), InputDigest: input.Digest()}
 	if err := request.Validate(); err != nil {
 		return framevalue.JSON{}, false, err
 	}
@@ -249,6 +254,44 @@ func (l *Lease) Receipt(ctx context.Context, method, id string, input framevalue
 	if err != nil {
 		return framevalue.JSON{}, true, err
 	}
+	if err := method.ValidateOutput(reply); err != nil {
+		return framevalue.JSON{}, true, errors.Join(frame.ErrContractMismatch, err)
+	}
 	value, err := framevalue.ParseJSON(reply)
+	return value, true, err
+}
+
+// Invoke uses the captured invocation for both the grant and the contribution's
+// command identity. Model Tools have a separate, namespaced receipt protocol.
+func Invoke[P, R any](ctx context.Context, lease *Lease, contribution plugin.ContributionID, method frame.TypedMethod[P, R], input P, scoped ...frame.Implementation) (R, error) {
+	var value R
+	err := lease.Call(ctx, contribution.String(), func(ctx context.Context, service frame.Service) error {
+		var err error
+		if method.Method().Kind() == frame.Query {
+			value, err = method.Query(ctx, service, input)
+		} else {
+			invocation, found := framecall.InvocationFrom(ctx)
+			if !found {
+				return frame.ErrInvalid
+			}
+			value, err = method.Command(ctx, service, invocation.ID, input)
+		}
+		return err
+	}, scoped...)
+	return value, err
+}
+
+// ReadReceipt reads the retained reply of a command whose outcome was lost.
+func ReadReceipt[P, R any](ctx context.Context, lease *Lease, method frame.TypedMethod[P, R], input P) (R, bool, error) {
+	var value R
+	admitted, err := framevalue.EncodeJSON(input)
+	if err != nil {
+		return value, false, err
+	}
+	reply, found, err := lease.Receipt(ctx, method.Method(), admitted)
+	if err != nil || !found {
+		return value, found, err
+	}
+	err = reply.Decode(&value)
 	return value, true, err
 }

@@ -52,7 +52,7 @@ func (u *hookUse) Discover(ctx context.Context, input hookprovider.Discovery) ([
 	if err != nil {
 		return nil, err
 	}
-	return query[hookprovider.Discovery, []hook.Hook](ctx, u.binding, u.session, method.Method().Name(), input)
+	return query(ctx, u.binding, u.session, method, input)
 }
 
 func (u *hookUse) Evaluate(ctx context.Context, request hookprovider.Evaluation) (hookprovider.Advice, error) {

@@ -104,7 +104,7 @@ func (c *installedCall) accepts(record plugin.CommandBinding) error {
 	return nil
 }
 
-func (c *installedCall) target(plugins.ContributionBinding) framecall.Target { return c.request.Target }
+func (c *installedCall) target(identity.InstallationID) framecall.Target { return c.request.Target }
 
 func (c *installedCall) route(send frame.Send[framevalue.JSON]) commandRoute {
 	return commandRoute{send: send, method: c.request.Method, input: c.request.Input, resolve: c.resolve, target: c.target, accepts: c.accepts}

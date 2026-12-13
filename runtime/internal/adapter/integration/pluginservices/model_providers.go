@@ -386,30 +386,21 @@ func invokeProvider[P, R any](ctx context.Context, use *providerUse, method fram
 		var zero R
 		return zero, err
 	}
-	return callBoundProvider(ctx, use, method, id, input)
+	return callBoundProvider(ctx, use, method, input)
 }
 
-func callBoundProvider[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], id string, input P) (_ R, returned error) {
+func callBoundProvider[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], input P) (_ R, returned error) {
 	var zero R
 	borrowed, err := borrowContribution(ctx, use.owner.config.Backends, use.binding)
 	if err != nil {
 		return zero, err
 	}
 	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
-	var value R
-	err = borrowed.Call(ctx, use.binding.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
-		var err error
-		if method.Method().Kind() == frame.Query {
-			value, err = method.Query(ctx, service, input)
-		} else {
-			value, err = method.Command(ctx, service, id, input)
-		}
-		return err
-	})
+	value, err := backend.Invoke(ctx, borrowed, use.binding.ContributionID, method, input)
 	if err == nil || method.Method().Kind() == frame.Query || !errors.Is(err, frame.ErrOutcomeUnknown) {
 		return value, err
 	}
-	original, found, receiptErr := readReceipt(ctx, borrowed, method, id, input)
+	original, found, receiptErr := backend.ReadReceipt(ctx, borrowed, method, input)
 	if found {
 		return original, receiptErr
 	}

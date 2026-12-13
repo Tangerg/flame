@@ -5,13 +5,13 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
-	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
@@ -84,12 +84,6 @@ func (c *CommandCalls) useScriptEngine(binding plugins.ContributionBinding) tool
 		if err != nil {
 			return codemode.Outcome{}, err
 		}
-		var outcome codemode.Outcome
-		err = borrowed.Call(calling, binding.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
-			var err error
-			outcome, err = run.Query(ctx, service, input)
-			return err
-		}, tools)
-		return outcome, err
+		return backend.Invoke(calling, borrowed, binding.ContributionID, run, input, tools)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 
@@ -138,7 +139,7 @@ type CommandAdmission struct {
 	Activation plugin.Activation
 }
 
-func (c *Commands) Bind(ctx context.Context, id, method string, input framevalue.JSON, resolve func(context.Context) (CommandAdmission, error), capture func(ContributionBinding) (framecall.Invocation, error)) (*plugin.Command, error) {
+func (c *Commands) Bind(ctx context.Context, id, method string, input framevalue.JSON, resolve func(context.Context) (CommandAdmission, error), capture func(identity.InstallationID) (framecall.Invocation, error)) (*plugin.Command, error) {
 	var command *plugin.Command
 	err := c.admission.Admit(ctx, func(ctx context.Context) error {
 		previous, found, err := c.Find(ctx, id, method, input)
@@ -157,7 +158,7 @@ func (c *Commands) Bind(ctx context.Context, id, method string, input framevalue
 			return plugin.ErrInvalid
 		}
 		binding := admitted.Binding
-		invocation, err := capture(binding)
+		invocation, err := capture(binding.InstallationID)
 		if err != nil {
 			return err
 		}

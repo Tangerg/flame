@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
@@ -116,13 +115,8 @@ func (e *eventCommands) RunHookCommand(ctx context.Context, req commandRequest) 
 		return commandResult{Err: e.uncertain, ExitCode: -1}
 	}
 	request := hookprovider.Command{Command: req.Command, CWD: req.CWD, Input: req.Input, TimeoutMillis: req.Timeout.Milliseconds()}
-	input, err := framevalue.EncodeJSON(request)
-	if err != nil {
-		e.uncertain = err
-		return commandResult{Err: err, ExitCode: -1}
-	}
 	id := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s:%d", e.eventID, req.Ordinal))))
-	result, err := e.rule(ctx, id, input)
+	result, err := e.rule(ctx, id, request)
 	if err != nil {
 		e.uncertain = err
 		return commandResult{ExitCode: -1, Err: err}
@@ -140,7 +134,11 @@ func (e *eventCommands) RunHookCommand(ctx context.Context, req commandRequest) 
 
 const ruleCommandReceipt = "hooks.rule-command"
 
-func (e *eventCommands) rule(ctx context.Context, id string, input framevalue.JSON) (hookprovider.Result, error) {
+func (e *eventCommands) rule(ctx context.Context, id string, request hookprovider.Command) (hookprovider.Result, error) {
+	input, err := framevalue.EncodeJSON(request)
+	if err != nil {
+		return hookprovider.Result{}, err
+	}
 	if e.reconcileOnly {
 		_, original, reply, err := pluginstorage.ResumeCommand(ctx, e.db, ruleCommandReceipt, id)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -157,11 +155,7 @@ func (e *eventCommands) rule(ctx context.Context, id string, input framevalue.JS
 		}
 		return pluginsdk.DecodeReply[hookprovider.Result](reply)
 	}
-	var request hookprovider.Command
 	prepared, reply, err := pluginstorage.AdmitCommand(ctx, e.db, ruleCommandReceipt, id, input, func(context.Context) error {
-		if err := json.Unmarshal(input.Bytes(), &request, json.RejectUnknownMembers(true)); err != nil {
-			return err
-		}
 		if err := request.Validate(); err != nil {
 			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
 		}

@@ -146,17 +146,7 @@ func connectorCall[P, R any](ctx context.Context, u *connectorUse, m frame.Typed
 	if err != nil {
 		return zero, err
 	}
-	var result R
-	err = u.lease.Call(ctx, u.source.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
-		var err error
-		if m.Method().Kind() == frame.Query {
-			result, err = m.Query(ctx, service, input)
-		} else {
-			result, err = m.Command(ctx, service, operation.Identity(ctx), input)
-		}
-		return err
-	})
-	return result, err
+	return backend.Invoke(ctx, u.lease, u.source.ContributionID, m, input)
 }
 
 func (c *ExternalConnector) entries(ctx context.Context, u *connectorUse, name string) (wire.Directory, error) {

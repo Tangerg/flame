@@ -53,6 +53,6 @@ func (c *CommandCalls) DecideGoal(ctx context.Context, source extension.Contribu
 	if err != nil {
 		return goalworkflow.AuthoredDecision{}, err
 	}
-	decision, err := query[goalworkflow.Request, goalworkflow.Decision](ctx, location, borrow, method.Method().Name(), input)
+	decision, err := query(ctx, location, borrow, method, input)
 	return goalworkflow.AuthoredDecision{Source: location.ContributionSource(), Decision: decision}, err
 }

@@ -21,14 +21,10 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
-func execute[P, R any](ctx context.Context, s *store, invocation frame.Invocation, validate func(P) error, call func(context.Context, P) (R, func(), error)) (R, error) {
+func execute[P, R any](ctx context.Context, s *store, invocation frame.Invocation, request P, validate func(P) error, call func(context.Context, P) (R, func(), error)) (R, error) {
 	var zero R
 	input := invocation.Input()
-	var request P
 	prepared, reply, err := pluginstorage.AdmitCommand(ctx, s.db, invocation.Member(), invocation.CommandID(), input, func(context.Context) error {
-		if err := json.Unmarshal(input.Bytes(), &request, json.RejectUnknownMembers(true)); err != nil {
-			return err
-		}
 		if err := validate(request); err != nil {
 			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "model provider: invalid request"}
 		}
@@ -118,9 +114,9 @@ func (s *store) embed(ctx context.Context, request modelprovider.EmbeddingReques
 	return result, leave, nil
 }
 
-func (s *store) stream(ctx context.Context, invocation frame.Invocation, send frame.Send[chat.ResponseDelta]) (modelprovider.StreamReceipt, error) {
+func (s *store) stream(ctx context.Context, invocation frame.Invocation, request modelprovider.ChatRequest, send frame.Send[chat.ResponseDelta]) (modelprovider.StreamReceipt, error) {
 	var abandoned error
-	return execute(ctx, s, invocation, modelprovider.ChatRequest.Validate, func(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.StreamReceipt, func(), error) {
+	return execute(ctx, s, invocation, request, modelprovider.ChatRequest.Validate, func(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.StreamReceipt, func(), error) {
 		entry, leave, err := s.acquire(ctx, request.Handle, chatClient)
 		if err != nil {
 			return modelprovider.StreamReceipt{Failure: notExecuted(err)}, nil, nil

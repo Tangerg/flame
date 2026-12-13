@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	json "encoding/json/v2"
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -78,7 +77,7 @@ func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p ski
 	switch {
 	case err == nil:
 		var retained skilllearning.Draft
-		if err := json.Unmarshal(record.Snapshot().Input.Bytes(), &retained); err != nil {
+		if err := record.Snapshot().Input.Decode(&retained); err != nil {
 			return zero, err
 		}
 		draft.Previous = retained.Previous
@@ -167,11 +166,11 @@ func (s *SkillGovernance) retainedDraft(ctx context.Context, record plugin.Comma
 	}
 	switch record.Method {
 	case propose.Method().Name():
-		err := json.Unmarshal(record.Input.Bytes(), &draft, json.RejectUnknownMembers(true))
+		err := record.Input.Decode(&draft)
 		return draft, err
 	case mine.Method().Name():
 		var run skilllearning.Run
-		if err := json.Unmarshal(record.Input.Bytes(), &run, json.RejectUnknownMembers(true)); err != nil {
+		if err := record.Input.Decode(&run); err != nil {
 			return draft, err
 		}
 		result, err := originalSkillReceipt[skilllearning.MineResult](ctx, s.calls, record)
@@ -240,7 +239,7 @@ func (s *SkillGovernance) list(ctx context.Context, root string, source plugins.
 	if err != nil {
 		return nil, err
 	}
-	result, err := query[skilllearning.Libraries, skilllearning.Queue](ctx, source, borrowed, method.Method().Name(), skilllearning.Libraries{User: user, Repository: repository})
+	result, err := query(ctx, source, borrowed, method, skilllearning.Libraries{User: user, Repository: repository})
 	if err != nil {
 		return nil, err
 	}
@@ -349,7 +348,7 @@ func (s *SkillGovernance) recoverReviewConfirmation(ctx context.Context, doc rev
 		return false, err
 	}
 	var input skilllearning.Publication
-	if err := json.Unmarshal(record.Input.Bytes(), &input, json.RejectUnknownMembers(true)); err != nil {
+	if err := record.Input.Decode(&input); err != nil {
 		return true, err
 	}
 	if !doc.ownsReview(record, method.Method().Name()) || input.Proposal != reference {
@@ -387,7 +386,7 @@ func (s *SkillGovernance) readReviewApproval(ctx context.Context, doc reviewDocu
 	}
 	record := command.Snapshot()
 	var original skilllearning.ReviewRef
-	if err := json.Unmarshal(record.Input.Bytes(), &original, json.RejectUnknownMembers(true)); err != nil {
+	if err := record.Input.Decode(&original); err != nil {
 		return plugin.CommandBinding{}, err
 	}
 	if !doc.ownsReview(record, method) || original != reference {

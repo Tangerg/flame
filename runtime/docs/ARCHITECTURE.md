@@ -117,6 +117,12 @@ constructs the complete pool and admits startup attempts before releasing any
 configuration or handshake work. `delivery/http` passes fresh `protocol.CallMetadata`
 for each HTTP request; dispatch obtains request metadata only from that envelope.
 
+Typed contribution calls keep their Frame method through dispatch. The backend
+lease uses the captured invocation for both command delivery and receipt lookup.
+A retained success must satisfy the original method's output schema before the
+caller can observe it. Dynamically routed commands retain their admitted input
+and capability for replay. Model Tool receipts use their own namespaced IDs.
+
 The workspace dependency check reads the Go imports of production Domain and
 Application packages. Domain may use other Domain packages. Application may
 also use peer use cases and the Runtime's shared completion, keyed locking and
