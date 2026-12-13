@@ -3,14 +3,14 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import {
   CursorPager,
   failureText,
   useContextState,
-  watchRuntimeTopics,
+  observeRuntimeSnapshot,
   type ComponentContext,
   type PageDirection,
 } from "@flame/component-sdk";
@@ -152,27 +152,43 @@ export function useDeliverables(context: ComponentContext) {
     [navigation],
   );
 
+  // Navigation changes which projections are visible. Manual and Runtime
+  // refreshes invalidate those same reads without capturing an older selection.
+  const [invalidation, setInvalidation] = useState<{ source: AbortSignal }>();
+  const refresh = useCallback(() => {
+    if (!signal.aborted) setInvalidation({ source: signal });
+  }, [signal]);
+  useEffect(
+    () => observeRuntimeSnapshot(
+      context,
+      { topics: ["plugins.dataChanged"] },
+      refresh,
+      fail,
+    ),
+    [context, refresh, fail],
+  );
+  const current = invalidation?.source === signal ? invalidation : undefined;
   useEffect(() => {
-    void query(METHODS.catalog, {});
-  }, [query]);
+    if (current) void query(METHODS.catalog, {});
+  }, [current, query]);
   useEffect(() => {
     // A target delivered during layout may replace the initial archive render.
-    if (!archiveOpen || !navigation.archiveOpen()) return;
+    if (!current || !archiveOpen || !navigation.archiveOpen()) return;
     void archivePager.refresh();
     void query(METHODS.uploads, {});
     return () => {
       archivePager.stop();
       abort(METHODS.uploads);
     };
-  }, [abort, archiveOpen, archivePager, navigation, query]);
+  }, [current, abort, archiveOpen, archivePager, navigation, query]);
   useEffect(() => {
-    if (selection) {
+    if (current && selection) {
       const { id, revision } = selection;
       void query(METHODS.read, { id, revision });
     }
-  }, [query, selection?.id, selection?.revision]);
+  }, [current, query, selection?.id, selection?.revision]);
   useEffect(() => {
-    if (!selectedDocument) return;
+    if (!current || !selectedDocument) return;
     void historyPager.refresh();
     void query(METHODS.threads, {
       id: selectedDocument,
@@ -184,53 +200,7 @@ export function useDeliverables(context: ComponentContext) {
       limit: LIMITS.pageSize,
     });
     return historyPager.stop;
-  }, [query, selectedDocument, historyPager]);
-
-  const refresh = useCallback(async () => {
-    const captured = navigation.snapshot().selection;
-    await Promise.all([
-      query(METHODS.catalog, {}),
-      ...(navigation.archiveOpen()
-        ? [archivePager.refresh(), query(METHODS.uploads, {})]
-        : []),
-      ...(captured
-        ? [
-            query(METHODS.read, {
-              id: captured.id,
-              revision: captured.revision,
-            }),
-            ...(captured.id === selectedDocument
-              ? [historyPager.refresh()]
-              : []),
-            query(METHODS.threads, { id: captured.id, limit: LIMITS.pageSize }),
-            query(METHODS.suggestions, {
-              id: captured.id,
-              status: "pending",
-              limit: LIMITS.pageSize,
-            }),
-          ]
-        : []),
-    ]);
-  }, [navigation, query, archivePager, historyPager, selectedDocument]);
-  const refreshRef = useRef(refresh);
-  refreshRef.current = refresh;
-  // Runtime announces plugin data changes, including the model's tool calls,
-  // without their content, so the open views read again.
-  useEffect(() => {
-    const controller = new AbortController();
-    const lifetime = AbortSignal.any([signal, controller.signal]);
-    void context.track(() =>
-      watchRuntimeTopics(
-        context.runtime,
-        { topics: ["plugins.dataChanged"] },
-        lifetime,
-        () => void refreshRef.current(),
-      ).catch((error: unknown) => {
-        if (!lifetime.aborted) fail(error);
-      }),
-    );
-    return () => controller.abort();
-  }, [context, signal, fail]);
+  }, [current, query, selectedDocument, historyPager]);
 
   const settle = useCallback(
     (method: CommandMethod, result: unknown, followUp?: () => void) => {
@@ -243,9 +213,9 @@ export function useDeliverables(context: ComponentContext) {
       }
       const { reload } = COMMAND_EFFECTS[method];
       if (reload === "uploads") void query(METHODS.uploads, {});
-      else if (reload === "views") void refreshRef.current();
+      else if (reload === "views") refresh();
     },
-    [fail, query, tell],
+    [fail, query, refresh, tell],
   );
   const journal = useDeliverableCommands({
     operations,

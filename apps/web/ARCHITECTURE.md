@@ -171,13 +171,17 @@ retirement cancels/joins reads; there is no read-only page bridge or second cach
 
 Diff presentation lives in `plugins/diff`. Runtime owns workspace/Git reads and
 resource bounds. The captured component target determines the workspace and file;
-local React state owns layout, filtering and folding. Navigation resolves admitted
-Workspace view contributions with `material: "diff"`.
+local React state owns layout, filtering and folding. Workspace derives each destination from the declared placement, scope and material.
+One material policy supplies default pane, group, icon, minimum width and search hint.
+Only a workspace-scoped `files` destination can accompany a file preview. A Project
+Home destination remains separate from client resources even when its component
+lives for the client lifetime.
 
 The installed component host captures the Files SDK capability from Workspace's
 public directory query, change summary, navigation and local file action.
-It observes accepted Diff reads for that component's workspace and lifetime.
-Workspace owns the query that refreshes the worktree summary. Its public
+Workspace owns the complete worktree summary and its event-driven refresh.
+The Diff component explicitly requests a summary refresh after a manual
+worktree comparison. Components receive the original Runtime client. Workspace’s public
 navigation module owns the Dock source marker used by Shell to identify where
 an inspection should return.
 
@@ -348,9 +352,10 @@ join the contribution lifetime without waiting for itself. Retrying consumes onl
 current failure; a consumed or retired failure cannot start another observer. Installed
 plugin disposal joins contribution retirement and module closure once, retaining its
 original failure rather than allowing a second disposal to report success.
-The generation reads Runtime admission directly before reconciling its resources and
-publishes that snapshot into the Settings query cache. Cancelling or refreshing that
-cache cannot cancel realization or create a contribution transition.
+The generation reads Runtime admission directly before reconciling its resources.
+Only Settings queries publish their results to the catalog cache. A package change
+invalidates those queries and triggers a separate reconciliation. Cancelling a query
+cannot retire contributions, and an older reconciliation cannot overwrite a newer query.
 
 Dougong identifies each contribution by its installation and key. Flame captures
 the extension point's key policy and registration options, then passes the value

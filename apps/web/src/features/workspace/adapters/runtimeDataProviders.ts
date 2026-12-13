@@ -1,6 +1,6 @@
 import { type Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams, pageData } from "@/extensions/dataProvider";
-import { type FlameClient, type WorkspaceFileChange as RpcFileChange } from "@flame/runtime-client";
+import { type FlameClient } from "@flame/runtime-client";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { type RuntimeStream } from "@/features/connection/public/services";
 import {
@@ -13,7 +13,6 @@ import {
   type WorkspaceFileChangesQuery,
   type WorkspaceListFilesQuery,
   type WorkspaceReadFileQuery,
-  type WorkspaceFileChange as WorkspaceFileChangeSummary,
   type WorkspaceFolderSummary,
 } from "@/features/workspace/application/workspaceQueries";
 export function registerWorkspaceDataProviders(
@@ -47,11 +46,12 @@ export function registerWorkspaceDataProviders(
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_FILES_CHANGED_KEY,
     fetcher: async (params, signal) => {
-      const resources = await workspace(
-        (params as WorkspaceFileChangesQuery | undefined)?.cwd,
-        signal,
+      const { cwd } = requiredParams<WorkspaceFileChangesQuery>(
+        WORKSPACE_FILES_CHANGED_KEY,
+        params,
       );
-      return (await pageData(resources.changes.list(signal))).map(toWorkspaceFileChangeSummary);
+      const resources = await workspace(cwd, signal);
+      return pageData(resources.changes.list(signal));
     },
   });
   ctx.add(DATA_PROVIDER, {
@@ -94,23 +94,4 @@ export function registerWorkspaceDataProviders(
       return { file: { ...file, startLine, endLine }, connection };
     },
   });
-}
-
-const FILE_CHANGE: Record<RpcFileChange["status"], WorkspaceFileChangeSummary["change"]> = {
-  added: "add",
-  untracked: "add",
-  modified: "mod",
-  renamed: "renamed",
-  deleted: "del",
-};
-
-function toWorkspaceFileChangeSummary(change: RpcFileChange): WorkspaceFileChangeSummary {
-  return {
-    path: change.path,
-    change: FILE_CHANGE[change.status],
-    ...(change.previousPath ? { previousPath: change.previousPath } : {}),
-    added: change.added,
-    removed: change.removed,
-    binary: change.binary,
-  };
 }

@@ -4,7 +4,7 @@ import {
   failureText,
   mutationSettlementIsUnknown,
   useTranslator,
-  watchRuntimeTopics,
+  observeRuntimeSnapshot,
   type PluginComponentProps,
 } from "@flame/component-sdk";
 import { asRunId, type MutationPromise } from "@flame/runtime-client";
@@ -70,6 +70,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
   }, [context]);
   const [read, setRead] = useState<Read>();
   const [problem, setProblem] = useState<string>();
+  const [observationError, setObservationError] = useState<string>();
   const [mutationError, setMutationError] = useState<string>();
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState("");
@@ -91,7 +92,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
   const current = settings?.trigger;
 
   useEffect(() => {
-    const subscription = new AbortController();
+    setObservationError(undefined);
     let reader: AbortController | undefined;
     const load = () => {
       reader?.abort();
@@ -112,21 +113,14 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
         },
       );
     };
-    load();
-    void context
-      .track(() =>
-        watchRuntimeTopics(
-          context.runtime,
-          { topics: ["plugins.dataChanged", "runs.changed"] },
-          AbortSignal.any([subscription.signal, context.signal]),
-          load,
-        ),
-      )
-      .catch((error) => {
-        if (!subscription.signal.aborted) setProblem(failureText(error));
-      });
+    const stop = observeRuntimeSnapshot(
+      context,
+      { topics: ["plugins.dataChanged", "runs.changed"] },
+      load,
+      (error) => setObservationError(failureText(error)),
+    );
     return () => {
-      subscription.abort();
+      stop();
       reader?.abort();
     };
   }, [context, ops, refresh]);
@@ -210,6 +204,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
       <PanelSection title={t("rule")}>
         {!read && !problem && <p role="status">{t("loading")}</p>}
         {problem && <p role="alert">{problem}</p>}
+        {observationError && <p role="alert">{observationError}</p>}
         {mutationError && <p role="alert">{mutationError}</p>}
         {read && (
           <RecordGroup>

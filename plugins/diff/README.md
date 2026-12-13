@@ -114,7 +114,10 @@ accepted snapshot, including rows hidden by the filter. A changed marked file
 returns to the remaining count and shows that it needs another look. Marks
 survive navigation for the admitted component lifetime. While the panel is
 visible, Runtime file-change notices for its workspace trigger a fresh read.
-Refresh also reads changes that have no Runtime notice.
+The subscription opens before the first visible read. If observation fails, the
+reader still supports manual Refresh. An accepted manual worktree refresh also
+asks Workspace for the complete changes list. A scoped or truncated comparison
+cannot supply the full totals. Branch refreshes leave those totals alone.
 
 Display-locale changes reformat labels and dates without changing those accepted
 facts, selection, filters or layout. They preserve the original pending read and

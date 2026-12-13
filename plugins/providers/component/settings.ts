@@ -2,7 +2,7 @@ import {
   mutationSettlementIsUnknown,
   type ComponentContext,
   type ComponentSource,
-  watchRuntimeTopics,
+  observeRuntimeSnapshot,
 } from "@flame/component-sdk";
 import {
   readConfiguredModelCatalog,
@@ -126,30 +126,23 @@ export class ProviderSettings {
 
   observe(context: SettingsContext) {
     this.#assert(context);
-    const controller = new AbortController();
-    const signal = AbortSignal.any([
-      controller.signal,
-      context.signal,
-      this.#signal,
-    ]);
-    this.#snapshot = { ...this.#snapshot, observationFailure: undefined };
-    this.refresh(context, signal);
-    void context.track(async () => {
-      try {
-        await watchRuntimeTopics(
-          context.runtime,
-          { topics: ["models.changed", "plugins.changed"] },
-          signal,
-          () => this.refresh(context, signal),
-        );
-      } catch (error) {
-        if (!signal.aborted) {
-          this.#snapshot = { ...this.#snapshot, observationFailure: { error } };
-          this.#publish();
-        }
-      }
-    });
-    return () => controller.abort();
+    if (this.#snapshot.observationFailure) {
+      this.#snapshot = { ...this.#snapshot, observationFailure: undefined };
+      this.#publish();
+    }
+    return observeRuntimeSnapshot(
+      {
+        runtime: context.runtime,
+        signal: AbortSignal.any([context.signal, this.#signal]),
+        track: context.track,
+      },
+      { topics: ["models.changed", "plugins.changed"] },
+      (signal) => this.refresh(context, signal),
+      (error) => {
+        this.#snapshot = { ...this.#snapshot, observationFailure: { error } };
+        this.#publish();
+      },
+    );
   }
 
   refresh(context: SettingsContext, signal = context.signal) {

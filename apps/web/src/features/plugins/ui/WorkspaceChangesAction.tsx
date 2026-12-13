@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { WorkspaceChangesActionInput } from "@flame/component-sdk";
 import { PanelSection, RecordGroup } from "@flame/ui";
-import { useChangedFiles } from "@/features/workspace/public/queries";
+import { useWorkspaceFileChanges } from "@/features/workspace/public/queries";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useActiveSessionWorkspace, resolvedWorkspaceCwd } from "@/features/agent/public/session";
 import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
@@ -18,7 +18,7 @@ export function WorkspaceChangesAction({
   const t = useT();
   const workspace = useWorkspace();
   const cwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
-  const changes = useChangedFiles();
+  const changes = useWorkspaceFileChanges(cwd);
   const target = useMemo(() => ({ cwd, targetView }), [cwd, targetView]);
   const active = useRef<typeof target | null>(null);
   useLayoutEffect(() => {
@@ -29,7 +29,7 @@ export function WorkspaceChangesAction({
   }, [target]);
   const input = useMemo<WorkspaceChangesActionInput>(
     () => ({
-      changes: Object.freeze((changes ?? []).map((change) => Object.freeze({ ...change }))),
+      changes: changes ?? [],
       openView(origin) {
         props.resources.throwIfAborted();
         props.lifetime.lifetime.signal.throwIfAborted();

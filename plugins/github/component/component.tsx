@@ -11,7 +11,7 @@ import {
   failureText,
   mutationSettlementIsUnknown,
   useTranslator,
-  watchRuntimeTopics,
+  observeRuntimeSnapshot,
   type ComponentContext,
   type PluginComponentProps,
   type SessionSummaryInput,
@@ -182,6 +182,7 @@ function Review({
   const [revision, setRevision] = useState(target.revision);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [readError, setReadError] = useState<string>();
+  const [observationError, setObservationError] = useState<string>();
   const [writeError, setWriteError] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -191,7 +192,7 @@ function Review({
   const recheck = selected?.recheck;
   const stale = selected && selected.headSha !== state.currentHead;
   useEffect(() => {
-    const watching = new AbortController();
+    setObservationError(undefined);
     let reading: AbortController | undefined;
     let pinned = revision;
     const refresh = () => {
@@ -214,22 +215,14 @@ function Review({
         },
       );
     };
-    void context
-      .track(() =>
-        watchRuntimeTopics(
-          context.runtime,
-          { topics: ["plugins.dataChanged"] },
-          AbortSignal.any([watching.signal, context.signal]),
-          refresh,
-        ),
-      )
-      .catch((error) => {
-        if (watching.signal.aborted) return;
-        if (reading) setReadError(failureText(error));
-        else refresh();
-      });
+    const stop = observeRuntimeSnapshot(
+      context,
+      { topics: ["plugins.dataChanged"] },
+      refresh,
+      (error) => setObservationError(failureText(error)),
+    );
     return () => {
-      watching.abort();
+      stop();
       reading?.abort();
     };
   }, [context, operations, revision, target]);
@@ -309,6 +302,7 @@ function Review({
       title={selected?.title ?? `${target.repository} #${target.number}`}
     >
       {readError && <p role="alert">{readError}</p>}
+      {observationError && <p role="alert">{observationError}</p>}
       {writeError && <p role="alert">{writeError}</p>}
       {message && <p role="status">{message}</p>}
       {!state && !readError && <p role="status">{t("loading")}</p>}
@@ -577,6 +571,7 @@ function Review({
                   busy ||
                   loading ||
                   !!readError ||
+                  !!observationError ||
                   !!stale ||
                   !!recover ||
                   publications.length > 0

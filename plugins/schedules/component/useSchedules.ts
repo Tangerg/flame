@@ -20,7 +20,7 @@ import {
   failureText as failure,
   type ComponentContext,
   useTranslator,
-  watchRuntimeTopics,
+  observeRuntimeSnapshot,
 } from "@flame/component-sdk";
 import { type Model } from "@flame/runtime-client/wire";
 import {
@@ -166,10 +166,6 @@ export function useSchedules(
   const feedbackElement = useRef<HTMLElement>(null);
   const [liveError, setLiveError] = useState<string>();
   const summary = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    void catalog.refresh();
-    return catalog.stop;
-  }, [catalog]);
   useLayoutEffect(() => {
     const control = read.accepted?.focusFrom;
     const active = control?.ownerDocument.activeElement;
@@ -180,23 +176,18 @@ export function useSchedules(
       summary.current?.focus();
   }, [read.accepted]);
   useEffect(() => {
-    const controller = new AbortController();
-    const signal = AbortSignal.any([context.signal, controller.signal]);
-    const watch = async () => {
-      try {
-        await watchRuntimeTopics(
-          context.runtime,
-          { topics: ["plugins.dataChanged"] },
-          signal,
-          () => void refresh(),
-        );
-      } catch (error) {
-        if (!signal.aborted) setLiveError(failure(error));
-      }
+    setLiveError(undefined);
+    const stop = observeRuntimeSnapshot(
+      context,
+      { topics: ["plugins.dataChanged"] },
+      () => void catalog.refresh(),
+      (error) => setLiveError(failure(error)),
+    );
+    return () => {
+      stop();
+      catalog.stop();
     };
-    void context.track(() => watch());
-    return () => controller.abort();
-  }, [context, refresh]);
+  }, [context, catalog]);
   useEffect(() => {
     const controller = new AbortController();
     const signal = AbortSignal.any([modelSource.signal, controller.signal]);

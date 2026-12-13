@@ -140,6 +140,14 @@ shared control owns kinds and icons; the host owns visible titles and locale
 changes. Rebuild hosts using Callouts with this required label contract; there
 is no English-title fallback inside the component.
 
+Use `observeRuntimeSnapshot` for a view that can still read when live updates
+are unavailable. It subscribes before the initial read, delivers matching events
+and resyncs, and returns a disposer. Register the component's reads with its
+lifetime and honor the supplied signal. If opening fails, the view gets one
+read and a separate observation error. A successful read cannot clear that error.
+Use `watchRuntimeTopics` directly when the consumer requires a live subscription
+before doing any work.
+
 ## Consumer-owned component composition
 
 An installed component can call `context.compose({ contract, target, attributes,
@@ -383,7 +391,10 @@ throughout the visit.
 
 A `workspaceView` also receives optional `context.workspaceFiles` for its
 captured workspace. It observes admitted directory pages and working-tree
-changes. Use `hasNextPage` for continuation. File selection opens the workbench's
+changes. `useChanges()` and the workspace changes action read the same immutable
+Runtime file statuses. Call `refreshChanges()` after an explicit refresh that may
+observe external edits before a Runtime notice. It invalidates only the captured
+workspace’s full change list. Use `hasNextPage` for continuation. File selection opens the workbench's
 raw reader, and native reveal is available when the host owns a local filesystem
 connection. The workbench retains file navigation and expanded directories for
 the current Session.

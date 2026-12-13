@@ -1,6 +1,4 @@
 import type { CapturedWorkspaceFiles, ComponentContext } from "@flame/component-sdk";
-import type { FlameClient } from "@flame/runtime-client";
-import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import {
   refreshWorkspaceFileChanges,
@@ -35,8 +33,11 @@ export function captureWorkspaceFiles(
       };
     },
     useChanges() {
-      const gitEnabled = useRuntimeCapability("git");
-      return useWorkspaceFileChanges(gitEnabled && !signal.aborted ? { cwd } : undefined).data;
+      return useWorkspaceFileChanges(signal.aborted ? undefined : cwd);
+    },
+    refreshChanges() {
+      signal.throwIfAborted();
+      void refreshWorkspaceFileChanges(cwd);
     },
     useNavigation: () => workspace.navigation.useViewMemory(folderVisitId),
     setExpandedDirs(expandedDirs: readonly string[]) {
@@ -67,36 +68,4 @@ export function captureWorkspaceFiles(
           })
       : undefined,
   });
-}
-
-export function observeWorkspaceDiffReads(
-  runtime: FlameClient,
-  cwd: string,
-  componentSignal: AbortSignal,
-): FlameClient {
-  return {
-    ...runtime,
-    workspace(ref) {
-      const workspace = runtime.workspace(ref);
-      if (workspace.ref.path !== cwd) return workspace;
-      return {
-        ...workspace,
-        diff: {
-          ...workspace.diff,
-          get(params, signal) {
-            const mode = params?.mode ?? "worktree";
-            const read = workspace.diff.get(params, signal);
-            if (mode !== "worktree") return read;
-            return read.then((diff) => {
-              if (diff.type === "visual" && !componentSignal.aborted && !signal?.aborted) {
-                // The comparison can be scoped or truncated. The summary owns its full read.
-                void refreshWorkspaceFileChanges(cwd);
-              }
-              return diff;
-            });
-          },
-        },
-      };
-    },
-  };
 }

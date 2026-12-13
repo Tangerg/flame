@@ -1,6 +1,10 @@
 import { useMemo } from "react";
-import type { PluginReleaseRef } from "@flame/runtime-client/wire";
-import { useLocale, type Label, labelText } from "@/lib/i18n/index";
+import type {
+  ComponentScope,
+  PluginClientComponent,
+  PluginReleaseRef,
+} from "@flame/runtime-client/wire";
+import { useLocale, type Label, type MessageKey, labelText } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { type ComponentType, type ReactNode } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
@@ -40,12 +44,66 @@ export interface WorkspaceViewSpec {
     minInlineSize?: number;
     group?: ContextDockGroupId;
     icon?: IconName;
+    searchHint?: MessageKey;
     restoreDockOnReturn?: true;
   };
-  fileBrowser?: true;
-  projectView?: boolean;
-  resource?: boolean;
+  target?: ComponentScope | "project";
   component: ComponentType;
+}
+
+type DockPlacement = NonNullable<WorkspaceViewSpec["dock"]>;
+const fileReader = { defaultPlacement: "dock", group: "files" } satisfies DockPlacement;
+const environmentPanel = { defaultPlacement: "main", group: "environment" } satisfies DockPlacement;
+
+const dockByMaterial = new Map<string, DockPlacement>([
+  ["files", { ...fileReader, icon: "folder" }],
+  ["worktrees", { ...fileReader, icon: "fork" }],
+  ["terminal", { ...fileReader, icon: "terminal" }],
+  ["browser", { ...fileReader, icon: "globe" }],
+  ["trajectory", { defaultPlacement: "dock", group: "activity", icon: "activity" }],
+  [
+    "diff",
+    {
+      ...fileReader,
+      icon: "file-diff",
+      minInlineSize: 600,
+      searchHint: "contextDock.destination.diff",
+    },
+  ],
+  [
+    "document",
+    { defaultPlacement: "dock", group: "outputs", icon: "file-output", minInlineSize: 560 },
+  ],
+  [
+    "diagnostics",
+    { ...environmentPanel, icon: "bug", searchHint: "contextDock.destination.diagnostics" },
+  ],
+  ["usage", { ...environmentPanel, icon: "chart", searchHint: "contextDock.destination.reports" }],
+  [
+    "usage-live",
+    {
+      defaultPlacement: "dock",
+      group: "environment",
+      icon: "gauge",
+      searchHint: "contextDock.destination.usage",
+    },
+  ],
+]);
+
+export function workspaceViewDestination({
+  placement,
+  scope,
+  material,
+}: Pick<PluginClientComponent, "placement" | "scope" | "material">): Pick<
+  WorkspaceViewSpec,
+  "target" | "material" | "dock"
+> {
+  if (placement === "projectView") return { target: "project" };
+  return { target: scope, material, dock: material ? dockByMaterial.get(material) : undefined };
+}
+
+export function isFileBrowser(view: WorkspaceViewSpec | undefined): boolean {
+  return view?.target === "workspace" && view.material === "files";
 }
 
 export const WORKSPACE_FILE_RENDERER = defineExtensionPoint<WorkspaceFileRendererSpec>({
@@ -58,7 +116,10 @@ export const WORKSPACE_VIEW = defineExtensionPoint<WorkspaceViewSpec>({
   keying: "single",
 });
 
-export type WorkspaceViewTitle = Pick<WorkspaceViewSpec, "title" | "localizedTitles" | "sourceTitle">;
+export type WorkspaceViewTitle = Pick<
+  WorkspaceViewSpec,
+  "title" | "localizedTitles" | "sourceTitle"
+>;
 
 export interface WorkspaceViewDisplayTitle {
   label: string;
@@ -99,7 +160,7 @@ export function describeWorkspaceViews(
 export function soleFileBrowser(views: Iterable<WorkspaceViewSpec>): WorkspaceViewSpec | undefined {
   let browser: WorkspaceViewSpec | undefined;
   for (const view of views) {
-    if (!view.fileBrowser) continue;
+    if (!isFileBrowser(view)) continue;
     if (browser) return undefined;
     browser = view;
   }

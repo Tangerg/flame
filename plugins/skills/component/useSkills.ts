@@ -14,7 +14,7 @@ import {
   failureText as failure,
   type ComponentContext,
   useTranslator,
-  watchRuntimeTopics,
+  observeRuntimeSnapshot,
 } from "@flame/component-sdk";
 import { type MutationPromise } from "@flame/runtime-client";
 import {
@@ -170,10 +170,6 @@ export function useSkills(context: ComponentContext, locale: string) {
         }));
     }
   }, [runtime, componentSignal, track, workspace, target]);
-  useEffect(() => {
-    void refresh();
-    return () => reading.current?.abort();
-  }, [refresh]);
   const readDocument = useCallback(
     async (name: string) => {
       documentReading.current?.abort();
@@ -212,37 +208,27 @@ export function useSkills(context: ComponentContext, locale: string) {
     if (opened) void readDocument(opened.name);
   });
   useEffect(() => {
-    const controller = new AbortController();
-    const signal = AbortSignal.any([componentSignal, controller.signal]);
     setObservationError(undefined);
-    const observeChanges = async () => {
-      try {
-        await watchRuntimeTopics(
-          runtime,
-          {
-            topics: [
-              "skills.changed",
-              "plugins.changed",
-              ...(workspace ? ["files.changed" as const] : []),
-            ],
-            ...(workspace
-              ? {
-                  watches: [
-                    { watchId: "skills-workspace", workspace: workspace.ref },
-                  ],
-                }
-              : {}),
-          },
-          signal,
-          refreshOwners,
-        );
-      } catch (error) {
-        if (!signal.aborted) setObservationError(failure(error));
-      }
+    const stop = observeRuntimeSnapshot(
+      { runtime, signal: componentSignal, track },
+      {
+        topics: [
+          "skills.changed",
+          "plugins.changed",
+          ...(workspace ? ["files.changed" as const] : []),
+        ],
+        ...(workspace
+          ? { watches: [{ watchId: "skills-workspace", workspace: workspace.ref }] }
+          : {}),
+      },
+      refreshOwners,
+      (error) => setObservationError(failure(error)),
+    );
+    return () => {
+      stop();
+      reading.current?.abort();
     };
-    void track(() => observeChanges());
-    return () => controller.abort();
-  }, [runtime, componentSignal, track, workspace]);
+  }, [runtime, componentSignal, track, workspace, refresh]);
   function navigate(next: Target) {
     if (command || componentSignal.aborted) return;
     if (next === target) {

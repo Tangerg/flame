@@ -60,7 +60,7 @@ function ProjectList({ children }: { children: ReactNode }) {
 function ProjectTools({ projectId }: { projectId: string }) {
   const t = useT();
   const workspace = useWorkspace();
-  const views = useWorkspaceViews().filter((view) => view.projectView);
+  const views = useWorkspaceViews().filter((view) => view.target === "project");
   if (views.length === 0) return null;
   const describe = describeWorkspaceViews(views, (view) => labelText(view.title, t));
   return (

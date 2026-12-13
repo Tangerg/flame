@@ -28,7 +28,7 @@ function ResourcesMenu() {
   const locale = useLocale();
   const trigger = useRef<HTMLButtonElement>(null);
   const openedFrom = useRef<string | null>(null);
-  const views = useWorkspaceViews().filter((view) => view.resource);
+  const views = useWorkspaceViews().filter((view) => view.target === "client");
   const describe = describeWorkspaceViews(views, (view) => labelText(view.title, t));
   const resources = views
     .map((view) => ({ id: view.id, label: describe(view).label }))

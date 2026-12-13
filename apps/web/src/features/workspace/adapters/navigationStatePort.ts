@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { installedViewProtocol } from "@flame/component-sdk/view-reference";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
-import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
+import { isFileBrowser, WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
 import {
   compactSidebarMatches,
@@ -52,7 +52,7 @@ function shownFolderVisit(
     !folderVisitId(target) ||
     (view !== "file" &&
       view !== current?.browserId &&
-      !lookupExtensionByKey(WORKSPACE_VIEW, view)?.fileBrowser)
+      !isFileBrowser(lookupExtensionByKey(WORKSPACE_VIEW, view)))
   )
     return null;
   return current?.id === target ? current : "expired";
@@ -455,7 +455,7 @@ export function createWorkspaceNavigation(
         : folderReadingScope(state, folderId)?.memory ?? EMPTY_MEMORY),
     remember: (change, folderId) => useContextDockStore.getState().remember(change, folderId),
     openFolder(browserId, cwd, projectId, origin) {
-      if (!lookupExtensionByKey(WORKSPACE_VIEW, browserId)?.fileBrowser || !cwd.trim()) return false;
+      if (!isFileBrowser(lookupExtensionByKey(WORKSPACE_VIEW, browserId)) || !cwd.trim()) return false;
       const id = FOLDER_VISIT_PREFIX + crypto.randomUUID();
       // The route identifies a local visit. Only the folder picker can bind it to a directory.
       useContextDockStore.getState().setFolderVisit({ id, browserId, cwd, projectId });

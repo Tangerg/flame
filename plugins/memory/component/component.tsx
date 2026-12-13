@@ -59,21 +59,6 @@ function projectScopeUnresolved(
   return scope === "project" && !project && !cwd;
 }
 
-function MemoryReadStatus({
-  read,
-  t,
-}: {
-  read: MemoryState["read"];
-  t: MemoryState["t"];
-}) {
-  return (
-    <>
-      {read.loading && <p role="status">{t("reading")}</p>}
-      {read.error && <p role="alert">{read.error}</p>}
-    </>
-  );
-}
-
 function MemoryEditPane({
   memory,
   edit,
@@ -231,7 +216,9 @@ function MemoryPanel({
         </>
       }
     >
-      <MemoryReadStatus read={read} t={t} />
+      {read.loading && <p role="status">{t("reading")}</p>}
+      {read.error && <p role="alert">{read.error}</p>}
+      {memory.observationError && <p role="alert">{memory.observationError}</p>}
       {edit && (
         <MemoryEditPane
           memory={memory}

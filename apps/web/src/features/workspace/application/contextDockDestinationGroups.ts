@@ -20,13 +20,6 @@ export interface ContextDockDestinationGroup {
   destinations: ContextDockItem[];
 }
 
-const searchHints = new Map<string, MessageKey>([
-  ["diff", "contextDock.destination.diff"],
-  ["usage-live", "contextDock.destination.usage"],
-  ["usage", "contextDock.destination.reports"],
-  ["diagnostics", "contextDock.destination.diagnostics"],
-]);
-
 const groupOrder: ReadonlyArray<{ id: ContextDockGroupId; title: MessageKey }> = [
   { id: "outputs", title: "contextDock.group.outputs" },
   { id: "files", title: "contextDock.group.files" },
@@ -40,7 +33,7 @@ export function contextDockDestinationGroups(
 ): ContextDockDestinationGroup[] {
   const items = new Map<ContextDockGroupId, ContextDockItem[]>();
   for (const view of views) {
-    const { group, icon } = view.dock ?? {};
+    const { group, icon, searchHint } = view.dock ?? {};
     if (!group) continue;
     const title = titleFor(view.id);
     if (!title) continue;
@@ -49,7 +42,7 @@ export function contextDockDestinationGroups(
       viewId: view.id,
       title,
       icon,
-      searchHint: view.material ? searchHints.get(view.material) : undefined,
+      searchHint,
       order: view.order,
     });
     items.set(group, destinations);

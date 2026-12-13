@@ -38,10 +38,7 @@ import {
 import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
 import { rememberWorkspaceViewReload } from "@/features/workspace/public/viewReloadFocus";
-import {
-  captureWorkspaceFiles,
-  observeWorkspaceDiffReads,
-} from "@/features/plugins/adapters/componentWorkspace";
+import { captureWorkspaceFiles } from "@/features/plugins/adapters/componentWorkspace";
 import { packageId, packageScopedId } from "@/features/plugins/adapters/packages";
 import {
   isWorkspaceResolving,
@@ -311,6 +308,7 @@ function captureViews(
         origin?: HTMLElement,
       ) => {
         signal.throwIfAborted();
+        if (!material) throw new Error("A related view requires a workspace material.");
         const requirements = await owner.runtime.plugins.resolveRequirements(
           {
             installationId: owner.binding.installationId,
@@ -327,7 +325,6 @@ function captureViews(
           throw new Error("A related view requires a currently admitted plugin dependency.");
         const matches = lookupExtensionPoint(WORKSPACE_VIEW).filter(
           (entry) =>
-            !entry.projectView &&
             entry.material === material &&
             entry.release?.installationId === installationId &&
             entry.release.digest === provider.digest,
@@ -370,10 +367,7 @@ class ComponentInstance {
     const runtime = this.sources.runtime;
     const workspace = this.sources.workspace && capturedWorkspace(this.sources.workspace);
     const context: ComponentContext = Object.freeze({
-      runtime:
-        workspace && this.sources.placement === "workspaceView"
-          ? observeWorkspaceDiffReads(runtime, workspace.ref.path, signal)
-          : runtime,
+      runtime,
       component,
       sessionId: this.sources.sessionTarget?.id ?? this.sources.sessionId,
       sessionTarget: this.sources.sessionTarget
@@ -579,9 +573,10 @@ function RenderingInstance({
   const captured = useSyncExternalStore(instance.subscribe, instance.getSnapshot);
   // A translated label shares the captured operations and their cancellation signal.
   const context = useMemo(
-    () => (captured && runtimeLabel !== undefined
-      ? Object.freeze({ ...captured, runtimeLabel })
-      : captured),
+    () =>
+      captured && runtimeLabel !== undefined
+        ? Object.freeze({ ...captured, runtimeLabel })
+        : captured,
     [captured, runtimeLabel],
   );
   return context ? (

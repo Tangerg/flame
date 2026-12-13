@@ -2,12 +2,14 @@ import { parseVisualDiff } from "./visualDiff";
 import {
   useCallback,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { type ComponentContext } from "@flame/component-sdk";
+import {
+  type ComponentContext,
+  observeRuntimeSnapshot,
+} from "@flame/component-sdk";
 import type { DiffBaseline, DiffMode } from "@flame/runtime-client/wire";
 
 export type Query = { mode: DiffMode; path?: string };
@@ -43,7 +45,9 @@ export function matchesFileVersion(
     current.type === "emptyTree" || saved.type === "emptyTree"
       ? current.type === saved.type
       : current.type === saved.type && current.commit === saved.commit;
-  return sameBaseline && comparison.rendered.get(path)?.source === version.patch;
+  return (
+    sameBaseline && comparison.rendered.get(path)?.source === version.patch
+  );
 }
 
 export function reviewProgress(
@@ -78,7 +82,8 @@ export function worktreeReviewProgress(
     accepted.query.mode !== "worktree" ||
     accepted.query.path !== undefined ||
     accepted.diff.visual.truncated
-  ) return undefined;
+  )
+    return undefined;
   const { states, remaining } = reviewProgress(accepted, viewed);
   if (states.size > 0) return { total: states.size, remaining };
 }
@@ -201,6 +206,7 @@ export function useDiffRead({
         const at = new Date().toISOString();
         callbacks.current.onAccepted?.(projected.diff.visual.manifest);
         setRead({ loading: false, accepted: { ...projected, query, at } });
+        return true;
       }
     } catch (error) {
       if (!signal.aborted) {
@@ -212,38 +218,28 @@ export function useDiffRead({
         }));
       }
     }
+    return false;
   }, [runtime, componentSignal, track, query, workspace]);
   useEffect(() => {
-    void refresh();
-    return () => reading.current?.abort();
-  }, [refresh]);
-  const refreshObserved = useEffectEvent(() => void refresh());
-  useEffect(() => {
     if (!visible) return;
-    const observer = new AbortController();
-    const signal = AbortSignal.any([componentSignal, observer.signal]);
-    void track(async () => {
-      const { events } = await runtime.runtimeEvents.subscribe(
-        { topics: ["files.changed"] },
-        signal,
-      );
-      if (signal.aborted) return;
-      setObservationFailed(false);
-      refreshObserved();
-      for await (const event of events) {
-        if (signal.aborted) return;
+    setObservationFailed(false);
+    const stop = observeRuntimeSnapshot(
+      { runtime, track, signal: componentSignal },
+      { topics: ["files.changed"] },
+      (_, event) => {
         if (
-          event.type === "resync" ||
-          (event.type === "files.changed" && event.workspace?.path === workspace.ref.path)
-        ) {
-          refreshObserved();
-        }
-      }
-      if (!signal.aborted) setObservationFailed(true);
-    }).catch(() => {
-      if (!signal.aborted) setObservationFailed(true);
-    });
-    return () => observer.abort();
-  }, [componentSignal, runtime, track, visible, workspace]);
+          event?.type === "files.changed" &&
+          event.workspace?.path !== workspace.ref.path
+        )
+          return;
+        void refresh();
+      },
+      () => setObservationFailed(true),
+    );
+    return () => {
+      stop();
+      reading.current?.abort();
+    };
+  }, [componentSignal, runtime, track, visible, workspace, refresh]);
   return { read, refresh, observationFailed };
 }

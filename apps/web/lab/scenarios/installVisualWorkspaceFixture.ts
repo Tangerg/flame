@@ -33,7 +33,13 @@ import { visualComponentProps } from "./installedComponentProps";
 import { visualFileRenderers } from "./visualFileRenderers";
 import { Gallery } from "../../../../plugins/icon-gallery/component/component";
 import { Diagnostics } from "../../../../plugins/diagnostics/component/component";
-import { PROBLEM_CODES, type Diff, type GetDiffRequest } from "@flame/runtime-client/wire";
+import {
+  PROBLEM_CODES,
+  WIRE_ENUMS,
+  type Diff,
+  type GetDiffRequest,
+  type PluginOperationBinding,
+} from "@flame/runtime-client/wire";
 import { Usage } from "../../../../plugins/usage/component/component";
 import { Memory } from "../../../../plugins/memory/component/component";
 import { createElement } from "react";
@@ -48,7 +54,6 @@ import {
   WORKSPACE_FILES_CHANGED_KEY,
   WORKSPACE_LIST_FILES_KEY,
   WORKSPACE_READ_FILE_KEY,
-  type WorkspaceFileChange,
   type WorkspaceFileContent,
   type WorkspaceFileEntry,
   type WorkspaceListFilesQuery,
@@ -82,7 +87,7 @@ import { contributeLayout } from "@/extensions/contributeHelpers";
 import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { settingsGroupForIntent } from "@/features/settings/public/intent";
 import { SHORTCUT } from "@/features/command/public/commands";
-import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
+import { WORKSPACE_VIEW, workspaceViewDestination } from "@/features/workspace/public/views";
 import { definePlugin } from "@/extensions/definePlugin";
 import { type AnyPlugin } from "dougong";
 import { RpcError, type FlameClient } from "@flame/runtime-client";
@@ -239,7 +244,9 @@ async function visualFileRange(
     });
   }
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));
-  const sha256 = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const sha256 = Array.from(new Uint8Array(hash), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
   return {
     version: { path, sha256 },
     content: lines.slice(startLine - 1, endLine).join("\n"),
@@ -261,6 +268,10 @@ function publishedComponent(
     readonly components: readonly {
       readonly id: string;
       readonly title: string;
+      readonly scope: string;
+      readonly placement: string;
+      readonly material?: string;
+      readonly targetView?: string;
       readonly localizedTitles?: Readonly<Record<string, string>>;
     }[];
   },
@@ -268,7 +279,7 @@ function publishedComponent(
 ) {
   const entry = declaration.components.find((component) => component.id === id);
   if (!entry) throw new Error(`published declaration has no component "${id}"`);
-  return { id: entry.id, title: entry.title, localizedTitles: entry.localizedTitles };
+  return entry;
 }
 
 function pending<T>(signal?: AbortSignal): Promise<T> {
@@ -463,207 +474,62 @@ function workspaceDataPlugin(
             entry: NotificationSettings,
           }),
       });
-      const diagnosticsLifetime = ctx.contributions.child("visual-diagnostics");
-      const diagnosticsSources = visualComponentProps(
-        runtimeClient(),
-        diagnosticsLifetime,
-        "diagnostics",
-      );
-      const diagnosticsView = publishedComponent(diagnosticsDeclaration, "diagnostics");
-      diagnosticsLifetime.add(WORKSPACE_VIEW, {
-        id: "package:visual:diagnostics",
-        title: { text: diagnosticsView.title },
-        localizedTitles: diagnosticsView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "environment" },
-        material: "diagnostics",
-        component: () =>
-          createElement(InstalledComponent, {
-            ...diagnosticsSources,
-            scope: "installation",
-            entry: Diagnostics,
-          }),
-      });
-      const galleryLifetime = ctx.contributions.child("visual-icon-gallery");
-      const gallerySources = visualComponentProps(runtimeClient(), galleryLifetime, "icon-gallery");
-      const galleryView = publishedComponent(galleryDeclaration, "icon-gallery");
-      galleryLifetime.add(WORKSPACE_VIEW, {
-        id: "package:visual:icon-gallery",
-        title: { text: galleryView.title },
-        localizedTitles: galleryView.localizedTitles,
-        component: () =>
-          createElement(InstalledComponent, {
-            ...gallerySources,
-            scope: "installation",
-            entry: Gallery,
-          }),
-      });
-      const lifetime = ctx.contributions.child("visual-trajectory");
-      const trajectorySources = visualComponentProps(runtimeClient(), lifetime, "trajectory");
-      const trajectoryView = publishedComponent(trajectoryDeclaration, "trajectory");
-      lifetime.add(WORKSPACE_VIEW, {
-        id: "package:visual:trajectory",
-        title: { text: trajectoryView.title },
-        localizedTitles: trajectoryView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "activity" },
-        component: () =>
-          createElement(InstalledComponent, {
-            ...trajectorySources,
-            scope: "session",
-            entry: Trajectory,
-          }),
-      });
-      const browserLifetime = ctx.contributions.child("visual-file-browser");
-      const browser = publishedComponent(fileBrowserDeclaration, "files");
-      const browserSources = visualComponentProps(runtimeClient(), browserLifetime, browser.id);
-      browserLifetime.add(WORKSPACE_VIEW, {
-        id: "package:visual:files",
-        title: { text: browser.title },
-        localizedTitles: browser.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "files" },
-        component: () =>
-          createElement(InstalledComponent, {
-            ...browserSources,
-            scope: "workspace",
-            placement: "workspaceView",
-            entry: FileBrowser,
-          }),
-      });
-      const diffLifetime = ctx.contributions.child("visual-diff");
-      const diffSources = visualComponentProps(runtimeClient(), diffLifetime, "diff");
-      const DiffView = visualEntry(WorkspaceDiff, diffSources);
-      const diffView = publishedComponent(diffDeclaration, "diff");
-      diffLifetime.add(WORKSPACE_VIEW, {
-        id: "package:visual:diff",
-        title: { text: diffView.title },
-        localizedTitles: diffView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "files" },
-        material: "diff",
-        component: () =>
-          createElement(InstalledComponent, {
-            ...diffSources,
-            scope: "workspace",
-            placement: "workspaceView",
-            entry: DiffView,
-          }),
-      });
-      const worktreeSources = visualComponentProps(
-        runtimeClient(),
-        diffLifetime,
-        "worktree-changes",
-      );
+      function addView(
+        declaration: Parameters<typeof publishedComponent>[0],
+        id: string,
+        component: PluginComponent | ComponentDefinition,
+        binding?: PluginOperationBinding,
+      ) {
+        const view = publishedComponent(declaration, id);
+        const scope = WIRE_ENUMS.ComponentScope.find((value) => value === view.scope);
+        if (!scope || view.placement !== "workspaceView")
+          throw new Error(`Invalid workspace fixture view: ${id}`);
+        const lifetime = ctx.contributions.child(`visual-${id}`);
+        const sources = visualComponentProps(runtimeClient(), lifetime, id, binding);
+        const entry = "create" in component ? visualEntry(component, sources) : component;
+        const placement = view.placement;
+        lifetime.add(WORKSPACE_VIEW, {
+          id: `package:visual:${id}`,
+          title: { text: view.title },
+          localizedTitles: view.localizedTitles,
+          ...workspaceViewDestination({ placement, scope, material: view.material }),
+          component: () =>
+            createElement(InstalledComponent, { ...sources, scope, placement, entry }),
+        });
+        return lifetime;
+      }
+
+      addView(diagnosticsDeclaration, "diagnostics", Diagnostics);
+      addView(galleryDeclaration, "icon-gallery", Gallery);
+      addView(trajectoryDeclaration, "trajectory", Trajectory);
+      addView(fileBrowserDeclaration, "files", FileBrowser);
+      const diffLifetime = addView(diffDeclaration, "diff", WorkspaceDiff);
+      const action = publishedComponent(diffDeclaration, "worktree-changes");
+      if (!action.targetView) throw new Error("The changes action requires its workspace view");
+      const targetView = `package:visual:${action.targetView}`;
+      const worktreeSources = visualComponentProps(runtimeClient(), diffLifetime, action.id);
       const ChangesAction = visualEntry(WorktreeChanges, worktreeSources);
       contributeLayout(diffLifetime, "chat.header.meta", {
         id: "visual-worktree-changes",
         component: () =>
           createElement(WorkspaceChangesAction, {
             ...worktreeSources,
-            targetView: "package:visual:diff",
+            targetView,
             entry: ChangesAction,
           }),
       });
-      const usageLifetime = ctx.contributions.child("visual-usage");
-      const usageSources = visualComponentProps(runtimeClient(), usageLifetime, "usage");
-      const usageView = publishedComponent(usageDeclaration, "usage");
-      usageLifetime.add(WORKSPACE_VIEW, {
-        id: "package:visual:usage",
-        title: { text: usageView.title },
-        localizedTitles: usageView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "environment" },
-        component: () =>
-          createElement(InstalledComponent, { ...usageSources, scope: "client", entry: Usage }),
-      });
-      const usageReportsLifetime = ctx.contributions.child("visual-usage-reports");
-      const usageReportsSources = visualComponentProps(
-        runtimeClient(),
-        usageReportsLifetime,
-        "usage-reports",
-        VISUAL_USAGE_REPORTS_BINDING,
-      );
-      const usageReportsView = publishedComponent(usageReportsDeclaration, "usage-reports");
-      usageReportsLifetime.add(WORKSPACE_VIEW, {
-        id: "package:visual:usage-reports",
-        title: { text: usageReportsView.title },
-        localizedTitles: usageReportsView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "environment" },
-        material: "usage",
-        component: () =>
-          createElement(InstalledComponent, {
-            ...usageReportsSources,
-            scope: "client",
-            entry: UsageReports,
-          }),
-      });
-      const memoryLifetime = ctx.contributions.child("visual-memory");
-      const memorySources = visualComponentProps(
-        runtimeClient(),
-        memoryLifetime,
-        "memory",
-        VISUAL_MEMORY_BINDING,
-      );
-      const memoryView = publishedComponent(memoryDeclaration, "memory");
-      const MemoryView = visualEntry(Memory, memorySources);
-      memoryLifetime.add(WORKSPACE_VIEW, {
-        id: "package:visual:memory",
-        title: { text: memoryView.title },
-        localizedTitles: memoryView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "environment" },
-        component: () =>
-          createElement(InstalledComponent, {
-            ...memorySources,
-            scope: "client",
-            entry: MemoryView,
-          }),
-      });
-
-      const schedulesLifetime = ctx.contributions.child("visual-schedules");
-      const schedulesSources = visualComponentProps(
-        runtimeClient(),
-        schedulesLifetime,
-        "schedules",
-        VISUAL_SCHEDULES_BINDING,
-      );
-      const schedulesView = publishedComponent(schedulesDeclaration, "schedules");
-      const SchedulesView = visualEntry(Schedules, schedulesSources);
-      schedulesLifetime.add(WORKSPACE_VIEW, {
-        id: "package:visual:schedules",
-        title: { text: schedulesView.title },
-        localizedTitles: schedulesView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "environment" },
-        component: () =>
-          createElement(InstalledComponent, {
-            ...schedulesSources,
-            scope: "client",
-            entry: SchedulesView,
-          }),
-      });
-
-      const skillsLifetime = ctx.contributions.child("visual-skills");
-      const skillsSources = visualComponentProps(runtimeClient(), skillsLifetime, "skills");
-      const skillsView = publishedComponent(skillsDeclaration, "skills");
-      skillsLifetime.add(WORKSPACE_VIEW, {
-        id: "package:visual:skills",
-        title: { text: skillsView.title },
-        localizedTitles: skillsView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "environment" },
-        component: () =>
-          createElement(InstalledComponent, {
-            ...skillsSources,
-            scope: "workspace",
-            entry: Skills,
-          }),
-      });
+      addView(usageDeclaration, "usage", Usage);
+      addView(usageReportsDeclaration, "usage-reports", UsageReports, VISUAL_USAGE_REPORTS_BINDING);
+      addView(memoryDeclaration, "memory", Memory, VISUAL_MEMORY_BINDING);
+      addView(schedulesDeclaration, "schedules", Schedules, VISUAL_SCHEDULES_BINDING);
+      addView(skillsDeclaration, "skills", Skills);
 
       ctx.contributions.add(DATA_PROVIDER, {
         key: WORKSPACE_FILES_CHANGED_KEY,
         fetcher: async (_, signal) => {
           const diff = await readDiff(signal);
           if (diff.type !== "visual") throw new Error("Visual fixture requires a visual diff");
-          return diff.visual.manifest.map((file): WorkspaceFileChange => ({
-            path: file.path,
-            change: "mod",
-            added: file.added,
-            removed: file.removed,
-          }));
+          return diff.visual.manifest;
         },
       });
       let directoryPhase: DirectoryPhase = "initial";

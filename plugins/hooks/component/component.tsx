@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
 } from "react";
@@ -11,7 +10,7 @@ import {
   type PluginComponentProps,
   type Translate,
   useTranslator,
-  watchRuntimeTopics,
+  observeRuntimeSnapshot,
 } from "@flame/component-sdk";
 import { type MutationPromise } from "@flame/runtime-client";
 import {
@@ -66,24 +65,19 @@ export function Hooks({ context, locale }: PluginComponentProps) {
   const [read, setRead] = useState<Read>({ loading: true });
   const reading = useRef<AbortController>(undefined);
   const [observationError, setObservationError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
   const [command, setCommand] = useState<Command>();
   const [commandError, setCommandError] = useState<string>();
-  const refresh = useCallback(async () => {
-    if (componentSignal.aborted || (sessionId && !workspaceRef)) return;
+  const refresh = useCallback(async (workspace: WorkspaceRef) => {
+    if (componentSignal.aborted) return;
     reading.current?.abort();
     const controller = new AbortController();
     reading.current = controller;
     const signal = AbortSignal.any([controller.signal, componentSignal]);
     setRead((previous) => ({ ...previous, loading: true, error: undefined }));
     try {
-      const accepted = await track(async () => {
-        const workspace = await runtime.workspaces.open(workspaceRef, signal);
-        return {
-          result: await workspace.hooks.list(signal),
-          workspace: workspace.ref,
-        };
-      });
-      if (!signal.aborted) setRead({ loading: false, accepted });
+      const result = await track(() => runtime.workspace(workspace).hooks.list(signal));
+      if (!signal.aborted) setRead({ loading: false, accepted: { result, workspace } });
     } catch (error) {
       if (!signal.aborted)
         setRead((previous) => ({
@@ -92,38 +86,44 @@ export function Hooks({ context, locale }: PluginComponentProps) {
           error: failureText(error),
         }));
     }
-  }, [runtime, track, componentSignal, workspaceRef, sessionId]);
+  }, [runtime, track, componentSignal]);
   useEffect(() => {
-    void refresh();
-    return () => reading.current?.abort();
-  }, [refresh]);
-  const refreshFromEvent = useEffectEvent(() => {
-    void refresh();
-  });
-  const workspacePath = read.accepted?.workspace.path;
-  useEffect(() => {
-    if (!workspacePath || observationError) return;
+    if (sessionId && !workspaceRef) return;
     const controller = new AbortController();
     const signal = AbortSignal.any([componentSignal, controller.signal]);
-    void track(async () => {
-      try {
-        await watchRuntimeTopics(
-          runtime,
+    setObservationError(undefined);
+    void track(() => runtime.workspaces.open(workspaceRef, signal)).then(
+      ({ ref }) => {
+        if (signal.aborted) return;
+        observeRuntimeSnapshot(
+          { runtime, track, signal },
           {
             topics: ["hooks.changed", "plugins.changed", "files.changed"],
-            watches: [
-              { watchId: "hook-settings", workspace: { path: workspacePath } },
-            ],
+            watches: [{ watchId: "hook-settings", workspace: ref }],
           },
-          signal,
-          refreshFromEvent,
+          () => void refresh(ref),
+          (error) => setObservationError(failureText(error)),
         );
-      } catch (error) {
-        if (!signal.aborted) setObservationError(failureText(error));
-      }
-    });
-    return () => controller.abort();
-  }, [runtime, track, componentSignal, workspacePath, observationError]);
+      },
+      (error) => {
+        if (!signal.aborted)
+          setRead((previous) => ({
+            ...previous,
+            loading: false,
+            error: failureText(error),
+          }));
+      },
+    );
+    return () => {
+      controller.abort();
+      reading.current?.abort();
+    };
+  }, [runtime, track, componentSignal, workspaceRef, sessionId, attempt, refresh]);
+
+  function retry() {
+    if (observationError || !read.accepted) setAttempt((value) => value + 1);
+    else void refresh(read.accepted.workspace);
+  }
 
   async function observe(
     original: MutationPromise<void>,
@@ -134,7 +134,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
       await settlement();
       if (context.signal.aborted) return;
       setCommand(undefined);
-      await refresh();
+      if (read.accepted) await refresh(read.accepted.workspace);
     } catch (error) {
       if (context.signal.aborted) return;
       if (mutationSettlementIsUnknown(error))
@@ -167,10 +167,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
           <Tooltip>
             <Button
               aria-label={t("refresh")}
-              onClick={() => {
-                setObservationError(undefined);
-                void refresh();
-              }}
+              onClick={retry}
               variant="ghost"
               isIconOnly
               isPending={read.loading}
@@ -189,7 +186,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
         <div role="alert">
           <RecordBody>{read.error}</RecordBody>
           {snapshot && <Metadata>{t("read.retained")}</Metadata>}
-          <Button onClick={() => void refresh()} variant="ghost">
+          <Button onClick={retry} variant="ghost">
             {t("retry")}
           </Button>
         </div>
@@ -198,7 +195,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
         <div role="alert">
           <RecordBody>{observationError}</RecordBody>
           <Button
-            onClick={() => setObservationError(undefined)}
+            onClick={retry}
             variant="ghost"
           >
             {t("retry")}

@@ -1,5 +1,11 @@
+import { useMemo } from "react";
+import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { type FileEntryType } from "@/foundation/protocolValues.generated";
-import { type FileContent, type WorkspaceCheckout } from "@flame/runtime-client/wire";
+import {
+  type FileContent,
+  type WorkspaceCheckout,
+  type WorkspaceFileChange,
+} from "@flame/runtime-client/wire";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { replaceCachedRead } from "@/lib/queryClient";
 import {
@@ -20,17 +26,8 @@ export interface WorkspaceCheckoutQuery {
   connection: RuntimeConnectionGeneration;
 }
 
-export interface WorkspaceFileChange {
-  path: string;
-  change: "add" | "mod" | "del" | "renamed";
-  previousPath?: string;
-  added?: number;
-  removed?: number;
-  binary?: boolean;
-}
-
 export interface WorkspaceFileChangesQuery {
-  cwd?: string;
+  cwd: string;
 }
 
 export interface WorkspaceListFilesQuery {
@@ -94,10 +91,19 @@ export const useWorkspaceCheckout = createParameterizedDataQuery<
   WorkspaceCheckout | null
 >(WORKSPACE_CHECKOUT_KEY, { staleTime: 0 });
 
-export const useWorkspaceFileChanges = createParameterizedDataQuery<
+const useChangeList = createParameterizedDataQuery<
   WorkspaceFileChangesQuery,
   WorkspaceFileChange[]
 >(WORKSPACE_FILES_CHANGED_KEY);
+
+export function useWorkspaceFileChanges(cwd: string | undefined) {
+  const gitEnabled = useRuntimeCapability("git");
+  const { data } = useChangeList(gitEnabled && cwd ? { cwd } : undefined);
+  return useMemo(
+    () => data && Object.freeze(data.map((change) => Object.freeze({ ...change }))),
+    [data],
+  );
+}
 
 export function refreshWorkspaceFileChanges(cwd: string): Promise<void> {
   return replaceCachedRead({ queryKey: [WORKSPACE_FILES_CHANGED_KEY, { cwd }], exact: true });

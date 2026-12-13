@@ -207,6 +207,51 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     ).toEqual([]);
   }, 30_000);
 
+  it("reads the latest MCP directory even when opening live updates fails", async () => {
+    const name = "http-e2e-during-subscription";
+    const opening = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const client = fixture.createRuntimeClient(async (input, init) => {
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "runtime.subscribe") {
+        opening.resolve();
+        await release.promise;
+        throw new Error("lost the event stream while opening");
+      }
+      return fetch(input, init);
+    });
+    const lifetime = new AbortController();
+    const context = settingsContext(client, lifetime.signal);
+    const settings = new MCPSettings({ ...context, runtimeIdentity: client });
+    const settled = Promise.withResolvers<void>();
+    const unsubscribe = settings.subscribe(() => {
+      const { servers, observationFailure } = settings.getSnapshot();
+      if (observationFailure && servers.phase !== "loading") settled.resolve();
+    });
+    const stop = settings.observe(context);
+    try {
+      await within(opening.promise, "opening live MCP updates");
+      await fixture.client.mcp.create({
+        name,
+        enabled: false,
+        connection: { type: "stdio", command: "runtime-http-e2e-mcp" },
+        handshakeSeconds: 0,
+      });
+      release.resolve();
+      await within(settled.promise, "the directory snapshot and observation failure");
+      const { servers, observationFailure } = settings.getSnapshot();
+      expect(observationFailure).toBeDefined();
+      expect(servers.phase).toBe("ready");
+      expect(servers.data?.find((entry) => entry.id.name === name)).toMatchObject({ enabled: false });
+    } finally {
+      release.resolve();
+      stop();
+      unsubscribe();
+      lifetime.abort();
+      await client.close();
+      await deleteUserMCPServers(fixture.client, name);
+    }
+  });
+
   it("handshakes imported MCP servers and reads authorization from the owner", async () => {
     const requests: string[] = [];
     const authorization: (string | undefined)[] = [];

@@ -21,9 +21,11 @@ import type {
   Session,
   Target,
   WorkspaceCheckout,
+  WorkspaceFileChange,
   WorkspaceRef,
   PluginPointReference,
   RuntimeSubscribeRequest,
+  RuntimeEvent,
 } from "@flame/runtime-client/wire";
 export type {
   ClientTelemetry,
@@ -73,15 +75,10 @@ export interface WorkspaceDirectory {
   refetch(): Promise<unknown>;
 }
 
-export interface WorkspaceTreeChange {
-  readonly path: string;
-  readonly change: "add" | "mod" | "del" | "renamed";
-  readonly previousPath?: string;
-}
-
 export interface CapturedWorkspaceFiles {
   useDirectory(path: string, visible: boolean): WorkspaceDirectory;
-  useChanges(): readonly WorkspaceTreeChange[] | undefined;
+  useChanges(): readonly Readonly<WorkspaceFileChange>[] | undefined;
+  refreshChanges(): void;
   useNavigation(): {
     readonly expandedDirs: readonly string[];
     readonly lastFilePath: string | null;
@@ -103,12 +100,7 @@ export interface CapturedFile {
 }
 
 export interface WorkspaceChangesActionInput {
-  readonly changes: readonly {
-    readonly path: string;
-    readonly added?: number;
-    readonly removed?: number;
-    readonly binary?: boolean;
-  }[];
+  readonly changes: readonly Readonly<WorkspaceFileChange>[];
   openView(origin?: HTMLElement): void;
 }
 
@@ -590,12 +582,12 @@ export function useContextState<T>(
 
 // Calls changed once the subscription is live, so a reader catches up on what
 // happened before it subscribed, and again on every event of the subscribed
-// topics or a resync. Rejects when the observation fails.
+// topics or a resync. The initial call has no event. Rejects on observation failure.
 export async function watchRuntimeTopics(
   runtime: Pick<FlameClient, "runtimeEvents">,
   request: RuntimeSubscribeRequest,
   signal: AbortSignal,
-  changed: () => void,
+  changed: (event?: RuntimeEvent) => void,
 ): Promise<void> {
   const subscription = await runtime.runtimeEvents.subscribe(request, signal);
   if (signal.aborted) return;
@@ -603,6 +595,31 @@ export async function watchRuntimeTopics(
   const topics = new Set<string>(request.topics);
   for await (const event of subscription.events) {
     if (signal.aborted) return;
-    if (event.type === "resync" || topics.has(event.type)) changed();
+    if (event.type === "resync" || topics.has(event.type)) changed(event);
   }
+  if (!signal.aborted) throw new Error("Runtime observation ended unexpectedly");
+}
+
+// A readable catalog can still show a snapshot when live updates are unavailable.
+// Subscribe before the first read so a change during that read cannot be missed.
+export function observeRuntimeSnapshot(
+  context: Pick<OperationContext, "runtime" | "signal" | "track">,
+  request: RuntimeSubscribeRequest,
+  read: (signal: AbortSignal, event?: RuntimeEvent) => void,
+  failed: (error: unknown) => void,
+): () => void {
+  const controller = new AbortController();
+  const signal = AbortSignal.any([context.signal, controller.signal]);
+  let opened = false;
+  void context.track(() =>
+    watchRuntimeTopics(context.runtime, request, signal, (event) => {
+      opened = true;
+      read(signal, event);
+    }),
+  ).catch((error) => {
+    if (signal.aborted) return;
+    if (!opened) read(signal);
+    failed(error);
+  });
+  return () => controller.abort();
 }

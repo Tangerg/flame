@@ -174,7 +174,9 @@ function DiffPane({
     [locale],
   );
   const [filter, setFilter] = useState(bookmark?.filter ?? "");
-  const [onlyPending, setOnlyPending] = useState(bookmark?.onlyPending ?? false);
+  const [onlyPending, setOnlyPending] = useState(
+    bookmark?.onlyPending ?? false,
+  );
   const [layout, setLayout] = useState<DiffLayout>(
     bookmark?.layout ?? "unified",
   );
@@ -209,7 +211,11 @@ function DiffPane({
     [],
   );
 
-  const { read, refresh, observationFailed } = useDiffRead({
+  const {
+    read,
+    refresh: readDiff,
+    observationFailed,
+  } = useDiffRead({
     runtime,
     signal: componentSignal,
     track,
@@ -227,6 +233,16 @@ function DiffPane({
       pendingFocus.current = null;
     },
   });
+
+  const refresh = useCallback(async () => {
+    if (
+      (await readDiff()) &&
+      query.mode === "worktree" &&
+      !componentSignal.aborted
+    ) {
+      context.workspaceFiles?.refreshChanges();
+    }
+  }, [readDiff, query.mode, componentSignal, context.workspaceFiles]);
 
   const {
     accepted,
@@ -320,7 +336,8 @@ function DiffPane({
   const canReview = Boolean(context.sessionId && context.composer);
   const review = canReview ? reviewSource(accepted, file) : undefined;
   const reviewAction =
-    canReview && (review || reviewDraft.editor || reviewDraft.notes.length > 0) ? (
+    canReview &&
+    (review || reviewDraft.editor || reviewDraft.notes.length > 0) ? (
       <DiffReview
         ref={reviewLine}
         context={context}
@@ -558,7 +575,8 @@ function DiffPane({
                     files={navigationFiles}
                     index={index}
                     filtered={
-                      Boolean(filter || pendingReview) && navigationFiles === matching
+                      Boolean(filter || pendingReview) &&
+                      navigationFiles === matching
                     }
                     changes={fileChanges}
                     onOpen={openFile}

@@ -17,7 +17,7 @@ import {
   type CommandActivity,
   type ComponentContext,
   useTranslator,
-  watchRuntimeTopics,
+  observeRuntimeSnapshot,
 } from "@flame/component-sdk";
 import type { MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import {
@@ -93,6 +93,7 @@ export function useMemory(
     );
   };
   const [read, setRead] = useState<Read>({ loading: false });
+  const [observationError, setObservationError] = useState<string>();
   const current =
     read.accepted?.scope === scope && read.accepted.target === target
       ? read.accepted
@@ -222,31 +223,13 @@ export function useMemory(
     target,
   ]);
   useEffect(() => {
-    // Revalidating a display context must not retire an accepted command's observer.
-    const owner = lifetime.current;
-    if (owner) refreshAccepted(AbortSignal.any([context.signal, owner.signal]));
-  }, [context.signal, load]);
-  useEffect(() => {
-    const controller = new AbortController();
-    const signal = AbortSignal.any([context.signal, controller.signal]);
-    const watch = async () => {
-      try {
-        await watchRuntimeTopics(
-          context.runtime,
-          { topics: ["plugins.dataChanged"] },
-          signal,
-          () => refreshAccepted(signal),
-        );
-      } catch (error) {
-        if (!signal.aborted)
-          setRead((previous) => ({
-            ...previous,
-            error: failureText(error, t("error.observe")),
-          }));
-      }
-    };
-    void context.track(() => watch());
-    return () => controller.abort();
+    setObservationError(undefined);
+    return observeRuntimeSnapshot(
+      context,
+      { topics: ["plugins.dataChanged"] },
+      refreshAccepted,
+      (error) => setObservationError(failureText(error, t("error.observe"))),
+    );
   }, [context, load]);
   const locked = pending || original !== undefined || context.signal.aborted;
   function beginEdit(next: Edit) {
@@ -427,6 +410,7 @@ export function useMemory(
     cwd,
     project,
     read,
+    observationError,
     pending,
     showPage,
     addItem,

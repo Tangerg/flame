@@ -328,11 +328,6 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
     );
     const { installed, workspace } = createCatalog(() => client);
-    const realizedChange = Promise.withResolvers<void>();
-    let observations = 0;
-    const stopObserving = installed.access.workflows.subscribe(() => {
-      if (++observations === 2) realizedChange.resolve();
-    });
     const host = await startKernel([
       definePlugin({
         name: "flame.test.runtime-stream",
@@ -357,13 +352,17 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       expect(fresh.find(({ id }) => id === initial.id)?.enabled).toBe(false);
       const observed: boolean[] = [];
       const observer = new QueryObserver(queryClient, options);
-      const close = observer.subscribe(({ data }) => {
+      const refreshed = Promise.withResolvers<void>();
+      const close = observer.subscribe(({ data, error, isFetchedAfterMount, isFetching }) => {
         const installation = data?.find(({ id }) => id === initial.id);
         if (installation) observed.push(installation.enabled);
+        if (error) refreshed.reject(error);
+        else if (isFetchedAfterMount && !isFetching) refreshed.resolve();
       });
       try {
         release.resolve();
-        await within(realizedChange.promise, "the post-change package realization");
+        await within(refreshed.promise, "the settings catalog refetch after plugins.changed");
+        expect(observed).toContain(false);
         expect(observed).not.toContain(true);
         expect(observer.getCurrentResult().data?.find(({ id }) => id === initial.id)?.enabled).toBe(
           false,
@@ -392,7 +391,6 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       }
     } finally {
       release.resolve();
-      stopObserving();
       await stopKernel(host);
       queryClient.removeQueries({ queryKey });
       await installed.dispose();

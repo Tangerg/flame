@@ -2,6 +2,8 @@
 
 `flame.file-browser` contributes the Files workspace view. It presents the
 captured workspace directory, pagination, working-tree changes and file actions.
+The tree uses Runtime file statuses, including distinct labels for untracked
+files and files added to the index.
 Runtime authorizes the files it lists. The workbench opens the raw preview and
 owns native reveal, navigation and focus.
 

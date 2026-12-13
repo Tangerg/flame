@@ -31,7 +31,7 @@ import { type ContributionScope } from "@/extensions/definePlugin";
 import {
   WORKSPACE_VIEW,
   WORKSPACE_FILE_RENDERER,
-  type WorkspaceViewSpec,
+  workspaceViewDestination,
 } from "@/features/workspace/public/views";
 import { SESSION_ACTION } from "@/features/navigation/public/sessionActions";
 import { SETTINGS_PANE } from "@/features/settings/public/panes";
@@ -46,26 +46,6 @@ import {
 import { contributePaletteTheme } from "@/features/theme/public/appearance";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { installedWorkspaceViewTitle, packageScopedId } from "@/features/plugins/adapters/packages";
-
-type DockPlacement = NonNullable<WorkspaceViewSpec["dock"]>;
-const fileReader = { defaultPlacement: "dock", group: "files" } satisfies DockPlacement;
-const environmentPanel = { defaultPlacement: "main", group: "environment" } satisfies DockPlacement;
-
-const materialDockPlacement = new Map<string, DockPlacement>([
-  ["files", { ...fileReader, icon: "folder" }],
-  ["worktrees", { ...fileReader, icon: "fork" }],
-  ["terminal", { ...fileReader, icon: "terminal" }],
-  ["browser", { ...fileReader, icon: "globe" }],
-  ["trajectory", { defaultPlacement: "dock", group: "activity", icon: "activity" }],
-  ["diff", { ...fileReader, icon: "file-diff", minInlineSize: 600 }],
-  [
-    "document",
-    { defaultPlacement: "dock", group: "outputs", icon: "file-output", minInlineSize: 560 },
-  ],
-  ["diagnostics", { ...environmentPanel, icon: "bug" }],
-  ["usage", { ...environmentPanel, icon: "chart" }],
-  ["usage-live", { defaultPlacement: "dock", group: "environment", icon: "gauge" }],
-]);
 
 export function operationBinding(
   installation: PluginInstallation,
@@ -301,7 +281,10 @@ function contributePlacedComponent(
       contributeLayout(lifetime, "chat.search", { id, component: PlacedComponent });
       return;
     case "customThemeEditor":
-      contributeLayout(lifetime, "settings.appearance.customColors", { id, component: PlacedComponent });
+      contributeLayout(lifetime, "settings.appearance.customColors", {
+        id,
+        component: PlacedComponent,
+      });
       return;
     case "messageAction":
       contributeLayout(lifetime, "message.actions", { id, order: 15, component: PlacedComponent });
@@ -367,17 +350,7 @@ function contributePlacedComponent(
       id,
       ...installedWorkspaceViewTitle(installation, entry),
       release: { installationId: installation.id, digest: installation.selected.digest },
-      material: entry.material,
-      dock:
-        placement === "workspaceView" && entry.material
-          ? materialDockPlacement.get(entry.material)
-          : undefined,
-      fileBrowser:
-        placement === "workspaceView" && entry.scope === "workspace" && entry.material === "files"
-          ? true
-          : undefined,
-      projectView: placement === "projectView",
-      resource: placement === "workspaceView" && entry.scope === "client",
+      ...workspaceViewDestination(entry),
       component: PlacedComponent,
     },
     { key: id },

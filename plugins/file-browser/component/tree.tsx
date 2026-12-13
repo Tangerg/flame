@@ -3,8 +3,8 @@ import {
   type CapturedWorkspaceFiles,
   type DirectoryEntry,
   type Translate,
-  type WorkspaceTreeChange,
 } from "@flame/component-sdk";
+import type { WorkspaceFileChange } from "@flame/runtime-client/wire";
 import {
   ChevronDown,
   ChevronRight,
@@ -135,7 +135,7 @@ class FileTreeLayout extends ListLayout<unknown> {
 type TreeContext = {
   files: CapturedWorkspaceFiles;
   t: Translate;
-  changes: ReadonlyMap<string, WorkspaceTreeChange>;
+  changes: ReadonlyMap<string, Readonly<WorkspaceFileChange>>;
   changedFolders: ReadonlySet<string>;
   restoreFileFocus: RefObject<((path: string) => boolean) | null>;
 };
@@ -319,7 +319,7 @@ function Item({
   const change = changes.get(entry.path);
   const changedBelow = folder && !change && changedFolders.has(entry.path);
   const status = change
-    ? t(change.change)
+    ? t(change.status)
     : changedBelow
       ? t("below")
       : undefined;
@@ -475,8 +475,10 @@ function Item({
   );
 }
 
-function workingTree(data: readonly WorkspaceTreeChange[] | undefined) {
-  const changes = new Map<string, WorkspaceTreeChange>();
+function workingTree(
+  data: readonly Readonly<WorkspaceFileChange>[] | undefined,
+) {
+  const changes = new Map<string, Readonly<WorkspaceFileChange>>();
   const changedFolders = new Set<string>();
   for (const change of data ?? []) {
     changes.set(change.path, change);
