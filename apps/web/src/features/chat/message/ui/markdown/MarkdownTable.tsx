@@ -181,14 +181,24 @@ function trackTableScroll(viewport: HTMLElement) {
   const currentHeight = () =>
     viewport.clientHeight === clientHeight && viewport.scrollHeight === scrollHeight;
 
+  const showOverflow = (left: number) => {
+    const extent = Math.max(0, scrollWidth - clientWidth);
+    const offset = Math.min(extent, Math.max(0, direction * left));
+    const before = offset > 1;
+    const after = extent - offset > 1;
+    viewport.toggleAttribute("data-more-left", direction === 1 ? before : after);
+    viewport.toggleAttribute("data-more-right", direction === 1 ? after : before);
+  };
+  showOverflow(observedLeft);
   const onScroll = () => {
     // Native clamping can dispatch scroll before the new layout is observed.
     if (clientWidth <= 0 || !currentWidth()) return;
+    const left = viewport.scrollLeft;
+    if (left !== observedLeft) showOverflow(left);
     if (scrollWidth > clientWidth + 1) {
-      atEnd = direction * viewport.scrollLeft >= scrollWidth - clientWidth - 1;
+      atEnd = direction * left >= scrollWidth - clientWidth - 1;
     }
     if (!currentHeight()) return;
-    const left = viewport.scrollLeft;
     const top = viewport.scrollTop;
     if (left === observedLeft && top === observedTop) return;
 
@@ -260,8 +270,11 @@ function trackTableScroll(viewport: HTMLElement) {
       // Keep the row and focused control through our own scroll and native clamp.
       observedLeft = viewport.scrollLeft;
       observedTop = viewport.scrollTop;
+      if (widthChanged) showOverflow(observedLeft);
     },
     disconnect() {
+      viewport.removeAttribute("data-more-left");
+      viewport.removeAttribute("data-more-right");
       viewport.removeEventListener("scroll", onScroll);
       viewport.removeEventListener("focusin", onFocusIn);
       viewport.removeEventListener("focusout", onFocusOut);
@@ -331,7 +344,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
   const reachable = scroll.tabIndex === 0;
   const hasClippedRows = vertical && bodyRowCount > 0;
   const rowCountId = useId();
-  const expandLabel = t(hasClippedRows ? "message.table.viewFull" : "message.table.expand");
+  const expandLabel = t(reachable ? "message.table.viewFull" : "message.table.expand");
   const [preview, setPreview] = useState<"closed" | "open" | "navigated">("closed");
   const previewOpen = preview === "open";
   const expandRef = useRef<HTMLButtonElement>(null);
@@ -356,7 +369,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
       const style = getComputedStyle(root);
       // Measure the intrinsic table, so placing the controls never forces a horizontal scroll.
       const beside =
-        !hasClippedRows &&
+        !reachable &&
         header !== undefined &&
         header.width + toolbar.width + parseFloat(style.columnGap) <=
           root.getBoundingClientRect().width;
@@ -392,7 +405,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
       root.removeAttribute("data-actions-beside");
       root.style.removeProperty("--table-min-height");
     };
-  }, [children, visible, hasClippedRows]);
+  }, [children, visible, reachable]);
   const writeTable = useCallback(
     (plainText: string) =>
       copyRichText({
@@ -433,7 +446,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
       ref={frameRef}
       className="md-table-container"
       data-markdown-table
-      data-rows-clipped={hasClippedRows ? "" : undefined}
+      data-clipped={reachable ? "" : undefined}
       data-focus-unit=""
       tabIndex={-1}
     >
@@ -460,7 +473,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
           contentLabel={t("message.table.content")}
           renderEntry={(trigger) =>
             trigger && (
-              <Tooltip disabled={hasClippedRows}>
+              <Tooltip disabled={reachable}>
                 {trigger}
                 <Tooltip.Content>{expandLabel}</Tooltip.Content>
               </Tooltip>
@@ -474,10 +487,10 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
               aria-label={expandLabel}
               variant="ghost"
               size="sm"
-              isIconOnly={!hasClippedRows}
+              isIconOnly={!reachable}
             >
               <Icon glyph={iconGlyph("maximize")} size="xs" />
-              {hasClippedRows && expandLabel}
+              {reachable && expandLabel}
             </Button>
           }
         >

@@ -61,11 +61,13 @@
   grid-row: 1;
 }
 .md-table-scroller {
+  /* Reserve room for short labels and values as the reading pane narrows. */
+  --table-column-limit: clamp(12em, 100cqi - 18em, 40ch);
   align-self: stretch;
   min-width: 0;
   min-height: 0;
   max-width: 100%;
-  max-height: min(28rem, 60vh);
+  max-height: min(32rem, 66dvh);
   overflow: auto;
   /* WebKit can paint past overflow at a fractional sticky-header edge. */
   clip-path: inset(0);
@@ -75,13 +77,35 @@
   /* Wide tables can pan instead of squeezing prose against numeric columns. */
   inline-size: max-content;
   margin: 0;
+  font-size: var(--fs-ui-md);
+  line-height: var(--leading-body);
+}
+.md-table-scroller > table > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+  padding: 0.5em;
+}
+@media (forced-colors: none) {
+  .md-table-scroller:is([data-more-left], [data-more-right]):not(:focus-within) {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--table-fade-left, 0px),
+      #000 calc(100% - var(--table-fade-right, 0px)),
+      transparent
+    );
+  }
+  .md-table-scroller[data-more-left] {
+    --table-fade-left: calc(var(--spacing) * 4);
+  }
+  .md-table-scroller[data-more-right] {
+    --table-fade-right: calc(var(--spacing) * 4);
+  }
 }
 :is(.md-table-scroller, .md-table-preview)
   > table
   > :is(thead, tbody, tfoot)
   > tr
   > :is(th, td):not(.md-table-cell-numeric) {
-  max-inline-size: min(40ch, 65cqi);
+  max-inline-size: var(--table-column-limit, min(40ch, 65cqi));
   overflow-wrap: anywhere;
 }
 .md-table-actions {
@@ -94,8 +118,9 @@
   user-select: none;
   transition: opacity var(--polish-fast);
 }
-.md-table-container[data-rows-clipped] .md-table-actions {
+.md-table-container[data-clipped] .md-table-actions {
   justify-self: stretch;
+  justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
 }
@@ -105,11 +130,16 @@
   font-size: var(--fs-ui-sm);
   font-variant-numeric: tabular-nums;
 }
-.md-table-container[data-rows-clipped] .md-table-actions,
-.md-table-container:hover .md-table-actions,
+.md-table-container[data-clipped] .md-table-actions,
 .md-table-container:focus-within .md-table-actions {
   opacity: 1;
   pointer-events: auto;
+}
+@media (hover: hover) {
+  .md-table-container:hover .md-table-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .md table .md-table-cell-numeric {
   min-width: calc(3ch + var(--spacing) * 6);
