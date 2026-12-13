@@ -950,8 +950,9 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   When the model offers at least two reasoning levels, show the current effort
   inside the model trigger and the choices in the same picker. Use the current
   model's levels even when a search narrows the catalog.
-  Toolbar menus open next to their own trigger, below when space permits
-  and above when needed. Apply model and effort choices immediately in either
+  Toolbar menus open along the outer edge of the composer so the draft stays
+  readable. On short screens the picker body can scroll to keep the model list
+  usable above its footer. Apply model and effort choices immediately in either
   order. Keep the picker open with its query and row order unchanged. A new
   model keeps a supported effort or uses its own default. Update recent order
   on the next opening. Dismiss with Escape, a second trigger press or an outside
@@ -972,10 +973,11 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   running model's capabilities. Each image's view and remove actions name
   that image. Keep one toolbar below the text. Lead with Add and a single
   model and effort picker. Show the provider in the picker and trigger title.
-  Keep the approval control beside the circular send or stop action. A shield
-  shows balanced mode. Other modes name the policy and full access also uses
-  a warning icon and color. The title, accessible name and menu identify the
-  Runtime default. The task overview always shows available context usage.
+  The Add menu shows the current approval default and opens its choices.
+  Outside balanced mode, keep a named shortcut beside send or stop. Full access
+  also uses a warning icon and color. Switching back to balanced returns focus
+  to the draft as the shortcut disappears. The title, accessible name and menu
+  identify the Runtime default. The task overview always shows available context usage.
   From half a context window, a gauge opens the counts by keyboard or touch.
   In a narrow composer, hide effort before shortening the model name. Additional
   actions such as Goal or Steer can wrap when they need more room.

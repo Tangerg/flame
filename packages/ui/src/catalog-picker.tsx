@@ -97,6 +97,8 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: space.s1,
     minHeight: 0,
+    overflowY: "auto",
+    overscrollBehavior: "contain",
   },
   empty: {
     paddingInline: space.s2,
@@ -120,6 +122,9 @@ const styles = stylex.create({
     gap: space.s1_5,
   },
   rankedList: {
+    // On short screens let the body scroll before the footer consumes the choices.
+    minHeight: "calc(2 * max(var(--control-height-md), var(--control-target-min)) + var(--spacing))",
+    overscrollBehavior: "auto",
     gap: space.s0_5,
     "--catalog-info-opacity": { [hoverOnly]: "0" },
     "--catalog-info-events": { [hoverOnly]: "none" },

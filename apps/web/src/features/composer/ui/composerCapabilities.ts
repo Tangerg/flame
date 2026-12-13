@@ -1,6 +1,7 @@
-import { createContext } from "react";
+import { createContext, type RefObject } from "react";
 
 export const ComposerCapabilities = createContext<{
+  surface?: RefObject<HTMLDivElement | null>;
   offerStarters: boolean;
   acceptsImages: boolean;
   rejectsImages: boolean;

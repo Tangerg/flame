@@ -1,7 +1,7 @@
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useComposer } from "@/features/composer/public/composer";
 import { useAgent } from "@/features/agent/public/agent";
-import { use, useId, useRef } from "react";
+import { use, useId, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { HiddenFileInput } from "@/ui/index";
 import { Icon } from "@/ui/index";
@@ -89,7 +89,7 @@ function InputOptions() {
 
 function AddToMessageMenu() {
   const composerAccess = useComposer();
-
+  const popup = useComposerChoicePopup();
   const t = useT();
   const addImageFiles = composerAccess.useAddImageFiles();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -119,11 +119,14 @@ function AddToMessageMenu() {
       />
       <Dropdown
         onOpenChange={(open) => {
+          popup.onOpenChange(open);
           if (open) finishInsertion.current = null;
         }}
       >
         <Button
+          ref={popup.triggerRef}
           aria-label={t("composer.add")}
+          title={`${t("composer.add")} · ${t("settings.pane.approvals")}`}
           variant="ghost"
           isIconOnly
           {...stylex.props(composerStyles.cornerAction, vocab.hold)}
@@ -132,12 +135,14 @@ function AddToMessageMenu() {
           <Icon name="plus" />
         </Button>
         <Dropdown.Popover
-          placement="bottom start"
+          ref={popup.popupRef}
+          anchor={popup.anchor}
+          placement="top start"
           {...stylex.props(addMenu.popup)}
           finalFocus={() => {
             const finish = finishInsertion.current;
             finishInsertion.current = null;
-            return !finish?.();
+            return finish ? !finish() : popup.finalFocus();
           }}
         >
           <Dropdown.Menu>
@@ -175,17 +180,6 @@ function AddToMessageMenu() {
                 </Kbd>
               </span>
             </Dropdown.Item>
-            {offerStarters && !hasInput && (
-              <StarterItems
-                onCommand={startCommand}
-                onReference={(prompt) => {
-                  finishInsertion.current = composerAccess.captureInsertion({
-                    kind: "reference",
-                    prefix: prompt,
-                  });
-                }}
-              />
-            )}
             {(!canAttach || !canStartCommand) && (
               <div {...stylex.props(addMenu.notes, typeStep.uiSm)}>
                 {!canAttach && (
@@ -200,6 +194,18 @@ function AddToMessageMenu() {
                 )}
               </div>
             )}
+            <ApprovalMenu popup={popup} />
+            {offerStarters && !hasInput && (
+              <StarterItems
+                onCommand={startCommand}
+                onReference={(prompt) => {
+                  finishInsertion.current = composerAccess.captureInsertion({
+                    kind: "reference",
+                    prefix: prompt,
+                  });
+                }}
+              />
+            )}
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>
@@ -213,7 +219,18 @@ const MODE_ICON: Record<ApprovalMode, IconName> = {
   yolo: "alert",
 };
 
-function ApprovalModePicker() {
+function ApprovalShortcut() {
+  const popup = useComposerChoicePopup();
+  return <ApprovalMenu popup={popup} shortcut />;
+}
+
+function ApprovalMenu({
+  popup,
+  shortcut = false,
+}: {
+  popup: ReturnType<typeof useComposerChoicePopup>;
+  shortcut?: boolean;
+}) {
   const { messages } = useNotifications();
   const agentAccess = useAgent();
   const runtime = useRuntime();
@@ -221,7 +238,7 @@ function ApprovalModePicker() {
 
   const t = useT();
   const locale = useLocale();
-  const popup = useComposerChoicePopup();
+  const [applying, setApplying] = useState(false);
   const titleId = useId();
   const scopeId = useId();
   const sessionModeId = useId();
@@ -232,6 +249,8 @@ function ApprovalModePicker() {
   );
   if (!generation || isError || approval === undefined) return null;
   const { mode, modes } = approval;
+  // Keep the shortcut mounted until an acknowledged change can return focus to the draft.
+  if (shortcut && mode === "balanced" && !applying) return null;
   const scope = t("approvals.mode.scope", {
     runtime: runtimeLocationLabel(runtime, generation, t),
   });
@@ -245,6 +264,7 @@ function ApprovalModePicker() {
   const onSelect = async (next: ApprovalMode) => {
     if (runtime.connection.connectionGeneration() !== generation) return;
     const resumeDraft = popup.captureDraftResume();
+    setApplying(true);
     try {
       if (next !== mode) {
         const result = await agentAccess.setApprovalMode(next);
@@ -257,8 +277,82 @@ function ApprovalModePicker() {
       resumeDraft();
     } catch (err) {
       messages.notify("error", rpcErrorText(err) ?? t("approvals.error.mode"));
+    } finally {
+      setApplying(false);
     }
   };
+  const choices = (
+    <Dropdown.Popover
+      placement={shortcut ? "top end" : "right top"}
+      anchor={shortcut ? popup.anchor : undefined}
+      ref={shortcut ? popup.popupRef : undefined}
+      finalFocus={shortcut ? popup.finalFocus : undefined}
+      aria-labelledby={titleId}
+      aria-describedby={sessionId ? `${scopeId} ${sessionModeId}` : scopeId}
+    >
+      <Dropdown.Menu>
+        <div {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
+          <span id={titleId}>{t("approvals.mode")}</span>
+          <span id={scopeId} {...stylex.props(toolbarStyles.optionDetail, styles.scope)}>
+            {scope}
+          </span>
+          {sessionId && (
+            <span id={sessionModeId} role="status" {...stylex.props(styles.sessionMode)}>
+              {t("approvals.mode.currentSession", { mode: sessionModeLabel })}
+            </span>
+          )}
+        </div>
+        <Dropdown.Section
+          selectionMode="single"
+          selectedKeys={[mode]}
+          onSelectionChange={([next]) => {
+            const policy = modes.find((policy) => policy.mode === next);
+            if (policy) void onSelect(policy.mode);
+          }}
+        >
+          {modes.map((policy) => {
+            const label = t(APPROVAL_MODE_LABEL_KEY[policy.mode]);
+            return (
+              <Dropdown.Item id={policy.mode} textValue={label} key={policy.mode}>
+                <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
+                  <Icon
+                    name={MODE_ICON[policy.mode]}
+                    size="md"
+                    className={stylex.props(toolbarStyles.optionGlyph).className}
+                  />
+                </span>
+                <span {...stylex.props(vocab.min)}>
+                  <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>{label}</span>
+                  <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
+                    {describeApprovalMode(policy, t, locale)}
+                  </span>
+                </span>
+                <Dropdown.ItemIndicator />
+              </Dropdown.Item>
+            );
+          })}
+        </Dropdown.Section>
+      </Dropdown.Menu>
+    </Dropdown.Popover>
+  );
+  if (!shortcut) {
+    return (
+      <Dropdown.SubmenuTrigger>
+        <Dropdown.Item
+          textValue={t("settings.pane.approvals")}
+          aria-label={t("composer.approvalDefault", { mode: modeLabel })}
+        >
+          <Icon name={full ? "alert" : "shield"} size="md" />
+          <span {...stylex.props(addMenu.line)}>
+            <span>{t("settings.pane.approvals")}</span>
+            <span {...stylex.props(toolbarStyles.optionDetail)}>{modeLabel}</span>
+          </span>
+          <Dropdown.SubmenuIndicator />
+        </Dropdown.Item>
+        {choices}
+      </Dropdown.SubmenuTrigger>
+    );
+  }
   return (
     <Dropdown onOpenChange={popup.onOpenChange}>
       <Button
@@ -278,57 +372,7 @@ function ApprovalModePicker() {
           </span>
         )}
       </Button>
-      <Dropdown.Popover
-        placement="bottom end"
-        ref={popup.popupRef}
-        finalFocus={popup.finalFocus}
-        aria-labelledby={titleId}
-        aria-describedby={sessionId ? `${scopeId} ${sessionModeId}` : scopeId}
-      >
-        <Dropdown.Menu>
-          <div {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
-            <span id={titleId}>{t("approvals.mode")}</span>
-            <span id={scopeId} {...stylex.props(toolbarStyles.optionDetail, styles.scope)}>
-              {scope}
-            </span>
-            {sessionId && (
-              <span id={sessionModeId} role="status" {...stylex.props(styles.sessionMode)}>
-                {t("approvals.mode.currentSession", { mode: sessionModeLabel })}
-              </span>
-            )}
-          </div>
-          <Dropdown.Section
-            selectionMode="single"
-            selectedKeys={[mode]}
-            onSelectionChange={([next]) => {
-              const policy = modes.find((policy) => policy.mode === next);
-              if (policy) void onSelect(policy.mode);
-            }}
-          >
-            {modes.map((policy) => {
-              const label = t(APPROVAL_MODE_LABEL_KEY[policy.mode]);
-              return (
-                <Dropdown.Item id={policy.mode} textValue={label} key={policy.mode}>
-                  <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
-                    <Icon
-                      name={MODE_ICON[policy.mode]}
-                      size="md"
-                      className={stylex.props(toolbarStyles.optionGlyph).className}
-                    />
-                  </span>
-                  <span {...stylex.props(vocab.min)}>
-                    <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>{label}</span>
-                    <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
-                      {describeApprovalMode(policy, t, locale)}
-                    </span>
-                  </span>
-                  <Dropdown.ItemIndicator />
-                </Dropdown.Item>
-              );
-            })}
-          </Dropdown.Section>
-        </Dropdown.Menu>
-      </Dropdown.Popover>
+      {choices}
     </Dropdown>
   );
 }
@@ -344,7 +388,7 @@ export const composerToolbar = definePlugin({
     contributeLayout(ctx.contributions, "composer.toolbar.end", {
       id: "approval",
       order: 70,
-      component: ApprovalModePicker,
+      component: ApprovalShortcut,
     });
   },
 });

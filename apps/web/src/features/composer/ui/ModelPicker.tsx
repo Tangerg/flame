@@ -188,6 +188,7 @@ export function ModelPicker() {
 
   return (
     <RankedCatalogPicker
+      anchor={popup.anchor}
       popupRef={popup.popupRef}
       onOpenChange={(open) => {
         if (open) setRecent(useRecentModelsStore.getState().recent);
@@ -328,7 +329,7 @@ export function ModelPicker() {
           label={label}
         />
       }
-      placement="bottom start"
+      placement="top start"
     />
   );
 }
