@@ -567,6 +567,7 @@ export function ReadingList<T>({
         {...(hasScrollStop ? { role, "aria-label": label, tabIndex: 0 } : {})}
         onKeyDown={(event) => readerKeyDown(event, currentList.current)}
         className={className}
+        contentContainerClassName="reading-list-content"
         data={data}
         extraData={renderItem}
         keyExtractor={keyExtractor}

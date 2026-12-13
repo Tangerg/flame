@@ -162,6 +162,12 @@
   outline: none;
 }
 
+/* Legend can retain an inline min-width measured while a hidden list returns.
+   Rows must still wrap to the current viewport when it narrows. */
+.reading-list-content > :has([data-reading-key]) {
+  min-inline-size: 0 !important;
+}
+
 .reading-unwrapped-rows {
   overscroll-behavior-x: contain;
 }

@@ -772,6 +772,8 @@ editors consume `RecordForm`, `FormField`, and `FormActions` rather than definin
 another set of row insets, field spacing, and footer alignment.
 
 ReadingList delegates virtualization, following and anchor correction to Legend.
+The viewport determines row width even after a hidden list returns. Opening a
+full-width panel and returning to a narrow conversation keeps text wrapped.
 Its public pinning retains the complete selected range and rows owning native
 focus, composition or a React portal. It exposes only the library handle for
 navigation. Clipboard receipts are projected by each host's existing Toast feed.
