@@ -1,6 +1,8 @@
 package main
 
 type packet struct {
+	Resume    string  `json:"resume"`
+	Seq       uint64  `json:"seq"`
 	Type      string  `json:"type"`
 	Data      string  `json:"data"`
 	Key       string  `json:"key"`
@@ -16,6 +18,8 @@ type packet struct {
 }
 
 type event struct {
+	Resume    string `json:"resume,omitempty"`
+	Seq       uint64 `json:"seq,omitempty"`
 	Type      string `json:"type"`
 	Data      string `json:"data,omitempty"`
 	Message   string `json:"message,omitempty"`

@@ -13,6 +13,8 @@ import { collectRunEvents, originalOpeningEvents, within } from "./observation";
 
 type Packet = {
   type: string;
+  seq?: number;
+  resume?: string;
   data?: string;
   message?: string;
   reference?: string;
@@ -48,6 +50,7 @@ function connect(url: string, origin: string) {
   return {
     opened: opened.promise,
     send: (value: Record<string, unknown>) => socket.send(JSON.stringify(value)),
+    closed: closed.promise,
     close: () => {
       socket.close();
       return within(closed.promise, "workspace channel close");
@@ -101,7 +104,7 @@ describe("Workspace Console through the installed package", () => {
     }
   });
 
-  async function open(surface: "terminal" | "browser") {
+  async function open(surface: "terminal" | "browser", sessionId?: string, resume?: string) {
     const installation = await fixture.getInstallation(installedID);
     expect(installation.selected.components.map(({ id }) => id).sort()).toEqual([
       "browser",
@@ -130,7 +133,9 @@ describe("Workspace Console through the installed package", () => {
       CAPABILITY_JSON,
       { scope: "installation", reference: installation.id },
     );
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
+    const session = sessionId
+      ? { id: sessionId }
+      : await fixture.client.sessions.create({ workspace: { path: fixture.root } });
     const origin = surface === "terminal" ? "wails://localhost" : fixture.baseUrl;
     const { url } = await binding.query("flame.workspace-console/channel.v1", {
       sessionId: session.id,
@@ -147,11 +152,12 @@ describe("Workspace Console through the installed package", () => {
     await expect(within(duplicate.opened, "ticket reuse")).rejects.toThrow("refused");
     channel.send({
       type: "open",
+      resume,
       width: surface === "terminal" ? 77 : 640,
       height: surface === "terminal" ? 39 : 480,
     });
-    await channel.next((packet) => packet.type === "ready", surface + " ready");
-    return { channel, sessionId: asSessionId(session.id) };
+    const ready = await channel.next((packet) => packet.type === "ready", surface + " ready");
+    return { channel, sessionId: asSessionId(session.id), resume: ready.resume };
   }
 
   async function readWithAgent(
@@ -189,6 +195,44 @@ describe("Workspace Console through the installed package", () => {
     }
     return receipt.item;
   }
+
+  it("separates PTYs and resumes only the detached terminal with ordered output", async () => {
+    const first = await open("terminal");
+    const second = await open("terminal", first.sessionId);
+    if (!first.resume) throw new Error("missing terminal reconnect token");
+    expect(first.resume).not.toBe(second.resume);
+    const marker = "REATTACHED-" + crypto.randomUUID();
+    const run = (channel: ReturnType<typeof connect>, script: string) =>
+      channel.send({ type: "input", data: script + "\r" });
+    const until = async (channel: ReturnType<typeof connect>, target: string) => {
+      let output = "";
+      await channel.next((packet) => {
+        if (packet.type !== "output") return false;
+        channel.send({ type: "ack", seq: packet.seq });
+        output += Buffer.from(packet.data!, "base64").toString();
+        return output.includes(target);
+      }, target);
+      return output;
+    };
+    run(first.channel, "export FLAME_CHECK=" + marker + "; printf '\\n%s%s\\n' SET TLED");
+    await until(first.channel, "SETTLED");
+    first.channel.send({ type: "detach" });
+    await within(first.channel.closed, "terminal detached");
+    await expect(open("terminal", undefined, first.resume)).rejects.toThrow(
+      "cannot be reconnected",
+    );
+    const resumed = await open("terminal", first.sessionId, first.resume);
+    run(second.channel, "printf '\\n%s%s\\n' OTHER- \"$FLAME_CHECK\"; printf '%s%s\\n' SEC OND");
+    expect(await until(second.channel, "SECOND")).not.toContain(marker);
+    run(resumed.channel, "printf '%300000s' x; printf '\\n%s\\n' \"$FLAME_CHECK\"");
+    expect((await until(resumed.channel, marker)).length).toBeGreaterThan(300000);
+    second.channel.send({ type: "stop" });
+    resumed.channel.send({ type: "stop" });
+    await within(
+      Promise.all([second.channel.closed, resumed.channel.closed]),
+      "stopped both terminals",
+    );
+  }, 30000);
 
   it("runs a real terminal in the session workspace and revokes its live Agent share", async () => {
     const { channel, sessionId } = await open("terminal");

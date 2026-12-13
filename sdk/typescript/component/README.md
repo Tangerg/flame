@@ -384,6 +384,7 @@ changes. Use `hasNextPage` for continuation. File selection opens the workbench'
 raw reader, and native reveal is available when the host owns a local filesystem
 connection. The workbench retains file navigation and expanded directories for
 the current Session.
+`workspaceFiles.open(path, origin, restoreFocus?, line?)` can target a one-based source line.
 `workspaceFiles.openTerminal()` is available on the native host for the
 connected local Runtime. It opens the captured working directory and accepts
 no path or command from the component.

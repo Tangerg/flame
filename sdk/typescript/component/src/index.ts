@@ -87,7 +87,7 @@ export interface CapturedWorkspaceFiles {
   };
   setExpandedDirs(paths: readonly string[]): void;
   // Return true once the source takes focus, including while its file row loads.
-  open(path: string, origin: HTMLElement, restoreFocus?: () => boolean): void;
+  open(path: string, origin: HTMLElement, restoreFocus?: () => boolean, line?: number): void;
   readonly reveal?: (path: string) => Promise<void>;
   readonly openTerminal?: () => Promise<void>;
 }

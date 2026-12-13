@@ -15,17 +15,30 @@ the standard Google Chrome app location. On Linux it looks for a browser on
 PATH. Set the optional `chrome` installation input to an absolute executable
 path to select a different Chrome or Chromium install.
 
-The same Session retains each view and its live process when a Dock tab is
-hidden or the Dock is collapsed. Closing a tab or retiring its Session capture
-ends the local channel and releases its process and any temporary browser
-profile. A connection failure ends that surface and leaves an explicit error.
-Each Session has one terminal and one browser surface.
+The Dock retains hidden views. Terminals can be named, split and searched.
+Each has its own PTY. A terminal can detach and reconnect for one minute
+while the view is retained. The process survives a broken socket for the same
+interval. Reconnection uses a private in-memory token plus a new ticket and
+checks the original Session, origin, Project and physical directory. It does not
+restore a closed window. A detached terminal loses its live share immediately.
+Explicit stop and normal closure release connected processes. A detached
+process left without a client expires. Eight active or detached surfaces fit
+in one backend.
 
-Choose **Share with AI** in either open view to create an opaque live reference
+xterm acknowledges numbered chunks after parsing. The PTY pauses at a full
+delivery window. On reconnect the same screen ignores already queued output.
+Bash and Zsh startup hooks supply directory and prompt markers. Terminal
+output can provide location hints, never permission to read a file or execute
+a command. Click a workspace file with a line number or a development URL
+to open it in the workbench. Select text, the viewport or the last command
+to preview a frozen reference before adding it to the current Composer.
+These references remain readable after the view closes.
+
+Choose **Share live output** in Terminal or **Share with AI** in Browser to create an opaque live reference
 and add it to the current Composer draft. Send the draft with the task. The
 Agent tool `workspace_console_read_terminal` reads a bounded output tail;
 `workspace_console_read_browser_page` reads the current page's URL, title and
-visible text. Each tool checks the share, captured Project and physical workspace.
+rendered body text, including offscreen text. Each tool checks the share, captured Project and physical workspace.
 Stop sharing or close the view to revoke the original reference. Any content
 already returned to a Run remains subject to its ordinary history policy. These
 tools have read-only access. Agent commands still run through Flame's Shell tool.

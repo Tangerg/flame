@@ -1,15 +1,53 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Terminal } from "@xterm/xterm";
+import { SearchAddon } from "@xterm/addon-search";
+import { integrate, screenText, type CommandResult } from "./terminal-screen";
 import { FitAddon } from "@xterm/addon-fit";
 import terminalCSS from "@xterm/xterm/css/xterm.css?raw";
 import { Folder } from "@flame/icons/react";
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
-import { Button, Icon, Input, ToggleButton, useContentVisible } from "@flame/ui";
-import { color, layout, radius, space, surface, weight } from "@flame/ui/tokens.stylex";
+import {
+  Button,
+  Icon,
+  Input,
+  ToggleButton,
+  useContentVisible,
+} from "@flame/ui";
+import {
+  color,
+  layout,
+  radius,
+  space,
+  surface,
+  weight,
+} from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { type Frame, useConsoleChannel } from "./channel";
 
 const en = {
+  newTerminal: "New terminal",
+  rename: "Rename",
+  remove: "Close tab",
+  split: "Split",
+  single: "Single pane",
+  find: "Find",
+  previous: "Previous",
+  next: "Next",
+  attach: "Add to message",
+  selection: "Selection",
+  screen: "Viewport",
+  command: "Last command",
+  status: "Exit",
+  raw: "Share live output",
+  detach: "Detach",
+  reconnect: "Reconnect",
+  detached: "Reconnect within one minute to keep this process.",
+  cancel: "Cancel",
+  added: "Added to message",
+  empty: "No matches",
+  zoom: "Text size",
+  closeFind: "Close find",
+
   terminal: "Terminal",
   browser: "Browser",
   choose: "Open a session with a workspace to use this view.",
@@ -33,6 +71,29 @@ const en = {
   preview: "Current browser viewport",
 } as const;
 const zh: Record<keyof typeof en, string> = {
+  newTerminal: "新建终端",
+  rename: "重命名",
+  remove: "关闭标签",
+  split: "分屏",
+  single: "取消分屏",
+  find: "查找",
+  previous: "上一个",
+  next: "下一个",
+  attach: "添加到消息",
+  selection: "选区",
+  screen: "当前画面",
+  command: "上一条命令",
+  status: "退出码",
+  raw: "共享实时输出",
+  detach: "暂时断开",
+  reconnect: "重新连接",
+  detached: "一分钟内可重新连接到原进程。",
+  cancel: "取消",
+  added: "已添加到消息",
+  empty: "无匹配项",
+  zoom: "字号",
+  closeFind: "关闭查找",
+
   terminal: "终端",
   browser: "浏览器",
   choose: "打开有工作区的会话后使用此视图。",
@@ -55,6 +116,29 @@ const zh: Record<keyof typeof en, string> = {
   preview: "当前浏览器画面",
 };
 const zhTW: Record<keyof typeof en, string> = {
+  newTerminal: "新增終端機",
+  rename: "重新命名",
+  remove: "關閉分頁",
+  split: "分割",
+  single: "單一窗格",
+  find: "尋找",
+  previous: "上一個",
+  next: "下一個",
+  attach: "加入訊息",
+  selection: "選取範圍",
+  screen: "目前畫面",
+  command: "上一個指令",
+  status: "結束碼",
+  raw: "分享即時輸出",
+  detach: "暫時中斷",
+  reconnect: "重新連線",
+  detached: "一分鐘內可重新連線至原程序。",
+  cancel: "取消",
+  added: "已加入訊息",
+  empty: "無相符項目",
+  zoom: "字級",
+  closeFind: "關閉尋找",
+
   terminal: "終端機",
   browser: "瀏覽器",
   choose: "開啟有工作區的對話後使用此檢視。",
@@ -148,12 +232,188 @@ export function TerminalView(props: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   if (!context.sessionId || !context.workspace) return <p>{t("choose")}</p>;
   const path = context.workspace.ref.path;
-  return <TerminalPane key={path} {...props} path={path} />;
+  return (
+    <TerminalTabs
+      key={JSON.stringify([context.sessionId, path])}
+      {...props}
+      path={path}
+    />
+  );
 }
 
-function TerminalPane({ context, locale, path }: PluginComponentProps & { path: string }) {
+type Tab = { id: number; name?: string };
+
+function TerminalTabs(props: PluginComponentProps & { path: string }) {
+  const t = useTranslator(catalogs, props.locale);
+  const next = useRef(2);
+  const [tabs, setTabs] = useState<Tab[]>([{ id: 1 }]);
+  const [selected, select] = useState(1);
+  const [split, setSplit] = useState<number>();
+  const [renaming, setRenaming] = useState(false);
+  const current = tabs.find((tab) => tab.id === selected)!;
+  const title = (tab: Tab) => tab.name ?? t("terminal") + " " + tab.id;
+  function add(side: boolean) {
+    const id = next.current++;
+    setTabs([...tabs, { id }]);
+    setSplit(side ? selected : undefined);
+    select(id);
+    setRenaming(false);
+  }
+  return (
+    <section style={styles.pane} aria-label={t("terminal")}>
+      <style>{terminalCSS}</style>
+      <div style={styles.toolbar}>
+        {tabs.map((tab) => (
+          <ToggleButton
+            key={tab.id}
+            size="sm"
+            variant="ghost"
+            pressed={selected === tab.id}
+            onPressedChange={() => {
+              if (split === tab.id) setSplit(selected);
+              select(tab.id);
+              setRenaming(false);
+            }}
+          >
+            {title(tab)}
+          </ToggleButton>
+        ))}
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={t("newTerminal")}
+          onClick={() => add(false)}
+        >
+          ＋
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            if (split) setSplit(undefined);
+            else if (tabs.length === 1) add(true);
+            else setSplit(tabs.find((tab) => tab.id !== selected)?.id);
+          }}
+        >
+          {split ? t("single") : t("split")}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => setRenaming(!renaming)}
+        >
+          {t("rename")}
+        </Button>
+        {tabs.length > 1 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              const kept = tabs.filter((tab) => tab.id !== selected);
+              select(split ?? kept[0]!.id);
+              setSplit(undefined);
+              setTabs(kept);
+              setRenaming(false);
+            }}
+          >
+            {t("remove")}
+          </Button>
+        )}
+      </div>
+      {renaming && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const name = String(
+              new FormData(event.currentTarget).get("name"),
+            ).trim();
+            setTabs(
+              tabs.map((tab) =>
+                tab.id === selected
+                  ? { id: tab.id, name: name || undefined }
+                  : tab,
+              ),
+            );
+            setRenaming(false);
+          }}
+        >
+          <Input
+            name="name"
+            autoFocus
+            defaultValue={title(current)}
+            maxLength={60}
+            aria-label={t("rename")}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setRenaming(false);
+            }}
+          />
+        </form>
+      )}
+      <div
+        style={{
+          flex: 1,
+          display: "grid",
+          minHeight: 0,
+          gap: space.s2,
+          gridTemplateColumns: split
+            ? "repeat(auto-fit,minmax(min(310px,100%),1fr))"
+            : "minmax(0,1fr)",
+          gridAutoRows: "minmax(0,1fr)",
+        }}
+      >
+        {tabs.map((tab) => {
+          const shown = selected === tab.id || split === tab.id;
+          return (
+            <div
+              key={tab.id}
+              style={{
+                display: shown ? "block" : "none",
+                minWidth: 0,
+                minHeight: 0,
+              }}
+            >
+              <TerminalPane
+                {...props}
+                shown={shown}
+                title={title(tab)}
+                start={tab.id > 1}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function TerminalPane({
+  context,
+  locale,
+  path,
+  title,
+  shown,
+  start,
+}: PluginComponentProps & {
+  path: string;
+  title: string;
+  shown: boolean;
+  start: boolean;
+}) {
   const t = useTranslator(catalogs, locale);
-  const visible = useContentVisible();
+  const visible = useContentVisible() && shown;
+  const [cwd, setCwd] = useState(path);
+  const [last, setLast] = useState<CommandResult>();
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState(true);
+  const [selected, setSelected] = useState(false);
+  const [snapshot, setSnapshot] = useState<{ label: string; text: string }>();
+  const [feedback, setFeedback] = useState("");
+  const [fontSize, setFontSize] = useState(13);
+  const search = useRef<SearchAddon | null>(null);
+  const queued = useRef(0);
+  const written = useRef(0);
+  const initial = useRef(start);
   const holder = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal | null>(null);
   const fit = useRef<FitAddon | null>(null);
@@ -169,9 +429,19 @@ function TerminalPane({ context, locale, path }: PluginComponentProps & { path: 
     "terminal",
     (message) => {
       if (message.type === "ready" && visible) terminal.current?.focus();
-      if (message.type === "output") {
-        terminal.current?.write(
+      if (message.type === "output" && terminal.current) {
+        const seq = message.seq;
+        if (seq <= queued.current) {
+          if (seq <= written.current) send({ type: "ack", seq });
+          return;
+        }
+        queued.current = seq;
+        terminal.current.write(
           Uint8Array.from(atob(message.data), (byte) => byte.charCodeAt(0)),
+          () => {
+            written.current = seq;
+            send({ type: "ack", seq });
+          },
         );
       }
     },
@@ -185,7 +455,10 @@ function TerminalPane({ context, locale, path }: PluginComponentProps & { path: 
     const color = getComputedStyle(element);
     const screen = new Terminal({
       cursorBlink: true,
-      scrollback: 2500,
+      scrollback: 10000,
+      fontSize,
+      lineHeight: 1.15,
+      macOptionIsMeta: true,
       screenReaderMode: true,
       theme: {
         background: color.backgroundColor,
@@ -195,17 +468,66 @@ function TerminalPane({ context, locale, path }: PluginComponentProps & { path: 
     });
     const addon = new FitAddon();
     screen.loadAddon(addon);
+    const finder = new SearchAddon();
+    search.current = finder;
+    screen.loadAddon(finder);
     screen.open(element);
-    const input = screen.onData((data) => send({ type: "input", data }));
+    const disconnect = integrate(
+      screen,
+      context,
+      path,
+      element,
+      setCwd,
+      setLast,
+    );
+    const changed = screen.onSelectionChange(() =>
+      setSelected(screen.hasSelection()),
+    );
+    screen.attachCustomKeyEventHandler((event) => {
+      if (
+        (event.metaKey || (event.ctrlKey && event.shiftKey)) &&
+        event.key.toLowerCase() === "f"
+      ) {
+        if (event.type === "keydown") setSearching(true);
+        event.preventDefault();
+        return false;
+      }
+      return true;
+    });
+    const appearance = new MutationObserver(() => {
+      const style = getComputedStyle(element);
+      screen.options.theme = {
+        background: style.backgroundColor,
+        foreground: style.color,
+        cursor: style.color,
+      };
+    });
+    appearance.observe(element.ownerDocument.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style", "data-theme"],
+    });
+    const input = screen.onData((data) => {
+      // Keep escaped UTF-8 input below the local socket packet limit.
+      for (let i = 0; i < data.length;) {
+        let end = Math.min(i + 8192, data.length);
+        if (end < data.length && /[\uD800-\uDBFF]/u.test(data[end - 1]!)) end--;
+        if (!send({ type: "input", data: data.slice(i, end) })) break;
+        i = end;
+      }
+    });
     terminal.current = screen;
     fit.current = addon;
     return () => {
+      appearance.disconnect();
+      changed.dispose();
+      disconnect();
+      search.current = null;
       input.dispose();
       screen.dispose();
       terminal.current = null;
       fit.current = null;
     };
-  }, [send]);
+  }, [send, context, path]);
   useEffect(() => {
     const element = holder.current;
     if (!element || !visible) return;
@@ -217,7 +539,13 @@ function TerminalPane({ context, locale, path }: PluginComponentProps & { path: 
       // Resizing to the addon's minimum would reflow the live terminal buffer.
       if (!screen || !addon || !size || size.cols <= 2 || size.rows <= 1)
         return;
+      if (screen.options.fontSize !== fontSize)
+        screen.options.fontSize = fontSize;
       addon.fit();
+      if (initial.current) {
+        initial.current = false;
+        open({ width: screen.cols, height: screen.rows });
+      }
       if (!ready) return;
       const signature = String(screen.cols) + "x" + String(screen.rows);
       if (
@@ -229,54 +557,264 @@ function TerminalPane({ context, locale, path }: PluginComponentProps & { path: 
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [visible, ready, send]);
+  }, [visible, ready, send, fontSize]);
 
+  function find(value: string, previous = false) {
+    setQuery(value);
+    setFound(
+      !value ||
+        !!(previous
+          ? search.current?.findPrevious(value)
+          : search.current?.findNext(value)),
+    );
+  }
+  const begin = (resume: boolean) => {
+    const screen = terminal.current;
+    if (!screen) return;
+    fit.current?.fit();
+    if (!resume) {
+      screen.reset();
+      setSnapshot(undefined);
+      setLast(undefined);
+      setCwd(path);
+      setFeedback("");
+      queued.current = 0;
+      written.current = 0;
+    }
+    lastSize.current = screen.cols + "x" + screen.rows;
+    open({ width: screen.cols, height: screen.rows }, resume);
+  };
+  const capture = (label: string, text: string, at = cwd) => {
+    if (!text) return;
+    setFeedback("");
+    setSnapshot({ label: title + " · " + label, text: at + "\n" + text });
+  };
   return (
-    <section aria-label={t("terminal")} style={styles.pane}>
-      <style>{terminalCSS}</style>
+    <section aria-label={title} style={{ ...styles.pane, padding: 0 }}>
       <div style={styles.toolbar}>
-        <span title={path} style={styles.directory}>
+        <span title={cwd} style={styles.directory}>
           <Icon glyph={Folder} size="sm" style={{ flexShrink: 0 }} />
-          <bdi style={styles.directoryName}>{workspaceLabels([path]).get(path) ?? path}</bdi>
+          <bdi style={styles.directoryName}>
+            {workspaceLabels([cwd]).get(cwd) ?? cwd}
+          </bdi>
         </span>
+        {last && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              capture(
+                t("command") + " · " + t("status") + " " + last.status,
+                last.text,
+                last.directory,
+              )
+            }
+          >
+            {t("status")} {last.status}
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => setSearching(!searching)}
+        >
+          {t("find")}
+        </Button>
         {ready ? (
           <>
-            <ShareButton
-              reference={state.reference}
-              toggle={() => send({ type: "share", enabled: !state.reference })}
-              t={t}
-              supported={!!context.composer}
-            />
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => send({ type: "detach" })}
+            >
+              {t("detach")}
+            </Button>
             <Button size="sm" variant="ghost" onClick={close}>
               {t("close")}
             </Button>
           </>
         ) : (
-          <Button
-            size="sm"
-            variant="tertiary"
-            disabled={state?.phase === "connecting"}
-            onClick={() => {
-              const screen = terminal.current;
-              if (!screen) return;
-              fit.current?.fit();
-              screen.reset();
-              lastSize.current =
-                String(screen.cols) + "x" + String(screen.rows);
-              open({ width: screen.cols, height: screen.rows });
-            }}
-          >
-            {state?.phase === "connecting" ? t("opening") : t("openTerminal")}
-          </Button>
+          <>
+            {state?.phase === "detached" && (
+              <Button size="sm" variant="primary" onClick={() => begin(true)}>
+                {t("reconnect")}
+              </Button>
+            )}
+            {state?.phase !== "detached" && (
+              <Button
+                size="sm"
+                variant="tertiary"
+                disabled={state?.phase === "connecting"}
+                onClick={() => begin(false)}
+              >
+                {state?.phase === "connecting"
+                  ? t("opening")
+                  : t("openTerminal")}
+              </Button>
+            )}
+          </>
         )}
       </div>
+      {searching && (
+        <div style={styles.toolbar}>
+          <Input
+            autoFocus
+            aria-label={t("find")}
+            value={query}
+            onChange={(event) => find(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Enter") find(query, event.shiftKey);
+              if (event.key === "Escape") {
+                setSearching(false);
+                terminal.current?.focus();
+              }
+            }}
+          />
+          <Button size="sm" variant="ghost" onClick={() => find(query, true)}>
+            {t("previous")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => find(query)}>
+            {t("next")}
+          </Button>
+          {!found && <span role="status">{t("empty")}</span>}
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={t("closeFind")}
+            onClick={() => setSearching(false)}
+          >
+            ×
+          </Button>
+        </div>
+      )}
       {state?.error && (
         <p role="alert" style={styles.error}>
           {state.error}
         </p>
       )}
+      {state?.phase === "detached" && (
+        <span role="status">{t("detached")}</span>
+      )}
       <div ref={holder} style={styles.terminal} />
+      {(ready || queued.current > 0) && (
+        <div style={styles.toolbar}>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={t("zoom") + " −"}
+            disabled={fontSize <= 9}
+            onClick={() => setFontSize((n) => n - 1)}
+          >
+            −
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={t("zoom") + " +"}
+            disabled={fontSize >= 28}
+            onClick={() => setFontSize((n) => n + 1)}
+          >
+            ＋
+          </Button>
+          {context.composer && (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!selected}
+                onClick={() =>
+                  capture(
+                    t("selection"),
+                    terminal.current?.getSelection() ?? "",
+                  )
+                }
+              >
+                {t("selection")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  if (terminal.current)
+                    capture(t("screen"), screenText(terminal.current));
+                }}
+              >
+                {t("screen")}
+              </Button>
+              {ready && (
+                <ShareButton
+                  label={t("raw")}
+                  reference={state.reference}
+                  toggle={() =>
+                    send({ type: "share", enabled: !state.reference })
+                  }
+                  t={t}
+                  supported
+                />
+              )}
+            </>
+          )}
+          {feedback && <span role="status">{feedback}</span>}
+        </div>
+      )}
+      {snapshot && (
+        <Snapshot
+          value={snapshot}
+          dismiss={() => setSnapshot(undefined)}
+          added={setFeedback}
+          context={context}
+          locale={locale}
+        />
+      )}
     </section>
+  );
+}
+
+function Snapshot({
+  value,
+  dismiss,
+  added,
+  context,
+  locale,
+}: PluginComponentProps & {
+  value: { label: string; text: string };
+  dismiss: () => void;
+  added: (value: string) => void;
+}) {
+  const t = useTranslator(catalogs, locale);
+  return (
+    <div style={{ maxHeight: "45%", overflow: "auto" }}>
+      <bdi>{value.label}</bdi>
+      <pre
+        style={{
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          userSelect: "text",
+        }}
+      >
+        {value.text}
+      </pre>
+      <div style={styles.toolbar}>
+        {context.composer && (
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => {
+              if (context.composer?.addReference(value)) {
+                added(t("added"));
+                dismiss();
+              } else added(t("composerUnavailable"));
+            }}
+          >
+            {t("attach")}
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={dismiss}>
+          {t("cancel")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -532,11 +1070,13 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
 }
 
 function ShareButton({
+  label,
   reference,
   toggle,
   t,
   supported,
 }: {
+  label?: string;
   reference: string | undefined;
   toggle: () => void;
   t: ReturnType<typeof useTranslator>;
@@ -549,9 +1089,9 @@ function ShareButton({
       variant="ghost"
       pressed={!!reference}
       onPressedChange={toggle}
-      aria-label={reference ? t("unshare") : t("share")}
+      aria-label={reference ? t("unshare") : (label ?? t("share"))}
     >
-      {reference ? t("shared") : t("share")}
+      {reference ? t("shared") : (label ?? t("share"))}
     </ToggleButton>
   );
 }

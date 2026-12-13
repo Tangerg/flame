@@ -23,14 +23,16 @@ export type Frame = Size & {
 };
 
 type ConsoleEvent =
-  | { type: "ready" }
-  | { type: "output"; data: string }
+  | { type: "ready"; resume?: string }
+  | { type: "output"; data: string; seq: number }
   | { type: "exit" | "error"; message?: string }
   | { type: "shared"; reference?: string }
   | Frame;
 
 type Input =
-  | { type: "open" | "resize"; width: number; height: number }
+  | { type: "open" | "resize"; width: number; height: number; resume?: string }
+  | { type: "ack"; seq: number }
+  | { type: "detach" }
   | { type: "input" | "text"; data: string }
   | { type: "navigate"; url: string }
   | { type: "key"; key: string; data: string; modifiers: number }
@@ -47,7 +49,7 @@ type Input =
   | { type: "reload" | "back" | "forward" };
 
 type ChannelState = {
-  phase: "connecting" | "ready" | "closed";
+  phase: "connecting" | "ready" | "closed" | "detached";
   error?: string;
   reference?: string;
 };
@@ -87,12 +89,15 @@ export function useConsoleChannel(
   },
 ) {
   const active = useRef<AbortController | null>(null);
+  const token = useRef<string | undefined>(undefined);
   const connection = useRef<WebSocket | null>(null);
+  const stalled = useRef(labels.stalled);
   const onEvent = useRef(receive);
   const [state, setState] = useContextState<ChannelState>(context);
   useEffect(() => {
+    stalled.current = labels.stalled;
     onEvent.current = receive;
-  }, [receive]);
+  }, [receive, labels.stalled]);
   useEffect(() => () => active.current?.abort(), [context.signal]);
 
   const send = useCallback(
@@ -100,22 +105,24 @@ export function useConsoleChannel(
       const socket = connection.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) return false;
       if (socket.bufferedAmount > 256 * 1024) {
-        setState({ phase: "closed", error: labels.stalled });
+        setState({ phase: "closed", error: stalled.current });
         active.current?.abort();
         return false;
       }
       socket.send(JSON.stringify(input));
       return true;
     },
-    [labels.stalled, setState],
+    [setState],
   );
 
   const close = () => {
+    token.current = undefined;
     active.current?.abort();
     setState({ phase: "closed" });
   };
 
-  function open(size: Size) {
+  function open(size: Size, reconnect = false) {
+    if (!reconnect) token.current = undefined;
     const { sessionId, workspace, project, binding } = context;
     if (!sessionId || !workspace || !binding || active.current) return;
     const attempt = new AbortController();
@@ -151,10 +158,15 @@ export function useConsoleChannel(
               setState({ phase: "closed", error: labels.unavailable });
             attempt.abort();
           }, 15_000);
-          const closer = () => socket.close();
+          const closer = () => {
+            if (socket.readyState === WebSocket.OPEN)
+              socket.send(JSON.stringify({ type: "stop" }));
+            socket.close(1000);
+          };
           signal.addEventListener("abort", closer, { once: true });
           socket.onopen = () => {
-            if (!signal.aborted) send({ type: "open", ...size });
+            if (!signal.aborted)
+              send({ type: "open", ...size, resume: token.current });
           };
           socket.onmessage = (e) => {
             if (signal.aborted) return;
@@ -163,6 +175,7 @@ export function useConsoleChannel(
               switch (value.type) {
                 case "ready":
                   ready = true;
+                  token.current = value.resume;
                   clearTimeout(timer);
                   setState({ phase: "ready" });
                   break;
@@ -176,7 +189,9 @@ export function useConsoleChannel(
                       label: labels.share,
                       text:
                         "The user shared the live Dock " +
-                        surface +
+                        (surface === "terminal"
+                          ? "terminal's recent raw output, including overwritten text"
+                          : "browser's rendered page text, including offscreen content") +
                         ". Load workspace_console_" +
                         tool +
                         " with search_tools if needed, then call it with reference " +
@@ -199,6 +214,7 @@ export function useConsoleChannel(
                   }));
                   break;
                 case "error":
+                  if (!ready) token.current = undefined;
                   setState((previous) => ({
                     ...previous,
                     phase: ready ? "ready" : "closed",
@@ -206,6 +222,7 @@ export function useConsoleChannel(
                   }));
                   break;
                 case "exit":
+                  token.current = undefined;
                   setState({ phase: "closed", error: value.message });
                   break;
               }
@@ -223,12 +240,18 @@ export function useConsoleChannel(
             signal.removeEventListener("abort", closer);
             if (connection.current === socket) connection.current = null;
             if (!signal.aborted) {
-              setState((previous) => ({
-                phase: "closed",
-                error:
-                  previous?.error ??
-                  (e.wasClean && ready ? undefined : labels.unavailable),
-              }));
+              setState((previous) =>
+                token.current
+                  ? { phase: "detached" }
+                  : {
+                      phase: "closed",
+                      error:
+                        previous?.error ??
+                        (previous?.phase === "closed" || (e.wasClean && ready)
+                          ? undefined
+                          : labels.unavailable),
+                    },
+              );
             }
             resolve();
           };

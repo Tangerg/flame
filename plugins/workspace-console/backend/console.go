@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -37,8 +38,6 @@ type target struct {
 	folder                            os.FileInfo
 }
 
-func (t target) key() string { return t.session + "/" + t.kind }
-
 type ticket struct {
 	target
 	origin  string
@@ -46,7 +45,7 @@ type ticket struct {
 }
 
 type surface interface {
-	stream(emit func(event) error)
+	stream(context.Context, func(event) error)
 	input(context.Context, packet) (event, error)
 	observe(context.Context) (observation, error)
 	close() error
@@ -57,6 +56,9 @@ type view struct {
 	surface
 	lifetime context.Context
 	share    string
+	id       string
+	origin   string
+	detached chan struct{}
 }
 
 type console struct {
@@ -70,6 +72,7 @@ type console struct {
 	address     string
 	serverDone  chan error
 	closed      bool
+	opening     int
 	tickets     map[string]ticket
 	views       map[string]*view
 	shares      map[string]*view
@@ -151,10 +154,7 @@ func (c *console) prepare(in contract.ChannelRequest) (contract.ChannelAddress, 
 			delete(c.tickets, key)
 		}
 	}
-	if c.views[scope.key()] != nil {
-		return empty, refused("this surface is already open for the session")
-	}
-	if len(c.tickets) >= maxTickets || len(c.views) >= maxViews {
+	if len(c.tickets)+c.opening >= maxTickets {
 		return empty, refused("close an open workspace surface before opening another")
 	}
 	if c.server == nil {
@@ -214,20 +214,72 @@ func (c *console) claim(request *http.Request) (*view, string) {
 		return nil, ""
 	}
 	delete(c.tickets, id)
-	if c.views[t.key()] != nil || len(c.views) >= maxViews {
-		return nil, ""
-	}
-	v := &view{target: t.target}
-	c.views[t.key()] = v
+	c.opening++
 	c.connections.Add(1)
-	return v, host
+	return &view{target: t.target, origin: origin}, host
 }
 
-func (c *console) retire(v *view) {
+// A reconnect token stays on the local socket. It is never a Runtime command
+// argument, a share reference or an address in the browser history.
+func (c *console) admit(v *view, first packet) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.closed {
+		return errors.New("workspace console is shutting down")
+	}
+	if first.Resume != "" {
+		previous := c.views[first.Resume]
+		if previous == nil || previous.detached == nil || v.kind != "terminal" || previous.session != v.session ||
+			previous.project != v.project || previous.origin != v.origin || !os.SameFile(previous.folder, v.folder) || !terminalSize(first) {
+			return errors.New("the terminal cannot be reconnected in this workspace")
+		}
+		close(previous.detached)
+		v.surface = previous.surface
+		v.id = previous.id
+	} else {
+		if len(c.views) >= maxViews {
+			return errors.New("close a workspace surface before opening another")
+		}
+		v.id = rand.Text()
+	}
+	c.opening--
+	c.views[v.id] = v
+	return nil
+}
+
+func (c *console) retire(v *view, keep bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if v.id == "" {
+		c.opening--
+		return
+	}
 	delete(c.shares, v.share)
-	delete(c.views, v.key())
+	if !keep {
+		delete(c.views, v.id)
+		return
+	}
+	v.detached = make(chan struct{})
+	c.connections.Go(func() {
+		timer := time.NewTimer(time.Minute)
+		defer timer.Stop()
+		select {
+		case <-v.detached:
+			return
+		case <-timer.C:
+		case <-c.ctx.Done():
+		}
+		c.mu.Lock()
+		if c.views[v.id] != v {
+			c.mu.Unlock()
+			return
+		}
+		delete(c.views, v.id)
+		c.mu.Unlock()
+		if err := v.surface.close(); err != nil {
+			fmt.Fprintln(os.Stderr, "workspace console: release detached terminal:", err)
+		}
+	})
 }
 
 func (c *console) serve(w http.ResponseWriter, r *http.Request) {
@@ -237,7 +289,8 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer c.connections.Done()
-	defer c.retire(v)
+	keep := false
+	defer func() { c.retire(v, keep) }()
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{originHost}})
 	if err != nil {
 		return
@@ -249,10 +302,15 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	interrupt := context.AfterFunc(ctx, func() { _ = conn.CloseNow() })
 	defer interrupt()
+	var writeFailed atomic.Bool
 	emit := func(e event) error {
 		writing, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
-		return wsjson.Write(writing, conn, e)
+		err := wsjson.Write(writing, conn, e)
+		if err != nil && ctx.Err() == nil {
+			writeFailed.Store(true)
+		}
+		return err
 	}
 
 	opening, finishOpening := context.WithTimeout(ctx, 10*time.Second)
@@ -271,9 +329,21 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 		_ = emit(problem(errors.New("the workspace directory changed before opening")))
 		return
 	}
+	if err := c.admit(v, first); err != nil {
+		_ = emit(problem(err))
+		return
+	}
 	switch v.kind {
 	case "terminal":
-		v.surface, err = openTerminal(v.directory, first)
+		if first.Resume == "" {
+			v.surface, err = openTerminal(v.directory, first)
+		} else {
+			first.Type = "resize"
+			_, err = v.surface.input(ctx, first)
+			if err != nil {
+				err = errors.Join(err, v.surface.close())
+			}
+		}
 	case "browser":
 		v.surface, err = openBrowser(ctx, c.data, c.chrome, first)
 	}
@@ -285,21 +355,38 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 	var streaming sync.WaitGroup
 	defer func() {
 		cancel()
-		if err := v.surface.close(); err != nil {
-			fmt.Fprintln(os.Stderr, "workspace console: release surface:", err)
+		if v.kind == "terminal" && c.ctx.Err() == nil && writeFailed.Load() {
+			keep = true
+		}
+		if !keep {
+			if err := v.surface.close(); err != nil {
+				fmt.Fprintln(os.Stderr, "workspace console: release surface:", err)
+			}
 		}
 		streaming.Wait()
 	}()
-	if err := emit(event{Type: "ready"}); err != nil {
+	ready := event{Type: "ready"}
+	if v.kind == "terminal" {
+		ready.Resume = v.id
+	}
+	if err := emit(ready); err != nil {
 		return
 	}
 	streaming.Go(func() {
-		v.surface.stream(emit)
+		v.surface.stream(ctx, emit)
 		cancel()
 	})
 	for ctx.Err() == nil {
 		var message packet
 		if err := wsjson.Read(ctx, conn, &message); err != nil {
+			keep = v.kind == "terminal" && c.ctx.Err() == nil && websocket.CloseStatus(err) != websocket.StatusNormalClosure && ctx.Err() == nil
+			return
+		}
+		if message.Type == "stop" {
+			return
+		}
+		if message.Type == "detach" && v.kind == "terminal" {
+			keep = true
 			return
 		}
 		if message.Type == "share" {

@@ -123,7 +123,7 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 }
 
 // Chrome pushes a frame only when the page repaints, so an idle page costs nothing.
-func (b *browser) stream(emit func(event) error) {
+func (b *browser) stream(_ context.Context, emit func(event) error) {
 	for frame := range b.chrome.frames {
 		if b.present(frame, emit) != nil {
 			return
