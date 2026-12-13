@@ -148,6 +148,11 @@ has no records.
 An explicit Run filter survives page changes and refreshes, including pages
 without that Run. Its current selection stays available in the control; an
 empty match does not silently widen the scope to All Runs.
+The trigger shows the localized creation date and time when that timestamp
+uniquely identifies a Run on the accepted page. The menu keeps its full ID
+visible and available to typeahead. If two starts display the same time or
+the page lacks the Run record, the trigger keeps the literal ID. Filtering
+and search always use the recorded identity.
 
 Run summaries retain their full accepted Run ID alongside provider/model, state
 and time. Summary metadata groups identities, timestamps and approval decisions

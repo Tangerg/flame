@@ -287,9 +287,11 @@ heading hierarchy, popup visibility and field fills consistent across roots.
 growing search column, the page `actions` after it, and the refining filters as
 `children`. The entire bar supplies the surface context, including when it
 filters a section inside a panel body. Explicit field variants still win.
-Search and actions share a row while they fit, where the growing
-search carries the actions to the inline end; the filters follow, joining that
-row when the width allows. Each group wraps as a unit, so actions never strand
+Search and actions share a row while they fit. The growing search carries
+the actions to the inline end. At the compact panel breakpoint, refining
+filters start on their own row so switching to a longer selection keeps the
+results in place. In wider panels they join the search when they fit.
+Each group wraps as a unit, so actions never strand
 between filters. Wrapped actions and filters start at the search's inline-start
 edge rather than jumping to the opposite edge. The search/actions group and the
 filters keep their intrinsic heights and begin at the same top edge when either
