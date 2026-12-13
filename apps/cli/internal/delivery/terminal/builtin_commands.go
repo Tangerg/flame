@@ -182,7 +182,7 @@ func availableWithoutActiveRun(a *app) extensions.CommandAvailability {
 }
 
 func availableWithReadableSelection(a *app) extensions.CommandAvailability {
-	if _, readable := a.transcript.readerTargetForSelected(); !readable {
+	if a.transcript.readerTargetForSelected() == nil {
 		return extensions.CommandUnavailable("select a readable transcript entry first")
 	}
 	return extensions.CommandAvailable()
@@ -228,6 +228,5 @@ func (a *app) ShowShortcuts() {
 }
 
 func (a *app) ToggleToolDetails() {
-	a.transcript.ToggleDetails()
-	a.message(a.transcript.DetailsLabel())
+	a.message(a.transcript.ToggleDetails())
 }

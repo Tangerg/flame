@@ -89,7 +89,9 @@ focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`
 
 Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
 `Shift+Left` and `Shift+Right` for user turns, and `Ctrl+K` and `Ctrl+J` for
-individual lines. `Left` and `Right` fold and unfold tools and reasoning.
+individual lines without changing the selection. `Left` and `Right` fold and
+unfold tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
+blocks. `Ctrl+O` toggles tool details independently.
 `Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
 `Alt+M` for Markdown source and `Alt+C` to copy the selected entry. `Ctrl+F`
 opens search. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.

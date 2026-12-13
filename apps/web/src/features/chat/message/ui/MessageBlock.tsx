@@ -225,6 +225,7 @@ function MessageActionsRow({
 }) {
   return (
     <div
+      data-slot={!user && visibility === "pinned" ? "latest-reply-actions" : undefined}
       data-reveal={visibility === "hover" ? "hover" : undefined}
       {...stylex.props(
         messageStyles.actions,

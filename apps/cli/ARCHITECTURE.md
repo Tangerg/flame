@@ -93,7 +93,7 @@ The rule covers the error path too: the Runtime validates a problem before proje
 
 A Tool block records the Runtime source kind and model-visible name. Only a built-in source selects the SDK's argument and result types and derives a presentation category. The CLI encodes arguments once for inspection and editing and retains Runtime's result JSON verbatim. Unknown fields remain available in the full reader.
 
-Each live Tool call owns one transcript position, which can belong to a group. Collapsed entries hold the label and inline sections. Expansion builds their display blocks on demand. The reader subscribes to changes and reads the current document from its source. File previews use the recorded starting line and omit line numbers when a shortened excerpt skips lines.
+Each Tool call occupies one row in a transcript entry. Adjacent resource operations in the same Run can share an entry. The entry alone owns expansion for all its rows. Collapsed entries hold labels and inline sections. Expansion builds their display blocks on demand. Selecting an entry does not materialize its full tool results. Only the open reader subscribes to changes and reads the current document from the entry. File previews use the recorded starting line and omit line numbers when a shortened excerpt skips lines.
 
 Management, catalog, and workspace queries transfer fresh Runtime results to their consumer. The adapter does not clone them again. Synchronous calls borrow inputs; a component retaining mutable data acquires its own copy at that boundary, including immutable profiles and live event projections. Test bindings follow the same ownership contracts as Runtime.
 
@@ -136,12 +136,16 @@ Discard, session replacement, and shutdown cancel workers and release image data
 the terminal transport stays open until application cleanup finishes.
 
 When a snapshot replaces the transcript in the same Session and workspace,
-Runtime Run and block identities identify retained entries. A block's inline
-images use their position within that block. The replacement inherits local
-folding, selection and reading position for retained content. Oolong resolves
-the scroll request against the next frame. An ordinary refresh keeps the live
-editor, including its caret and undo history. Session activation or rollback
-recovery can install a different Workbench draft.
+the Run ID and block ID identify retained entries. A block's inline images
+use their position within that block. The replacement inherits local
+folding and reading position for retained content. While following the end
+from the composer, entering the transcript selects the latest reply. The
+shell keeps the focus target mounted across refreshes so a modal can return
+to it. An open tool reader reattaches to the retained entry and closes if
+the entry disappears. Oolong resolves the scroll request against the next
+frame. An ordinary refresh keeps the live editor, including its caret and
+undo history. Session activation or rollback recovery can install a different
+Workbench draft.
 
 Leaving the first interrupt form for the transcript keeps the review and its
 field values alive. Only the form can submit a decision. The queue drawer and

@@ -20,6 +20,20 @@
 .msg-content[data-user-message-bubble] [data-slot="message-text"] > .md p {
   text-wrap: wrap;
 }
+/* A thematic break belongs to the reply, even when the pane is wider than the prose. */
+[data-slot="message-text"] > .md > hr {
+  inline-size: min(3em, 100%);
+  margin-block: calc(var(--prose-space) * 5);
+  margin-inline: 0 auto;
+}
+@container conversation (width < 640px) {
+  [data-slot="message-text"] > .md > [data-prose-level]:not(:first-child) {
+    margin-block-start: calc(var(--prose-space) * 6);
+  }
+}
+[data-slot="message-text"] > .md > :is(hr, [data-prose-level]) + [data-prose-level] {
+  margin-block-start: 0;
+}
 .md .katex-display {
   min-width: 0;
   max-width: 100%;

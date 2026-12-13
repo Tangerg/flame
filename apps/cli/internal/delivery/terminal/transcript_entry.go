@@ -27,11 +27,32 @@ type transcriptEntry struct {
 	nativeID base.BlockID
 }
 
-type expandableBlock interface {
-	grid.Drawable
-	SetExpanded(bool)
-	Expandable() bool
-	Expanded() bool
+func (e *transcriptEntry) disclosure() entryDisclosure {
+	switch block := e.content.(type) {
+	case *markdownBlock:
+		return block.details
+	case *toolBlock:
+		if block.expandable() {
+			if block.expanded {
+				return disclosureExpanded
+			}
+			return disclosureCollapsed
+		}
+	}
+	return disclosureFixed
+}
+
+func (e *transcriptEntry) setDisclosure(next entryDisclosure) bool {
+	if before := e.disclosure(); next == disclosureFixed || before == disclosureFixed || next == before {
+		return false
+	}
+	switch block := e.content.(type) {
+	case *markdownBlock:
+		block.details = next
+	case *toolBlock:
+		block.expanded = next == disclosureExpanded
+	}
+	return true
 }
 
 var (

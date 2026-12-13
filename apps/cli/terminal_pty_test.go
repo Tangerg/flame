@@ -409,6 +409,30 @@ func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "exercise the question branch\r")
+	waitForVisibleTerminalText(t, session, "Describe intent", "esc read chat")
+	writeTerminalInput(t, session, "Review the proposal\x1b")
+	waitForVisibleTerminalText(t, session, "tab question", "Describe intent")
+	writeTerminalInput(t, session, "\x03\t")
+	waitForVisibleTerminalText(t, session, "Question · 1/3", "Review the proposal")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Choose platform", "Linux")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "Choose checks", "Unit", "Integration")
+	writeTerminalInput(t, session, " \r")
+	waitForVisibleTerminalText(t, session, "branch completed", "enter send")
+	writeTerminalInput(t, session, "\t\x1bm")
+	waitForVisibleTerminalText(t, session, "Reader", "branch completed")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
@@ -425,7 +449,9 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "complete", "All clear", "collapsed", "tab prompt")
 	writeTerminalInput(t, session, "\x1b[C")
 	waitForVisibleTerminalText(t, session, "Inspecting the changes")
-	writeTerminalInput(t, session, "\x1b[B\x1bm")
+	writeTerminalInput(t, session, "\x1b[B\x05")
+	waitForVisibleTerminalText(t, session, "collapsed", "All clear", "alt+m source")
+	writeTerminalInput(t, session, "\x0b\x1bm")
 	waitForVisibleTerminalText(t, session, "Reader", "**All clear**", "    pass")
 	quitInteractiveSession(t, session)
 }
@@ -464,7 +490,8 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	resume := make(chan struct{})
+	hosted := startModelRuntime(t, runtimefixture.ReadWindows(t, resume))
 	const source = "UNREQUESTED_START\nFIRST_WINDOW\nUNREQUESTED_GAP\nLAST_WINDOW\n"
 	if err := os.WriteFile(filepath.Join(hosted.workspace, "notes.txt"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
@@ -472,7 +499,21 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 108, Rows: 48}, nil, "--mouse=false", "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "read separate windows\r")
-	collapsed := waitForVisibleTerminalText(t, session, "2 resource operations", "branch completed")
+	waitForVisibleTerminalText(t, session, "2 resource operations", "2 done")
+	writeTerminalInput(t, session, "\tv")
+	waitForVisibleTerminalText(t, session, "Reader", "2 resource operations", "total_lines", "FIRST_WINDOW")
+	close(resume)
+
+	// The terminal title acknowledges the post-Run refresh behind the full-screen reader.
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if err := session.Transcript().WaitFor(ctx, runtimefixture.MaintenanceReply); err != nil {
+		t.Fatalf("waiting for the session title after the read: %v", err)
+	}
+	writeTerminalInput(t, session, "\x1b[F")
+	waitForVisibleTerminalText(t, session, "Reader", "LAST_WINDOW", "100%")
+	writeTerminalInput(t, session, "\x1b")
+	collapsed := waitForVisibleTerminalText(t, session, "branch completed", "2 resource operations", "right expand", "tab prompt")
 	if strings.Contains(strings.Join(collapsed.Rows(), "\n"), "_WINDOW") {
 		t.Fatal("collapsed reads exposed the file contents")
 	}
@@ -482,6 +523,8 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	if strings.Count(visible, "FIRST_WINDOW") != 1 || strings.Count(visible, "LAST_WINDOW") != 1 || strings.Contains(visible, "UNREQUESTED_") {
 		t.Fatalf("grouped reads lost their requested windows:\n%s", visible)
 	}
+	writeTerminalInput(t, session, "\x0f")
+	waitForVisibleTerminalText(t, session, "tool details collapsed")
 	quitInteractiveSession(t, session)
 }
 
@@ -620,7 +663,7 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 	if len(pending) != 2 {
 		t.Fatalf("root did not park on both review decisions: %+v", pending)
 	}
-	for index, interrupt := range pending {
+	for _, interrupt := range pending {
 		switch interrupt.(type) {
 		case conversation.Approval:
 			waitForVisibleTerminalText(t, session, "╭─Tool approval", "Approve shell", "Allow once")
@@ -634,14 +677,7 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 			writeTerminalInput(t, session, "\r")
 		case conversation.Question:
 			waitForVisibleTerminalText(t, session, "╭─Question · 1/3", "Describe intent")
-			writeTerminalInput(t, session, "ship safely")
-			if index == 0 {
-				writeTerminalInput(t, session, "\x1b")
-				waitForVisibleTerminalText(t, session, "tab question", "Describe intent")
-				writeTerminalInput(t, session, "\t")
-				waitForVisibleTerminalText(t, session, "╭─Question · 1/3", "ship safely")
-			}
-			writeTerminalInput(t, session, "\r")
+			writeTerminalInput(t, session, "ship safely\r")
 			waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "Linux")
 			writeTerminalInput(t, session, "\x1b[B\r")
 			waitForVisibleTerminalText(t, session, "╭─Question · 3/3", "Choose checks", "Unit", "Integration")

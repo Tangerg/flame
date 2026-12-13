@@ -544,15 +544,9 @@ func (a *app) currentTranscript() *transcriptView { return a.transcript }
 func (a *app) presentTranscript(transcript *transcriptView) *transcriptView {
 	a.timeline.dialog.Dismiss()
 	previous := a.transcript
-	reading := previous.Focused() && transcript.selected != nil
 	a.transcript = transcript
 	a.wireTranscript(transcript)
 	a.shell.SetTranscript(transcript)
-	if reading {
-		if err := a.shell.FocusTranscript(); err != nil {
-			a.message("could not return to the transcript: " + err.Error())
-		}
-	}
 	a.search.listen()
 	return previous
 }

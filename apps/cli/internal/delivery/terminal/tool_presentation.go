@@ -64,6 +64,11 @@ type toolSection struct {
 	Links     bool
 }
 
+func groupableTool(call conversation.ToolCall) bool {
+	category := call.Builtin().Category()
+	return category == builtin.CategoryRead || category == builtin.CategorySearch
+}
+
 func toolLabel(call conversation.ToolCall) string {
 	category := call.Builtin().Category()
 	switch category {

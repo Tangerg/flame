@@ -14,6 +14,7 @@ function CopyButton() {
 
   return (
     <MessageActionButton
+      data-message-copy=""
       icon="copy"
       role={msg.role}
       aria-label={t("msgActions.copy")}

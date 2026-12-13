@@ -184,7 +184,7 @@ func (t *transcriptView) setSelectedEntry(id transcriptEntryID, source selection
 	if source == keyboardSelection {
 		t.selection.Clear()
 	}
-	t.Element().Invalidate()
+	t.surface.Element().Invalidate()
 	if source == keyboardSelection {
 		t.revealSelected()
 	}
@@ -204,14 +204,10 @@ func (t *transcriptView) selectedBlock() grid.Drawable {
 }
 
 func (t *transcriptView) selectedDisclosure() entryDisclosure {
-	block, ok := t.selectedBlock().(expandableBlock)
-	if !ok || !block.Expandable() {
+	if t.selected == nil {
 		return disclosureFixed
 	}
-	if block.Expanded() {
-		return disclosureExpanded
-	}
-	return disclosureCollapsed
+	return t.entries[*t.selected].disclosure()
 }
 
 func (t *transcriptView) toggleSelected() bool {
@@ -219,9 +215,11 @@ func (t *transcriptView) toggleSelected() bool {
 }
 
 func (t *transcriptView) setSelectedExpanded(expanded bool) bool {
-	block, ok := t.selectedBlock().(expandableBlock)
-	if ok && block.Expandable() && block.Expanded() != expanded {
-		block.SetExpanded(expanded)
+	next := disclosureCollapsed
+	if expanded {
+		next = disclosureExpanded
+	}
+	if t.selected != nil && t.entries[*t.selected].setDisclosure(next) {
 		t.projectEntry(*t.selected)
 		t.revealSelected()
 	}
@@ -273,20 +271,13 @@ func (t *transcriptView) copy(value string) {
 	}
 }
 
-func (t *transcriptView) selectedReaderTarget() (readerTarget, bool) {
+func (t *transcriptView) readerTargetForSelected() readerTarget {
 	if t.selected == nil {
-		t.ensureSelection()
-	}
-	return t.readerTargetForSelected()
-}
-
-func (t *transcriptView) readerTargetForSelected() (readerTarget, bool) {
-	if t.selected == nil {
-		return readerTarget{}, false
+		return nil
 	}
 	entry := t.entries[*t.selected]
 	if entry == nil || entry.content == nil {
-		return readerTarget{}, false
+		return nil
 	}
 	return readerTargetForBlock(entry.content, t.readerWidth())
 }
@@ -295,22 +286,22 @@ func (t *transcriptView) readerWidth() int {
 	return max(t.content.Layout().Width()-transcriptEntryInset, minimumCopyWidth)
 }
 
-func readerTargetForBlock(block grid.Drawable, width int) (readerTarget, bool) {
-	if source, ok := block.(readerDocumentSource); ok {
-		return readerTarget{document: source.readerDocument(), source: source}, true
+func readerTargetForBlock(block grid.Drawable, width int) readerTarget {
+	if source, ok := block.(readerTarget); ok {
+		return source
 	}
-	if message, ok := block.(*markdownBlock); ok && message.collapsed {
+	if message, ok := block.(*markdownBlock); ok && message.details == disclosureCollapsed {
 		expanded := *message
-		expanded.SetExpanded(true)
+		expanded.details = disclosureExpanded
 		block = &expanded
 	}
 	copyable, ok := block.(text.Projector)
 	if !ok {
-		return readerTarget{}, false
+		return nil
 	}
 	value := copyableRowsText(copyable.Rows(width))
 	if strings.TrimSpace(value) == "" {
-		return readerTarget{}, false
+		return nil
 	}
 	title := "Transcript entry"
 	switch block := block.(type) {
@@ -325,8 +316,8 @@ func readerTargetForBlock(block grid.Drawable, width int) (readerTarget, bool) {
 			title = block.Label
 		}
 	}
-	return readerTarget{document: readerDocument{
+	return readerDocument{
 		Title:    title,
 		Sections: []toolSection{{Style: toolSectionCode, Text: value}},
-	}}, true
+	}
 }

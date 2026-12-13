@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { Children, type ReactNode, type Ref, useId, useState } from "react";
-import { Button, ContentVisibility, Tooltip, vocab } from "@flame/ui";
+import { Button, ContentVisibility, Tooltip } from "@flame/ui";
 import { color, font, space, type, weight } from "@flame/ui/tokens.stylex";
-import { Icon, type IconName } from "@/ui/index";
+import { Icon, reveal } from "@/ui/index";
 import { AgentRow } from "@/ui/agent/index";
 
 const styles = stylex.create({
@@ -22,13 +22,6 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     color: color.muted,
   },
-  label: {
-    display: "flex",
-    alignItems: "center",
-    gap: "var(--density-row-gap)",
-    paddingInline: space.s2,
-    textAlign: "start",
-  },
   trigger: { fontWeight: weight.medium },
   count: { fontVariantNumeric: "tabular-nums", flexShrink: 0 },
   content: { paddingBlockStart: space.s1 },
@@ -36,72 +29,69 @@ const styles = stylex.create({
 
 export function CollectionSection({
   title,
-  icon,
-  reveal,
+  reveal: revealKey,
   action,
-  collapsible = false,
   defaultOpen = false,
   collapsedCount = 0,
   children,
 }: {
   title: string;
-  icon: IconName;
   reveal?: string;
   action?: {
     ref?: Ref<HTMLButtonElement>;
     label: string;
-    showLabel: boolean;
     disabled: boolean;
     run(): void;
   };
-  collapsible?: boolean;
   defaultOpen?: boolean;
   collapsedCount?: number;
   children?: ReactNode;
 }) {
   const contentId = useId();
-  const [open, setOpen] = useState(defaultOpen || Boolean(reveal));
-  const [previous, setPrevious] = useState(reveal);
-  if (previous !== reveal) {
-    setPrevious(reveal);
-    if (reveal) setOpen(true);
+  const [open, setOpen] = useState(defaultOpen || Boolean(revealKey));
+  const [previous, setPrevious] = useState(revealKey);
+  if (previous !== revealKey) {
+    setPrevious(revealKey);
+    if (revealKey) setOpen(true);
   }
   const hasContent = Children.toArray(children).length > 0;
-  const toggles = collapsible && hasContent;
-  const expanded = !toggles || open;
+  if (!hasContent && action) {
+    return (
+      <AgentRow
+        ref={action.ref}
+        icon="plus"
+        look="quiet"
+        disabled={action.disabled}
+        onClick={action.run}
+      >
+        {action.label}
+      </AgentRow>
+    );
+  }
+  if (!hasContent) return null;
 
   return (
     <>
-      <div {...stylex.props(styles.header)}>
-        <h2 {...stylex.props(styles.heading, !toggles && styles.label, type.uiSm)}>
-          {toggles ? (
-            <AgentRow
-              icon={icon}
-              look="quiet"
-              styles={[styles.trigger, type.uiSm]}
-              aria-expanded={open}
-              aria-controls={contentId}
-              onClick={() => setOpen((value) => !value)}
-              trailing={
-                <span {...stylex.props(vocab.line)}>
-                  {!open && collapsedCount > 0 && (
-                    <span {...stylex.props(styles.count)}>{collapsedCount}</span>
-                  )}
-                  <Icon name={open ? "chevron-down" : "chevron-right"} size="xs" />
-                </span>
-              }
-            >
-              {title}
-            </AgentRow>
-          ) : (
-            <>
-              <Icon name={icon} size="md" {...stylex.props(vocab.hold)} />
-              <span {...stylex.props(vocab.truncate)}>{title}</span>
-            </>
-          )}
+      <div {...stylex.props(styles.header, reveal.host)}>
+        <h2 {...stylex.props(styles.heading, type.uiSm)}>
+          <AgentRow
+            icon={open ? "chevron-down" : "chevron-right"}
+            look="quiet"
+            styles={[styles.trigger, type.uiSm]}
+            aria-expanded={open}
+            aria-controls={contentId}
+            onClick={() => setOpen((value) => !value)}
+            trailing={
+              !open && collapsedCount > 0 && (
+                <span {...stylex.props(styles.count)}>{collapsedCount}</span>
+              )
+            }
+          >
+            {title}
+          </AgentRow>
         </h2>
         {action && (
-          <Tooltip disabled={action.showLabel || action.disabled}>
+          <Tooltip disabled={action.disabled}>
             <Button
               ref={action.ref}
               aria-label={action.label}
@@ -109,20 +99,19 @@ export function CollectionSection({
               onClick={action.run}
               variant="ghost"
               size="sm"
-              isIconOnly={!action.showLabel}
+              isIconOnly
+              data-reveal="hover"
+              {...stylex.props(reveal.shown)}
             >
-              <Icon name="plus" size="xs" />
-              {action.showLabel && action.label}
+              <Icon name="plus" size="sm" />
             </Button>
             <Tooltip.Content>{action.label}</Tooltip.Content>
           </Tooltip>
         )}
       </div>
-      {hasContent && (
-        <div id={contentId} hidden={!expanded} {...stylex.props(styles.content)}>
-          <ContentVisibility visible={expanded}>{children}</ContentVisibility>
-        </div>
-      )}
+      <div id={contentId} hidden={!open} {...stylex.props(styles.content)}>
+        <ContentVisibility visible={open}>{children}</ContentVisibility>
+      </div>
     </>
   );
 }

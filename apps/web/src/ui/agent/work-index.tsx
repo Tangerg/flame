@@ -46,7 +46,14 @@ export function AgentWorkIndexGroupList({
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={clsx(stylex.props(styles.group).className, className)}>{children}</div>;
+  return (
+    <div
+      data-slot="work-index-group"
+      className={clsx(stylex.props(styles.group).className, className)}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function AgentWorkIndexFooter({ children }: { children: ReactNode }) {

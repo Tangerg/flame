@@ -104,16 +104,13 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
   return (
     <CollectionSection
       title={t("workIndex.section.projects")}
-      icon="blocks"
       reveal={shown}
       action={{
         ref,
         label: t("projects.create.title"),
-        showLabel: active?.length === 0,
         disabled: !actions.canCreateSession,
         run: onCreate,
       }}
-      collapsible
     >
       {hasProjects && (
         <DataView

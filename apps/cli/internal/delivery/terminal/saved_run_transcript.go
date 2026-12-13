@@ -2,9 +2,9 @@ package terminal
 
 import (
 	"context"
-	"github.com/Tangerg/oolong/ui/core/grid"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -38,16 +38,17 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 			return readerDocument{}, err
 		}
 		for _, entry := range rendered {
-			target, ok := readerTargetForBlock(entry, width)
-			if !ok {
+			target := readerTargetForBlock(entry, width)
+			if target == nil {
 				continue
 			}
-			if target.document.Detail != "" {
+			part := target.readerDocument()
+			if part.Detail != "" {
 				document.Sections = append(document.Sections, toolSection{
-					Title: target.document.Title, Style: toolSectionParagraph, Text: target.document.Detail,
+					Title: part.Title, Style: toolSectionParagraph, Text: part.Detail,
 				})
 			}
-			document.Sections = append(document.Sections, target.document.Sections...)
+			document.Sections = append(document.Sections, part.Sections...)
 		}
 	}
 	return document, nil

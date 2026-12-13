@@ -64,6 +64,32 @@ func HoldModelCall(t *testing.T) (string, <-chan struct{}) {
 	return server.URL, dispatched
 }
 
+func ReadWindows(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		serveModelTurn(w, r, func(request modelRequest) (modelTurn, bool) {
+			for _, message := range slices.Backward(request.Messages) {
+				switch {
+				case message.Role == wireRoleTool:
+					select {
+					case <-resume:
+						return modelTurn{content: "branch completed"}, true
+					case <-t.Context().Done():
+						return modelTurn{}, false
+					case <-r.Context().Done():
+						return modelTurn{}, false
+					}
+				case message.Role == wireRoleUser && strings.Contains(string(message.Content), "read separate windows"):
+					return modelTurn{calls: []modelCall{
+						{"read_first", "read", `{"path":"notes.txt","start_line":2,"max_lines":1}`},
+						{"read_last", "read", `{"path":"notes.txt","start_line":4,"max_lines":1}`},
+					}}, true
+				}
+			}
+			return modelTurn{}, false
+		})
+	}
+}
+
 func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 	serveModelTurn(w, r, func(request modelRequest) (modelTurn, bool) {
 		for _, message := range slices.Backward(request.Messages) {
@@ -76,11 +102,6 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{content: "branch completed"}, true
 			case message.Role != wireRoleUser:
 				continue
-			case strings.Contains(content, "read separate windows"):
-				return modelTurn{calls: []modelCall{
-					{"read_first", "read", `{"path":"notes.txt","start_line":2,"max_lines":1}`},
-					{"read_last", "read", `{"path":"notes.txt","start_line":4,"max_lines":1}`},
-				}}, true
 			case strings.Contains(content, "run after cancellation"):
 				return modelTurn{content: "input received"}, true
 			case strings.Contains(content, "exercise the shell branch"):

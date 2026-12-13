@@ -152,7 +152,7 @@ func (p *promptView) drawHints(view grid.View) {
 	}
 	action := func(binding keymap.Action, label string) { hint(firstKey(p.keys, binding), label) }
 	t := p.transcript
-	if t.Focused() || p.interrupts.parked() != nil {
+	if t.Focused() {
 		target := "prompt"
 		if parked := p.interrupts.parked(); parked != nil {
 			target = "approval"
@@ -162,7 +162,8 @@ func (p *promptView) drawHints(view grid.View) {
 		}
 		hint(firstKey(t.keys, transcriptPrompt), target)
 		if t.selected != nil {
-			switch t.selectedDisclosure() {
+			details := t.selectedDisclosure()
+			switch details {
 			case disclosureCollapsed:
 				hint(firstKey(t.keys, base.Expand), "expand")
 			case disclosureExpanded:
@@ -175,13 +176,16 @@ func (p *promptView) drawHints(view grid.View) {
 			}
 			hint(firstKey(t.keys, previousTurn), "previous")
 			hint(firstKey(t.keys, nextTurn), "next")
-			if t.selectedDisclosure() != disclosureFixed {
+			if details != disclosureFixed {
 				hint(firstKey(t.keys, openReader), "reader")
 			}
 			hint(firstKey(t.keys, base.Copy), "copy")
 		}
 		action(searchTranscript, "find")
 		action(showShortcuts, "keys")
+		return
+	}
+	if !p.Element().FocusedWithin() {
 		return
 	}
 	if p.completion.popup.Open() {

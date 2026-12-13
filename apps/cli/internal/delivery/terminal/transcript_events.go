@@ -35,7 +35,7 @@ func (t *transcriptView) apply(runID string, event conversation.Event) error {
 	case conversation.BlockDelta:
 		key := conversation.BlockKey(runID, e.BlockID)
 		if live, ok := t.tools[key]; ok {
-			live.block.AppendOutput(e.Text)
+			live.block.appendOutput(live.index, e.Text)
 			t.projectEntry(live.id)
 			return nil
 		}
@@ -126,13 +126,13 @@ func (t *transcriptView) complete(block conversation.Block) error {
 		if block.Kind != conversation.BlockTool || block.Tool == nil {
 			return fmt.Errorf("terminal transcript: tool block %s completed without its call", block.ID)
 		}
-		expanded := live.block.Expanded()
-		live.block.Update(*block.Tool)
+		expanded := live.block.showingDetails()
+		live.block.update(live.index, *block.Tool)
 		t.projectEntry(live.id)
-		if expanded && !live.block.Expanded() && t.focused && t.isSelected(live.id) {
+		if expanded && !live.block.showingDetails() && t.Focused() && t.isSelected(live.id) {
 			t.revealSelected()
 		}
-		if live.group == nil || live.group.ReadyToFinish() {
+		if live.toolEntry != t.activeToolGroup && !live.block.running() {
 			t.settleEntry(live.id)
 		}
 		delete(t.tools, key)

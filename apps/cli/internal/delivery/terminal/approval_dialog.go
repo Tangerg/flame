@@ -149,7 +149,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction) {
 		},
 		Scope:  p.approvalPane.theme.Scope(),
 		Glyphs: p.approvalPane.glyphs,
-		Hints:  hints,
+		Hints:  append(hints, base.FocusNext),
 	})
 	p.approvalPane.setForm(dressed, func() {
 		if capture() {

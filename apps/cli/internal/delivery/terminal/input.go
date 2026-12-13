@@ -145,10 +145,10 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 		return true
 	case openSource:
 		if block, ok := a.transcript.selectedBlock().(*markdownBlock); ok {
-			a.reader.openTarget(readerTarget{document: readerDocument{
+			a.openTranscriptReader(readerDocument{
 				Title:    block.speaker + " · Markdown",
 				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
-			}})
+			})
 		}
 		return true
 	case toggleDetails:

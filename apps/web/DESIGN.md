@@ -426,8 +426,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   command will run.
 - Search workbench, New session, and Tools & plugins sit above the scrolling
   index. Search uses the secondary search field's neutral fill, with a stronger
-  fill on hover and the shared keyboard focus ring. Section headings align their
-  leading icons with the navigation actions and leave room for trailing controls.
+  fill on hover and the shared keyboard focus ring. Populated sections use one
+  leading chevron aligned with navigation icons. The whole heading toggles the
+  list. A trailing add action has its own hit target.
   Search workbench and Mod+K open one palette with Sessions, actions,
   and workspace files. It names the connected Runtime and the folder that supplies
   file matches. Each Session shows its Project and workspace. Mod+Shift+P opens
@@ -469,8 +470,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   A Session row displays the full title, Project, working path and last activity
   on hover or keyboard focus. A clipped Project title shows its full text in
   the same interaction.
-- An empty Project or Folder section offers its first action in the heading.
-  A populated section uses the compact add button above its rows.
+- An empty Project or Folder section offers one full-row creation action.
+  A populated section reveals its compact add action on hover or focus and
+  keeps it visible on touch screens.
   The new Project dialog keeps its name and focus when the sidebar switches
   between a docked panel and a compact drawer. Opening a Project home reveals
   it in Projects. The section can be collapsed again while that home is open.
@@ -515,10 +517,11 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - The drawer is the opaque window floor (`--app-drawer-surface`), never a
   translucent sheet. The islands outrank it on z-index so it can slide underneath.
   Their edge and gaps follow [Boundary roles](#boundary-roles).
-- The session list uses quiet headings in a single scroll area. Pinned sessions
-  start expanded when present. Projects and Folders start collapsed and keep
-  their add actions beside the headings. Recent shows unpinned sessions by
-  activity across all projects and directories. Running and waiting states stay
+- The session list uses quiet headings in a single scroll area. Recent and
+  Pinned start expanded. Projects and Folders start collapsed. Recent shows
+  unpinned sessions by activity across all projects and directories. An expanded
+  history list owns the selection fill. The same session in a group uses text
+  emphasis until the history list collapses. Running and waiting states stay
   visible on their session rows.
 - At widths up to 760px the same index opens in a full-height modal drawer.
   The conversation keeps its reading viewport when the drawer opens.
@@ -580,6 +583,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   rails, with a `--reading-gutter` inset.
 - Paragraphs, lists and quotations cap their reading measure at `65ch` within
   that column. Code, tables and media retain the full available width.
+  In replies use a short, leading-aligned thematic break. Keep consecutive
+  headings together, and tighten section spacing when the conversation
+  narrows without changing body size or line height.
 - A turn is a caption line over a full-width body, not an avatar gutter beside a
   narrowed one: who is speaking is read once, the measure is inhabited for the
   whole turn, and a 38px gutter was taking it from every code block and table.
@@ -756,6 +762,9 @@ focus or touch; edit and regenerate wait for the run to settle. Copy is one
 action: a message copies as its own source, Markdown for a reply and the typed
 text for a prompt. Code, table and diagram actions copy only their block, and a
 selection copies the rendered text.
+On a pointer device the latest settled reply keeps Copy visible. Other actions
+appear in the same reserved space on hover or keyboard focus. Keep selected
+feedback visible. Touch users see the complete row.
 Prompt actions sit at the leading edge of the bubble when the reading column
 has room. They reveal in place on hover or focus, with their hints aligned
 away from the text. The reply can then follow the bubble directly without an

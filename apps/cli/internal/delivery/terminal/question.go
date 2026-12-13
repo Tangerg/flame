@@ -337,6 +337,9 @@ func questionFieldLabel(specification conversation.QuestionField) string {
 
 func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields questionFields) {
 	keys, hints := p.formKeys()
+	if fields.custom != nil {
+		hints = append(hints, base.FocusNext)
+	}
 	form := kit.FormConfig{
 		Behavior: base.FormConfig{
 			Keys:   keys,
@@ -388,7 +391,10 @@ func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields ques
 		}
 	}
 	title := review.Title()
-	if review.question.Fields[review.current].Kind != conversation.QuestionSingle {
+	if response.field.Kind == conversation.QuestionMulti {
+		title += " · Space to toggle"
+	}
+	if response.field.Kind != conversation.QuestionSingle {
 		title += " · empty skips"
 	}
 	dialog = newPresentationDialog(p.stack, kit.DialogConfig{

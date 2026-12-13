@@ -33,13 +33,11 @@ func (l *sessionLifecycle) prepareSessionProjectionReplacement(next conversation
 		l.retireSessionContext()
 		return
 	}
-	if l.reader.observingSource() {
-		l.reader.dismiss()
-	}
 	if !l.canPreserveInterruptProjection(projection.conversation) {
 		l.prompts.dismiss()
 	}
-	projection.transcript.restoreReading(l.root.currentTranscript())
+	source := projection.transcript.restoreReading(l.root.currentTranscript(), l.reader.source)
+	l.reader.restoreSource(source)
 }
 
 func (l *sessionLifecycle) retireSessionContext() {

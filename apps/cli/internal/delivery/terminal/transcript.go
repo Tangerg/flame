@@ -31,7 +31,7 @@ type transcriptView struct {
 	content   *base.Transcript
 	scroll    *base.Scroll
 	selection *base.Selection
-	group     *scene.Group
+	pane      *scene.Group
 	order     []transcriptEntryID
 	nextEntry transcriptEntryID
 
@@ -43,7 +43,6 @@ type transcriptView struct {
 	details          bool
 	clipboard        base.Clipboard
 	entrance         grid.Drawable
-	focused          bool
 	selected         *transcriptEntryID
 	entries          map[transcriptEntryID]*transcriptEntry
 	press            pointerPress[transcriptPressTarget]
@@ -53,9 +52,8 @@ type transcriptView struct {
 	tools            map[string]liveTool
 	textStreams      map[string]*liveText
 	pendingQuestions map[string]trackedQuestion
-	toolViews        []trackedToolView
 	history          transcriptHistory
-	activeToolGroup  *trackedToolGroup
+	activeToolGroup  *toolEntry
 	images           *terminalImagePresenter
 	media            *markdownMedia
 	onRenderError    func(error)
@@ -67,12 +65,12 @@ const (
 	previousTurn     keymap.Action = "previous-turn"
 	nextTurn         keymap.Action = "next-turn"
 	openSource       keymap.Action = "open-markdown-source"
+	toggleReasoning  keymap.Action = "toggle-reasoning"
 )
 
 type liveTool struct {
-	id    transcriptEntryID
-	block *toolBlock
-	group *toolGroupBlock
+	*toolEntry
+	index int
 }
 
 type liveText struct {
@@ -81,55 +79,48 @@ type liveText struct {
 	id       transcriptEntryID
 }
 
-type trackedToolView struct {
-	id    transcriptEntryID
-	block expandableBlock
-}
-
-type trackedToolGroup struct {
+type toolEntry struct {
 	id    transcriptEntryID
 	runID string
-	block *toolGroupBlock
+	block *toolBlock
 }
 
-func (t *transcriptView) ToggleDetails() {
-	first := t.firstEntry()
-	// #nosec G115 -- Transcript.Len is non-negative and cannot exceed the
-	end := first + transcriptEntryID(t.content.Len())
-	expand, hasTool := false, false
-	for _, tracked := range t.toolViews {
-		if tracked.id < first || tracked.id >= end || !tracked.block.Expandable() {
+func toggleAll[T grid.Drawable](t *transcriptView) entryDisclosure {
+	next := disclosureCollapsed
+	var entries []transcriptEntryID
+	for _, id := range t.order {
+		entry := t.entries[id]
+		if _, ok := entry.content.(T); !ok {
 			continue
 		}
-		hasTool = true
-		if !tracked.block.Expanded() {
-			expand = true
-			break
-		}
-	}
-	if !hasTool {
-		expand = !t.details
-	}
-	t.details = expand
-	selectedChanged := false
-	for _, tracked := range t.toolViews {
-		if tracked.id < first || tracked.id >= end || !tracked.block.Expandable() {
+		switch entry.disclosure() {
+		case disclosureFixed:
 			continue
+		case disclosureCollapsed:
+			next = disclosureExpanded
 		}
-		before := tracked.block.Expanded()
-		tracked.block.SetExpanded(t.details)
-		if tracked.block.Expanded() == before {
-			continue
-		}
-		selectedChanged = selectedChanged || t.focused && t.isSelected(tracked.id)
-		t.projectEntry(tracked.id)
+		entries = append(entries, id)
 	}
-	if selectedChanged {
+	if len(entries) == 0 {
+		return disclosureFixed
+	}
+	for _, id := range entries {
+		if t.entries[id].setDisclosure(next) {
+			t.projectEntry(id)
+		}
+	}
+	if t.Focused() && t.selected != nil && slices.Contains(entries, *t.selected) {
 		t.revealSelected()
 	}
+	return next
 }
 
-func (t *transcriptView) DetailsLabel() string {
+func (t *transcriptView) ToggleDetails() string {
+	if next := toggleAll[*toolBlock](t); next == disclosureFixed {
+		t.details = !t.details
+	} else {
+		t.details = next == disclosureExpanded
+	}
 	if t.details {
 		return "tool details expanded"
 	}
@@ -155,30 +146,17 @@ func newTranscriptView(
 		history:          newTranscriptHistory(),
 		keys:             transcriptKeys(),
 	}
-	c.group = scene.NewGroup(scene.GroupConfig{Overlay: true, Element: scene.ElementConfig{
-		Key: "conversation", Focusable: func() bool { return true },
-		FocusChanged: c.Focus,
-		Preview: func(event scene.Event) scene.EventResult {
-			if _, mouse := event.Input().(input.Mouse); mouse && !event.CurrentLayout() {
-				return scene.EventResult{}
-			}
-			consumed := c.Handle(event.Input())
-			mouse, pointer := event.Input().(input.Mouse)
-			return scene.EventResult{Consumed: consumed, Capture: consumed && pointer && mouse.Action == input.MouseDown, Focus: consumed && pointer && mouse.Action == input.MouseDown}
-		},
-		Handle: func(event scene.Event) scene.EventResult {
-			if mouse, ok := event.Input().(input.Mouse); ok && mouse.Action == input.MouseCancel {
-				c.Handle(mouse)
-			}
-			return scene.EventResult{}
-		},
-	}})
 	c.resetWindow()
 
 	return c
 }
 
-func (t *transcriptView) Element() scene.Element { return t.group.Element() }
+func (t *transcriptView) mount(pane *scene.Group) {
+	t.pane = pane
+	if err := pane.Set(scene.Item{Element: t.surface.Element()}); err != nil {
+		panic(err)
+	}
+}
 
 func (t *transcriptView) Draw(frame scene.Frame) {
 	window := t.surface.Draw(frame)
@@ -203,7 +181,7 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 		return
 	}
 	style := t.theme.Subtle
-	if t.focused {
+	if t.Focused() {
 		style = t.theme.Accent
 	}
 	visible := window.Body.Visible()
@@ -214,7 +192,7 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 
 func (t *transcriptView) SetEntrance(entrance grid.Drawable) {
 	t.entrance = entrance
-	t.Element().Invalidate()
+	t.surface.Element().Invalidate()
 }
 
 func (t *transcriptView) Handle(event input.Event) bool {
@@ -240,33 +218,30 @@ func (t *transcriptView) handleKey(event input.Event) bool {
 		return false
 	}
 	t.press.cancel()
-	if !t.focused {
+	if !t.Focused() {
 		return false
 	}
 	if key.Code == input.Esc && t.selection.Active() {
 		t.selection.Clear()
 		return true
 	}
-	_, handled := t.matcher.Handle(t.keys, key, func() bool { return t.focused }, t.Do)
+	_, handled := t.matcher.Handle(t.keys, key, t.Focused, t.Do)
 	return handled
 }
 
 func (t *transcriptView) Focus(has bool) {
-	if t.focused == has {
-		return
-	}
-	t.focused = has
-	if !has {
+	if has {
+		t.ensureSelection()
+	} else {
 		t.matcher.Clear()
 		t.press.cancel()
 	}
-	if has {
-		t.ensureSelection()
-	}
-	t.Element().Invalidate()
+	t.surface.Element().Invalidate()
 }
 
-func (t *transcriptView) Focused() bool { return t.focused }
+func (t *transcriptView) Focused() bool { return t.pane != nil && t.pane.Element().Focused() }
+
+func (t *transcriptView) keepsSelection() bool { return t.Focused() || !t.scroll.FollowingEnd() }
 
 func (t *transcriptView) OnCopy(copied func(error)) { t.onCopy = copied }
 
@@ -299,13 +274,16 @@ func (t *transcriptView) Do(action keymap.Action) bool {
 	case nextTurn:
 		return t.moveTurn(1)
 	case base.ScrollUp, base.ScrollDown:
-		return t.Scroll(action)
+		return t.scroll.Do(action)
 	case base.Collapse:
 		return t.setSelectedExpanded(false)
 	case base.Expand:
 		return t.setSelectedExpanded(true)
 	case toggleDetails:
 		return t.toggleSelected()
+	case toggleReasoning:
+		toggleAll[*markdownBlock](t)
+		return true
 	case base.Copy:
 		return t.copySelected()
 	}
@@ -325,6 +303,7 @@ func transcriptKeys() *keymap.Map {
 	keys.Bind(base.Expand, input.Chord{Code: input.Right})
 	keys.Bind(base.Collapse, input.Chord{Code: input.Left})
 	keys.Bind(toggleDetails, input.Chord{Code: input.Enter})
+	keys.Bind(toggleReasoning, input.Ctrl.Rune('e'))
 	keys.Bind(base.Copy, input.Alt.Rune('c'))
 	keys.Bind(openSource, input.Alt.Rune('m'))
 	keys.Bind(openReader, input.Chord{Code: input.Character, Rune: 'v'})
@@ -335,7 +314,7 @@ func transcriptKeys() *keymap.Map {
 }
 
 func (t *transcriptView) Follow() {
-	if !t.focused {
+	if !t.Focused() {
 		t.selected = nil
 	}
 	t.scroll.ToBottom()
@@ -345,8 +324,8 @@ func (t *transcriptView) Scroll(action keymap.Action) bool {
 	if !t.scroll.Do(action) {
 		return false
 	}
-	if t.focused || t.selected != nil {
-		t.selectVisibleEdge(action == scrollBottom || action == scrollPageDown || action == base.ScrollDown)
+	if t.Focused() || t.selected != nil {
+		t.selectVisibleEdge(action == scrollBottom || action == scrollPageDown)
 	}
 	return true
 }
@@ -406,6 +385,9 @@ const (
 func (t *transcriptView) place(block grid.Drawable, state transcriptEntryState) transcriptEntryID {
 	if t.nextEntry == ^transcriptEntryID(0) {
 		panic("terminal: transcript entry identity exhausted")
+	}
+	if !t.keepsSelection() {
+		t.selected = nil
 	}
 	t.nextEntry++
 	id := t.nextEntry
@@ -473,7 +455,6 @@ func (t *transcriptView) DiscardExcess() {
 		delete(t.entries, id)
 	}
 	first := t.firstEntry()
-	t.toolViews = slices.DeleteFunc(t.toolViews, func(item trackedToolView) bool { return item.id < first })
 	for key, question := range t.pendingQuestions {
 		if question.id < first {
 			delete(t.pendingQuestions, key)
@@ -482,7 +463,7 @@ func (t *transcriptView) DiscardExcess() {
 	if t.selected != nil && *t.selected < first {
 		t.selected = nil
 		t.ensureSelection()
-		t.Element().Invalidate()
+		t.surface.Element().Invalidate()
 	}
 }
 
@@ -502,7 +483,6 @@ func (t *transcriptView) Reset() {
 	t.history.Reset()
 	t.activeToolGroup = nil
 	t.press.cancel()
-	t.toolViews = nil
 }
 
 func (t *transcriptView) firstEntry() transcriptEntryID {

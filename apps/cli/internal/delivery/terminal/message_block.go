@@ -82,8 +82,7 @@ func (u *userMessageBlock) geometry(width int) (innerWidth, inset int) {
 type markdownBlock struct {
 	theme      kit.Theme
 	speaker    string
-	reasoning  bool
-	collapsed  bool
+	details    entryDisclosure
 	doc        *markdown.Snapshot
 	source     string
 	look       markdown.Look
@@ -93,11 +92,12 @@ type markdownBlock struct {
 }
 
 func newMarkdownBlock(theme kit.Theme, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
-	reasoning := kind == conversation.BlockReasoning
-	if reasoning {
+	details := disclosureFixed
+	if kind == conversation.BlockReasoning {
+		details = disclosureExpanded
 		look.Text, look.Strong = theme.Muted, theme.Subtle
 	}
-	return &markdownBlock{theme: theme, speaker: speaker, look: look, reasoning: reasoning}
+	return &markdownBlock{theme: theme, speaker: speaker, look: look, details: details}
 }
 
 func (m *markdownBlock) setSource(ctx context.Context, source string) {
@@ -105,15 +105,11 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 	m.setSnapshot(markdown.Render(ctx, source, m.look))
 }
 
-func (m *markdownBlock) Expandable() bool          { return m.reasoning }
-func (m *markdownBlock) Expanded() bool            { return m.reasoning && !m.collapsed }
-func (m *markdownBlock) SetExpanded(expanded bool) { m.collapsed = m.reasoning && !expanded }
-
 func (m *markdownBlock) heading() text.Line {
-	if m.collapsed {
+	if m.details == disclosureCollapsed {
 		return text.Of(m.speaker+" · collapsed", m.theme.Subtle)
 	}
-	if m.reasoning {
+	if m.details == disclosureExpanded {
 		return text.Of(m.speaker, m.theme.Muted)
 	}
 	return text.Of(m.speaker, m.theme.Strong)
@@ -146,7 +142,7 @@ func (m *markdownBlock) Close() error {
 }
 
 func (m *markdownBlock) HeightForWidth(width int) int {
-	if m.collapsed {
+	if m.details == disclosureCollapsed {
 		return 1
 	}
 	innerWidth := max(width-2, 1)
@@ -163,7 +159,7 @@ func (m *markdownBlock) Draw(view grid.View) {
 		return
 	}
 	m.heading().Draw(view, 0, 0)
-	if m.collapsed {
+	if m.details == disclosureCollapsed {
 		return
 	}
 	m.doc.Draw(view.Sub(grid.Area(2, 1, max(width-2, 0), max(height-2, 0))))
@@ -175,7 +171,7 @@ func (m *markdownBlock) Draw(view grid.View) {
 
 func (m *markdownBlock) Rows(width int) []text.Row {
 	rows := []text.Row{{Content: m.heading()}}
-	if m.collapsed {
+	if m.details == disclosureCollapsed {
 		return rows
 	}
 	body := m.doc.Rows(max(width-2, 1))

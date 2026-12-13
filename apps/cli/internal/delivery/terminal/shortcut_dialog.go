@@ -119,6 +119,7 @@ func collectShortcutRows(applicationKeys, transcriptKeys, guideKeys *keymap.Map)
 		{area: commandCategoryTranscript, action: base.Expand, description: "expand tool or reasoning", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: base.Collapse, description: "collapse tool or reasoning", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: toggleDetails, description: "toggle details or read message", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: toggleReasoning, description: "expand or collapse all reasoning", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: openReader, description: "read full entry", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: openSource, description: "read reply or reasoning as Markdown", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: base.Copy, description: "copy selected entry", keys: transcriptKeys},
