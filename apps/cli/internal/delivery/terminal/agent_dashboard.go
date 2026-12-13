@@ -4,15 +4,16 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -24,35 +25,58 @@ type agentDashboard struct {
 	vim         bool
 	searching   bool
 	byWorkspace bool
-	newSession  func()
-	stopRun     func(string)
+	help        bool
+
+	workspace       string
+	model           string
+	editor          *kit.Editor
+	target          agentTarget
+	drafts          map[agentTarget]string
+	queue           *workbench.Queue
+	send            func(agentTarget, string, bool) error
+	chooseWorkspace func()
+	reviewOpenings  func()
+	stopRun         func(conversation.Session, string)
+	notice          func(string)
+
 	previewID   string
 	activeRunID string
 	preview     []text.Line
 }
 
 func (a *app) showDashboard() {
-	a.sessions.showCatalog(&agentDashboard{
-		currentID: a.lifecycle.state.current.ID, keys: a.keys.application, vim: a.settings.UI.VimMode,
-		newSession: func() {
-			a.confirm.ask("New session", "Start a new session in this workspace?", "Start", "", func() {
-				a.sessions.dismissCatalog()
-				a.lifecycle.NewSession()
-			})
-		},
-		stopRun: func(id string) {
-			active := func() bool {
-				return a.runs.conversation().RunID() == id &&
-					a.runs.conversation().Phase() == conversation.Running && !a.runs.cancelPending()
+	b := a.sessions
+	d := &agentDashboard{
+		currentID: b.session.current.ID, workspace: b.session.current.Workspace.Path, model: modelLabel(a.options),
+		keys: a.keys.application, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
+		queue: a.queue, send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
+		reviewOpenings: a.reviewAgentOpenings, notice: b.catalogNotice,
+		editor: kit.NewEditor(kit.EditorConfig{
+			Behavior: base.EditorConfig{MaxRows: 5, Clipboard: b.clipboard, Keys: a.composer.Controller().Keys()},
+			Scope:    b.theme.Scope(), Glyphs: b.glyphs, Prompt: b.glyphs.Marker + " ",
+		}),
+	}
+	d.stopRun = func(session conversation.Session, runID string) {
+		active := func() bool {
+			if d.previewID != session.ID || d.activeRunID != runID {
+				return false
 			}
-			if active() {
-				a.confirm.askWhile("Stop run", "Stop the current run in "+displayTitle(a.lifecycle.state.current)+"?", "Stop run", "", active, func() {
-					a.sessions.dismissCatalog()
-					a.runs.cancel()
-				})
+			return session.ID != d.currentID || a.runs.conversation().RunID() == runID &&
+				a.runs.conversation().Phase() == conversation.Running && !a.runs.cancelPending()
+		}
+		if !active() {
+			return
+		}
+		question := "Stop the current run in " + agentTitle(session) + "?"
+		a.confirm.askWhile("Stop run", question, "Stop run", "", active, func() {
+			if session.ID == d.currentID {
+				a.runs.cancel()
+				return
 			}
-		},
-	})
+			a.stopAgentRun(runID)
+		})
+	}
+	b.showCatalog(d)
 }
 
 func (b *sessionBrowser) dashboardOpen() bool {
@@ -72,8 +96,16 @@ func (b *sessionBrowser) refreshPreview() {
 	d := b.pane.dashboard
 	selected, ok := b.pane.picker.Current()
 	if d.previewID != selected.ID {
+		lostTarget := d.target.sessionID != "" && d.editor.Element().FocusedWithin() && !d.editor.Controller().Empty()
 		d.previewID, d.preview = selected.ID, nil
 		d.activeRunID = ""
+		if d.target.workspace == "" {
+			d.selectTarget(agentTarget{sessionID: selected.ID})
+		}
+		if lostTarget {
+			b.pane.focusOverview()
+			b.catalogNotice("selection changed · previous reply draft kept")
+		}
 	}
 	if !ok {
 		b.tasks.operations.Cancel(sessionPreviewOperation)
@@ -86,7 +118,7 @@ func (b *sessionBrowser) refreshPreview() {
 		if err != nil {
 			d.preview = []text.Line{text.Of("Preview unavailable · "+statusLineText(err.Error()), b.theme.Warning)}
 		} else {
-			if run, ok := snapshot.ActiveRun(); ok && run.Status == protocol.RunStatusRunning && selected.ID == d.currentID {
+			if run, ok := snapshot.ActiveRun(); ok && run.Status == protocol.RunStatusRunning {
 				d.activeRunID = run.ID
 			}
 			d.preview = agentPreview(snapshot, b.theme)
@@ -126,76 +158,29 @@ func (d *agentDashboard) sorted(items []conversation.Session) []conversation.Ses
 	return rows
 }
 
+func agentTitle(session conversation.Session) string {
+	if strings.TrimSpace(session.Title) == "" {
+		return shortIdentity(session.ID)
+	}
+	return statusLineText(session.Title)
+}
+
 func (d *agentDashboard) label(session conversation.Session, glyphs kit.Glyphs) string {
 	prefix := string(session.Status)
 	if session.ID == d.currentID {
 		prefix += " · here"
 	}
 	if session.Favorite {
-		prefix = glyphs.Taken + " " + prefix
+		prefix = "* " + prefix
 	}
 	if d.byWorkspace {
-		prefix = filepath.Base(displayWorkspace(session.Workspace)) + format.Separator + prefix
+		prefix = workspaceName(displayWorkspace(session.Workspace)) + format.Separator + prefix
 	}
-	return prefix + format.Separator + displayTitle(session)
-}
-
-func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
-	d := s.dashboard
-	if action, _ := d.keys.ActionFor(key); action == showDashboard {
-		s.picker.cancel()
-		return true
-	} else if action == newSession {
-		d.newSession()
-		return true
+	dot := glyphs.Taken
+	if session.Status == protocol.SessionStatusIdle {
+		dot = glyphs.Free
 	}
-	if key.Is(input.Esc, 0) && (d.searching || !s.picker.query.Controller().Empty()) {
-		d.searching = false
-		s.picker.query.Controller().Clear()
-		s.picker.query.Controller().SetPlaceholder("search loaded sessions")
-		return true
-	}
-	if d.vim && !d.searching && s.picker.query.Controller().Empty() && key.Mods == 0 {
-		switch key.Rune {
-		case 'j', 'k':
-			move := input.Key{Code: input.Down}
-			if key.Rune == 'k' {
-				move.Code = input.Up
-			}
-			s.picker.handleKey(move, move)
-			return true
-		case '/':
-			d.searching = true
-			s.picker.query.Controller().SetPlaceholder("type to filter")
-			return true
-		}
-	}
-	if key.Mods != input.Ctrl {
-		return false
-	}
-	s.picker.cancelPress()
-	session, selected := s.picker.Current()
-	switch key.Rune {
-	case 'g':
-		d.byWorkspace = !d.byWorkspace
-		s.SetCatalog(s.catalog)
-		s.picker.notifySelection()
-	case 'x':
-		if selected && d.activeRunID != "" && session.ID == d.currentID {
-			d.stopRun(d.activeRunID)
-		}
-	case 't':
-		if selected {
-			s.toggleFavorite(session)
-		}
-	case 'r':
-		if selected {
-			s.rename(session)
-		}
-	default:
-		return false
-	}
-	return true
+	return dot + " " + prefix + format.Separator + agentTitle(session)
 }
 
 func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
@@ -213,47 +198,28 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	x := view.Text(0, 0, fmt.Sprintf("%d waiting", counts[protocol.SessionStatusWaiting]), s.theme.Warning)
 	x += view.Text(x, 0, fmt.Sprintf("   %d running", counts[protocol.SessionStatusRunning]), s.theme.Accent)
 	x += view.Text(x, 0, fmt.Sprintf("   %d idle", counts[protocol.SessionStatusIdle]), s.theme.Text)
-	view.Text(x, 0, "     "+group, s.theme.Subtle)
-}
-
-func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
-	d := s.dashboard
-	width, height := view.Size()
-	hint := "enter open   esc back"
-	if d.searching || !s.picker.query.Controller().Empty() {
-		hint = "enter open   esc clear search"
-	} else if d.vim {
-		hint += "   j/k move   / search"
-	} else {
-		hint += "   up/down move"
+	x += view.Text(x, 0, "     "+group, s.theme.Subtle)
+	width, _ := view.Size()
+	location := "Dispatch in " + workspaceName(s.dashboard.workspace)
+	if text.Width(location)+x+3 <= width {
+		view.Text(width-text.Width(location), 0, location, s.theme.Accent)
 	}
-	if d.activeRunID != "" {
-		hint += "   ctrl+x stop"
-	}
-	text.Of(hint, s.theme.Subtle).Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, height-1)
-	if height < 2 {
-		return
-	}
-	line := "ctrl+g group   ctrl+t favorite   ctrl+r rename"
-	if key := firstKey(d.keys, newSession); key != "" {
-		line += "   " + key + " new"
-	}
-	if s.catalog.traversal.Cursor() != "" {
-		line = "alt+l load more   " + line
-	}
-	text.Of(line, s.theme.Context).Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, 0)
 }
 
 func (s *sessionCenterPane) drawAgentPreview(view grid.View, session conversation.Session) {
 	w, h := view.Size()
-	title := displayTitle(session)
+	if s.dashboard.help {
+		s.drawDashboardGuide(view)
+		return
+	}
+	title := agentTitle(session)
 	if s.dashboard.currentID == session.ID {
 		title += " · current session"
 	}
-	rows := []text.Line{
-		text.Of(title, s.theme.Strong),
-		text.Of(displayWorkspace(session.Workspace), s.theme.Context),
-		text.Of(joinStatusLabels(session.Model, string(session.Status), shortIdentity(session.ID)), s.theme.Subtle),
+	rows := []text.Line{text.Of(title, s.theme.Strong)}
+	if h >= len(s.dashboard.preview)+3 {
+		rows = append(rows, text.Of(displayWorkspace(session.Workspace), s.theme.Context),
+			text.Of(joinStatusLabels(session.Model, string(session.Status), shortIdentity(session.ID)), s.theme.Subtle))
 	}
 	if s.dashboard.preview == nil {
 		rows = append(rows, text.Of("Loading activity…", s.theme.Muted))
@@ -309,6 +275,9 @@ func agentPreview(snapshot conversation.SessionSnapshot, theme kit.Theme) []text
 		stats += fmt.Sprintf(" · %d/%d subagents active", active, children)
 	}
 	add(stats, theme.Muted)
+	if latest.Outcome.Status == runoutcome.Lost || latest.Outcome.Status == runoutcome.Failed {
+		add(latest.Outcome.Explanation(), theme.Warning)
+	}
 	var prompt, activity string
 	for _, block := range slices.Backward(snapshot.Transcript) {
 		if block.RunID != latest.ID || block.Redacted {

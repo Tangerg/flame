@@ -145,18 +145,31 @@ opens the timeline if the composer is empty and the transcript has entries.
 
 ### Sessions
 
-Open **Agent Dashboard** with `Ctrl+\` or `/dashboard`. It follows Runtime
-changes and previews the selected session's latest turn, goal, decisions,
-usage and subagent activity. Counts cover the loaded sessions. Use `Alt+L`
-for more, `Ctrl+G` to group by workspace or status, `Ctrl+T` to favorite and
-`Ctrl+R` to rename. Type to filter. In Vim mode, `j` and `k` move the cursor
-and `/` starts a search. `Esc` clears a filter before closing the dashboard.
+Start with `flame dashboard` or open **Agent Dashboard** from the Workbench
+with `Ctrl+\` or `/dashboard`. The command accepts the same `--session` and
+`--workspace` flags as `flame`. The dashboard follows Runtime changes and
+previews the selected session's latest turn, goal, decisions, usage and
+subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 
-Press `Enter` to attach or `Ctrl+N` to confirm a new session in the current
-workspace. An accepted Run continues in Runtime while you work elsewhere.
-Come back through the dashboard to resume it. Resolve pending decisions and
-local queued work before leaving. `Ctrl+X` offers to stop the attached running
-session after confirmation. Open another session before stopping its Run.
+| In the dashboard | Default keys |
+| --- | --- |
+| Dispatch several agents in parallel | `Ctrl+N`, type a task and press `Enter`. The box stays ready for the next task. |
+| Choose a Runtime workspace for new agents | `Ctrl+L`. The attached session keeps its workspace. |
+| Reply to the selected agent | `Tab`, type a message and press `Enter`. Busy agents take replies in order after the current Run. |
+| Send and open the agent | `Ctrl+S` in the dispatch or reply box |
+| Insert a line break | `Shift+Enter` or `Alt+Enter` |
+| Return to the list with a draft | `Tab` or `Esc`. The dashboard keeps separate text drafts for each agent and dispatch workspace until the terminal exits. |
+| Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
+| Open a session | `Enter` in the list or an empty reply |
+| Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |
+| Confirm stopping a running turn or deleting an idle session | `Ctrl+X`. Switch away before deleting the attached session. |
+| Load more sessions or review unconfirmed new agents | `Alt+L` or `Ctrl+Y` in the list |
+
+Dashboard messages are plain text. Open the session for slash commands,
+attachments and pending decisions. The Workbench keeps draining background
+replies after you close the dashboard. If you quit the terminal, accepted Runs
+continue in Runtime. Reopen a session to recover its pending queue. Resolve
+pending decisions and local queued work before leaving the attached session.
 
 - `/timeline` browses Runs in the current Session. Use
   `flame sessions show <session-id>` for the complete saved transcript.

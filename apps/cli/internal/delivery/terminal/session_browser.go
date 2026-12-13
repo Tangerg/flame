@@ -30,8 +30,11 @@ type sessionBrowser struct {
 	dialog                *presentationDialog
 	renameDialog          *presentationDialog
 	deleteDialog          *presentationDialog
+	openings              *pickerDialog[workbench.PendingRun]
 	catalogIntent         sessionCatalogIntent
 	catalogRefreshPending bool
+	deliveries            map[string]*agentDelivery
+	agentDrafts           map[agentTarget]string
 
 	runtime      Runtime
 	workbench    *workbench.Store
@@ -67,9 +70,8 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	b.pane.loadMore = b.loadMoreSessions
 	b.pane.toggleFavorite = b.toggleSessionFavorite
 	b.pane.rename = b.openSessionRename
-	if dashboard == nil {
-		b.pane.delete = b.openSessionDelete
-	} else {
+	b.pane.delete = b.openSessionDelete
+	if dashboard != nil {
 		b.pane.picker.selectionChanged = b.previewSelected
 	}
 	b.dialog = newPresentationDialog(b.stack, kit.DialogConfig{
@@ -87,6 +89,10 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 }
 
 func (b *sessionBrowser) dismiss() {
+	if b.openings != nil {
+		b.openings.dialog.Dismiss()
+		b.openings = nil
+	}
 	b.dismissCatalog()
 	if b.renameDialog != nil {
 		b.renameDialog.Dismiss()
@@ -183,7 +189,11 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 
 func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 	if session.ID == b.session.current.ID {
-		b.notify("switch away before deleting the current session")
+		b.catalogNotice("switch away before deleting the current session")
+		return
+	}
+	if b.deliveries[session.ID] != nil {
+		b.catalogNotice("wait for pending replies before deleting this session")
 		return
 	}
 	confirmed := false
@@ -268,19 +278,20 @@ func (b *sessionBrowser) deleteSessionFromCenter(id string) {
 		},
 		func(result session.ConfirmedDeletion, err error) {
 			if err != nil {
-				b.notify(err.Error())
+				b.catalogNotice(err.Error())
 				return
 			}
+			delete(b.agentDrafts, agentTarget{sessionID: id})
 			b.refreshOpenCatalog()
 			if result.LocalCleanupError != nil {
-				b.notify("session deleted. Local state cleanup is pending (" + result.LocalCleanupError.Error() + ")")
+				b.catalogNotice("session deleted. Local state cleanup is pending (" + result.LocalCleanupError.Error() + ")")
 				return
 			}
-			b.notify("deleted session")
+			b.catalogNotice("deleted session")
 		},
 	)
 	if !started {
-		b.notify(sessionCenterOperation.busy().Error())
+		b.catalogNotice(sessionCenterOperation.busy().Error())
 	}
 }
 

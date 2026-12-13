@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"image"
-	"path/filepath"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -46,7 +45,7 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		detail: func(session conversation.Session) string {
 			age := compactRelativeAge(session.UpdatedAt)
 			if dashboard != nil && !dashboard.byWorkspace {
-				return filepath.Base(displayWorkspace(session.Workspace)) + format.Separator + age
+				return workspaceName(displayWorkspace(session.Workspace)) + format.Separator + age
 			}
 			return age
 		},
@@ -87,8 +86,12 @@ func (s *sessionCenterPane) Element() scene.Element {
 			}
 			kit.Label{Text: "alt+f favorite · alt+r rename · alt+d delete · " + more, Style: s.theme.Subtle, Ellipsis: s.glyphs.Ellipsis}.Draw(frame.View)
 		}})
+		items := []scene.Item{{Element: header}, {Element: s.picker.Element()}, {Element: preview}, {Element: help}}
+		if s.dashboard != nil {
+			items = append(items, scene.Item{Element: s.agentInput()})
+		}
 		s.group = scene.NewGroup(scene.GroupConfig{
-			Items:   []scene.Item{{Element: header}, {Element: s.picker.Element()}, {Element: preview}, {Element: help}},
+			Items:   items,
 			Layout:  s.layout,
 			Element: scene.ElementConfig{Preview: func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: s.Handle(event.Input())} }},
 		})
@@ -98,28 +101,32 @@ func (s *sessionCenterPane) Element() scene.Element {
 
 func (s *sessionCenterPane) layout(space image.Point, _ []scene.Item) []image.Rectangle {
 	w, h := space.X, space.Y
-	header, help := 0, min(1, max(0, h-3))
+	header, help, panel := 0, min(1, max(0, h-3)), 0
 	preview := min(sessionPreviewRows, max(0, h-help-3))
-	if s.dashboard != nil {
-		header = min(1, max(0, h-4))
+	if d := s.dashboard; d != nil {
+		if h >= 8 {
+			header = 1
+		}
 		if h >= 14 {
 			help = 2
 		}
-		if w >= 96 && h >= 11 {
+		panel = min(2+d.editor.HeightForWidth(max(0, w-4)), max(1, h-header-help-3), h)
+		preview = min(10, max(0, (h-header-help-panel-1)/2))
+	}
+	available := max(0, h-header-help-panel)
+	areas := []image.Rectangle{
+		grid.Area(0, 0, w, header), grid.Area(0, header, w, available-preview),
+		grid.Area(0, header+available-preview, w, preview), grid.Area(0, h-help, w, help),
+	}
+	if s.dashboard != nil {
+		if w >= 96 && available >= 5 {
 			split := w * 9 / 20
-			height := h - header - help
-			return []image.Rectangle{
-				grid.Area(0, 0, w, header), grid.Area(0, header, split, height),
-				grid.Area(split+2, header, w-split-2, height), grid.Area(0, h-help, w, help),
-			}
+			areas[1] = grid.Area(0, header, split, available)
+			areas[2] = grid.Area(split+2, header, w-split-2, available)
 		}
-		preview = min(10, max(0, (h-header-help-3)/2))
+		areas = append(areas, grid.Area(0, h-help-panel, w, panel))
 	}
-	list := h - header - help - preview
-	return []image.Rectangle{
-		grid.Area(0, 0, w, header), grid.Area(0, header, w, list),
-		grid.Area(0, header+list, w, preview), grid.Area(0, h-help, w, help),
-	}
+	return areas
 }
 
 func (s *sessionCenterPane) drawPreview(view grid.View) {
@@ -157,8 +164,13 @@ func (s *sessionCenterPane) Handle(event input.Event) bool {
 	if !ok || !key.Down() {
 		return false
 	}
-	if s.dashboard != nil && s.handleDashboardKey(key) {
-		return true
+	if s.dashboard != nil {
+		if s.handleDashboardKey(key) {
+			return true
+		}
+		if s.dashboard.editor.Element().FocusedWithin() {
+			return false
+		}
 	}
 	if key.Mods != input.Alt {
 		return false

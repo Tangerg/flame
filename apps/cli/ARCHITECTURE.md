@@ -192,6 +192,22 @@ may detach an accepted running observation, but leaves Runtime execution intact.
 Local opening, cancellation, queued input and interrupt obligations block that
 transfer. The lifecycle checks again when the destination snapshot arrives.
 
+Dashboard drafts stay in the terminal, keyed by reply Session or new-agent
+workspace. Submitting independent text appends to the same Workbench FIFO
+without consuming the Session editor's draft. An opening command carries
+the chosen workspace and original Session and Run IDs together. The dashboard
+can therefore recover an unconfirmed opening even before a catalog row exists.
+
+Only the attached Session uses the live conversation and stream follower.
+For each other queue submitted during this terminal lifetime the Session
+browser owns a separate application lease. It releases the stream on Start
+acknowledgement and settles the exact Workbench command. Runtime changes
+trigger a fresh Session read before the next queued turn. A definitive busy
+refusal returns the head to the queue for a backed-off read. An uncertain
+outcome keeps its replay identity. Attaching takes over a waiting queue only
+after any in-flight Start has settled. Closing the dashboard leaves these
+operations active until the terminal exits.
+
 Voice input owns one modal and an application operation lease. A same-session
 refresh preserves the draft and its capture. Closing the modal cancels the
 process group. Session retirement or an incoming decision closes the modal.
@@ -289,7 +305,7 @@ Session document publication continues to report file visibility and durability
 through the SDK's `filesystem/commit` evidence value.
 
 The Workbench queue owns prompt order, entry identity and the exact Start
-command. Enqueue transfers the draft in the same write. A definitive refusal or
+command. Enqueuing the Session draft transfers it in the same write. A definitive refusal or
 edit can assign a new command identity while retaining the queue entry.
 Preparation and editing claims live only in the current workbench. A durable
 dispatch captures the replay guard and can carry the original cancellation

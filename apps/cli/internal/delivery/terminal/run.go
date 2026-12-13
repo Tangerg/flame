@@ -24,6 +24,7 @@ import (
 
 type Config struct {
 	Runtime        Runtime
+	Dashboard      bool
 	ClientVersion  string
 	SessionID      string
 	Workspace      string
@@ -134,6 +135,9 @@ func startApp(
 		active.message(problem.Error())
 	}
 	active.reportWorkbenchIssue(workbenchSteerOutbox, prepared.opened.steerIssue)
+	if cfg.Dashboard && !active.stack.hasModal() {
+		active.showDashboard()
+	}
 	return active, nil
 }
 

@@ -1,0 +1,294 @@
+package terminal
+
+import (
+	"fmt"
+	"image"
+	"strings"
+
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/kit"
+)
+
+type agentTarget struct {
+	sessionID string
+	workspace string
+}
+
+func (d *agentDashboard) saveDraft() {
+	if d.target == (agentTarget{}) {
+		return
+	}
+	if d.editor.Controller().Empty() {
+		delete(d.drafts, d.target)
+	} else {
+		d.drafts[d.target] = d.editor.Controller().Text()
+	}
+}
+
+func (d *agentDashboard) selectTarget(target agentTarget) {
+	if target == d.target {
+		return
+	}
+	d.saveDraft()
+	d.target = target
+	editor := d.editor.Controller()
+	editor.Session().Reset(d.drafts[target])
+	editor.SelectNone()
+	switch {
+	case target.workspace != "":
+		editor.SetPlaceholder("Dispatch a new agent")
+	case target.sessionID != "":
+		editor.SetPlaceholder("Reply to this agent")
+	default:
+		editor.SetPlaceholder("Select an agent to reply")
+	}
+}
+
+func (d *agentDashboard) dispatchIn(workspace string) {
+	d.workspace = workspace
+	d.help = false
+	d.selectTarget(agentTarget{workspace: workspace})
+	_ = d.editor.Element().RequestFocusFirst()
+}
+
+func (s *sessionCenterPane) focusOverview() {
+	d := s.dashboard
+	d.selectTarget(agentTarget{sessionID: d.previewID})
+	_ = s.picker.query.Element().RequestFocusFirst()
+}
+
+func (s *sessionCenterPane) submitAgentInput(attach bool) {
+	d := s.dashboard
+	body := d.editor.Controller().Text()
+	target := d.target
+	if target.workspace == "" {
+		session, ok := s.picker.Current()
+		if !ok || session.ID != target.sessionID {
+			d.notice("select an agent to reply")
+			return
+		}
+		if body == "" {
+			s.picker.pick(session)
+			return
+		}
+		if session.Status == protocol.SessionStatusWaiting {
+			d.notice("open the agent to review its pending decision")
+			return
+		}
+	}
+	if strings.TrimSpace(body) == "" {
+		return
+	}
+	if err := d.send(target, body, attach); err != nil {
+		d.notice(err.Error())
+		return
+	}
+	d.editor.Controller().Session().Reset("")
+	delete(d.drafts, target)
+}
+
+func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
+	d := s.dashboard
+	action, _ := d.keys.ActionFor(key)
+	editing := d.editor.Element().FocusedWithin()
+	s.picker.cancelPress()
+	switch {
+	case action == showDashboard:
+		s.picker.cancel()
+	case action == newSession:
+		d.dispatchIn(d.workspace)
+	case key.Is(input.Tab, 0):
+		if editing {
+			s.focusOverview()
+		} else {
+			d.help = false
+			d.selectTarget(agentTarget{sessionID: d.previewID})
+			_ = d.editor.Element().RequestFocusFirst()
+		}
+	case key.Is(input.Esc, 0):
+		switch {
+		case d.help:
+			d.help = false
+			s.Element().Invalidate()
+		case editing:
+			s.focusOverview()
+		case d.searching || !s.picker.query.Controller().Empty():
+			d.searching = false
+			s.picker.query.Controller().Clear()
+			s.picker.query.Controller().SetPlaceholder("search loaded sessions")
+		default:
+			s.picker.cancel()
+		}
+	case key.Mods == input.Ctrl && (key.Rune == '/' || !editing && key.Rune == '_') || action == searchTranscript:
+		s.focusOverview()
+		d.searching = true
+		s.picker.query.Controller().SetPlaceholder("type to filter")
+	case key.Mods == input.Ctrl && key.Rune == 'l':
+		d.chooseWorkspace()
+	case key.Mods == input.Ctrl && key.Rune == 's':
+		s.submitAgentInput(true)
+	case editing && action == insertNewline:
+		d.editor.Controller().Insert("\n")
+	case editing && action == sendPrompt:
+		s.submitAgentInput(false)
+	case editing && d.editor.Controller().Empty() && (key.Is(input.Up, 0) || key.Is(input.Down, 0)):
+		d.selectTarget(agentTarget{sessionID: d.previewID})
+		s.picker.handleKey(key, key)
+	case editing && (d.target.workspace != "" || key.Rune == 'y'):
+		return false
+	case key.Mods == input.Ctrl:
+		session, selected := s.picker.Current()
+		switch key.Rune {
+		case 'g':
+			d.byWorkspace = !d.byWorkspace
+			s.SetCatalog(s.catalog)
+			s.picker.notifySelection()
+		case 'x':
+			if selected && session.Status == protocol.SessionStatusRunning && d.activeRunID != "" {
+				d.stopRun(session, d.activeRunID)
+			} else if selected && session.Status == protocol.SessionStatusIdle {
+				s.delete(session)
+			}
+		case 't':
+			if selected {
+				s.toggleFavorite(session)
+			}
+		case 'r':
+			if selected {
+				s.rename(session)
+			}
+		case 'y':
+			d.reviewOpenings()
+		default:
+			return false
+		}
+	case !editing && key.Rune == '?' && s.picker.query.Controller().Empty():
+		d.help = !d.help
+		s.Element().Invalidate()
+	case !editing && d.vim && !d.searching && s.picker.query.Controller().Empty() && key.Mods == 0:
+		switch key.Rune {
+		case 'j', 'k':
+			move := input.Key{Code: input.Down}
+			if key.Rune == 'k' {
+				move.Code = input.Up
+			}
+			s.picker.handleKey(move, move)
+		case 'i':
+			_ = d.editor.Element().RequestFocusFirst()
+		case '/':
+			d.searching = true
+			s.picker.query.Controller().SetPlaceholder("type to filter")
+		default:
+			return false
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+func (s *sessionCenterPane) agentInput() scene.Element {
+	d := s.dashboard
+	box := kit.Box{Theme: s.theme, Glyphs: s.glyphs, Padding: layout.Symmetric(0, 1), FooterAlign: layout.End}
+	group := scene.NewGroup(scene.GroupConfig{
+		Items: []scene.Item{{Element: d.editor.Element()}},
+		Layout: func(size image.Point, _ []scene.Item) []image.Rectangle {
+			if size.Y < 3 {
+				return []image.Rectangle{{Max: size}}
+			}
+			return []image.Rectangle{box.InnerRect(size)}
+		},
+		Element: scene.ElementConfig{Paint: func(frame scene.Frame) {
+			if _, h := frame.Size(); h < 3 {
+				return
+			}
+			panel := box
+			if d.editor.Element().FocusedWithin() {
+				panel.Theme.Border = s.theme.Accent
+			}
+			if d.target.workspace != "" {
+				panel.Title = "+ New Agent · " + statusLineText(d.target.workspace)
+				panel.Footer = d.model
+			} else if session, ok := s.picker.Current(); ok {
+				label := "Reply"
+				if session.Status == protocol.SessionStatusRunning {
+					label = "Queue reply"
+				}
+				panel.Title = label + " · " + agentTitle(session)
+				if session.Title != "" {
+					panel.Title += " · " + shortIdentity(session.ID)
+				}
+				if session.Status == protocol.SessionStatusWaiting {
+					panel.Title = "Decision pending · enter open"
+				}
+				if n := len(d.queue.Snapshot(session.ID).Waiting()); n > 0 {
+					panel.Footer = fmt.Sprintf("%d queued", n)
+				} else {
+					panel.Footer = session.Model
+				}
+			}
+			panel.Draw(frame.View)
+		}},
+	})
+	return group.Element()
+}
+
+func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
+	d := s.dashboard
+	width, height := view.Size()
+	if height == 0 {
+		return
+	}
+	line := "ctrl+g group   ctrl+t favorite   ctrl+r rename   ctrl+l workspace"
+	hint := firstKey(d.keys, newSession) + " new   tab reply   enter open"
+	if d.editor.Element().FocusedWithin() {
+		hint = firstKey(d.keys, sendPrompt) + " send   ctrl+s send & open   tab list   esc back"
+		line = firstKey(d.keys, insertNewline) + " newline   ctrl+l workspace   " + firstKey(d.keys, searchTranscript) + " search"
+	} else {
+		if d.activeRunID != "" {
+			hint += "   ctrl+x stop"
+		}
+		if d.vim {
+			hint += "   j/k move   / search"
+		}
+		hint += "   ? help   esc back"
+	}
+	if s.catalog.traversal.Cursor() != "" {
+		line = "alt+l more   " + line
+	}
+	if height >= 2 {
+		text.Of(line, s.theme.Context).Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, 0)
+	}
+	text.Of(hint, s.theme.Subtle).Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, height-1)
+}
+
+func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
+	rows := []string{
+		"Agent shortcuts · ? close",
+		firstKey(s.dashboard.keys, newSession) + "   Dispatch a new agent",
+		"tab      Reply or return to the list",
+		"enter    Send or open the agent",
+		"ctrl+s   Send and open the agent",
+		"ctrl+l   Choose dispatch workspace",
+		firstKey(s.dashboard.keys, searchTranscript) + "   Search the list",
+		"ctrl+g   Group by status or workspace",
+		"ctrl+t   Toggle favorite",
+		"ctrl+r   Rename the selected agent",
+		"ctrl+x   Confirm stop or deletion",
+		"ctrl+y   Review pending new agents",
+		"alt+l    Load more sessions",
+	}
+	w, h := view.Size()
+	for i, row := range rows[:min(len(rows), h)] {
+		style := s.theme.Text
+		if i == 0 {
+			style = s.theme.Accent
+		}
+		text.Of(row, style).Truncate(w, s.glyphs.Ellipsis).Draw(view, 0, i)
+	}
+}

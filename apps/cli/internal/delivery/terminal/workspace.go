@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"fmt"
+	"path"
 	"sort"
 	"strings"
 	"time"
@@ -24,11 +25,17 @@ type workspaceChoice struct {
 	detail    string
 }
 
+func workspaceName(reference string) string {
+	return statusLineText(path.Base(strings.ReplaceAll(reference, "\\", "/")))
+}
+
 func (a *app) buildWorkspacePicker(theme kit.Theme, glyphs kit.Glyphs) {
 	a.workspaceChoices = newPickerDialog(pickerDialogConfig[workspaceChoice]{
 		stack: &a.stack, theme: theme, glyphs: glyphs, title: "Workspaces", search: "search recent workspaces",
 		where: layout.Placement{Width: wideDialogWidth, Height: workspaceDialogHeight},
-		label: func(choice workspaceChoice) string { return choice.workspace.Path },
+		label: func(choice workspaceChoice) string {
+			return workspaceName(choice.workspace.Path) + " · " + choice.workspace.Path
+		},
 		detail: func(choice workspaceChoice) string {
 			if choice.current {
 				return "current"
@@ -44,7 +51,11 @@ func (a *app) buildWorkspacePicker(theme kit.Theme, glyphs kit.Glyphs) {
 
 func (l *sessionLifecycle) chooseWorkspaceChoice(choice workspaceChoice) {
 	if !choice.available {
-		l.root.message("workspace is no longer available · " + choice.workspace.Path)
+		l.sessions.catalogNotice("workspace is no longer available · " + choice.workspace.Path)
+		return
+	}
+	if l.sessions.dashboardOpen() {
+		l.sessions.pane.dashboard.dispatchIn(choice.workspace.Path)
 		return
 	}
 	l.startSessionInWorkspace(choice.workspace.Path)
@@ -62,6 +73,11 @@ func (l *sessionLifecycle) chooseWorkspace(argument string) error {
 func (l *sessionLifecycle) loadWorkspaceChoices() {
 	l.status.note("loading runtime workspaces")
 	currentWorkspace := l.state.current.Workspace.Path
+	var dashboard *agentDashboard
+	if l.sessions.dashboardOpen() {
+		dashboard = l.sessions.pane.dashboard
+		currentWorkspace = dashboard.workspace
+	}
 	recentWorkspaces := l.workbench.Workspaces()
 	l.tasks.session(workspaceQueryOperation,
 		func(ctx context.Context) ([]workspaceChoice, error) {
@@ -72,12 +88,15 @@ func (l *sessionLifecycle) loadWorkspaceChoices() {
 			return mergeWorkspaceChoices(known, recentWorkspaces, currentWorkspace), nil
 		},
 		func(choices []workspaceChoice, err error) {
+			if dashboard != nil && (!l.sessions.dashboardOpen() || l.sessions.pane.dashboard != dashboard) {
+				return
+			}
 			if err != nil {
-				l.root.message("could not load workspaces: " + err.Error())
+				l.sessions.catalogNotice("could not load workspaces: " + err.Error())
 				return
 			}
 			if len(choices) == 0 {
-				l.root.message("there are no known workspaces")
+				l.sessions.catalogNotice("there are no known workspaces")
 				return
 			}
 			l.workspaceChoices.show(choices)
