@@ -23,7 +23,10 @@ const draftPersistenceDelay = 150 * time.Millisecond
 
 type composerContent struct {
 	*kit.Editor
-	chips map[base.ElementID]authoring.Attachment
+	chips       map[base.ElementID]authoring.Attachment
+	ctx         context.Context
+	attachments *attachment.Resolver
+	validate    func(authoring.Message) error
 }
 
 func (c *composerContent) Controller() *base.Editor {
@@ -38,7 +41,6 @@ type promptComposer struct {
 	observe        func()
 	drafts         draftAutosave
 	recall         historyCursor
-	attachments    *attachment.Resolver
 	workbench      *workbench.Store
 	editor         *draftEditor
 	terminal       program.Session
@@ -46,14 +48,12 @@ type promptComposer struct {
 	session        *sessionState
 	appendNote     func(label, body string)
 
-	ctx      context.Context
-	after    func(time.Duration, func()) func()
-	closed   func() bool
-	notify   func(string)
-	report   func(workbenchConcern, error)
-	validate func(authoring.Message) error
-	cleared  func()
-	busy     func() bool
+	after   func(time.Duration, func()) func()
+	closed  func() bool
+	notify  func(string)
+	report  func(workbenchConcern, error)
+	cleared func()
+	busy    func() bool
 }
 
 type attachmentInsertion struct {
@@ -98,7 +98,7 @@ func (h *historyCursor) next() (authoring.Message, bool) {
 	return h.entries[len(h.entries)-h.offset].Clone(), true
 }
 
-func (c *promptComposer) resolveAttachment(path string) (attachmentInsertion, error) {
+func (c *composerContent) resolveAttachment(path string) (attachmentInsertion, error) {
 	if c.attachments == nil {
 		return attachmentInsertion{}, errors.New("attachments are unavailable in this session")
 	}
@@ -124,11 +124,14 @@ func (c *promptComposer) resolveAttachment(path string) (attachmentInsertion, er
 	return attachmentInsertion{item: item, count: len(current.Attachments) + 1}, nil
 }
 
+func (i attachmentInsertion) notice() string {
+	return fmt.Sprintf("attached %s · %s · %d/%d", i.item.Name, i.item.MimeType, i.count, authoring.MaxMessageAttachments)
+}
+
 func (c *promptComposer) insertAttachment(insertion attachmentInsertion) {
-	item := insertion.item
-	c.attach(item)
+	c.attach(insertion.item)
 	c.scheduleDraftPersistence()
-	c.notify(fmt.Sprintf("attached %s · %s · %d/%d", item.Name, item.MimeType, insertion.count, authoring.MaxMessageAttachments))
+	c.notify(insertion.notice())
 }
 
 func (c *promptComposer) addAttachment(path string) error {
@@ -268,18 +271,22 @@ func (c *promptComposer) showAttachments() {
 		c.notify("the composer has no attachments")
 		return
 	}
+	c.appendNote("attachments", strings.Join(attachmentLines(message), "\n"))
+}
+
+func attachmentLines(message authoring.Message) []string {
 	lines := make([]string, 0, len(message.Attachments))
 	for i, item := range message.Attachments {
 		lines = append(lines, fmt.Sprintf("%d. %s · %s · %d bytes", i+1, item.Name, item.MimeType, item.Size))
 	}
-	c.appendNote("attachments", strings.Join(lines, "\n"))
+	return lines
 }
 
 func (c *composerContent) message() (authoring.Message, error) {
 	editor := c.Controller()
 	lines := strings.Split(editor.Text(), "\n")
 	elements := editor.Elements()
-	attachments, err := c.attachments(elements)
+	attachments, err := c.attachedFiles(elements)
 	if err != nil {
 		return authoring.Message{}, err
 	}
@@ -289,7 +296,7 @@ func (c *composerContent) message() (authoring.Message, error) {
 	return authoring.Message{Text: strings.Join(lines, "\n"), Attachments: attachments}, nil
 }
 
-func (c *composerContent) attachments(elements []base.Element) ([]authoring.Attachment, error) {
+func (c *composerContent) attachedFiles(elements []base.Element) ([]authoring.Attachment, error) {
 	attachments := make([]authoring.Attachment, 0, len(elements))
 	for _, element := range elements {
 		if element.Kind != fileElement {
@@ -423,11 +430,15 @@ func (c *promptComposer) replaceDraft(message authoring.Message) {
 
 func (c *promptComposer) restoreComposer(message authoring.Message) {
 	c.clearComposer()
+	c.insertMessage(message)
+	c.scheduleDraftPersistence()
+}
+
+func (c *composerContent) insertMessage(message authoring.Message) {
 	c.insertAttachments(message.Attachments)
 	if message.Text != "" {
 		c.Controller().Insert(message.Text)
 	}
-	c.scheduleDraftPersistence()
 }
 
 func (c *promptComposer) recallPrevious() bool {

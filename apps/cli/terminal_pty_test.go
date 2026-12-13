@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
@@ -679,6 +681,145 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 	}) {
 		t.Fatalf("target after reply = %+v, %v", snapshot, err)
 	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	resume := make(chan struct{})
+	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	local := t.TempDir()
+	for file, content := range map[string]string{
+		filepath.Join(local, "brief.txt"):            "LOCAL_BRIEF",
+		filepath.Join(local, "reply notes.txt"):      "QUEUED_NOTES",
+		filepath.Join(hosted.workspace, "brief.txt"): "REMOTE_BRIEF",
+	} {
+		if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 105, Rows: 27}, nil, "--cwd", local, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
+	source := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "\x0e/attach brief.txt\r")
+	waitForVisibleTerminalText(t, session, "attached brief.txt", "@brief.txt")
+	writeTerminalInput(t, session, "/attach brief.txt\r")
+	waitForVisibleTerminalText(t, session, "already attached", "@brief.txt")
+	writeTerminalInput(t, session, "/files\r")
+	waitForVisibleTerminalText(t, session, "Attachments", "1. brief.txt")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "@brief.txt")
+	writeTerminalInput(t, session, "\t\t/attach reply notes.txt\r")
+	waitForVisibleTerminalText(t, session, "attached reply notes.txt", "@reply notes.txt")
+	writeTerminalInput(t, session, "\x0e")
+	waitForVisibleTerminalText(t, session, "+ New Agent", "@brief.txt")
+	writeTerminalInput(t, session, "Check brief\r")
+	waitForVisibleTerminalText(t, session, "1 running", "agent dispatched")
+	writeTerminalInput(t, session, "\ta:Check brief\t/attach reply notes.txt\r")
+	waitForVisibleTerminalText(t, session, "Queue reply", "@reply notes.txt")
+	writeTerminalInput(t, session, "Confirm scope\r")
+	waitForVisibleTerminalText(t, session, "1 queued")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "You · Confirm scope", "All clear", "0 running")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("sessions = %+v, %v", page, err)
+	}
+	for _, item := range page.Items {
+		snapshot, err := connection.ReadSessionTranscript(t.Context(), item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var prompts []string
+		for _, block := range snapshot.Transcript {
+			if block.Kind == conversation.BlockUser {
+				prompts = append(prompts, block.Text)
+			}
+		}
+		if item.ID == source.ID {
+			if len(prompts) != 0 {
+				t.Fatalf("source received %q", prompts)
+			}
+			continue
+		}
+		if len(prompts) != 2 || !strings.Contains(prompts[0], "LOCAL_BRIEF") || strings.Contains(prompts[0], "QUEUED_NOTES") ||
+			!strings.Contains(prompts[1], "QUEUED_NOTES") || strings.Contains(prompts[1], "LOCAL_BRIEF") ||
+			strings.Contains(strings.Join(prompts, ""), "REMOTE_BRIEF") {
+			t.Fatalf("unexpected attachment delivery: %q", prompts)
+		}
+	}
+	writeTerminalInput(t, session, "\t\x06here\t")
+	waitForVisibleTerminalText(t, session, "@reply notes.txt", "Reply ·")
+	writeTerminalInput(t, session, "/detach 1\r")
+	waitForVisibleTerminalText(t, session, "detached reply notes.txt")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	provider := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(provider.Close)
+	dir := t.TempDir()
+	hosted := hostedTestRuntime{workspace: dir, endpoint: runtimefixture.StartService(t, dir, terminalTestEnvironment(t, map[string]string{
+		"FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5",
+		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": provider.URL,
+	}))}
+	pixel, err := base64.StdEncoding.DecodeString(transparentPixel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "diagram.png")
+	if err := os.WriteFile(path, pixel, 0600); err != nil {
+		t.Fatal(err)
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 27}, nil, "--cwd", dir, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard")
+	source := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "\x0e/attach diagram.png\r")
+	waitForVisibleTerminalText(t, session, "attached diagram.png", "image/png")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "Review diagram\r")
+	waitForVisibleTerminalText(t, session, "ctrl+y to review", "read attachment")
+	if current := readPTYSession(t, connection); current.Session.ID != source.ID || len(current.Runs) != 0 {
+		t.Fatal("dispatched partial input without the required image")
+	}
+	if err := os.WriteFile(path, pixel, 0600); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "\t\x19")
+	waitForVisibleTerminalText(t, session, "Pending new agents", "Review diagram")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Retry the original prompt?", "diagram.png")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "agent dispatched", "2 idle")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("sessions after retry = %+v, %v", page, err)
+	}
+	for _, item := range page.Items {
+		if item.ID == source.ID {
+			continue
+		}
+		snapshot, err := connection.ReadSessionTranscript(t.Context(), item.ID)
+		if err != nil || len(snapshot.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+			return block.Kind == conversation.BlockUser && block.Text == "Review diagram" &&
+				len(block.Images) == 1 && bytes.Equal(block.Images[0].Data, pixel)
+		}) {
+			t.Fatalf("missing or duplicated recovered image in %s: %v", item.ID, err)
+		}
+	}
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	quitInteractiveSession(t, session)
 }
 

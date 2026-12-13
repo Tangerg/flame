@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -29,12 +30,14 @@ type agentDashboard struct {
 
 	workspace       string
 	model           string
-	editor          *kit.Editor
+	editor          composerContent
 	target          agentTarget
-	drafts          map[agentTarget]string
+	drafts          map[agentTarget]authoring.Message
 	openingLabels   map[string]string
 	queue           *workbench.Queue
-	send            func(agentTarget, string, bool) error
+	send            func(agentTarget, authoring.Message, bool) error
+	runCommand      func(string, string, authoring.Message)
+	commands        commandCatalog
 	chooseWorkspace func()
 	chooseWorktree  func()
 	reviewOpenings  func()
@@ -56,10 +59,14 @@ func (a *app) showDashboard() {
 		openingLabels: make(map[string]string),
 		queue:         a.queue, send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notice: b.catalogNotice,
-		editor: kit.NewEditor(kit.EditorConfig{
+		editor: composerContent{ctx: a.ctx, attachments: a.composer.attachments, validate: a.validateMessageCapabilities, Editor: kit.NewEditor(kit.EditorConfig{
 			Behavior: base.EditorConfig{MaxRows: 5, Clipboard: b.clipboard, Keys: a.composer.Controller().Keys()},
 			Scope:    b.theme.Scope(), Glyphs: b.glyphs, Prompt: b.glyphs.Marker + " ",
-		}),
+		})},
+	}
+	if err := a.registerAgentCommands(d); err != nil {
+		a.message(err.Error())
+		return
 	}
 	d.review = func() { a.reviewAgentInterrupts(d) }
 	if a.runtime.SupportsFeature(protocol.FeatureGit) {
@@ -192,9 +199,8 @@ func (d *agentDashboard) matches(items []conversation.Session, query string) ([]
 	return rows, query
 }
 
-func (d *agentDashboard) showOpening(id, prompt string) {
-	line, _, _ := strings.Cut(strings.TrimSpace(prompt), "\n")
-	label := text.Of(statusLineText(line), grid.Style{}).Truncate(wideDialogWidth, "…")
+func (d *agentDashboard) showOpening(id string, message authoring.Message) {
+	label := text.Of(statusLineText(promptSummary(message)), grid.Style{}).Truncate(wideDialogWidth, "…")
 	d.openingLabels[id] = strings.Clone(label.String())
 }
 

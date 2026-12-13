@@ -160,7 +160,8 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | Answer a waiting agent | `Tab` opens its approval or question form. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard without answering. |
 | Send and open the agent | `Ctrl+S` in the dispatch or reply box |
 | Insert a line break | `Shift+Enter` or `Alt+Enter` |
-| Return to the list with a draft | `Tab` or `Esc`. The dashboard keeps separate text drafts for each agent and dispatch workspace until the terminal exits. |
+| Return to the list with a draft | `Tab` or `Esc`. The dashboard keeps separate drafts and attachments for each agent and dispatch workspace until the terminal exits. |
+| Attach local files | `/attach <path>` adds a text file or image. Use `/attachments` or `/files` to inspect, and `/detach <number, name or all>` to remove. |
 | Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
 | Open a session | `Enter` in the list or an empty reply |
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |
@@ -180,8 +181,12 @@ committed files only. The selected directory stays active for further dispatches
 in this dashboard. Choose another worktree to isolate the next task. Closing
 the dashboard leaves created worktrees in place.
 
-Dashboard messages are plain text. Open the session for slash commands and
-attachments. The Workbench keeps draining background
+Relative attachment paths start in the CLI's local directory (`--cwd`).
+Queued prompts keep their paths until dispatch. If a new agent cannot read
+a file, restore it and use `Ctrl+Y` in the list to review and retry the
+original prompt. A submitted command reuses its captured files on replay.
+
+The Workbench keeps draining background
 replies after you close the dashboard. If you quit the terminal, accepted Runs
 continue in Runtime. Reopen a session to recover its pending queue. Resolve
 pending decisions and local queued work before leaving the attached session.

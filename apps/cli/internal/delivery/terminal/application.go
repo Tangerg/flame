@@ -209,11 +209,12 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.tasks = taskRunner{operations: a.operations, dispatch: loop.Dispatcher(), scene: loop.Scene(), settled: func() { a.runs.drainQueue() }}
 	a.runs.tasks = a.tasks
 	a.composer = &promptComposer{
-		attachments: cfg.attachments, workbench: cfg.workbench, session: &a.lifecycle.state,
+		composerContent: composerContent{ctx: cfg.context, attachments: cfg.attachments, validate: a.validateMessageCapabilities},
+		workbench:       cfg.workbench, session: &a.lifecycle.state,
 		editor: cfg.editor, terminal: loop.Session(), localDirectory: cfg.localDirectory,
-		busy: func() bool { return a.runs.blocksAdmission() },
-		ctx:  cfg.context, after: a.after, closed: func() bool { return a.closed },
-		notify: a.message, report: a.reportWorkbenchIssue, validate: a.validateMessageCapabilities,
+		busy:  func() bool { return a.runs.blocksAdmission() },
+		after: a.after, closed: func() bool { return a.closed },
+		notify: a.message, report: a.reportWorkbenchIssue,
 		appendNote: a.appendNote,
 		cleared:    a.confirmation.Reset,
 	}
@@ -423,7 +424,7 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 
 func (a *app) buildSessionPicker(theme kit.Theme, glyphs kit.Glyphs, replayPolicy mutation.ReplayPolicy) {
 	a.sessions = &sessionBrowser{
-		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]string),
+		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]authoring.Message),
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, status: a.status, stack: &a.stack, theme: theme, glyphs: glyphs,
 		clipboard: a.loop.Clipboard(), notify: a.message, observing: a.runs.observing, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },

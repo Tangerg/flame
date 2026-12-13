@@ -198,7 +198,10 @@ Local opening, cancellation, queued input and interrupt obligations block that
 transfer. The lifecycle checks again when the destination snapshot arrives.
 
 Dashboard drafts stay in the terminal, keyed by reply Session or new-agent
-workspace. Submitting independent text appends to the same Workbench FIFO
+workspace. Both editors represent files as atomic elements backed by local
+attachment metadata. A target change saves the authored message and replaces
+the editor contents and undo history together. Each independent prompt
+enters the same Workbench FIFO
 without consuming the Session editor's draft. An opening command carries
 the chosen workspace and original Session and Run IDs together. The dashboard
 can therefore recover an unconfirmed opening even before a catalog row exists.
@@ -211,7 +214,10 @@ result cannot redirect a different target or a newly edited draft.
 
 Only the attached Session uses the live conversation and stream follower.
 For each other queue submitted during this terminal lifetime the Session
-browser owns a separate application lease. It releases the stream on Start
+browser owns a separate application lease. It reserves the queue head while
+the same preparation used for foreground prompts captures files. A failed
+read releases the reservation without admitting a partial command. The
+browser releases the stream on Start
 acknowledgement and settles the exact Workbench command. Runtime changes
 trigger a fresh Session read before the next queued turn. A definitive busy
 refusal returns the head to the queue for a backed-off read. An uncertain

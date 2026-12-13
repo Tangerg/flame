@@ -3,8 +3,8 @@ package terminal
 import (
 	"fmt"
 	"image"
-	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -23,11 +23,22 @@ func (d *agentDashboard) saveDraft() {
 	if d.target == (agentTarget{}) {
 		return
 	}
-	if d.editor.Controller().Empty() {
+	message, err := d.editor.message()
+	if err != nil {
+		d.notice(err.Error())
+		return
+	}
+	if message.IsEmpty() {
 		delete(d.drafts, d.target)
 	} else {
-		d.drafts[d.target] = d.editor.Controller().Text()
+		d.drafts[d.target] = message
 	}
+}
+
+func (d *agentDashboard) replaceDraft(message authoring.Message) {
+	d.editor.clear()
+	d.editor.insertMessage(message)
+	d.editor.Controller().SelectNone()
 }
 
 func (d *agentDashboard) selectTarget(target agentTarget) {
@@ -36,9 +47,8 @@ func (d *agentDashboard) selectTarget(target agentTarget) {
 	}
 	d.saveDraft()
 	d.target = target
+	d.replaceDraft(d.drafts[target])
 	editor := d.editor.Controller()
-	editor.Session().Reset(d.drafts[target])
-	editor.SelectNone()
 	switch {
 	case target.workspace != "":
 		editor.SetPlaceholder("Dispatch a new agent")
@@ -86,7 +96,11 @@ func (s *sessionCenterPane) canChooseWorktree() bool {
 
 func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	d := s.dashboard
-	body := d.editor.Controller().Text()
+	message, err := d.editor.message()
+	if err != nil {
+		d.notice(err.Error())
+		return
+	}
 	target := d.target
 	if target.workspace == "" {
 		session, ok := s.picker.Current()
@@ -94,7 +108,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			d.notice("select an agent to reply")
 			return
 		}
-		if body == "" {
+		if message.IsEmpty() {
 			s.picker.pick(session)
 			return
 		}
@@ -103,14 +117,18 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			return
 		}
 	}
-	if strings.TrimSpace(body) == "" {
+	if !message.HasInput() {
 		return
 	}
-	if err := d.send(target, body, attach); err != nil {
+	if name, argument, command := parseSlashCommand(message.Text); command {
+		d.runCommand(name, argument, message)
+		return
+	}
+	if err := d.send(target, message, attach); err != nil {
 		d.notice(err.Error())
 		return
 	}
-	d.editor.Controller().Session().Reset("")
+	d.editor.clear()
 	delete(d.drafts, target)
 }
 

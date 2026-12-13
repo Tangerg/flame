@@ -17,6 +17,8 @@ import (
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
+const transparentPixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+
 func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
@@ -40,7 +42,6 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	const firstAnswer = "The saved answer from the oldest run"
 	const middleRequest = "The question that started a long run"
 	const evidenceLabel = "Saved evidence"
-	const transparentPixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 	const latestRequest = "The newest request"
 	const spawnItem = "item_timeline_spawn"
 	const childID = "run_z_timeline_child"

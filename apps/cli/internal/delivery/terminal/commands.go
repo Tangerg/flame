@@ -191,21 +191,27 @@ func runLocalCommandSafely(command localCommand, host *app, argument string) (er
 	return command.Run(host, argument)
 }
 
-func (a *app) runCommand(name, argument string, accept func()) {
-	command, registration, ok := a.commands.index.Lookup(name)
+func (c *commandCatalog) invocation(name, argument string, host *app) (registeredCommand, error) {
+	command, registration, ok := c.index.Lookup(name)
 	if !ok {
-		a.message("unknown command: /" + name)
-		return
+		return registeredCommand{}, fmt.Errorf("unknown command: /%s", name)
 	}
-	if availability := registration.availability(a); !availability.Enabled() {
-		a.message("/" + command.Name + " unavailable: " + availability.Reason())
-		return
+	if availability := registration.availability(host); !availability.Enabled() {
+		return registeredCommand{}, fmt.Errorf("/%s unavailable: %s", command.Name, availability.Reason())
 	}
 	if err := registration.arguments.ValidateInvocation(command.Name, argument); err != nil {
+		return registeredCommand{}, err
+	}
+	c.used(command.Name)
+	return registration, nil
+}
+
+func (a *app) runCommand(name, argument string, accept func()) {
+	registration, err := a.commands.invocation(name, argument, a)
+	if err != nil {
 		a.message(err.Error())
 		return
 	}
-	a.commands.used(command.Name)
 	a.operations.Cancel(completionOperation)
 	a.completion.popup.Dismiss()
 	registration.run(argument, accept)

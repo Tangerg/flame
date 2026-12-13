@@ -92,7 +92,7 @@ func (c *promptComposer) showPromptStashes() {
 	}
 	lines := make([]string, 0, len(stashes))
 	for index, stash := range stashes {
-		lines = append(lines, fmt.Sprintf("%d. %s · %s · %s", index+1, stash.ID, compactRelativeAge(stash.CreatedAt), promptSummary(stash)))
+		lines = append(lines, fmt.Sprintf("%d. %s · %s · %s", index+1, stash.ID, compactRelativeAge(stash.CreatedAt), promptSummary(stash.Message)))
 	}
 	c.appendNote("prompt stashes", strings.Join(lines, "\n"))
 }
@@ -151,19 +151,19 @@ func (c *promptComposer) findPromptStash(identity string) (workbench.Stash, erro
 	}
 }
 
-func promptSummary(stash workbench.Stash) string {
-	text := strings.TrimSpace(stash.Message.Text)
+func promptSummary(message authoring.Message) string {
+	text := strings.TrimSpace(message.Text)
 	if line, _, ok := strings.Cut(text, "\n"); ok {
 		text = strings.TrimSpace(line)
 	}
-	if text == "" && len(stash.Message.Attachments) > 0 {
-		text = "@" + stash.Message.Attachments[0].Name
+	if text == "" && len(message.Attachments) > 0 {
+		text = "@" + message.Attachments[0].Name
 	}
 	if text == "" {
 		text = "empty prompt"
 	}
-	if len(stash.Message.Attachments) > 0 {
-		text += format.Separator + countedNoun(len(stash.Message.Attachments), attachmentNoun)
+	if len(message.Attachments) > 0 {
+		text += format.Separator + countedNoun(len(message.Attachments), attachmentNoun)
 	}
 	return text
 }

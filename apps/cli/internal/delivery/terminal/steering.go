@@ -70,13 +70,7 @@ func (s *steerDesk) steerRun(instruction string) error {
 		}
 	}
 	started := s.tasks.sessionFence(inputPreparationOperation,
-		func(ctx context.Context) (*workbench.PreparedAttachments, error) {
-			attachments, err := s.runtime.CaptureAttachments(ctx, request.Message)
-			if err != nil {
-				return nil, err
-			}
-			return s.workbench.PrepareAttachments(ctx, request.Message, attachments)
-		},
+		preparePromptInput(s.runtime, s.workbench, request.Message),
 		func(prepared *workbench.PreparedAttachments, prepareErr error) {
 			if prepareErr != nil {
 				s.notify("prepare steer input: " + prepareErr.Error())
