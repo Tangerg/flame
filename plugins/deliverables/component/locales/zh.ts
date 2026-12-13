@@ -445,6 +445,7 @@ export const zh = {
   "comments.suggest": "请求修改建议",
   "comments.change": "请求修改",
   "annotations.incomplete": "部分记录未能加载。",
+  "cells.reuse": "按上次的单元格映射预览最新值",
   "cells.title": "引用工作簿结果",
   "cells.update": "将这些值保存为新版本",
   "cells.source": "来源工作簿",

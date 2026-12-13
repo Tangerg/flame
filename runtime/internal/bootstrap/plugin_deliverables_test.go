@@ -200,40 +200,100 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 			return revision
 		}
 		source, target := create("Source"), create("Target")
-		sheet := func(revision nativeRevision) string {
+		type cell struct {
+			Ref    string `json:"ref"`
+			Expect string `json:"expect"`
+			Shown  struct {
+				Value int `json:"value"`
+			} `json:"shown"`
+		}
+		type worksheet struct {
+			ID    string `json:"id"`
+			Cells []cell `json:"cells"`
+		}
+		sheet := func(revision nativeRevision) worksheet {
+			t.Helper()
 			result := call("sheets", map[string]any{"id": revision.DocumentID, "revision": revision.ID}, "")
 			var data struct {
 				LayoutJSON string `json:"layoutJSON"`
 			}
 			var layout struct {
-				Sheets []struct {
-					ID string `json:"id"`
-				} `json:"sheets"`
+				Sheets []worksheet `json:"sheets"`
 			}
 			if result.Failure != nil || json.Unmarshal([]byte(result.Output), &data) != nil || json.Unmarshal([]byte(data.LayoutJSON), &layout) != nil || len(layout.Sheets) != 1 {
 				t.Fatalf("read workbook layout: %+v", result)
 			}
-			return layout.Sheets[0].ID
+			return layout.Sheets[0]
+		}
+		value := func(page worksheet, address string, expected int) string {
+			t.Helper()
+			for _, c := range page.Cells {
+				if c.Ref == address && c.Shown.Value == expected && c.Expect != "" {
+					return c.Expect
+				}
+			}
+			t.Fatalf("expected %s to hold %d, got %+v", address, expected, page.Cells)
+			return ""
 		}
 		from, to := sheet(source), sheet(target)
-		update := map[string]any{"id": target.DocumentID, "expectedRevision": target.ID, "source": map[string]string{"id": source.DocumentID, "revision": source.ID}, "cells": []map[string]string{{"from": from + "!A1", "to": to + "!B1", "expect": ""}}}
+		pair := map[string]string{"from": from.ID + "!A1", "to": to.ID + "!B1", "expect": ""}
+		update := map[string]any{
+			"id": target.DocumentID, "expectedRevision": target.ID,
+			"source": map[string]string{"id": source.DocumentID, "revision": source.ID},
+			"cells":  []map[string]string{pair},
+		}
 		result := call("update-cells", update, "first-transfer")
 		var revision nativeRevision
 		if result.Failure != nil || json.Unmarshal([]byte(result.Output), &revision) != nil || revision.Parent != target.ID {
 			t.Fatalf("transfer failed: %+v", result)
 		}
-		if saved := call("read", map[string]any{"id": target.DocumentID}, ""); !strings.Contains(saved.Output, source.SHA256) || !strings.Contains(saved.Output, "B1") {
+		saved := call("read", map[string]any{"id": target.DocumentID}, "")
+		var recorded struct {
+			Processing string `json:"processingJSON"`
+		}
+		var evidence struct {
+			Workbook struct {
+				ID       string `json:"id"`
+				Revision string `json:"revision"`
+				SHA256   string `json:"sha256"`
+			} `json:"sourceWorkbook"`
+			Cells []map[string]string `json:"cells"`
+		}
+		if saved.Failure != nil || json.Unmarshal([]byte(saved.Output), &recorded) != nil ||
+			json.Unmarshal([]byte(recorded.Processing), &evidence) != nil || evidence.Workbook.ID != source.DocumentID ||
+			evidence.Workbook.Revision != source.ID || evidence.Workbook.SHA256 != source.SHA256 || len(evidence.Cells) != 1 ||
+			evidence.Cells[0]["from"] != pair["from"] || evidence.Cells[0]["to"] != pair["to"] {
 			t.Fatalf("workbook source missing: %+v", saved)
 		}
 		if stale := call("update-cells", update, "outdated-target"); stale.Failure == nil || stale.Failure.Code != "revision_conflict" {
 			t.Fatalf("overwrote newer target: %+v", stale)
 		}
-		update["id"] = source.DocumentID
-		update["expectedRevision"] = source.ID
-		update["source"] = map[string]string{"id": target.DocumentID, "revision": target.ID}
+		operations, err := framevalue.EncodeJSON(map[string]any{"operations": []any{map[string]any{
+			"type": "setCell", "id": pair["from"], "expect": value(from, "A1", 42),
+			"value": map[string]any{"type": "number", "value": 73},
+		}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		edited := call("edit", map[string]any{"id": source.DocumentID, "expectedRevision": source.ID, "operationsJSON": operations.String()}, "change-source")
+		var changed nativeRevision
+		if edited.Failure != nil || json.Unmarshal([]byte(edited.Output), &changed) != nil || changed.Parent != source.ID {
+			t.Fatalf("edit source failed: %+v", edited)
+		}
+		update["expectedRevision"] = revision.ID
+		evidence.Cells[0]["expect"] = value(sheet(revision), "B1", 42)
+		update["cells"] = evidence.Cells
 		if stale := call("update-cells", update, "outdated-source"); stale.Failure == nil || stale.Failure.Code != "revision_conflict" {
 			t.Fatalf("accepted outdated source: %+v", stale)
 		}
+		update["source"] = map[string]string{"id": evidence.Workbook.ID, "revision": changed.ID}
+		again := call("update-cells", update, "reuse-transfer")
+		var refreshed nativeRevision
+		if again.Failure != nil || json.Unmarshal([]byte(again.Output), &refreshed) != nil || refreshed.Parent != revision.ID {
+			t.Fatalf("saved mapping could not be refreshed: %+v", again)
+		}
+		value(sheet(refreshed), "B1", 73)
+		value(sheet(revision), "B1", 42)
 	})
 	editInput := map[string]any{"id": first.DocumentID, "expectedRevision": first.ID, "operationsJSON": strings.Replace(operations.String(), "Revised native content", "Different native content", 1),
 		"adopted": []map[string]any{{"suggestion": proposal.ID, "position": 0, "choice": 0}}}

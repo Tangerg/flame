@@ -445,6 +445,7 @@ export const zhTW = {
   "comments.suggest": "請求修改建議",
   "comments.change": "請求修改",
   "annotations.incomplete": "部分記錄未能載入。",
+  "cells.reuse": "依上次的儲存格對應預覽最新值",
   "cells.title": "引用活頁簿結果",
   "cells.update": "將這些值儲存為新版本",
   "cells.source": "來源活頁簿",

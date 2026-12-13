@@ -12,6 +12,7 @@ import {
   RecordGroup,
   Select,
   Toolbar,
+  ToggleButton,
 } from "@flame/ui";
 import {
   cellAddressSchema,
@@ -35,7 +36,6 @@ import {
   pointOf,
   refOf,
   shownText,
-  within,
   type Point,
 } from "./sheets-grid";
 
@@ -86,9 +86,8 @@ function Choice({
   );
 }
 
-function preview(
+function rangeMapping(
   source: SheetView,
-  operation: Revision["operation"],
   range: string,
   target: SheetView,
   start: Point,
@@ -104,45 +103,73 @@ function preview(
     (1 + area.end.column - area.start.column) *
     (1 + area.end.row - area.start.row);
   if (count > contentLimits.editOperations) return;
-  const originals = new Map(target.cells.map((cell) => [cell.ref, cell]));
-  const values = source.cells.filter((cell) => within(area, pointOf(cell.ref)));
-  if (values.length !== count) return;
+  const cells = [];
+  for (let row = area.start.row; row <= area.end.row; row++) {
+    for (let column = area.start.column; column <= area.end.column; column++) {
+      const dest = {
+        column: start.column + column - area.start.column,
+        row: start.row + row - area.start.row,
+      };
+      if (dest.row > 1048576 || dest.column > 16384) return;
+      cells.push({
+        from: cellId(source.id, refOf({ row, column })),
+        to: cellId(target.id, refOf(dest)),
+      });
+    }
+  }
+  return cells;
+}
+
+function workbookCells(layout: WorkbookLayout) {
+  const sheets = new Map(layout.sheets.map((sheet) => [sheet.id, sheet]));
+  const cells = new Map(
+    layout.sheets.flatMap((sheet) =>
+      sheet.cells.map((cell) => [cellId(sheet.id, cell.ref), cell] as const),
+    ),
+  );
+  return (id: string) => {
+    const separator = id.lastIndexOf("!");
+    const sheet = sheets.get(id.slice(0, separator));
+    const ref = id.slice(separator + 1);
+    if (sheet && separator > 0 && cellAddressSchema.safeParse(ref).success)
+      return { sheet, ref, cell: cells.get(id) };
+  };
+}
+
+function preview(
+  source: ReturnType<typeof workbookCells>,
+  operation: Revision["operation"],
+  target: ReturnType<typeof workbookCells>,
+  mapping: z.infer<typeof evidence>["cells"],
+) {
   const changes = [];
-  for (const cell of values) {
-    const point = pointOf(cell.ref);
-    const dest = {
-      column: start.column + point.column - area.start.column,
-      row: start.row + point.row - area.start.row,
-    };
+  for (const { from, to } of mapping) {
+    const input = source(from);
+    const output = target(to);
     if (
-      !transferable(cell, operation) ||
-      lockOf(target, dest) ||
-      dest.row > 1048576 ||
-      dest.column > 16384
+      !input?.cell ||
+      !output ||
+      !transferable(input.cell, operation) ||
+      lockOf(output.sheet, pointOf(output.ref))
     )
       return;
-    const ref = refOf(dest);
-    const original = originals.get(ref);
+    const original = output.cell;
     changes.push({
-      request: {
-        from: cellId(source.id, cell.ref),
-        to: cellId(target.id, ref),
-        expect: original?.expect ?? "",
-      },
+      request: { from, to, expect: original?.expect ?? "" },
       description:
-        source.name +
+        input.sheet.name +
         "!" +
-        cell.ref +
+        input.ref +
         " → " +
-        target.name +
+        output.sheet.name +
         "!" +
-        ref +
+        output.ref +
         "  ·  " +
         (original
           ? entryText(original.input) || shownText(original.shown)
           : "∅") +
         " → " +
-        shownText(cell.shown),
+        shownText(input.cell.shown),
     });
   }
   return changes;
@@ -151,6 +178,7 @@ function preview(
 export function WorkbookResults({
   state,
   document,
+  layout,
   target,
   start,
   disabled,
@@ -158,6 +186,7 @@ export function WorkbookResults({
 }: {
   state: LiveState;
   document: DocumentRead;
+  layout: WorkbookLayout;
   target: SheetView;
   start: Point;
   disabled: boolean;
@@ -175,6 +204,7 @@ export function WorkbookResults({
   const [selected, setSelected] = useState(previous?.sourceWorkbook.id ?? "");
   const [sheetId, setSheetId] = useState("");
   const [range, setRange] = useState("A1");
+  const [repeatRevision, setRepeatRevision] = useState<string>();
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState("");
   const [source, setSource] = useState<{
@@ -245,18 +275,45 @@ export function WorkbookResults({
     document.revision.id,
     state.context,
   ]);
-  const active = source?.revision.documentId === selected ? source : undefined;
-  const sheet =
-    active?.layout.sheets.find((s) => s.id === sheetId) ??
-    active?.layout.sheets[0];
-  const changes = useMemo(
-    () =>
-      active && sheet
-        ? preview(sheet, active.revision.operation, range, target, start)
-        : undefined,
-    [active, sheet, range, target, start],
-  );
+  const active =
+    open && source?.revision.documentId === selected ? source : undefined;
+  const sheet = sheetId
+    ? active?.layout.sheets.find((s) => s.id === sheetId)
+    : active?.layout.sheets[0];
   const old = previous?.sourceWorkbook;
+  const repeat =
+    repeatRevision === document.revision.id && selected === old?.id;
+  const sourceCells = useMemo(
+    () => active && workbookCells(active.layout),
+    [active],
+  );
+  const targetCells = useMemo(
+    () => active && workbookCells(layout),
+    [active, layout],
+  );
+  const changes = useMemo(() => {
+    if (!active || !sourceCells || !targetCells) return;
+    const mapping = repeat
+      ? previous?.cells
+      : sheet && rangeMapping(sheet, range, target, start);
+    if (mapping)
+      return preview(
+        sourceCells,
+        active.revision.operation,
+        targetCells,
+        mapping,
+      );
+  }, [
+    active,
+    sheet,
+    range,
+    target,
+    start,
+    repeat,
+    previous,
+    sourceCells,
+    targetCells,
+  ]);
   return (
     <Disclosure open={open} onOpenChange={setOpen}>
       <Disclosure.Heading>
@@ -291,6 +348,21 @@ export function WorkbookResults({
                     : t("cells.stale")}
                 </Metadata>
               )}
+              <ToggleButton
+                size="sm"
+                variant="ghost"
+                pressed={repeat}
+                onPressedChange={(pressed) => {
+                  setRepeatRevision(pressed ? document.revision.id : undefined);
+                  if (pressed) {
+                    setSelected(old.id);
+                    setSource(undefined);
+                    setRetry((v) => v + 1);
+                  }
+                }}
+              >
+                {t("cells.reuse")}
+              </ToggleButton>
               {previous.cells.map(({ from, to }) => (
                 <Metadata key={to}>
                   {from} → {to}
@@ -301,8 +373,11 @@ export function WorkbookResults({
           <Toolbar label={t("cells.title")}>
             {entries?.length ? (
               <Choice
-                value={selected}
+                value={
+                  entries.some((entry) => entry.id === selected) ? selected : ""
+                }
                 change={(value) => {
+                  setRepeatRevision(undefined);
                   setSheetId("");
                   setSelected(value);
                 }}
@@ -322,18 +397,20 @@ export function WorkbookResults({
             </Button>
           </Toolbar>
           {error && <Callout kind="warning">{error}</Callout>}
-          {active && sheet && (
+          {active && (
             <>
               <Toolbar label={t("cells.source")}>
-                <Choice
-                  label={t("author.sheet")}
-                  value={sheet.id}
-                  change={setSheetId}
-                  options={active.layout.sheets.map((s) => ({
-                    value: s.id,
-                    label: s.name,
-                  }))}
-                />
+                {!repeat && (
+                  <Choice
+                    label={t("author.sheet")}
+                    value={sheet?.id ?? ""}
+                    change={setSheetId}
+                    options={active.layout.sheets.map((s) => ({
+                      value: s.id,
+                      label: s.name,
+                    }))}
+                  />
+                )}
                 <Button
                   variant="ghost"
                   disabled={state.blocked}
@@ -348,14 +425,16 @@ export function WorkbookResults({
                   {t("cells.recalculate")}
                 </Button>
               </Toolbar>
-              <FormField label={t("cells.range")}>
-                <Input
-                  value={range}
-                  onChange={(e) =>
-                    setRange(e.target.value.toUpperCase().trim())
-                  }
-                />
-              </FormField>
+              {!repeat && (
+                <FormField label={t("cells.range")}>
+                  <Input
+                    value={range}
+                    onChange={(e) =>
+                      setRange(e.target.value.toUpperCase().trim())
+                    }
+                  />
+                </FormField>
+              )}
               {changes ? (
                 <RecordGroup>
                   {changes.map((change) => (

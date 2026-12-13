@@ -469,6 +469,7 @@ export const en = {
   "comments.suggest": "Request suggestions",
   "comments.change": "Request an edit",
   "annotations.incomplete": "Some entries could not be loaded.",
+  "cells.reuse": "Preview latest values at the saved addresses",
   "cells.title": "Use workbook results",
   "cells.update": "Save values to a new revision",
   "cells.source": "Source workbook",

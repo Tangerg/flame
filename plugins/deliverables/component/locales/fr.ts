@@ -473,6 +473,7 @@ export const fr = {
   "comments.suggest": "Demander des suggestions",
   "comments.change": "Demander une modification",
   "annotations.incomplete": "Chargement incomplet des entrées.",
+  "cells.reuse": "Aperçu des valeurs actuelles aux adresses enregistrées",
   "cells.title": "Utiliser les résultats d’un classeur",
   "cells.update": "Enregistrer les valeurs dans une nouvelle version",
   "cells.source": "Classeur source",

@@ -477,6 +477,7 @@ export const de = {
   "comments.suggest": "Vorschläge anfordern",
   "comments.change": "Änderung anfordern",
   "annotations.incomplete": "Einige Einträge konnten nicht geladen werden.",
+  "cells.reuse": "Aktuelle Werte an den gespeicherten Adressen anzeigen",
   "cells.title": "Arbeitsmappenergebnisse verwenden",
   "cells.update": "Werte als neue Version speichern",
   "cells.source": "Quellarbeitsmappe",

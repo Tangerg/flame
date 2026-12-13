@@ -291,7 +291,11 @@ rectangles of representable scalar values within the edit limit. Formula
 values require an explicit recalculation of the source, which is itself a
 new revision. The update stores the source revision, hash and address pairs
 as processing evidence. Opening the results section or refreshing it checks
-the retained source against the current list. There is no automatic write.
+the retained source against the current list. Choose **Preview latest values
+at the saved addresses** to reread that workbook and reuse every recorded
+address pair, independent of the current grid selection. If any source
+value or sheet is unavailable the entire preview is blocked. Saving still
+requires explicit confirmation and fresh destination preconditions.
 
 **Documents.** Body paragraphs render with their style, list and alignment;
 tables and other blocks are read-only here. Editing a paragraph's text changes

@@ -465,6 +465,7 @@ export const ko = {
   "comments.suggest": "제안 요청",
   "comments.change": "수정 요청",
   "annotations.incomplete": "일부 항목을 불러올 수 없습니다.",
+  "cells.reuse": "저장된 셀 주소로 최신 값 미리 보기",
   "cells.title": "통합 문서 결과 사용",
   "cells.update": "새 버전에 값 저장",
   "cells.source": "원본 통합 문서",

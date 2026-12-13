@@ -468,6 +468,7 @@ export const ja = {
   "comments.suggest": "提案を依頼",
   "comments.change": "編集を依頼",
   "annotations.incomplete": "一部の項目を読み込めませんでした。",
+  "cells.reuse": "保存したセルの対応で最新の値をプレビュー",
   "cells.title": "ブックの結果を使用",
   "cells.update": "値を新しい版として保存",
   "cells.source": "参照元のブック",

@@ -471,6 +471,7 @@ export const es = {
   "comments.suggest": "Pedir sugerencias",
   "comments.change": "Pedir un cambio",
   "annotations.incomplete": "No se pudieron cargar todas las entradas.",
+  "cells.reuse": "Ver los valores actuales en las direcciones guardadas",
   "cells.title": "Usar resultados de un libro",
   "cells.update": "Guardar valores en una nueva versión",
   "cells.source": "Libro de origen",

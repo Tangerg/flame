@@ -366,9 +366,10 @@ export function WorkbookStudio({
           )
         }
       />
-      {sheet && (
+      {sheet && layout && (
         <WorkbookResults
           state={state}
+          layout={layout}
           document={live.document}
           target={sheet}
           start={range.start}
