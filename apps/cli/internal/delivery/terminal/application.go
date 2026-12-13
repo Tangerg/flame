@@ -388,23 +388,12 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 			a.shell.FocusPrompt()
 		},
 	})
-	a.palette = newPickerDialog(pickerDialogConfig[commandPaletteItem]{
-		stack: &a.stack, theme: theme, glyphs: glyphs, title: "Commands", search: "search commands",
-		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label: func(item commandPaletteItem) string { return "/" + item.command.Name },
-		detail: func(item commandPaletteItem) string {
-			if !item.availability.Enabled() {
-				return item.category + " · unavailable: " + item.availability.Reason()
-			}
-			return item.category + format.Separator + item.command.Title
-		},
-		choose: a.chooseCommand,
-	})
+	a.palette = a.newCommandPalette("Commands", a.chooseCommand)
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
 	a.confirm = &confirmPrompt{stack: &a.stack, theme: theme, glyphs: glyphs, session: &a.lifecycle.state}
 	a.reader = newReaderSurface(readerSurfaceConfig{
 		theme: theme, glyphs: glyphs, syntax: a.syntax, stack: &a.stack, loop: a.loop,
-		tasks: a.tasks, status: a.status, message: a.message,
+		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
 	})
 	a.search.listen()
 	a.setWindowTitle()

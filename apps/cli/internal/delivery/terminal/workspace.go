@@ -70,6 +70,42 @@ func (l *sessionLifecycle) chooseWorkspace(argument string) error {
 	return nil
 }
 
+func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
+	if location == "" {
+		d.chooseWorkspace()
+		return nil
+	}
+	target := d.target
+	root := d.targetWorkspace()
+	// The Runtime can use a different path syntax from the terminal host.
+	slashed := strings.ReplaceAll(location, "\\", "/")
+	drivePath := len(slashed) >= 3 && slashed[1:3] == ":/"
+	if !path.IsAbs(slashed) && !drivePath {
+		location = strings.TrimRight(root, "/\\") + "/" + location
+	}
+	started := a.tasks.session(workspaceQueryOperation, func(ctx context.Context) (workspace.Workspace, error) {
+		return a.runtime.Resolve(ctx, location)
+	}, func(resolved workspace.Workspace, err error) {
+		if !a.sessions.dashboardOpen() || a.sessions.pane.dashboard != d {
+			return
+		}
+		switch {
+		case err != nil:
+			d.notice("could not resolve workspace: " + err.Error())
+		case !resolved.IsAvailable():
+			d.notice("workspace unavailable · " + location)
+		case d.target != target || d.targetWorkspace() != root:
+			d.notice("agent selection changed · choose the workspace again")
+		default:
+			d.dispatchIn(resolved.Path)
+		}
+	})
+	if !started {
+		return workspaceQueryOperation.busy()
+	}
+	return nil
+}
+
 func (l *sessionLifecycle) loadWorkspaceChoices() {
 	l.status.note("loading runtime workspaces")
 	currentWorkspace := l.state.current.Workspace.Path

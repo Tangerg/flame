@@ -46,25 +46,27 @@ func (w *workspaceScreens) ShowWorkspaces() {
 		})
 }
 
-func (w *workspaceScreens) ShowWorkspaceChanges() {
-	path := w.session.current.Workspace.Path
-	w.changesView = &readerQuery{status: "loading workspace changes", read: func(ctx context.Context) (readerDocument, error) {
+func (w *workspaceScreens) ShowWorkspaceChanges(path string) {
+	view := &readerQuery{status: "loading workspace changes", read: func(ctx context.Context) (readerDocument, error) {
 		changes, err := w.service.Changes(ctx, path)
 		if err != nil {
 			return readerDocument{}, err
 		}
 		return workspaceChangesDocument(path, changes), nil
 	}}
-	w.reader.show(w.changesView)
+	if path == w.session.current.Workspace.Path {
+		w.changesView = view
+	}
+	w.reader.show(view)
 }
 
-func (w *workspaceScreens) ShowWorkspaceDiff(argument string) error {
+func (w *workspaceScreens) ShowWorkspaceDiff(root, argument string) error {
 	selection, err := parseWorkspaceDiffSelection(argument)
 	if err != nil {
 		return err
 	}
 	request := workspace.DiffRequest{
-		Workspace: w.session.current.Workspace.Path, Path: selection.path,
+		Workspace: root, Path: selection.path,
 		Mode: selection.mode, Format: selection.format, RowLimit: selection.limit,
 	}
 	w.runWorkspaceQuery("loading workspace diff",
@@ -78,7 +80,7 @@ func (w *workspaceScreens) ShowWorkspaceDiff(argument string) error {
 	return nil
 }
 
-func (w *workspaceScreens) PreviewWorkspaceFile(argument string) error {
+func (w *workspaceScreens) PreviewWorkspaceFile(root, argument string) error {
 	selection, err := parseWorkspacePreviewSelection(argument)
 	if err != nil {
 		return err
@@ -88,7 +90,7 @@ func (w *workspaceScreens) PreviewWorkspaceFile(argument string) error {
 		return err
 	}
 	request := workspace.ReadRequest{
-		Workspace: w.session.current.Workspace.Path, Path: selection.path,
+		Workspace: root, Path: selection.path,
 		Range: lineRange, ByteLimit: workspace.DefaultReadByteLimit(),
 	}
 	w.runWorkspaceQuery("loading file preview",
@@ -106,13 +108,13 @@ func (w *workspaceScreens) PreviewWorkspaceFile(argument string) error {
 	return nil
 }
 
-func (w *workspaceScreens) SearchWorkspace(argument string) error {
+func (w *workspaceScreens) SearchWorkspace(root, argument string) error {
 	selection, err := parseWorkspaceSearchSelection(argument)
 	if err != nil {
 		return err
 	}
 	request := workspace.SearchRequest{
-		Workspace: w.session.current.Workspace.Path, Query: selection.query, Path: selection.path, Limit: selection.limit,
+		Workspace: root, Query: selection.query, Path: selection.path, Limit: selection.limit,
 		ScanAll: selection.scanAll,
 	}
 	w.runWorkspaceQuery("searching workspace",
@@ -142,13 +144,13 @@ func workspaceSearchSummary(result workspace.SearchResult) string {
 		len(result.Matches), result.Total, result.Coverage.RemainingPaths, result.Coverage.SkippedFiles)
 }
 
-func (w *workspaceScreens) BrowseWorkspace(argument string) error {
+func (w *workspaceScreens) BrowseWorkspace(root, argument string) error {
 	selection, err := parseWorkspaceFilesSelection(argument)
 	if err != nil {
 		return err
 	}
 	request := workspace.FilesRequest{
-		Workspace: w.session.current.Workspace.Path, Path: selection.path, Glob: selection.glob,
+		Workspace: root, Path: selection.path, Glob: selection.glob,
 		Recursive: selection.recursive, IncludeIgnored: selection.includeIgnored,
 	}
 	w.runWorkspaceQuery("browsing workspace",
@@ -195,13 +197,13 @@ func (w *workspaceScreens) BrowseWorkspace(argument string) error {
 	return nil
 }
 
-func (w *workspaceScreens) ReadWorkspaceFile(argument string) error {
+func (w *workspaceScreens) ReadWorkspaceFile(root, argument string) error {
 	selection, err := parseWorkspaceReadSelection(argument)
 	if err != nil {
 		return err
 	}
 	request := workspace.ReadRequest{
-		Workspace: w.session.current.Workspace.Path, Path: selection.path,
+		Workspace: root, Path: selection.path,
 		Range: selection.lineRange, ByteLimit: selection.byteLimit,
 	}
 	w.runWorkspaceQuery("reading workspace file",

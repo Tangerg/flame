@@ -18,16 +18,19 @@ type usageScreens struct {
 
 const costUnavailable = "cost unavailable"
 
-func (u *usageScreens) ShowUsage(argument string) error {
+func (u *usageScreens) ShowUsage(sessionID, argument string) error {
 	request, err := usageSummaryRequest(argument)
 	if err != nil {
 		return err
 	}
-	sessionID := u.session.current.ID
 	u.reader.show(&readerQuery{status: "loading runtime usage", read: func(ctx context.Context) (readerDocument, error) {
-		session, err := u.service.SessionUsage(ctx, sessionID)
-		if err != nil {
-			return readerDocument{}, err
+		var session *protocol.SessionUsage
+		if sessionID != "" {
+			usage, err := u.service.SessionUsage(ctx, sessionID)
+			if err != nil {
+				return readerDocument{}, err
+			}
+			session = &usage
 		}
 		summary, err := u.service.Summary(ctx, request)
 		if err != nil {
@@ -50,15 +53,16 @@ func usageSummaryRequest(argument string) (protocol.UsageSummaryRequest, error) 
 	return protocol.UsageSummaryRequest{SinceDays: &days}, nil
 }
 
-func usageDocument(request protocol.UsageSummaryRequest, session protocol.SessionUsage, summary protocol.UsageSummary) readerDocument {
+func usageDocument(request protocol.UsageSummaryRequest, session *protocol.SessionUsage, summary protocol.UsageSummary) readerDocument {
 	window := "all time"
 	if request.SinceDays != nil {
 		window = fmt.Sprintf("last %d days", *request.SinceDays)
 	}
-	sections := []toolSection{
-		{Title: "Current session", Style: toolSectionCode, Text: usageReportText(session.RecordedUsage)},
-		{Title: "Runtime total", Style: toolSectionCode, Text: usageReportText(summary.RecordedUsage)},
+	var sections []toolSection
+	if session != nil {
+		sections = append(sections, toolSection{Title: "Current session", Style: toolSectionCode, Text: usageReportText(session.RecordedUsage)})
 	}
+	sections = append(sections, toolSection{Title: "Runtime total", Style: toolSectionCode, Text: usageReportText(summary.RecordedUsage)})
 	sections = appendUsageBreakdown(sections, "By provider", summary.ByProvider)
 	sections = appendUsageBreakdown(sections, "By model", summary.ByModel)
 	sections = appendUsageBreakdown(sections, "By day", summary.ByDay)

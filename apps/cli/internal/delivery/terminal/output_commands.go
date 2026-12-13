@@ -6,8 +6,7 @@ import (
 	"strings"
 )
 
-func (a *app) copyLastAssistant() error {
-	sessionID := a.lifecycle.state.current.ID
+func (a *app) copyLastAssistant(sessionID string, notify func(string)) error {
 	started := a.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (string, error) {
 			for reply, err := range a.runtime.RecentAssistantReplies(ctx, sessionID) {
@@ -22,14 +21,14 @@ func (a *app) copyLastAssistant() error {
 		},
 		func(text string, err error) {
 			if err != nil {
-				a.message("copy last response failed: " + err.Error())
+				notify("copy last response failed: " + err.Error())
 				return
 			}
 			if err := a.loop.Clipboard().Copy(text); err != nil {
-				a.message("could not copy the last assistant response: " + err.Error())
+				notify("could not copy the last assistant response: " + err.Error())
 				return
 			}
-			a.message("copied the last assistant response")
+			notify("copied the last assistant response")
 		},
 	)
 	if !started {

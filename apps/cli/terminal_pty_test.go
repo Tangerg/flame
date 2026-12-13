@@ -739,6 +739,10 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 		}
 	}
 	waitForVisibleTerminalText(t, session, "a:Check brief", "Project review", "1 queued")
+	writeTerminalInput(t, session, "/queue\r")
+	waitForVisibleTerminalText(t, session, "Queued replies", "Confirm scope", "reply notes.txt")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Project review", "1 queued")
 	close(resume)
 	waitForVisibleTerminalText(t, session, "You · Confirm scope", "All clear", "0 running")
 	for _, item := range page.Items {
@@ -846,6 +850,80 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 			return block.Kind == conversation.BlockUser && block.Text == want
 		}) {
 			t.Fatalf("missing workspace reference %q in %v", want, snapshot.Transcript)
+		}
+	}
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	project := filepath.Join(hosted.workspace, "mobile")
+	if err := os.Mkdir(project, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for directory, contents := range map[string]string{hosted.workspace: "ROOT_VERSION", project: "MOBILE_VERSION"} {
+		if err := os.WriteFile(filepath.Join(directory, "plan.md"), []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 111, Rows: 29}, nil, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
+	source := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "\x0e/cd missing\r")
+	waitForVisibleTerminalText(t, session, "workspace unavailable", "Dispatch a new agent")
+	writeTerminalInput(t, session, "/cd mobile\r")
+	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "Dispatch a new agent")
+	writeTerminalInput(t, session, "/preview plan.md\r")
+	waitForVisibleTerminalText(t, session, "File preview", "MOBILE_VERSION")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Dispatch in mobile")
+	writeTerminalInput(t, session, "/rename Wrong target\r")
+	waitForVisibleTerminalText(t, session, "/rename unavailable", "/rename Wrong target")
+	writeTerminalInput(t, session, "\x15/usage\r")
+	waitForVisibleTerminalText(t, session, "Runtime usage", "Runtime total")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Dispatch in mobile")
+	writeTerminalInput(t, session, "Mobile run\r")
+	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
+	writeTerminalInput(t, session, "\ta:Mobile run\t/read plan.md\r")
+	waitForVisibleTerminalText(t, session, "Workspace file", "MOBILE_VERSION")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Reply ·")
+	writeTerminalInput(t, session, "/help\r")
+	waitForVisibleTerminalText(t, session, "Agent commands", "search commands")
+	writeTerminalInput(t, session, "rename\r")
+	waitForVisibleTerminalText(t, session, "❯ /rename")
+	writeTerminalInput(t, session, "Phone QA\r")
+	waitForVisibleTerminalText(t, session, "renaming session complete", "Phone QA")
+	writeTerminalInput(t, session, "/pin\r")
+	waitForVisibleTerminalText(t, session, "updating favorite complete")
+	writeTerminalInput(t, session, "retain this draft\x10")
+	waitForVisibleTerminalText(t, session, "Agent commands", "search commands")
+	writeTerminalInput(t, session, "rename\r")
+	waitForVisibleTerminalText(t, session, "finish the current draft", "retain this draft")
+	writeTerminalInput(t, session, "\x15/unknown-dispatch\r")
+	waitForVisibleTerminalText(t, session, "unknown command", "❯ /unknown-dispatch")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("sessions = %+v, %v", page, err)
+	}
+	for _, item := range page.Items {
+		snapshot, err := connection.GetSession(t.Context(), item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if item.ID == source.ID {
+			if item.Title != source.Title || item.Favorite || len(snapshot.Runs) != 0 {
+				t.Fatalf("dashboard command changed foreground session: %+v", snapshot)
+			}
+		} else if item.Title != "Phone QA" || !item.Favorite || len(snapshot.Runs) != 1 {
+			t.Fatalf("agent command missed its target: %+v", snapshot)
 		}
 	}
 	writeTerminalInput(t, session, "\x1c")

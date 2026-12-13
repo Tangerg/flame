@@ -163,7 +163,7 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | Return to the list with a draft | `Tab` or `Esc`. The dashboard keeps separate drafts and attachments for each agent and dispatch workspace until the terminal exits. |
 | Attach local files | `/attach <path>` adds a text file or image. Use `/attachments` or `/files` to inspect, and `/detach <number, name or all>` to remove. |
 | Reference a file in the target workspace | Type `@` and part of a path. The suggestions follow the dispatch workspace or the agent you are replying to. Accepting inserts a relative path such as `@"Release notes.md"` without uploading the file. |
-| Complete a command or reference | Start a command with `/`. Use the arrows and `Tab` to complete, or `Esc` to dismiss the menu and keep writing. |
+| Complete a command or reference | Start a command with `/`. Use the arrows and `Tab` to complete, or `Esc` to dismiss the menu and keep writing. `Ctrl+P` or `/help` opens the searchable command list. |
 | Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
 | Open a session | `Enter` in the list or an empty reply |
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |
@@ -178,6 +178,19 @@ until Runtime supplies a title. Its opening label stays searchable for this
 dashboard visit so a title change keeps the task in view. Press `Ctrl+F`
 in the list to clear a filter. A `+2` beside a status dot means two replies
 are queued for that agent.
+
+Use `/new` to start a draft and `/workspace` to choose where it will run.
+`/cd mobile` resolves a child directory on the Runtime host. An absolute path
+also works. `/worktree` opens the Git worktree picker and `/resume` searches
+the loaded agents. Use `/group`, `/pending`, `/shortcuts` and `/vim-mode`
+from either input.
+
+`/browse`, `/grep`, `/preview`, `/read`, `/diff` and `/changes` use the target
+workspace. `/usage [days]` shows Runtime totals and includes the selected
+session when replying. In a reply, use `/queue` to inspect waiting prompts,
+`/copy-last` to copy the last answer, or `/open`, `/pin`, `/rename <title>`,
+`/stop` and `/delete` to manage the selected agent. Stopping and deleting
+require confirmation. Commands unavailable here stay in the input for editing.
 
 The worktree picker requires Git support in Runtime. New worktrees contain
 committed files only. The selected directory stays active for further dispatches

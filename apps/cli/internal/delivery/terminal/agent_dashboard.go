@@ -37,7 +37,8 @@ type agentDashboard struct {
 	openingLabels   map[string]string
 	queue           *workbench.Queue
 	send            func(agentTarget, authoring.Message, bool) error
-	runCommand      func(string, string, authoring.Message)
+	runCommand      func(string, string, func())
+	showCommands    func()
 	commands        commandCatalog
 	chooseWorkspace func()
 	chooseWorktree  func()
@@ -66,11 +67,6 @@ func (a *app) showDashboard() {
 			Scope:    b.theme.Scope(), Glyphs: b.glyphs, Prompt: b.glyphs.Marker + " ",
 		})},
 	}
-	if err := a.registerAgentCommands(d); err != nil {
-		a.message(err.Error())
-		return
-	}
-	d.configureCompletion(a)
 	d.review = func() { a.reviewAgentInterrupts(d) }
 	if a.runtime.SupportsFeature(protocol.FeatureGit) {
 		d.chooseWorktree = func() { a.chooseAgentWorktree(d) }
@@ -95,6 +91,11 @@ func (a *app) showDashboard() {
 			a.stopAgentRun(runID, "canceled by the terminal user")
 		})
 	}
+	if err := a.registerAgentCommands(d); err != nil {
+		a.message(err.Error())
+		return
+	}
+	d.configureCompletion(a)
 	b.showCatalog(d)
 }
 

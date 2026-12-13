@@ -104,6 +104,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 		return
 	}
 	target := d.target
+	name, argument, command := parseSlashCommand(message.Text)
 	if target.workspace == "" {
 		session, ok := s.picker.Current()
 		if !ok || session.ID != target.sessionID {
@@ -114,7 +115,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			s.picker.pick(session)
 			return
 		}
-		if session.Status == protocol.SessionStatusWaiting {
+		if !command && session.Status == protocol.SessionStatusWaiting {
 			d.notice("return to the list and press Tab to review pending decisions")
 			return
 		}
@@ -122,8 +123,10 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	if !message.HasInput() {
 		return
 	}
-	if name, argument, command := parseSlashCommand(message.Text); command {
-		d.runCommand(name, argument, message)
+	if command {
+		d.runCommand(name, argument, func() {
+			d.replaceDraft(authoring.Message{Attachments: message.Attachments})
+		})
 		return
 	}
 	if err := d.send(target, message, attach); err != nil {
@@ -146,6 +149,8 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	switch {
 	case action == showDashboard:
 		s.picker.cancel()
+	case action == commandPalette:
+		d.showCommands()
 	case action == newSession:
 		d.dispatchIn(d.workspace)
 	case key.Is(input.Tab, 0):
@@ -195,9 +200,7 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		session, selected := s.picker.Current()
 		switch key.Rune {
 		case 'g':
-			d.byWorkspace = !d.byWorkspace
-			s.SetCatalog(s.catalog)
-			s.picker.notifySelection()
+			s.toggleGrouping()
 		case 'x':
 			if selected && session.Status == protocol.SessionStatusRunning && d.activeRunID != "" {
 				d.stopRun(session, d.activeRunID)
@@ -243,6 +246,12 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		return false
 	}
 	return true
+}
+
+func (s *sessionCenterPane) toggleGrouping() {
+	s.dashboard.byWorkspace = !s.dashboard.byWorkspace
+	s.SetCatalog(s.catalog)
+	s.picker.notifySelection()
 }
 
 func (s *sessionCenterPane) agentInput() scene.Element {

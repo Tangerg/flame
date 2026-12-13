@@ -109,26 +109,25 @@ func (c *commandCatalog) availability(name string, host *app) extensions.Command
 	return command.availability(host)
 }
 
+func (c *commandCatalog) addLocal(command localCommand, host *app, notify func(string)) error {
+	if err := command.validate(); err != nil {
+		return err
+	}
+	return c.add(extensions.HostNamespace, command.Descriptor, func(argument string, accept func()) {
+		if !command.StagesDraft {
+			accept()
+			argument = strings.TrimLeftFunc(argument, unicode.IsSpace)
+		}
+		if err := runLocalCommandSafely(command, host, argument); err != nil {
+			notify(err.Error())
+		}
+	}, command.Available)
+}
+
 func (a *app) registerCommands() {
 	a.commands.reset()
-	for _, local := range builtinCommands() {
-		command := local
-		if err := command.validate(); err != nil {
-			a.message(err.Error())
-			continue
-		}
-		if err := a.commands.add(extensions.HostNamespace, command.Descriptor,
-			func(argument string, accept func()) {
-				if !command.StagesDraft {
-					accept()
-					argument = strings.TrimLeftFunc(argument, unicode.IsSpace)
-				}
-				if err := runLocalCommandSafely(command, a, argument); err != nil {
-					a.message(err.Error())
-				}
-			},
-			command.Available,
-		); err != nil {
+	for _, command := range builtinCommands() {
+		if err := a.commands.addLocal(command, a, a.message); err != nil {
 			a.message(err.Error())
 		}
 	}

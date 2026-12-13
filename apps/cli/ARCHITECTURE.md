@@ -203,8 +203,12 @@ transfer. The lifecycle checks again when the destination snapshot arrives.
 Dashboard drafts stay in the terminal, keyed by reply Session or new-agent
 workspace. Both editors represent files as atomic elements backed by local
 attachment metadata. A target change saves the authored message and replaces
-the editor contents and undo history together. Each independent prompt
-enters the same Workbench FIFO
+the editor contents and undo history together. The dashboard registers a
+scoped command catalog. Workspace reads capture the target directory, and
+Session actions require the reply target to match the selected row. The
+command palette and slash completion query that same catalog.
+
+Each independent prompt enters the same Workbench FIFO
 without consuming the Session editor's draft. An opening command carries
 the chosen workspace and original Session and Run IDs together. The dashboard
 can therefore recover an unconfirmed opening even before a catalog row exists.
