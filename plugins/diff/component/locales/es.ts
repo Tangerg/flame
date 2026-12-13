@@ -16,12 +16,13 @@ export const es: Record<string, string> = {
   "comparison.label": "Comparación",
   "comparison.worktree": "Cambios sin confirmar",
   "comparison.base": "Cambios de la rama",
+  "read.gitRequired":
+    "Comprueba que Git esté instalado y que esta carpeta esté en un repositorio de Git.",
   "read.failed": "No se pudo leer el diff.",
   "status.reading.worktree": "Leyendo los cambios sin confirmar…",
   "status.reading.base": "Leyendo los cambios de la rama…",
-  "status.error.worktree":
-    "No se pudieron leer los cambios sin confirmar: {{error}}",
-  "status.error.base": "No se pudieron leer los cambios de la rama: {{error}}",
+  "status.error.worktree": "No se pudieron leer los cambios sin confirmar",
+  "status.error.base": "No se pudieron leer los cambios de la rama",
   "status.stale.worktree":
     "Mostrando los cambios sin confirmar de la última lectura correcta.",
   "status.stale.base":

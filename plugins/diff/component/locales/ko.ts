@@ -14,12 +14,13 @@ export const ko: Record<string, string> = {
   "comparison.label": "비교",
   "comparison.worktree": "커밋되지 않은 변경 사항",
   "comparison.base": "브랜치 변경 사항",
+  "read.gitRequired":
+    "Git이 설치되어 있고 이 폴더가 Git 저장소 안에 있는지 확인하세요.",
   "read.failed": "diff를 읽을 수 없습니다.",
   "status.reading.worktree": "커밋되지 않은 변경 사항을 읽는 중…",
   "status.reading.base": "브랜치 변경 사항을 읽는 중…",
-  "status.error.worktree":
-    "커밋되지 않은 변경 사항을 읽을 수 없습니다: {{error}}",
-  "status.error.base": "브랜치 변경 사항을 읽을 수 없습니다: {{error}}",
+  "status.error.worktree": "커밋되지 않은 변경 사항을 읽을 수 없습니다",
+  "status.error.base": "브랜치 변경 사항을 읽을 수 없습니다",
   "status.stale.worktree":
     "마지막으로 성공한 읽기의 커밋되지 않은 변경 사항을 표시합니다.",
   "status.stale.base":

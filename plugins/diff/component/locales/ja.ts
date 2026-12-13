@@ -14,11 +14,13 @@ export const ja: Record<string, string> = {
   "comparison.label": "比較",
   "comparison.worktree": "未コミットの変更",
   "comparison.base": "ブランチの変更",
+  "read.gitRequired":
+    "Git がインストールされ、このフォルダーが Git リポジトリ内にあることを確認してください。",
   "read.failed": "diff を読み込めませんでした。",
   "status.reading.worktree": "未コミットの変更を読み込み中…",
   "status.reading.base": "ブランチの変更を読み込み中…",
-  "status.error.worktree": "未コミットの変更を読み込めませんでした：{{error}}",
-  "status.error.base": "ブランチの変更を読み込めませんでした：{{error}}",
+  "status.error.worktree": "未コミットの変更を読み込めませんでした",
+  "status.error.base": "ブランチの変更を読み込めませんでした",
   "status.stale.worktree":
     "前回正常に読み込んだ未コミットの変更を表示しています。",
   "status.stale.base": "前回正常に読み込んだブランチの変更を表示しています。",

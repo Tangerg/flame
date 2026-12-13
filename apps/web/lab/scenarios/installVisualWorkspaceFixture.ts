@@ -132,7 +132,7 @@ const MCPServers = Object.values(
   ),
 )[0]!.MCPServers;
 const { WorktreeChanges, WorkspaceDiff } = Object.values(
-  import.meta.glob<{ WorktreeChanges: PluginComponent; WorkspaceDiff: PluginComponent }>(
+  import.meta.glob<typeof import("../../../../plugins/diff/component/component")>(
     "../../../../plugins/diff/package/io.github.tangerg.flame/components/component.js",
     { eager: true },
   ),
@@ -333,6 +333,17 @@ function reviewComparison(
     : { ...captured, baseline: BRANCH_REVIEW_DIFF.baseline };
 }
 
+function visualEntry(
+  definition: ComponentDefinition,
+  sources: ReturnType<typeof visualComponentProps>,
+) {
+  return definition.create({
+    runtimeIdentity: sources.runtime,
+    component: sources.component,
+    signal: sources.resources,
+  });
+}
+
 function workspaceDataPlugin(
   readDiff: (signal?: AbortSignal) => Promise<Diff>,
   runtimeClient: () => FlameClient,
@@ -380,11 +391,7 @@ function workspaceDataPlugin(
         providersLifetime,
         "providers",
       );
-      const ProviderSettings = Providers.create({
-        runtimeIdentity: providersSources.runtime,
-        component: providersSources.component,
-        signal: providersLifetime.lifetime.signal,
-      });
+      const ProviderSettings = visualEntry(Providers, providersSources);
       const providersPane = publishedComponent(providersDeclaration, "settings");
       providersLifetime.add(SETTINGS_PANE, {
         id: "providers",
@@ -403,11 +410,7 @@ function workspaceDataPlugin(
       });
       const mcpLifetime = ctx.contributions.child("visual-mcp");
       const mcpSources = visualComponentProps(runtimeClient(), mcpLifetime, "mcp");
-      const MCPSettingsView = MCPServers.create({
-        runtimeIdentity: mcpSources.runtime,
-        component: mcpSources.component,
-        signal: mcpLifetime.lifetime.signal,
-      });
+      const MCPSettingsView = visualEntry(MCPServers, mcpSources);
       const mcpPane = publishedComponent(mcpDeclaration, "settings");
       mcpLifetime.add(SETTINGS_PANE, {
         id: "mcp-servers",
@@ -527,6 +530,7 @@ function workspaceDataPlugin(
       });
       const diffLifetime = ctx.contributions.child("visual-diff");
       const diffSources = visualComponentProps(runtimeClient(), diffLifetime, "diff");
+      const DiffView = visualEntry(WorkspaceDiff, diffSources);
       const diffView = publishedComponent(diffDeclaration, "diff");
       diffLifetime.add(WORKSPACE_VIEW, {
         id: "package:visual:diff",
@@ -538,7 +542,8 @@ function workspaceDataPlugin(
           createElement(InstalledComponent, {
             ...diffSources,
             scope: "workspace",
-            entry: WorkspaceDiff,
+            placement: "workspaceView",
+            entry: DiffView,
           }),
       });
       const worktreeSources = visualComponentProps(
@@ -546,13 +551,14 @@ function workspaceDataPlugin(
         diffLifetime,
         "worktree-changes",
       );
+      const ChangesAction = visualEntry(WorktreeChanges, worktreeSources);
       contributeLayout(diffLifetime, "chat.header.meta", {
         id: "visual-worktree-changes",
         component: () =>
           createElement(WorkspaceChangesAction, {
             ...worktreeSources,
             targetView: "package:visual:diff",
-            entry: WorktreeChanges,
+            entry: ChangesAction,
           }),
       });
       const usageLifetime = ctx.contributions.child("visual-usage");
@@ -595,11 +601,7 @@ function workspaceDataPlugin(
         VISUAL_MEMORY_BINDING,
       );
       const memoryView = publishedComponent(memoryDeclaration, "memory");
-      const MemoryView = Memory.create({
-        runtimeIdentity: memorySources.runtime,
-        component: memorySources.component,
-        signal: memoryLifetime.lifetime.signal,
-      });
+      const MemoryView = visualEntry(Memory, memorySources);
       memoryLifetime.add(WORKSPACE_VIEW, {
         id: "package:visual:memory",
         title: { text: memoryView.title },
@@ -621,11 +623,7 @@ function workspaceDataPlugin(
         VISUAL_SCHEDULES_BINDING,
       );
       const schedulesView = publishedComponent(schedulesDeclaration, "schedules");
-      const SchedulesView = Schedules.create({
-        runtimeIdentity: schedulesSources.runtime,
-        component: schedulesSources.component,
-        signal: schedulesLifetime.lifetime.signal,
-      });
+      const SchedulesView = visualEntry(Schedules, schedulesSources);
       schedulesLifetime.add(WORKSPACE_VIEW, {
         id: "package:visual:schedules",
         title: { text: schedulesView.title },

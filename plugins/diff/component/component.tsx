@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { isErrorType } from "@flame/runtime-client";
 import { Copy, FileDiff } from "@flame/icons/react";
 import {
   defineComponent,
@@ -241,11 +242,12 @@ function DiffPane({
     scoped,
     refreshFailed,
   } = presentDiff(read, selection, query);
-  const readFailure = read.error
-    ? t(`status.error.${query.mode}`, {
-        error: failureText(read.error.cause, t("read.failed")),
-      })
-    : undefined;
+  const readFailure = read.error && {
+    title: t(`status.error.${query.mode}`),
+    detail: isErrorType(read.error.cause, "vcs_unavailable")
+      ? t("read.gitRequired")
+      : failureText(read.error.cause, t("read.failed")),
+  };
   const retainedFailure = refreshFailed ? readFailure : undefined;
   const missingFile =
     accepted && !selected && selection.path

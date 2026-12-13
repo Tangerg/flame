@@ -15,13 +15,14 @@ export const de: Record<string, string> = {
   "comparison.label": "Vergleich",
   "comparison.worktree": "Nicht committete Änderungen",
   "comparison.base": "Branch-Änderungen",
+  "read.gitRequired":
+    "Prüfe, ob Git installiert ist und dieser Ordner in einem Git-Repository liegt.",
   "read.failed": "Der Diff konnte nicht gelesen werden.",
   "status.reading.worktree": "Nicht committete Änderungen werden gelesen…",
   "status.reading.base": "Branch-Änderungen werden gelesen…",
   "status.error.worktree":
-    "Nicht committete Änderungen konnten nicht gelesen werden: {{error}}",
-  "status.error.base":
-    "Branch-Änderungen konnten nicht gelesen werden: {{error}}",
+    "Nicht committete Änderungen konnten nicht gelesen werden",
+  "status.error.base": "Branch-Änderungen konnten nicht gelesen werden",
   "status.stale.worktree":
     "Zeigt nicht committete Änderungen aus dem letzten erfolgreichen Lesevorgang.",
   "status.stale.base":

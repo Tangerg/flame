@@ -250,6 +250,8 @@ export function DiffOverview({
   );
 }
 
+type DiffFailure = { title: string; detail: string };
+
 export function DiffReadFeedback({
   t,
   mode,
@@ -260,7 +262,7 @@ export function DiffReadFeedback({
   t: Translate;
   mode: DiffMode;
   loading: boolean;
-  failure: string | undefined;
+  failure: DiffFailure | undefined;
   partial: boolean;
 }) {
   const hasVisibleFeedback = loading || failure !== undefined || partial;
@@ -275,7 +277,16 @@ export function DiffReadFeedback({
       {loading && (
         <Metadata role="status">{t(`status.reading.${mode}`)}</Metadata>
       )}
-      {failure !== undefined && <Metadata role="alert">{failure}</Metadata>}
+      {failure && (
+        <div role="alert">
+          <EmptyState
+            icon={FileDiffIcon}
+            align="start"
+            title={failure.title}
+            sub={failure.detail}
+          />
+        </div>
+      )}
       {partial && <Metadata role="note">{t("partial")}</Metadata>}
     </div>
   );
@@ -286,7 +297,7 @@ function DiffFailureDetails({
   failure,
 }: {
   t: Translate;
-  failure: string | undefined;
+  failure: DiffFailure | undefined;
 }) {
   const detailId = useId();
   if (failure === undefined) return null;
@@ -312,9 +323,14 @@ function DiffFailureDetails({
         }}
       >
         <Popover.Dialog>
-          <Metadata id={detailId} style={{ whiteSpace: "pre-wrap" }}>
-            {failure}
-          </Metadata>
+          <div id={detailId}>
+            <EmptyState
+              align="start"
+              size="compact"
+              title={failure.title}
+              sub={failure.detail}
+            />
+          </div>
         </Popover.Dialog>
       </Popover.Content>
     </Popover>
@@ -340,7 +356,7 @@ export function DiffScopeToolbar({
   mode: DiffMode;
   readingOverview: boolean;
   loading: boolean;
-  failure: string | undefined;
+  failure: DiffFailure | undefined;
   refreshRef: RefObject<HTMLButtonElement | null>;
   filter: ReactNode;
   reviewAction: ReactNode;
@@ -453,7 +469,7 @@ export function DiffReaderToolbar({
   file: DiffFile | undefined;
   heading: RefObject<HTMLHeadingElement | null>;
   navigation: ReactNode;
-  failure: string | undefined;
+  failure: DiffFailure | undefined;
   loading: boolean;
   readable: boolean;
   layout: DiffLayout;

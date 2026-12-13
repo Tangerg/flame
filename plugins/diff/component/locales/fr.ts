@@ -16,13 +16,13 @@ export const fr: Record<string, string> = {
   "comparison.label": "Comparaison",
   "comparison.worktree": "Modifications non validées",
   "comparison.base": "Modifications de la branche",
+  "read.gitRequired":
+    "Vérifiez que Git est installé et que ce dossier se trouve dans un dépôt Git.",
   "read.failed": "Le diff n’a pas pu être lu.",
   "status.reading.worktree": "Lecture des modifications non validées…",
   "status.reading.base": "Lecture des modifications de la branche…",
-  "status.error.worktree":
-    "Impossible de lire les modifications non validées : {{error}}",
-  "status.error.base":
-    "Impossible de lire les modifications de la branche : {{error}}",
+  "status.error.worktree": "Impossible de lire les modifications non validées",
+  "status.error.base": "Impossible de lire les modifications de la branche",
   "status.stale.worktree":
     "Affichage des modifications non validées depuis la dernière lecture réussie.",
   "status.stale.base":
