@@ -17,10 +17,7 @@ import {
   useRendererResolver,
   useRendererTitle,
 } from "@/features/plugins/public/renderers";
-import {
-  toolRendererCandidates,
-  toolRendererTarget,
-} from "@/features/chat/tools/application/toolResultRenderer";
+import { toolRenderers } from "@/features/chat/tools/application/toolResultRenderer";
 import { declinedToolApproval } from "@/features/chat/tools/application/toolCardModel";
 
 const styles = stylex.create({
@@ -52,10 +49,10 @@ export function useStandaloneToolResult(): StandaloneToolResultFor {
   return useCallback(
     (tool) => {
       if (!hasInline || tool.status !== "ok") return undefined;
-      const candidates = toolRendererCandidates(renderers, tool);
-      if (!candidates.some((candidate) => candidate.inlineResult)) return undefined;
+      const match = toolRenderers(renderers, tool);
+      if (!match?.candidates.some((candidate) => candidate.inlineResult)) return undefined;
       // Keep the disclosure and its picker in place when the renderer preference changes.
-      const renderer = resolve(toolRendererTarget(tool), candidates);
+      const renderer = resolve(match.target, match.candidates);
       return { renderer: renderer?.inlineResult ? renderer : undefined };
     },
     [hasInline, renderers, resolve],
@@ -102,11 +99,8 @@ export function ToolPreview({
   const decline = declinedToolApproval(tool);
   const inspected = decline ? { ...tool, result: undefined } : tool;
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
-  const { renderer, control } = useRendererChoice(
-    "tool",
-    toolRendererTarget(tool),
-    toolRendererCandidates(renderers, inspected),
-  );
+  const match = toolRenderers(renderers, inspected);
+  const { renderer, control } = useRendererChoice("tool", match?.target, match?.candidates ?? []);
   return (
     <>
       {expandedPath !== undefined && (

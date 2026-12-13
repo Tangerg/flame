@@ -623,7 +623,7 @@ export function RankedCatalogPicker({
     detailsText: string;
     backLabel: string;
     feedback?: ReactNode;
-    actions?: ReactNode;
+    actions?: ReactNode | ((close: () => void) => ReactNode);
   }) {
   const [open, setOpen] = useState(false);
   const { query, setQuery, searching, items } = useCatalogSearch(groups);
@@ -643,9 +643,10 @@ export function RankedCatalogPicker({
     }
     setQuery(value);
   };
+  const close = () => setOpen(false);
   const choose = (item: CatalogPickerItem) => {
     onSelect(item);
-    setOpen(false);
+    close();
   };
   const navigateFromSearch = (event: KeyboardEvent<HTMLInputElement>) => {
     if (
@@ -835,7 +836,11 @@ export function RankedCatalogPicker({
               );
             })}
           </GridList>
-          {actions && <div {...stylex.props(styles.footer)}>{actions}</div>}
+          {actions && (
+            <div {...stylex.props(styles.footer)}>
+              {typeof actions === "function" ? actions(close) : actions}
+            </div>
+          )}
         </div>
         {details && (
           <>

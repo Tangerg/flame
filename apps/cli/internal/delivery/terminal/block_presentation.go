@@ -13,7 +13,6 @@ type blockPresentation struct {
 	Glyphs  kit.Glyphs
 	Look    markdown.Look
 	Syntax  highlight.Renderer
-	Tools   []toolPresenter
 	Speaker string
 	Image   func(conversation.InlineImage) grid.Drawable
 }

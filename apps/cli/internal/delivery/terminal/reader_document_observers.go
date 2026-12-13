@@ -5,19 +5,18 @@ type readerDocumentObserverToken struct {
 }
 
 type readerDocumentObservers struct {
-	subscriptions map[*readerDocumentObserverToken]func(readerDocument)
+	subscriptions map[*readerDocumentObserverToken]func()
 }
 
-func (o *readerDocumentObservers) observe(observer func(readerDocument), initial readerDocument) func() {
+func (o *readerDocumentObservers) observe(observer func()) func() {
 	if observer == nil {
 		return func() {}
 	}
 	if o.subscriptions == nil {
-		o.subscriptions = make(map[*readerDocumentObserverToken]func(readerDocument))
+		o.subscriptions = make(map[*readerDocumentObserverToken]func())
 	}
 	token := &readerDocumentObserverToken{active: true}
 	o.subscriptions[token] = observer
-	observer(initial)
 	return func() {
 		if !token.active {
 			return
@@ -27,10 +26,10 @@ func (o *readerDocumentObservers) observe(observer func(readerDocument), initial
 	}
 }
 
-func (o *readerDocumentObservers) notify(document readerDocument) {
+func (o *readerDocumentObservers) notify() {
 	for token, observer := range o.subscriptions {
 		if token.active {
-			observer(document)
+			observer()
 		}
 	}
 }

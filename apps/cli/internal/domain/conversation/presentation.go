@@ -160,7 +160,7 @@ func (s ToolStatus) valid() bool {
 func (s ToolStatus) Failed() bool { return s == ToolError || s == ToolCanceled }
 
 type ToolCall struct {
-	Kind          builtin.ToolCategory       `json:"kind"`
+	Origin        protocol.ToolRefType       `json:"origin,omitzero"`
 	Name          string                     `json:"name"`
 	Summary       string                     `json:"summary"`
 	Status        ToolStatus                 `json:"status"`
@@ -171,6 +171,7 @@ type ToolCall struct {
 	Path          string                     `json:"path"`
 	Query         string                     `json:"query"`
 	Output        string                     `json:"output"`
+	FirstLine     int                        `json:"firstLine,omitzero"`
 	ArgumentsJSON []byte                     `json:"argumentsJson"`
 	ArgumentsText string                     `json:"argumentsText"`
 	ResultJSON    []byte                     `json:"resultJson"`
@@ -178,6 +179,13 @@ type ToolCall struct {
 	ExitCode      *int                       `json:"exitCode"`
 	OutputPage    *builtin.CommandOutputPage `json:"outputPage"`
 	Duration      time.Duration              `json:"duration"`
+}
+
+func (t ToolCall) Builtin() builtin.Name {
+	if t.Origin == protocol.ToolRefBuiltIn {
+		return builtin.Name(t.Name)
+	}
+	return ""
 }
 
 func (t ToolCall) Clone() ToolCall {
@@ -196,7 +204,7 @@ func (t ToolCall) Clone() ToolCall {
 func (t ToolCall) Equal(other ToolCall) bool {
 	if !t.sameInvocation(other) || t.Status != other.Status || t.Safety != other.Safety ||
 		!t.StartedAt.Equal(other.StartedAt) || !t.FinishedAt.Equal(other.FinishedAt) ||
-		t.Output != other.Output || !bytes.Equal(t.ResultJSON, other.ResultJSON) ||
+		t.Output != other.Output || t.FirstLine != other.FirstLine || !bytes.Equal(t.ResultJSON, other.ResultJSON) ||
 		!failure.Equal(t.Problem, other.Problem) ||
 		t.Duration != other.Duration {
 		return false
@@ -205,7 +213,7 @@ func (t ToolCall) Equal(other ToolCall) bool {
 }
 
 func (t ToolCall) sameInvocation(other ToolCall) bool {
-	return t.Kind == other.Kind && t.Name == other.Name && t.Summary == other.Summary &&
+	return t.Origin == other.Origin && t.Name == other.Name && t.Summary == other.Summary &&
 		t.Command == other.Command && t.Path == other.Path && t.Query == other.Query &&
 		t.ArgumentsText == other.ArgumentsText && bytes.Equal(t.ArgumentsJSON, other.ArgumentsJSON)
 }
@@ -219,8 +227,17 @@ func (t ToolCall) Validate() error {
 
 func (t ToolCall) validateVocabulary() error {
 	var problems []error
-	if t.Kind != "" && !slices.Contains(t.Kind.Values(), string(t.Kind)) {
-		problems = append(problems, fmt.Errorf("kind %q is invalid", t.Kind))
+	switch t.Origin {
+	case protocol.ToolRefBuiltIn:
+		if !t.Builtin().Valid() {
+			problems = append(problems, fmt.Errorf("invalid built-in tool %q", t.Name))
+		}
+	case protocol.ToolRefMCP, "":
+		if strings.TrimSpace(t.Name) == "" {
+			problems = append(problems, errors.New("tool has no provider name"))
+		}
+	default:
+		problems = append(problems, fmt.Errorf("invalid tool origin %q", t.Origin))
 	}
 	if !t.Status.valid() {
 		problems = append(problems, fmt.Errorf("status %q is invalid", t.Status))
@@ -229,9 +246,6 @@ func (t ToolCall) validateVocabulary() error {
 	case "", protocol.SafetyClassSafe, protocol.SafetyClassWrite, protocol.SafetyClassExec, protocol.SafetyClassNetwork:
 	default:
 		problems = append(problems, fmt.Errorf("safety class %q is invalid", t.Safety))
-	}
-	if t.Kind == "" && strings.TrimSpace(t.Name) == "" {
-		problems = append(problems, errors.New("unknown tool has no provider name"))
 	}
 	if t.Problem != nil && !t.Status.Failed() {
 		problems = append(problems, errors.New("successful or running tool carries a problem"))

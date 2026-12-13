@@ -233,7 +233,7 @@ func paragraphDocument(title, detail string, lines []string) readerDocument {
 
 func fileDocument(title, detail, content, path string) readerDocument {
 	return readerDocument{Title: title, Detail: detail, Sections: []toolSection{{
-		Title: contentSectionTitle, Style: toolSectionCode, Language: languageForPath(path), Text: content, LineNumbers: true,
+		Title: contentSectionTitle, Style: toolSectionCode, Language: languageForPath(path), Text: content, FirstLine: 1,
 	}}}
 }
 

@@ -22,6 +22,8 @@ import (
 	"github.com/google/uuid"
 )
 
+var errStreamAbandoned = errors.New("managed plugin: stream consumer stopped")
+
 func (p *ModelProviders) OpenEmbedding(ctx context.Context, selection flamemodel.Selection, connection modelprovider.Connection) (_ modeladapter.ResolvedEmbedding, returned error) {
 	use, profile, err := p.openUse(ctx, connection)
 	if err != nil {

@@ -2,7 +2,7 @@ import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useT } from "@/lib/i18n/index";
 import { usePendingRunInputs } from "@/features/agent/public/run";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
-import { approvalHeadline } from "@/features/chat/public/message/rendering";
+import { pendingRunInputTitle } from "@/features/agent/public/runPresentation";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useOpenInterrupt } from "@/features/workspace/public/useOpenInterrupt";
@@ -29,18 +29,12 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
     currentInputs?.flatMap((input) => {
       const session = sessionById.get(input.sessionId);
       if (!session) return [];
-      const action =
-        input.type === "question"
-          ? input.prompt || t("question.action.open")
-          : t("workIndex.pending.approval", {
-              action: approvalHeadline(t, input.tool),
-            });
       return [
         {
           id: input.itemId,
           sessionId: input.sessionId,
           title: sessionDisplayTitle(t, session.title),
-          detail: input.childRunId ? t("workIndex.pending.subagent", { action }) : action,
+          detail: pendingRunInputTitle(t, input),
           open: (origin: HTMLElement) => {
             actions.selectSession(input.sessionId);
             openInterrupt?.(input, origin);

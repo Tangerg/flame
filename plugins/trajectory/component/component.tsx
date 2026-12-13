@@ -9,6 +9,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -37,6 +38,7 @@ import {
   FormSection,
   FormActions,
   RecordBody,
+  RecordSummary,
   SearchField,
   FilterBar,
   Select,
@@ -135,16 +137,38 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
     if (origin && (active === origin || active === origin.ownerDocument.body))
       summary.current?.focus();
   }, [accepted]);
-  const rows = accepted?.page.data ?? [];
-  const runOptions = [
-    { value: UNFILTERED, label: t("run.all") },
-    ...Array.from(
-      new Set([...rows.map(runId), ...(run === UNFILTERED ? [] : [run])]),
-    ).map((id) => ({
-      value: id,
-      label: id || t("value.sessionOnly"),
-    })),
-  ];
+  const runOptions = useMemo(() => {
+    const rows = accepted?.page.data ?? [];
+    const ids = new Set(rows.map(runId));
+    if (run !== UNFILTERED) ids.add(run);
+
+    // A page can contain a Run's events without its own start record.
+    const format = new Intl.DateTimeFormat(locale, {
+      dateStyle: "short",
+      timeStyle: "medium",
+    });
+    const starts = new Map<string, string>();
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      if (row.type !== "run") continue;
+      const start = format.format(new Date(row.occurredAt));
+      starts.set(row.run.id, start);
+      counts.set(start, (counts.get(start) ?? 0) + 1);
+    }
+    return [
+      { value: UNFILTERED, label: t("run.all"), description: undefined },
+      ...Array.from(ids, (value) => {
+        const start = starts.get(value);
+        if (start && counts.get(start) === 1)
+          return { value, label: start, description: value };
+        return {
+          value,
+          label: value || t("value.sessionOnly"),
+          description: undefined,
+        };
+      }),
+    ];
+  }, [accepted, locale, run, t]);
 
   return (
     <Panel
@@ -220,22 +244,36 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
             onValueChange={(value) => value !== null && setRun(value)}
             items={runOptions}
           >
-            <Select.Trigger aria-label={t("run.label")} id="run">
+            <Select.Trigger
+              aria-label={t("run.label")}
+              aria-description={
+                runOptions.find((item) => item.value === run)?.description
+              }
+              id="run"
+            >
               <Select.Value />
               <Select.Indicator />
             </Select.Trigger>
             <Select.Popover>
               <ListBox>
-                {(option) => (
+                {runOptions.map(({ value, label, description }) => (
                   <ListBox.Item
-                    id={option.value}
-                    textValue={option.label}
-                    disabled={option.disabled}
+                    key={value}
+                    id={value}
+                    textValue={description ?? label}
                   >
-                    {option.label}
+                    {description ? (
+                      <RecordSummary
+                        title={label}
+                        description={description}
+                        size="sm"
+                      />
+                    ) : (
+                      label
+                    )}
                     <ListBox.ItemIndicator />
                   </ListBox.Item>
-                )}
+                ))}
               </ListBox>
             </Select.Popover>
           </Select>

@@ -7,30 +7,17 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
-func (t *transcriptView) mutateTrackedTool(tracked trackedTool, mutate func(mutableToolBlock)) bool {
-	before := tracked.block.Expanded()
-	mutate(tracked.block)
-	t.projectEntry(tracked.id)
-	return t.focused && t.isSelected(tracked.id) && before && !tracked.block.Expanded()
-}
-
 func (t *transcriptView) appendCompleted(block conversation.Block) error {
+	if block.Kind == conversation.BlockTool {
+		_, err := t.placeTool(block, settledEntry)
+		return err
+	}
 	rendered, err := t.present(block)
 	if err != nil {
 		return err
 	}
-	if block.Kind == conversation.BlockTool {
-		if tool, grouped := groupedTool(rendered); grouped {
-			t.addGroupedTool(block.RunID, block.ID, tool)
-			return nil
-		}
-	}
 	t.sealToolGroup()
 	for part, item := range rendered {
-		mutable, isMutable := item.(mutableToolBlock)
-		if isMutable {
-			mutable.SetExpanded(t.details)
-		}
 		question, isPendingQuestion := item.(*questionBlock)
 		isPendingQuestion = isPendingQuestion && !question.answered()
 		key := ""
@@ -49,9 +36,6 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 		if isPendingQuestion {
 			t.pendingQuestions[key] = trackedQuestion{runID: block.RunID, id: id, block: question}
 		}
-		if isMutable {
-			t.toolViews = append(t.toolViews, trackedToolView{id: id, block: mutable})
-		}
 	}
 	return nil
 }
@@ -64,42 +48,29 @@ func (t *transcriptView) beginTool(block conversation.Block) error {
 	if _, exists := t.textStreams[key]; exists {
 		return fmt.Errorf("terminal transcript: block %s is already a live text block", block.ID)
 	}
-	rendered, err := t.present(block)
+	live, err := t.placeTool(block, liveEntry)
 	if err != nil {
 		return err
-	}
-	if tool, grouped := groupedTool(rendered); grouped {
-		group := t.addGroupedTool(block.RunID, block.ID, tool)
-		tracked := trackedTool{id: group.id, block: tool}
-		t.tools[key] = liveTool{blocks: []trackedTool{tracked}, group: group}
-		return nil
-	}
-	t.sealToolGroup()
-	live := liveTool{}
-	for part, item := range rendered {
-		mutable, isMutable := item.(mutableToolBlock)
-		if isMutable {
-			mutable.SetExpanded(t.details)
-		}
-		id := t.place(item, liveEntry)
-		t.entries[id].origin = entryOrigin{run: block.RunID, block: block.ID, part: part}
-		live.ids = append(live.ids, id)
-		if isMutable {
-			tracked := trackedTool{id: id, block: mutable}
-			live.blocks = append(live.blocks, tracked)
-			t.toolViews = append(t.toolViews, trackedToolView{id: id, block: mutable})
-		}
 	}
 	t.tools[key] = live
 	return nil
 }
 
-func groupedTool(rendered []grid.Drawable) (*toolBlock, bool) {
-	if len(rendered) != 1 {
-		return nil, false
+func (t *transcriptView) placeTool(block conversation.Block, state transcriptEntryState) (liveTool, error) {
+	if block.Tool == nil {
+		return liveTool{}, fmt.Errorf("terminal transcript: tool block %s has no call", block.ID)
 	}
-	tool, ok := rendered[0].(*toolBlock)
-	return tool, ok && groupableTool(tool.call)
+	tool := newToolBlock(t.blockPresentation(), *block.Tool)
+	if groupableTool(tool.call) {
+		group := t.addGroupedTool(block.RunID, block.ID, tool)
+		return liveTool{id: group.id, block: tool, group: group.block}, nil
+	}
+	t.sealToolGroup()
+	tool.SetExpanded(t.details)
+	id := t.place(tool, state)
+	t.entries[id].origin = entryOrigin{run: block.RunID, block: block.ID}
+	t.toolViews = append(t.toolViews, trackedToolView{id: id, block: tool})
+	return liveTool{id: id, block: tool}, nil
 }
 
 func (t *transcriptView) addGroupedTool(runID, blockID string, tool *toolBlock) *trackedToolGroup {
@@ -128,11 +99,7 @@ func (t *transcriptView) sealToolGroup() {
 	group.block.Seal()
 	t.projectEntry(group.id)
 	t.activeToolGroup = nil
-	t.finishToolGroupIfReady(group)
-}
-
-func (t *transcriptView) finishToolGroupIfReady(group *trackedToolGroup) {
-	if group != nil && group.block.ReadyToFinish() {
+	if group.block.ReadyToFinish() {
 		t.settleEntry(group.id)
 	}
 }
@@ -149,7 +116,6 @@ func (t *transcriptView) present(block conversation.Block) ([]grid.Drawable, err
 func (t *transcriptView) blockPresentation() blockPresentation {
 	return blockPresentation{
 		Theme: t.theme, Glyphs: t.glyphs, Look: t.look, Syntax: t.syntax,
-		Tools: defaultToolPresenters(),
 	}
 }
 
@@ -165,7 +131,10 @@ func (p blockPresentation) present(block conversation.Block) ([]grid.Drawable, e
 	case conversation.BlockQuestion:
 		present = presentQuestion
 	case conversation.BlockTool:
-		present = presentTool
+		if block.Tool == nil {
+			return nil, fmt.Errorf("terminal transcript: tool block %s has no call", block.ID)
+		}
+		return []grid.Drawable{newToolBlock(p, *block.Tool)}, nil
 	case conversation.BlockNotice:
 		present = presentNotice
 	case conversation.BlockError:

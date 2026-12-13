@@ -3,11 +3,10 @@ import { parsePatchFiles } from "@pierre/diffs";
 import { type Translate } from "@/lib/i18n/index";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { fileRangeText, fmtDuration } from "@/lib/format";
-import { toolVerbId } from "@/features/agent/domain/toolFamilies";
+import { toolActionLabel, type ToolDetail } from "@/features/agent/presentation/toolLabel";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
 import { type BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { hasEditReplacements } from "@/features/chat/public/tools/toolResult";
-export type ToolDetail = { kind: "path" | "machine" | "prose"; value: string };
 
 export interface ToolIntent {
   label: ToolDetail;
@@ -29,19 +28,12 @@ export function approvalDecisionLabel(
   return t(decision === "approve" ? "approval.settled.approved" : "approval.settled.declined");
 }
 
-const TOOL_DETAIL_KEYS: ReadonlyArray<{ key: string; kind: ToolDetail["kind"] }> = [
-  { key: "path", kind: "path" },
-  { key: "query", kind: "machine" },
-  { key: "pattern", kind: "machine" },
-  { key: "url", kind: "machine" },
-];
-
 function appliedPatchChanges(tool: ToolCall) {
   return tool.status === "ok" && builtinToolName(tool) === "apply_patch" ? tool.changes : undefined;
 }
 
 export function recordedChangedPaths(tool: ToolCall, workspacePath?: string): string[] {
-  if (tool.status !== "ok" || tool.source?.ref.type === "mcp") return [];
+  if (tool.status !== "ok") return [];
   const name = builtinToolName(tool);
   if (name === "apply_patch")
     return tool.changes?.map(({ path }) => recordedPath(path, workspacePath)) ?? [];
@@ -76,29 +68,20 @@ export function toolIntent(t: Translate, tool: ToolCall): ToolIntent {
       label: { kind: "prose", value: t("tool.done.changedPath") },
       detail: { kind: "path", value: file.path },
     };
-  const labelKey = toolVerbId(tool.name);
   const tense = tool.status === "running" ? "doing" : tool.status === "ok" ? "done" : "action";
-  // A tool outside the built-in vocabulary names itself; the host has no verb
-  // for another owner's tool.
-  const verb: ToolDetail =
-    labelKey !== undefined
-      ? { kind: "prose", value: t(`tool.${tense}.${labelKey}`) }
-      : tool.title
-        ? { kind: "prose", value: tool.title }
-        : { kind: "machine", value: tool.name };
   const command = text(tool.command);
   const described = command !== undefined && tool.fn !== command.value;
   const argument: ToolDetail | undefined =
     tool.fn === tool.name ? undefined : { kind: tool.fnKind ?? "machine", value: tool.fn };
-  const label = described ? { kind: "prose" as const, value: tool.fn } : verb;
-  const parsed = parseToolArgs(tool.args);
+  const label = described
+    ? { kind: "prose" as const, value: tool.fn }
+    : toolActionLabel(t, tool, tense);
   const failedPatch =
     builtinToolName(tool) === "apply_patch" && (tool.status === "err" || tool.status === "denied");
   const detail =
     command ??
     (described ? undefined : argument) ??
-    (parsed ? toolDetail(parsed) : undefined) ??
-    (failedPatch ? patchRequestDetail(t, parsed?.patch) : undefined);
+    (failedPatch ? patchRequestDetail(t, parseToolArgs(tool.args)?.patch) : undefined);
   return detail && detail.value === label.value ? { label } : { label, detail };
 }
 
@@ -253,16 +236,4 @@ function parseToolArgs(args: string): Record<string, unknown> | null {
 
 function text(value: string | undefined): ToolDetail | undefined {
   return value === undefined || value === "" ? undefined : { kind: "machine", value };
-}
-
-function toolDetail(args: Record<string, unknown>): ToolDetail | undefined {
-  for (const { key, kind } of TOOL_DETAIL_KEYS) {
-    const value = args[key];
-    if (value != null) return { kind, value: String(value) };
-  }
-  // Keep the requested position first without interpreting another owner's units.
-  const { offset, snapshot_id: snapshotId } = args;
-  if (typeof snapshotId !== "string" || snapshotId === "") return undefined;
-  if (typeof offset !== "number" || !Number.isSafeInteger(offset)) return undefined;
-  return { kind: "machine", value: JSON.stringify({ offset, snapshot_id: snapshotId }) };
 }

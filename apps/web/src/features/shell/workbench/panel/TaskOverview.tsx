@@ -38,6 +38,7 @@ import {
 import {
   agentRunPresentationState,
   agentRunStatusLabel,
+  pendingRunInputTitle,
 } from "@/features/agent/public/runPresentation";
 import {
   useActiveConversationRows,
@@ -45,11 +46,7 @@ import {
 } from "@/features/agent/public/conversation";
 import { useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
 import { useContextUsage } from "@/features/chat/public/contextUsage";
-import {
-  approvalHeadline,
-  ImageBlock,
-  ReferenceBlock,
-} from "@/features/chat/public/message/rendering";
+import { ImageBlock, ReferenceBlock } from "@/features/chat/public/message/rendering";
 import { delegatedRunSummary } from "@/features/chat/public/message/subagents";
 import { InlineToolResult, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
@@ -202,18 +199,7 @@ export function TaskOverview() {
   );
 
   const steps = plan?.steps ?? [];
-  const requests = pendingInputs.map((input) => {
-    const action =
-      input.type === "question"
-        ? input.prompt || t("question.action.open")
-        : t("workIndex.pending.approval", {
-            action: approvalHeadline(t, input.tool),
-          });
-    return {
-      input,
-      title: input.childRunId ? t("workIndex.pending.subagent", { action }) : action,
-    };
-  });
+  const requests = pendingInputs.map((input) => ({ input, title: pendingRunInputTitle(t, input) }));
   const failures = childFailures.map(({ runId, taskLabel }) => ({
     runId,
     title: t("taskOverview.childFailure", {

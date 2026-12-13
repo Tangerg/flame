@@ -9,7 +9,7 @@ export type PendingRunInput = {
   readonly childRunId: string | null;
 } & (
   | { readonly type: "question"; readonly prompt: string }
-  | { readonly type: "approval"; readonly tool: Pick<ToolInvocation, "name" | "title" | "category"> }
+  | { readonly type: "approval"; readonly tool: Pick<ToolInvocation, "name" | "title" | "source"> }
 );
 
 export const PENDING_RUN_INPUTS_KEY = "agent.pendingRunInputs";

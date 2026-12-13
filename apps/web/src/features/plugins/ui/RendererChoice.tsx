@@ -23,11 +23,12 @@ export function resolveRenderer<T extends Renderer>(
 
 export function useRendererChoice<T extends Renderer>(
   kind: RendererKind,
-  target: string,
+  target: string | undefined,
   candidates: readonly T[],
 ) {
   const { presentationPreferences } = useInstalledPlugins();
   const { read, choose } = presentationPreferences.useChoices(kind);
+  if (target === undefined) return { renderer: undefined, control: null };
   const preferred = read(target);
   return {
     renderer: resolveRenderer(candidates, preferred),

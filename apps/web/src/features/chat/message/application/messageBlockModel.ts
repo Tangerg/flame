@@ -3,6 +3,7 @@ import { type AwaitingInterrupt, type Message, type ToolCall } from "@/features/
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { type MessageActionMaterialization } from "@/features/chat/message-actions/public/messageActions";
 import {
+  builtinToolName,
   planRenderUnits,
   type MessageRenderUnit,
   type ToolResultPlacement,
@@ -16,7 +17,9 @@ export function narratedBlocks(
   return blocks.filter((block) => {
     if (block.kind !== "tool") return true;
     const tool = toolCalls[block.itemId];
-    return tool?.status !== "ok" || tool.approvalDecision !== undefined || !standing(tool.name);
+    if (tool?.status !== "ok" || tool.approvalDecision !== undefined) return true;
+    const builtin = builtinToolName(tool);
+    return builtin === undefined || !standing(builtin);
   });
 }
 

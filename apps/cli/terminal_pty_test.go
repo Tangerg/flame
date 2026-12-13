@@ -460,6 +460,31 @@ func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	const source = "UNREQUESTED_START\nFIRST_WINDOW\nUNREQUESTED_GAP\nLAST_WINDOW\n"
+	if err := os.WriteFile(filepath.Join(hosted.workspace, "notes.txt"), []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 108, Rows: 48}, nil, "--mouse=false", "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "read separate windows\r")
+	collapsed := waitForVisibleTerminalText(t, session, "2 resource operations", "branch completed")
+	if strings.Contains(strings.Join(collapsed.Rows(), "\n"), "_WINDOW") {
+		t.Fatal("collapsed reads exposed the file contents")
+	}
+	writeTerminalInput(t, session, "\x0f")
+	expanded := waitForVisibleTerminalText(t, session, "FIRST_WINDOW", "LAST_WINDOW")
+	visible := strings.Join(expanded.Rows(), "\n")
+	if strings.Count(visible, "FIRST_WINDOW") != 1 || strings.Count(visible, "LAST_WINDOW") != 1 || strings.Contains(visible, "UNREQUESTED_") {
+		t.Fatalf("grouped reads lost their requested windows:\n%s", visible)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")

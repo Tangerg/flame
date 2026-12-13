@@ -1,7 +1,7 @@
 package runtimebinding
 
 import (
-	"cmp"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -243,19 +243,18 @@ func projectTool(projection toolProjection) (conversation.ToolCall, error) {
 		return conversation.ToolCall{}, fmt.Errorf("encode tool arguments: %w", err)
 	}
 	tool := conversation.ToolCall{
-		Kind: value.Category, Name: value.Name, Summary: cmp.Or(value.Title, value.Name),
+		Name: value.Name, Summary: value.Title,
 		Safety:    projection.safety,
 		StartedAt: projection.startedAt, FinishedAt: projection.finishedAt,
+	}
+	if source := value.Source; source != nil {
+		tool.Origin = source.Ref.Type
 	}
 	tool.ArgumentsJSON = argumentsJSON
 	tool.ArgumentsText = value.ArgumentsText
 	summarizeToolArguments(&tool)
 	if value.Result != nil {
-		resultJSON, err := encodeProjection(value.Result)
-		if err != nil {
-			return conversation.ToolCall{}, fmt.Errorf("encode tool result: %w", err)
-		}
-		tool.ResultJSON = resultJSON
+		tool.ResultJSON = bytes.Clone(value.Result)
 		if err := projectToolResult(&tool); err != nil {
 			return conversation.ToolCall{}, fmt.Errorf("project tool %q result: %w", value.Name, err)
 		}
@@ -270,7 +269,7 @@ func projectTool(projection toolProjection) (conversation.ToolCall, error) {
 		return conversation.ToolCall{}, err
 	}
 	if projection.problem != nil && strings.TrimSpace(projection.problem.Detail) != "" {
-		tool.Output = projection.problem.Detail
+		tool.Output, tool.FirstLine = projection.problem.Detail, 0
 	}
 	if err := tool.Validate(); err != nil {
 		return conversation.ToolCall{}, err

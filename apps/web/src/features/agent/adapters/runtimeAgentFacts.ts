@@ -8,16 +8,13 @@ import {
   type RunOutcome,
   type RunProgress,
   type RunRef,
-  type ToolInvocation,
   type Usage,
 } from "@flame/runtime-client";
-import { type RecordedToolSource } from "@flame/runtime-client/wire";
 import {
   type AgentCancelResult,
   type AgentEventEnvelope,
   type AgentItem,
   type AgentRunFact,
-  type AgentToolInvocation,
 } from "@/features/agent/public/events";
 import {
   type AgentProblem,
@@ -107,33 +104,11 @@ export function runtimeRunFact(run: RunRef): AgentRunFact {
   };
 }
 
-function capturedToolSource({
-  ref,
-  modelName,
-}: RecordedToolSource): NonNullable<AgentToolInvocation["source"]> {
-  if (ref.type === "builtIn") return { modelName, ref: { type: ref.type, name: ref.name } };
-  const origin = ref.server.origin;
-  return {
-    modelName,
-    ref: {
-      type: ref.type,
-      name: ref.name,
-      serverName: ref.server.name,
-      ...(origin.type === "installation" ? { installationId: origin.installationId } : {}),
-    },
-  };
-}
-
-function runtimeTool({ source, arguments: args, ...tool }: ToolInvocation): AgentToolInvocation {
-  return { ...tool, arguments: { ...args }, ...(source && { source: capturedToolSource(source) }) };
-}
-
 export function runtimeItem(item: Item): AgentItem {
   if (item.type !== "toolCall") return item;
-  const { tool, error, ...record } = item;
+  const { error, ...record } = item;
   return {
     ...record,
-    tool: runtimeTool(tool),
     ...(error && { error: runtimeProblem(error) }),
   };
 }

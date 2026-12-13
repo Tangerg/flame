@@ -66,7 +66,7 @@ export function registerAgentDataProviders(
                   tool: {
                     name: interrupt.payload.tool.name,
                     title: interrupt.payload.tool.title,
-                    category: interrupt.payload.tool.category,
+                    source: interrupt.payload.tool.source,
                   },
                 }),
           })),

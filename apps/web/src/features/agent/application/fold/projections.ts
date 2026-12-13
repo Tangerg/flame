@@ -1,4 +1,8 @@
-import type { ContentBlock as WireContentBlock, Question } from "@flame/runtime-client";
+import type {
+  ContentBlock as WireContentBlock,
+  Question,
+  ToolInvocation,
+} from "@flame/runtime-client";
 import type { ItemStatus } from "@/foundation/protocolValues.generated";
 import { prettyJSON, stringifyJSON } from "@frame/sdk/json";
 import {
@@ -6,10 +10,7 @@ import {
   patchToolResult,
   searchToolResult,
 } from "@/features/chat/public/tools/toolResult";
-import {
-  type AgentItem,
-  type AgentToolInvocation,
-} from "@/features/agent/public/events";
+import { type AgentItem } from "@/features/agent/public/events";
 import {
   type BlockStatus,
   type ContentBlock,
@@ -98,7 +99,7 @@ function firstLine(v: unknown): string | undefined {
   return s ? s.split("\n", 1)[0] : undefined;
 }
 
-function nameLabel(tool: AgentToolInvocation): LabelSource | undefined {
+function nameLabel(tool: ToolInvocation): LabelSource | undefined {
   const a = tool.arguments;
   const machine = (text: string | undefined) =>
     text === undefined ? undefined : { text, kind: "machine" as const };
@@ -133,7 +134,7 @@ function nameLabel(tool: AgentToolInvocation): LabelSource | undefined {
   }
 }
 
-function toolLabelFields(tool: AgentToolInvocation): Pick<ToolCall, "fn" | "fnKind"> {
+function toolLabelFields(tool: ToolInvocation): Pick<ToolCall, "fn" | "fnKind"> {
   const { text, kind } = labelSource(tool);
   return kind === "machine" ? { fn: text } : { fn: text, fnKind: kind };
 }
@@ -147,7 +148,7 @@ function oneLine(text: string): string {
   return first?.trim() ?? text.replace(/\s+/g, " ").trim();
 }
 
-function labelSource(tool: AgentToolInvocation): LabelSource {
+function labelSource(tool: ToolInvocation): LabelSource {
   const source = rawLabelSource(tool);
   return { ...source, text: oneLine(source.text) };
 }
@@ -157,8 +158,8 @@ type ToolArguments = Record<string, unknown>;
 // How each tool category names a call when its declaration gives no label.
 const CATEGORY_LABELS: Partial<
   Record<
-    NonNullable<AgentToolInvocation["category"]>,
-    (tool: AgentToolInvocation, a: ToolArguments) => LabelSource | undefined
+    NonNullable<ToolInvocation["category"]>,
+    (tool: ToolInvocation, a: ToolArguments) => LabelSource | undefined
   >
 > = {
   shell: (tool, a) => {
@@ -185,21 +186,12 @@ const CATEGORY_LABELS: Partial<
   },
 };
 
-function rawLabelSource(tool: AgentToolInvocation): LabelSource {
+function rawLabelSource(tool: ToolInvocation): LabelSource {
   const byName = nameLabel(tool);
   if (byName) return byName;
   const label = tool.category && CATEGORY_LABELS[tool.category];
   if (!label) return { text: tool.name || "tool", kind: "machine" };
   return label(tool, tool.arguments ?? {}) ?? { text: tool.name, kind: "machine" };
-}
-
-function toolFields(tool: AgentToolInvocation): Partial<ToolCall> {
-  const result = asRecord(tool.result);
-  const operation = asString(tool.arguments.operation);
-  return {
-    ...(operation !== undefined ? { operation } : {}),
-    ...categoryFields(tool, result),
-  };
 }
 
 function rawResult(result: unknown): Pick<ToolCall, "result"> | Record<string, never> {
@@ -208,7 +200,7 @@ function rawResult(result: unknown): Pick<ToolCall, "result"> | Record<string, n
     : { result: typeof result === "string" ? result : stringifyJSON(result) };
 }
 
-function shellFields(tool: AgentToolInvocation): Partial<ToolCall> {
+function shellFields(tool: ToolInvocation): Partial<ToolCall> {
   const command = commandToolResult(tool.result);
   return {
     ...(command?.exitCode !== undefined ? { exitCode: command.exitCode } : {}),
@@ -222,7 +214,7 @@ function shellFields(tool: AgentToolInvocation): Partial<ToolCall> {
   };
 }
 
-function editFields(tool: AgentToolInvocation): Partial<ToolCall> {
+function editFields(tool: ToolInvocation): Partial<ToolCall> {
   const changes = patchToolResult(tool.result)?.changes ?? [];
   return {
     ...(changes.length > 1 ? { files: changes.length } : {}),
@@ -252,7 +244,7 @@ function readFields(result: Record<string, unknown> | undefined): Partial<ToolCa
 }
 
 function categoryFields(
-  tool: AgentToolInvocation,
+  tool: ToolInvocation,
   result: Record<string, unknown> | undefined,
 ): Partial<ToolCall> {
   switch (tool.category) {
@@ -278,7 +270,7 @@ function categoryFields(
       };
 }
 
-function argsText(tool: AgentToolInvocation): string {
+function argsText(tool: ToolInvocation): string {
   if (tool.argumentsText !== undefined) return tool.argumentsText;
   return Object.keys(tool.arguments).length > 0 ? prettyJSON(tool.arguments) : "";
 }
@@ -317,6 +309,6 @@ export function projectToolCall(
     durationMillis: item.durationMillis,
     safetyClass: item.safetyClass,
     approvalDecision: item.approvalDecision,
-    ...toolFields(item.tool),
+    ...categoryFields(item.tool, asRecord(item.tool.result)),
   };
 }

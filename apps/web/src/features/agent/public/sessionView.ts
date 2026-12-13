@@ -1,5 +1,4 @@
 import {
-  type ActivityType,
   type LossReason,
   type MessagePhase as AgentMessagePhase,
   type ToolCategory,
@@ -8,7 +7,7 @@ import {
 } from "@/foundation/protocolValues.generated";
 export type { AgentMessagePhase, AgentRunStatus };
 import { type CapturedToolResult, type RecordedFileChange } from "@flame/component-sdk";
-import type { Interrupt, UserInputOrigin } from "@flame/runtime-client/wire";
+import type { Activity, Interrupt, UserInputOrigin } from "@flame/runtime-client/wire";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 type MessageRole = "user" | "assistant" | "system";
 
@@ -110,12 +109,9 @@ export interface AgentRunMetrics {
   usage?: RunUsage;
 }
 
-export type AgentRunActivity =
-  { type: Exclude<ActivityType, "toolCall"> } | { type: "toolCall"; itemId: string; tool: string };
-
 export interface AgentRunProgress {
   step?: number;
-  activity?: AgentRunActivity;
+  activity?: Activity;
   usage?: RunUsage;
   contextTokens?: number;
 }

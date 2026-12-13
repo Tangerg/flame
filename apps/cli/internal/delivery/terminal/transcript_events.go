@@ -34,8 +34,10 @@ func (t *transcriptView) apply(runID string, event conversation.Event) error {
 		t.sealToolGroup()
 	case conversation.BlockDelta:
 		key := conversation.BlockKey(runID, e.BlockID)
-		if _, live := t.tools[key]; live {
-			return t.deltaTool(key, e)
+		if live, ok := t.tools[key]; ok {
+			live.block.AppendOutput(e.Text)
+			t.projectEntry(live.id)
+			return nil
 		}
 		return t.delta(key, e)
 	case conversation.ToolArgumentsDelta, conversation.RunProgress:
@@ -115,24 +117,25 @@ func (t *transcriptView) prepareLiveText(live *liveText) error {
 	return nil
 }
 
-func (t *transcriptView) deltaTool(key string, delta conversation.BlockDelta) error {
-	live, ok := t.tools[key]
-	if !ok {
-		return fmt.Errorf("terminal transcript: delta for inactive tool block %s", delta.BlockID)
-	}
-	for _, tracked := range live.blocks {
-		tracked.block.AppendOutput(delta.Text)
-		t.projectEntry(tracked.id)
-	}
-	return nil
-}
-
 func (t *transcriptView) complete(block conversation.Block) error {
 	key := conversation.BlockKey(block.RunID, block.ID)
 	if _, live := t.textStreams[key]; live {
 		return t.completeStream(block)
 	}
-	if block.Kind == conversation.BlockTool && t.completeLiveTool(block) {
+	if live, ok := t.tools[key]; ok {
+		if block.Kind != conversation.BlockTool || block.Tool == nil {
+			return fmt.Errorf("terminal transcript: tool block %s completed without its call", block.ID)
+		}
+		expanded := live.block.Expanded()
+		live.block.Update(*block.Tool)
+		t.projectEntry(live.id)
+		if expanded && !live.block.Expanded() && t.focused && t.isSelected(live.id) {
+			t.revealSelected()
+		}
+		if live.group == nil || live.group.ReadyToFinish() {
+			t.settleEntry(live.id)
+		}
+		delete(t.tools, key)
 		return nil
 	}
 	if block.Kind == conversation.BlockQuestion && t.revealAnsweredQuestion(block) {
@@ -165,33 +168,6 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 	return nil
 }
 
-func (t *transcriptView) completeLiveTool(block conversation.Block) bool {
-	key := conversation.BlockKey(block.RunID, block.ID)
-	live, ok := t.tools[key]
-	if !ok {
-		return false
-	}
-	selectedCollapsed := false
-	for _, tracked := range live.blocks {
-		selectedCollapsed = t.mutateTrackedTool(tracked, func(tool mutableToolBlock) { tool.Update(block) }) || selectedCollapsed
-	}
-	if selectedCollapsed {
-		t.revealSelected()
-	}
-	if live.group != nil {
-		t.finishToolGroupIfReady(live.group)
-	} else {
-		for _, id := range live.ids {
-			t.settleEntry(id)
-		}
-	}
-	delete(t.tools, key)
-	if len(live.blocks) == 0 {
-		return false
-	}
-	return true
-}
-
 func (t *transcriptView) rejectLivePresentation() {
 	for id, live := range t.textStreams {
 		if err := live.document.End(context.Canceled); err != nil {
@@ -204,16 +180,10 @@ func (t *transcriptView) rejectLivePresentation() {
 		delete(t.textStreams, id)
 	}
 	t.sealToolGroup()
-	for id, live := range t.tools {
-		if live.group != nil {
-			t.settleEntry(live.group.id)
-		} else {
-			for _, blockID := range live.ids {
-				t.settleEntry(blockID)
-			}
-		}
-		delete(t.tools, id)
+	for _, live := range t.tools {
+		t.settleEntry(live.id)
 	}
+	clear(t.tools)
 	t.finishPendingQuestions("")
 }
 

@@ -22,8 +22,7 @@ type pluginCallUseCases interface {
 	Command(context.Context, string) (*plugin.Command, error)
 	RetireCommand(context.Context, string) error
 	NotifyChange(context.Context, plugin.ContributionID) error
-	Prepare(context.Context, plugins.CallRequest) (plugins.Call, error)
-	PrepareStream(context.Context, plugins.CallRequest) (plugins.StreamCall, error)
+	Prepare(context.Context, plugins.CallRequest, plugins.Delivery) (plugins.Call, error)
 	Resolve(context.Context, identity.InstallationID, framevalue.Digest, plugin.ContributionID) ([]plugins.Collaborator, error)
 	ResolvePoint(context.Context, *plugincontract.Point, plugincontract.PointContext, []plugins.PointReference) ([]plugins.PointBinding, error)
 }
@@ -113,20 +112,24 @@ func (s *Handler) PreparePluginCall(ctx context.Context, in protocol.CallPluginR
 	if err != nil {
 		return "", nil, err
 	}
-	call, err := s.pluginCalls.Prepare(ctx, request)
+	call, err := s.pluginCalls.Prepare(ctx, request, plugins.Unary)
 	if err != nil {
 		return "", nil, wirePluginError(err)
 	}
 	return call.Kind(), func(ctx context.Context) (*protocol.CallPluginResponse, error) {
-		output, err := call.Invoke(ctx)
-		if failure, known := errors.AsType[*frame.Refusal](err); known && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
-			return &protocol.CallPluginResponse{Failure: &protocol.PluginCallFailure{Code: failure.Code, Message: failure.Message}}, nil
-		}
-		if err != nil {
-			return nil, wirePluginError(err)
-		}
-		return &protocol.CallPluginResponse{Output: string(output.Bytes())}, nil
+		return invokePlugin(ctx, call, nil)
 	}, nil
+}
+
+func invokePlugin(ctx context.Context, call plugins.Call, send frame.Emit) (*protocol.CallPluginResponse, error) {
+	output, err := call.Invoke(ctx, send)
+	if failure, known := errors.AsType[*frame.Refusal](err); known && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
+		return &protocol.CallPluginResponse{Failure: &protocol.PluginCallFailure{Code: failure.Code, Message: failure.Message}}, nil
+	}
+	if err != nil {
+		return nil, wirePluginError(err)
+	}
+	return &protocol.CallPluginResponse{Output: string(output.Bytes())}, nil
 }
 
 func parsePluginCall(in protocol.CallPluginRequest) (plugins.CallRequest, error) {
@@ -155,44 +158,31 @@ func (s *Handler) PreparePluginStream(ctx context.Context, in protocol.CallPlugi
 	if err != nil {
 		return "", nil, err
 	}
-	call, err := s.pluginCalls.PrepareStream(ctx, request)
+	call, err := s.pluginCalls.Prepare(ctx, request, plugins.Streaming)
 	if err != nil {
 		return "", nil, wirePluginError(err)
 	}
-	kind := call.Kind()
-	unconfirmed := errors.New("plugin stream final outcome is unconfirmed")
-	if kind == frame.Command {
-		unconfirmed = errors.Join(plugin.ErrCommandUnconfirmed, unconfirmed)
-	}
-	return kind, func(ctx context.Context) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error) {
+	return call.Kind(), func(ctx context.Context) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error) {
 		return struct{}{}, func(yield func(protocol.PluginStreamEvent, error) bool) {
-			for value, err := range call.Stream(ctx) {
-				if refusal, known := errors.AsType[*frame.Refusal](err); known && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
-					yield(protocol.PluginStreamEvent{Kind: protocol.PluginStreamFailure, Failure: &protocol.PluginCallFailure{Code: refusal.Code, Message: refusal.Message}}, nil)
-					return
+			stopped := false
+			response, err := invokePlugin(ctx, call, func(_ context.Context, chunk framevalue.JSON) error {
+				if stopped || !yield(protocol.PluginStreamEvent{Kind: protocol.PluginStreamChunk, Value: string(chunk.Bytes())}, nil) {
+					stopped = true
+					return context.Canceled
 				}
-				if err != nil {
-					yield(protocol.PluginStreamEvent{}, wirePluginError(err))
-					return
-				}
-				var kind protocol.PluginStreamKind
-				switch value.Kind {
-				case plugins.StreamChunk:
-					kind = protocol.PluginStreamChunk
-				case plugins.StreamResult:
-					kind = protocol.PluginStreamResult
-				default:
-					yield(protocol.PluginStreamEvent{}, wirePluginError(unconfirmed))
-					return
-				}
-				if !yield(protocol.PluginStreamEvent{Kind: kind, Value: string(value.Value.Bytes())}, nil) {
-					return
-				}
-				if kind == protocol.PluginStreamResult {
-					return
-				}
+				return nil
+			})
+			if stopped {
+				return
 			}
-			yield(protocol.PluginStreamEvent{}, wirePluginError(unconfirmed))
+			switch {
+			case err != nil:
+				yield(protocol.PluginStreamEvent{}, err)
+			case response.Failure != nil:
+				yield(protocol.PluginStreamEvent{Kind: protocol.PluginStreamFailure, Failure: response.Failure}, nil)
+			default:
+				yield(protocol.PluginStreamEvent{Kind: protocol.PluginStreamResult, Value: response.Output}, nil)
+			}
 		}, nil
 	}, nil
 }

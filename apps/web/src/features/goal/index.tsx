@@ -3,7 +3,7 @@ import { GOAL_WORKFLOW, type WorkflowProviders } from "@/features/plugins/public
 import { type AgentAccess } from "@/features/agent/public/agent";
 import { type ComposerAccess } from "@/features/composer/public/composer";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
-import { toolFamilyNames } from "@/features/agent/public/toolFamilies";
+import { type BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { type FlameClient } from "@flame/runtime-client";
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
 import { contributeLayout } from "@/extensions/contributeHelpers";
@@ -31,6 +31,11 @@ import {
   type GoalMaterial,
 } from "@/features/goal/application/goalReadModel";
 import { GOAL_COMMAND_SCOPE, GOAL_RUNTIME_FEATURE } from "@/features/goal/application/goalCommands";
+const GOAL_TOOLS = [
+  "create_goal",
+  "get_goal",
+  "report_goal_outcome",
+] as const satisfies readonly BuiltinToolName[];
 const GOAL_SURFACE = "composer.overlay.top:goal";
 
 export function createGoalPlugin(
@@ -61,7 +66,7 @@ export function createGoalPlugin(
         order: 4,
         component: GoalModeIndicator,
       });
-      for (const key of toolFamilyNames("goals")) {
+      for (const key of GOAL_TOOLS) {
         ctx.contributions.add(TOOL_STANDING_SURFACE, GOAL_SURFACE, { key });
       }
       const readGoal = (sessionId: string) =>

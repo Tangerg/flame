@@ -4,14 +4,24 @@ import * as stylex from "@stylexjs/stylex";
 import { useMemo } from "react";
 import { type Translate, useT } from "@/lib/i18n/index";
 import { Icon, ProviderIcon } from "@/ui/index";
-import { RankedCatalogPicker, type CatalogPickerGroup, Alert, Button, Tooltip } from "@flame/ui";
+import {
+  RankedCatalogPicker,
+  type CatalogPickerGroup,
+  Alert,
+  Button,
+  ToggleButtonGroup,
+  ToggleButton,
+  Tooltip,
+  vocab,
+} from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
-import { space } from "@flame/ui/tokens.stylex";
+import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
 import { type SelectableModel } from "@/features/providers/public/queries";
 import { useModelCatalog } from "@/features/providers/public/queries";
+import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
 import { useRecentModelsStore, type RecentModel } from "@/features/composer/adapters/recentModels";
 import { AgentComposerChip } from "@/ui/agent/index";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
@@ -21,6 +31,30 @@ import { modelPickerDetails } from "@/features/composer/ui/ModelPickerDetails";
 
 const styles = stylex.create({
   configureAction: { paddingInline: space.s2 },
+  effort: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: space.s1,
+    width: "100%",
+    paddingInlineStart: space.s2,
+    color: color.muted,
+  },
+  levels: {
+    flexWrap: "wrap",
+    justifyContent: "start",
+    maxWidth: "100%",
+    maxHeight: "5.5rem",
+    overflowY: "auto",
+    padding: space.s1,
+  },
+  level: {
+    minWidth: "max(2rem, var(--control-target-min))",
+    minHeight: "var(--control-target-min)",
+    maxWidth: "100%",
+    paddingInline: space.s1_5,
+  },
 });
 
 type Selection = NonNullable<ReturnType<typeof useSelectedModelSelection>>;
@@ -120,8 +154,21 @@ export function ModelPicker() {
     !isError &&
     !catalog.failures.some(({ provider }) => provider === selection.provider);
   const switchLabel = t("composer.switchModel");
+  const effort =
+    selected && selected.reasoningLevels.length > 1 ? selection.reasoningEffort : undefined;
+  const detail = effort === undefined ? undefined : reasoningEffortLabel(effort, t);
   const resolvingLabel = selection !== undefined && !selected && isPending;
   const label = selected?.label ?? (resolvingLabel ? undefined : selection?.modelId) ?? switchLabel;
+  const title = selection
+    ? [
+        label,
+        providerDisplayName(selection.provider),
+        detail && `${t("composer.reasoningEffort")} ${detail}`,
+        selectionUnlisted && t("composer.model.unavailable"),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
   const refreshLabel = t(readFailed ? "common.retry" : "composer.models.refresh");
   const configureLabel = t("providers.setup.action");
   const refreshButton = (
@@ -195,8 +242,42 @@ export function ModelPicker() {
           )}
         </>
       }
-      actions={
+      actions={(close) => (
         <>
+          {selected && effort !== undefined && (
+            <div {...stylex.props(styles.effort, typeStep.uiSm)}>
+              {t("composer.reasoningEffort")}
+              <ToggleButtonGroup
+                aria-label={t("composer.switchReasoningEffort")}
+                className={stylex.props(styles.levels).className}
+                size="sm"
+                isDetached
+                disallowEmptySelection
+                value={[effort]}
+                onValueChange={([next]) => {
+                  if (next === undefined) return;
+                  popup.resumeDraftAfterChoice();
+                  setModel({
+                    provider: selected.provider,
+                    model: selected.id,
+                    reasoningEffort: next,
+                  });
+                  close();
+                }}
+              >
+                {selected.reasoningLevels.map((level) => (
+                  <ToggleButton
+                    key={level}
+                    value={level}
+                    variant="ghost"
+                    className={stylex.props(styles.level).className}
+                  >
+                    <span {...stylex.props(vocab.truncate)}>{reasoningEffortLabel(level, t)}</span>
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </div>
+          )}
           <Button
             variant={emptyCatalog ? "tertiary" : "ghost"}
             size="sm"
@@ -220,7 +301,7 @@ export function ModelPicker() {
             </Tooltip>
           )}
         </>
-      }
+      )}
       clearLabel={t("common.clearSearch")}
       onSelect={(item) => {
         const model = modelsByItemId.get(item.id);
@@ -237,14 +318,11 @@ export function ModelPicker() {
       trigger={
         <AgentComposerChip
           ref={popup.triggerRef}
-          actionLabel={switchLabel}
+          kind="model"
+          actionLabel={detail ? t("composer.modelOptions") : switchLabel}
+          detail={detail}
           aria-busy={resolvingLabel || undefined}
-          title={
-            selection
-              ? `${label} · ${providerDisplayName(selection.provider)}${selectionUnlisted ? ` · ${t("composer.model.unavailable")}` : ""}`
-              : undefined
-          }
-          shrink="gives"
+          title={title}
           leading={
             selection ? (
               <ProviderIcon provider={selection.provider} size="composer" />

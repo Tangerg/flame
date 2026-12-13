@@ -41,8 +41,11 @@ shared by client read models. Runtime contract generation derives this limited
 projection from the same Go enum and schema owners as the wire binding.
 Composer owns editable drafts and submits ordered SDK `InputBlock` values.
 The conversation view reads user input, agent content and item deltas from
-the SDK. Its adapters translate tool sources and failures for presentation and
-own the lifecycle of Runtime operation handles.
+the SDK. Its adapters translate failures for presentation and own the lifecycle
+of Runtime operation handles. Tool calls retain the SDK's recorded source.
+Only a built-in reference selects built-in actions, icons or standing surfaces.
+An installed MCP renderer matches the captured installation, server and tool.
+User servers and calls without a source keep the generic inspector.
 
 The pure `@frame/sdk/json` entry supplies exact JSON data handling.
 

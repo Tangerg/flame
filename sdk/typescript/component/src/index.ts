@@ -15,6 +15,7 @@ import type {
   AppliedChange,
   FileEntry,
   FileListCoverage,
+  RecordedToolSource,
   ResultShape,
   SafetyClass,
   Session,
@@ -117,20 +118,10 @@ export interface SessionSummaryInput {
 
 export type RecordedFileChange = Readonly<AppliedChange>;
 
-export interface CapturedToolSource {
-  readonly modelName: string;
-  readonly ref:
-    | Readonly<{ type: "builtIn"; name: string }>
-    | Readonly<{
-        type: "mcp";
-        name: string;
-        serverName: string;
-        installationId?: string;
-      }>;
-}
+type Snapshot<T> = { readonly [Key in keyof T]: Snapshot<T[Key]> };
 
 export interface CapturedToolResult {
-  readonly source?: CapturedToolSource;
+  readonly source?: Snapshot<RecordedToolSource>;
   readonly id: string;
   readonly runId: string;
   readonly name: string;
@@ -155,7 +146,6 @@ export interface CapturedToolResult {
   readonly result?: string;
   readonly command?: string;
   readonly error?: string;
-  readonly operation?: string;
   readonly safetyClass?: SafetyClass;
   readonly range?: Readonly<{ start: number; end: number }>;
   readonly durationMillis?: number;

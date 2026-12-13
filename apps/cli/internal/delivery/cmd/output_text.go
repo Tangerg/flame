@@ -337,18 +337,15 @@ func (t *textRenderer) toolVerdict(call *conversation.ToolCall) {
 }
 
 func textToolName(call *conversation.ToolCall) string {
-	if call.Kind == "" {
-		if call.Name != "" {
-			return call.Name
-		}
-		return "tool"
+	if category := call.Builtin().Category(); category != "" {
+		return string(category)
 	}
-	return string(call.Kind)
+	return call.Name
 }
 
 func textToolPrimary(call *conversation.ToolCall) string {
 	var value string
-	switch call.Kind {
+	switch call.Builtin().Category() {
 	case builtin.CategoryShell:
 		value = call.Command
 	case builtin.CategoryEdit, builtin.CategoryRead:

@@ -1,11 +1,13 @@
 import {
   type AgentProblem,
-  type AgentRunActivity,
   type AgentRunView,
+  type ToolCall,
 } from "@/features/agent/public/sessionView";
+import { approvalHeadline, toolActionLabel } from "@/features/agent/presentation/toolLabel";
+import type { PendingRunInput } from "@/features/agent/application/run/pendingInputs";
+import type { Activity } from "@flame/runtime-client/wire";
 import { type Translate } from "@/lib/i18n/index";
 import { describeErrorType } from "@/lib/rpcErrors";
-import { toolVerbId } from "@/features/agent/domain/toolFamilies";
 import {
   isAgentRunFailure,
   terminalRunPresentationState,
@@ -60,23 +62,39 @@ export function agentRunPresentationState(
   return agentRunIsFinished(run) ? terminalRunPresentationState(run.outcome) : run.status;
 }
 
-function agentRunActivityLabel(t: Translate, activity: AgentRunActivity): string {
+export function pendingRunInputTitle(t: Translate, input: PendingRunInput): string {
+  const action =
+    input.type === "question"
+      ? input.prompt || t("question.action.open")
+      : t("workIndex.pending.approval", { action: approvalHeadline(t, input.tool) });
+  return input.childRunId ? t("workIndex.pending.subagent", { action }) : action;
+}
+
+function agentRunActivityLabel(
+  t: Translate,
+  activity: Activity,
+  tools: Readonly<Record<string, ToolCall>>,
+): string {
   switch (activity.type) {
     case "callingModel":
     case "modelCallFailed":
     case "applyingUserInput":
       return t(`agent.activity.${activity.type}`);
     case "toolCall": {
-      const verb = toolVerbId(activity.tool);
-      return verb === undefined ? activity.tool : t(`tool.doing.${verb}`);
+      const tool = tools[activity.itemId];
+      return tool ? toolActionLabel(t, tool, "doing").value : activity.tool;
     }
   }
 }
 
-export function agentRunDetail(t: Translate, run: AgentRunView): string | null {
+export function agentRunDetail(
+  t: Translate,
+  run: AgentRunView,
+  tools: Readonly<Record<string, ToolCall>>,
+): string | null {
   if (!agentRunIsFinished(run)) {
     const activity = run.progress?.activity;
-    return activity ? agentRunActivityLabel(t, activity) : null;
+    return activity ? agentRunActivityLabel(t, activity, tools) : null;
   }
   if (run.outcome?.type === "lost") return t(`agent.loss.${run.outcome.loss.reason}`);
   if (isAgentRunFailure(run.outcome)) return run.outcome.error.message ?? null;

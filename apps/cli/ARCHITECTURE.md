@@ -91,7 +91,9 @@ The Runtime delivery endpoint is the single authority for the wire contract: bot
 
 The rule covers the error path too: the Runtime validates a problem before projecting it and substitutes an internal failure when it cannot, so a malformed problem is not a shape the endpoint can emit. It applies to the value, not the package — a helper in Domain or Application that takes a Runtime result and runs a generated validator on it is the same restatement as a direct call in the adapter, and is where the last of them survived. What legitimately looks similar is a CLI projection validating itself: reconstructing a wire value out of the CLI's own shape asks whether the translation was faithful, which nothing upstream can answer.
 
-Tool presentation reads Runtime's decoded argument and result values directly. Complete JSON is encoded once for generic viewers and argument editing; it is not decoded again into a parallel material schema. Unknown tool fields remain available without having to match a built-in presentation shape.
+A Tool block records the Runtime source kind and model-visible name. Only a built-in source selects the SDK's argument and result types and derives a presentation category. The CLI encodes arguments once for inspection and editing and retains Runtime's result JSON verbatim. Unknown fields remain available in the full reader.
+
+Each live Tool call owns one transcript position, which can belong to a group. Collapsed entries hold the label and inline sections. Expansion builds their display blocks on demand. The reader subscribes to changes and reads the current document from its source. File previews use the recorded starting line and omit line numbers when a shortened excerpt skips lines.
 
 Management, catalog, and workspace queries transfer fresh Runtime results to their consumer. The adapter does not clone them again. Synchronous calls borrow inputs; a component retaining mutable data acquires its own copy at that boundary, including immutable profiles and live event projections. Test bindings follow the same ownership contracts as Runtime.
 

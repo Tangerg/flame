@@ -29,7 +29,6 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { startComposerSlashCommand, useComposerText } from "@/features/composer/public/draft";
 import { focusComposer } from "@/features/composer/public/focus";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
-import { ReasoningEffortPill } from "@/features/composer/ui/ReasoningEffortPill";
 import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
 import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
 import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
@@ -60,17 +59,10 @@ const styles = stylex.create({
   inputOptions: {
     display: "flex",
     minWidth: 0,
-    flexBasis: { default: "auto", "@container composer (width < 416px)": "100%" },
+    flexBasis: { default: "auto", "@container composer (width < 320px)": "100%" },
     maxWidth: "100%",
     alignItems: "center",
     gap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
-  },
-  modelOptions: {
-    display: "flex",
-    minWidth: 0,
-    alignItems: "center",
-    gap: space.s0_5,
-    paddingInlineEnd: { default: space.s1, "@container composer (width < 480px)": 0 },
   },
   scope: {
     marginTop: space.s1,
@@ -83,25 +75,11 @@ const styles = stylex.create({
   },
 });
 
-function ModelOptions() {
-  const t = useT();
-  return (
-    <div
-      role="group"
-      aria-label={t("composer.modelOptions")}
-      {...stylex.props(styles.modelOptions)}
-    >
-      <ModelPicker />
-      <ReasoningEffortPill />
-    </div>
-  );
-}
-
 function InputOptions() {
   return (
     <div {...stylex.props(styles.inputOptions)}>
       <AddToMessageMenu />
-      <ModelOptions />
+      <ModelPicker />
     </div>
   );
 }
@@ -141,7 +119,7 @@ function AddToMessageMenu() {
           aria-label={t("composer.add")}
           variant="ghost"
           isIconOnly
-          {...stylex.props(composerStyles.cornerAction)}
+          {...stylex.props(composerStyles.cornerAction, vocab.hold)}
           size="md"
         >
           <Icon name="plus" />
@@ -275,11 +253,11 @@ function ApprovalModePill() {
         ref={popup.triggerRef}
         type="button"
         actionLabel={t("composer.changeApprovalDefault")}
+        kind="approval"
         className={full ? stylex.props(styles.fullAccess).className : undefined}
         leading={<Icon name={MODE_ICON[mode]} size="composer" full />}
-        label={t("composer.approvalDefault", { mode: modeLabel })}
-        compactLabel={modeLabel}
-        shrink="gives"
+        label={modeLabel}
+        title={t("composer.approvalDefault", { mode: modeLabel })}
       />
       <Dropdown.Popover
         placement="bottom start"

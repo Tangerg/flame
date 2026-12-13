@@ -1,5 +1,4 @@
-import type { Interrupt, Item, ItemDelta, ToolInvocation } from "@flame/runtime-client";
-import type { CapturedToolSource } from "@flame/component-sdk";
+import type { Interrupt, Item, ItemDelta } from "@flame/runtime-client";
 import {
   type AgentProblem,
   type AgentRunMetrics,
@@ -10,14 +9,9 @@ import {
   type AgentPlan,
 } from "@/features/agent/public/sessionView";
 
-export type AgentToolInvocation = Omit<ToolInvocation, "source"> & {
-  source?: CapturedToolSource;
-};
-
 export type AgentItem =
   | Exclude<Item, { type: "toolCall" }>
-  | (Omit<Extract<Item, { type: "toolCall" }>, "tool" | "error"> & {
-      tool: AgentToolInvocation;
+  | (Omit<Extract<Item, { type: "toolCall" }>, "error"> & {
       error?: AgentProblem;
     });
 

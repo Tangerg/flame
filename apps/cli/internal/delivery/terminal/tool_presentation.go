@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -21,7 +19,6 @@ import (
 const (
 	contentSectionTitle = "Content"
 	outputSectionTitle  = "Output"
-	genericToolLabel    = "tool"
 )
 
 // Indent reformats in place and may spend the caller's spare capacity, so the
@@ -58,98 +55,47 @@ const (
 )
 
 type toolSection struct {
-	Title       string
-	Style       toolSectionStyle
-	Language    string
-	Text        string
-	Rows        []protocol.DiffRow
-	LineNumbers bool
-	Links       bool
+	Title     string
+	Style     toolSectionStyle
+	Language  string
+	Text      string
+	Rows      []protocol.DiffRow
+	FirstLine int
+	Links     bool
 }
 
-type toolPresentation struct {
-	Label    string
-	Sections []toolSection
-}
-
-type toolPresenter struct {
-	ID      string
-	Matches func(conversation.ToolCall) bool
-	Present func(conversation.ToolCall) toolPresentation
-}
-
-func defaultToolPresenters() []toolPresenter {
-	return []toolPresenter{
-		kindToolPresenter(builtin.CategoryShell, presentShellTool),
-		kindToolPresenter(builtin.CategoryEdit, presentEditTool),
-		kindToolPresenter(builtin.CategoryRead, presentReadTool),
-		kindToolPresenter(builtin.CategorySearch, presentSearchTool),
-		kindToolPresenter(builtin.CategoryTask, presentTaskTool),
-		{ID: "generic", Matches: func(conversation.ToolCall) bool { return true }, Present: presentUnknownTool},
+func toolLabel(call conversation.ToolCall) string {
+	category := call.Builtin().Category()
+	switch category {
+	case builtin.CategoryShell:
+		primary := toolPrimary(call.Command, call.Summary)
+		if primary == "" {
+			return string(category)
+		}
+		return "$ " + primary
+	case builtin.CategoryEdit, builtin.CategoryRead:
+		return toolKindLabel(string(category), toolPrimary(call.Path, call.Summary))
+	case builtin.CategorySearch:
+		return toolKindLabel(string(category), toolPrimary(call.Query, call.Summary))
+	case builtin.CategoryTask:
+		return toolKindLabel(string(category), toolPrimary(call.Summary, call.Name))
+	default:
+		return toolKindLabel(call.Name, strings.TrimSpace(call.Summary))
 	}
 }
 
-func kindToolPresenter(kind builtin.ToolCategory, present func(conversation.ToolCall) toolPresentation) toolPresenter {
-	return toolPresenter{
-		ID: string(kind),
-		Matches: func(call conversation.ToolCall) bool {
-			return call.Kind == kind
-		},
-		Present: present,
-	}
-}
-
-func presentShellTool(call conversation.ToolCall) toolPresentation {
-	return toolPresentation{
-		Label: shellToolLabel(call),
-		Sections: toolSections(call, toolSection{
-			Title: outputSectionTitle, Style: toolSectionCode, Text: call.Output,
-		}),
-	}
-}
-
-func presentEditTool(call conversation.ToolCall) toolPresentation {
-	return toolPresentation{
-		Label: toolKindLabel("edit", toolPrimary(call.Path, call.Summary)),
-		Sections: toolSections(call, toolSection{
-			Title: outputSectionTitle, Style: toolSectionCode, Text: call.Output,
-		}),
-	}
-}
-
-func presentReadTool(call conversation.ToolCall) toolPresentation {
-	return toolPresentation{
-		Label: toolKindLabel("read", toolPrimary(call.Path, call.Summary)),
-		Sections: toolSections(call, toolSection{
-			Title: contentSectionTitle, Style: toolSectionCode, Language: languageForPath(call.Path), Text: call.Output, LineNumbers: true,
-		}),
-	}
-}
-
-func presentSearchTool(call conversation.ToolCall) toolPresentation {
-	return toolPresentation{
-		Label: toolKindLabel("search", toolPrimary(call.Query, call.Summary)),
-		Sections: toolSections(call, toolSection{
-			Title: "Matches", Style: toolSectionParagraph, Text: call.Output,
-		}),
-	}
-}
-
-func presentTaskTool(call conversation.ToolCall) toolPresentation {
-	return toolPresentation{
-		Label: toolKindLabel("task", strings.TrimSpace(call.Summary)),
-		Sections: toolSections(call, toolSection{
-			Title: resultSection, Style: toolSectionParagraph, Text: call.Output,
-		}),
-	}
-}
-
-func presentUnknownTool(call conversation.ToolCall) toolPresentation {
-	return toolPresentation{
-		Label: unknownToolLabel(call),
-		Sections: toolSections(call, toolSection{
-			Title: outputSectionTitle, Style: toolSectionCode, Text: call.Output,
-		}),
+func toolOutputSection(call conversation.ToolCall) toolSection {
+	switch call.Builtin().Category() {
+	case builtin.CategoryRead:
+		return toolSection{
+			Title: contentSectionTitle, Style: toolSectionCode, Language: languageForPath(call.Path), Text: call.Output, FirstLine: call.FirstLine,
+		}
+	case builtin.CategorySearch:
+		return toolSection{Title: "Matches", Style: toolSectionParagraph, Text: call.Output}
+	case builtin.CategoryTask:
+		return toolSection{Title: resultSection, Style: toolSectionParagraph, Text: call.Output}
+	default:
+		return toolSection{Title: outputSectionTitle, Style: toolSectionCode, Text: call.Output}
 	}
 }
 
@@ -187,7 +133,7 @@ func outputPageMetadata(page builtin.CommandOutputPage) []string {
 	return metadata
 }
 
-func toolSections(call conversation.ToolCall, output toolSection) []toolSection {
+func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
 	var sections []toolSection
 	if metadata := executionMetadata(call); len(metadata) > 0 {
 		sections = append(sections, toolSection{
@@ -199,11 +145,16 @@ func toolSections(call conversation.ToolCall, output toolSection) []toolSection 
 	} else if len(call.ArgumentsJSON) != 0 {
 		sections = append(sections, jsonSection(argumentsSection, prettyJSON(call.ArgumentsJSON)))
 	}
-	if strings.TrimSpace(output.Text) != "" {
-		sections = append(sections, output)
+	hasOutput := strings.TrimSpace(call.Output) != ""
+	var raw string
+	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !hasOutput) {
+		raw = prettyJSON(call.ResultJSON)
 	}
-	if len(call.ResultJSON) != 0 {
-		sections = append(sections, jsonSection(resultSection, prettyJSON(call.ResultJSON)))
+	if hasOutput && call.Output != raw {
+		sections = append(sections, toolOutputSection(call))
+	}
+	if raw != "" {
+		sections = append(sections, jsonSection(resultSection, raw))
 	}
 	if call.Problem != nil {
 		encoded, err := json.Marshal(call.Problem, json.Deterministic(true))
@@ -215,91 +166,6 @@ func toolSections(call conversation.ToolCall, output toolSection) []toolSection 
 	return sections
 }
 
-func selectToolPresentation(presenters []toolPresenter, call conversation.ToolCall) (toolPresentation, error) {
-	if len(presenters) == 0 {
-		presenters = defaultToolPresenters()
-	} else {
-		presenters = slices.Clone(presenters)
-	}
-	for _, presenter := range presenters {
-		if err := validateToolPresenter(presenter); err != nil {
-			return toolPresentation{}, err
-		}
-		matches, err := matchToolSafely(presenter, call)
-		if err != nil {
-			return toolPresentation{}, err
-		}
-		if !matches {
-			continue
-		}
-		presentation, err := presentToolSafely(presenter, call)
-		if err != nil {
-			return toolPresentation{}, err
-		}
-		if strings.TrimSpace(presentation.Label) == "" {
-			return toolPresentation{}, fmt.Errorf("tool presenter %q returned an empty label", presenter.ID)
-		}
-		presentation.Sections = slices.Clone(presentation.Sections)
-		return presentation, nil
-	}
-	return toolPresentation{}, errors.New("no tool presenter matched the call")
-}
-
-func validateToolPresenter(presenter toolPresenter) error {
-	switch {
-	case strings.TrimSpace(presenter.ID) == "":
-		return errors.New("tool presenter has no id")
-	case presenter.Matches == nil:
-		return fmt.Errorf("tool presenter %q has no matcher", presenter.ID)
-	case presenter.Present == nil:
-		return fmt.Errorf("tool presenter %q has no projection", presenter.ID)
-	default:
-		return nil
-	}
-}
-
-func matchToolSafely(presenter toolPresenter, call conversation.ToolCall) (matched bool, err error) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("tool presenter %q matcher panicked: %v", presenter.ID, recovered)
-		}
-	}()
-	return presenter.Matches(call), nil
-}
-
-func presentToolSafely(presenter toolPresenter, call conversation.ToolCall) (presentation toolPresentation, err error) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("tool presenter %q projection panicked: %v", presenter.ID, recovered)
-		}
-	}()
-	return presenter.Present(call), nil
-}
-
-func toolLabel(call conversation.ToolCall) string {
-	presentation, err := selectToolPresentation(nil, call)
-	if err != nil {
-		return unknownToolLabel(call)
-	}
-	return presentation.Label
-}
-
-func shellToolLabel(call conversation.ToolCall) string {
-	primary := toolPrimary(call.Command, call.Summary)
-	if primary == "" {
-		return "shell"
-	}
-	return "$ " + primary
-}
-
-func unknownToolLabel(call conversation.ToolCall) string {
-	name := strings.TrimSpace(call.Name)
-	if name == "" {
-		name = genericToolLabel
-	}
-	return toolKindLabel(name, strings.TrimSpace(call.Summary))
-}
-
 func toolPrimary(specific, fallback string) string {
 	if specific = strings.TrimSpace(specific); specific != "" {
 		return specific
@@ -308,7 +174,7 @@ func toolPrimary(specific, fallback string) string {
 }
 
 func toolKindLabel(kind, primary string) string {
-	if primary == "" {
+	if primary == "" || primary == kind {
 		return kind
 	}
 	return kind + format.Separator + primary

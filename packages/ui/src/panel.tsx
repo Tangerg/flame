@@ -197,6 +197,8 @@ const styles = stylex.create({
   filterOptions: {
     display: "flex",
     flexWrap: "wrap",
+    // In the Dock a longer selection must not push the results down a row.
+    flexBasis: { default: "auto", "@container (max-width: 600px)": "100%" },
     gap: layout.controlGap,
     alignItems: "center",
     minWidth: 0,

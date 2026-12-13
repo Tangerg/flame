@@ -107,7 +107,7 @@ func (p *projection) toolOutputStarted(id acp.ToolCallID) error {
 func projectTool(id acp.ToolCallID, tool *conversation.ToolCall, status acp.ToolCallStatus) acp.ToolCall {
 	call := acp.ToolCall{
 		ToolCallID: id, Title: cmp.Or(tool.Summary, tool.Name, "Tool"),
-		Kind: acp.OptValue(toolKind(tool.Kind)), Status: acp.OptValue(status),
+		Kind: acp.OptValue(toolKind(tool.Builtin().Category())), Status: acp.OptValue(status),
 	}
 	if tool.Name != "" {
 		call.Name = acp.OptValue(tool.Name)

@@ -290,6 +290,7 @@ export function SubagentsPanel() {
         selected.ordinal,
         selected.siblingCount,
         selected.taskLabel,
+        selected.facts.toolCalls,
       )
     : storedFailure
       ? delegatedRunSummary(t, storedFailure, 1, 1, storedLabel)
@@ -389,6 +390,7 @@ export function SubagentsPanel() {
                     entry.ordinal,
                     entry.siblingCount,
                     entry.taskLabel,
+                    entry.facts.toolCalls,
                   )}
                 />
               </ContentVisibility>
@@ -454,12 +456,13 @@ function SubagentGroup({ title, entries }: { title: string; entries: SubagentEnt
 
   if (entries.length === 0) return null;
   const link = (
-    { narrative, ordinal, siblingCount, taskLabel, subject }: SubagentEntry,
+    { narrative, facts, ordinal, siblingCount, taskLabel, subject }: SubagentEntry,
     taskLabelInParent = false,
   ) => (
     <DelegatedRunLink
       key={narrative.run.id}
       run={narrative.run}
+      toolCalls={facts.toolCalls}
       taskLabel={taskLabel}
       taskLabelInParent={taskLabelInParent}
       subject={subject}
