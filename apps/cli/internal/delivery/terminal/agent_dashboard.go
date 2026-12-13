@@ -177,7 +177,8 @@ func (d *agentDashboard) matches(items []conversation.Session, query string) ([]
 		query = ""
 	case found && prefix == "a":
 		rows = slices.DeleteFunc(rows, func(session conversation.Session) bool {
-			return !strings.Contains(strings.ToLower(d.title(session)), value)
+			return !strings.Contains(strings.ToLower(d.title(session)), value) &&
+				!strings.Contains(strings.ToLower(d.openingLabels[session.ID]), value)
 		})
 		query = ""
 	}

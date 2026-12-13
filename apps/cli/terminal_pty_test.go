@@ -722,12 +722,23 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 	waitForVisibleTerminalText(t, session, "Queue reply", "@reply notes.txt")
 	writeTerminalInput(t, session, "Confirm scope\r")
 	waitForVisibleTerminalText(t, session, "1 queued")
-	close(resume)
-	waitForVisibleTerminalText(t, session, "You · Confirm scope", "All clear", "0 running")
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 2 {
 		t.Fatalf("sessions = %+v, %v", page, err)
 	}
+	for _, item := range page.Items {
+		if item.ID != source.ID {
+			title := "Project review"
+			if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
+				SessionID: item.ID, ExpectedRevision: item.Revision, Title: &title,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	waitForVisibleTerminalText(t, session, "a:Check brief", "Project review", "1 queued")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "You · Confirm scope", "All clear", "0 running")
 	for _, item := range page.Items {
 		snapshot, err := connection.ReadSessionTranscript(t.Context(), item.ID)
 		if err != nil {

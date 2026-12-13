@@ -172,7 +172,8 @@ Use `s:running`, `s:waiting` or `s:idle` to filter by Runtime status. Idle
 agents show their last root outcome when available. Filter those results with
 `s:completed`, `s:failed`, `s:timedOut`, `s:canceled` or `s:lost`. Use `a:parser`
 to match part of a name. A newly dispatched agent shows its first prompt line
-until Runtime supplies a title or you leave the dashboard. Press `Ctrl+F`
+until Runtime supplies a title. Its opening label stays searchable for this
+dashboard visit so a title change keeps the task in view. Press `Ctrl+F`
 in the list to clear a filter. A `+2` beside a status dot means two replies
 are queued for that agent.
 
