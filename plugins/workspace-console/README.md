@@ -6,7 +6,9 @@ client. Enable the included installation under Plugins, open a Session with a
 workspace, and choose either view from the Dock's add menu.
 
 The terminal starts the Runtime account's interactive shell on a real
-pseudoterminal in the captured workspace or worktree. On a local macOS Desktop, **Open WebKit** creates an isolated native view.
+pseudoterminal in the captured workspace or worktree.
+
+On a local macOS Desktop, **Open WebKit** creates an isolated native view.
 It supports normal text input and selection, in-page search, screenshots and
 Command+L to return to the address bar. It never shares live page data.
 **Open Chrome** starts Chrome or Chromium in a disposable profile and sends
@@ -20,7 +22,9 @@ role, geometry and computed styles. Preview a selection, the displayed frame
 or up to 24 recent page warnings and failures before adding it to a message.
 A screenshot uses the normal image attachment flow. Text previews omit query
 and fragment from the page address. Page content and console messages may
-still contain sensitive information. Inspect the preview before attaching it. On macOS the backend discovers
+still contain sensitive information. Inspect the preview before attaching it.
+
+On macOS the backend discovers
 the standard Google Chrome app location. On Linux it looks for a browser on
 PATH. Set the optional `chrome` installation input to an absolute executable
 path to select a different Chrome or Chromium install.
@@ -42,7 +46,14 @@ output can provide location hints, never permission to read a file or execute
 a command. Click a workspace file with a line number or a development URL
 to open it in the workbench. Select text, the viewport or the last command
 to preview a frozen reference before adding it to the current Composer.
-These references remain readable after the view closes.
+These references remain readable after the view closes. A failed command
+marks the tab and can be located in scrollback. **Local URLs** collects
+loopback origins from retained output on demand. Choosing one opens the
+browser. **Notify on next command finish** requests a single system notification
+for the next shell completion marker in this connected pane. It includes
+only completion and exit status. Cancel it in the pane. Disconnecting also
+cancels it. No command, URL or directory goes into the notification, and no
+Run starts.
 
 Choose **Share live output** in Terminal or **Share live page text** in Chrome to create an opaque live reference
 and add it to the current Composer draft. Send the draft with the task. The

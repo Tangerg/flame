@@ -1,6 +1,7 @@
 package main
 
 type packet struct {
+	Button    int     `json:"button"`
 	Document  uint64  `json:"document"`
 	Buttons   int     `json:"buttons"`
 	Count     int     `json:"count"`

@@ -1,9 +1,18 @@
-import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
-import { useEffect, useRef, useState } from "react";
+import {
+  type PluginComponentProps,
+  useTranslator,
+  failureText,
+} from "@flame/component-sdk";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { catalogs, styles, ShareButton, Snapshot, sendText } from "./surface";
 import { Terminal } from "@xterm/xterm";
 import { SearchAddon } from "@xterm/addon-search";
-import { integrate, screenText, type CommandResult } from "./terminal-screen";
+import {
+  integrate,
+  localAddresses,
+  screenText,
+  type CommandResult,
+} from "./terminal-screen";
 import { FitAddon } from "@xterm/addon-fit";
 import terminalCSS from "@xterm/xterm/css/xterm.css?raw";
 import { Folder } from "@flame/icons/react";
@@ -31,7 +40,7 @@ export function TerminalView(props: PluginComponentProps) {
   );
 }
 
-type Tab = { id: number; name?: string };
+type Tab = { id: number; name?: string; last?: CommandResult };
 
 function TerminalTabs(props: PluginComponentProps & { path: string }) {
   const t = useTranslator(catalogs, props.locale);
@@ -66,6 +75,12 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
             }}
           >
             {title(tab)}
+            {tab.last?.status ? (
+              <span aria-label={t("status") + " " + tab.last.status}>
+                {" "}
+                · {tab.last.status}
+              </span>
+            ) : null}
           </ToggleButton>
         ))}
         <Button
@@ -98,6 +113,8 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
           <Button
             size="sm"
             variant="ghost"
+            aria-label={t("stopTab")}
+            title={t("stopTab")}
             onClick={() => {
               const kept = tabs.filter((tab) => tab.id !== selected);
               select(split ?? kept[0]!.id);
@@ -119,9 +136,7 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
             ).trim();
             setTabs(
               tabs.map((tab) =>
-                tab.id === selected
-                  ? { id: tab.id, name: name || undefined }
-                  : tab,
+                tab.id === selected ? { ...tab, name: name || undefined } : tab,
               ),
             );
             setRenaming(false);
@@ -166,6 +181,14 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
                 {...props}
                 shown={shown}
                 title={title(tab)}
+                last={tab.last}
+                setLast={(last) =>
+                  setTabs((current) =>
+                    current.map((value) =>
+                      value.id === tab.id ? { ...value, last } : value,
+                    ),
+                  )
+                }
                 start={tab.id > 1}
               />
             </div>
@@ -182,17 +205,25 @@ function TerminalPane({
   path,
   title,
   shown,
+  last,
+  setLast,
   start,
 }: PluginComponentProps & {
   path: string;
   title: string;
   shown: boolean;
+  last?: CommandResult;
+  setLast: (value: CommandResult | undefined) => void;
   start: boolean;
 }) {
   const t = useTranslator(catalogs, locale);
   const visible = useContentVisible() && shown;
   const [cwd, setCwd] = useState(path);
-  const [last, setLast] = useState<CommandResult>();
+  const [failure, setFailure] = useState<CommandResult>();
+  const [origins, setOrigins] = useState<string[]>();
+  const [integrated, setIntegrated] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState(true);
@@ -238,6 +269,66 @@ function TerminalPane({
     labels,
   );
   const ready = state?.phase === "ready";
+  const reminder = useRef<AbortController | null>(null);
+  function cancelReminder() {
+    reminder.current?.abort();
+    reminder.current = null;
+    setArmed(false);
+    setAsking(false);
+  }
+  useEffect(() => {
+    if (!ready) cancelReminder();
+    return () => reminder.current?.abort();
+  }, [ready, context.signal]);
+
+  async function toggleReminder() {
+    if (reminder.current) {
+      cancelReminder();
+      return;
+    }
+    const attempt = new AbortController();
+    reminder.current = attempt;
+    setAsking(true);
+    setFeedback("");
+    try {
+      const permission = await context.notifications.requestAuthorization();
+      if (attempt.signal.aborted) return;
+      if (permission === "granted") setArmed(true);
+      else {
+        cancelReminder();
+        setFeedback(t("noNotify"));
+      }
+    } catch (error) {
+      if (!attempt.signal.aborted) {
+        cancelReminder();
+        setFeedback(failureText(error, t("noNotify")));
+      }
+    } finally {
+      if (!attempt.signal.aborted) setAsking(false);
+    }
+  }
+  const completed = useEffectEvent((result: CommandResult) => {
+    setLast(result);
+    if (result.status) setFailure(result);
+    if (!reminder.current) return;
+    cancelReminder();
+    if (!armed || !context.sessionId) return;
+    const channel = context.notifications;
+    void channel
+      .send({
+        id: crypto.randomUUID(),
+        sessionId: context.sessionId,
+        title: channel.applicationName + " · " + t("terminal"),
+        body: t("finished") + " · " + t("status") + " " + result.status,
+      })
+      .then((sent) => {
+        if (!sent && !context.signal.aborted) setFeedback(t("noNotify"));
+      })
+      .catch((error) => {
+        if (!context.signal.aborted)
+          setFeedback(failureText(error, t("noNotify")));
+      });
+  });
 
   useEffect(() => {
     const element = holder.current;
@@ -268,7 +359,8 @@ function TerminalPane({
       path,
       element,
       setCwd,
-      setLast,
+      completed,
+      () => setIntegrated(true),
     );
     const changed = screen.onSelectionChange(() =>
       setSelected(screen.hasSelection()),
@@ -357,9 +449,12 @@ function TerminalPane({
     if (!screen) return;
     fit.current?.fit();
     if (!resume) {
+      setIntegrated(false);
       screen.reset();
       setSnapshot(undefined);
       setLast(undefined);
+      setFailure(undefined);
+      setOrigins(undefined);
       setCwd(path);
       setFeedback("");
       queued.current = 0;
@@ -389,7 +484,7 @@ function TerminalPane({
             onClick={() =>
               capture(
                 t("command") + " · " + t("status") + " " + last.status,
-                last.text,
+                last.clipped ? t("clipped") + "\n" + last.text : last.text,
                 last.directory,
               )
             }
@@ -472,6 +567,23 @@ function TerminalPane({
           </Button>
         </div>
       )}
+      {origins && (
+        <div style={{ ...styles.toolbar, maxHeight: "25%", overflow: "auto" }}>
+          {!origins.length && <span role="status">{t("noLinks")}</span>}
+          {origins.map((origin) => (
+            <Button
+              key={origin}
+              variant="ghost"
+              size="sm"
+              onClick={(event) =>
+                context.views?.open("browser", origin, event.currentTarget)
+              }
+            >
+              {origin}
+            </Button>
+          ))}
+        </div>
+      )}
       {state?.error && (
         <p role="alert" style={styles.error}>
           {state.error}
@@ -483,6 +595,58 @@ function TerminalPane({
       <div ref={holder} style={styles.terminal} />
       {(ready || queued.current > 0) && (
         <div style={styles.toolbar}>
+          {ready && integrated && (
+            <ToggleButton
+              size="sm"
+              variant="ghost"
+              pressed={armed}
+              disabled={asking}
+              onPressedChange={() => void toggleReminder()}
+            >
+              {armed ? t("waiting") : t("notify")}
+            </ToggleButton>
+          )}
+          {context.views && (
+            <ToggleButton
+              size="sm"
+              variant="ghost"
+              pressed={!!origins}
+              onPressedChange={(show) =>
+                setOrigins(
+                  show && terminal.current
+                    ? localAddresses(terminal.current)
+                    : undefined,
+                )
+              }
+            >
+              {t("links")}
+            </ToggleButton>
+          )}
+          {failure && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                const screen = terminal.current;
+                if (!screen) return;
+                if (
+                  failure.marker.isDisposed ||
+                  screen.buffer.active.type !== "normal"
+                )
+                  capture(
+                    t("status") + " " + failure.status,
+                    failure.text,
+                    failure.directory,
+                  );
+                else {
+                  screen.scrollToLine(failure.marker.line);
+                  screen.focus();
+                }
+              }}
+            >
+              {t("jump")}
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"

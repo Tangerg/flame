@@ -10,6 +10,16 @@ import {
   weight,
 } from "@flame/ui/tokens.stylex";
 const en = {
+  notify: "Notify on next command finish",
+  waiting: "Cancel reminder",
+  noNotify: "System notification unavailable",
+  jump: "Jump to last failure",
+  clipped: "Earlier output left the scrollback buffer.",
+  links: "Local URLs",
+  noLinks: "No local URLs in terminal output",
+  finished: "Command finished",
+  stopTab: "Close this tab and stop its connected process",
+
   openWebKit: "Open WebKit",
   nativeDetail: "Native input and selection in a private view",
   chromeDetail: "Element picker, page errors and live text sharing",
@@ -70,6 +80,16 @@ const en = {
   preview: "Current browser viewport",
 } as const;
 const zh: Record<keyof typeof en, string> = {
+  notify: "下一条命令结束时提醒",
+  waiting: "取消提醒",
+  noNotify: "系统通知不可用",
+  jump: "定位最近的失败",
+  clipped: "更早的输出已超出回滚缓冲区。",
+  links: "本地地址",
+  noLinks: "终端输出中没有本地地址",
+  finished: "命令已结束",
+  stopTab: "关闭此标签并结束已连接的进程",
+
   openWebKit: "打开 WebKit",
   nativeDetail: "原生输入与选区，使用独立临时会话",
   chromeDetail: "元素拾取、页面错误和实时正文共享",
@@ -129,6 +149,16 @@ const zh: Record<keyof typeof en, string> = {
   preview: "当前浏览器画面",
 };
 const zhTW: Record<keyof typeof en, string> = {
+  notify: "下一個指令結束時提醒",
+  waiting: "取消提醒",
+  noNotify: "系統通知無法使用",
+  jump: "前往最近的失敗",
+  clipped: "更早的輸出已超出回捲緩衝區。",
+  links: "本機網址",
+  noLinks: "終端輸出中沒有本機網址",
+  finished: "指令已結束",
+  stopTab: "關閉此分頁並結束已連接的程序",
+
   openWebKit: "開啟 WebKit",
   nativeDetail: "原生輸入與選取，使用獨立暫存工作階段",
   chromeDetail: "元素選取、頁面錯誤與即時內文分享",

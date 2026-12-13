@@ -18,7 +18,30 @@ export function screenText(
   return lines.join("\n").trimEnd();
 }
 
-export type CommandResult = { directory: string; status: number; text: string };
+export type CommandResult = {
+  directory: string;
+  status: number;
+  text: string;
+  marker: IMarker;
+  clipped: boolean;
+};
+
+// Only a user click inspects scrollback. An address in a log is neither a
+// listening-port probe nor authority to navigate, read or forward its query.
+export function localAddresses(term: Terminal) {
+  const origins = new Set<string>();
+  const text = screenText(term, 0, term.buffer.active.length);
+  const addresses =
+    /(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|\[::1\]):\d{1,5}(?![\w.@-])/giu;
+  for (const match of text.matchAll(addresses)) {
+    if (match.index && /[\w.@-]/u.test(text[match.index - 1]!)) continue;
+    const origin = URL.parse(
+      match[0].includes("://") ? match[0] : "http://" + match[0],
+    );
+    if (origin) origins.add(origin.origin);
+  }
+  return [...origins];
+}
 
 function workspacePath(root: string, cwd: string, file: string) {
   const parts: string[] = [];
@@ -41,6 +64,7 @@ export function integrate(
   origin: HTMLElement,
   directory: (value: string) => void,
   completed: (result: CommandResult) => void,
+  integrated: () => void,
 ) {
   let cwd = root;
   const prompts = new Map<IMarker, string>();
@@ -68,6 +92,7 @@ export function integrate(
     if (term.buffer.active.type !== "normal") return false;
     const [code, argument] = data.split(";");
     if (code === "A") {
+      integrated();
       const mark = term.registerMarker();
       prompts.set(mark, cwd);
       mark.onDispose(() => prompts.delete(mark));
@@ -75,20 +100,22 @@ export function integrate(
     } else if (
       code === "D" &&
       current &&
-      !current.isDisposed &&
       argument &&
-      /^\d+$/u.test(argument)
+      /^\d{1,3}$/u.test(argument) &&
+      Number(argument) <= 255
     ) {
       const buffer = term.buffer.active;
       const text = screenText(
         term,
-        current.line,
+        Math.max(0, current.line),
         buffer.baseY + buffer.cursorY + (buffer.cursorX ? 1 : 0),
       );
       if (text)
         completed({
           directory: prompts.get(current) ?? cwd,
           status: Number(argument),
+          marker: current,
+          clipped: current.isDisposed,
           text,
         });
       current = undefined;

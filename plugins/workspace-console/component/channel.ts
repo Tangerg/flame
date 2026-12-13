@@ -53,6 +53,9 @@ export type Input =
     }
   | {
       type: "move" | "down" | "up";
+      width: number;
+      height: number;
+      button?: number;
       document: number;
       x: number;
       y: number;
@@ -60,10 +63,19 @@ export type Input =
       buttons: number;
       count: number;
     }
-  | { type: "inspect"; document: number; x: number; y: number }
+  | {
+      type: "inspect";
+      width: number;
+      height: number;
+      document: number;
+      x: number;
+      y: number;
+    }
   | { type: "selection" | "diagnostics"; document: number }
   | {
       type: "scroll";
+      width: number;
+      height: number;
       document: number;
       x: number;
       y: number;

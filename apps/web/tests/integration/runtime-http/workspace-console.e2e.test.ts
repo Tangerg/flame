@@ -14,6 +14,8 @@ import { collectRunEvents, originalOpeningEvents, within } from "./observation";
 type Packet = {
   type: string;
   document?: number;
+  width?: number;
+  height?: number;
   scope?: string;
   seq?: number;
   resume?: string;
@@ -157,6 +159,7 @@ describe("Workspace Console through the installed package", () => {
       resume,
       width: surface === "terminal" ? 77 : 640,
       height: surface === "terminal" ? 39 : 480,
+      scale: surface === "browser" ? 2 : undefined,
     });
     const ready = await channel.next((packet) => packet.type === "ready", surface + " ready");
     return { channel, sessionId: asSessionId(session.id), resume: ready.resume };
@@ -198,6 +201,21 @@ describe("Workspace Console through the installed package", () => {
     return receipt.item;
   }
 
+  async function until(
+    channel: ReturnType<typeof connect>,
+    description: string,
+    ...expected: string[]
+  ) {
+    let output = "";
+    await channel.next((packet) => {
+      if (packet.type !== "output" || !packet.data) return false;
+      channel.send({ type: "ack", seq: packet.seq });
+      output += Buffer.from(packet.data, "base64").toString();
+      return expected.every((target) => output.includes(target));
+    }, description);
+    return output;
+  }
+
   it("separates PTYs and resumes only the detached terminal with ordered output", async () => {
     const first = await open("terminal");
     const second = await open("terminal", first.sessionId);
@@ -206,18 +224,8 @@ describe("Workspace Console through the installed package", () => {
     const marker = "REATTACHED-" + crypto.randomUUID();
     const run = (channel: ReturnType<typeof connect>, script: string) =>
       channel.send({ type: "input", data: script + "\r" });
-    const until = async (channel: ReturnType<typeof connect>, target: string) => {
-      let output = "";
-      await channel.next((packet) => {
-        if (packet.type !== "output") return false;
-        channel.send({ type: "ack", seq: packet.seq });
-        output += Buffer.from(packet.data!, "base64").toString();
-        return output.includes(target);
-      }, target);
-      return output;
-    };
     run(first.channel, "export FLAME_CHECK=" + marker + "; printf '\\n%s%s\\n' SET TLED");
-    await until(first.channel, "SETTLED");
+    await until(first.channel, "first terminal command", "SETTLED");
     first.channel.send({ type: "detach" });
     await within(first.channel.closed, "terminal detached");
     await expect(open("terminal", undefined, first.resume)).rejects.toThrow(
@@ -225,9 +233,11 @@ describe("Workspace Console through the installed package", () => {
     );
     const resumed = await open("terminal", first.sessionId, first.resume);
     run(second.channel, "printf '\\n%s%s\\n' OTHER- \"$FLAME_CHECK\"; printf '%s%s\\n' SEC OND");
-    expect(await until(second.channel, "SECOND")).not.toContain(marker);
+    expect(await until(second.channel, "second terminal command", "SECOND")).not.toContain(marker);
     run(resumed.channel, "printf '%300000s' x; printf '\\n%s\\n' \"$FLAME_CHECK\"");
-    expect((await until(resumed.channel, marker)).length).toBeGreaterThan(300000);
+    expect(
+      (await until(resumed.channel, "output after the delivery window", marker)).length,
+    ).toBeGreaterThan(300000);
     second.channel.send({ type: "stop" });
     resumed.channel.send({ type: "stop" });
     await within(
@@ -238,14 +248,18 @@ describe("Workspace Console through the installed package", () => {
 
   it("runs a real terminal in the session workspace and revokes its live Agent share", async () => {
     const { channel, sessionId } = await open("terminal");
-    let output = "";
     const expected = "TTY " + (await realpath(fixture.root));
-    channel.send({ type: "input", data: "printf '\\n%s %s\\n' TTY \"$(pwd -P)\"; stty size\r" });
-    await channel.next((packet) => {
-      if (packet.type === "output" && packet.data)
-        output += Buffer.from(packet.data, "base64").toString();
-      return output.includes(expected) && output.includes("39 77");
-    }, "the PTY's working directory and size");
+    channel.send({
+      type: "input",
+      data: "printf '\\n%s %s\\n' TTY \"$(pwd -P)\"; stty size; false\r",
+    });
+    await until(
+      channel,
+      "the PTY's working directory, size and failed command status",
+      expected,
+      "39 77",
+      "\x1b]133;D;1\x07",
+    );
 
     channel.send({ type: "share", enabled: true });
     const { reference } = await channel.next(
@@ -276,8 +290,14 @@ describe("Workspace Console through the installed package", () => {
       const started = Promise.withResolvers<void>();
       const clicked = Promise.withResolvers<void>();
       const hovered = Promise.withResolvers<void>();
+      const menu = Promise.withResolvers<void>();
       const listening = Promise.withResolvers<number>();
       const website = createServer((request, response) => {
+        if (request.url === "/menu") {
+          response.writeHead(204).end();
+          menu.resolve();
+          return;
+        }
         if (request.url === "/hover") {
           response.writeHead(204).end();
           hovered.resolve();
@@ -290,7 +310,7 @@ describe("Workspace Console through the installed package", () => {
         }
         response.setHeader("Content-Type", "text/html; charset=utf-8");
         response.end(
-          '<title>Dock evidence</title><button style="width:120px;height:48px" onmouseover="fetch(\'/hover\')" onclick="fetch(\'/clicked\')">Open evidence</button><script>console.error("page diagnostic");fetch("/ready")</script>',
+          '<title>Dock evidence</title><button style="width:120px;height:48px" onmouseover="fetch(\'/hover\')" onclick="fetch(\'/clicked\')">Open evidence</button><script>document.oncontextmenu=e=>{e.preventDefault();getSelection().selectAllChildren(e.target);fetch("/menu")};console.error("page diagnostic");fetch("/ready")</script>',
         );
       });
       website.listen(0, "127.0.0.1", () => {
@@ -319,7 +339,14 @@ describe("Workspace Console through the installed package", () => {
         Buffer.from([0xff, 0xd8]),
       );
       expect(rendered.document).toBeGreaterThan(0);
-      const point = { x: 40, y: 28, document: rendered.document };
+      expect([rendered.width, rendered.height]).toEqual([640, 480]);
+      const point = {
+        x: 40,
+        y: 28,
+        document: rendered.document,
+        width: rendered.width,
+        height: rendered.height,
+      };
       channel.send({ type: "move", ...point });
       await within(hovered.promise, "page hover");
       channel.send({ type: "inspect", ...point });
@@ -334,6 +361,15 @@ describe("Workspace Console through the installed package", () => {
       channel.send({ type: "down", ...point, buttons: 1, count: 1 });
       channel.send({ type: "up", ...point, buttons: 0, count: 1 });
       await within(clicked.promise, "actual page click");
+      channel.send({ type: "down", ...point, button: 2, buttons: 2, count: 1 });
+      channel.send({ type: "up", ...point, button: 2, buttons: 0, count: 1 });
+      await within(menu.promise, "page context menu");
+      channel.send({ type: "selection", document: rendered.document });
+      const selection = await channel.next(
+        (packet) => packet.scope === "selection",
+        "selected page text",
+      );
+      expect(selection.data).toBe("Open evidence");
       channel.send({ type: "share", enabled: true, document: rendered.document });
       const { reference } = await channel.next(
         (packet) => packet.type === "shared",
@@ -351,6 +387,8 @@ describe("Workspace Console through the installed package", () => {
           packet.document !== rendered.document,
         "new document",
       );
+      channel.send({ type: "down", ...point, buttons: 1, count: 1 });
+      await expect(channel.next(() => false, "reject stale click")).rejects.toThrow("page changed");
       const later = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
       const revoked = await readWithAgent(asSessionId(later.id), "browser", reference);
       expect(revoked.error?.type).toBe("tool_failed");

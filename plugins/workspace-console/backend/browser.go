@@ -100,8 +100,16 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	page := b.page(ctx)
-	if p.Document != 0 && b.chrome.document.Load() != p.Document {
-		return event{}, errors.New("the page changed, select the current page again")
+	switch p.Type {
+	case "down", "move", "up", "scroll", "inspect":
+		if p.Width != b.width || p.Height != b.height {
+			return event{}, errors.New("the browser viewport changed")
+		}
+		fallthrough
+	case "key", "text", "selection", "diagnostics":
+		if p.Document == 0 || b.chrome.document.Load() != p.Document {
+			return event{}, errors.New("the page changed, select the current page again")
+		}
 	}
 	switch p.Type {
 	case "watch":
@@ -226,7 +234,14 @@ func (b *browser) pointer(page debugger, p packet) error {
 	case "move":
 		action.Type = proto.InputDispatchMouseEventTypeMouseMoved
 	case "down", "up":
-		action.Button = proto.InputMouseButtonLeft
+		switch p.Button {
+		case 0:
+			action.Button = proto.InputMouseButtonLeft
+		case 2:
+			action.Button = proto.InputMouseButtonRight
+		default:
+			return errors.New("unsupported pointer button")
+		}
 		action.ClickCount = max(1, p.Count)
 		action.Type = proto.InputDispatchMouseEventTypeMousePressed
 		if p.Type == "up" {

@@ -48,11 +48,20 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const keyboard = useRef<HTMLTextAreaElement>(null);
   const pending = useRef<string | null>(null);
   const lastClick = useRef<
-    { x: number; y: number; time: number; count: number } | undefined
+    | { x: number; y: number; time: number; button: number; count: number }
+    | undefined
   >(undefined);
-  const drag = useRef<{ x: number; y: number; document: number } | undefined>(
-    undefined,
-  );
+  const drag = useRef<
+    | {
+        x: number;
+        y: number;
+        document: number;
+        width: number;
+        height: number;
+        button: number;
+      }
+    | undefined
+  >(undefined);
 
   const [query, setQuery] = useState("");
   const native = useWebKit(context, t("unavailable"), (state) => {
@@ -166,8 +175,9 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   }, [ready, navigate]);
   useEffect(() => {
     drag.current = undefined;
+    lastClick.current = undefined;
     pick(false);
-  }, [frame?.document]);
+  }, [frame?.document, frame?.width, frame?.height]);
   const url = draft ?? (page?.url === "about:blank" ? "" : (page?.url ?? ""));
 
   useEffect(() => {
@@ -203,7 +213,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       (event.clientY - rect.top - (rect.height - frame.height * scale) / 2) /
       scale;
     return x >= 0 && y >= 0 && x < frame.width && y < frame.height
-      ? { x, y }
+      ? { x, y, width: frame.width, height: frame.height }
       : null;
   };
 
@@ -463,9 +473,12 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         }}
         role={chromeReady ? "application" : undefined}
         aria-label={ready ? t("preview") : undefined}
+        onContextMenu={(event) => {
+          if (chromeReady) event.preventDefault();
+        }}
         onPointerDown={(event) => {
           const position = pointer(event, event.currentTarget);
-          if (!position || event.button !== 0 || !frame) return;
+          if (!position || ![0, 2].includes(event.button) || !frame) return;
           event.preventDefault();
           if (picking) {
             send({ type: "inspect", ...position, document: frame.document });
@@ -477,17 +490,27 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           const prev = lastClick.current;
           const count =
             prev &&
+            prev.button === event.button &&
             event.timeStamp - prev.time < 450 &&
             Math.hypot(prev.x - position.x, prev.y - position.y) < 5
               ? Math.min(3, prev.count + 1)
               : 1;
-          lastClick.current = { ...position, time: event.timeStamp, count };
-          drag.current = { ...position, document: frame.document };
+          lastClick.current = {
+            ...position,
+            time: event.timeStamp,
+            button: event.button,
+            count,
+          };
+          drag.current = {
+            ...position,
+            document: frame.document,
+            button: event.button,
+          };
           send({
             type: "down",
             ...drag.current,
             modifiers: modifiers(event),
-            buttons: 1,
+            buttons: event.button === 2 ? 2 : 1,
             count,
           });
         }}
@@ -495,14 +518,13 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           if (!frame || picking) return;
           const position = pointer(event, event.currentTarget);
           if (!position) return;
-          if (drag.current)
-            drag.current = { ...position, document: frame.document };
+          if (drag.current) drag.current = { ...drag.current, ...position };
           send({
             type: "move",
             ...position,
             document: frame.document,
             modifiers: modifiers(event),
-            buttons: drag.current ? 1 : 0,
+            buttons: drag.current ? (drag.current.button === 2 ? 2 : 1) : 0,
             count: 0,
           });
         }}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -57,7 +58,13 @@ func openTerminal(directory string, first packet) (*terminal, error) {
 	}
 	shell := os.Getenv("SHELL")
 	if !filepath.IsAbs(shell) {
+		// Desktop services need not inherit SHELL from a login session.
 		shell = "/bin/sh"
+		if runtime.GOOS == "darwin" {
+			shell = "/bin/zsh"
+		} else if _, err := os.Stat("/bin/bash"); err == nil {
+			shell = "/bin/bash"
+		}
 	}
 	cmd, profile, err := shellCommand(shell, directory)
 	if err != nil {
