@@ -198,7 +198,7 @@ func TestEndpointAuthorityAndRedirectsAreEnforcedBeforeFollowing(t *testing.T) {
 				if !errors.Is(retryErr, pluginstorage.ErrCommandUnconfirmed) || rpcCalls.Load() != 1 {
 					t.Fatalf("redirect lost mutation evidence: %v calls=%d", retryErr, rpcCalls.Load())
 				}
-			} else if refusal, ok := errors.AsType[*frame.Refusal](retryErr); !ok || refusal.Code != "discovery_failed" || rpcCalls.Load() != 0 {
+			} else if refusal, ok := frame.RefusalOf(retryErr); !ok || refusal.Code != "discovery_failed" || rpcCalls.Load() != 0 {
 				t.Fatalf("pre-dispatch refusal: %v calls=%d", retryErr, rpcCalls.Load())
 			}
 			if externalCalls.Load() != 0 {

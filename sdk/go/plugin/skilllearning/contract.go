@@ -134,5 +134,5 @@ func Contract() (*plugincontract.Capability, error) {
 	if err := errors.Join(e1, e2, e3, e4, e5, e6, e7); err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, mine.Descriptor(), archive.Descriptor(), propose.Descriptor(), queue.Descriptor(), approve.Descriptor(), confirm.Descriptor(), reject.Descriptor(), discover.Descriptor(), capture.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, mine.Method(), archive.Method(), propose.Method(), queue.Method(), approve.Method(), confirm.Method(), reject.Method(), discover.Method(), capture.Method())
 }

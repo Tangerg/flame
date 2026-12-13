@@ -61,7 +61,7 @@ func IsolationContract() (*plugincontract.Capability, IsolationMethods, error) {
 	}
 	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{
 		Reference: "flame.test-isolation.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation,
-	}, inspect.Descriptor(), write.Descriptor())
+	}, inspect.Method(), write.Method())
 	return contract, IsolationMethods{Inspect: inspect, Write: write}, err
 }
 

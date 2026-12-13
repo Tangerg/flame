@@ -81,7 +81,7 @@ func ModelCallImplementation(call func(context.Context, string, chat.Request) (*
 			return ModelResult{}, err
 		}
 		response, err := call(ctx, id, request)
-		if refusal, known := errors.AsType[*frame.Refusal](err); known && response == nil {
+		if refusal, known := frame.RefusalOf(err); known && response == nil {
 			return ModelResult{}, refusal
 		}
 		return modelResult(response, err)

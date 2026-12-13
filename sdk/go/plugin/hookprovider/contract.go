@@ -166,5 +166,5 @@ func Contract() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, discover.Descriptor(), execute.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, discover.Method(), execute.Method())
 }

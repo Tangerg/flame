@@ -47,6 +47,6 @@ func NewMethods() (Methods, error) {
 	if m.Get, err = method[mcpconnector.Request, mcpconnector.AttemptResult]("attempt", "Read a retained external authorization attempt.", frame.Query); err != nil {
 		return m, err
 	}
-	m.Contract, err = plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: mcpconnector.Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, m.Recover.Descriptor(), m.List.Descriptor(), m.Change.Descriptor(), m.Start.Descriptor(), m.RetireStart.Descriptor(), m.Finish.Descriptor(), m.Get.Descriptor())
+	m.Contract, err = plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: mcpconnector.Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, m.Recover.Method(), m.List.Method(), m.Change.Method(), m.Start.Method(), m.RetireStart.Method(), m.Finish.Method(), m.Get.Method())
 	return m, err
 }

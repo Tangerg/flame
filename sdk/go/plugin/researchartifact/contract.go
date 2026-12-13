@@ -58,7 +58,7 @@ func Contract() (*plugincontract.Capability, Methods, error) {
 	}
 	capability, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{
 		Reference: "flame.research-artifact.v1", Scope: extension.ScopeInstallation, Composition: plugincontract.Collection,
-	}, read.Descriptor(), extract.Descriptor())
+	}, read.Method(), extract.Method())
 	if err != nil {
 		return nil, Methods{}, err
 	}

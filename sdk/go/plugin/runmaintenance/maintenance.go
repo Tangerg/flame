@@ -30,5 +30,5 @@ func Contract() (*contract.Capability, error) {
 	}
 	return contract.NewCapability(contract.CapabilityConfig{
 		Reference: Reference, Composition: contract.Collection, Scope: extension.ScopeInstallation,
-	}, method.Descriptor())
+	}, method.Method())
 }

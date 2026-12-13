@@ -33,5 +33,5 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: wire.CapabilityReference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, listMethod.Descriptor(), createMethod.Descriptor(), updateMethod.Descriptor(), deleteMethod.Descriptor(), runNowMethod.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: wire.CapabilityReference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, listMethod.Method(), createMethod.Method(), updateMethod.Method(), deleteMethod.Method(), runNowMethod.Method())
 }

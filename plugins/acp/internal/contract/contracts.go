@@ -44,7 +44,7 @@ func (m Methods) Capability() (*plugincontract.Capability, error) {
 	return plugincontract.NewCapability(plugincontract.CapabilityConfig{
 		Reference: "flame.acp.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation,
 	},
-		m.Agents.Descriptor(), m.List.Descriptor(), m.Create.Descriptor(), m.Open.Descriptor(), m.Get.Descriptor(), m.Prompt.Descriptor(),
-		m.Cancel.Descriptor(), m.Permission.Descriptor(),
+		m.Agents.Method(), m.List.Method(), m.Create.Method(), m.Open.Method(), m.Get.Method(), m.Prompt.Method(),
+		m.Cancel.Method(), m.Permission.Method(),
 	)
 }

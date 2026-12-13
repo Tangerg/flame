@@ -51,5 +51,5 @@ func ModelSelectionContract() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-selection.v2", Composition: plugincontract.Selection, Scope: extension.ScopeCall}, method.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-selection.v2", Composition: plugincontract.Selection, Scope: extension.ScopeCall}, method.Method())
 }

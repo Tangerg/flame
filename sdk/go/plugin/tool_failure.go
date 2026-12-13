@@ -23,7 +23,7 @@ func DefiniteToolFailure(cause error) error {
 }
 
 func RefusedToolFailure(err error) error {
-	refusal, known := errors.AsType[*frame.Refusal](err)
+	refusal, known := frame.RefusalOf(err)
 	if !known {
 		return err
 	}

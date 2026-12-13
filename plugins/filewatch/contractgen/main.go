@@ -32,5 +32,5 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.filewatch.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, getMethod.Descriptor(), configureMethod.Descriptor(), statusMethod.Descriptor(), eventsMethod.Descriptor(), eventMethod.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.filewatch.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, getMethod.Method(), configureMethod.Method(), statusMethod.Method(), eventsMethod.Method(), eventMethod.Method())
 }

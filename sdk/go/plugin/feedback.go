@@ -22,5 +22,5 @@ func FeedbackContract() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: FeedbackReference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, method.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: FeedbackReference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, method.Method())
 }

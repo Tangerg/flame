@@ -35,7 +35,7 @@ var modelInputContract = publishedCapability(func() (*plugincontract.Capability,
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-input.v1", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, method.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-input.v1", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, method.Method())
 })
 
 func ValidateModelInput(original, transformed *chat.Request) error {

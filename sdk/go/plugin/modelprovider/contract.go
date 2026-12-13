@@ -470,5 +470,5 @@ func Contract() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, profiles.Descriptor(), remote.Descriptor(), verify.Descriptor(), openChat.Descriptor(), openEmbedding.Descriptor(), reopenChat.Descriptor(), release.Descriptor(), call.Descriptor(), stream.Descriptor(), count.Descriptor(), embed.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, profiles.Method(), remote.Method(), verify.Method(), openChat.Method(), openEmbedding.Method(), reopenChat.Method(), release.Method(), call.Method(), stream.Method(), count.Method(), embed.Method())
 }

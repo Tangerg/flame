@@ -57,12 +57,12 @@ func ReceiptMethod() (frame.TypedMethod[ReceiptRequest, Receipt], error) {
 	return frame.NewTypedMethod[ReceiptRequest, Receipt](frame.MethodConfig{Name: "get", Kind: frame.Query, Description: "Read the retained reply of a command whose answer was lost."})
 }
 
-func ReceiptsCapability() (*frame.Capability, error) {
+func ReceiptsCapability() (frame.Capability, error) {
 	method, err := ReceiptMethod()
 	if err != nil {
-		return nil, err
+		return frame.Capability{}, err
 	}
-	return frame.NewCapability(ReceiptsReference, method.Descriptor())
+	return frame.NewCapability(ReceiptsReference, method.Method())
 }
 
 // InvalidInputCode refuses input the contract schema admits but the owner rejects.

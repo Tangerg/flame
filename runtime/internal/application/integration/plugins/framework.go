@@ -113,7 +113,7 @@ var fixedBackendContracts = sync.OnceValues(func() (backendContracts, error) {
 	var err error
 	for _, entry := range []struct {
 		target     *framehost.Contract[any]
-		capability *frame.Capability
+		capability frame.Capability
 	}{{&contracts.runtime, imports[backend.RuntimeImport]}, {&contracts.host, imports[backend.HostImport]}, {&contracts.receipts, exports[backend.ReceiptsExport]}, {&contracts.tools, exports[backend.ToolsExport]}} {
 		if *entry.target, err = framehost.NewPortableContract[any]("1", entry.capability); err != nil {
 			return backendContracts{}, err

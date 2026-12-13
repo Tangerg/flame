@@ -23,7 +23,7 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 	var unavailable atomic.Bool
 	var withheld atomic.Int64
 	r := poMCPOpenWithHostFault(t, cfg, func(next hostEndpoint) hostEndpoint {
-		return hostEndpointFunc(func(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+		return hostEndpointFunc(func(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 			if unavailable.Load() && invocation.Member() == "runtime.discover" {
 				withheld.Add(1)
 				return framevalue.JSON{}, errors.New("Runtime discovery is unavailable")

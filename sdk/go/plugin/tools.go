@@ -45,12 +45,12 @@ func NewToolMethods() (ToolMethods, error) {
 	return ToolMethods{List: list, Call: call, Receipt: receipt}, errors.Join(listErr, callErr, receiptErr)
 }
 
-func ToolsCapability() (*frame.Capability, error) {
+func ToolsCapability() (frame.Capability, error) {
 	methods, err := NewToolMethods()
 	if err != nil {
-		return nil, err
+		return frame.Capability{}, err
 	}
-	return frame.NewCapability(ToolsReference, methods.List.Descriptor(), methods.Call.Descriptor(), methods.Receipt.Descriptor())
+	return frame.NewCapability(ToolsReference, methods.List.Method(), methods.Call.Method(), methods.Receipt.Method())
 }
 
 type ToolReceipts func(context.Context, ReceiptRequest) (ToolReceipt, error)

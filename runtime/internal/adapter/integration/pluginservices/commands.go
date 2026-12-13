@@ -150,7 +150,7 @@ func (c *CommandCalls) openCommand(ctx context.Context, route commandRoute) (con
 	return ctx, command, nil
 }
 
-func (o *openedCommand) invoke(ctx context.Context, send frame.Emit, scoped []frame.Implementation) (framevalue.JSON, error) {
+func (o *openedCommand) invoke(ctx context.Context, send frame.Send[framevalue.JSON], scoped []frame.Implementation) (framevalue.JSON, error) {
 	invocation, err := frame.NewCommandInvocation(o.record.ID, o.record.Method, o.record.Input)
 	if err != nil {
 		return framevalue.JSON{}, err
@@ -176,7 +176,7 @@ func (o *openedCommand) readReceipt(ctx context.Context) (framevalue.JSON, error
 }
 
 func (o *openedCommand) settle(ctx context.Context, result framevalue.JSON, err error, validate func(framevalue.JSON) error) (framevalue.JSON, error) {
-	if _, refused := errors.AsType[*frame.Refusal](err); err != nil && !refused {
+	if _, refused := frame.RefusalOf(err); err != nil && !refused {
 		return framevalue.JSON{}, errors.Join(plugin.ErrCommandUnconfirmed, err)
 	}
 	if err == nil {
@@ -237,20 +237,20 @@ func (c *CommandCalls) NotifyChange(ctx context.Context, contribution plugin.Con
 type commandRoute struct {
 	method  string
 	input   framevalue.JSON
-	send    frame.Emit
+	send    frame.Send[framevalue.JSON]
 	resolve func(context.Context) (plugins.ContributionBinding, error)
 	target  func(plugins.ContributionBinding) framecall.Target
 	accepts func(plugin.CommandBinding) error
 }
 
-func (r commandRoute) commandMethod(contract framevalue.JSON) (*frame.Method, error) {
+func (r commandRoute) commandMethod(contract framevalue.JSON) (frame.Method, error) {
 	required, err := plugincontract.ParseCapability(contract.Bytes())
 	if err != nil {
-		return nil, err
+		return frame.Method{}, err
 	}
 	method, found := required.Method(r.method)
 	if !found || method.Kind() != frame.Command || method.Streaming() != (r.send != nil) {
-		return nil, plugin.ErrInvalid
+		return frame.Method{}, plugin.ErrInvalid
 	}
 	return method, nil
 }

@@ -115,7 +115,7 @@ func (c *PreparedCommand) complete(ctx context.Context, reply []byte, record fun
 		return err
 	}
 	if _, err := pluginsdk.DecodeReply[framevalue.JSON](reply); err != nil {
-		if _, known := errors.AsType[*frame.Refusal](err); !known {
+		if _, known := frame.RefusalOf(err); !known {
 			return err
 		}
 	}

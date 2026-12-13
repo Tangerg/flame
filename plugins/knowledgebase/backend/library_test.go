@@ -127,6 +127,6 @@ func TestImportPublishesItsOnlyReceiptAndNeverRepeatsAnUnconfirmedEmbedding(t *t
 }
 
 func isRevisionConflict(err error) bool {
-	refusal, ok := errors.AsType[*frame.Refusal](err)
+	refusal, ok := frame.RefusalOf(err)
 	return ok && refusal.Code == "revision_conflict"
 }

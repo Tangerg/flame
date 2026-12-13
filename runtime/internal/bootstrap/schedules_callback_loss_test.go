@@ -33,7 +33,7 @@ func newLostOpeningFault() *lostOpeningFault {
 // wrap loses the acknowledgement of the first committed Run opening a backend
 // requests, as a broken channel would after Runtime committed it.
 func (f *lostOpeningFault) wrap(next hostEndpoint) hostEndpoint {
-	return hostEndpointFunc(func(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+	return hostEndpointFunc(func(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 		switch delivery.Name(invocation.Member()) {
 		case delivery.RunsStart:
 			if f.dropped.Load() {
@@ -66,12 +66,12 @@ func (f *lostOpeningFault) wrap(next hostEndpoint) hostEndpoint {
 // hostEndpoint is the Runtime endpoint installed backends reach through their
 // host units. Faults wrap it to cut a reply the way a broken channel would.
 type hostEndpoint interface {
-	InvokeFrame(context.Context, frame.Invocation, frame.Emit) (framevalue.JSON, error)
+	InvokeFrame(context.Context, frame.Invocation, frame.Send[framevalue.JSON]) (framevalue.JSON, error)
 }
 
-type hostEndpointFunc func(context.Context, frame.Invocation, frame.Emit) (framevalue.JSON, error)
+type hostEndpointFunc func(context.Context, frame.Invocation, frame.Send[framevalue.JSON]) (framevalue.JSON, error)
 
-func (f hostEndpointFunc) InvokeFrame(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+func (f hostEndpointFunc) InvokeFrame(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	return f(ctx, invocation, emit)
 }
 

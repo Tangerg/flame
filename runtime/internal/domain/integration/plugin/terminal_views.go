@@ -343,13 +343,13 @@ func admitTerminalAction(contract *plugincontract.Capability, row schemaNode, ac
 	return admitBindings(input, action.Input, rows, nil)
 }
 
-func terminalMethod(contract *plugincontract.Capability, name string) (*frame.Method, error) {
+func terminalMethod(contract *plugincontract.Capability, name string) (frame.Method, error) {
 	method, found := contract.Method(name)
 	if !found {
-		return nil, fmt.Errorf("method %q is not in the contribution contract", name)
+		return frame.Method{}, fmt.Errorf("method %q is not in the contribution contract", name)
 	}
 	if method.Target() != extension.ScopeInstallation || method.Streaming() {
-		return nil, fmt.Errorf("terminal method %q requires unary delivery and an installation target", name)
+		return frame.Method{}, fmt.Errorf("terminal method %q requires unary delivery and an installation target", name)
 	}
 	return method, nil
 }

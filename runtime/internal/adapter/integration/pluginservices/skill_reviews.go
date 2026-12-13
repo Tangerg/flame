@@ -415,7 +415,7 @@ func (s *SkillGovernance) changed() {
 }
 
 func reviewError(err error) error {
-	if refusal, ok := errors.AsType[*frame.Refusal](err); ok && refusal.Code == skilllearning.StaleReview {
+	if refusal, ok := frame.RefusalOf(err); ok && refusal.Code == skilllearning.StaleReview {
 		return errors.Join(skills.ErrProposalChanged, err)
 	}
 	return err

@@ -361,7 +361,7 @@ func TestChangedAgentAndWrongRemoteIdentityAreRefused(t *testing.T) {
 	spec.CardURL += "?replacement=true"
 	c = newTestConnector(t, path, spec)
 	_, err := c.status(t.Context(), wire.TaskRequest{RequestID: "original"})
-	refusal, known := errors.AsType[*frame.Refusal](err)
+	refusal, known := frame.RefusalOf(err)
 	if !known || refusal.Code != "agent_changed" {
 		t.Fatalf("changed source: %v", err)
 	}

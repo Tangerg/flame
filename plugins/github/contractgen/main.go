@@ -50,11 +50,11 @@ func define() (*plugincontract.Capability, error) {
 }
 
 type declarations struct {
-	methods []frame.MethodDescriptor
+	methods []frame.Method
 	errs    []error
 }
 
-func (d *declarations) add(method frame.MethodDescriptor, err error) {
+func (d *declarations) add(method frame.Method, err error) {
 	if err != nil {
 		d.errs = append(d.errs, err)
 		return
@@ -62,42 +62,26 @@ func (d *declarations) add(method frame.MethodDescriptor, err error) {
 	d.methods = append(d.methods, method)
 }
 
-func query[P, R any](name, description string) (frame.MethodDescriptor, error) {
-	method, err := frame.NewTypedMethod[P, R](frame.MethodConfig{Name: methodName(name), Kind: frame.Query, Target: extension.ScopeInstallation, Description: description})
-	if err != nil {
-		return frame.MethodDescriptor{}, err
-	}
-	return method.Descriptor(), nil
+func query[P, R any](name, description string) (frame.Method, error) {
+	return frame.NewMethod[P, R](frame.MethodConfig{Name: methodName(name), Kind: frame.Query, Target: extension.ScopeInstallation, Description: description})
 }
 
-func command[P, R any](name, description string) (frame.MethodDescriptor, error) {
-	method, err := frame.NewTypedMethod[P, R](frame.MethodConfig{Name: methodName(name), Kind: frame.Command, Target: extension.ScopeInstallation, Description: description + " Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission."})
-	if err != nil {
-		return frame.MethodDescriptor{}, err
-	}
-	return method.Descriptor(), nil
+func command[P, R any](name, description string) (frame.Method, error) {
+	return frame.NewMethod[P, R](frame.MethodConfig{Name: methodName(name), Kind: frame.Command, Target: extension.ScopeInstallation, Description: description + " Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission."})
 }
 
-func reviewWorkCommand() (frame.MethodDescriptor, error) {
-	method, err := frame.NewTypedMethod[wire.ReviewWorkChange, wire.ReviewWork](frame.MethodConfig{
+func reviewWorkCommand() (frame.Method, error) {
+	return frame.NewMethod[wire.ReviewWorkChange, wire.ReviewWork](frame.MethodConfig{
 		Name: methodName("update-review-work"), Kind: frame.Command, Target: extension.ScopeInstallation,
 		Description: "Capture the current pull request, inspect checks for a retained revision, record a finding or human decision, or change the follow setting. Following a pull request rechecks each captured revision and runs configured project checks in isolation. A local decision on a finding or its recheck does not publish a GitHub review.",
 	})
-	if err != nil {
-		return frame.MethodDescriptor{}, err
-	}
-	return method.Descriptor(), nil
 }
 
-func projectReviewChange() (frame.MethodDescriptor, error) {
-	method, err := frame.NewTypedMethod[wire.ProjectReviewChange, wire.ProjectReviewLinks](frame.MethodConfig{
+func projectReviewChange() (frame.Method, error) {
+	return frame.NewMethod[wire.ProjectReviewChange, wire.ProjectReviewLinks](frame.MethodConfig{
 		Name: methodName("set-project-review-links"), Kind: frame.Command, Target: extension.ScopeInstallation,
 		Description: "Replace a Flame Project's saved pull request references at the captured revision.",
 	})
-	if err != nil {
-		return frame.MethodDescriptor{}, err
-	}
-	return method.Descriptor(), nil
 }
 
 func methodName(name string) string { return "flame.github/" + name + ".v1" }

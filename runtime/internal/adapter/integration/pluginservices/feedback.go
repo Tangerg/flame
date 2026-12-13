@@ -36,7 +36,7 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 		return binding, nil
 	})
 	if err != nil {
-		if _, refused := errors.AsType[*frame.Refusal](err); refused && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
+		if _, refused := frame.RefusalOf(err); refused {
 			err = errors.Join(plugin.ErrInvalid, err)
 		}
 		return extension.AnnotationSource{}, framevalue.JSON{}, err

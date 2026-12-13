@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"context"
-	"errors"
 	"iter"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -121,9 +120,9 @@ func (s *Handler) PreparePluginCall(ctx context.Context, in protocol.CallPluginR
 	}, nil
 }
 
-func invokePlugin(ctx context.Context, call plugins.Call, send frame.Emit) (*protocol.CallPluginResponse, error) {
+func invokePlugin(ctx context.Context, call plugins.Call, send frame.Send[framevalue.JSON]) (*protocol.CallPluginResponse, error) {
 	output, err := call.Invoke(ctx, send)
-	if failure, known := errors.AsType[*frame.Refusal](err); known && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
+	if failure, known := frame.RefusalOf(err); known {
 		return &protocol.CallPluginResponse{Failure: &protocol.PluginCallFailure{Code: failure.Code, Message: failure.Message}}, nil
 	}
 	if err != nil {

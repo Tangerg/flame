@@ -135,5 +135,5 @@ func Contract() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.code-intelligence.v1", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, format.Descriptor(), inspect.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.code-intelligence.v1", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, format.Method(), inspect.Method())
 }

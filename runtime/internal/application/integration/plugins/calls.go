@@ -33,5 +33,5 @@ const (
 type Call interface {
 	Kind() frame.MethodKind
 	// Invoke returns the terminal result after releasing the backend. Only streaming calls accept a chunk sender.
-	Invoke(context.Context, frame.Emit) (framevalue.JSON, error)
+	Invoke(context.Context, frame.Send[framevalue.JSON]) (framevalue.JSON, error)
 }

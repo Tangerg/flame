@@ -101,7 +101,7 @@ const (
 )
 
 func classify(err error) (string, bool) {
-	if refusal, known := errors.AsType[*frame.Refusal](err); known {
+	if refusal, known := frame.RefusalOf(err); known {
 		return refusal.Code, true
 	}
 	if errors.Is(err, errResource) {

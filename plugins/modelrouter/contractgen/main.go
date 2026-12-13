@@ -20,5 +20,5 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-router.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, get.Descriptor(), replace.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-router.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, get.Method(), replace.Method())
 }

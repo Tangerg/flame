@@ -194,7 +194,7 @@ func droppingStreamContract() (frame.TypedStreamingMethod[struct{}, string, bool
 	if err != nil {
 		return frame.TypedStreamingMethod[struct{}, string, bool]{}, nil, err
 	}
-	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "example.records/streaming.v1", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, method.Descriptor())
+	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "example.records/streaming.v1", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, method.Method())
 	if err != nil {
 		return frame.TypedStreamingMethod[struct{}, string, bool]{}, nil, err
 	}

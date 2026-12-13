@@ -79,7 +79,7 @@ func generateBackendProtocol(nodeReleasePath, output string) error {
 	}
 	// Descriptors stay JSON text so TypeScript parses their numbers exactly.
 	capabilities := map[string]string{}
-	for name, capability := range map[string]*frame.Capability{"runtime": runtime, "host": host, "receipts": receipts, "tools": tools} {
+	for name, capability := range map[string]frame.Capability{"runtime": runtime, "host": host, "receipts": receipts, "tools": tools} {
 		encoded, err := framevalue.EncodeJSON(capability.Descriptor())
 		if err != nil {
 			return err

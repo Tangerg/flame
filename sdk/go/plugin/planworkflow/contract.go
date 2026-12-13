@@ -25,5 +25,5 @@ func Contract() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: planworkflow.Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, author.Descriptor(), review.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: planworkflow.Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, author.Method(), review.Method())
 }

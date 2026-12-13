@@ -69,7 +69,7 @@ func modelHost(t *testing.T, model chat.Model) frame.Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	contract, err := frame.NewCapability(backend.HostReference, method.Descriptor())
+	contract, err := frame.NewCapability(backend.HostReference, method.Method())
 	if err != nil {
 		t.Fatal(err)
 	}

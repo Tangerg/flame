@@ -49,7 +49,7 @@ func RequirementSlot(contribution, requirement string) string {
 
 // HostCapability is every service Runtime offers a backend besides the Runtime
 // Protocol. Call-scoped members answer only inside the Runtime call that granted them.
-var HostCapability = sync.OnceValues(func() (*frame.Capability, error) {
+var HostCapability = sync.OnceValues(func() (frame.Capability, error) {
 	model, modelErr := pluginsdk.ModelMethod()
 	stream, streamErr := pluginsdk.ModelStreamMethod()
 	selected, selectedErr := pluginsdk.SelectedModelMethod()
@@ -61,11 +61,11 @@ var HostCapability = sync.OnceValues(func() (*frame.Capability, error) {
 	admit, admitErr := skilllearning.AdmitMethod()
 	codeTool, codeToolErr := codemode.ToolMethod()
 	if err := errors.Join(modelErr, streamErr, selectedErr, selectedStreamErr, embedErr, documentErr, conversationErr, readErr, admitErr, codeToolErr); err != nil {
-		return nil, err
+		return frame.Capability{}, err
 	}
 	return frame.NewCapability(HostReference,
-		model.Descriptor(), stream.Descriptor(), selected.Descriptor(), selectedStream.Descriptor(), embed.Descriptor(),
-		document.Descriptor(), conversation.Descriptor(), read.Descriptor(), admit.Descriptor(), codeTool.Descriptor())
+		model.Method(), stream.Method(), selected.Method(), selectedStream.Method(), embed.Method(),
+		document.Method(), conversation.Method(), read.Method(), admit.Method(), codeTool.Method())
 })
 
 type Unit struct {
@@ -161,23 +161,23 @@ func (u Unit) process() (process.Unit, error) {
 }
 
 // FixedImports returns the contract of each import every backend unit declares.
-func FixedImports() (map[string]*frame.Capability, error) {
+func FixedImports() (map[string]frame.Capability, error) {
 	runtime, runtimeErr := protocol.RuntimeCapability()
 	host, hostErr := HostCapability()
 	if err := errors.Join(runtimeErr, hostErr); err != nil {
 		return nil, err
 	}
-	return map[string]*frame.Capability{RuntimeImport: runtime, HostImport: host}, nil
+	return map[string]frame.Capability{RuntimeImport: runtime, HostImport: host}, nil
 }
 
 // FixedExports returns the contract of each export every backend unit declares.
-func FixedExports() (map[string]*frame.Capability, error) {
+func FixedExports() (map[string]frame.Capability, error) {
 	receipts, receiptsErr := pluginsdk.ReceiptsCapability()
 	tools, toolsErr := pluginsdk.ToolsCapability()
 	if err := errors.Join(receiptsErr, toolsErr); err != nil {
 		return nil, err
 	}
-	return map[string]*frame.Capability{ReceiptsExport: receipts, ToolsExport: tools}, nil
+	return map[string]frame.Capability{ReceiptsExport: receipts, ToolsExport: tools}, nil
 }
 
 // Open prepares the unit inside the calling process and returns the exports
@@ -190,7 +190,7 @@ func (u Unit) Open(ctx context.Context, setup Setup) (process.Prepared, error) {
 	return u.open(ctx, setup, exports)
 }
 
-func (u Unit) exports() (map[string]*frame.Capability, error) {
+func (u Unit) exports() (map[string]frame.Capability, error) {
 	if u.Name == "" || u.Prepare == nil {
 		return nil, errors.New("backend: name and preparation are required")
 	}
@@ -224,7 +224,7 @@ func backendSetup(setup process.Setup) (Setup, error) {
 	return value, nil
 }
 
-func (u Unit) open(ctx context.Context, setup Setup, exports map[string]*frame.Capability) (process.Prepared, error) {
+func (u Unit) open(ctx context.Context, setup Setup, exports map[string]frame.Capability) (process.Prepared, error) {
 	prepared, err := u.Prepare(ctx, setup)
 	if err != nil {
 		return process.Prepared{}, err
@@ -251,7 +251,7 @@ func (u Unit) open(ctx context.Context, setup Setup, exports map[string]*frame.C
 	return process.Prepared{Exports: served, Activate: prepared.Activate}, nil
 }
 
-func serveReceipts(contract *frame.Capability, read func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error)) (frame.Service, error) {
+func serveReceipts(contract frame.Capability, read func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error)) (frame.Service, error) {
 	if read == nil {
 		read = func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
 			return pluginsdk.Receipt{}, errors.New("backend: no command outcome is retained")

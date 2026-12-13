@@ -69,7 +69,7 @@ func settleSkillReview(err error, recovering bool) ([]byte, error) {
 	}
 	failure := projectError(mapSkillProposalErr(err))
 	if errors.Is(failure, protocol.ErrInternalError) {
-		if _, refused := errors.AsType[*frame.Refusal](err); !refused {
+		if _, refused := frame.RefusalOf(err); !refused {
 			return nil, errors.Join(operation.ErrOutcomePending, err)
 		}
 	}

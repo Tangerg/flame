@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -107,10 +106,7 @@ func commandFailure(name string, cause error) error {
 		return nil
 	}
 	err := fmt.Errorf("%s: %w", name, cause)
-	if errors.Is(cause, frame.ErrOutcomeUnknown) {
-		return err
-	}
-	if _, receipted := errors.AsType[*frame.Refusal](err); receipted {
+	if _, receipted := frame.RefusalOf(err); receipted {
 		return pluginsdk.DefiniteToolFailure(err)
 	}
 	return err

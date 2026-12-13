@@ -20,5 +20,5 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.sandbox.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, execute.Descriptor(), limits.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.sandbox.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, execute.Method(), limits.Method())
 }

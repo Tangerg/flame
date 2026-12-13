@@ -337,7 +337,7 @@ func (i *interactionModelContextReducer) prepareInput(calling context.Context, r
 	}
 	transformed, err := i.session.callComposition.PrepareInput(calling, i.session.modelInputs, i.start.ModelSelection, request)
 	if err != nil {
-		if _, definite := errors.AsType[*frame.Refusal](err); definite {
+		if _, definite := frame.RefusalOf(err); definite {
 			return nil, &interaction.ContextFailure{Cause: err}
 		}
 		return nil, err

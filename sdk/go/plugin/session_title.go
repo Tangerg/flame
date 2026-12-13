@@ -28,5 +28,5 @@ func SessionTitleContract() (*plugincontract.Capability, error) {
 	}
 	return plugincontract.NewCapability(plugincontract.CapabilityConfig{
 		Reference: SessionTitleReference, Composition: plugincontract.Selection, Scope: string(extension.ComponentScopeSession),
-	}, method.Descriptor())
+	}, method.Method())
 }

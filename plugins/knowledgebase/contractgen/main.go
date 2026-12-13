@@ -99,5 +99,5 @@ func define() (*plugincontract.Capability, error) {
 	if err := errors.Join(e1, e2, e3); err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.knowledgebase.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, importMethod.Descriptor(), importPDF.Descriptor(), correctPDF.Descriptor(), reindexMethod.Descriptor(), deleteMethod.Descriptor(), listMethod.Descriptor(), readMethod.Descriptor(), readTable.Descriptor(), searchMethod.Descriptor(), claimAccept.Descriptor(), claimRead.Descriptor(), claimList.Descriptor(), moveMethod.Descriptor(), acceptWork.Descriptor(), readWork.Descriptor(), listWork.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.knowledgebase.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, importMethod.Method(), importPDF.Method(), correctPDF.Method(), reindexMethod.Method(), deleteMethod.Method(), listMethod.Method(), readMethod.Method(), readTable.Method(), searchMethod.Method(), claimAccept.Method(), claimRead.Method(), claimList.Method(), moveMethod.Method(), acceptWork.Method(), readWork.Method(), listWork.Method())
 }

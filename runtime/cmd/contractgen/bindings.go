@@ -165,7 +165,7 @@ func writeRuntimeCapability(directory string, metas []delivery.MethodMeta) error
 	for _, path := range goBindingImports(signatureTypes...) {
 		fmt.Fprintf(&body, "%q\n", path)
 	}
-	body.WriteString(")\nvar runtimeMethods = []func() (*frame.Method, error){\n")
+	body.WriteString(")\nvar runtimeMethods = []func() (frame.Method, error){\n")
 	inputs := map[string]string{}
 	for _, meta := range metas {
 		if meta.Operation == delivery.OperationExtension {

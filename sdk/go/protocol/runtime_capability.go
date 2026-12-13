@@ -27,29 +27,29 @@ func (n *runtimeNullable[T]) UnmarshalJSON(data []byte) error {
 }
 func (runtimeNullable[T]) JSONSchemaModel() any { return new(T) }
 
-func unaryRuntimeMethod[P, R any](name string, kind frame.MethodKind) func() (*frame.Method, error) {
-	return func() (*frame.Method, error) {
+func unaryRuntimeMethod[P, R any](name string, kind frame.MethodKind) func() (frame.Method, error) {
+	return func() (frame.Method, error) {
 		return frame.NewMethod[P, R](frame.MethodConfig{Name: name, Kind: kind})
 	}
 }
 
-func streamingRuntimeMethod[P, A, E any](name string, kind frame.MethodKind) func() (*frame.Method, error) {
-	return func() (*frame.Method, error) {
+func streamingRuntimeMethod[P, A, E any](name string, kind frame.MethodKind) func() (frame.Method, error) {
+	return func() (frame.Method, error) {
 		return frame.NewStreamingMethod[P, RuntimeStreamPart[A, E], struct{}](frame.MethodConfig{Name: name, Kind: kind})
 	}
 }
 
-var runtimeCapability = sync.OnceValues(func() (*frame.Capability, error) {
-	descriptors := make([]frame.MethodDescriptor, 0, len(runtimeMethods))
+var runtimeCapability = sync.OnceValues(func() (frame.Capability, error) {
+	methods := make([]frame.Method, 0, len(runtimeMethods))
 	for _, define := range runtimeMethods {
 		method, err := define()
 		if err != nil {
-			return nil, err
+			return frame.Capability{}, err
 		}
-		descriptors = append(descriptors, method.Descriptor())
+		methods = append(methods, method)
 	}
-	return frame.NewCapability(RuntimeCapabilityReference, descriptors...)
+	return frame.NewCapability(RuntimeCapabilityReference, methods...)
 })
 
 // RuntimeCapability is the Runtime Protocol an installed backend imports.
-func RuntimeCapability() (*frame.Capability, error) { return runtimeCapability() }
+func RuntimeCapability() (frame.Capability, error) { return runtimeCapability() }

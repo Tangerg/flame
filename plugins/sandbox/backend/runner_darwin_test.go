@@ -130,7 +130,7 @@ func TestUnknownNativeCommandCannotAcquireANewHostReadAfterRestart(t *testing.T)
 	invalidJSON, _ := framevalue.EncodeJSON(invalid)
 	for range 2 {
 		_, err := runner.execute(t.Context(), contracts.Execute.Method().Name(), "invalid", invalidJSON)
-		refusal, known := errors.AsType[*frame.Refusal](err)
+		refusal, known := frame.RefusalOf(err)
 		if !known || refusal.Code != "invalid_program" || calls != 1 {
 			t.Fatalf("local refusal did not settle before host access: %v", err)
 		}

@@ -66,7 +66,7 @@ func TestUnknownGitHubWriteNeverRedispatchesAfterRestart(t *testing.T) {
 			if err == nil {
 				t.Fatal("uncertain write invented success")
 			}
-			if _, known := errors.AsType[*frame.Refusal](err); known {
+			if _, known := frame.RefusalOf(err); known {
 				t.Fatalf("uncertain write became a definite refusal: %v", err)
 			}
 			if calls != 1 {
@@ -90,7 +90,7 @@ func TestUnknownGitHubWriteNeverRedispatchesAfterRestart(t *testing.T) {
 			}
 			changed := contractwire.CreateIssueInput{Repository: "owner/repo", Title: "Different"}
 			err = createIssue(t, owner, contracts.CreateIssue, "original", changed)
-			refusal, known := errors.AsType[*frame.Refusal](err)
+			refusal, known := frame.RefusalOf(err)
 			if !known || refusal.Code != "command_conflict" || calls != 1 {
 				t.Fatalf("unknown identity was rebound: calls=%d %v", calls, err)
 			}

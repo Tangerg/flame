@@ -114,7 +114,7 @@ func (c *connector) statusTool(ctx context.Context, input wire.TaskRequest) (wir
 		return result, errors.Join(err, frame.ContextError(ctx))
 	}
 	kind := tool.FailureKindFailed
-	if _, refused := errors.AsType[*frame.Refusal](err); refused {
+	if _, refused := frame.RefusalOf(err); refused {
 		kind = tool.FailureKindRejected
 	}
 	return result, tool.FailureFromCause(kind, err)

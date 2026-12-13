@@ -135,17 +135,17 @@ func (s reviewService) updateFromModel(ctx context.Context, _ reviews.Update) (r
 }
 
 func (s reviewService) modelTools() ([]tool.Tool, error) {
-	list, err := tool.NewFunc(tool.FuncConfig{Name: listReviewsTool, Description: s.contracts.List.Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.ListResult, error) {
+	list, err := tool.NewFunc(tool.FuncConfig{Name: listReviewsTool, Description: s.contracts.List.Method().Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.ListResult, error) {
 		return s.read(ctx)
 	})
 	if err != nil {
 		return nil, err
 	}
-	update, err := tool.NewFunc(tool.FuncConfig{Name: updateReviewTool, Description: s.contracts.Update.Descriptor().Description + " Runtime supplies the invocation identity; do not add a retry key to arguments."}, s.updateFromModel)
+	update, err := tool.NewFunc(tool.FuncConfig{Name: updateReviewTool, Description: s.contracts.Update.Method().Descriptor().Description + " Runtime supplies the invocation identity; do not add a retry key to arguments."}, s.updateFromModel)
 	if err != nil {
 		return nil, err
 	}
-	analyze, err := tool.NewFunc(tool.FuncConfig{Name: analyzeReviewTool, Description: s.contracts.Analyzers.Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.Analysis, error) {
+	analyze, err := tool.NewFunc(tool.FuncConfig{Name: analyzeReviewTool, Description: s.contracts.Analyzers.Method().Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.Analysis, error) {
 		return s.analyze(ctx)
 	})
 	if err != nil {

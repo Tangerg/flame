@@ -109,7 +109,7 @@ func (c *connector) pollReviews(ctx context.Context, announce func()) {
 		message := ""
 		if err != nil {
 			message = "Could not check the followed pull request."
-			if refusal, known := errors.AsType[*frame.Refusal](err); known {
+			if refusal, known := frame.RefusalOf(err); known {
 				message = refusal.Message
 			}
 			slog.WarnContext(ctx, "github: follow pull request", "repository", target.Repository, "pull", target.Number, "error", err)

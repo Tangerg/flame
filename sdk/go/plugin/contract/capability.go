@@ -46,14 +46,18 @@ type CapabilityDescriptor struct {
 }
 
 type Capability struct {
-	service     *frame.Capability
+	service     frame.Capability
 	composition Composition
 	scope       string
 	identity    value.JSON
 }
 
-func NewCapability(config CapabilityConfig, methods ...frame.MethodDescriptor) (*Capability, error) {
-	return AdmitCapability(CapabilityDescriptor{Protocol: Protocol, Reference: config.Reference, Composition: config.Composition, Scope: config.Scope, Methods: methods})
+func NewCapability(config CapabilityConfig, methods ...frame.Method) (*Capability, error) {
+	service, err := frame.NewCapability(config.Reference, methods...)
+	if err != nil {
+		return nil, err
+	}
+	return publishCapability(service, config.Composition, config.Scope)
 }
 
 func ParseCapability(data []byte) (*Capability, error) {
@@ -68,34 +72,40 @@ func ParseCapability(data []byte) (*Capability, error) {
 }
 
 func AdmitCapability(descriptor CapabilityDescriptor) (*Capability, error) {
-	if descriptor.Protocol != Protocol || !frame.ValidName(descriptor.Scope) {
-		return nil, errors.New("plugin contract: current protocol and target scope are required")
+	if descriptor.Protocol != Protocol {
+		return nil, errors.New("plugin contract: current protocol is required")
 	}
-	if err := descriptor.Composition.Validate(); err != nil {
+	service, err := frame.AdmitCapability(frame.CapabilityDescriptor{
+		Protocol: frame.CapabilityProtocol, Reference: descriptor.Reference, Methods: descriptor.Methods,
+	})
+	if err != nil {
 		return nil, err
 	}
-	for _, method := range descriptor.Methods {
-		if !frame.ValidName(method.Target) {
+	return publishCapability(service, descriptor.Composition, descriptor.Scope)
+}
+
+func publishCapability(service frame.Capability, composition Composition, scope string) (*Capability, error) {
+	if !frame.ValidName(scope) {
+		return nil, errors.New("plugin contract: target scope is required")
+	}
+	if err := composition.Validate(); err != nil {
+		return nil, err
+	}
+	for _, method := range service.Methods() {
+		if !frame.ValidName(method.Target()) {
 			return nil, errors.New("plugin contract: each method requires a concrete target scope")
 		}
 	}
-	service, err := frame.NewCapability(descriptor.Reference, descriptor.Methods...)
+	c := &Capability{service: service, composition: composition, scope: scope}
+	if err := value.CheckDescriptorValue(c.Descriptor()); err != nil {
+		return nil, err
+	}
+	identity, err := value.EncodeJSON(c.descriptor(service.IdentityModel()))
 	if err != nil {
 		return nil, err
 	}
-	capability := &Capability{service: service, composition: descriptor.Composition, scope: descriptor.Scope}
-	identity := capability.Descriptor()
-	for i := range identity.Methods {
-		identity.Methods[i].Description = ""
-	}
-	capability.identity, err = value.EncodeJSON(identity)
-	if err != nil {
-		return nil, err
-	}
-	if err := value.CheckDescriptor(capability.identity.Bytes()); err != nil {
-		return nil, err
-	}
-	return capability, nil
+	c.identity = identity
+	return c, nil
 }
 
 func (d CapabilityDescriptor) Clone() CapabilityDescriptor {
@@ -108,8 +118,12 @@ func (d CapabilityDescriptor) Clone() CapabilityDescriptor {
 }
 
 func (c *Capability) Descriptor() CapabilityDescriptor {
-	service := c.service.Descriptor()
-	return CapabilityDescriptor{Protocol: Protocol, Reference: service.Reference, Composition: c.composition, Scope: c.scope, Methods: service.Methods}
+	return c.descriptor(c.service)
+}
+
+func (c *Capability) descriptor(service frame.Capability) CapabilityDescriptor {
+	d := service.Descriptor()
+	return CapabilityDescriptor{Protocol: Protocol, Reference: d.Reference, Composition: c.composition, Scope: c.scope, Methods: d.Methods}
 }
 
 func (c *Capability) WriteDescriptor(w io.Writer) error {
@@ -135,20 +149,15 @@ func (c *Capability) Config() CapabilityConfig {
 	return CapabilityConfig{Reference: c.service.Reference(), Composition: c.composition, Scope: c.scope}
 }
 
-func (c *Capability) Methods() []*frame.Method { return c.service.Methods() }
+func (c *Capability) Methods() []frame.Method { return c.service.Methods() }
 
 func (c *Capability) Identity() value.JSON { return c.identity }
 
-func (c *Capability) Service() *frame.Capability {
-	if c.service == nil {
-		return nil
-	}
-	return new(*c.service)
-}
+func (c *Capability) Service() frame.Capability { return c.service }
 
-func (c *Capability) Method(name string) (*frame.Method, bool) {
-	if c == nil || c.service == nil {
-		return nil, false
+func (c *Capability) Method(name string) (frame.Method, bool) {
+	if c == nil {
+		return frame.Method{}, false
 	}
 	return c.service.Method(name)
 }

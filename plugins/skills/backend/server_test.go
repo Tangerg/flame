@@ -65,7 +65,7 @@ func learningHost(t *testing.T, reply func() (*chat.Response, error)) frame.Serv
 	if err := errors.Join(modelErr, historyErr, admitErr); err != nil {
 		t.Fatal(err)
 	}
-	contract, err := frame.NewCapability(backend.HostReference, model.Descriptor(), history.Descriptor(), admit.Descriptor())
+	contract, err := frame.NewCapability(backend.HostReference, model.Method(), history.Method(), admit.Method())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,8 +181,8 @@ func TestLearningReceiptsSurviveRestartWithoutRepeatingModelCalls(t *testing.T) 
 				t.Fatalf("mining outcome = %+v, %v", value, err)
 			}
 			if invalidDraft {
-				var refusal *frame.Refusal
-				if !errors.As(err, &refusal) || refusal.Code != "invalid_skill_draft" {
+				refusal, refused := frame.RefusalOf(err)
+				if !refused || refusal.Code != "invalid_skill_draft" {
 					t.Fatalf("malformed draft did not settle as a refusal: %v", err)
 				}
 			}
@@ -201,8 +201,8 @@ func TestLearningReceiptsSurviveRestartWithoutRepeatingModelCalls(t *testing.T) 
 			}
 			receipt, found, err := mineReceipt(ctx, restarted, "due", run)
 			if invalidDraft {
-				var refusal *frame.Refusal
-				if !found || !errors.As(err, &refusal) || refusal.Code != "invalid_skill_draft" {
+				refusal, refused := frame.RefusalOf(err)
+				if !found || !refused || refusal.Code != "invalid_skill_draft" {
 					t.Fatalf("malformed draft refusal was not retained after restart: found=%t, error=%v", found, err)
 				}
 			} else if err != nil || found != complete || complete && !reflect.DeepEqual(receipt, value) {

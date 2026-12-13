@@ -259,7 +259,7 @@ func memoryToolFailure(name string, err error) error {
 		return nil
 	}
 	wrapped := fmt.Errorf("%s: %w", name, err)
-	if _, known := errors.AsType[*frame.Refusal](err); known && !errors.Is(err, frame.ErrOutcomeUnknown) {
+	if _, known := frame.RefusalOf(err); known {
 		return pluginsdk.DefiniteToolFailure(wrapped)
 	}
 	return wrapped

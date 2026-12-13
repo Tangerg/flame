@@ -19,7 +19,7 @@ import (
 	"github.com/Tangerg/scope/core/tool"
 )
 
-func decodeWriteReply[R any](method *frame.Method, reply []byte) (R, error) {
+func decodeWriteReply[R any](method frame.Method, reply []byte) (R, error) {
 	var result R
 	raw, err := pluginsdk.DecodeReply[jsontext.Value](reply)
 	if err != nil {
@@ -32,7 +32,7 @@ func decodeWriteReply[R any](method *frame.Method, reply []byte) (R, error) {
 	return result, err
 }
 
-func mutate[P, R any](ctx context.Context, c *connector, method *frame.Method, id string, admitted framevalue.JSON, call func(context.Context, P) (R, error)) (R, error) {
+func mutate[P, R any](ctx context.Context, c *connector, method frame.Method, id string, admitted framevalue.JSON, call func(context.Context, P) (R, error)) (R, error) {
 	var zero R
 	var input P
 	prepared, original, err := pluginstorage.AdmitCommand(ctx, c.store.db, method.Name(), id, admitted, func(ctx context.Context) error {
@@ -64,7 +64,7 @@ func mutate[P, R any](ctx context.Context, c *connector, method *frame.Method, i
 	return settleWriteReply(ctx, prepared, method, value, outcomeErr)
 }
 
-func settleWriteReply[R any](ctx context.Context, command *pluginstorage.PreparedCommand, method *frame.Method, value R, outcomeErr error) (R, error) {
+func settleWriteReply[R any](ctx context.Context, command *pluginstorage.PreparedCommand, method frame.Method, value R, outcomeErr error) (R, error) {
 	var zero R
 	reply, err := pluginsdk.EncodeReply(value, outcomeErr, classify)
 	if err != nil {

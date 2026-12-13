@@ -68,7 +68,11 @@ var _ = plugincontract.AdmitPoint
 var _ = runtimeclient.ResolvePointValues[struct{}]
 
 func TestLocalContractAdmission(t *testing.T) {
-	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "example.com/records", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, frame.MethodDescriptor{Name: "records/read", Kind: frame.Query, Target: extension.ScopeInstallation, Input: []byte("{\"type\":\"object\"}"), Output: []byte("{\"type\":\"string\"}")})
+	lookup, err := frame.NewMethod[struct{}, string](frame.MethodConfig{Name: "records/read", Kind: frame.Query, Target: extension.ScopeInstallation})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "example.com/records", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, lookup)
 	if err != nil {
 		t.Fatal(err)
 	}

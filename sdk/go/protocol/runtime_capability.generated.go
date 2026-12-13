@@ -6,7 +6,7 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-var runtimeMethods = []func() (*frame.Method, error){
+var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[runtimeEmptyInput, *DiscoverResponse]("runtime.discover", frame.Query),
 	unaryRuntimeMethod[runtimeGetSessionRequestInput, *List[SessionShell]]("sessions.shells.list", frame.Query),
 	unaryRuntimeMethod[runtimeReadSessionShellRequestInput, *SessionShellOutput]("sessions.shells.read", frame.Query),

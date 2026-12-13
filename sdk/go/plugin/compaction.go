@@ -36,7 +36,7 @@ func CompactionContract() (*plugincontract.Capability, error) {
 	}
 	return plugincontract.NewCapability(plugincontract.CapabilityConfig{
 		Reference: CompactionReference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation,
-	}, method.Descriptor())
+	}, method.Method())
 }
 
 func CompactionInstructionsImplementation(instructions CompactionInstructions) (frame.Implementation, error) {

@@ -26,7 +26,7 @@ import (
 type installedCall struct {
 	calls   *CommandCalls
 	request plugins.CallRequest
-	method  *frame.Method
+	method  frame.Method
 }
 
 func (c *CommandCalls) Command(ctx context.Context, id string) (*plugin.Command, error) {
@@ -106,11 +106,11 @@ func (c *installedCall) accepts(record plugin.CommandBinding) error {
 
 func (c *installedCall) target(plugins.ContributionBinding) framecall.Target { return c.request.Target }
 
-func (c *installedCall) route(send frame.Emit) commandRoute {
+func (c *installedCall) route(send frame.Send[framevalue.JSON]) commandRoute {
 	return commandRoute{send: send, method: c.request.Method, input: c.request.Input, resolve: c.resolve, target: c.target, accepts: c.accepts}
 }
 
-func (c *installedCall) Invoke(ctx context.Context, send frame.Emit) (_ framevalue.JSON, returned error) {
+func (c *installedCall) Invoke(ctx context.Context, send frame.Send[framevalue.JSON]) (_ framevalue.JSON, returned error) {
 	if c.method.Streaming() != (send != nil) {
 		return framevalue.JSON{}, plugin.ErrInvalid
 	}
@@ -130,7 +130,7 @@ func (c *installedCall) Invoke(ctx context.Context, send frame.Emit) (_ frameval
 	return invokeExport(ctx, query.lease, query.location.ContributionID.String(), invocation, send)
 }
 
-func invokeExport(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, send frame.Emit, scoped ...frame.Implementation) (framevalue.JSON, error) {
+func invokeExport(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, send frame.Send[framevalue.JSON], scoped ...frame.Implementation) (framevalue.JSON, error) {
 	var result framevalue.JSON
 	err := lease.Call(ctx, export, func(ctx context.Context, service frame.Service) error {
 		var err error
@@ -185,32 +185,32 @@ func refuseHostOwnedContract(reference string) error {
 	}
 }
 
-func admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (*frame.Method, error) {
+func admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (frame.Method, error) {
 	if request.Contract == nil {
-		return nil, plugin.ErrInvalid
+		return frame.Method{}, plugin.ErrInvalid
 	}
 	if err := refuseHostOwnedContract(request.Contract.Config().Reference); err != nil {
-		return nil, err
+		return frame.Method{}, err
 	}
 	if err := errors.Join(request.Installation.Validate(), request.Digest.Validate(), request.Contribution.Validate()); err != nil {
-		return nil, err
+		return frame.Method{}, err
 	}
 	method, found := request.Contract.Method(request.Method)
 	if !found {
-		return nil, plugin.ErrInvalid
+		return frame.Method{}, plugin.ErrInvalid
 	}
 	if err := request.Target.Validate(); err != nil {
-		return nil, errors.Join(plugin.ErrInvalid, err)
+		return frame.Method{}, errors.Join(plugin.ErrInvalid, err)
 	}
 	if request.Target.Scope != method.Target() || request.Target.Scope == extension.ScopeInstallation && request.Target.Reference != request.Installation.String() {
-		return nil, plugin.ErrInvalid
+		return frame.Method{}, plugin.ErrInvalid
 	}
 	if err := request.Input.Validate(); err != nil {
-		return nil, errors.Join(plugin.ErrInvalid, err)
+		return frame.Method{}, errors.Join(plugin.ErrInvalid, err)
 	}
 	if method.Kind() == frame.Query {
 		if err := method.ValidateInput(request.Input); err != nil {
-			return nil, errors.Join(plugin.ErrInvalid, err)
+			return frame.Method{}, errors.Join(plugin.ErrInvalid, err)
 		}
 	}
 	expected := plugins.Unary
@@ -218,7 +218,7 @@ func admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (*
 		expected = plugins.Streaming
 	}
 	if delivery != expected {
-		return nil, plugin.ErrInvalid
+		return frame.Method{}, plugin.ErrInvalid
 	}
 	return method, nil
 }

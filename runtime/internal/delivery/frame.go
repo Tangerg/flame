@@ -14,7 +14,7 @@ import (
 // imports. A command's Frame identity is its idempotency key when the operation
 // replays; every protocol failure is a definite refusal named by its problem
 // type, as it is a definite response over HTTP.
-func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	name := Name(invocation.Member())
 	method, found := contract.lookup(name)
 	if !found || method.Meta.Operation == OperationExtension || (emit != nil) != (method.Meta.Kind == KindStream) {
@@ -49,7 +49,7 @@ func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation,
 	return framevalue.EncodeJSON(struct{}{})
 }
 
-func emitPart(ctx context.Context, emit frame.Emit, part protocol.RuntimeStreamPart[any, any]) error {
+func emitPart(ctx context.Context, emit frame.Send[framevalue.JSON], part protocol.RuntimeStreamPart[any, any]) error {
 	encoded, err := framevalue.EncodeJSON(part)
 	if err != nil {
 		return err

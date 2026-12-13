@@ -35,7 +35,7 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.fixture.usage", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, method.Descriptor())
+	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.fixture.usage", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, method.Method())
 	if err != nil {
 		t.Fatal(err)
 	}

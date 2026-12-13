@@ -52,7 +52,7 @@ func NewAnalyzerContracts() (AnalyzerContracts, error) {
 	if err != nil {
 		return AnalyzerContracts{}, err
 	}
-	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "io.github.tangerg.flame.examples/reviews.analyzer", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, method.Descriptor())
+	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "io.github.tangerg.flame.examples/reviews.analyzer", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, method.Method())
 	if err != nil {
 		return AnalyzerContracts{}, err
 	}

@@ -41,7 +41,7 @@ func openKnowledge(t *testing.T, data string, embed func(context.Context, string
 	if err != nil {
 		t.Fatal(err)
 	}
-	contract, err := frame.NewCapability(backend.HostReference, method.Descriptor())
+	contract, err := frame.NewCapability(backend.HostReference, method.Method())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	space.Store("space-b")
 	if _, err := contracts.Search.Query(owner, knowledgebase, query); err == nil {
 		t.Fatal("changed space became a successful retrieval")
-	} else if refusal, ok := errors.AsType[*frame.Refusal](err); !ok || refusal.Code != "embedding_space_changed" {
+	} else if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != "embedding_space_changed" {
 		t.Fatalf("changed space refusal = %v", err)
 	}
 	if result := callKnowledgeTool(t, tools, "model-search-changed", searchTool, toolQuery); !result.IsError {

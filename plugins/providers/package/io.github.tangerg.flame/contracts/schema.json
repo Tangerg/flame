@@ -268,7 +268,16 @@
         "name": {
           "type": "string"
         },
-        "schema": true,
+        "schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
         "type": {
           "type": "string"
         }
@@ -1184,7 +1193,16 @@
         "name": {
           "type": "string"
         },
-        "schema": true,
+        "schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
         "type": {
           "type": "string"
         }
@@ -2357,7 +2375,16 @@
         "name": {
           "type": "string"
         },
-        "schema": true,
+        "schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
         "type": {
           "type": "string"
         }

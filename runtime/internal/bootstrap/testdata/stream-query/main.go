@@ -23,7 +23,7 @@ func main() {
 		Reference:   "example.records/streaming.v1",
 		Composition: contract.Selection,
 		Scope:       extension.ScopeInstallation,
-	}, method.Descriptor())
+	}, method.Method())
 	if err != nil {
 		fail(err)
 	}

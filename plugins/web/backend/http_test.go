@@ -111,7 +111,7 @@ func TestHTTPPolicyRefusalsNeverReachTransport(t *testing.T) {
 			})}
 			requests, method, _ := httpFixture(t, httpreq.ClientConfig{AllowedHosts: test.hosts, HTTPClient: client})
 			_, err := requests.execute(t.Context(), method, "refused", httpInput(t, test.input))
-			if _, known := errors.AsType[*frame.Refusal](err); !known {
+			if _, known := frame.RefusalOf(err); !known {
 				t.Fatalf("policy failure is unconfirmed: %v", err)
 			}
 			if _, known := tool.ClassifyFailure(pluginsdk.RefusedToolFailure(err)); !known {

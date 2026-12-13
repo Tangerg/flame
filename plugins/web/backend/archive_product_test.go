@@ -92,7 +92,7 @@ func TestBrowseChecksTheArchiveAfterServingAPage(t *testing.T) {
 	}
 	change("DELETE FROM snapshots WHERE id=?")
 	_, err = browse(ctx, query)
-	if refusal, ok := errors.AsType[*frame.Refusal](err); !ok || refusal.Code != "snapshot_not_found" {
+	if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != "snapshot_not_found" {
 		t.Fatalf("browse after eviction: %v", err)
 	}
 }

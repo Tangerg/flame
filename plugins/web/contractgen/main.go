@@ -30,5 +30,5 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.web.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, search.Descriptor(), fetch.Descriptor(), browse.Descriptor(), request.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.web.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, search.Method(), fetch.Method(), browse.Method(), request.Method())
 }

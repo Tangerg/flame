@@ -76,15 +76,17 @@ without a second host.
 ## Contracts
 
 `frame.NewTypedMethod[P, R]` declares a method's name, query or command kind and
-description once; Frame derives its schemas from the Go types. A query carries
+description once. Frame derives its schemas from the Go types. A query carries
 no command identity. A command carries a logical identity within
 `frame.MaxCommandIDCharacters`. `ImplementQuery`, `ImplementCommand` and
 `ImplementInvocation` bind a handler; `Query` and `Command` call a served
 `frame.Service`. Frame validates the original input before the handler runs and
 the output before it is sent, so an invalid output remains an unknown outcome.
 
-`plugincontract.NewCapability` groups method descriptors under a semantic
-reference, composition and scope. A publisher's `main` is
+`plugincontract.NewCapability` groups admitted `frame.Method` values under a
+semantic reference, composition and scope. Pass `typed.Method()` for a typed
+handler or declare a method directly with `frame.NewMethod`. Descriptors belong
+at the publication boundary. A publisher's `main` is
 `plugincontract.Publish(define)`, which writes the canonical descriptor that
 `plugincontract.ParseCapability` admits. An implementation of a published
 contract binds its methods with `plugincontract.BindMethod`, or a whole surface
@@ -103,7 +105,9 @@ title and Session Markdown contracts.
 
 ## Outcomes and receipts
 
-A known business refusal is a `frame.Refusal`. `plugin.Refuse(err, classify)`
+Use `frame.RefusalOf(err)` to recognize a definite business refusal. A second
+cause leaves the outcome unknown even when one cause is a refusal.
+`plugin.Refuse(err, classify)`
 turns an error its owner's `Classifier` names into one; every unclassified
 failure, including storage, commit and cancellation errors, leaves the outcome
 unknown. Callers never resend a possibly committed command automatically.

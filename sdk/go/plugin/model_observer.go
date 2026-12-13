@@ -32,5 +32,5 @@ var modelObserverContract = publishedCapability(func() (*plugincontract.Capabili
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-observers.v2", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, call.Descriptor(), stream.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-observers.v2", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, call.Method(), stream.Method())
 })

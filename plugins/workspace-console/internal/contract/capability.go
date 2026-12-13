@@ -37,5 +37,5 @@ func Capability() (*plugincontract.Capability, error) {
 	}
 	return plugincontract.NewCapability(plugincontract.CapabilityConfig{
 		Reference: "flame.workspace-console.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation,
-	}, channel.Descriptor())
+	}, channel.Method())
 }

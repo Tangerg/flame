@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -285,7 +284,7 @@ func TestReviewPublicationRejectsNewHeadAndRecoversOriginalReceipt(t *testing.T)
 	draft.Body = new("Still waiting to publish this B draft.")
 	f.source.headIndex.Store(2)
 	_, err := reviewResult(t, b, f.contracts.SubmitReview, "stale-draft", draft)
-	refusal, known := errors.AsType[*frame.Refusal](err)
+	refusal, known := frame.RefusalOf(err)
 	if !known || refusal.Code != "conflict" || f.source.reviewCount.Load() != 1 {
 		t.Fatalf("stale draft reached GitHub or returned the wrong outcome: writes=%d error=%v", f.source.reviewCount.Load(), err)
 	}

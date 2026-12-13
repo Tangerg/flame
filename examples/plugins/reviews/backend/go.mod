@@ -4,14 +4,14 @@ go 1.27.5
 
 require (
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.18.0
-	github.com/Tangerg/scope/core v0.70.0
-	github.com/Tangerg/scope/jsonschema v0.70.0
+	github.com/Tangerg/frame v0.19.0
+	github.com/Tangerg/scope/core v0.71.0
+	github.com/Tangerg/scope/jsonschema v0.71.0
 )
 
 require (
 	github.com/Tangerg/go-sdk v1.9.1-scope.2 // indirect
-	github.com/Tangerg/scope/httpguard v0.70.0 // indirect
+	github.com/Tangerg/scope/httpguard v0.71.0 // indirect
 	github.com/Tangerg/sse v0.2.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect

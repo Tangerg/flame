@@ -21,7 +21,7 @@ var toolProposalContract = publishedCapability(func() (*plugincontract.Capabilit
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.tool-proposal.v1", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, method.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.tool-proposal.v1", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, method.Method())
 })
 
 func ValidateToolProposal(original, transformed chat.ToolCall) error {

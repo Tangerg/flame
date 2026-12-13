@@ -24,7 +24,7 @@ const (
 )
 
 type runtimeEndpoint interface {
-	InvokeFrame(context.Context, frame.Invocation, frame.Emit) (framevalue.JSON, error)
+	InvokeFrame(context.Context, frame.Invocation, frame.Send[framevalue.JSON]) (framevalue.JSON, error)
 }
 
 type invocationRestorer interface {
@@ -162,14 +162,14 @@ func (s runtimeService) Invoke(ctx context.Context, invocation frame.Invocation)
 	return s.serve(ctx, invocation, nil)
 }
 
-func (s runtimeService) Stream(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+func (s runtimeService) Stream(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	if emit == nil {
 		return framevalue.JSON{}, frame.ErrInvalid
 	}
 	return s.serve(ctx, invocation, emit)
 }
 
-func (s runtimeService) serve(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+func (s runtimeService) serve(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	calling, _, release, err := s.admit(ctx)
 	if err != nil {
 		return framevalue.JSON{}, err
@@ -189,7 +189,7 @@ func (s hostServices) Invoke(ctx context.Context, invocation frame.Invocation) (
 	return service.Invoke(calling, invocation)
 }
 
-func (s hostServices) Stream(ctx context.Context, invocation frame.Invocation, emit frame.Emit) (framevalue.JSON, error) {
+func (s hostServices) Stream(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	calling, service, release, err := s.compose(ctx)
 	if err != nil {
 		return framevalue.JSON{}, err
@@ -237,10 +237,10 @@ func (s hostServices) compose(ctx context.Context) (context.Context, frame.Servi
 	return calling, service, release, nil
 }
 
-func ungranted(method *frame.Method) frame.Implementation {
+func ungranted(method frame.Method) frame.Implementation {
 	refusal := &frame.Refusal{Code: refusalNotGranted, Message: "backend: this call grants no " + method.Name()}
 	if method.Streaming() {
-		return method.HandleStream(func(context.Context, frame.Invocation, frame.Emit) (framevalue.JSON, error) {
+		return method.HandleStream(func(context.Context, frame.Invocation, frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 			return framevalue.JSON{}, refusal
 		})
 	}

@@ -36,7 +36,7 @@ func NewCommandPlan[R any](result R, apply func(context.Context) error) (Command
 	return CommandPlan[R]{reply: reply, apply: apply}, nil
 }
 
-func (p CommandPlan[R]) validateOutput(method *frame.Method) error {
+func (p CommandPlan[R]) validateOutput(method frame.Method) error {
 	value, err := pluginsdk.DecodeReply[framevalue.JSON](p.reply.Bytes())
 	if err != nil {
 		return err

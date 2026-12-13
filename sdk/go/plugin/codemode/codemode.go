@@ -78,7 +78,7 @@ func Contract() (*contract.Capability, error) {
 	}
 	return contract.NewCapability(contract.CapabilityConfig{
 		Reference: Reference, Composition: contract.Selection, Scope: string(extension.ComponentScopeSession),
-	}, method.Descriptor())
+	}, method.Method())
 }
 
 func ToolMethod() (frame.TypedMethod[ToolRequest, Settlement], error) {
