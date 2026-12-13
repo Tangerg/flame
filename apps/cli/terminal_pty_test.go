@@ -704,7 +704,9 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 105, Rows: 27}, nil, "--cwd", local, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	source := readPTYSession(t, connection).Session
-	writeTerminalInput(t, session, "\x0e/attach brief.txt\r")
+	writeTerminalInput(t, session, "\x0e/att")
+	waitForVisibleTerminalText(t, session, "/attach", "add arguments")
+	writeTerminalInput(t, session, "\tbrief.txt\r")
 	waitForVisibleTerminalText(t, session, "attached brief.txt", "@brief.txt")
 	writeTerminalInput(t, session, "/attach brief.txt\r")
 	waitForVisibleTerminalText(t, session, "already attached", "@brief.txt")
@@ -764,8 +766,88 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 	}
 	writeTerminalInput(t, session, "\t\x06here\t")
 	waitForVisibleTerminalText(t, session, "@reply notes.txt", "Reply ·")
-	writeTerminalInput(t, session, "/detach 1\r")
+	writeTerminalInput(t, session, "/det")
+	waitForVisibleTerminalText(t, session, "/detach", "add arguments")
+	writeTerminalInput(t, session, "\t1\r")
 	waitForVisibleTerminalText(t, session, "detached reply notes.txt")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	local := t.TempDir()
+	project := filepath.Join(hosted.workspace, "mobile")
+	if err := os.MkdirAll(filepath.Join(project, "文档"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{
+		filepath.Join(project, "Release notes.md"), filepath.Join(project, "文档", "设计.md"),
+		filepath.Join(local, "Release notes.md"), filepath.Join(local, "Local.md"),
+	} {
+		if err := os.WriteFile(file, []byte("private contents"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	other, err := connection.CreateSession(t.Context(), project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := "Mobile QA"
+	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
+		SessionID: other.ID, ExpectedRevision: other.Revision, Title: &title,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 104, Rows: 27}, nil, "--cwd", local, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "Mobile QA")
+	writeTerminalInput(t, session, "\x0c")
+	waitForVisibleTerminalText(t, session, "Workspaces", "mobile")
+	writeTerminalInput(t, session, "mobile\r")
+	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "Dispatch a new agent")
+	writeTerminalInput(t, session, "Check @Rel")
+	waitForVisibleTerminalText(t, session, "files · mobile", "@Release notes.md", "tab reference")
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "Check @\"Release notes.md\"")
+	writeTerminalInput(t, session, "\ta:Mobile QA\tReview @设")
+	waitForVisibleTerminalText(t, session, "Reply · Mobile QA", "@文档/设计.md", "tab reference")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Review @设", "enter send")
+	writeTerminalInput(t, session, "计")
+	waitForVisibleTerminalText(t, session, "@文档/设计.md", "tab reference")
+	writeTerminalInput(t, session, "\tplease\r")
+	waitForVisibleTerminalText(t, session, "You · Review @文档/设计.md please", "input received")
+	writeTerminalInput(t, session, "\x0e")
+	waitForVisibleTerminalText(t, session, "Check @\"Release notes.md\"")
+	writeTerminalInput(t, session, "now\r")
+	waitForVisibleTerminalText(t, session, "3 idle", "agent dispatched")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 3 {
+		t.Fatalf("sessions = %+v, %v", page, err)
+	}
+	for _, item := range page.Items {
+		if item.Workspace.Path != other.Workspace.Path {
+			continue
+		}
+		snapshot, err := connection.ReadSessionTranscript(t.Context(), item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "Check @\"Release notes.md\" now"
+		if item.ID == other.ID {
+			want = "Review @文档/设计.md please"
+		}
+		if !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+			return block.Kind == conversation.BlockUser && block.Text == want
+		}) {
+			t.Fatalf("missing workspace reference %q in %v", want, snapshot.Transcript)
+		}
+	}
 	writeTerminalInput(t, session, "\x1c")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	quitInteractiveSession(t, session)

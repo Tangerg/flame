@@ -333,7 +333,8 @@ func (a *app) configureComposer(appearance terminalAppearance, keys *keymap.Map,
 
 func (a *app) configureCompletion(appearance terminalAppearance) {
 	a.completion = newPromptCompletion(promptCompletionConfig{
-		composer: a.composer, tasks: a.tasks, commands: &a.commands, theme: appearance.theme, glyphs: appearance.glyphs,
+		editor: &a.composer.composerContent, files: a.composer.localFileCompletion, slot: completionOperation,
+		tasks: a.tasks, commands: &a.commands, theme: appearance.theme, glyphs: appearance.glyphs,
 		notify:       a.message,
 		availability: func(name string) extensions.CommandAvailability { return a.commands.availability(name, a) },
 	})

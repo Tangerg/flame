@@ -143,15 +143,14 @@ func (c *promptComposer) addAttachment(path string) error {
 	return nil
 }
 
-func (c *promptCompletion) acceptAttachmentCompletion(path string, token base.Token) {
-	insertion, err := c.composer.resolveAttachment(path)
+func (c *promptComposer) acceptAttachmentCompletion(path string, token base.Token) error {
+	insertion, err := c.resolveAttachment(path)
 	if err != nil {
-		c.notify(err.Error())
-		return
+		return err
 	}
-	c.gate.Reset()
-	c.composer.Controller().Replace(token.Line, token.Start-len(token.Trigger.Prefix), token.End, "")
-	c.composer.insertAttachment(insertion)
+	c.Controller().Replace(token.Line, token.Start-len(token.Trigger.Prefix), token.End, "")
+	c.insertAttachment(insertion)
+	return nil
 }
 
 func (c *promptComposer) removeAttachment(argument string) error {

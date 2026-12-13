@@ -162,6 +162,8 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | Insert a line break | `Shift+Enter` or `Alt+Enter` |
 | Return to the list with a draft | `Tab` or `Esc`. The dashboard keeps separate drafts and attachments for each agent and dispatch workspace until the terminal exits. |
 | Attach local files | `/attach <path>` adds a text file or image. Use `/attachments` or `/files` to inspect, and `/detach <number, name or all>` to remove. |
+| Reference a file in the target workspace | Type `@` and part of a path. The suggestions follow the dispatch workspace or the agent you are replying to. Accepting inserts a relative path such as `@"Release notes.md"` without uploading the file. |
+| Complete a command or reference | Start a command with `/`. Use the arrows and `Tab` to complete, or `Esc` to dismiss the menu and keep writing. |
 | Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
 | Open a session | `Enter` in the list or an empty reply |
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |

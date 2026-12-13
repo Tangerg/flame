@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"image"
+	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -15,7 +16,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 )
 
-const attachmentCompletionPrefix = "@"
+const fileCompletionPrefix = "@"
 
 type completionGate struct {
 	suppressed *base.Token
@@ -41,22 +42,17 @@ func (c *completionGate) Reset() {
 }
 
 type promptCompletion struct {
-	popup    *base.Completion
-	group    *scene.Group
-	gate     completionGate
-	composer *promptComposer
-	tasks    taskRunner
-	commands *commandCatalog
-	prompt   *promptView
-	theme    kit.Theme
-	glyphs   kit.Glyphs
-
-	notify       func(string)
-	availability func(name string) extensions.CommandAvailability
+	promptCompletionConfig
+	popup  *base.Completion
+	group  *scene.Group
+	gate   completionGate
+	prompt *promptView
 }
 
 type promptCompletionConfig struct {
-	composer     *promptComposer
+	editor       *composerContent
+	files        func() fileCompletion
+	slot         operationSlot
 	tasks        taskRunner
 	commands     *commandCatalog
 	theme        kit.Theme
@@ -65,11 +61,16 @@ type promptCompletionConfig struct {
 	availability func(name string) extensions.CommandAvailability
 }
 
+// The lookup captures its file root on the UI thread. Only the query runs
+// in the background, never a lookup of the currently highlighted agent.
+type fileCompletion struct {
+	title, hint string
+	search      func(context.Context, base.Token) ([]base.Candidate, error)
+	accept      func(string, base.Token) error
+}
+
 func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
-	p := &promptCompletion{
-		composer: cfg.composer, tasks: cfg.tasks, commands: cfg.commands, theme: cfg.theme, glyphs: cfg.glyphs,
-		notify: cfg.notify, availability: cfg.availability,
-	}
+	p := &promptCompletion{promptCompletionConfig: cfg}
 	keys := base.DefaultCompletionKeys()
 	keys.Bind(base.Accept, input.Chord{Code: input.Enter})
 	p.popup = base.NewCompletion(base.CompletionConfig{
@@ -80,13 +81,15 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 			// Acceptance closes both halves of completion: Oolong has already
 			// dismissed the list, while the application must retire its async
 			// producer so an older file lookup cannot reopen the accepted token.
-			p.tasks.operations.Cancel(completionOperation)
-			if token.Trigger.Prefix == attachmentCompletionPrefix {
-				p.acceptAttachmentCompletion(candidate.Text, token)
+			p.tasks.operations.Cancel(p.slot)
+			p.gate.Reset()
+			if token.Trigger.Prefix == fileCompletionPrefix {
+				if err := p.files().accept(candidate.Text, token); err != nil {
+					p.notify(err.Error())
+				}
 				return
 			}
-			p.gate.Reset()
-			editor := p.composer.Controller()
+			editor := p.editor.Controller()
 			value := candidate.Text
 			if p.commands.arguments(value).TakesInput() && token.End == len(editor.Text()) {
 				value += " "
@@ -102,7 +105,7 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 }
 
 func (c *promptCompletion) refreshCompletion() {
-	c.tasks.operations.Cancel(completionOperation)
+	c.tasks.operations.Cancel(c.slot)
 	token, ok := c.currentToken()
 	if !ok {
 		c.gate.Reset()
@@ -113,7 +116,7 @@ func (c *promptCompletion) refreshCompletion() {
 		c.popup.Dismiss()
 		return
 	}
-	if token.Trigger.Prefix == attachmentCompletionPrefix {
+	if token.Trigger.Prefix == fileCompletionPrefix {
 		c.completeFiles(token)
 		return
 	}
@@ -130,15 +133,50 @@ func (c *promptCompletion) refreshCompletion() {
 	c.popup.Offer(token, candidates)
 }
 
+func (c *promptCompletion) dismiss() {
+	c.tasks.operations.Cancel(c.slot)
+	c.popup.Dismiss()
+	c.gate.Reset()
+}
+
 func (c *promptCompletion) currentToken() (base.Token, bool) {
-	if c.composer.recall.offset > 0 || !c.composer.Editor.Element().FocusedWithin() {
+	if !c.editor.Element().FocusedWithin() || c.prompt != nil && c.prompt.composer.recall.offset > 0 {
 		return base.Token{}, false
 	}
-	token, ok := c.composer.Controller().TokenAtCursor(
-		base.Trigger{Prefix: commandPrefix, AtStart: true},
-		base.Trigger{Prefix: attachmentCompletionPrefix},
+	editor := c.editor.Controller()
+	token, ok := editor.TokenAtCursor(
+		base.Trigger{Prefix: commandPrefix},
+		base.Trigger{Prefix: fileCompletionPrefix},
 	)
-	return token, ok && (token.Trigger.Prefix != commandPrefix || token.Line == 0)
+	if !ok || token.Trigger.Prefix != commandPrefix {
+		return token, ok
+	}
+	if token.Line != 0 {
+		return base.Token{}, false
+	}
+	// Attachment chips are not part of the command's text.
+	before := editor.Text()[:token.Start-len(commandPrefix)]
+	offset := 0
+	for _, chip := range editor.Elements() {
+		if chip.Line != 0 || chip.End > len(before) {
+			break
+		}
+		if strings.TrimSpace(before[offset:chip.Start]) != "" {
+			return base.Token{}, false
+		}
+		offset = chip.End
+	}
+	return token, strings.TrimSpace(before[offset:]) == ""
+}
+
+func (c *promptCompletion) handleSend() bool {
+	if !c.popup.Open() {
+		return false
+	}
+	if c.readyToRun() {
+		return !c.popup.Dismiss()
+	}
+	return c.popup.Do(base.Accept)
 }
 
 func (c *promptCompletion) handleCompletion(event input.Event) bool {
@@ -159,22 +197,11 @@ func (c *promptCompletion) completeFiles(query base.Token) {
 	if !c.popup.Dismiss() {
 		return
 	}
-	if c.composer.attachments == nil {
-		return
-	}
-	resolver := c.composer.attachments
-	c.tasks.session(completionOperation,
-		func(ctx context.Context) ([]base.Candidate, error) {
-			matches, err := resolver.Complete(ctx, query.Query)
-			candidates := make([]base.Candidate, 0, len(matches))
-			for _, match := range matches {
-				candidates = append(candidates, completionCandidate(query, match.Path, match.Detail, match.Matched))
-			}
-			return candidates, err
-		},
+	files := c.files()
+	c.tasks.session(c.slot,
+		func(ctx context.Context) ([]base.Candidate, error) { return files.search(ctx, query) },
 		func(candidates []base.Candidate, err error) {
-			if !c.gate.Allow(query) {
-				c.popup.Dismiss()
+			if current, ok := c.currentToken(); !ok || query != current || !c.gate.Allow(query) {
 				return
 			}
 			if err != nil {
@@ -185,6 +212,25 @@ func (c *promptCompletion) completeFiles(query base.Token) {
 			c.popup.Offer(query, candidates)
 		},
 	)
+}
+
+func (c *promptComposer) localFileCompletion() fileCompletion {
+	resolver := c.attachments
+	return fileCompletion{
+		title: "workspace files", hint: "tab attach",
+		search: func(ctx context.Context, query base.Token) ([]base.Candidate, error) {
+			if resolver == nil {
+				return nil, nil
+			}
+			matches, err := resolver.Complete(ctx, query.Query)
+			candidates := make([]base.Candidate, 0, len(matches))
+			for _, match := range matches {
+				candidates = append(candidates, completionCandidate(query, match.Path, match.Detail, match.Matched))
+			}
+			return candidates, err
+		},
+		accept: c.acceptAttachmentCompletion,
+	}
 }
 
 func (c *promptCompletion) readyToRun() bool {
@@ -220,18 +266,22 @@ func (c *promptCompletion) Element() scene.Element {
 func (c *promptCompletion) placement(space image.Point) (kit.Box, image.Rectangle) {
 	width, height := space.X, space.Y
 	rows := c.popup.HeightForWidth(width)
-	promptHeight := c.prompt.HeightForWidth(width)
-	if densityForShell(width, height).usesMinimalPrompt() {
-		promptHeight = 1
+	promptHeight := 0
+	if c.prompt != nil {
+		promptHeight = c.prompt.HeightForWidth(width)
+		if densityForShell(width, height).usesMinimalPrompt() {
+			promptHeight = 1
+		}
 	}
 	availableHeight := height - promptHeight
 	if width <= 4 || availableHeight <= 2 || rows <= 0 {
 		return kit.Box{}, image.Rectangle{}
 	}
-	send := firstKey(c.prompt.keys, sendPrompt)
+	send := firstKey(c.editor.Controller().Keys(), sendPrompt)
 	title, footer := "commands", "tab complete"
-	if token, ok := c.popup.Token(); ok && token.Trigger.Prefix == attachmentCompletionPrefix {
-		title, footer = "workspace files", "tab attach"
+	if token, ok := c.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
+		files := c.files()
+		title, footer = files.title, files.hint
 	} else if c.readyToRun() {
 		footer = send + " run"
 	} else if selected, ok := c.popup.Current(); ok && c.commands.arguments(selected.Text) == extensions.RequiredArguments {

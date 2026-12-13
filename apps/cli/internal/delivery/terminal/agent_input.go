@@ -48,6 +48,7 @@ func (d *agentDashboard) selectTarget(target agentTarget) {
 	d.saveDraft()
 	d.target = target
 	d.replaceDraft(d.drafts[target])
+	d.completion.dismiss()
 	editor := d.editor.Controller()
 	switch {
 	case target.workspace != "":
@@ -68,6 +69,7 @@ func (d *agentDashboard) dispatchIn(workspace string) {
 
 func (s *sessionCenterPane) focusOverview() {
 	d := s.dashboard
+	d.completion.dismiss()
 	d.selectTarget(agentTarget{sessionID: d.previewID})
 	_ = s.picker.query.Element().RequestFocusFirst()
 }
@@ -137,6 +139,10 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	action, _ := d.keys.ActionFor(key)
 	editing := d.editor.Element().FocusedWithin()
 	s.picker.cancelPress()
+	sendAndOpen := key.Mods == input.Ctrl && key.Rune == 's'
+	if editing && d.handleCompletion(key, action == sendPrompt || sendAndOpen) {
+		return true
+	}
 	switch {
 	case action == showDashboard:
 		s.picker.cancel()
@@ -174,7 +180,7 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		d.chooseWorkspace()
 	case key.Mods == input.Ctrl && key.Rune == 'w' && s.canChooseWorktree():
 		d.chooseWorktree()
-	case key.Mods == input.Ctrl && key.Rune == 's':
+	case sendAndOpen:
 		s.submitAgentInput(true)
 	case editing && action == insertNewline:
 		d.editor.Controller().Insert("\n")
@@ -296,7 +302,7 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	hint := firstKey(d.keys, newSession) + " new   tab reply   enter open"
 	if d.editor.Element().FocusedWithin() {
 		hint = firstKey(d.keys, sendPrompt) + " send   ctrl+s send & open   tab list   esc back"
-		line = firstKey(d.keys, insertNewline) + " newline   ctrl+l workspace   " + firstKey(d.keys, searchTranscript) + " search"
+		line = "@ file   / commands   " + firstKey(d.keys, insertNewline) + " newline   ctrl+l workspace"
 	} else {
 		if len(d.waiting) > 0 {
 			hint = firstKey(d.keys, newSession) + " new   tab review   enter open"
@@ -338,6 +344,8 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 		"tab      Reply, review or go back",
 		"enter    Send or open the agent",
 		"ctrl+s   Send and open the agent",
+		"@        Reference a workspace file",
+		"/        Commands and attachments",
 		"ctrl+l   Choose workspace",
 	}
 	if s.dashboard.chooseWorktree != nil {

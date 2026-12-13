@@ -31,6 +31,7 @@ type agentDashboard struct {
 	workspace       string
 	model           string
 	editor          composerContent
+	completion      *promptCompletion
 	target          agentTarget
 	drafts          map[agentTarget]authoring.Message
 	openingLabels   map[string]string
@@ -45,10 +46,11 @@ type agentDashboard struct {
 	stopRun         func(conversation.Session, string)
 	notice          func(string)
 
-	previewID   string
-	activeRunID string
-	waiting     []conversation.Interrupt
-	preview     []text.Line
+	previewID        string
+	previewWorkspace string
+	activeRunID      string
+	waiting          []conversation.Interrupt
+	preview          []text.Line
 }
 
 func (a *app) showDashboard() {
@@ -68,6 +70,7 @@ func (a *app) showDashboard() {
 		a.message(err.Error())
 		return
 	}
+	d.configureCompletion(a)
 	d.review = func() { a.reviewAgentInterrupts(d) }
 	if a.runtime.SupportsFeature(protocol.FeatureGit) {
 		d.chooseWorktree = func() { a.chooseAgentWorktree(d) }
@@ -111,6 +114,12 @@ func (b *sessionBrowser) previewSelected() {
 func (b *sessionBrowser) refreshPreview() {
 	d := b.pane.dashboard
 	selected, ok := b.pane.picker.Current()
+	if d.previewWorkspace != selected.Workspace.Path {
+		d.previewWorkspace = selected.Workspace.Path
+		if d.target.sessionID != "" {
+			d.completion.dismiss()
+		}
+	}
 	if d.previewID != selected.ID {
 		lostTarget := d.target.sessionID != "" && d.editor.Element().FocusedWithin() && !d.editor.Controller().Empty()
 		d.previewID, d.preview = selected.ID, nil

@@ -63,7 +63,10 @@ CLI Domain types are behavior-rich only for CLI-owned invariants. A draft, queue
 Oolong's Editor owns completion tokens, including their line and byte range. The
 terminal captures those tokens for asynchronous candidates and reads the current
 Editor token before acceptance; moving to an identical token on another line
-cannot accept the earlier offer. Transcript rendering and hit testing consume
+cannot accept the earlier offer. The foreground prompt completes local
+attachment chips. Dashboard references use one ranked page of Runtime file
+names and insert only text. A target change retires the lookup even if the
+new editor token is identical. Transcript rendering and hit testing consume
 Oolong's layout snapshot instead of maintaining another geometry owner.
 
 ## Runtime path
