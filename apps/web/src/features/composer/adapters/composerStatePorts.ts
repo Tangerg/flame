@@ -24,6 +24,15 @@ export function createComposer(
       inputScopeListeners.delete(listener);
     };
   };
+  const captureImageIntake = (source = inputScope) => {
+    const current = () => !disposed && inputScope === source;
+    return {
+      current,
+      addFiles(files: File[]) {
+        if (current()) useComposerStore.getState().addImageFiles(files);
+      },
+    };
+  };
   const advanceInputScope = () => {
     inputScope = {};
     inputScopeListeners.forEach((listener) => listener());
@@ -259,21 +268,14 @@ export function createComposer(
     useAttachmentsReady: () => useComposerStore((state) => state.composer.draft.attachmentsReady),
     useReadingImages: () => useComposerStore((state) => state.composer.draft.readingImages),
     useAddImageFiles: () => useComposerStore((state) => state.addImageFiles),
+    captureImageIntake,
     useImageIntake: () => {
       const source = useSyncExternalStore(
         subscribeInputScope,
         () => inputScope,
         () => inputScope,
       );
-      return useMemo(() => {
-        const current = () => !disposed && inputScope === source;
-        return {
-          current,
-          addFiles(files: File[]) {
-            if (current()) useComposerStore.getState().addImageFiles(files);
-          },
-        };
-      }, [source]);
+      return useMemo(() => captureImageIntake(source), [source]);
     },
     useRemoveAttachment: () => useComposerStore((state) => state.removeAttachment),
     useAddPaste: () => useComposerStore((state) => state.addPaste),

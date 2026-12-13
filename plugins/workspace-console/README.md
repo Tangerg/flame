@@ -10,7 +10,13 @@ pseudoterminal in the captured workspace or worktree. The browser starts Chrome
 or Chromium in a disposable profile and sends the rendered viewport to the Dock.
 Open HTTP or HTTPS addresses, including a development server on localhost.
 Use its address bar, back, forward and reload, and interact with the visible
-page by clicking, scrolling, typing or pasting. On macOS the backend discovers
+page by hovering, dragging, scrolling, typing or pasting. Shift+Escape returns
+focus to the address bar. Use **Pick element** for an element's text, label,
+role, geometry and computed styles. Preview a selection, the displayed frame
+or up to 24 recent page warnings and failures before adding it to a message.
+A screenshot uses the normal image attachment flow. Text previews omit query
+and fragment from the page address. Page content and console messages may
+still contain sensitive information. Inspect the preview before attaching it. On macOS the backend discovers
 the standard Google Chrome app location. On Linux it looks for a browser on
 PATH. Set the optional `chrome` installation input to an absolute executable
 path to select a different Chrome or Chromium install.
@@ -34,11 +40,12 @@ to open it in the workbench. Select text, the viewport or the last command
 to preview a frozen reference before adding it to the current Composer.
 These references remain readable after the view closes.
 
-Choose **Share live output** in Terminal or **Share with AI** in Browser to create an opaque live reference
+Choose **Share live output** in Terminal or **Share live page text** in Chrome to create an opaque live reference
 and add it to the current Composer draft. Send the draft with the task. The
 Agent tool `workspace_console_read_terminal` reads a bounded output tail;
 `workspace_console_read_browser_page` reads the current page's URL, title and
-rendered body text, including offscreen text. Each tool checks the share, captured Project and physical workspace.
+rendered body text, including offscreen text. This grant ends when another
+main document commits, including on reload. Each tool checks the share, captured Project and physical workspace.
 Stop sharing or close the view to revoke the original reference. Any content
 already returned to a Run remains subject to its ordinary history policy. These
 tools have read-only access. Agent commands still run through Flame's Shell tool.

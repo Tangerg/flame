@@ -54,11 +54,12 @@ type surface interface {
 type view struct {
 	target
 	surface
-	lifetime context.Context
-	share    string
-	id       string
-	origin   string
-	detached chan struct{}
+	lifetime       context.Context
+	share          string
+	sharedDocument uint64
+	id             string
+	origin         string
+	detached       chan struct{}
 }
 
 type console struct {
@@ -390,7 +391,7 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if message.Type == "share" {
-			if err := emit(c.share(v, message.Enabled)); err != nil {
+			if err := emit(c.share(v, message)); err != nil {
 				return
 			}
 			continue
@@ -405,18 +406,30 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (c *console) share(v *view, enabled bool) event {
+func (v *view) currentDocument() uint64 {
+	if b, ok := v.surface.(*browser); ok {
+		return b.chrome.document.Load()
+	}
+	return 0
+}
+
+func (c *console) share(v *view, request packet) event {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if enabled && v.share == "" {
-		v.share = rand.Text()
-		c.shares[v.share] = v
+	document := v.currentDocument()
+	if request.Enabled && v.kind == "browser" && (document == 0 || request.Document != document) {
+		return problem(errors.New("select the current page to share it"))
 	}
-	if !enabled {
+	if !request.Enabled || document != v.sharedDocument {
 		delete(c.shares, v.share)
 		v.share = ""
 	}
-	return event{Type: "shared", Reference: v.share}
+	if request.Enabled && v.share == "" {
+		v.sharedDocument = document
+		v.share = rand.Text()
+		c.shares[v.share] = v
+	}
+	return event{Type: "shared", Reference: v.share, Document: document}
 }
 
 func (c *console) inspect(ctx context.Context, kind, reference string) (observation, error) {
@@ -435,13 +448,16 @@ func (c *console) inspect(ctx context.Context, kind, reference string) (observat
 	}
 	c.mu.Lock()
 	v := c.shares[reference]
+	if v != nil && v.sharedDocument != v.currentDocument() {
+		v = nil
+	}
 	c.mu.Unlock()
 	if v == nil || v.lifetime.Err() != nil || v.kind != kind || v.project != captured.Project || !os.SameFile(v.folder, folder) {
 		return observation{}, unavailable
 	}
 	result, err := v.surface.observe(ctx)
 	c.mu.Lock()
-	current := c.shares[reference] == v && v.lifetime.Err() == nil
+	current := c.shares[reference] == v && v.lifetime.Err() == nil && v.sharedDocument == v.currentDocument()
 	c.mu.Unlock()
 	if !current {
 		return observation{}, unavailable

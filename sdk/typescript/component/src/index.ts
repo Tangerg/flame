@@ -214,6 +214,7 @@ export interface ComposerReference {
 export interface CapturedComposer {
   // False when another Session's draft has replaced the captured one.
   addReference(reference: ComposerReference): boolean;
+  addImage?(file: File): boolean;
 }
 
 export interface SaveFileRequest {

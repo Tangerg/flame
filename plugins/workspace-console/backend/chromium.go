@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-rod/rod/lib/cdp"
@@ -57,11 +58,15 @@ type chromium struct {
 	directory     string
 	client        *cdp.Client
 	frames        chan screencastFrame
+	document      atomic.Uint64
+	history       atomic.Uint64
+	diagnostics   browserDiagnostics
 }
 
 // Data stays Chrome's base64 text so a frame reaches the view without being
 // decoded and encoded again.
 type screencastFrame struct {
+	document uint64
 	Data     string `json:"data"`
 	Metadata struct {
 		DeviceWidth  float64 `json:"deviceWidth"`
@@ -141,8 +146,22 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 	go func() {
 		defer close(process.frames)
 		for e := range client.Event() {
+			switch e.Method {
+			case "Page.frameNavigated":
+				var navigation proto.PageFrameNavigated
+				if json.Unmarshal(e.Params, &navigation) == nil && navigation.Frame != nil && navigation.Frame.ParentID == "" {
+					process.document.Add(1)
+					process.history.Add(1)
+					process.diagnostics.reset()
+				}
+			case "Page.loadEventFired", "Page.domContentEventFired", "Page.navigatedWithinDocument":
+				process.history.Add(1)
+			case "Runtime.consoleAPICalled", "Runtime.exceptionThrown", "Network.responseReceived", "Network.loadingFailed":
+				process.diagnostics.record(e.Method, e.Params)
+			}
 			var frame screencastFrame
 			if e.Method == "Page.screencastFrame" && json.Unmarshal(e.Params, &frame) == nil {
+				frame.document = process.document.Load()
 				select {
 				case process.frames <- frame:
 				default:

@@ -13,6 +13,8 @@ import { collectRunEvents, originalOpeningEvents, within } from "./observation";
 
 type Packet = {
   type: string;
+  document?: number;
+  scope?: string;
   seq?: number;
   resume?: string;
   data?: string;
@@ -273,8 +275,14 @@ describe("Workspace Console through the installed package", () => {
     async () => {
       const started = Promise.withResolvers<void>();
       const clicked = Promise.withResolvers<void>();
+      const hovered = Promise.withResolvers<void>();
       const listening = Promise.withResolvers<number>();
       const website = createServer((request, response) => {
+        if (request.url === "/hover") {
+          response.writeHead(204).end();
+          hovered.resolve();
+          return;
+        }
         if (request.url === "/ready" || request.url === "/clicked") {
           response.writeHead(204).end();
           (request.url === "/ready" ? started : clicked).resolve();
@@ -282,7 +290,7 @@ describe("Workspace Console through the installed package", () => {
         }
         response.setHeader("Content-Type", "text/html; charset=utf-8");
         response.end(
-          '<title>Dock evidence</title><button style="width:120px;height:48px" onclick="fetch(\'/clicked\')">Open evidence</button><script>fetch("/ready")</script>',
+          '<title>Dock evidence</title><button style="width:120px;height:48px" onmouseover="fetch(\'/hover\')" onclick="fetch(\'/clicked\')">Open evidence</button><script>console.error("page diagnostic");fetch("/ready")</script>',
         );
       });
       website.listen(0, "127.0.0.1", () => {
@@ -310,9 +318,23 @@ describe("Workspace Console through the installed package", () => {
       expect(Buffer.from(rendered.data ?? "", "base64").subarray(0, 2)).toEqual(
         Buffer.from([0xff, 0xd8]),
       );
-      channel.send({ type: "click", x: 40, y: 28, modifiers: 0 });
+      expect(rendered.document).toBeGreaterThan(0);
+      const point = { x: 40, y: 28, document: rendered.document };
+      channel.send({ type: "move", ...point });
+      await within(hovered.promise, "page hover");
+      channel.send({ type: "inspect", ...point });
+      const details = await channel.next((packet) => packet.scope === "inspect", "picked element");
+      expect(JSON.parse(details.data!)).toMatchObject({ tag: "button", text: "Open evidence" });
+      channel.send({ type: "diagnostics", document: rendered.document });
+      const issues = await channel.next(
+        (packet) => packet.scope === "diagnostics",
+        "console errors",
+      );
+      expect(issues.data).toContain("page diagnostic");
+      channel.send({ type: "down", ...point, buttons: 1, count: 1 });
+      channel.send({ type: "up", ...point, buttons: 0, count: 1 });
       await within(clicked.promise, "actual page click");
-      channel.send({ type: "share", enabled: true });
+      channel.send({ type: "share", enabled: true, document: rendered.document });
       const { reference } = await channel.next(
         (packet) => packet.type === "shared",
         "live browser share",
@@ -321,6 +343,18 @@ describe("Workspace Console through the installed package", () => {
       const readable = await readWithAgent(sessionId, "browser", reference);
       expect(readable.error).toBeUndefined();
       expect(JSON.stringify(readable)).toContain("Open evidence");
+      channel.send({ type: "navigate", url: url + "next" });
+      await channel.next(
+        (packet) =>
+          packet.type === "frame" &&
+          packet.url === url + "next" &&
+          packet.document !== rendered.document,
+        "new document",
+      );
+      const later = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
+      const revoked = await readWithAgent(asSessionId(later.id), "browser", reference);
+      expect(revoked.error?.type).toBe("tool_failed");
+      expect(JSON.stringify(revoked)).toContain("live share is unavailable");
       await channel.close();
     },
     35_000,

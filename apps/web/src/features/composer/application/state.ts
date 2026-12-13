@@ -89,6 +89,7 @@ export interface ComposerStatePort {
   useAttachmentsReady(): boolean;
   useReadingImages(): boolean;
   useAddImageFiles(): (files: File[]) => void;
+  captureImageIntake(): ComposerImageIntake;
   useImageIntake(): ComposerImageIntake;
   useRemoveAttachment(): (id: string) => void;
   useAddPaste(): (text: string) => void;

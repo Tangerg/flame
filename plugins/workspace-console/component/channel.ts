@@ -12,9 +12,10 @@ import {
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 
 export type Surface = "terminal" | "browser";
-type Size = { width: number; height: number };
+type Size = { width: number; height: number; scale?: number };
 export type Frame = Size & {
   type: "frame";
+  document: number;
   data: string;
   url?: string;
   title?: string;
@@ -26,26 +27,51 @@ type ConsoleEvent =
   | { type: "ready"; resume?: string }
   | { type: "output"; data: string; seq: number }
   | { type: "exit" | "error"; message?: string }
-  | { type: "shared"; reference?: string }
+  | { type: "shared"; reference?: string; document?: number }
+  | {
+      type: "snapshot";
+      scope: "inspect" | "selection" | "diagnostics";
+      document: number;
+      url: string;
+      title?: string;
+      data?: string;
+    }
   | Frame;
 
-type Input =
+export type Input =
   | { type: "open" | "resize"; width: number; height: number; resume?: string }
   | { type: "ack"; seq: number }
   | { type: "detach" }
-  | { type: "input" | "text"; data: string }
+  | { type: "input" | "text"; data: string; document?: number }
   | { type: "navigate"; url: string }
-  | { type: "key"; key: string; data: string; modifiers: number }
-  | { type: "click"; x: number; y: number; modifiers: number }
+  | {
+      type: "key";
+      key: string;
+      data: string;
+      modifiers: number;
+      document: number;
+    }
+  | {
+      type: "move" | "down" | "up";
+      document: number;
+      x: number;
+      y: number;
+      modifiers: number;
+      buttons: number;
+      count: number;
+    }
+  | { type: "inspect"; document: number; x: number; y: number }
+  | { type: "selection" | "diagnostics"; document: number }
   | {
       type: "scroll";
+      document: number;
       x: number;
       y: number;
       dx: number;
       dy: number;
       modifiers: number;
     }
-  | { type: "share" | "watch"; enabled: boolean }
+  | { type: "share" | "watch"; enabled: boolean; document?: number }
   | { type: "reload" | "back" | "forward" };
 
 type ChannelState = {
@@ -153,6 +179,7 @@ export function useConsoleChannel(
         connection.current = socket;
         await new Promise<void>((resolve) => {
           let ready = false;
+          let sharedDocument: number | undefined;
           const timer = setTimeout(() => {
             if (!signal.aborted)
               setState({ phase: "closed", error: labels.unavailable });
@@ -179,7 +206,18 @@ export function useConsoleChannel(
                   clearTimeout(timer);
                   setState({ phase: "ready" });
                   break;
+                case "frame":
+                  if (sharedDocument && sharedDocument !== value.document) {
+                    sharedDocument = undefined;
+                    setState((previous) => ({
+                      ...previous,
+                      phase: "ready",
+                      reference: undefined,
+                    }));
+                  }
+                  break;
                 case "shared":
+                  sharedDocument = value.reference ? value.document : undefined;
                   if (value.reference) {
                     const tool =
                       surface === "terminal"
@@ -191,7 +229,7 @@ export function useConsoleChannel(
                         "The user shared the live Dock " +
                         (surface === "terminal"
                           ? "terminal's recent raw output, including overwritten text"
-                          : "browser's rendered page text, including offscreen content") +
+                          : "browser document text, including offscreen content until the page navigates or reloads") +
                         ". Load workspace_console_" +
                         tool +
                         " with search_tools if needed, then call it with reference " +
