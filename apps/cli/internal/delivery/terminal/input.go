@@ -61,6 +61,8 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		if a.sessions.dashboardOpen() {
 			if a.sessions.dialog.foreground() {
 				a.sessions.dismissCatalog()
+			} else if a.sessions.review != nil {
+				a.sessions.closeAgentReview()
 			}
 			return true
 		}

@@ -77,7 +77,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			return
 		}
 		if session.Status == protocol.SessionStatusWaiting {
-			d.notice("open the agent to review its pending decision")
+			d.notice("return to the list and press Tab to review pending decisions")
 			return
 		}
 	}
@@ -103,8 +103,11 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	case action == newSession:
 		d.dispatchIn(d.workspace)
 	case key.Is(input.Tab, 0):
+		selected, ok := s.picker.Current()
 		if editing {
 			s.focusOverview()
+		} else if ok && selected.Status == protocol.SessionStatusWaiting {
+			d.review()
 		} else {
 			d.help = false
 			d.selectTarget(agentTarget{sessionID: d.previewID})
@@ -179,7 +182,11 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 			}
 			s.picker.handleKey(move, move)
 		case 'i':
-			_ = d.editor.Element().RequestFocusFirst()
+			if len(d.waiting) != 0 {
+				d.review()
+			} else {
+				_ = d.editor.Element().RequestFocusFirst()
+			}
 		case '/':
 			d.searching = true
 			s.picker.query.Controller().SetPlaceholder("type to filter")
@@ -224,7 +231,7 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 					panel.Title += " · " + shortIdentity(session.ID)
 				}
 				if session.Status == protocol.SessionStatusWaiting {
-					panel.Title = "Decision pending · enter open"
+					panel.Title = "Decision pending · tab review · enter open"
 				}
 				if n := len(d.queue.Snapshot(session.ID).Waiting()); n > 0 {
 					panel.Footer = fmt.Sprintf("%d queued", n)
@@ -250,7 +257,9 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 		hint = firstKey(d.keys, sendPrompt) + " send   ctrl+s send & open   tab list   esc back"
 		line = firstKey(d.keys, insertNewline) + " newline   ctrl+l workspace   " + firstKey(d.keys, searchTranscript) + " search"
 	} else {
-		if d.activeRunID != "" {
+		if len(d.waiting) > 0 {
+			hint = firstKey(d.keys, newSession) + " new   tab review   enter open"
+		} else if d.activeRunID != "" {
 			hint += "   ctrl+x stop"
 		}
 		if d.vim {
@@ -271,7 +280,7 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 	rows := []string{
 		"Agent shortcuts · ? close",
 		firstKey(s.dashboard.keys, newSession) + "   Dispatch a new agent",
-		"tab      Reply or return to the list",
+		"tab      Reply, review or return to list",
 		"enter    Send or open the agent",
 		"ctrl+s   Send and open the agent",
 		"ctrl+l   Choose dispatch workspace",

@@ -31,6 +31,7 @@ type sessionBrowser struct {
 	renameDialog          *presentationDialog
 	deleteDialog          *presentationDialog
 	openings              *pickerDialog[workbench.PendingRun]
+	review                *interruptPrompts
 	catalogIntent         sessionCatalogIntent
 	catalogRefreshPending bool
 	deliveries            map[string]*agentDelivery
@@ -89,6 +90,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 }
 
 func (b *sessionBrowser) dismiss() {
+	b.closeAgentReview()
 	if b.openings != nil {
 		b.openings.dialog.Dismiss()
 		b.openings = nil

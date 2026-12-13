@@ -36,11 +36,13 @@ type agentDashboard struct {
 	send            func(agentTarget, string, bool) error
 	chooseWorkspace func()
 	reviewOpenings  func()
+	review          func()
 	stopRun         func(conversation.Session, string)
 	notice          func(string)
 
 	previewID   string
 	activeRunID string
+	waiting     []conversation.Interrupt
 	preview     []text.Line
 }
 
@@ -56,6 +58,7 @@ func (a *app) showDashboard() {
 			Scope:    b.theme.Scope(), Glyphs: b.glyphs, Prompt: b.glyphs.Marker + " ",
 		}),
 	}
+	d.review = func() { a.reviewAgentInterrupts(d) }
 	d.stopRun = func(session conversation.Session, runID string) {
 		active := func() bool {
 			if d.previewID != session.ID || d.activeRunID != runID {
@@ -73,7 +76,7 @@ func (a *app) showDashboard() {
 				a.runs.cancel()
 				return
 			}
-			a.stopAgentRun(runID)
+			a.stopAgentRun(runID, "canceled by the terminal user")
 		})
 	}
 	b.showCatalog(d)
@@ -99,6 +102,7 @@ func (b *sessionBrowser) refreshPreview() {
 		lostTarget := d.target.sessionID != "" && d.editor.Element().FocusedWithin() && !d.editor.Controller().Empty()
 		d.previewID, d.preview = selected.ID, nil
 		d.activeRunID = ""
+		d.waiting = nil
 		if d.target.workspace == "" {
 			d.selectTarget(agentTarget{sessionID: selected.ID})
 		}
@@ -115,11 +119,13 @@ func (b *sessionBrowser) refreshPreview() {
 		return b.runtime.GetSession(ctx, selected.ID)
 	}, func(snapshot conversation.SessionSnapshot, err error) {
 		d.activeRunID = ""
+		d.waiting = nil
 		if err != nil {
 			d.preview = []text.Line{text.Of("Preview unavailable · "+statusLineText(err.Error()), b.theme.Warning)}
 		} else {
-			if run, ok := snapshot.ActiveRun(); ok && run.Status == protocol.RunStatusRunning {
+			if run, ok := snapshot.ActiveRun(); ok {
 				d.activeRunID = run.ID
+				d.waiting = snapshot.Interrupts
 			}
 			d.preview = agentPreview(snapshot, b.theme)
 		}

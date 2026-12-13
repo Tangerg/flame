@@ -717,6 +717,72 @@ func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraf
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 108, Rows: 29}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	connection := observePTYRuntime(t, hosted.endpoint)
+	source := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "untouched draft\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard")
+	writeTerminalInput(t, session, "\x0eexercise interrupt review\r")
+	waitForVisibleTerminalText(t, session, "1 waiting")
+	writeTerminalInput(t, session, "\t\x1b[H")
+	waitForVisibleTerminalText(t, session, "tab review", "Approval ·", "Question ·")
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "enter submit", "esc dashboard")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "1 waiting", "tab review")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("agent list = %+v, %v", page, err)
+	}
+	var target conversation.SessionSnapshot
+	for _, item := range page.Items {
+		if item.ID == source.ID {
+			continue
+		}
+		target, err = connection.GetSession(t.Context(), item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, ok := target.ActiveRun()
+	if !ok || len(target.Interrupts) != 2 {
+		t.Fatalf("leaving the form changed pending decisions: %+v", target)
+	}
+	writeTerminalInput(t, session, "\t")
+	answerPTYReview(t, session, target.Interrupts, false)
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "review completed", "2 idle")
+	finished, err := connection.GetRun(t.Context(), root.ID)
+	if err != nil || finished.Outcome.Status != runoutcome.Completed {
+		t.Fatalf("reviewed root = %+v, %v", finished, err)
+	}
+	for _, item := range target.Interrupts {
+		blocks, err := connection.ReadRunTranscript(t.Context(), conversation.InterruptRunID(item))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(blocks, func(block conversation.Block) bool {
+			if _, approval := item.(conversation.Approval); approval {
+				return block.Tool != nil && block.Tool.Name == "shell" && strings.Contains(block.Tool.Output, "original")
+			}
+			q := block.Question
+			return q != nil && len(q.Answers) == 3 && slices.Equal(q.Answers[0], []string{"ship safely"}) &&
+				slices.Equal(q.Answers[1], []string{"Darwin"}) && slices.Equal(q.Answers[2], []string{"Unit"})
+		}) {
+			t.Fatalf("missing reviewed decision for %T: %+v", item, blocks)
+		}
+	}
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "❯ untouched draft")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
@@ -1022,6 +1088,12 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 	if len(pending) != 2 {
 		t.Fatalf("root did not park on both review decisions: %+v", pending)
 	}
+	answerPTYReview(t, session, pending, edit)
+	return pending
+}
+
+func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversation.Interrupt, edit bool) {
+	t.Helper()
 	for _, interrupt := range pending {
 		switch interrupt.(type) {
 		case conversation.Approval:
@@ -1046,7 +1118,6 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 		}
 	}
 	waitForVisibleTerminalText(t, session, "╭─Review interrupts", "Submit all decisions")
-	return pending
 }
 
 func startModelRuntime(t *testing.T, handler http.HandlerFunc) hostedTestRuntime {

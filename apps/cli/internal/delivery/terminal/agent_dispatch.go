@@ -217,14 +217,14 @@ func (b *sessionBrowser) checkAgentTransfer(id string) error {
 	return nil
 }
 
-func (a *app) stopAgentRun(runID string) {
+func (a *app) stopAgentRun(runID, reason string) {
 	b := a.sessions
 	guard, err := b.replayPolicy.NewGuard()
 	if err != nil {
 		b.catalogNotice(err.Error())
 		return
 	}
-	request := conversation.CancelRun{CommandID: mutation.NewCommandID(), RunID: runID, Reason: "canceled by the terminal user"}
+	request := conversation.CancelRun{CommandID: mutation.NewCommandID(), RunID: runID, Reason: reason}
 	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, a.runs.submitCancellation(ctx, request, guard)
 	}, func(_ struct{}, err error) {

@@ -208,6 +208,13 @@ outcome keeps its replay identity. Attaching takes over a waiting queue only
 after any in-flight Start has settled. Closing the dashboard leaves these
 operations active until the terminal exits.
 
+The dashboard opens the same interrupt forms for an unattached agent. The
+form captures its Session, root Run and member interrupts before the first
+answer. Submission reads a fresh Session snapshot, validates the entire
+review against that root, and stages a durable Resume before delivery.
+Closing a background review leaves the decisions with Runtime. A parked
+review in the attached conversation returns to its original form.
+
 Voice input owns one modal and an application operation lease. A same-session
 refresh preserves the draft and its capture. Closing the modal cancels the
 process group. Session retirement or an incoming decision closes the modal.

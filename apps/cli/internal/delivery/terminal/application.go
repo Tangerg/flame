@@ -338,6 +338,14 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 	})
 }
 
+func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyphs) *interruptPrompts {
+	return newInterruptPrompts(interruptPromptsConfig{
+		run: run, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
+		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.syntax,
+		clipboard: a.loop.Clipboard(), shell: a.shell,
+	})
+}
+
 func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.Map) {
 	theme, glyphs := appearance.theme, appearance.glyphs
 	a.prompt = newPromptView(theme, glyphs, editorKeys, a.composer, a.displayOptions())
@@ -359,12 +367,7 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 		stack: &a.stack, theme: theme, glyphs: glyphs, keys: editorKeys, clip: a.loop.Clipboard(),
 	})
 	a.contextEditors = &contextEditing{stack: &a.stack, theme: theme, glyphs: glyphs, clipboard: a.loop.Clipboard(), notify: a.message}
-	a.prompts = newInterruptPrompts(interruptPromptsConfig{
-		run: a.runs, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
-		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.syntax,
-		clipboard: a.loop.Clipboard(),
-		shell:     a.shell,
-	})
+	a.prompts = a.interruptForms(a.runs, theme, glyphs)
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)

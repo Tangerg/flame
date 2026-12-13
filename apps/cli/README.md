@@ -156,6 +156,7 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | Dispatch several agents in parallel | `Ctrl+N`, type a task and press `Enter`. The box stays ready for the next task. |
 | Choose a Runtime workspace for new agents | `Ctrl+L`. The attached session keeps its workspace. |
 | Reply to the selected agent | `Tab`, type a message and press `Enter`. Busy agents take replies in order after the current Run. |
+| Answer a waiting agent | `Tab` opens its approval or question form. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard without answering. |
 | Send and open the agent | `Ctrl+S` in the dispatch or reply box |
 | Insert a line break | `Shift+Enter` or `Alt+Enter` |
 | Return to the list with a draft | `Tab` or `Esc`. The dashboard keeps separate text drafts for each agent and dispatch workspace until the terminal exits. |
@@ -165,8 +166,8 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | Confirm stopping a running turn or deleting an idle session | `Ctrl+X`. Switch away before deleting the attached session. |
 | Load more sessions or review unconfirmed new agents | `Alt+L` or `Ctrl+Y` in the list |
 
-Dashboard messages are plain text. Open the session for slash commands,
-attachments and pending decisions. The Workbench keeps draining background
+Dashboard messages are plain text. Open the session for slash commands and
+attachments. The Workbench keeps draining background
 replies after you close the dashboard. If you quit the terminal, accepted Runs
 continue in Runtime. Reopen a session to recover its pending queue. Resolve
 pending decisions and local queued work before leaving the attached session.
