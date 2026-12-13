@@ -1,5 +1,5 @@
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
-import { type Message, type ToolCall } from "@/features/agent/public/sessionView";
+import { type AwaitingInterrupt, type Message, type ToolCall } from "@/features/agent/public/sessionView";
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { type MessageActionMaterialization } from "@/features/chat/message-actions/public/messageActions";
 import {
@@ -16,14 +16,14 @@ export function narratedBlocks(
   return blocks.filter((block) => {
     if (block.kind !== "tool") return true;
     const tool = toolCalls[block.itemId];
-    return tool?.status !== "ok" || !standing(tool.name);
+    return tool?.status !== "ok" || tool.approvalDecision !== undefined || !standing(tool.name);
   });
 }
 
 export function messageBlockRenderUnits(
   blocks: ContentBlock[],
   toolCalls: Record<string, ToolCall>,
-  awaiting: ReadonlyMap<string, string>,
+  awaiting: ReadonlyMap<string, AwaitingInterrupt>,
   answerFollows = false,
   delegating?: ReadonlySet<string>,
   toolResultPlacement?: (tool: ToolCall) => ToolResultPlacement | undefined,
@@ -80,14 +80,14 @@ export function messageActionMaterialization(row: TranscriptRow): MessageActionM
 
 function blockOwnsActiveMaterial(
   block: ContentBlock,
-  awaiting: ReadonlyMap<string, string>,
+  awaiting: ReadonlyMap<string, AwaitingInterrupt>,
 ): boolean {
   switch (block.kind) {
     case "text":
     case "reasoning":
       return block.status === "running";
-    case "approval":
-      return block.itemId !== undefined && awaiting.has(block.itemId);
+    case "tool":
+      return awaiting.has(block.itemId);
     case "question":
       return (
         block.status === "running" || (block.itemId !== undefined && awaiting.has(block.itemId))

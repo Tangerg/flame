@@ -60,8 +60,7 @@ func registerInterruptUnions(s *Shapes) {
 		Variants: []VariantSpec{
 			{
 				Tag:      string(protocol.InterruptApproval),
-				Required: append(slices.Clone(identity), "payload.tool"),
-				Optional: []string{"payload.risk", "payload.reason", "payload.rememberable"},
+				Required: append(slices.Clone(identity), "payload.tool", "payload.cause", "payload.risk"),
 			},
 			{Tag: string(protocol.InterruptQuestion), Required: append(slices.Clone(identity), "payload.question")},
 		},

@@ -34,7 +34,7 @@ import {
   BLOCK_ANCHOR_ATTR,
   renderUnitAnchor,
   renderUnitKey,
-  toolBlockAnchor,
+  itemBlockAnchor,
 } from "@/features/chat/message/application/renderUnitAnchor";
 import { unitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { seamStep } from "@/features/chat/message/ui/messageStyles";
@@ -53,11 +53,7 @@ const styles = stylex.create({
 
 // The Run an awaitable item resumes, once the Session reports it waiting.
 function resumeRun(facts: TurnFacts, itemId: string | undefined): string | undefined {
-  return itemId === undefined ? undefined : facts.awaiting.get(itemId);
-}
-
-function recordedDecision(facts: TurnFacts, itemId: string | undefined) {
-  return itemId === undefined ? undefined : facts.toolCalls[itemId]?.approvalDecision;
+  return itemId === undefined ? undefined : facts.awaiting.get(itemId)?.rootRunId;
 }
 
 function renderToolBlock(
@@ -65,7 +61,6 @@ function renderToolBlock(
   facts: TurnFacts,
   ctx: BlockCtx,
   inlineRenderer: ToolResultRendererSpec | undefined,
-  approvalRequest?: Extract<ContentBlock, { kind: "approval" }>,
 ) {
   if (!tool) return null;
   const delegatedRuns = facts.delegatedRuns[tool.id] ?? [];
@@ -74,7 +69,6 @@ function renderToolBlock(
       key={tool.id}
       tool={tool}
       inlineRenderer={inlineRenderer}
-      approvalRequest={approvalRequest}
       expanded={ctx.expandedIds.has(tool.id)}
       onExpandedChange={(expanded) => ctx.onExpandedChange(tool.id, expanded)}
     >
@@ -130,20 +124,6 @@ function renderBlock(
     case "reasoning":
       return <ReasoningBlock key={block.itemId} text={block.text} status={block.status} />;
 
-    case "approval":
-      return (
-        <ApprovalCard
-          key={block.itemId ?? key}
-          sessionId={ctx.sessionId}
-          resumeRunId={resumeRun(facts, block.itemId)}
-          decision={recordedDecision(facts, block.itemId)}
-          tool={block.tool}
-          reason={block.reason}
-          itemId={block.itemId}
-          rememberable={block.rememberable}
-        />
-      );
-
     case "question":
       return (
         <QuestionCard
@@ -192,15 +172,20 @@ function renderUnit(
       />
     );
   }
-  const toolId =
-    unit.settledTool?.id ?? (unit.block.kind === "tool" ? unit.block.itemId : undefined);
+  if (unit.approval) {
+    return (
+      <ApprovalCard
+        sessionId={ctx.sessionId}
+        resumeRunId={unit.approval.rootRunId}
+        request={unit.approval.request}
+      />
+    );
+  }
+  const toolId = unit.block.kind === "tool" ? unit.block.itemId : undefined;
   const inlineRenderer =
     unit.inlineResult && toolId !== undefined
       ? standaloneResults?.get(toolId)?.renderer
       : undefined;
-  if (unit.settledTool && unit.block.kind === "approval") {
-    return renderToolBlock(unit.settledTool, facts, ctx, inlineRenderer, unit.block);
-  }
   return renderBlock(unit.block, unit.index, facts, ctx, inlineRenderer, imageNumber);
 }
 
@@ -257,7 +242,7 @@ export function renderMessageBlocks(
       const result = standaloneResults.get(tool.id);
       if (result) return result.renderer ? "inline" : "standalone";
       // Joining a group would replace an already visited standalone reader.
-      if (retainedActivity.has(toolBlockAnchor(message.id, tool.id))) return "standalone";
+      if (retainedActivity.has(itemBlockAnchor(message.id, tool.id))) return "standalone";
     },
   )
     .filter((unit) => unit.kind !== "block" || unit.block !== ctx.questionInComposer)

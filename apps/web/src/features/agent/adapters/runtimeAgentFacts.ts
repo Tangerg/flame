@@ -2,7 +2,6 @@ import {
   type CancelRunResponse,
   type Interrupt,
   type Item,
-  type PendingInterruptSet,
   type ProblemData,
   type RunEvent,
   type RunMetrics,
@@ -16,9 +15,7 @@ import { type RecordedToolSource } from "@flame/runtime-client/wire";
 import {
   type AgentCancelResult,
   type AgentEventEnvelope,
-  type AgentInterrupt,
   type AgentItem,
-  type AgentPendingInterruptSet,
   type AgentRunFact,
   type AgentToolInvocation,
 } from "@/features/agent/public/events";
@@ -141,30 +138,6 @@ export function runtimeItem(item: Item): AgentItem {
   };
 }
 
-function runtimeInterrupt(interrupt: Interrupt): AgentInterrupt {
-  switch (interrupt.type) {
-    case "approval":
-      return {
-        type: "approval",
-        itemId: interrupt.itemId,
-        runId: interrupt.runId,
-        payload: {
-          ...(interrupt.payload.reason !== undefined ? { reason: interrupt.payload.reason } : {}),
-          ...(interrupt.payload.rememberable !== undefined
-            ? { rememberable: interrupt.payload.rememberable }
-            : {}),
-          tool: runtimeTool(interrupt.payload.tool),
-        },
-      };
-    case "question":
-      return interrupt;
-  }
-}
-
-export function runtimePendingInterruptSet(set: PendingInterruptSet): AgentPendingInterruptSet {
-  return { ...set, interrupts: set.interrupts.map(runtimeInterrupt) };
-}
-
 function runtimeProgress(progress: RunProgress): AgentRunProgress {
   return {
     ...(progress.step !== undefined ? { step: progress.step } : {}),
@@ -174,7 +147,7 @@ function runtimeProgress(progress: RunProgress): AgentRunProgress {
   };
 }
 
-function runtimeFinishedInterrupts(run: RunRef, interrupts: Interrupt[]): AgentInterrupt[] {
+function runtimeFinishedInterrupts(run: RunRef, interrupts: Interrupt[]): Interrupt[] {
   if (interrupts.length > 0 && run.status !== "waiting") {
     throw new Error(
       `agent.adapter.segment.interruptsWithoutWaiting:run=${run.id};status=${run.status}`,
@@ -187,7 +160,7 @@ function runtimeFinishedInterrupts(run: RunRef, interrupts: Interrupt[]): AgentI
       );
     }
   }
-  return interrupts.map(runtimeInterrupt);
+  return interrupts;
 }
 
 export function runtimeAgentEvent(envelope: RunEvent): AgentEventEnvelope {

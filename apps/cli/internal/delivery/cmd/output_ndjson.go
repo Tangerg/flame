@@ -154,16 +154,15 @@ type planFrame struct {
 }
 
 type interruptJSON struct {
-	Kind         string              `json:"kind"`
-	RunID        string              `json:"runId"`
-	ItemID       string              `json:"itemId"`
-	Title        string              `json:"title"`
-	Detail       string              `json:"detail,omitzero"`
-	Tool         *toolFrame          `json:"tool,omitzero"`
-	Risk         string              `json:"risk,omitzero"`
-	Rememberable bool                `json:"rememberable,omitzero"`
-	Fields       []questionFieldJSON `json:"fields,omitzero"`
-	Answers      [][]string          `json:"answers,omitempty"`
+	Kind    string                 `json:"kind"`
+	RunID   string                 `json:"runId"`
+	ItemID  string                 `json:"itemId"`
+	Title   string                 `json:"title"`
+	Cause   protocol.ApprovalCause `json:"cause,omitzero"`
+	Tool    *toolFrame             `json:"tool,omitzero"`
+	Risk    protocol.ApprovalRisk  `json:"risk,omitzero"`
+	Fields  []questionFieldJSON    `json:"fields,omitzero"`
+	Answers [][]string             `json:"answers,omitempty"`
 }
 
 type questionFieldJSON struct {
@@ -396,8 +395,7 @@ func encodeInterrupt(interrupt conversation.Interrupt) *interruptJSON {
 	case conversation.Approval:
 		return &interruptJSON{
 			Kind: "approval", RunID: item.RunID, ItemID: item.ItemID, Title: item.Title,
-			Detail: item.Detail, Tool: encodeTool(item.Tool), Risk: string(item.Risk),
-			Rememberable: item.Rememberable,
+			Cause: item.Cause, Tool: encodeTool(item.Tool), Risk: item.Risk,
 		}
 	case conversation.Question:
 		out := &interruptJSON{

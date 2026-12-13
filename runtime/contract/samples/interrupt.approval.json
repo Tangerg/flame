@@ -4,13 +4,23 @@
   "type": "approval",
   "payload": {
     "tool": {
-      "name": "write",
+      "source": {
+        "ref": {
+          "type": "builtIn",
+          "name": "edit"
+        },
+        "modelName": "edit"
+      },
+      "name": "edit",
+      "title": "Edit a file",
       "arguments": {
         "path": "src/main.go",
-        "content": "package main\n"
-      }
+        "old_string": "package example",
+        "new_string": "package main"
+      },
+      "category": "edit"
     },
     "risk": "medium",
-    "reason": "writes a new file"
+    "cause": "workspaceWrite"
   }
 }

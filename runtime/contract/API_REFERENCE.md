@@ -487,7 +487,7 @@ publish one namespaced pattern branch without weakening first-party tags.
 
 | tag | required | optional |
 | --- | --- | --- |
-| `approval` | `itemId`, `runId`, `payload.tool` | `payload.risk`, `payload.reason`, `payload.rememberable` |
+| `approval` | `itemId`, `runId`, `payload.tool`, `payload.cause`, `payload.risk` | — |
 | `question` | `itemId`, `runId`, `payload.question` | — |
 
 ### `InterruptResponseValue`

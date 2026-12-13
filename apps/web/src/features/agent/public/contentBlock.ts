@@ -1,4 +1,4 @@
-import type { Citation, ToolInvocation } from "@flame/runtime-client/wire";
+import type { Citation } from "@flame/runtime-client/wire";
 
 export type BlockStatus = "running" | "complete" | "incomplete";
 
@@ -38,13 +38,6 @@ interface ContentBlockMap {
   reference: { kind: "reference"; label: string; text: string; itemId?: string };
   reasoning: { kind: "reasoning"; itemId: string; text: string; status: BlockStatus };
   tool: { kind: "tool"; itemId: string };
-  approval: {
-    kind: "approval";
-    tool: Pick<ToolInvocation, "name" | "title" | "category" | "arguments">;
-    reason: string;
-    itemId?: string;
-    rememberable?: boolean;
-  };
   question: {
     kind: "question";
     status: BlockStatus;

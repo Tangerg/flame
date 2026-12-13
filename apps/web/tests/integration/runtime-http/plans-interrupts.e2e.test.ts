@@ -243,7 +243,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       throw new Error("runtime did not persist the expected approval interrupt");
     }
     expect(approval.runId).toBe(runId);
-    expect(approval.payload.rememberable).toBe(true);
+    expect(approval.payload).toMatchObject({ cause: "workspaceCommand", risk: "high" });
+    expect(startEvents.at(-1)?.event).toMatchObject({ interrupts: [approval] });
     expect(approval.payload.tool).toMatchObject({
       name: "shell",
       arguments: {
@@ -362,17 +363,24 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     ]);
 
     const waiting = await fixture.client.sessions.snapshot({ sessionId: asSessionId(session.id) });
-    const waitingMaterial = runtimeSessionMaterial(createAgentSharedMaterial(), session.id, waiting);
+    const waitingMaterial = runtimeSessionMaterial(
+      createAgentSharedMaterial(),
+      session.id,
+      waiting,
+    );
     const waitingView = projectAgentSessionSnapshot(waitingMaterial.snapshot);
-    const request = waitingView.messages
-      .flatMap((message) => message.blocks)
-      .find((block) => block.kind === "approval" && block.itemId === approval.itemId);
-    expect(request).toMatchObject({
-      tool: {
-        name: "shell",
-        arguments: approval.payload.tool.arguments,
-      },
-    });
+    const waitingRows = buildTranscriptRows(waitingView, EMPTY_TRANSCRIPT_ROW_CACHE).rows;
+    const requests = waitingRows.flatMap(({ message, facts }) =>
+      planRenderUnits(message.blocks, facts.toolCalls, facts.awaiting),
+    );
+    expect(
+      requests.filter(
+        (unit) =>
+          unit.kind === "block" &&
+          unit.block.kind === "tool" &&
+          unit.block.itemId === approval.itemId,
+      ),
+    ).toMatchObject([{ approval: { rootRunId: runId, request: approval } }]);
 
     const resumed = await fixture.client.runs.resume({
       runId,
@@ -456,25 +464,30 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     const material = runtimeSessionMaterial(createAgentSharedMaterial(), session.id, cold);
     const view = projectAgentSessionSnapshot(material.snapshot);
     const { rows } = buildTranscriptRows(view, EMPTY_TRANSCRIPT_ROW_CACHE);
-    const units = rows
-      .flatMap(({ message, facts }) =>
-        planRenderUnits(message.blocks, facts.toolCalls, facts.awaiting),
-      )
-      .flatMap((unit) => (unit.kind === "wave" ? unit.units : [unit]));
-    const approvalIds = new Set<string>([approval.itemId, siblingApproval.itemId]);
-    const receipts = units.filter(
-      (unit) =>
-        unit.kind === "block" &&
-        unit.block.kind === "approval" &&
-        approvalIds.has(unit.block.itemId ?? ""),
+    const units = rows.flatMap(({ message, facts }) =>
+      planRenderUnits(message.blocks, facts.toolCalls, facts.awaiting),
+    );
+    const approvalIds = new Set([approval.itemId, siblingApproval.itemId]);
+    const receipts = units.flatMap((unit) =>
+      unit.kind === "block" && unit.block.kind === "tool" && approvalIds.has(unit.block.itemId)
+        ? [view.toolCalls[unit.block.itemId]]
+        : [],
     );
     expect(receipts).toMatchObject([
-      { settledTool: { id: approval.itemId, command: "printf approval-edited" } },
-      { settledTool: { id: siblingApproval.itemId, command: "printf approval-sibling" } },
+      { id: approval.itemId, approvalDecision: "approve", command: "printf approval-edited" },
+      {
+        id: siblingApproval.itemId,
+        approvalDecision: "approve",
+        command: "printf approval-sibling",
+      },
     ]);
-    expect(waveToolCalls(units, view.toolCalls).filter((tool) => approvalIds.has(tool.id))).toEqual(
-      [],
+    expect(units.some((unit) => unit.kind === "block" && unit.approval)).toBe(false);
+    const grouped = units.flatMap((unit) =>
+      unit.kind === "wave" ? unit.units : unit.kind === "toolGroup" ? [unit] : [],
     );
+    expect(
+      waveToolCalls(grouped, view.toolCalls).filter((tool) => approvalIds.has(tool.id)),
+    ).toEqual([]);
 
     const rules = await fixture.client.approval.listRules(asSessionId(session.id));
     await Promise.all(rules.rules.map(({ id }) => fixture.client.approval.forgetRule({ id })));

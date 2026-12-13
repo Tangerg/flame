@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (p *interruptPrompts) openApprovalArgumentEditor() {
@@ -26,7 +27,7 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 				p.approvalOverride = override
 				p.approvalArguments = prettyJSON(override.JSON())
 				p.setApprovalPreview(p.approvalPreviewSections())
-				p.setApprovalForm(approvalAllowOnce)
+				p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove})
 				if p.approvalPane.form != nil {
 					_ = p.approvalPane.form.Element().RequestFocusFirst()
 				}

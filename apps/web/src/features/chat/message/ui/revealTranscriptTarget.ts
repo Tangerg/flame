@@ -7,13 +7,13 @@ import {
   TRANSCRIPT_TOOL_ITEM,
   type TranscriptSource,
 } from "@/ui/agent/transcript-source";
-import { BLOCK_ANCHOR_ATTR, interruptBlockAnchor } from "../application/renderUnitAnchor";
+import { BLOCK_ANCHOR_ATTR, itemBlockAnchor } from "../application/renderUnitAnchor";
 
 export function transcriptInterruptMessageId(rows: readonly TranscriptRow[], itemId: string) {
   return rows.find(({ message }) =>
     message.blocks.some(
       (block) =>
-        (block.kind === "approval" || block.kind === "question") && block.itemId === itemId,
+        (block.kind === "tool" || block.kind === "question") && block.itemId === itemId,
     ),
   )?.message.id;
 }
@@ -24,7 +24,7 @@ export function revealTranscriptInterrupt(
   itemId: string,
   signal: AbortSignal,
 ) {
-  const anchor = CSS.escape(interruptBlockAnchor(messageId, itemId));
+  const anchor = CSS.escape(itemBlockAnchor(messageId, itemId));
   return revealTranscriptTarget(
     list,
     messageId,

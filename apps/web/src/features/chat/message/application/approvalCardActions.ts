@@ -26,18 +26,6 @@ function approvalSubmitOptions({
   };
 }
 
-function canRegisterApprovalActions({
-  resumeRunId,
-  itemId,
-  runtimeAvailable = true,
-}: {
-  resumeRunId?: string;
-  itemId?: string;
-  runtimeAvailable?: boolean;
-}): boolean {
-  return Boolean(runtimeAvailable && resumeRunId && itemId);
-}
-
 export function useApprovalCardActions({
   sessionId,
   resumeRunId,
@@ -46,8 +34,8 @@ export function useApprovalCardActions({
   runtimeAvailable,
 }: {
   sessionId: string;
-  resumeRunId?: string;
-  itemId?: string;
+  resumeRunId: string;
+  itemId: string;
   argsEditor?: ApprovalArgsCommitter;
   runtimeAvailable: boolean;
 }): ApprovalCardActionState {
@@ -70,14 +58,13 @@ export function useApprovalCardActions({
     submit("deny");
   }, [submit]);
 
-  const registerable = canRegisterApprovalActions({ resumeRunId, itemId, runtimeAvailable });
   useEffect(() => {
-    if (!registerable) return;
+    if (!runtimeAvailable) return;
     return registerActions({
       approve: () => approve(),
       decline,
     });
-  }, [approve, decline, registerable, registerActions]);
+  }, [approve, decline, runtimeAvailable, registerActions]);
 
   return {
     disabled: !runtimeAvailable || !available,

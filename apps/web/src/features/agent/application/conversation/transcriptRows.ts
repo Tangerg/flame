@@ -2,6 +2,7 @@ import {
   type AgentRunOutcome,
   type AgentRunStatus,
   type AgentSessionView,
+  type AwaitingInterrupt,
   type Message,
   type ToolCall,
 } from "@/features/agent/public/sessionView";
@@ -23,7 +24,7 @@ import {
 export interface TurnFacts {
   toolCalls: Record<string, ToolCall>;
   delegatedRuns: DelegatedRunNarrativesByItemId;
-  awaiting: ReadonlyMap<string, string>;
+  awaiting: ReadonlyMap<string, AwaitingInterrupt>;
 }
 
 type TranscriptRunOwner =
@@ -41,7 +42,7 @@ const NO_TOOL_CALLS: Record<string, ToolCall> = {};
 
 const NO_DELEGATED_RUNS: DelegatedRunNarrativesByItemId = {};
 
-const NO_AWAITING: ReadonlyMap<string, string> = new Map();
+const NO_AWAITING: ReadonlyMap<string, AwaitingInterrupt> = new Map();
 
 const NO_FACTS: TurnFacts = {
   toolCalls: NO_TOOL_CALLS,
@@ -200,17 +201,17 @@ class TurnFactCollector {
   readonly pending: Message[];
   #toolCalls: Record<string, ToolCall> | undefined;
   #delegatedRuns: DelegatedRunNarrativesByItemId | undefined;
-  #awaiting: Map<string, string> | undefined;
+  #awaiting: Map<string, AwaitingInterrupt> | undefined;
   readonly #visitedRuns = new Set<string>();
   readonly #sessionToolCalls: Record<string, ToolCall>;
   readonly #delegated: DelegatedRunNarrativesByItemId;
-  readonly #sessionAwaiting: ReadonlyMap<string, string>;
+  readonly #sessionAwaiting: ReadonlyMap<string, AwaitingInterrupt>;
 
   constructor(
     message: Message,
     sessionToolCalls: Record<string, ToolCall>,
     delegated: DelegatedRunNarrativesByItemId,
-    sessionAwaiting: ReadonlyMap<string, string>,
+    sessionAwaiting: ReadonlyMap<string, AwaitingInterrupt>,
   ) {
     this.identities = [message];
     this.pending = [message];
@@ -244,11 +245,11 @@ class TurnFactCollector {
   #awaitable(block: Message["blocks"][number]): void {
     const itemId = awaitableItemId(block);
     if (itemId === undefined || this.#awaiting?.has(itemId)) return;
-    const resumeRunId = this.#sessionAwaiting.get(itemId);
-    if (resumeRunId === undefined) return;
+    const awaiting = this.#sessionAwaiting.get(itemId);
+    if (awaiting === undefined) return;
     this.#awaiting ??= new Map();
-    this.#awaiting.set(itemId, resumeRunId);
-    this.identities.push(`awaiting:${itemId}:${resumeRunId}`);
+    this.#awaiting.set(itemId, awaiting);
+    this.identities.push(awaiting.rootRunId, awaiting.interrupt);
   }
 
   #toolCall(toolCallId: string): void {
@@ -281,7 +282,7 @@ function readTurnFacts(
   message: Message,
   sessionToolCalls: Record<string, ToolCall>,
   delegated: DelegatedRunNarrativesByItemId,
-  sessionAwaiting: ReadonlyMap<string, string>,
+  sessionAwaiting: ReadonlyMap<string, AwaitingInterrupt>,
 ): { facts: TurnFacts; identities: readonly unknown[] } {
   const collector = new TurnFactCollector(message, sessionToolCalls, delegated, sessionAwaiting);
   for (let cursor = 0; cursor < collector.pending.length; cursor += 1) {
@@ -292,9 +293,7 @@ function readTurnFacts(
 
 function awaitableItemId(block: Message["blocks"][number]): string | undefined {
   switch (block.kind) {
-    case "approval":
     case "question":
-      return block.itemId;
     case "tool":
       return block.itemId;
     default:

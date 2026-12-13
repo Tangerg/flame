@@ -263,6 +263,9 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 		if len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 || pending.Data[0].Interrupts[0].Type != protocol.InterruptApproval {
 			t.Fatalf("approval = %+v", pending.Data)
 		}
+		if prompt := pending.Data[0].Interrupts[0].Payload; prompt == nil || prompt.Cause != protocol.ApprovalCauseExternalTool || prompt.Risk != protocol.ApprovalRiskHigh {
+			t.Fatalf("MCP approval = %+v", prompt)
+		}
 		return protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove}}}}
 	}
 	toolResult := func(runID, name string) protocol.Item {

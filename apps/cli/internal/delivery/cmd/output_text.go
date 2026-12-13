@@ -389,9 +389,7 @@ func (t *textRenderer) interrupted(interrupt conversation.Interrupt) {
 	switch item := interrupt.(type) {
 	case conversation.Approval:
 		t.line("? " + item.Title)
-		if item.Detail != "" {
-			t.block("  ", item.Detail)
-		}
+		t.block("  ", format.ApprovalCause(item.Cause))
 	case conversation.Question:
 		t.line("? " + item.Title)
 		for index, field := range item.Fields {

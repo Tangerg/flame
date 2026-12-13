@@ -1,5 +1,5 @@
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import { type AwaitingInterrupt, type ToolCall } from "@/features/agent/public/sessionView";
 import { isQuestionTool } from "@/features/agent/domain/toolCategory";
 import { isReadOnlyTool } from "@/features/agent/presentation/toolPresentation";
 type Superseded = { superseded: boolean };
@@ -12,7 +12,10 @@ export type MessageRenderUnit =
       block: ContentBlock;
       index: number;
       inlineResult?: true;
-      settledTool?: ToolCall;
+      approval?: {
+        rootRunId: string;
+        request: Extract<AwaitingInterrupt["interrupt"], { type: "approval" }>;
+      };
     } & Superseded)
   | ({ kind: "toolGroup"; tools: ToolCall[] } & Superseded)
   | { kind: "wave"; units: MessageRenderUnit[] };
@@ -31,25 +34,14 @@ const EMPTY_DELEGATING: ReadonlySet<string> = new Set();
 export function planRenderUnits(
   blocks: ContentBlock[],
   toolCalls: Record<string, ToolCall>,
-  awaiting: ReadonlyMap<string, string>,
+  awaiting: ReadonlyMap<string, AwaitingInterrupt>,
   answerFollows = false,
   delegating: ReadonlySet<string> = EMPTY_DELEGATING,
   toolResultPlacement?: (tool: ToolCall) => ToolResultPlacement | undefined,
 ): MessageRenderUnit[] {
   const hasQuestion = blocks.some((block) => block.kind === "question");
-  const toolsWithDecisions = new Map<string, ToolCall>();
-  for (const block of blocks) {
-    const tool = toolOf(block, toolCalls);
-    if (tool?.approvalDecision !== undefined) toolsWithDecisions.set(tool.id, tool);
-  }
-  const approvalOwnedToolCallIds = findApprovalOwnedToolCallIds(
-    blocks,
-    awaiting,
-    toolsWithDecisions,
-  );
   const ownedByInterrupt = (tool: ToolCall) =>
-    approvalOwnedToolCallIds.has(tool.id) ||
-    (hasQuestion && isQuestionTool(tool) && tool.status !== "err" && tool.status !== "denied");
+    hasQuestion && isQuestionTool(tool) && tool.status !== "err" && tool.status !== "denied";
   const answered = answeredAfter(blocks, answerFollows);
   const units: MessageRenderUnit[] = [];
   let wave: PositionedBlock[] = [];
@@ -65,14 +57,15 @@ export function planRenderUnits(
   };
 
   blocks.forEach((block, index) => {
-    const settledTool =
-      block.kind === "approval" && block.itemId !== undefined
-        ? toolsWithDecisions.get(block.itemId)
+    const tool = toolOf(block, toolCalls);
+    const pending = block.kind === "tool" ? awaiting.get(block.itemId) : undefined;
+    const approval =
+      pending?.interrupt.type === "approval"
+        ? { rootRunId: pending.rootRunId, request: pending.interrupt }
         : undefined;
-    const tool = settledTool ?? toolOf(block, toolCalls);
     const placement =
-      tool && (settledTool || !ownedByInterrupt(tool)) ? toolResultPlacement?.(tool) : undefined;
-    if (isProcess(block) && !placement) {
+      tool && !approval && !ownedByInterrupt(tool) ? toolResultPlacement?.(tool) : undefined;
+    if (isProcess(block) && !placement && !approval && !tool?.approvalDecision) {
       wave.push({ block, index });
       return;
     }
@@ -83,7 +76,7 @@ export function planRenderUnits(
       index,
       superseded: answered[index]!,
       inlineResult: placement === "inline" ? true : undefined,
-      ...(settledTool ? { settledTool } : {}),
+      approval,
     });
   });
 
@@ -153,24 +146,6 @@ function planWithinWave(
 
   flushReads();
   return units;
-}
-
-function findApprovalOwnedToolCallIds(
-  blocks: readonly ContentBlock[],
-  awaiting: ReadonlyMap<string, string>,
-  toolsWithDecisions: ReadonlyMap<string, ToolCall>,
-): ReadonlySet<string> {
-  const ids = new Set<string>();
-  for (const block of blocks) {
-    if (
-      block.kind === "approval" &&
-      block.itemId !== undefined &&
-      (awaiting.has(block.itemId) || toolsWithDecisions.has(block.itemId))
-    ) {
-      ids.add(block.itemId);
-    }
-  }
-  return ids;
 }
 
 function toolOf(block: ContentBlock, toolCalls: Record<string, ToolCall>): ToolCall | undefined {

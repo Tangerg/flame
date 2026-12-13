@@ -11,7 +11,6 @@ import { type AgentEventEnvelope } from "@/features/agent/public/events";
 import {
   runtimeAgentEvent,
   runtimeItem,
-  runtimePendingInterruptSet,
   runtimeRunFact,
 } from "@/features/agent/adapters/runtimeAgentFacts";
 import { type AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
@@ -1823,8 +1822,8 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
                   command: "go test -race ./...",
                 },
               },
-              reason: "Run the race detector across the workspace before committing.",
-              rememberable: true,
+              cause: "workspaceCommand",
+              risk: "high",
             },
           },
         ],
@@ -2119,7 +2118,8 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
                 ...toolPresentationForName("shell"),
                 arguments: { command: "go list -deps ./..." },
               },
-              reason: "Inspect the complete dependency graph.",
+              cause: "workspaceCommand",
+              risk: "high",
             },
           },
         ],
@@ -2343,8 +2343,8 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
                 ...toolPresentationForName("shell"),
                 arguments: { command: "rm -rf node_modules .next && pnpm install" },
               },
-              reason: "rm -rf deletes uncommitted build output and cannot be undone.",
-              rememberable: true,
+              cause: "workspaceCommand",
+              risk: "high",
             },
           },
         ],
@@ -2570,7 +2570,6 @@ export function projectRuntimeAgentSnapshot({
     beforeItems: earlierPage?.cursor,
     runs: snapshot.runs.map(runtimeRunFact),
     items: snapshot.items.map(runtimeItem),
-    pendingInterruptSets: snapshot.pendingInterruptSets.map(runtimePendingInterruptSet),
   };
 }
 

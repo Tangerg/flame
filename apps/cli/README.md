@@ -36,6 +36,10 @@ Runtime's default workspace when that flag is omitted. `-C` selects the CLI's
 local configuration and file root for attachments, imports, and exports.
 An unavailable endpoint is a connection failure.
 
+An approval in NDJSON carries `cause` and `risk`. Text, Workbench and ACP
+display the explanation for that cause. A saved Workbench review keeps the
+original cause and risk with the pending decision across restarts.
+
 ## Configuration
 
 The CLI loads one preference file. An explicit `--config` takes precedence over

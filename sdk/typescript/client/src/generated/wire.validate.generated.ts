@@ -25,6 +25,7 @@ export type WireTypeName =
   | "AnnotationSource"
   | "AppliedChange"
   | "ApplyWorktreeHandoffRequest"
+  | "ApprovalCause"
   | "ApprovalDecision"
   | "ApprovalGate"
   | "ApprovalMode"
@@ -558,6 +559,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     digest: text(),
     id: text(),
   }, ["digest", "id"]),
+  ApprovalCause: enumOf(["hook", "workspaceWrite", "workspaceCommand", "networkAccess", "externalTool", "outsideWorkspace", "unknownMutation", "catastrophicCommand", "scriptTools"]),
   ApprovalDecision: enumOf(["approve", "deny"]),
   ApprovalGate: enumOf(["pass", "prompt", "deny"]),
   ApprovalMode: enumOf(["safe", "balanced", "yolo"]),
@@ -1797,13 +1799,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         payload: fields({
           question: absent(),
-        }, ["tool"]),
+        }, ["cause", "risk", "tool"]),
         type: literal("approval"),
       }, ["itemId", "payload", "runId", "type"]),
       fields({
         payload: fields({
-          reason: absent(),
-          rememberable: absent(),
+          cause: absent(),
           risk: absent(),
           tool: absent(),
         }, ["question"]),
@@ -1812,9 +1813,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   InterruptPayload: object({
+    cause: ref(() => CHECKS.ApprovalCause),
     question: ref(() => CHECKS.Question),
-    reason: text(),
-    rememberable: flag(),
     risk: ref(() => CHECKS.ApprovalRisk),
     tool: ref(() => CHECKS.ToolInvocation),
   }, []),

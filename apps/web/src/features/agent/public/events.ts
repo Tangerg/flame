@@ -38,30 +38,10 @@ export interface AgentRunFact {
   finishedAt: string | null;
 }
 
-export type AgentInterrupt =
-  | {
-      type: "approval";
-      itemId: string;
-      runId: string;
-      payload: {
-        reason?: string;
-        rememberable?: boolean;
-        tool: AgentToolInvocation;
-      };
-    }
-  | Extract<Interrupt, { type: "question" }>;
-
-export interface AgentPendingInterruptSet {
-  createdAt: string;
-  interrupts: AgentInterrupt[];
-  rootRunId: string;
-  sessionId: string;
-}
-
 type AgentStreamEvent =
   | { type: "segment.started"; run: AgentRunFact }
   | { type: "segment.progress"; progress: AgentRunProgress }
-  | { type: "segment.finished"; interrupts: AgentInterrupt[]; run: AgentRunFact }
+  | { type: "segment.finished"; interrupts: Interrupt[]; run: AgentRunFact }
   | { type: "item.started"; item: AgentItem }
   | { type: "item.delta"; delta: ItemDelta; itemId: string }
   | { type: "item.completed"; item: AgentItem }

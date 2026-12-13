@@ -20,8 +20,8 @@ type toolAdmission struct {
 	authorizer  interactionToolAuthorizer
 	hooks       interactionToolHooks
 	input       InteractionToolHookInput
-	// declared is set only for run_script; see observedInteractionTool.declaredApproval.
-	declared func(context.Context, tool.Arguments) (tool.SafetyClass, error)
+	// declared is set only for run_script; see observedInteractionTool.scriptRequiresApproval.
+	declared func(context.Context, tool.Arguments) (bool, error)
 }
 
 func (a toolAdmission) prepare(ctx context.Context, callID string) (ToolAuthorizationRequest, ToolAuthorizationDecision, error) {
@@ -43,7 +43,7 @@ func (a toolAdmission) prepare(ctx context.Context, callID string) (ToolAuthoriz
 		return request, ToolAuthorizationDecision{}, errors.Join(tool.ErrInvalidArguments, err)
 	}
 	if a.declared != nil {
-		if request.ScriptTools, err = a.declared(ctx, arguments); err != nil {
+		if request.ScriptRequiresApproval, err = a.declared(ctx, arguments); err != nil {
 			return request, ToolAuthorizationDecision{}, err
 		}
 	}

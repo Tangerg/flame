@@ -46,14 +46,11 @@ func settleResumeAnswers(
 }
 
 func settleResumeAnswer(item transcript.Item, prompt transcript.Prompt, response ResumeResponse) (transcript.Replacement, error) {
-	switch prompt := prompt.(type) {
+	switch prompt.(type) {
 	case transcript.Approval:
 		answer := response.Resolution.Approval()
 		if answer == nil {
 			return transcript.Replacement{}, errors.New("approval response is required")
-		}
-		if answer.RememberScope != "" && !prompt.Rememberable {
-			return transcript.Replacement{}, errors.New("approval cannot be remembered")
 		}
 		return item.ResolveToolApproval(*answer)
 	case transcript.Question:

@@ -19,6 +19,20 @@ func (AgentDocScope) wireEnumValues() []string {
 	}
 }
 
+func (ApprovalCause) wireEnumValues() []string {
+	return []string{
+		string(ApprovalCauseHook),
+		string(ApprovalCauseWorkspaceWrite),
+		string(ApprovalCauseWorkspaceCommand),
+		string(ApprovalCauseNetworkAccess),
+		string(ApprovalCauseExternalTool),
+		string(ApprovalCauseOutsideWorkspace),
+		string(ApprovalCauseUnknownMutation),
+		string(ApprovalCauseCatastrophicCommand),
+		string(ApprovalCauseScriptTools),
+	}
+}
+
 func (ApprovalDecision) wireEnumValues() []string {
 	return []string{
 		string(ApprovalApprove),

@@ -3,34 +3,29 @@ package approval
 import (
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/destructive"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 )
 
 type ToolCallInput struct {
-	Mode            Mode
-	RequireApproval bool
-	SafetyClass     tool.SafetyClass
-	FileMutation    tool.FileMutationScope
-	ShellCommand    string
-	// ScriptTools is the strictest safety class of the Tools a script declares
-	// whose own calls would ask. A running script cannot pause for an answer, so
-	// it asks once, before it runs, in their place.
-	ScriptTools tool.SafetyClass
+	Mode                   Mode
+	Tool                   tool.Ref
+	RequireApproval        bool
+	SafetyClass            tool.SafetyClass
+	FileMutation           tool.FileMutationScope
+	ShellCommand           string
+	ScriptRequiresApproval bool
 }
 
 type ToolCallPlan struct {
 	action      GateAction
 	denial      DenialCause
-	safetyClass tool.SafetyClass
-	risk        tool.RiskLevel
 	promptCause PromptCause
 }
 
-func (t ToolCallPlan) Action() GateAction            { return t.action }
-func (t ToolCallPlan) Denial() DenialCause           { return t.denial }
-func (t ToolCallPlan) SafetyClass() tool.SafetyClass { return t.safetyClass }
-func (t ToolCallPlan) Risk() tool.RiskLevel          { return t.risk }
-func (t ToolCallPlan) PromptCause() PromptCause      { return t.promptCause }
+func (t ToolCallPlan) Action() GateAction       { return t.action }
+func (t ToolCallPlan) Denial() DenialCause      { return t.denial }
+func (t ToolCallPlan) PromptCause() PromptCause { return t.promptCause }
 
 type DenialCause string
 
@@ -42,46 +37,90 @@ const (
 type PromptCause string
 
 const (
-	promptCauseNone                PromptCause = ""
-	PromptCauseNonMutating         PromptCause = "nonMutating"
-	PromptCauseWorkspaceWrite      PromptCause = "workspaceWrite"
-	PromptCauseWorkspaceCommand    PromptCause = "workspaceCommand"
-	PromptCauseNetworkAccess       PromptCause = "networkAccess"
-	promptCauseUnknownSafety       PromptCause = "unknownSafety"
-	PromptCauseOutsideWorkspace    PromptCause = "outsideWorkspace"
-	PromptCauseUnknownMutation     PromptCause = "unknownMutation"
-	PromptCauseCatastrophicCommand PromptCause = "catastrophicCommand"
-	PromptCauseScriptTools         PromptCause = "scriptTools"
+	PromptHook                PromptCause = "hook"
+	PromptWorkspaceWrite      PromptCause = "workspaceWrite"
+	PromptWorkspaceCommand    PromptCause = "workspaceCommand"
+	PromptNetworkAccess       PromptCause = "networkAccess"
+	PromptExternalTool        PromptCause = "externalTool"
+	PromptOutsideWorkspace    PromptCause = "outsideWorkspace"
+	PromptUnknownMutation     PromptCause = "unknownMutation"
+	PromptCatastrophicCommand PromptCause = "catastrophicCommand"
+	PromptScriptTools         PromptCause = "scriptTools"
 )
 
+type RiskLevel string
+
+const (
+	RiskLow    RiskLevel = "low"
+	RiskMedium RiskLevel = "medium"
+	RiskHigh   RiskLevel = "high"
+)
+
+func (c PromptCause) Risk() RiskLevel {
+	switch c {
+	case PromptHook:
+		return RiskLow
+	case PromptWorkspaceWrite:
+		return RiskMedium
+	case PromptWorkspaceCommand, PromptNetworkAccess, PromptExternalTool, PromptOutsideWorkspace,
+		PromptUnknownMutation, PromptCatastrophicCommand, PromptScriptTools:
+		return RiskHigh
+	default:
+		return ""
+	}
+}
+
+func (c PromptCause) Valid() bool { return c.Risk() != "" }
+
 func (t ToolCallInput) Plan() ToolCallPlan {
-	plan := ToolCallPlan{safetyClass: t.SafetyClass}
 	action := GateFor(t.SafetyClass, t.Mode)
-	// Bypass-immune escalation: a mutation escaping the workspace or a high-confidence
-	// catastrophic shell command is confirmed even under an auto-pass mode; a
-	// remembered approval still lets a repeat through.
-	immunity := tool.BypassImmunityFor(t.FileMutation, t.ShellCommand)
-	if action == GatePass && (t.RequireApproval || t.ScriptTools != "" || immunity != tool.BypassAllowed) {
-		action = GatePrompt
+	if action == GateDeny {
+		return ToolCallPlan{action: GateDeny, denial: DenialPlanMode}
 	}
-	plan.action = action
-	switch action {
-	case GateDeny:
-		plan.denial = DenialPlanMode
-	case GatePrompt:
-		plan.risk = t.SafetyClass.Risk()
-		plan.promptCause = promptCauseForSafetyClass(t.SafetyClass)
-		if t.ScriptTools != "" {
-			plan.risk = t.ScriptTools.Risk()
-			plan.promptCause = PromptCauseScriptTools
-		}
-		if immunity != tool.BypassAllowed {
-			plan.risk = tool.RiskHigh
-			plan.promptCause = promptCauseForBypassImmunity(immunity)
-		}
-	case GatePass:
+	if cause := t.escalation(); cause != "" {
+		return ToolCallPlan{action: GatePrompt, promptCause: cause}
 	}
-	return plan
+	if action == GatePass && !t.RequireApproval {
+		return ToolCallPlan{action: GatePass}
+	}
+	return ToolCallPlan{action: GatePrompt, promptCause: t.promptCause()}
+}
+
+// These calls require confirmation even in an automatic mode. A script cannot
+// pause mid-call, so it asks once on behalf of the tools it declares.
+func (t ToolCallInput) escalation() PromptCause {
+	switch t.FileMutation {
+	case tool.FileMutationNone, tool.FileMutationWithinWorkspace:
+	case tool.FileMutationOutsideWorkspace:
+		return PromptOutsideWorkspace
+	default:
+		return PromptUnknownMutation
+	}
+	if destructive.Command(t.ShellCommand) {
+		return PromptCatastrophicCommand
+	}
+	if t.ScriptRequiresApproval {
+		return PromptScriptTools
+	}
+	return ""
+}
+
+func (t ToolCallInput) promptCause() PromptCause {
+	switch t.SafetyClass {
+	case tool.SafetyClassSafe:
+		return PromptHook
+	case tool.SafetyClassWrite:
+		return PromptWorkspaceWrite
+	case tool.SafetyClassExec:
+		if t.Tool.Kind() == tool.MCPKind {
+			return PromptExternalTool
+		}
+		return PromptWorkspaceCommand
+	case tool.SafetyClassNetwork:
+		return PromptNetworkAccess
+	default:
+		return ""
+	}
 }
 
 // A saved denial survives a switch to automatic approval. A saved allowance
@@ -98,35 +137,7 @@ func (t ToolCallPlan) ApplyRule(decision Decision) (ToolCallPlan, error) {
 		return ToolCallPlan{}, fmt.Errorf("approval: unknown gate action %q", t.action)
 	}
 	if decision == Deny {
-		return ToolCallPlan{action: GateDeny, denial: DenialRememberedRule, safetyClass: t.safetyClass}, nil
+		return ToolCallPlan{action: GateDeny, denial: DenialRememberedRule}, nil
 	}
-	return ToolCallPlan{action: GatePass, safetyClass: t.safetyClass}, nil
-}
-
-func promptCauseForSafetyClass(class tool.SafetyClass) PromptCause {
-	switch class {
-	case tool.SafetyClassSafe:
-		return PromptCauseNonMutating
-	case tool.SafetyClassWrite:
-		return PromptCauseWorkspaceWrite
-	case tool.SafetyClassExec:
-		return PromptCauseWorkspaceCommand
-	case tool.SafetyClassNetwork:
-		return PromptCauseNetworkAccess
-	default:
-		return promptCauseUnknownSafety
-	}
-}
-
-func promptCauseForBypassImmunity(immunity tool.BypassImmunity) PromptCause {
-	switch immunity {
-	case tool.BypassImmuneOutsideWorkspace:
-		return PromptCauseOutsideWorkspace
-	case tool.BypassImmuneUnknownMutation:
-		return PromptCauseUnknownMutation
-	case tool.BypassImmuneCatastrophicCommand:
-		return PromptCauseCatastrophicCommand
-	default:
-		return promptCauseNone
-	}
+	return ToolCallPlan{action: GatePass}, nil
 }

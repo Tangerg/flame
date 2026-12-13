@@ -212,6 +212,20 @@
         "id"
       ]
     },
+    "ApprovalCause": {
+      "type": "string",
+      "enum": [
+        "hook",
+        "workspaceWrite",
+        "workspaceCommand",
+        "networkAccess",
+        "externalTool",
+        "outsideWorkspace",
+        "unknownMutation",
+        "catastrophicCommand",
+        "scriptTools"
+      ]
+    },
     "ApprovalDecision": {
       "type": "string",
       "enum": [
@@ -4025,6 +4039,8 @@
                 "question": false
               },
               "required": [
+                "cause",
+                "risk",
                 "tool"
               ]
             },
@@ -4043,8 +4059,7 @@
           "properties": {
             "payload": {
               "properties": {
-                "reason": false,
-                "rememberable": false,
+                "cause": false,
                 "risk": false,
                 "tool": false
               },
@@ -4068,14 +4083,11 @@
     "InterruptPayload": {
       "type": "object",
       "properties": {
+        "cause": {
+          "$ref": "#/$defs/ApprovalCause"
+        },
         "question": {
           "$ref": "#/$defs/Question"
-        },
-        "reason": {
-          "type": "string"
-        },
-        "rememberable": {
-          "type": "boolean"
         },
         "risk": {
           "$ref": "#/$defs/ApprovalRisk"

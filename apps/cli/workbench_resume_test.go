@@ -29,7 +29,8 @@ func TestPendingResumeRetainsEachDecisionAcrossReopen(t *testing.T) {
 			{
 				Interrupt: conversation.Approval{
 					RunID: "run_child", ItemID: approvalItem, Title: "Continue?",
-					Tool: &conversation.ToolCall{Name: "verify", Status: conversation.ToolRunning},
+					Tool:  &conversation.ToolCall{Name: "verify", Status: conversation.ToolRunning},
+					Cause: protocol.ApprovalCauseExternalTool, Risk: protocol.ApprovalRiskHigh,
 				},
 				Answer: conversation.ApprovalAnswer{Decision: protocol.ApprovalApprove},
 			},
@@ -52,6 +53,9 @@ func TestPendingResumeRetainsEachDecisionAcrossReopen(t *testing.T) {
 	}
 	if question, ok := restored.Decisions[0].Interrupt.(conversation.Question); !ok || question.Fields[0].Prompt != "Notes" {
 		t.Fatalf("recovered question = %+v", question)
+	}
+	if prompt, ok := restored.Decisions[1].Interrupt.(conversation.Approval); !ok || prompt.Cause != protocol.ApprovalCauseExternalTool || prompt.Risk != protocol.ApprovalRiskHigh {
+		t.Fatalf("recovered approval = %+v", prompt)
 	}
 	want := conversation.ResumeRun{
 		CommandID: pending.CommandID, RunID: rootRun,

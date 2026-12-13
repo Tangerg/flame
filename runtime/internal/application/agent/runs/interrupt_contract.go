@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 
@@ -27,9 +28,7 @@ type ApprovalPrompt struct {
 	CallID            string
 	Arguments         string
 	SafetyClass       tool.SafetyClass
-	Risk              tool.RiskLevel
-	Reason            string
-	Rememberable      bool
+	Cause             approval.PromptCause
 }
 
 type QuestionPrompt struct {
@@ -95,8 +94,8 @@ func (a ApprovalPrompt) Validate() error {
 	if !a.SafetyClass.Valid() {
 		return fmt.Errorf("runs: unknown approval safety class %q", a.SafetyClass)
 	}
-	if !a.Risk.Valid() {
-		return fmt.Errorf("runs: unknown approval risk %q", a.Risk)
+	if !a.Cause.Valid() {
+		return fmt.Errorf("runs: unknown approval cause %q", a.Cause)
 	}
 	return nil
 }

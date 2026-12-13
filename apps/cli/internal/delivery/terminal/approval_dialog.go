@@ -3,18 +3,18 @@ package terminal
 import (
 	"errors"
 	"fmt"
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"image"
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/oolong/ui/core/scene"
-
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -44,11 +44,8 @@ type approvalDecisionDraft struct {
 	reason string
 }
 
-func (a approvalDecisionDraft) answer(action approvalAction, override *conversation.ToolArgumentOverride) (conversation.ApprovalAnswer, bool) {
-	decision, ok := action.Answer()
-	if !ok {
-		return conversation.ApprovalAnswer{}, false
-	}
+func (a approvalDecisionDraft) answer(action approvalAction, override *conversation.ToolArgumentOverride) conversation.ApprovalAnswer {
+	decision := conversation.ApprovalAnswer{Decision: action.decision, Remember: action.remember}
 	if decision.Decision == protocol.ApprovalDeny {
 		decision.Reason = strings.TrimSpace(a.reason)
 		if decision.Reason == "" {
@@ -57,7 +54,7 @@ func (a approvalDecisionDraft) answer(action approvalAction, override *conversat
 	} else {
 		decision.ArgumentOverride = override.Clone()
 	}
-	return decision, true
+	return decision
 }
 
 func (a *approvalPane) initialize() {
@@ -125,16 +122,8 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction) {
 		draft = &approvalDecisionDraft{}
 		p.approvalDraft = draft
 	}
-	rememberable := approval == nil || approval.Rememberable
-	value, ok := initial.Normalize(rememberable)
-	if !ok {
-		p.approvalDraft = nil
-		p.approvalPane.setForm(nil, nil)
-		p.run.message("invalid approval action")
-		return
-	}
-	draft.choice = value
-	choice := base.NewSelect(base.SelectConfig[approvalAction]{Same: base.Equal[approvalAction], Label: "How should flame proceed?", Initial: value, Options: approvalOptions(rememberable), Rows: approvalChoiceRows})
+	draft.choice = initial
+	choice := base.NewSelect(base.SelectConfig[approvalAction]{Same: base.Equal[approvalAction], Label: "How should flame proceed?", Initial: initial, Options: approvalOptions(), Rows: approvalChoiceRows})
 	reason := base.NewText(base.TextConfig{Label: "Denial feedback (optional)", Placeholder: "Explain what should change before retrying", Initial: draft.reason, Clipboard: p.clipboard})
 	capture := func() bool {
 		if p.review != review || p.approval != approval || p.approvalDraft != draft {
@@ -178,7 +167,7 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 	p.approvalOverride = nil
 	initial := defaultApprovalAction(p.remember())
 	if answer, ok := p.review.CurrentAnswer().(conversation.ApprovalAnswer); ok {
-		initial = approvalActionFromAnswer(answer)
+		initial = approvalAction{answer.Decision, answer.Remember}
 		p.approvalDraft.reason = answer.Reason
 		if answer.ArgumentOverride != nil {
 			p.approvalOverride = answer.ArgumentOverride.Clone()
@@ -196,10 +185,7 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 		}
 	}
 	p.approvalSections = slices.Clone(presentation.Sections)
-	details := []string{p.review.SubmissionFailure(), approval.Detail, presentation.Label}
-	if approval.Risk != "" {
-		details = append(details, "risk: "+string(approval.Risk))
-	}
+	details := []string{p.review.SubmissionFailure(), format.ApprovalCause(approval.Cause), presentation.Label, "risk: " + string(approval.Risk)}
 	p.approvalPane.detail.SetText([]text.Line{text.Of(strings.Join(nonEmptyStrings(details), "\n"), p.approvalPane.theme.Text)})
 	p.setApprovalPreview(p.approvalPreviewSections())
 	p.approvalDialog.Controller().SetDescription(approval.Title)
@@ -264,16 +250,11 @@ func (p *interruptPrompts) answerApproval(action approvalAction) {
 	if approval == nil || draft == nil {
 		return
 	}
-	if action == approvalEditArgs {
+	if action == (approvalAction{}) {
 		p.openApprovalArgumentEditor()
 		return
 	}
-	decision, ok := draft.answer(action, p.approvalOverride)
-	if !ok {
-		p.run.fail(fmt.Errorf("approval action %q is unsupported", action))
-		return
-	}
-	p.submitApproval(decision)
+	p.submitApproval(draft.answer(action, p.approvalOverride))
 }
 
 func (p *interruptPrompts) submitApproval(decision conversation.ApprovalAnswer) {
@@ -293,7 +274,7 @@ func (p *interruptPrompts) backOrCancelApproval() {
 	if p.backInterrupt() {
 		return
 	}
-	p.answerApproval(approvalDenyOnce)
+	p.answerApproval(approvalAction{decision: protocol.ApprovalDeny})
 }
 
 func (p *interruptPrompts) advanceInterruptReview() {

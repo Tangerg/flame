@@ -210,7 +210,8 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 		t.Fatalf("pending approvals = %+v, %v", pending, err)
 	}
 	prompt := pending.Data[0].Interrupts[0]
-	if prompt.Payload == nil || prompt.Payload.Tool == nil || prompt.Payload.Tool.Name != string(builtin.RunScript) || prompt.Payload.Reason != "Lets a script call tools that need your approval." {
+	if prompt.Payload == nil || prompt.Payload.Tool == nil || prompt.Payload.Tool.Name != string(builtin.RunScript) ||
+		prompt.Payload.Cause != protocol.ApprovalCauseScriptTools || prompt.Payload.Risk != protocol.ApprovalRiskHigh {
 		t.Fatalf("approval prompt = %+v", prompt.Payload)
 	}
 	drain(r.Endpoint().Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: started.RunID, Responses: []protocol.InterruptResponse{{

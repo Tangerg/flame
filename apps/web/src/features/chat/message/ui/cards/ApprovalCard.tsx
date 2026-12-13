@@ -1,20 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { prettyJSON } from "@frame/sdk/json";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
-import {
-  approvalDecisionLabel,
-  approvalReasonLabel,
-} from "@/features/agent/public/messagePresentation";
-import { type ApprovalDecision } from "@/features/agent/public/hitl";
 import { type RememberScope } from "@/features/agent/public/hitl";
-import type { ContentBlock } from "@/features/agent/public/contentBlock";
+import type { Interrupt } from "@flame/runtime-client/wire";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useT, type MessageKey } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
 import { Surface } from "@/ui/index";
 import { Well } from "@/ui/index";
-import { AgentActivityDisclosure, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 import { Button, Disclosure, vocab, Dropdown } from "@flame/ui";
 import { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
@@ -24,7 +18,6 @@ import { shellApprovalPreview } from "@/features/chat/message/ui/cards/shellAppr
 import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
 const ac = stylex.create({
-  settled: { minInlineSize: 0 },
   target: { display: "block", marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
   reason: { marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
   shellTiming: { display: "flex", flexWrap: "wrap", columnGap: space.s4, rowGap: space.s1 },
@@ -37,23 +30,12 @@ const ac = stylex.create({
     rowGap: space.s1_5,
   },
   editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  request: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.s2,
-    paddingTop: space.s1,
-    paddingBottom: space.s0_5,
-  },
 });
 
 interface Props {
   sessionId: string;
-  resumeRunId?: string;
-  decision?: ApprovalDecision;
-  tool: Extract<ContentBlock, { kind: "approval" }>["tool"];
-  reason: string;
-  itemId?: string;
-  rememberable?: boolean;
+  resumeRunId: string;
+  request: Extract<Interrupt, { type: "approval" }>;
 }
 
 const REMEMBER_ACTIONS: readonly {
@@ -65,19 +47,14 @@ const REMEMBER_ACTIONS: readonly {
   { scope: "global", labelKey: "approval.action.allowGlobal" },
 ];
 
-export function ApprovalCard({
-  sessionId,
-  resumeRunId,
-  decision,
-  tool,
-  reason,
-  itemId,
-  rememberable = false,
-}: Props) {
+export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
+  const {
+    itemId,
+    payload: { tool, cause },
+  } = request;
   const t = useT();
   const promptId = useId();
   const runtimeAvailable = useRuntimeCommandsAvailable();
-  const [requestOpen, setRequestOpen] = useState(false);
   const descriptionId = useId();
   const args = tool.arguments;
   const keys = Object.keys(args);
@@ -130,48 +107,6 @@ export function ApprovalCard({
   });
 
   const headline = approvalHeadline(t, tool);
-  const explanation = approvalReasonLabel(t, reason);
-
-  // The receipt keeps the request's own title, so adjacent decisions stay distinguishable
-  // after the card collapses and when the session is reopened.
-  if (decision === "approve" || decision === "deny") {
-    const receipt = `${approvalDecisionLabel(t, decision)} · ${headline}`;
-    const target = path ?? command?.split("\n", 1)[0];
-    return (
-      <div
-        role="status"
-        aria-label={receipt}
-        tabIndex={-1}
-        data-slot={SETTLED_APPROVAL_SLOT}
-        data-chrome-focus=""
-        {...stylex.props(ac.settled)}
-      >
-        <AgentActivityDisclosure
-          icon={decision === "approve" ? "check" : "x"}
-          shell="line"
-          ink="dim"
-          label={receipt}
-          revealClippedLabel
-          detail={target ? <span {...stylex.props(face.mono)}>{target}</span> : undefined}
-          open={requestOpen}
-          onOpenChange={setRequestOpen}
-          contentClassName={stylex.props(ac.request).className}
-        >
-          {command || argsText ? (
-            <>
-              {command && (
-                <Well as="code" ink="strong" cap="lg">
-                  {command}
-                </Well>
-              )}
-              {argsText && <Well cap="lg">{argsText}</Well>}
-            </>
-          ) : undefined}
-        </AgentActivityDisclosure>
-      </div>
-    );
-  }
-  if (resumeRunId === undefined) return null;
 
   return (
     <Surface
@@ -179,7 +114,7 @@ export function ApprovalCard({
       inset="none"
       role="group"
       aria-labelledby={promptId}
-      aria-describedby={path || explanation ? descriptionId : undefined}
+      aria-describedby={descriptionId}
       tabIndex={-1}
       data-slot="approval-surface"
       data-chrome-focus=""
@@ -194,18 +129,16 @@ export function ApprovalCard({
           />
           <span {...stylex.props(vocab.wrapText)}>{headline}</span>
         </div>
-        {(path || explanation) && (
-          <div id={descriptionId}>
-            {path && (
-              <bdi dir="ltr" {...stylex.props(ac.target, typeStep.uiSm, face.mono)}>
-                {path}
-              </bdi>
-            )}
-            {explanation && (
-              <div {...stylex.props(ac.reason, vocab.muted, typeStep.uiSm)}>{explanation}</div>
-            )}
+        <div id={descriptionId}>
+          {path && (
+            <bdi dir="ltr" {...stylex.props(ac.target, typeStep.uiSm, face.mono)}>
+              {path}
+            </bdi>
+          )}
+          <div {...stylex.props(ac.reason, vocab.muted, typeStep.uiSm)}>
+            {t(`approval.reason.${cause}`)}
           </div>
-        )}
+        </div>
       </div>
 
       {(command || patch || replacement || canEditArgs || showRecordedArgs) && (
@@ -301,29 +234,27 @@ export function ApprovalCard({
         >
           {t("approval.action.allowOnce")}
         </Button>
-        {rememberable && (
-          <Dropdown>
-            <Button
-              focusableWhenDisabled
-              aria-label={t("approval.action.allowOptions")}
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              disabled={disabled}
-            >
-              <Icon name="chevron-down" size="xs" />
-            </Button>
-            <Dropdown.Popover placement="bottom end">
-              <Dropdown.Menu>
-                {REMEMBER_ACTIONS.map((action) => (
-                  <Dropdown.Item key={action.scope} onClick={() => approve(action.scope)}>
-                    <span {...stylex.props(vocab.truncate)}>{t(action.labelKey)}</span>
-                  </Dropdown.Item>
-                ))}
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
-        )}
+        <Dropdown>
+          <Button
+            focusableWhenDisabled
+            aria-label={t("approval.action.allowOptions")}
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            disabled={disabled}
+          >
+            <Icon name="chevron-down" size="xs" />
+          </Button>
+          <Dropdown.Popover placement="bottom end">
+            <Dropdown.Menu>
+              {REMEMBER_ACTIONS.map((action) => (
+                <Dropdown.Item key={action.scope} onClick={() => approve(action.scope)}>
+                  <span {...stylex.props(vocab.truncate)}>{t(action.labelKey)}</span>
+                </Dropdown.Item>
+              ))}
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </Dropdown>
       </div>
     </Surface>
   );

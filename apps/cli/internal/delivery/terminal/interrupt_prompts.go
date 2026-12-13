@@ -3,6 +3,7 @@ package terminal
 import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/layout"
@@ -62,7 +63,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	}
 	p.approvalPane = approvalPane{theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text)}
 	p.approvalPane.initialize()
-	p.setApprovalForm(approvalAllowOnce)
+	p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove})
 	p.approvalDialog = newPresentationDialog(cfg.stack, kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Tool approval",
@@ -82,7 +83,7 @@ func (p *interruptPrompts) answering() bool {
 func (p *interruptPrompts) decline() bool {
 	switch {
 	case p.approval != nil:
-		p.answerApproval(approvalDenyOnce)
+		p.answerApproval(approvalAction{decision: protocol.ApprovalDeny})
 	case p.questionnaire != nil:
 		p.cancelQuestionnaire()
 	default:

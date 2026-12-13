@@ -61,21 +61,17 @@ func (o *observedInteractionTool) readOnlyScriptTools() map[string]*observedInte
 	return readOnly
 }
 
-var riskOrder = []tool.RiskLevel{tool.RiskLow, tool.RiskMedium, tool.RiskHigh}
-
-// declaredApproval returns the strictest safety class of the Tools a run_script
-// call declares whose own calls would ask, or none when no declared Tool would.
-func (o *observedInteractionTool) declaredApproval(ctx context.Context, arguments tool.Arguments) (tool.SafetyClass, error) {
+func (o *observedInteractionTool) scriptRequiresApproval(ctx context.Context, arguments tool.Arguments) (bool, error) {
 	names, err := toolset.ScriptToolNames(arguments)
 	if err != nil {
-		return "", err
+		return false, err
 	}
 	readOnly := o.readOnlyScriptTools()
-	var strictest tool.SafetyClass
+	var required bool
 	for _, name := range names {
 		target, found := readOnly[name]
 		if !found {
-			return "", fmt.Errorf("%w: %q is not a read-only tool a script can call", tool.ErrInvalidArguments, name)
+			return false, fmt.Errorf("%w: %q is not a read-only tool a script can call", tool.ErrInvalidArguments, name)
 		}
 		class := o.interpreter.SafetyClass(target.ref)
 		asks, err := o.authorizer.AsksForTool(ctx, ToolApprovalScope{
@@ -83,13 +79,11 @@ func (o *observedInteractionTool) declaredApproval(ctx context.Context, argument
 			Tool: target.ref, SourceFingerprint: target.sourceFingerprint, SafetyClass: class,
 		})
 		if err != nil {
-			return "", err
+			return false, err
 		}
-		if asks && (strictest == "" || slices.Index(riskOrder, class.Risk()) > slices.Index(riskOrder, strictest.Risk())) {
-			strictest = class
-		}
+		required = required || asks
 	}
-	return strictest, nil
+	return required, nil
 }
 
 func (s scriptTools) Descriptions() []codemode.Tool {

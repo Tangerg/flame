@@ -4,6 +4,7 @@ import { type AgentSessionView, type Message } from "@/features/agent/public/ses
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 import { blockStatus } from "@/features/agent/application/fold/projections";
 import {
+  appendToTurn,
   appendUserMessage,
   foldCompaction,
   foldQuestion,
@@ -28,14 +29,6 @@ export function onItemStarted(
   source: AgentFoldSource,
 ): AgentSessionView {
   assertItemSource(item, source);
-  const materialized = assertItemProjectionIdentity(state, item);
-  if (
-    item.type !== "userMessage" &&
-    materialized &&
-    !(item.type === "toolCall" && state.toolCalls[item.id]?.status === "running")
-  ) {
-    return state;
-  }
   return foldItem(state, item, source);
 }
 
@@ -51,7 +44,6 @@ const BLOCK_ITEM_TYPES: Partial<Record<ContentBlock["kind"], AgentItem["type"]>>
   image: "agentMessage",
   reasoning: "reasoning",
   tool: "toolCall",
-  approval: "toolCall",
   question: "question",
 };
 
@@ -79,7 +71,10 @@ function projectedIdentities(state: AgentSessionView, itemId: string): Projected
   return identities;
 }
 
-function assertItemProjectionIdentity(state: AgentSessionView, item: AgentItem): boolean {
+export function assertItemProjectionIdentity(
+  state: AgentSessionView,
+  item: Pick<AgentItem, "id" | "runId" | "type">,
+): boolean {
   const identities = projectedIdentities(state, item.id);
   for (const identity of identities) {
     if (identity.type !== item.type || (identity.runId !== null && identity.runId !== item.runId)) {
@@ -139,7 +134,6 @@ export function onItemCompleted(
   source: AgentFoldSource,
 ): AgentSessionView {
   assertItemSource(item, source);
-  assertItemProjectionIdentity(state, item);
   if (item.status === "running") {
     throw new Error(
       `agent.fold.itemCompletedRequiresTerminalStatus:item=${item.id};run=${item.runId};status=${item.status}`,
@@ -153,6 +147,12 @@ function foldItem(
   item: AgentItem,
   source: AgentFoldSource,
 ): AgentSessionView {
+  const present = assertItemProjectionIdentity(state, item);
+  if (present && item.status === "running") {
+    if (item.type !== "toolCall") return state;
+    const existing = state.toolCalls[item.id];
+    if (existing && existing.status !== "running") return state;
+  }
   switch (item.type) {
     case "userMessage":
       return appendUserMessage(state, item);
@@ -160,8 +160,18 @@ function foldItem(
       return foldAgentMessage(state, item, blockStatus(item.status));
     case "reasoning":
       return foldReasoning(state, item, blockStatus(item.status));
-    case "toolCall":
-      return writeToolCall(state, item, source);
+    case "toolCall": {
+      const positioned = present
+        ? state
+        : appendToTurn(
+            state,
+            item.runId,
+            item.id,
+            { kind: "tool", itemId: item.id },
+            item.startedAt,
+          );
+      return writeToolCall(positioned, item, source);
+    }
     case "question":
       return foldQuestion(state, item, blockStatus(item.status));
     case "compaction":

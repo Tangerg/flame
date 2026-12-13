@@ -36,13 +36,3 @@ func (t Tool) Validate() error {
 	}
 	return nil
 }
-
-type SafetyClass string
-
-const (
-	// Network-reaching tools are not safe even when they only read remote state.
-	SafetyClassSafe    SafetyClass = "safe"
-	SafetyClassWrite   SafetyClass = "write"
-	SafetyClassExec    SafetyClass = "exec"
-	SafetyClassNetwork SafetyClass = "network"
-)

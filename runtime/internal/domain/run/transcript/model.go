@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
@@ -242,10 +243,8 @@ func (i Interrupt) Validate() error {
 }
 
 type Approval struct {
-	Tool         ToolInvocation
-	Risk         tool.RiskLevel
-	Reason       string
-	Rememberable bool
+	Tool  ToolInvocation
+	Cause approval.PromptCause
 }
 
 func (a Approval) Validate() error {
@@ -258,8 +257,8 @@ func (a Approval) Validate() error {
 		return errors.New("approval tool must not carry a result")
 	case a.Tool.Offload != nil:
 		return errors.New("approval tool must not carry an offload reference")
-	case !a.Risk.Valid():
-		return fmt.Errorf("approval has unknown risk %q", a.Risk)
+	case !a.Cause.Valid():
+		return fmt.Errorf("approval has unknown cause %q", a.Cause)
 	}
 	return nil
 }

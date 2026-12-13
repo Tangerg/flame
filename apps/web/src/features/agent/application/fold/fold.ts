@@ -1,10 +1,9 @@
-import { type AgentInterrupt, type AgentItem } from "@/features/agent/public/events";
+import { type AgentItem } from "@/features/agent/public/events";
 import { type AgentFoldSource } from "@/features/agent/application/fold/source";
 import { type BlockStatus, type ContentBlock } from "@/features/agent/public/contentBlock";
 import {
   type AgentSessionView,
   type Message,
-  type PendingInterrupt,
   type ToolCall,
 } from "@/features/agent/public/sessionView";
 import {
@@ -122,40 +121,13 @@ export function updateTool(
   return { ...state, toolCalls: { ...state.toolCalls, [id]: fn(existing) } };
 }
 
-export function mergeRunPendingInterrupts(
-  state: AgentSessionView,
-  runId: string,
-  interrupts: readonly PendingInterrupt[],
-): AgentSessionView {
-  if (interrupts.length === 0) return state;
-  if (!state.runsById.has(runId)) {
-    throw new Error(`agent.fold.runMissing:event=interrupt;run=${runId}`);
-  }
-  const existing = state.pendingInterrupts.find((group) => group.runId === runId);
-  const known = new Set(existing?.interrupts.map((interrupt) => interrupt.itemId));
-  const fresh = interrupts.filter((interrupt) => !known.has(interrupt.itemId));
-  if (fresh.length === 0) return state;
-  if (!existing) {
-    return {
-      ...state,
-      pendingInterrupts: [...state.pendingInterrupts, { runId, interrupts: fresh }],
-    };
-  }
-  return {
-    ...state,
-    pendingInterrupts: state.pendingInterrupts.map((group) =>
-      group.runId === runId ? { ...group, interrupts: [...group.interrupts, ...fresh] } : group,
-    ),
-  };
-}
-
 // A run that is no longer waiting has no open interrupt; the Runtime's Pending
 // projection holds them only while their tree is parked.
 export function dropRunPendingInterrupts(state: AgentSessionView, runId: string): AgentSessionView {
-  if (!state.pendingInterrupts.some((group) => group.runId === runId)) return state;
+  if (!state.pendingInterrupts.some((interrupt) => interrupt.runId === runId)) return state;
   return {
     ...state,
-    pendingInterrupts: state.pendingInterrupts.filter((group) => group.runId !== runId),
+    pendingInterrupts: state.pendingInterrupts.filter((interrupt) => interrupt.runId !== runId),
   };
 }
 
@@ -343,45 +315,13 @@ export function foldCompaction(
   return { ...state, messages: [...state.messages, msg] };
 }
 
-export function writeApproval(
-  state: AgentSessionView,
-  item: { id: string; runId: string; createdAt: string },
-  payload: Extract<AgentInterrupt, { type: "approval" }>["payload"],
-): AgentSessionView {
-  const block: ContentBlock = {
-    kind: "approval",
-    itemId: item.id,
-    tool: payload.tool,
-    reason: payload.reason ?? "",
-    rememberable: payload.rememberable ?? false,
-  };
-  return upsertBlock(
-    state,
-    item,
-    (candidate) => candidate.kind === "approval" && candidate.itemId === item.id,
-    () => block,
-    () => block,
-  );
-}
-
 export function writeToolCall(
   state: AgentSessionView,
   item: ItemOf<"toolCall">,
   source: AgentFoldSource,
 ): AgentSessionView {
-  const withBlock =
-    state.toolCalls[item.id] === undefined
-      ? appendToTurn(state, item.runId, item.id, { kind: "tool", itemId: item.id }, item.startedAt)
-      : state;
-  const tool = projectToolCall(item, withBlock.toolCalls[item.id], source);
-  const next = { ...withBlock, toolCalls: { ...withBlock.toolCalls, [item.id]: tool } };
-  return item.approvalDecision === undefined
-    ? next
-    : writeApproval(
-        next,
-        { id: item.id, runId: item.runId, createdAt: item.startedAt },
-        { tool: item.tool },
-      );
+  const tool = projectToolCall(item, state.toolCalls[item.id], source);
+  return { ...state, toolCalls: { ...state.toolCalls, [item.id]: tool } };
 }
 
 function closeAssistantTurn(state: AgentSessionView, runId: string): AgentSessionView {

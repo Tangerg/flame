@@ -8,7 +8,6 @@ import { type AgentSharedMaterial } from "@/features/agent/application/session/s
 import { runtimePlan } from "@/features/agent/adapters/runtimePlan";
 import {
   runtimeItem,
-  runtimePendingInterruptSet,
   runtimeRunFact,
 } from "@/features/agent/adapters/runtimeAgentFacts";
 import { disposeAsyncIterable } from "@/lib/asyncOwnership";
@@ -24,7 +23,7 @@ export function runtimeSessionMaterial(
       items: snapshot.items.map(runtimeItem),
       beforeItems: snapshot.beforeItems,
       runs: snapshot.runs.map(runtimeRunFact),
-      pendingInterruptSets: snapshot.interrupts.map(runtimePendingInterruptSet),
+      pendingInterruptSets: snapshot.interrupts,
       unappliedSteerInputs: snapshot.unappliedSteerInputs,
       ...(plan ? { plan } : {}),
     },

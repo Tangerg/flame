@@ -89,8 +89,11 @@ func (a Approval) Validate() error {
 			problems = append(problems, errors.New("tool is not running"))
 		}
 	}
-	if a.Risk != "" && !slices.Contains([]protocol.ApprovalRisk{protocol.ApprovalRiskLow, protocol.ApprovalRiskMedium, protocol.ApprovalRiskHigh}, a.Risk) {
-		problems = append(problems, fmt.Errorf("risk %q is invalid", a.Risk))
+	if err := protocol.ValidateWireTree(a.Cause); err != nil {
+		problems = append(problems, fmt.Errorf("cause: %w", err))
+	}
+	if err := protocol.ValidateWireTree(a.Risk); err != nil {
+		problems = append(problems, fmt.Errorf("risk: %w", err))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("approval: %w", err)
@@ -107,9 +110,8 @@ func (a Approval) Clone() Approval {
 }
 
 func (a Approval) Equal(other Approval) bool {
-	if a.RunID != other.RunID || a.ItemID != other.ItemID || a.Title != other.Title || a.Detail != other.Detail ||
-		a.Risk != other.Risk ||
-		a.Rememberable != other.Rememberable || (a.Tool == nil) != (other.Tool == nil) {
+	if a.RunID != other.RunID || a.ItemID != other.ItemID || a.Title != other.Title || a.Cause != other.Cause ||
+		a.Risk != other.Risk || (a.Tool == nil) != (other.Tool == nil) {
 		return false
 	}
 	return a.Tool == nil || a.Tool.Equal(*other.Tool)
@@ -207,9 +209,6 @@ func ValidateAnswer(interrupt Interrupt, answer Answer) error {
 		provided, ok := answer.(ApprovalAnswer)
 		if !ok {
 			return errors.New("approval requires an approval answer")
-		}
-		if !item.Rememberable && provided.Remember != "" {
-			return errors.New("approval cannot be remembered")
 		}
 		return provided.Validate()
 	case Question:

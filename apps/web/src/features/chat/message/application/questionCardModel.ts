@@ -36,7 +36,7 @@ export function pendingQuestionRequest(
       if (block.kind !== "question" || block.answered || block.questions.length === 0) continue;
       const { itemId } = block;
       if (itemId === undefined) continue;
-      const resumeRunId = facts.awaiting.get(itemId);
+      const resumeRunId = facts.awaiting.get(itemId)?.rootRunId;
       if (resumeRunId !== undefined) return { block, resumeRunId, itemId };
     }
   }

@@ -39,19 +39,18 @@ type ToolAuthorizationRequest struct {
 	SessionID identity.SessionID
 	// A rule keyed by an isolated Run's scratch copy would never match the project
 	// again.
-	WorkspaceCWD      string
-	CallID            string
-	Tool              tool.Ref
-	Title             string
-	QualifiedName     bool
-	SourceFingerprint framevalue.Digest
-	Arguments         tool.Arguments
-	SafetyClass       tool.SafetyClass
-	FileMutation      tool.FileMutationScope
-	ShellCommand      string
-	RequireApproval   bool
-	// ScriptTools is set for run_script; see approval.ToolCallInput.
-	ScriptTools tool.SafetyClass
+	WorkspaceCWD           string
+	CallID                 string
+	Tool                   tool.Ref
+	Title                  string
+	QualifiedName          bool
+	SourceFingerprint      framevalue.Digest
+	Arguments              tool.Arguments
+	SafetyClass            tool.SafetyClass
+	FileMutation           tool.FileMutationScope
+	ShellCommand           string
+	RequireApproval        bool
+	ScriptRequiresApproval bool
 }
 
 // ToolApprovalScope names a Tool without a call, for a script that declares it.

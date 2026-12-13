@@ -557,6 +557,11 @@ those exact identities; Runtime owns admission and continuation. Closing a
 client releases its transport and projection resources. It does not stop the
 Runtime or cancel accepted execution. Cancellation is an explicit command.
 
+A tool Item has one transcript position. While its tree waits, the open
+interrupt supplies the invocation and approval cause at that position. A
+settled Item shows its recorded decision and effective arguments there. The
+fold never reconstructs an approval request from a verdict.
+
 An accepted resume settles local submission identity, then replaces its original
 transport with the existing atomic Session snapshot and Run tail. Answers,
 approval decisions, and pending interrupts come from that material and subsequent

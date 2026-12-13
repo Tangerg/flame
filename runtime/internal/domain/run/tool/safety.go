@@ -1,11 +1,13 @@
 package tool
 
-type RiskLevel string
+type SafetyClass string
 
 const (
-	RiskLow    RiskLevel = "low"
-	RiskMedium RiskLevel = "medium"
-	RiskHigh   RiskLevel = "high"
+	// Network-reaching tools are not safe even when they only read remote state.
+	SafetyClassSafe    SafetyClass = "safe"
+	SafetyClassWrite   SafetyClass = "write"
+	SafetyClassExec    SafetyClass = "exec"
+	SafetyClassNetwork SafetyClass = "network"
 )
 
 func (s SafetyClass) Valid() bool {
@@ -17,24 +19,16 @@ func (s SafetyClass) Valid() bool {
 	}
 }
 
-// An unknown class is high risk so an uninitialized or future value never weakens
-// a prompt.
-func (s SafetyClass) Risk() RiskLevel {
-	switch s {
-	case SafetyClassSafe:
-		return RiskLow
-	case SafetyClassWrite:
-		return RiskMedium
-	default:
-		return RiskHigh
-	}
-}
+type FileMutationScope string
 
-func (r RiskLevel) Valid() bool {
-	switch r {
-	case RiskLow, RiskMedium, RiskHigh:
-		return true
-	default:
-		return false
-	}
+const (
+	FileMutationNone             FileMutationScope = "none"
+	FileMutationWithinWorkspace  FileMutationScope = "withinWorkspace"
+	FileMutationOutsideWorkspace FileMutationScope = "outsideWorkspace"
+	FileMutationUnknown          FileMutationScope = "unknown"
+)
+
+func (f FileMutationScope) Valid() bool {
+	return f == FileMutationNone || f == FileMutationWithinWorkspace ||
+		f == FileMutationOutsideWorkspace || f == FileMutationUnknown
 }

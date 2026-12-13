@@ -4,7 +4,7 @@ import {
   type AgentSessionViewEntry,
   type AgentSessionViewPort,
 } from "@/features/agent/application/session/sessionAccess";
-import { selectAwaitingGroups } from "@/features/agent/application/view/awaitingInterrupts";
+import { selectAwaitingInterrupts } from "@/features/agent/application/view/awaitingInterrupts";
 
 type BatchPhase = "collecting" | "opening" | "accepted";
 export type InterruptResponseState = "unsubmitted" | "pending" | "accepted";
@@ -63,9 +63,11 @@ const batchKey = (sessionId: string, rootRunId: string) => tupleKey(sessionId, r
 
 function openResponseIds(entry: AgentSessionViewEntry | undefined, rootRunId: string): string[] {
   if (!entry) return [];
-  return selectAwaitingGroups(entry.view)
-    .filter((group) => group.rootRunId === rootRunId)
-    .flatMap((group) => group.interrupts.map((interrupt) => interrupt.itemId));
+  const ids: string[] = [];
+  for (const [itemId, pending] of selectAwaitingInterrupts(entry.view)) {
+    if (pending.rootRunId === rootRunId) ids.push(itemId);
+  }
+  return ids;
 }
 
 export class InterruptResponseCoordinator {

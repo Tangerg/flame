@@ -335,12 +335,26 @@ const (
 	ApprovalRiskHigh   ApprovalRisk = "high"
 )
 
+//flame:enum
+type ApprovalCause string
+
+const (
+	ApprovalCauseHook                ApprovalCause = "hook"
+	ApprovalCauseWorkspaceWrite      ApprovalCause = "workspaceWrite"
+	ApprovalCauseWorkspaceCommand    ApprovalCause = "workspaceCommand"
+	ApprovalCauseNetworkAccess       ApprovalCause = "networkAccess"
+	ApprovalCauseExternalTool        ApprovalCause = "externalTool"
+	ApprovalCauseOutsideWorkspace    ApprovalCause = "outsideWorkspace"
+	ApprovalCauseUnknownMutation     ApprovalCause = "unknownMutation"
+	ApprovalCauseCatastrophicCommand ApprovalCause = "catastrophicCommand"
+	ApprovalCauseScriptTools         ApprovalCause = "scriptTools"
+)
+
 type InterruptPayload struct {
-	Tool         *ToolInvocation `json:"tool,omitzero"`
-	Risk         ApprovalRisk    `json:"risk,omitempty"`
-	Reason       string          `json:"reason,omitempty"`
-	Rememberable bool            `json:"rememberable,omitzero"`
-	Question     *Question       `json:"question,omitzero"`
+	Tool     *ToolInvocation `json:"tool,omitzero"`
+	Risk     ApprovalRisk    `json:"risk,omitempty"`
+	Cause    ApprovalCause   `json:"cause,omitempty"`
+	Question *Question       `json:"question,omitzero"`
 }
 
 type Interrupt struct {

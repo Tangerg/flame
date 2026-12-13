@@ -3,7 +3,7 @@ import { type AgentSessionView } from "@/features/agent/public/sessionView";
 import { type AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
 import { reduceDurableItem } from "@/features/agent/application/fold/reducer";
 import { foldRunSnapshot } from "@/features/agent/application/fold/runSnapshot";
-import { foldPendingInterruptSet } from "@/features/agent/application/fold/pendingInterruptSnapshot";
+import { foldInterrupts } from "@/features/agent/application/fold/interruptMaterialization";
 import { onPlanUpdated } from "@/features/agent/application/fold/planHandlers";
 import { messageContentBlocks } from "@/features/agent/application/fold/projections";
 export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): AgentSessionView {
@@ -11,7 +11,7 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
   for (const run of snapshot.runs) view = foldRunSnapshot(view, run);
   for (const item of snapshot.items) view = reduceDurableItem(view, item);
   for (const pending of snapshot.pendingInterruptSets) {
-    view = foldPendingInterruptSet(view, pending);
+    view = foldInterrupts(view, pending.interrupts, pending.createdAt);
   }
   for (const accepted of snapshot.unappliedSteerInputs ?? []) {
     view = {

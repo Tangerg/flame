@@ -45,8 +45,7 @@ func (o OpenInterrupt) project(item transcript.Item) (transcript.Interrupt, erro
 			return transcript.Interrupt{}, fmt.Errorf("is not a ToolCall awaiting a verdict")
 		}
 		projected.Prompt = transcript.Approval{
-			Tool: call.Invocation, Risk: o.Approval.Risk,
-			Reason: o.Approval.Reason, Rememberable: o.Approval.Rememberable,
+			Tool: call.Invocation, Cause: o.Approval.Cause,
 		}
 	case run.InterruptQuestion:
 		question, present := item.Question()

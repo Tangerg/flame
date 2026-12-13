@@ -84,16 +84,14 @@ type interruptWire struct {
 }
 
 type approvalPromptWire struct {
-	Tool              tool.Ref          `json:"tool"`
-	Title             string            `json:"title,omitempty"`
-	QualifiedName     bool              `json:"qualifiedName,omitzero"`
-	SourceFingerprint framevalue.Digest `json:"sourceFingerprint,omitzero"`
-	CallID            string            `json:"callId"`
-	Arguments         string            `json:"arguments"`
-	SafetyClass       tool.SafetyClass  `json:"safetyClass"`
-	Risk              tool.RiskLevel    `json:"risk"`
-	Reason            string            `json:"reason,omitempty"`
-	Rememberable      bool              `json:"rememberable,omitzero"`
+	Tool              tool.Ref             `json:"tool"`
+	Title             string               `json:"title,omitempty"`
+	QualifiedName     bool                 `json:"qualifiedName,omitzero"`
+	SourceFingerprint framevalue.Digest    `json:"sourceFingerprint,omitzero"`
+	CallID            string               `json:"callId"`
+	Arguments         string               `json:"arguments"`
+	SafetyClass       tool.SafetyClass     `json:"safetyClass"`
+	Cause             approval.PromptCause `json:"cause"`
 }
 
 type questionPromptWire struct {
@@ -121,10 +119,7 @@ func promptWireFrom(interrupt runs.Interrupt) interruptWire {
 	result := interruptWire{Kind: interrupt.Type()}
 	switch prompt := interrupt.(type) {
 	case runs.ApprovalPrompt:
-		result.Approval = &approvalPromptWire{
-			Tool: prompt.Tool, Title: prompt.Title, QualifiedName: prompt.QualifiedName, SourceFingerprint: prompt.SourceFingerprint, CallID: prompt.CallID, Arguments: prompt.Arguments,
-			SafetyClass: prompt.SafetyClass, Risk: prompt.Risk, Reason: prompt.Reason, Rememberable: prompt.Rememberable,
-		}
+		result.Approval = new(approvalPromptWire(prompt))
 	case runs.QuestionPrompt:
 		result.Question = &questionPromptWire{
 			ToolName: prompt.ToolName, Arguments: prompt.Arguments,
@@ -137,11 +132,7 @@ func promptWireFrom(interrupt runs.Interrupt) interruptWire {
 func (i interruptWire) interrupt() (runs.Interrupt, error) {
 	switch {
 	case i.Kind == run.InterruptApproval && i.Approval != nil && i.Question == nil:
-		prompt := i.Approval
-		return runs.ApprovalPrompt{
-			Tool: prompt.Tool, Title: prompt.Title, QualifiedName: prompt.QualifiedName, SourceFingerprint: prompt.SourceFingerprint, CallID: prompt.CallID, Arguments: prompt.Arguments,
-			SafetyClass: prompt.SafetyClass, Risk: prompt.Risk, Reason: prompt.Reason, Rememberable: prompt.Rememberable,
-		}, nil
+		return runs.ApprovalPrompt(*i.Approval), nil
 	case i.Kind == run.InterruptQuestion && i.Question != nil && i.Approval == nil:
 		return runs.QuestionPrompt{
 			ToolName: i.Question.ToolName, Arguments: i.Question.Arguments,

@@ -17,8 +17,8 @@ interface ApprovalSubmit {
 
 export function useApprovalSubmit(
   sessionId: string,
-  rootRunId?: string,
-  itemId?: string,
+  rootRunId: string,
+  itemId: string,
 ): ApprovalSubmit {
   const { state, available, submit: respond } = useInterruptResume(sessionId, rootRunId, itemId);
 
@@ -37,7 +37,6 @@ export function useApprovalSubmit(
   const { approvalActions } = useAgentDependencies();
   const registerActions = useCallback(
     (actions: ApprovalActions) => {
-      if (!rootRunId || !itemId) return () => undefined;
       return approvalActions.register({ sessionId, rootRunId, itemId }, actions);
     },
     [approvalActions, itemId, rootRunId, sessionId],

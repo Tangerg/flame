@@ -2216,14 +2216,15 @@ func (i Interrupt) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "approval"), "itemId", object),
 		requiredWhen(object.equals("type", "approval"), "runId", object),
 		requiredWhen(object.equals("type", "approval"), "payload.tool", object),
+		requiredWhen(object.equals("type", "approval"), "payload.cause", object),
+		requiredWhen(object.equals("type", "approval"), "payload.risk", object),
 		forbiddenWhen(object.equals("type", "approval"), "payload.question", object),
 		requiredWhen(object.equals("type", "question"), "itemId", object),
 		requiredWhen(object.equals("type", "question"), "runId", object),
 		requiredWhen(object.equals("type", "question"), "payload.question", object),
 		forbiddenWhen(object.equals("type", "question"), "payload.tool", object),
+		forbiddenWhen(object.equals("type", "question"), "payload.cause", object),
 		forbiddenWhen(object.equals("type", "question"), "payload.risk", object),
-		forbiddenWhen(object.equals("type", "question"), "payload.reason", object),
-		forbiddenWhen(object.equals("type", "question"), "payload.rememberable", object),
 	)
 	return violations
 }

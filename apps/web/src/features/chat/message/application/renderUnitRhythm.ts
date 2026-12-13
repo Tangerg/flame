@@ -4,7 +4,7 @@ type UnitVoice = "process" | "prose" | "panel";
 function unitVoice(unit: MessageRenderUnit): UnitVoice {
   if (unit.kind === "wave" || unit.kind === "toolGroup") return "process";
   if (unit.inlineResult) return "panel";
-  if (unit.settledTool) return "process";
+  if (unit.approval) return "panel";
   switch (unit.block.kind) {
     case "text":
       return "prose";
@@ -12,7 +12,6 @@ function unitVoice(unit: MessageRenderUnit): UnitVoice {
     case "reasoning":
     case "compaction":
       return "process";
-    case "approval":
     case "question":
     case "image":
     case "reference":

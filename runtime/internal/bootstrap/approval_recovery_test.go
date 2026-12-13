@@ -85,8 +85,21 @@ func TestRememberedApprovalsFollowTheirInterruptsAcrossDuplicateToolCallIDs(t *t
 	}
 	responses := make([]protocol.InterruptResponse, 0, len(pending.Data[0].Interrupts))
 	for _, interrupt := range pending.Data[0].Interrupts {
-		if interrupt.Type != protocol.InterruptApproval || !interrupt.Payload.Rememberable {
+		if interrupt.Type != protocol.InterruptApproval || interrupt.Payload == nil || interrupt.Payload.Tool == nil {
 			t.Fatalf("unexpected interrupt: %+v", interrupt)
+		}
+		prompt := interrupt.Payload
+		switch builtin.Name(prompt.Tool.Name) {
+		case builtin.Shell:
+			if prompt.Cause != protocol.ApprovalCauseWorkspaceCommand || prompt.Risk != protocol.ApprovalRiskHigh {
+				t.Fatalf("shell approval = %+v", prompt)
+			}
+		case builtin.Edit:
+			if prompt.Cause != protocol.ApprovalCauseWorkspaceWrite || prompt.Risk != protocol.ApprovalRiskMedium {
+				t.Fatalf("edit approval = %+v", prompt)
+			}
+		default:
+			t.Fatalf("unexpected tool %q", prompt.Tool.Name)
 		}
 		responses = append(responses, protocol.InterruptResponse{ItemID: interrupt.ItemID, Response: protocol.InterruptResponseValue{
 			Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalDeny,
@@ -403,6 +416,9 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
 		t.Fatalf("restored approval = %+v, %v", pending, err)
+	}
+	if prompt := pending.Data[0].Interrupts[0].Payload; prompt == nil || prompt.Cause != protocol.ApprovalCauseWorkspaceCommand || prompt.Risk != protocol.ApprovalRiskHigh {
+		t.Fatalf("restored command approval = %+v", prompt)
 	}
 	_, events, err = api.ResumeRun(ctx, protocol.ResumeRunRequest{
 		RunID: started.RunID,

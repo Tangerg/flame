@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
@@ -50,12 +51,10 @@ type OpenInterrupt struct {
 
 type ApprovalReview struct {
 	// Edited arguments do not change the identity of the original Tool call.
-	ToolCallID        string            `json:"toolCallId"`
-	ToolRef           tool.Ref          `json:"toolRef"`
-	SourceFingerprint framevalue.Digest `json:"sourceFingerprint,omitzero"`
-	Risk              tool.RiskLevel    `json:"risk"`
-	Reason            string            `json:"reason,omitempty"`
-	Rememberable      bool              `json:"rememberable,omitzero"`
+	ToolCallID        string               `json:"toolCallId"`
+	ToolRef           tool.Ref             `json:"toolRef"`
+	SourceFingerprint framevalue.Digest    `json:"sourceFingerprint,omitzero"`
+	Cause             approval.PromptCause `json:"cause"`
 }
 
 func (o OpenInterrupt) Type() run.InterruptType {
@@ -197,8 +196,8 @@ func (p Pending) validatedMembers() (map[string]Continuation, error) {
 }
 
 func (a ApprovalReview) validate() error {
-	if !a.Risk.Valid() {
-		return fmt.Errorf("unknown risk %q", a.Risk)
+	if !a.Cause.Valid() {
+		return fmt.Errorf("unknown cause %q", a.Cause)
 	}
 	if err := ValidateInvocation(a.ToolCallID); err != nil {
 		return err

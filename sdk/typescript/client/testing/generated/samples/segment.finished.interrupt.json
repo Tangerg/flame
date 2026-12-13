@@ -30,13 +30,24 @@
         "type": "approval",
         "payload": {
           "tool": {
+            "source": {
+              "ref": {
+                "type": "builtIn",
+                "name": "shell"
+              },
+              "modelName": "shell"
+            },
             "name": "shell",
+            "title": "Run a command",
             "arguments": {
-              "command": "rm -rf build"
-            }
+              "command": "go test ./...",
+              "description": "Run the Go tests"
+            },
+            "category": "shell",
+            "resultShape": "command"
           },
           "risk": "high",
-          "reason": "destructive command"
+          "cause": "workspaceCommand"
         }
       }
     ]

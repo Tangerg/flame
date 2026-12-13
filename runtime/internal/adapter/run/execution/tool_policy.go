@@ -55,12 +55,13 @@ func (t *ToolAuthorizer) AuthorizeTool(
 		return ToolAuthorizationDecision{}, fmt.Errorf("execution: read Tool approval mode: %w", err)
 	}
 	plan := (approval.ToolCallInput{
-		Mode:            mode,
-		RequireApproval: request.RequireApproval,
-		SafetyClass:     request.SafetyClass,
-		FileMutation:    request.FileMutation,
-		ShellCommand:    request.ShellCommand,
-		ScriptTools:     request.ScriptTools,
+		Mode:                   mode,
+		Tool:                   request.Tool,
+		RequireApproval:        request.RequireApproval,
+		SafetyClass:            request.SafetyClass,
+		FileMutation:           request.FileMutation,
+		ShellCommand:           request.ShellCommand,
+		ScriptRequiresApproval: request.ScriptRequiresApproval,
 	}).Plan()
 	if plan.Action() != approval.GateDeny {
 		subject, err := t.subjects.ApprovalSubject(request.Tool, request.Arguments)
@@ -84,13 +85,14 @@ func (t *ToolAuthorizer) AuthorizeTool(
 		return denyTool(approvalDenialMessage(plan.Denial(), request.Tool.PublishedName(request.QualifiedName))), nil
 	case approval.GatePrompt:
 		prompt := runs.ApprovalPrompt{
-			CallID: request.CallID,
-			Tool:   request.Tool, Title: request.Title, QualifiedName: request.QualifiedName, SourceFingerprint: request.SourceFingerprint,
-			Arguments:    request.Arguments.Canonical(),
-			SafetyClass:  plan.SafetyClass(),
-			Risk:         plan.Risk(),
-			Reason:       approvalPromptReason(plan.PromptCause()),
-			Rememberable: true,
+			CallID:            request.CallID,
+			Tool:              request.Tool,
+			Title:             request.Title,
+			QualifiedName:     request.QualifiedName,
+			SourceFingerprint: request.SourceFingerprint,
+			Arguments:         request.Arguments.Canonical(),
+			SafetyClass:       request.SafetyClass,
+			Cause:             plan.PromptCause(),
 		}
 		return askToolApproval(prompt)
 	default:
@@ -107,7 +109,7 @@ func (t *ToolAuthorizer) AsksForTool(ctx context.Context, scope ToolApprovalScop
 	if err != nil {
 		return false, fmt.Errorf("execution: read Tool approval mode: %w", err)
 	}
-	plan := (approval.ToolCallInput{Mode: mode, SafetyClass: scope.SafetyClass, FileMutation: tool.FileMutationNone}).Plan()
+	plan := (approval.ToolCallInput{Mode: mode, Tool: scope.Tool, SafetyClass: scope.SafetyClass, FileMutation: tool.FileMutationNone}).Plan()
 	if plan.Action() != approval.GatePrompt {
 		return false, nil
 	}
@@ -248,29 +250,6 @@ func approvalDenialMessage(denial approval.DenialCause, toolName string) string 
 		return "Denied by an approval rule the user saved."
 	default:
 		return "Denied by the approval policy."
-	}
-}
-
-func approvalPromptReason(cause approval.PromptCause) string {
-	switch cause {
-	case approval.PromptCauseNonMutating:
-		return "Reads data without changing the workspace."
-	case approval.PromptCauseWorkspaceWrite:
-		return "Modifies files in the workspace."
-	case approval.PromptCauseWorkspaceCommand:
-		return "Runs commands in the workspace."
-	case approval.PromptCauseNetworkAccess:
-		return "Accesses network resources."
-	case approval.PromptCauseOutsideWorkspace:
-		return "Targets a path outside the workspace directory."
-	case approval.PromptCauseUnknownMutation:
-		return "Has filesystem mutation targets that could not be verified."
-	case approval.PromptCauseCatastrophicCommand:
-		return "Runs a high-confidence catastrophic shell command."
-	case approval.PromptCauseScriptTools:
-		return "Lets a script call tools that need your approval."
-	default:
-		return "Has an unknown safety classification."
 	}
 }
 

@@ -83,13 +83,12 @@ var ErrSteerReceiptUnavailable = errors.New("steer acceptance receipt is unavail
 type Interrupt interface{ isInterrupt() }
 
 type Approval struct {
-	RunID        string                `json:"runId"`
-	ItemID       string                `json:"itemId"`
-	Title        string                `json:"title"`
-	Detail       string                `json:"detail"`
-	Tool         *ToolCall             `json:"tool"`
-	Risk         protocol.ApprovalRisk `json:"risk"`
-	Rememberable bool                  `json:"rememberable"`
+	RunID  string                 `json:"runId"`
+	ItemID string                 `json:"itemId"`
+	Title  string                 `json:"title"`
+	Cause  protocol.ApprovalCause `json:"cause"`
+	Tool   *ToolCall              `json:"tool"`
+	Risk   protocol.ApprovalRisk  `json:"risk"`
 }
 
 type Question struct {

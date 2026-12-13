@@ -110,8 +110,8 @@ func projectInterrupt(value protocol.Interrupt) (conversation.Interrupt, error) 
 			title += " · " + declared
 		}
 		return conversation.Approval{
-			RunID: value.RunID, ItemID: value.ItemID, Title: title, Detail: value.Payload.Reason,
-			Tool: &tool, Risk: value.Payload.Risk, Rememberable: value.Payload.Rememberable,
+			RunID: value.RunID, ItemID: value.ItemID, Title: title,
+			Tool: &tool, Risk: value.Payload.Risk, Cause: value.Payload.Cause,
 		}, nil
 	case protocol.InterruptQuestion:
 		return projectQuestion(value.RunID, value.ItemID, value.Payload.Question)

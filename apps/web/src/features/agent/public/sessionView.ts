@@ -4,12 +4,11 @@ import {
   type MessagePhase as AgentMessagePhase,
   type ToolCategory,
   type RunStatus as AgentRunStatus,
-  type InterruptType as PendingInterruptType,
   type UnresolvedEffectCause,
 } from "@/foundation/protocolValues.generated";
 export type { AgentMessagePhase, AgentRunStatus };
 import { type CapturedToolResult, type RecordedFileChange } from "@flame/component-sdk";
-import type { UserInputOrigin } from "@flame/runtime-client/wire";
+import type { Interrupt, UserInputOrigin } from "@flame/runtime-client/wire";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 type MessageRole = "user" | "assistant" | "system";
 
@@ -145,14 +144,9 @@ export interface AgentRunView {
   finishedAt: string | null;
 }
 
-export interface PendingInterrupt {
-  itemId: string;
-  type: PendingInterruptType;
-}
-
-interface PendingInterruptGroup {
-  runId: string;
-  interrupts: PendingInterrupt[];
+export interface AwaitingInterrupt {
+  rootRunId: string;
+  interrupt: Interrupt;
 }
 
 export interface AgentSessionView {
@@ -162,7 +156,7 @@ export interface AgentSessionView {
   /** Iteration preserves Runtime snapshot and subsequent Run admission order. */
   runsById: ReadonlyMap<string, AgentRunView>;
   assistantTurnByRunId: Record<string, string>;
-  pendingInterrupts: PendingInterruptGroup[];
+  pendingInterrupts: readonly Interrupt[];
   plan: AgentPlan | null;
   shared: Record<string, unknown>;
 }

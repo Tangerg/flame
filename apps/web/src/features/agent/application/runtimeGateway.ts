@@ -1,6 +1,7 @@
 import type {
   ForkWorktreeConfirmation,
   InputBlock,
+  PendingInterruptSet,
   RollbackSessionResponse,
   SessionForkPreview,
   SteerInput,
@@ -10,7 +11,6 @@ import { type ApprovalRuleDecision, type RestoreType } from "@/foundation/protoc
 export type { RestoreType };
 import {
   type AgentItem,
-  type AgentPendingInterruptSet,
   type AgentRunFact,
 } from "@/features/agent/public/events";
 import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
@@ -31,7 +31,7 @@ export interface AgentHistoryPage {
 }
 
 export interface AgentSessionSnapshot extends AgentHistoryPage {
-  pendingInterruptSets: AgentPendingInterruptSet[];
+  pendingInterruptSets: PendingInterruptSet[];
   plan?: AgentPlan;
   unappliedSteerInputs?: AgentSteerInput[];
 }

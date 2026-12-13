@@ -4,7 +4,6 @@ import { type ToolCall } from "@/features/agent/public/sessionView";
 import { AgentActivityDisclosure, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 import {
   approvalDecisionLabel,
-  approvalReasonLabel,
   type ToolMetaItem,
 } from "@/features/agent/public/messagePresentation";
 import { useT } from "@/lib/i18n/index";
@@ -13,7 +12,7 @@ import { toolCallIconFor } from "@/features/agent/public/toolIcon";
 import { InlineToolResult, ToolPreview } from "@/features/chat/tools/ui/ToolPreview";
 import { type ToolResultRendererSpec } from "@/features/chat/public/tools/types";
 import { ToolText } from "@/ui/agent/index";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { toolMetaInk } from "@/features/chat/tools/ui/toolMetaInk";
 import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import {
@@ -27,7 +26,6 @@ import {
 interface Props {
   tool: ToolCall;
   inlineRenderer?: ToolResultRendererSpec;
-  approvalRequest?: { reason: string };
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   children?: ReactNode;
@@ -37,7 +35,6 @@ const tc = stylex.create({
   details: { marginBlockStart: space.s2 },
   full: { width: "100%" },
   approval: { flexShrink: 0, whiteSpace: "nowrap" },
-  reason: { margin: 0, paddingBlockEnd: space.s2, color: color.muted },
   meta: { whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
   secondaryMeta: {
     display: { default: "none", "@container (min-width: 24rem)": "inline" },
@@ -53,7 +50,6 @@ const tc = stylex.create({
 export function ToolCard({
   tool,
   inlineRenderer,
-  approvalRequest,
   expanded,
   onExpandedChange,
   children,
@@ -62,15 +58,13 @@ export function ToolCard({
   const model = toolCardModel(t, tool);
   const summaryId = useId();
   const { controls: actions, feedback } = useToolRowActions(tool, summaryId);
-  const decision = approvalRequest && tool.approvalDecision;
+  const decision = tool.approvalDecision;
   const approvalLabel = decision && approvalDecisionLabel(t, decision);
-  const approvalReason = approvalReasonLabel(t, approvalRequest?.reason);
   const groupLabel = approvalLabel
     ? `${approvalLabel} · ${tool.fn}`
     : children
       ? tool.fn
       : undefined;
-  const disclosable = model.disclosable || Boolean(approvalReason);
   const { pathRef, expandedPath } = useExpandedToolPath(
     model.detail,
     !inlineRenderer && expanded && model.disclosable,
@@ -124,17 +118,12 @@ export function ToolCard({
         open={expanded}
         onOpenChange={onExpandedChange}
       >
-        {disclosable ? (
-          <>
-            {approvalReason && <p {...stylex.props(tc.reason, typeStep.uiSm)}>{approvalReason}</p>}
-            {model.disclosable && (
-              <ToolPreview
-                tool={tool}
-                raw={inlineRenderer !== undefined}
-                expandedPath={expandedPath}
-              />
-            )}
-          </>
+        {model.disclosable ? (
+          <ToolPreview
+            tool={tool}
+            raw={inlineRenderer !== undefined}
+            expandedPath={expandedPath}
+          />
         ) : undefined}
       </AgentActivityDisclosure>
       <ToolFailureLine model={model} />

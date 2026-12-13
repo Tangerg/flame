@@ -119,7 +119,7 @@ func retainedInterruptPayloadBytes(interrupt transcript.Interrupt) int {
 	switch prompt := interrupt.Prompt.(type) {
 	case transcript.Approval:
 		bytes += retainedToolInvocationBytes(prompt.Tool)
-		bytes += len(prompt.Risk) + len(prompt.Reason)
+		bytes += len(prompt.Cause)
 	case transcript.Question:
 		bytes += retainedQuestionBytes(prompt)
 	}

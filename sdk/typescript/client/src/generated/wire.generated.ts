@@ -295,6 +295,8 @@ export interface ApplyWorktreeHandoffRequest {
   id: string;
 }
 
+export type ApprovalCause = "hook" | "workspaceWrite" | "workspaceCommand" | "networkAccess" | "externalTool" | "outsideWorkspace" | "unknownMutation" | "catastrophicCommand" | "scriptTools";
+
 export type ApprovalDecision = "approve" | "deny";
 
 export type ApprovalGate = "pass" | "prompt" | "deny";
@@ -888,13 +890,12 @@ export interface InstallPluginRequest {
 }
 
 export type Interrupt =
-  | { type: "approval"; itemId: string; payload: { reason?: string; rememberable?: boolean; risk?: ApprovalRisk; tool: ToolInvocation }; runId: string }
+  | { type: "approval"; itemId: string; payload: { cause: ApprovalCause; risk: ApprovalRisk; tool: ToolInvocation }; runId: string }
   | { type: "question"; itemId: string; payload: { question: Question }; runId: string };
 
 export interface InterruptPayload {
+  cause?: ApprovalCause;
   question?: Question;
-  reason?: string;
-  rememberable?: boolean;
   risk?: ApprovalRisk;
   tool?: ToolInvocation;
 }
@@ -2926,6 +2927,7 @@ export interface WorktreeSetup {
 export const WIRE_ENUMS = {
   ActivityType: ["callingModel", "modelCallFailed", "applyingUserInput", "toolCall"],
   AgentDocScope: ["cwd", "repositoryRoot", "home"],
+  ApprovalCause: ["hook", "workspaceWrite", "workspaceCommand", "networkAccess", "externalTool", "outsideWorkspace", "unknownMutation", "catastrophicCommand", "scriptTools"],
   ApprovalDecision: ["approve", "deny"],
   ApprovalGate: ["pass", "prompt", "deny"],
   ApprovalMode: ["safe", "balanced", "yolo"],

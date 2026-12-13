@@ -82,7 +82,7 @@ func (o *observedInteractionTool) decideCall(
 		input: InteractionToolHookInput{SessionID: o.start.SessionID, CWD: o.start.CWD, WorkspaceCWD: o.start.WorkspaceCWD, ToolName: name, Arguments: arguments},
 	}
 	if o.scriptCatalog != nil {
-		admission.declared = o.declaredApproval
+		admission.declared = o.scriptRequiresApproval
 	}
 	request, decision, err := admission.prepare(ctx, callID)
 	if err != nil {
@@ -106,7 +106,7 @@ func (o *observedInteractionTool) decideCall(
 		return o.requestToolApproval(ctx, bound, request, prompt)
 	}
 	// Either requirement makes the policy ask, so passing means a remembered rule approved.
-	return preparedCall{arguments: arguments, approved: request.RequireApproval || request.ScriptTools != ""}, nil
+	return preparedCall{arguments: arguments, approved: request.RequireApproval || request.ScriptRequiresApproval}, nil
 }
 
 func (o *observedInteractionTool) proposedArguments(ctx context.Context, callID, name string, arguments tool.Arguments) (tool.Arguments, error) {

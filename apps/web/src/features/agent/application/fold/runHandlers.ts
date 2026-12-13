@@ -1,15 +1,13 @@
 import { canonicalJSON } from "@frame/sdk/json";
-import { type AgentInterrupt, type AgentRunFact } from "@/features/agent/public/events";
+import type { Interrupt } from "@flame/runtime-client/wire";
+import { type AgentRunFact } from "@/features/agent/public/events";
 import {
   type AgentRunProgress,
   type AgentRunView,
   type AgentSessionView,
 } from "@/features/agent/public/sessionView";
-import {
-  dropRunPendingInterrupts,
-  mergeRunPendingInterrupts,
-} from "@/features/agent/application/fold/fold";
-import { materializeInterrupt } from "@/features/agent/application/fold/interruptMaterialization";
+import { dropRunPendingInterrupts } from "@/features/agent/application/fold/fold";
+import { foldInterrupts } from "@/features/agent/application/fold/interruptMaterialization";
 import { foldRunSnapshot } from "@/features/agent/application/fold/runSnapshot";
 import { type AgentFoldSource } from "@/features/agent/application/fold/source";
 import {
@@ -31,18 +29,14 @@ function settledFacts(run: AgentRunView) {
 function isDuplicateRunFinish(
   state: AgentSessionView,
   run: AgentRunView,
-  interrupts: readonly AgentInterrupt[],
+  interrupts: readonly Interrupt[],
 ): boolean {
   const previous = state.runsById.get(run.id);
   if (!previous || previous.status === "running") return false;
   if (settledFacts(previous) !== settledFacts(run)) return false;
   if (run.status === "finished") return run.outcome !== null;
-  const open = new Set(
-    state.pendingInterrupts
-      .filter((group) => group.runId === run.id)
-      .flatMap((group) => group.interrupts.map((interrupt) => interrupt.itemId)),
-  );
-  return interrupts.every((interrupt) => open.has(interrupt.itemId));
+  const open = state.pendingInterrupts.filter((interrupt) => interrupt.runId === run.id);
+  return canonicalJSON(open) === canonicalJSON(interrupts);
 }
 
 function statedFootprint(tokens: number | undefined): number | null {
@@ -124,7 +118,7 @@ export function onRunProgress(
 export function onRunFinished(
   state: AgentSessionView,
   run: AgentRunFact,
-  interrupts: readonly AgentInterrupt[],
+  interrupts: readonly Interrupt[],
   source: AgentFoldSource,
 ): AgentSessionView {
   const finished = projectFinishedRun(run, source);
@@ -144,13 +138,5 @@ export function onRunFinished(
     );
   }
 
-  let next = foldRunSnapshot(state, run);
-  if (interrupts.length === 0) return next;
-  next = mergeRunPendingInterrupts(
-    next,
-    run.id,
-    interrupts.map((interrupt) => ({ itemId: interrupt.itemId, type: interrupt.type })),
-  );
-  for (const interrupt of interrupts) next = materializeInterrupt(next, interrupt, source);
-  return next;
+  return foldInterrupts(foldRunSnapshot(state, run), interrupts, source.timestamp);
 }

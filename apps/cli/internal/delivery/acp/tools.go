@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/acp"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -47,9 +48,7 @@ func (p *projection) requestPermission(ctx context.Context, approval conversatio
 		return conversation.ApprovalAnswer{}, err
 	}
 	call := projectTool(id, approval.Tool, acp.ToolCallStatusPending)
-	if approval.Detail != "" {
-		call.Content = append(call.Content, &acp.Content{Content: &acp.TextContent{Text: approval.Detail}})
-	}
+	call.Content = append(call.Content, &acp.Content{Content: &acp.TextContent{Text: format.ApprovalCause(approval.Cause)}})
 	response, err := p.session.RequestPermission(ctx, &acp.RequestPermissionParams{
 		ToolCall: toolUpdate(call),
 		Options: []acp.PermissionOption{

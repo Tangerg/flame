@@ -241,10 +241,9 @@ func presentInterrupts(interrupts []transcript.Interrupt) []protocol.Interrupt {
 		switch prompt := request.Prompt.(type) {
 		case transcript.Approval:
 			entry.Payload = &protocol.InterruptPayload{
-				Tool:         new(presentTool(prompt.Tool)),
-				Risk:         presentApprovalRisk(prompt.Risk),
-				Reason:       prompt.Reason,
-				Rememberable: prompt.Rememberable,
+				Tool:  new(presentTool(prompt.Tool)),
+				Cause: approvalCauses.mustWire(prompt.Cause),
+				Risk:  approvalRisks.mustWire(prompt.Cause.Risk()),
 			}
 		case transcript.Question:
 			entry.Payload = &protocol.InterruptPayload{Question: new(presentQuestion(prompt))}

@@ -224,7 +224,7 @@ func approvalTranscriptInterrupt(item transcript.Item, prompt ApprovalPrompt) tr
 		ItemOccurredAt: item.OccurredAt(),
 		RunID:          item.RunID(),
 		Prompt: transcript.Approval{
-			Tool: call.Invocation, Risk: prompt.Risk, Reason: prompt.Reason, Rememberable: prompt.Rememberable,
+			Tool: call.Invocation, Cause: prompt.Cause,
 		},
 	}
 }
