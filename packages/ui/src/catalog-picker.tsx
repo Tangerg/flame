@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ArrowLeft, Check, Plus } from "@flame/icons/react";
+import { ArrowLeft, Check, CircleInfo, Plus } from "@flame/icons/react";
 import { Button } from "./button";
 import { floatingRow } from "./option-row";
 import { guardComboboxEnter } from "./combobox-enter";
@@ -41,6 +41,10 @@ import {
 import { Icon } from "./font-scale";
 import { searchWithWordSegmentation } from "./search-words";
 
+const hoverOnly = "@media (hover: hover) and (not (any-pointer: coarse))";
+const focusedChoiceOrDetails =
+  ':has(:focus-visible, [data-slot="button"]:focus)';
+
 const styles = stylex.create({
   content: {
     display: "flex",
@@ -67,7 +71,7 @@ const styles = stylex.create({
   captionedLine: { flexWrap: "wrap", rowGap: space.s0_5 },
   fitRowText: { maxInlineSize: "100%" },
   caption: { flexShrink: 0, color: color.foregroundFaint },
-  mark: { color: color.accentSoftForeground },
+  mark: { flexShrink: 0, color: color.accentSoftForeground },
 
   popup: {
     "--layout-menu-inset": space.s1_5,
@@ -84,7 +88,8 @@ const styles = stylex.create({
   },
   rankedPopup: {
     width: "336px",
-    maxHeight: "min(320px, var(--available-height))",
+    maxHeight:
+      "min(320px + var(--control-target-min), var(--available-height))",
   },
   rankedBody: {
     display: { default: "flex", ":is([hidden])": "none" },
@@ -114,7 +119,11 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: space.s1_5,
   },
-  rankedList: { gap: space.s0_5 },
+  rankedList: {
+    gap: space.s0_5,
+    "--catalog-info-opacity": { [hoverOnly]: "0" },
+    "--catalog-info-events": { [hoverOnly]: "none" },
+  },
   group: {
     display: "flex",
     flexDirection: "column",
@@ -136,18 +145,28 @@ const styles = stylex.create({
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr) auto",
     alignItems: "center",
-    columnGap: space.s1,
+    borderRadius: radius.menu,
   },
-  modelChoice: {
-    fontFamily: "inherit",
-    backgroundColor: {
-      "@media (hover: hover)": { ":hover": surface.default },
-      ':is([aria-current="true"])': surface.selected,
-    },
+  focusedRow: {
+    "--catalog-info-opacity": { [focusedChoiceOrDetails]: "1" },
+    "--catalog-info-events": { [focusedChoiceOrDetails]: "auto" },
   },
+  hoveredRow: {
+    backgroundColor: surface.hover,
+    "--catalog-info-opacity": "1",
+    "--catalog-info-events": "auto",
+  },
+  modelChoice: { fontFamily: "inherit", gap: space.s2 },
   modelDetailsAction: {
     color: color.muted,
-    paddingInline: space.s2,
+    opacity: { default: "var(--catalog-info-opacity, 1)", ":focus-visible": 1 },
+    pointerEvents: {
+      default: "var(--catalog-info-events, auto)",
+      ":focus-visible": "auto",
+    },
+    boxShadow: { ":focus-visible": "none" },
+    outline: { ":focus-visible": "var(--focus-ring)" },
+    outlineOffset: "var(--focus-inset-offset)",
   },
   optionWarning: { display: "block", color: color.muted },
   footer: {
@@ -390,10 +409,8 @@ function CatalogChoiceContents({
           </span>
         )}
       </span>
-      {item.active ? (
+      {item.active && (
         <Icon glyph={Check} size="xs" {...stylex.props(styles.mark)} />
-      ) : (
-        <span />
       )}
     </>
   );
@@ -633,12 +650,14 @@ export function RankedCatalogPicker({
   const detailBackRef = useRef<HTMLButtonElement>(null);
   const detailOrigin = useRef<HTMLButtonElement | null>(null);
   const wasShowingDetails = useRef(false);
+  const [hoveredId, setHoveredId] = useState<string>();
   const [heldHeight, setHeldHeight] = useState<number>();
   const [details, setDetails] = useState<CatalogPickerDetails>();
   const showingDetails = details !== undefined;
 
   const changeOpen = (next: boolean) => {
     setOpen(next);
+    setHoveredId(undefined);
     onOpenChange?.(next);
     setQuery("");
     setHeldHeight(undefined);
@@ -648,6 +667,7 @@ export function RankedCatalogPicker({
     if (!searching && value.trim() && groups.length > 0) {
       setHeldHeight(popupRef.current?.offsetHeight);
     }
+    setHoveredId(undefined);
     setQuery(value);
   };
   const navigateFromSearch = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -708,7 +728,17 @@ export function RankedCatalogPicker({
       textValue={item.label}
       focusMode="child"
       allowsArrowNavigation
-      {...stylex.props(styles.rankedItem)}
+      onPointerMove={(event) => {
+        if (hoveredId !== item.id && event.pointerType !== "touch")
+          setHoveredId(item.id);
+      }}
+      onPointerLeave={() => setHoveredId(undefined)}
+      {...stylex.props(
+        styles.rankedItem,
+        hoveredId === undefined && styles.focusedRow,
+        hoveredId === item.id && styles.hoveredRow,
+        item.active && styles.rowCurrent,
+      )}
     >
       <button
         type="button"
@@ -719,28 +749,28 @@ export function RankedCatalogPicker({
         aria-current={item.active || undefined}
         aria-description={item.warning}
         onClick={() => onSelect(item)}
-        {...stylex.props(
-          floatingRow(item.leading ? "pick" : "pickPlain", "md"),
-          styles.modelChoice,
-        )}
+        {...stylex.props(floatingRow("flex", "md"), styles.modelChoice)}
       >
         <CatalogChoiceContents item={item} groupLabel={groupLabel} />
       </button>
       {item.detailsLabel && (
         <Button
           aria-label={item.detailsLabel}
+          title={detailsText}
           variant="ghost"
+          isIconOnly
           size="sm"
-          {...stylex.props(styles.modelDetailsAction, type.uiXs)}
+          {...stylex.props(styles.modelDetailsAction)}
           onClick={(event) => {
             const content = renderDetails(item);
             if (!content) return;
             if (!searching) setHeldHeight(popupRef.current?.offsetHeight);
             detailOrigin.current = event.currentTarget;
+            setHoveredId(undefined);
             setDetails(content);
           }}
         >
-          {detailsText}
+          <Icon glyph={CircleInfo} size="sm" />
         </Button>
       )}
     </GridListItem>
@@ -780,6 +810,10 @@ export function RankedCatalogPicker({
       >
         <div
           hidden={showingDetails}
+          onFocusCapture={(event) => {
+            // A stationary pointer must not highlight another row during keyboard navigation.
+            if (event.target.matches(":focus-visible")) setHoveredId(undefined);
+          }}
           onKeyDownCapture={(event) => {
             // GridList's tab navigation stops key events from its row buttons.
             if (

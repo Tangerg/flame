@@ -927,9 +927,11 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   when filtering. Search matches words in any order across model names, IDs,
   and providers, and puts an exact model name or ID before partial matches.
   The current model has a check and is identified to assistive technology.
-  Each model row has a labeled Details button beside the model choice. It is
-  reachable by Tab from the model button. Up and Down move between model
-  rows. Details show the provider, model ID, limits, and supported inputs and
+  Hover or keyboard focus reveals an information icon at the end of the row
+  without shifting the name or check. Keep it visible on touch screens.
+  Up and Down move between models. Tab reaches the named information button
+  so users can inspect any model without selecting it.
+  Details show the provider, model ID, limits, and supported inputs and
   outputs in the same panel. Back and Escape preserve the query and return
   focus to the details button. The search field stays in place as a query
   narrows the results. Clearing a query is an action on the search field.
