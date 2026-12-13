@@ -9,16 +9,18 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-// Project is the Run's captured Project identity, empty when its Session belongs
-// to none. Project-scoped plugins key on it instead of inferring from CWD.
+// CWD follows execution, including an isolated worktree. A workspace grant
+// identifies the original directory independently of that execution. Project
+// is the captured Project identity when the Session belongs to one.
 type ToolContext struct {
 	CWD            string `json:"cwd"`
+	WorkspaceCWD   string `json:"workspaceCwd,omitzero"`
 	Project        string `json:"project,omitzero"`
 	EmbeddingSpace string `json:"embeddingSpace,omitzero"`
 }
 
 func (c ToolContext) Validate() error {
-	if strings.TrimSpace(c.CWD) == "" || !utf8.ValidString(c.CWD) || !utf8.ValidString(c.EmbeddingSpace) {
+	if strings.TrimSpace(c.CWD) == "" || !utf8.ValidString(c.CWD) || !utf8.ValidString(c.WorkspaceCWD) || !utf8.ValidString(c.EmbeddingSpace) {
 		return errors.New("plugin: captured Tool workspace is required")
 	}
 	_, err := identity.ParseOptionalProject(c.Project)
@@ -37,7 +39,7 @@ func ToolContextFromContext(ctx context.Context) (ToolContext, error) {
 	if !ok {
 		return ToolContext{}, errors.New("plugin: captured Tool context is required")
 	}
-	return captured, captured.Validate()
+	return captured, nil
 }
 
 type toolContextKey struct{}

@@ -41,7 +41,7 @@ func callMemoryModelTool(t *testing.T, b memoryBackend, project, id, name string
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := methods.Call.Command(ctx, b.exports[backend.ToolsExport], command, pluginsdk.ToolCall{Name: name, Arguments: admitted.Bytes(), Context: pluginsdk.ToolContext{CWD: project}})
+	result, err := methods.Call.Command(ctx, b.exports[backend.ToolsExport], command, pluginsdk.ToolCall{Name: name, Arguments: admitted.Bytes(), Context: pluginsdk.ToolContext{CWD: t.TempDir(), WorkspaceCWD: project}})
 	if err != nil {
 		t.Fatal(err)
 	}

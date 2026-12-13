@@ -138,9 +138,10 @@ method, execution function and any owner-specific reply decoder together in
 `plugin.ToolCommand`. Scope supplies the admitted identity and arguments to a
 single Frame invocation. The backend keeps that original input for digest
 comparison and decodes the command at its business boundary.
-`ToolContextFromContext` returns the calling Run's working directory and
-captured Project. Key project-scoped data on that Project, not on a directory or
-a model argument.
+`ToolContextFromContext` returns the Run's execution directory in `CWD`, including
+an isolated worktree. Use the captured `Project` identity for project data.
+A backend granted the original workspace also receives `WorkspaceCWD`. Its
+absence leaves that directory undisclosed.
 
 A Tool that changes nothing declares Scope's safe effect. Runtime trusts that
 annotation only from installed packages: such a Tool may be replayed during

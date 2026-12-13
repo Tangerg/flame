@@ -38,8 +38,8 @@ type serverRegistry interface {
 
 // ToolPreparation captures what one installed Tool call carries besides its
 // arguments: the Run's context and the host services only that call grants.
-// Release runs once the call settles.
-type ToolPreparation func(ctx context.Context, server mcpserver.ID, tool string) (_ pluginsdk.ToolContext, scoped []frame.Implementation, release func() error, _ error)
+// A non-nil release runs once the call settles.
+type ToolPreparation func(ctx context.Context, selected plugin.Release, server mcpserver.ServerName, tool string) (_ pluginsdk.ToolContext, scoped []frame.Implementation, release func() error, _ error)
 
 type Config struct {
 	Host          framehost.Host

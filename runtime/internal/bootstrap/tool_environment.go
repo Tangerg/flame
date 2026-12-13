@@ -162,10 +162,6 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err := environment.composeModels(ctx, deps, commandCalls); err != nil {
 		return environment, err
 	}
-	prepareTool, err := pluginservices.NewInstalledToolPreparation(pluginservices.InstalledToolPreparationConfig{Installations: cfg.stores.Installations, Embeddings: environment.models.liveEmbedder.Resolve, Invalidations: deps.publish})
-	if err != nil {
-		return environment, err
-	}
 	environment.restoreUserTools = mcpPool.RestoreUserTools
 	environment.memory, err = pluginservices.NewMemory(pluginservices.MemoryConfig{Installations: cfg.stores.Installations, Utility: environment.models.utilityModel, Embeddings: environment.models.liveEmbedder.Resolve, Commands: commandCalls})
 	if err != nil {
@@ -225,7 +221,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err := mcpPool.SetToolSink(builtToolset.Resolver.SetExternalTools); err != nil {
 		return environment, err
 	}
-	if err := deps.framework.backends.SetToolSink(builtToolset.Resolver.SetBackendTools, prepareTool); err != nil {
+	if err := deps.framework.backends.SetToolSink(builtToolset.Resolver.SetBackendTools, pluginservices.InstalledToolPreparation(environment.memory)); err != nil {
 		return environment, err
 	}
 	environment.tools = builtToolset

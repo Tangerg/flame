@@ -149,16 +149,16 @@ func buildMemoryTools(coordinator *coordination.Coordinator, db framesqlite.Data
 	return []tool.Tool{list, add, update, remove, review}, nil
 }
 
-func memoryToolLocation(ctx context.Context) (coordination.Location, error) {
+func memoryToolContext(ctx context.Context) (coordination.Location, string, error) {
 	scope, err := pluginsdk.ToolContextFromContext(ctx)
 	if err != nil {
-		return coordination.Location{}, errors.Join(coordination.ErrWorkspaceUnavailable, err)
+		return coordination.Location{}, "", errors.Join(coordination.ErrWorkspaceUnavailable, err)
 	}
-	return coordination.Location{CWD: scope.CWD, Project: scope.Project}, nil
+	return coordination.Location{CWD: scope.WorkspaceCWD, Project: scope.Project}, scope.EmbeddingSpace, nil
 }
 
 func (t memoryTools) list(ctx context.Context, input listMemoryArgs) (memoryPage, error) {
-	location, err := memoryToolLocation(ctx)
+	location, _, err := memoryToolContext(ctx)
 	if err != nil {
 		return memoryPage{}, pluginsdk.DefiniteToolFailure(err)
 	}
@@ -174,7 +174,7 @@ func (t memoryTools) list(ctx context.Context, input listMemoryArgs) (memoryPage
 }
 
 func (t memoryTools) add(ctx context.Context, input addMemoryArgs) (pluginstorage.CommandPlan[memoryView], error) {
-	location, err := memoryToolLocation(ctx)
+	location, _, err := memoryToolContext(ctx)
 	if err != nil {
 		return pluginstorage.CommandPlan[memoryView]{}, err
 	}
@@ -186,7 +186,7 @@ func (t memoryTools) add(ctx context.Context, input addMemoryArgs) (pluginstorag
 }
 
 func (t memoryTools) authorize(ctx context.Context, input memoryItemArgs) error {
-	location, err := memoryToolLocation(ctx)
+	location, _, err := memoryToolContext(ctx)
 	if err != nil {
 		return err
 	}

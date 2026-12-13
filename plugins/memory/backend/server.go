@@ -91,21 +91,21 @@ type toolSearch struct {
 }
 
 func (s toolSearch) Search(ctx context.Context, query string, topK int) ([]agentmemory.Item, error) {
-	scope, err := pluginsdk.ToolContextFromContext(ctx)
+	location, space, err := memoryToolContext(ctx)
 	if err != nil {
 		return nil, err
 	}
-	project, err := coordination.ProjectTarget(s.roots, coordination.Location{CWD: scope.CWD, Project: scope.Project})
+	project, err := coordination.ProjectTarget(s.roots, location)
 	if err != nil {
 		return nil, err
 	}
 	var embed func(context.Context) (coordination.Embedder, error)
-	if scope.EmbeddingSpace != "" {
+	if space != "" {
 		embed = func(context.Context) (coordination.Embedder, error) {
 			if s.host == nil {
 				return nil, errors.New("memory: the Runtime host is required")
 			}
-			return remoteModels{host: s.host, space: scope.EmbeddingSpace}, nil
+			return remoteModels{host: s.host, space: space}, nil
 		}
 	}
 	read, err := coordination.NewReadModel(s.store, embed)

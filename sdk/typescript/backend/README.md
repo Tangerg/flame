@@ -41,8 +41,9 @@ stable `name`, a short action `title` for people, a `description` whose
 first line explains when to use it, and an object `inputSchema`. Use
 `toolSummary` on the backend for the directory's one-sentence overview.
 
-A model Tool call's `context.toolContext` names the calling Run's working
-directory and captured Project. Use that Project to scope project data.
+A model Tool call's `context.toolContext.cwd` follows the Run's execution
+directory, including an isolated worktree. Use the captured `project` identity
+for project data. Only a workspace grant supplies the original `workspaceCwd`.
 
 The decoder receives the admitted input value. Commands and Tool calls also
 receive frozen evidence in `context.command`. Use `originalCommand(context)`

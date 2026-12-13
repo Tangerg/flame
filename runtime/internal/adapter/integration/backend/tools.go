@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -159,11 +160,18 @@ func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontra
 	if prepare == nil {
 		return toolcontract.Result{}, errors.New("backend: Tool calls are not prepared")
 	}
-	toolContext, scoped, release, err := prepare(ctx, l.id, listed.definition.Name)
+	snapshot, server, err := enabledUnit(ctx, l.backends.config.Installations, l.root, plugins.BackendServer)
+	if err != nil {
+		return toolcontract.Result{}, plugins.FrameworkError(err)
+	}
+	toolContext, scoped, release, err := prepare(ctx, snapshot.Selected, server, listed.definition.Name)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	defer func() { err = errors.Join(err, release()) }()
+	defer l.backends.config.Publish.Notify(invalidation.Notice{Resource: invalidation.PluginData})
+	if release != nil {
+		defer func() { err = errors.Join(err, release()) }()
+	}
 	id, err := pluginsdk.ToolCallCommandID(captured.ID)
 	if err != nil {
 		return toolcontract.Result{}, err

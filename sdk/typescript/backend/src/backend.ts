@@ -77,6 +77,7 @@ export type RuntimeClient = Client<typeof runtimeContract>;
 // Run's Session belongs to none.
 export interface ToolContext {
   readonly cwd: string;
+  readonly workspaceCwd?: string;
   readonly project?: string;
   readonly embeddingSpace?: string;
 }

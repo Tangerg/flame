@@ -106,12 +106,12 @@ grant from the published caller policy and public SDK contracts, without importi
 the private backend. Query collaborators inherit the same admitted invocation
 as the backend query, including original origin and parent identity.
 
-The installed Tool adapter captures the Run workspace, original invocation and
-the backend's concrete instance before dispatch. The generic backend adapter
-knows no Memory service type or model DTO. After preparation it
-rechecks source/configuration/session authority and cancellation; refusal releases
-the grant without calling the backend. Every dispatched call releases its grant
-after settlement, including a failed or missing reply.
+The installed Tool adapter checks the enabled server and exact release of
+the leased instance before granting access. The Run's `cwd` follows execution,
+including an isolated worktree. Memory reads and mutations use the captured
+Project or the granted `workspaceCwd`, so changing worktrees leaves the target
+intact. The backend adapter releases scoped resources on settlement, including
+a failed or missing reply.
 
 Human commands prepare an immutable management mutation inside a Frame read
 lease, then apply it and commit its reply in the same private transaction. Known
