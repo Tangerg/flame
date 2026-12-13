@@ -156,6 +156,7 @@ export function useConsoleChannel(
   const close = () => {
     token.current = undefined;
     active.current?.abort();
+    active.current = null;
     setState({ phase: "closed" });
   };
 

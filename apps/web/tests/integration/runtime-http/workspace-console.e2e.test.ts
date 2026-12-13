@@ -207,13 +207,15 @@ describe("Workspace Console through the installed package", () => {
     ...expected: string[]
   ) {
     let output = "";
-    await channel.next((packet) => {
+    let firstSeq: number | undefined;
+    const last = await channel.next((packet) => {
       if (packet.type !== "output" || !packet.data) return false;
+      firstSeq ??= packet.seq;
       channel.send({ type: "ack", seq: packet.seq });
       output += Buffer.from(packet.data, "base64").toString();
       return expected.every((target) => output.includes(target));
     }, description);
-    return output;
+    return { output, firstSeq, lastSeq: last.seq };
   }
 
   it("separates PTYs and resumes only the detached terminal with ordered output", async () => {
@@ -225,7 +227,7 @@ describe("Workspace Console through the installed package", () => {
     const run = (channel: ReturnType<typeof connect>, script: string) =>
       channel.send({ type: "input", data: script + "\r" });
     run(first.channel, "export FLAME_CHECK=" + marker + "; printf '\\n%s%s\\n' SET TLED");
-    await until(first.channel, "first terminal command", "SETTLED");
+    const original = await until(first.channel, "first terminal command", "SETTLED");
     first.channel.send({ type: "detach" });
     await within(first.channel.closed, "terminal detached");
     await expect(open("terminal", undefined, first.resume)).rejects.toThrow(
@@ -233,11 +235,17 @@ describe("Workspace Console through the installed package", () => {
     );
     const resumed = await open("terminal", first.sessionId, first.resume);
     run(second.channel, "printf '\\n%s%s\\n' OTHER- \"$FLAME_CHECK\"; printf '%s%s\\n' SEC OND");
-    expect(await until(second.channel, "second terminal command", "SECOND")).not.toContain(marker);
-    run(resumed.channel, "printf '%300000s' x; printf '\\n%s\\n' \"$FLAME_CHECK\"");
-    expect(
-      (await until(resumed.channel, "output after the delivery window", marker)).length,
-    ).toBeGreaterThan(300000);
+    expect((await until(second.channel, "second terminal command", "SECOND")).output).not.toContain(
+      marker,
+    );
+    run(resumed.channel, "printf '%300000s' x; printf '\\nRESUMED-%s\\n' \"$FLAME_CHECK\"");
+    const continued = await until(
+      resumed.channel,
+      "output after the delivery window",
+      "RESUMED-" + marker,
+    );
+    expect(continued.firstSeq).toBe(original.lastSeq! + 1);
+    expect(continued.output.includes(" ".repeat(299999) + "x")).toBe(true);
     second.channel.send({ type: "stop" });
     resumed.channel.send({ type: "stop" });
     await within(
@@ -291,8 +299,14 @@ describe("Workspace Console through the installed package", () => {
       const clicked = Promise.withResolvers<void>();
       const hovered = Promise.withResolvers<void>();
       const menu = Promise.withResolvers<void>();
+      const routed = Promise.withResolvers<void>();
       const listening = Promise.withResolvers<number>();
       const website = createServer((request, response) => {
+        if (request.url === "/routed") {
+          response.writeHead(204).end();
+          routed.resolve();
+          return;
+        }
         if (request.url === "/menu") {
           response.writeHead(204).end();
           menu.resolve();
@@ -310,7 +324,7 @@ describe("Workspace Console through the installed package", () => {
         }
         response.setHeader("Content-Type", "text/html; charset=utf-8");
         response.end(
-          '<title>Dock evidence</title><button style="width:120px;height:48px" onmouseover="fetch(\'/hover\')" onclick="fetch(\'/clicked\')">Open evidence</button><script>document.oncontextmenu=e=>{e.preventDefault();getSelection().selectAllChildren(e.target);fetch("/menu")};console.error("page diagnostic");fetch("/ready")</script>',
+          '<title>Dock evidence</title><button style="width:120px;height:48px" onmouseover="fetch(\'/hover\')" onclick="fetch(\'/clicked\')">Open evidence</button><script>document.onkeydown=e=>{if(e.key==="r"){history.pushState({}, "", "/private");fetch("/routed")}};document.oncontextmenu=e=>{e.preventDefault();getSelection().selectAllChildren(e.target);fetch("/menu")};console.error("page diagnostic");fetch("/ready")</script>',
         );
       });
       website.listen(0, "127.0.0.1", () => {
@@ -379,18 +393,38 @@ describe("Workspace Console through the installed package", () => {
       const readable = await readWithAgent(sessionId, "browser", reference);
       expect(readable.error).toBeUndefined();
       expect(JSON.stringify(readable)).toContain("Open evidence");
+      channel.send({ type: "key", document: rendered.document, key: "r", data: "KeyR" });
+      await within(routed.promise, "same-document navigation");
+      const freshSession = await fixture.client.sessions.create({
+        workspace: { path: fixture.root },
+      });
+      const afterRoute = await readWithAgent(asSessionId(freshSession.id), "browser", reference);
+      expect(afterRoute.error?.type).toBe("tool_failed");
+      const route = await channel.next(
+        (packet) => packet.type === "frame" && packet.url === url + "private",
+        "route change without repaint",
+      );
+      expect(route.document).not.toBe(rendered.document);
+      channel.send({ type: "down", ...point, buttons: 1, count: 1 });
+      await expect(channel.next(() => false, "reject stale click")).rejects.toThrow("page changed");
+      channel.send({ type: "share", enabled: true, document: route.document });
+      const fresh = await channel.next((packet) => packet.type === "shared", "new route share");
+      if (!fresh.reference || fresh.reference === reference)
+        throw new Error("expected a new grant for the current route");
       channel.send({ type: "navigate", url: url + "next" });
       await channel.next(
         (packet) =>
           packet.type === "frame" &&
           packet.url === url + "next" &&
-          packet.document !== rendered.document,
+          packet.document !== route.document,
         "new document",
       );
-      channel.send({ type: "down", ...point, buttons: 1, count: 1 });
-      await expect(channel.next(() => false, "reject stale click")).rejects.toThrow("page changed");
+      channel.send({ type: "down", ...point, document: route.document, buttons: 1, count: 1 });
+      await expect(channel.next(() => false, "reject previous document")).rejects.toThrow(
+        "page changed",
+      );
       const later = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-      const revoked = await readWithAgent(asSessionId(later.id), "browser", reference);
+      const revoked = await readWithAgent(asSessionId(later.id), "browser", fresh.reference);
       expect(revoked.error?.type).toBe("tool_failed");
       expect(JSON.stringify(revoked)).toContain("live share is unavailable");
       await channel.close();

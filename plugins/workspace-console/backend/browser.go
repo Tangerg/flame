@@ -21,6 +21,7 @@ type browser struct {
 	scale          float64
 	historyVersion uint64
 	navigation     event
+	watch          chan bool
 }
 
 func openBrowser(ctx context.Context, data, executable string, first packet) (_ *browser, err error) {
@@ -44,7 +45,7 @@ func openBrowser(ctx context.Context, data, executable string, first packet) (_ 
 	if err != nil {
 		return nil, err
 	}
-	b := &browser{ctx: ctx, chrome: chrome, tab: attached.SessionID}
+	b := &browser{ctx: ctx, chrome: chrome, tab: attached.SessionID, watch: make(chan bool)}
 	err = (proto.BrowserSetDownloadBehavior{Behavior: proto.BrowserSetDownloadBehaviorBehaviorDeny}).Call(root)
 	if err != nil {
 		return nil, err
@@ -113,10 +114,12 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	}
 	switch p.Type {
 	case "watch":
-		if p.Enabled {
-			return event{}, (proto.PageStartScreencast{Format: proto.PageStartScreencastFormatJpeg, Quality: new(88), MaxWidth: new(2560), MaxHeight: new(1920)}).Call(page)
+		select {
+		case b.watch <- p.Enabled:
+			return event{}, nil
+		case <-ctx.Done():
+			return event{}, ctx.Err()
 		}
-		return event{}, (proto.PageStopScreencast{}).Call(page)
 	case "resize":
 		return event{}, b.resize(page, p)
 	case "navigate":
@@ -149,13 +152,54 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	return event{}, nil
 }
 
-// Chrome pushes a frame only when the page repaints, so an idle page costs nothing.
-func (b *browser) stream(_ context.Context, emit func(event) error) {
-	for frame := range b.chrome.frames {
-		if b.present(frame, emit) != nil {
+func (b *browser) stream(ctx context.Context, emit func(event) error) {
+	watching := false
+	for {
+		var enabled bool
+		select {
+		case <-ctx.Done():
+			return
+		case frame, ok := <-b.chrome.frames:
+			if !ok || b.present(frame, emit) != nil {
+				return
+			}
+			continue
+		case enabled = <-b.watch:
+			if enabled == watching {
+				continue
+			}
+		case <-b.chrome.routes:
+			if !watching {
+				continue
+			}
+			// History API navigation can change the URL without a repaint.
+			// Request a fresh frame instead of relabelling the old image.
+			enabled = true
+		}
+		if err := b.screencast(ctx, watching, enabled); err != nil {
+			_ = emit(problem(err))
 			return
 		}
+		watching = enabled
 	}
+}
+
+func (b *browser) screencast(ctx context.Context, running, enabled bool) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	page := b.page(ctx)
+	if running {
+		if err := (proto.PageStopScreencast{}).Call(page); err != nil {
+			return err
+		}
+	}
+	if !enabled {
+		return nil
+	}
+	return (proto.PageStartScreencast{
+		Format: proto.PageStartScreencastFormatJpeg, Quality: new(88),
+		MaxWidth: new(2560), MaxHeight: new(1920),
+	}).Call(page)
 }
 
 // Every frame is acknowledged, even one that cannot be described: Chrome stops

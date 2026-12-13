@@ -290,13 +290,14 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer c.connections.Done()
-	keep := false
-	defer func() { c.retire(v, keep) }()
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{originHost}})
 	if err != nil {
+		c.retire(v, false)
 		return
 	}
+	keep := false
 	defer conn.CloseNow()
+	defer func() { c.retire(v, keep) }()
 	conn.SetReadLimit(64 << 10)
 	ctx, cancel := context.WithCancel(c.ctx)
 	v.lifetime = ctx
@@ -387,6 +388,9 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if message.Type == "detach" && v.kind == "terminal" {
+			// On explicit detach the socket close is the client's signal to
+			// resume. Publish the detached view before exposing that signal.
+			interrupt()
 			keep = true
 			return
 		}

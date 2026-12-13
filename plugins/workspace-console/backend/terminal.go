@@ -77,7 +77,7 @@ func openTerminal(directory string, first packet) (*terminal, error) {
 	t := &terminal{
 		profile: profile, device: device, cmd: cmd,
 		exited: make(chan struct{}), done: make(chan struct{}), drained: make(chan struct{}),
-		output: make(chan event, 1), acks: make(chan uint64, terminalWindow),
+		output: make(chan event, 1), acks: make(chan uint64),
 	}
 	go t.read()
 	go func() {
@@ -166,6 +166,8 @@ func (t *terminal) stream(ctx context.Context, emit func(event) error) {
 func (t *terminal) input(ctx context.Context, p packet) (event, error) {
 	switch p.Type {
 	case "ack":
+		// The cursor must consume the acknowledgement before the same socket
+		// can detach. A queued acknowledgement could otherwise outlive its stream.
 		select {
 		case t.acks <- p.Seq:
 			return event{}, nil

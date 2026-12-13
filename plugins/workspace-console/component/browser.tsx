@@ -230,6 +230,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                   variant="primary"
                   disabled={connecting}
                   onClick={() => {
+                    setFrame(undefined);
                     if (viewport.current) void native.open(viewport.current);
                   }}
                 >
@@ -559,7 +560,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         }}
         onKeyDown={(event) => {
           if (
-            !ready ||
+            !chromeReady ||
             !frame ||
             event.nativeEvent.isComposing ||
             event.key === "Process" ||
@@ -600,6 +601,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       >
         {chromeReady && (
           <textarea
+            key={frame?.document}
             ref={keyboard}
             aria-label={t("previewKeys")}
             style={{
@@ -625,7 +627,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
             }}
           />
         )}
-        {frame?.url && frame.url !== "about:blank" ? (
+        {chromeReady && frame?.url && frame.url !== "about:blank" ? (
           <img
             src={"data:image/jpeg;base64," + frame.data}
             alt={frame.title || t("preview")}

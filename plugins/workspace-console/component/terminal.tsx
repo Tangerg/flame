@@ -40,12 +40,12 @@ export function TerminalView(props: PluginComponentProps) {
   );
 }
 
-type Tab = { id: number; name?: string; last?: CommandResult };
+type Tab = { id: number; name?: string; process: number; last?: CommandResult };
 
 function TerminalTabs(props: PluginComponentProps & { path: string }) {
   const t = useTranslator(catalogs, props.locale);
   const next = useRef(2);
-  const [tabs, setTabs] = useState<Tab[]>([{ id: 1 }]);
+  const [tabs, setTabs] = useState<Tab[]>([{ id: 1, process: 0 }]);
   const [selected, select] = useState(1);
   const [split, setSplit] = useState<number>();
   const [renaming, setRenaming] = useState(false);
@@ -53,7 +53,7 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
   const title = (tab: Tab) => tab.name ?? t("terminal") + " " + tab.id;
   function add(side: boolean) {
     const id = next.current++;
-    setTabs([...tabs, { id }]);
+    setTabs([...tabs, { id, process: 1 }]);
     setSplit(side ? selected : undefined);
     select(id);
     setRenaming(false);
@@ -177,7 +177,10 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
                 minHeight: 0,
               }}
             >
+              {/* A fresh PTY needs a new parser and write queue. Reattachment
+                  keeps this instance, including any writes still being parsed. */}
               <TerminalPane
+                key={tab.process}
                 {...props}
                 shown={shown}
                 title={title(tab)}
@@ -189,7 +192,20 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
                     ),
                   )
                 }
-                start={tab.id > 1}
+                start={tab.process > 0}
+                startNew={() =>
+                  setTabs((current) =>
+                    current.map((value) =>
+                      value.id === tab.id
+                        ? {
+                            ...value,
+                            process: value.process + 1,
+                            last: undefined,
+                          }
+                        : value,
+                    ),
+                  )
+                }
               />
             </div>
           );
@@ -208,13 +224,15 @@ function TerminalPane({
   last,
   setLast,
   start,
+  startNew,
 }: PluginComponentProps & {
   path: string;
   title: string;
   shown: boolean;
   last?: CommandResult;
-  setLast: (value: CommandResult | undefined) => void;
+  setLast: (value: CommandResult) => void;
   start: boolean;
+  startNew(): void;
 }) {
   const t = useTranslator(catalogs, locale);
   const visible = useContentVisible() && shown;
@@ -444,24 +462,12 @@ function TerminalPane({
           : search.current?.findNext(value)),
     );
   }
-  const begin = (resume: boolean) => {
+  const reconnect = () => {
     const screen = terminal.current;
     if (!screen) return;
     fit.current?.fit();
-    if (!resume) {
-      setIntegrated(false);
-      screen.reset();
-      setSnapshot(undefined);
-      setLast(undefined);
-      setFailure(undefined);
-      setOrigins(undefined);
-      setCwd(path);
-      setFeedback("");
-      queued.current = 0;
-      written.current = 0;
-    }
     lastSize.current = screen.cols + "x" + screen.rows;
-    open({ width: screen.cols, height: screen.rows }, resume);
+    open({ width: screen.cols, height: screen.rows }, true);
   };
   const capture = (label: string, text: string, at = cwd) => {
     if (!text) return;
@@ -515,7 +521,7 @@ function TerminalPane({
         ) : (
           <>
             {state?.phase === "detached" && (
-              <Button size="sm" variant="primary" onClick={() => begin(true)}>
+              <Button size="sm" variant="primary" onClick={reconnect}>
                 {t("reconnect")}
               </Button>
             )}
@@ -524,7 +530,7 @@ function TerminalPane({
                 size="sm"
                 variant="tertiary"
                 disabled={state?.phase === "connecting"}
-                onClick={() => begin(false)}
+                onClick={startNew}
               >
                 {state?.phase === "connecting"
                   ? t("opening")
