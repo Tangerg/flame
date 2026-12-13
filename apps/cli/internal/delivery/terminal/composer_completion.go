@@ -215,9 +215,13 @@ func (c *promptCompletion) completeFiles(query base.Token) {
 }
 
 func (c *promptComposer) localFileCompletion() fileCompletion {
+	return c.localFiles("workspace files", "tab attach", c.acceptAttachmentCompletion)
+}
+
+func (c *composerContent) localFiles(title, hint string, accept func(string, base.Token) error) fileCompletion {
 	resolver := c.attachments
 	return fileCompletion{
-		title: "workspace files", hint: "tab attach",
+		title: title, hint: hint, accept: accept,
 		search: func(ctx context.Context, query base.Token) ([]base.Candidate, error) {
 			if resolver == nil {
 				return nil, nil
@@ -229,7 +233,6 @@ func (c *promptComposer) localFileCompletion() fileCompletion {
 			}
 			return candidates, err
 		},
-		accept: c.acceptAttachmentCompletion,
 	}
 }
 
@@ -284,7 +287,7 @@ func (c *promptCompletion) placement(space image.Point) (kit.Box, image.Rectangl
 		title, footer = files.title, files.hint
 	} else if c.readyToRun() {
 		footer = send + " run"
-	} else if selected, ok := c.popup.Current(); ok && c.commands.arguments(selected.Text) == extensions.RequiredArguments {
+	} else if selected, ok := c.popup.Current(); ok && c.commands.arguments(selected.Text).TakesInput() {
 		footer = send + " add arguments"
 	}
 	box := kit.Box{Theme: c.theme, Glyphs: c.glyphs, Padding: layout.Symmetric(0, 1), Title: title, Footer: footer, FooterAlign: layout.End}

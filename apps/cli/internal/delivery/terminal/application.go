@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/extensions/highlight"
@@ -373,20 +372,9 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
-	a.history = newPickerDialog(pickerDialogConfig[authoring.Message]{
-		stack: &a.stack, theme: theme, glyphs: glyphs, title: "Prompt history", search: "search prompts",
-		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label: func(message authoring.Message) string { return statusLineText(message.Text) },
-		detail: func(message authoring.Message) string {
-			if len(message.Attachments) == 0 {
-				return ""
-			}
-			return "@" + message.Attachments[0].Name + format.Separator + countedNoun(len(message.Attachments), attachmentNoun)
-		},
-		choose: func(message authoring.Message) {
-			a.composer.replaceDraft(message)
-			a.shell.FocusPrompt()
-		},
+	a.history = a.newPromptHistory(func(message authoring.Message) {
+		a.composer.replaceDraft(message)
+		a.shell.FocusPrompt()
 	})
 	a.palette = a.newCommandPalette("Commands", a.chooseCommand)
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)

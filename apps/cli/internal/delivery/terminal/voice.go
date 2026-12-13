@@ -44,7 +44,11 @@ func (a *app) startVoice() error {
 	if !a.shell.PromptFocused() && !a.shell.FocusPrompt() {
 		return errors.New("could not focus the prompt")
 	}
-	editor := a.composer.Controller()
+	sessionID := a.lifecycle.state.current.ID
+	return a.captureVoice(a.composer.Controller(), func() bool { return a.lifecycle.state.current.ID == sessionID }, a.message)
+}
+
+func (a *app) captureVoice(editor *base.Editor, current func() bool, notify func(string)) error {
 	revision := editor.Revision()
 	finish := make(chan struct{})
 	v := &voiceCapture{finish: finish}
@@ -98,18 +102,18 @@ func (a *app) startVoice() error {
 			})
 		})
 	}, func(value string, err error) {
-		canInsert := v.dialog.foreground() && editor.Revision() == revision
+		canInsert := v.dialog.foreground() && current() && editor.Revision() == revision
 		v.dialog.Dismiss()
 		switch {
 		case err != nil:
-			a.message(statusLineText(err.Error()))
+			notify(statusLineText(err.Error()))
 		case !canInsert:
-			a.message("draft changed, dictation discarded")
+			notify("draft changed, dictation discarded")
 		case len(editor.Text())-len(editor.Selected())+len(value) > authoring.MaxMessageTextBytes:
-			a.message("dictation would exceed the prompt limit")
+			notify("dictation would exceed the prompt limit")
 		default:
 			editor.Insert(text.NormalizeLineEndings(value))
-			a.message("voice input added to draft")
+			notify("voice input added to draft")
 		}
 	})
 	if !started {

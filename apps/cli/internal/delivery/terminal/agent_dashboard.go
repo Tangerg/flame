@@ -38,7 +38,7 @@ type agentDashboard struct {
 	queue           *workbench.Queue
 	send            func(agentTarget, authoring.Message, bool) error
 	runCommand      func(string, string, func())
-	showCommands    func()
+	inputDialog     *presentationDialog
 	commands        commandCatalog
 	chooseWorkspace func()
 	chooseWorktree  func()

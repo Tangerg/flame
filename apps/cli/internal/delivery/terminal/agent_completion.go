@@ -21,31 +21,50 @@ func (d *agentDashboard) configureCompletion(a *app) {
 		editor: &d.editor, tasks: a.tasks, slot: latestSlot(), commands: &d.commands,
 		theme: a.sessions.theme, glyphs: a.sessions.glyphs, notify: d.notice,
 		availability: func(name string) extensions.CommandAvailability { return d.commands.availability(name, a) },
-		files: func() fileCompletion {
-			root := d.targetWorkspace()
-			return fileCompletion{
-				title: "files · " + workspaceName(root), hint: "tab reference",
-				search: func(ctx context.Context, query base.Token) ([]base.Candidate, error) {
-					if root == "" {
-						return nil, nil
-					}
-					files, err := a.runtime.FileSuggestions(ctx, root, query.Query)
-					if err != nil {
-						return nil, err
-					}
-					var candidates []base.Candidate
-					for _, file := range files {
-						if strings.IndexFunc(file, unicode.IsControl) < 0 {
-							candidates = append(candidates, completionCandidate(query, file, "", nil))
-						}
-					}
-					return candidates, nil
-				},
-				accept: d.insertReference,
-			}
-		},
+		files:        func() fileCompletion { return d.fileCompletion(a.runtime) },
 	})
 	d.editor.Controller().Session().Subscribe(func(base.ChangeMap) { d.completion.refreshCompletion() })
+}
+
+func (d *agentDashboard) fileCompletion(runtime Workspaces) fileCompletion {
+	root := d.targetWorkspace()
+	files := fileCompletion{
+		title: "files · " + workspaceName(root), hint: "tab reference", accept: d.insertReference,
+		search: func(ctx context.Context, query base.Token) ([]base.Candidate, error) {
+			if root == "" {
+				return nil, nil
+			}
+			paths, err := runtime.FileSuggestions(ctx, root, query.Query)
+			if err != nil {
+				return nil, err
+			}
+			var candidates []base.Candidate
+			for _, file := range paths {
+				if strings.IndexFunc(file, unicode.IsControl) < 0 {
+					candidates = append(candidates, completionCandidate(query, file, "", nil))
+				}
+			}
+			return candidates, nil
+		},
+	}
+	message, err := d.editor.message()
+	if err != nil {
+		files.search = func(context.Context, base.Token) ([]base.Candidate, error) { return nil, err }
+		return files
+	}
+	name, _, _ := parseSlashCommand(message.Text)
+	switch name {
+	case "attach":
+		return d.editor.localFiles("local files", "tab path", d.insertPath)
+	case "read", "preview", "diff":
+		files.hint, files.accept = "tab path", d.insertPath
+	}
+	return files
+}
+
+func (d *agentDashboard) insertPath(file string, token base.Token) error {
+	d.editor.Controller().Replace(token.Line, token.Start-len(token.Trigger.Prefix), token.End, file)
+	return nil
 }
 
 func (d *agentDashboard) insertReference(file string, token base.Token) error {

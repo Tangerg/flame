@@ -150,7 +150,11 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	case action == showDashboard:
 		s.picker.cancel()
 	case action == commandPalette:
-		d.showCommands()
+		d.runCommand("help", "", func() {})
+	case editing && action == voiceInput:
+		d.runCommand("voice", "", func() {})
+	case editing && key.Mods == input.Ctrl && key.Rune == 'o':
+		d.runCommand("attach", "", func() {})
 	case action == newSession:
 		d.dispatchIn(d.workspace)
 	case key.Is(input.Tab, 0):
@@ -223,6 +227,17 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	case !editing && key.Rune == '?' && s.picker.query.Controller().Empty():
 		d.help = !d.help
 		s.Element().Invalidate()
+	case !editing && !d.vim && !d.searching && key.Mods == 0 && key.Rune == '/' && s.picker.query.Controller().Empty():
+		if d.target == (agentTarget{}) {
+			d.dispatchIn(d.workspace)
+		}
+		if !d.editor.Controller().Empty() {
+			d.runCommand("help", "", func() {})
+			break
+		}
+		d.help = false
+		_ = d.editor.Element().RequestFocusFirst()
+		d.editor.Controller().Insert(commandPrefix)
 	case !editing && d.vim && !d.searching && s.picker.query.Controller().Empty() && key.Mods == 0:
 		switch key.Rune {
 		case 'j', 'k':
@@ -295,6 +310,9 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 					panel.Footer = session.Model
 				}
 			}
+			if count := len(d.editor.Controller().Elements()); count != 0 {
+				panel.Footer = joinStatusLabels(fmt.Sprintf("%d attached", count), panel.Footer)
+			}
 			panel.Draw(frame.View)
 		}},
 	})
@@ -310,8 +328,20 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	line := "ctrl+g group   ctrl+l workspace"
 	hint := firstKey(d.keys, newSession) + " new   tab reply   enter open"
 	if d.editor.Element().FocusedWithin() {
-		hint = firstKey(d.keys, sendPrompt) + " send   ctrl+s send & open   tab list   esc back"
-		line = "@ file   / commands   " + firstKey(d.keys, insertNewline) + " newline   ctrl+l workspace"
+		send := firstKey(d.keys, sendPrompt)
+		hint = send + " send   ctrl+s send & open   tab list   esc back"
+		line = "@ file   / commands   ctrl+o attach   " + firstKey(d.keys, voiceInput) + " voice   " + firstKey(d.keys, insertNewline) + " newline"
+		if token, open := d.completion.popup.Token(); open {
+			line = "up/down choose   tab complete   esc dismiss"
+			switch {
+			case token.Trigger.Prefix == fileCompletionPrefix:
+				hint = send + " insert path   ctrl+o attach local file"
+			case d.completion.readyToRun():
+				hint = send + " run command"
+			default:
+				hint = send + " complete command"
+			}
+		}
 	} else {
 		if len(d.waiting) > 0 {
 			hint = firstKey(d.keys, newSession) + " new   tab review   enter open"
@@ -334,7 +364,7 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 		line = "alt+l more   " + line
 	}
 	if !d.editor.Element().FocusedWithin() {
-		for _, action := range []string{"   ctrl+t favorite", "   ctrl+r rename"} {
+		for _, action := range []string{"   " + firstKey(d.keys, commandPalette) + " commands", "   ctrl+t favorite", "   ctrl+r rename"} {
 			if text.Width(line+action) <= width {
 				line += action
 			}
@@ -354,7 +384,9 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 		"enter    Send or open the agent",
 		"ctrl+s   Send and open the agent",
 		"@        Reference a workspace file",
-		"/        Commands and attachments",
+		"ctrl+o   Attach a local file",
+		firstKey(s.dashboard.keys, commandPalette) + "   Search commands",
+		firstKey(s.dashboard.keys, voiceInput) + "       Dictate at the caret",
 		"ctrl+l   Choose workspace",
 	}
 	if s.dashboard.chooseWorktree != nil {

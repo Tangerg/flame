@@ -12,9 +12,10 @@ import (
 
 func (a *app) registerAgentCommands(d *agentDashboard) error {
 	b := a.sessions
-	d.showCommands = func() { a.showAgentPalette(d) }
 	actions := map[string]func(string) error{
-		"help": func(string) error { d.showCommands(); return nil },
+		"help":    func(string) error { a.showAgentPalette(d); return nil },
+		"history": func(string) error { return a.showAgentHistory(d) },
+		"voice":   func(string) error { return a.dictateAgentPrompt(d) },
 		"shortcuts": func(string) error {
 			b.pane.focusOverview()
 			d.help = true
@@ -36,13 +37,10 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 			return nil
 		},
 		"attach": func(path string) error {
-			insertion, err := d.editor.resolveAttachment(path)
-			if err != nil {
-				return err
+			if path == "" {
+				return a.chooseAgentAttachment(d)
 			}
-			d.editor.attach(insertion.item)
-			d.notice(insertion.notice())
-			return nil
+			return d.attachFile(path)
 		},
 		"detach": func(argument string) error {
 			name, err := d.editor.detach(argument)
@@ -77,6 +75,9 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 		case "workspace":
 			command.Descriptor.Aliases = []string{"cd"}
 			command.Descriptor.Title = "choose a dispatch workspace or enter its path"
+		case "attach":
+			command.Descriptor.Title = "select a local file or enter its path"
+			command.Descriptor.Arguments = extensions.OptionalArguments
 		case "sessions":
 			command.Descriptor.Title = "search the agent list"
 		case "new":
@@ -197,9 +198,9 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 		d.dispatchIn(d.workspace)
 	}
 	d.completion.dismiss()
-	target := d.target
+	current := a.agentDraftCurrent(d)
 	palette := a.newCommandPalette("Agent commands", func(item commandPaletteItem) {
-		if !a.sessions.dashboardOpen() || a.sessions.pane.dashboard != d || target != d.target {
+		if !current() {
 			d.notice("agent selection changed · reopen commands")
 			return
 		}
@@ -208,7 +209,7 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 			d.notice("/" + name + " unavailable: " + item.availability.Reason())
 			return
 		}
-		if !d.commands.arguments(name).TakesInput() {
+		if !d.commands.arguments(name).TakesInput() || name == "attach" {
 			d.runCommand(name, "", func() {})
 			return
 		}
@@ -224,5 +225,6 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 		_ = d.editor.Element().RequestFocusFirst()
 		d.editor.Controller().Insert("/" + name + " ")
 	})
+	d.inputDialog = palette.dialog
 	palette.show(d.commands.paletteItems(a))
 }

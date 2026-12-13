@@ -879,7 +879,9 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "workspace unavailable", "Dispatch a new agent")
 	writeTerminalInput(t, session, "/cd mobile\r")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "Dispatch a new agent")
-	writeTerminalInput(t, session, "/preview plan.md\r")
+	writeTerminalInput(t, session, "/preview @pl")
+	waitForVisibleTerminalText(t, session, "files · mobile", "@plan.md", "tab path")
+	writeTerminalInput(t, session, "\t\r")
 	waitForVisibleTerminalText(t, session, "File preview", "MOBILE_VERSION")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile")
@@ -1183,18 +1185,78 @@ func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func dictationEnvironment(t *testing.T) map[string]string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "speech to text")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nwhile read -r line; do :; done\nprintf '你好 world\\n'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	return map[string]string{
+		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_VOICE_COMMAND": path,
+	}
+}
+
+func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	local := t.TempDir()
+	for _, filename := range []string{"brief notes.md", "extra.txt"} {
+		if err := os.WriteFile(filepath.Join(local, filename), []byte("attachment contents"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 101, Rows: 25}, dictationEnvironment(t), "--cwd", local, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
+	writeTerminalInput(t, session, "/att")
+	waitForVisibleTerminalText(t, session, "/attach", "complete command")
+	writeTerminalInput(t, session, "\t@extra")
+	waitForVisibleTerminalText(t, session, "local files", "@extra.txt", "tab path")
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "/attach extra.txt", "enter send")
+	writeTerminalInput(t, session, "\x15\x0e/attach\r")
+	waitForVisibleTerminalText(t, session, "Attach local file", "brief notes.md", "extra.txt")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Dispatch a new agent", "enter send")
+	writeTerminalInput(t, session, "Review \x0f")
+	waitForVisibleTerminalText(t, session, "Attach local file", "search local files")
+	writeTerminalInput(t, session, "brf")
+	waitForVisibleTerminalText(t, session, "❯ brf", "brief notes.md", "1/1")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "attached brief notes.md", "Review @brief notes.md")
+	const f8 = "\x1b[19~"
+	writeTerminalInput(t, session, f8)
+	waitForVisibleTerminalText(t, session, "Listening", "esc discard")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "voice input added to draft", "Review @brief notes.md 你好 world")
+	writeTerminalInput(t, session, "\t\t/voice\r")
+	waitForVisibleTerminalText(t, session, "Listening")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Reply to this agent", "enter send")
+	if snapshot := readPTYSession(t, connection); len(snapshot.Runs) != 0 {
+		t.Fatalf("draft editing sent a prompt: %+v", snapshot)
+	}
+	writeTerminalInput(t, session, "\x0e")
+	waitForVisibleTerminalText(t, session, "Review 你好 world", "@brief notes.md")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
+	writeTerminalInput(t, session, "/history\r")
+	waitForVisibleTerminalText(t, session, "Prompt history", "Review 你好 world", "@brief notes.md")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "+ New Agent", "enter send", "@brief notes.md", "Review 你好 world")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
 	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	path := filepath.Join(t.TempDir(), "speech to text")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nwhile read -r line; do :; done\nprintf '你好 world\\n'\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 99, Rows: 22}, map[string]string{
-		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_VOICE_COMMAND": path,
-	})
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 99, Rows: 22}, dictationEnvironment(t))
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	const f8 = "\x1b[19~"
 	writeTerminalInput(t, session, "before !\x1b[D"+f8)
