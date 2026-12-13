@@ -51,11 +51,6 @@ export const TOOL_RESULT_RENDERER = defineExtensionPoint<ToolResultRendererSpec>
   keying: "single",
 });
 
-export const TOOL_ICON = defineExtensionPoint<string>({
-  id: "flame.tool.icon",
-  keying: "single",
-});
-
 export const TOOL_STANDING_SURFACE = defineExtensionPoint<string>({
   id: "flame.tool.standingSurface",
   keying: "single",

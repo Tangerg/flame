@@ -310,7 +310,10 @@ captured Session ID and directory to resume its reading state.
 
 Tool-result components receive `context.toolResult`, a detached frozen
 `CapturedToolResult` with the original call/Run IDs, argument/result bytes and recorded
-status, bounds and error. It contains data, never historical module or replay authority.
+status, bounds and error. Its optional `source` is the Runtime's `RecordedToolSource`.
+For an MCP call, `source.ref.server.origin` distinguishes a user server from an
+installed server and carries the installation ID only for the latter.
+The snapshot contains data, never historical module or replay authority.
 The current installed component may format it with ordinary Hooks and shared controls;
 generic inspection remains available when a renderer fails or is absent. Navigation
 never retargets the captured record.

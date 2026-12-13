@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import { prettyJSON } from "@frame/sdk/json";
+import { approvalHeadline, builtinToolName } from "@/features/agent/public/messagePresentation";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
 import { type RememberScope } from "@/features/agent/public/hitl";
 import type { Interrupt } from "@flame/runtime-client/wire";
@@ -13,7 +14,6 @@ import { Button, Disclosure, vocab, Dropdown } from "@flame/ui";
 import { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
 import { ApprovalArgsEditor } from "@/features/chat/message/ui/cards/ApprovalArgsEditor";
-import { approvalHeadline } from "@/features/chat/message/ui/cards/approvalHeadline";
 import { shellApprovalPreview } from "@/features/chat/message/ui/cards/shellApprovalPreview";
 import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
@@ -56,6 +56,7 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
   const promptId = useId();
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const descriptionId = useId();
+  const builtin = builtinToolName(tool);
   const args = tool.arguments;
   const keys = Object.keys(args);
   const path =
@@ -65,21 +66,16 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
       ? args.path
       : undefined;
   const command =
-    typeof args.command === "string" && args.command.trim() ? args.command : undefined;
-  const shellPreview =
-    command && tool.name === "shell" && tool.category === "shell"
-      ? shellApprovalPreview(t, args)
+    builtin === "shell" && typeof args.command === "string" && args.command.trim()
+      ? args.command
       : undefined;
+  const shellPreview = command ? shellApprovalPreview(t, args) : undefined;
   const patch =
-    tool.category === "edit" &&
-    tool.name === "apply_patch" &&
-    typeof args.patch === "string" &&
-    args.patch
+    builtin === "apply_patch" && typeof args.patch === "string" && args.patch
       ? args.patch
       : undefined;
   const replacement =
-    tool.category === "edit" &&
-    tool.name === "edit" &&
+    builtin === "edit" &&
     path &&
     typeof args.old_string === "string" &&
     args.old_string &&
@@ -123,7 +119,7 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
       <div {...stylex.props(ms.cardHead)}>
         <div id={promptId} {...stylex.props(ms.identity, vocab.strong, typeStep.uiMd)}>
           <Icon
-            name={toolIconFor(tool.name)}
+            name={toolIconFor(tool)}
             size="sm"
             className={stylex.props(vocab.hold, vocab.faint).className}
           />

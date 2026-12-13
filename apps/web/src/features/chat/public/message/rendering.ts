@@ -18,4 +18,3 @@ export {
   revealTranscriptRunOutcome,
   transcriptInterruptMessageId,
 } from "@/features/chat/message/ui/revealTranscriptTarget";
-export { approvalHeadline } from "@/features/chat/message/ui/cards/approvalHeadline";

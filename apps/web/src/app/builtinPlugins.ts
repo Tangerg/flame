@@ -64,7 +64,7 @@ import { statusNotifications } from "@/features/notifications/index";
 import { windowTitle } from "@/features/shell/windowTitle";
 import { createAppearancePlugins } from "@/features/theme/index";
 import toaster from "@/features/notifications/toaster/index";
-import { createToolActions, toolIcons } from "@/features/chat/tools/toolMeta";
+import { createToolActions } from "@/features/chat/tools/toolMeta";
 import { subagentsView } from "@/features/chat/message/subagents";
 import toolViewOpener from "@/features/workspace/toolViewOpener";
 import { fileView } from "@/features/workspace/views";
@@ -72,7 +72,7 @@ export function createToolRenderingPlugins(
   workspace: WorkspaceOwner["access"],
   messages: NotificationFeed,
 ): AnyPlugin[] {
-  return [createToolActions(messages), toolViewOpener(workspace), toolIcons];
+  return [createToolActions(messages), toolViewOpener(workspace)];
 }
 
 export function createBuiltinPlugins(

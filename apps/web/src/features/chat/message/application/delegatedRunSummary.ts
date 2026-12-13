@@ -1,7 +1,7 @@
 import { type Tone } from "@flame/ui";
 import { type DotTone } from "@/lib/tone";
 import { type Translate, type MessageKey } from "@/lib/i18n/index";
-import { type AgentRunView } from "@/features/agent/public/sessionView";
+import { type AgentRunView, type ToolCall } from "@/features/agent/public/sessionView";
 import {
   agentRunDetail,
   agentRunIsFinished,
@@ -63,6 +63,7 @@ export function delegatedRunSummary(
   ordinal: number,
   siblingCount: number,
   taskLabel?: string,
+  tools: Readonly<Record<string, ToolCall>> = {},
 ): DelegatedRunSummary {
   const status = agentRunPresentationState(run);
   const statusView = STATUS_VIEW[status];
@@ -78,7 +79,7 @@ export function delegatedRunSummary(
     statusLabel: t(statusView.labelKey),
     dotTone: statusView.dotTone,
     ink: statusView.ink,
-    detail: agentRunDetail(t, run),
+    detail: agentRunDetail(t, run, tools),
     cancelable: !agentRunIsFinished(run),
   };
 }

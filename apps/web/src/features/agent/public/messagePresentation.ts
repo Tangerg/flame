@@ -1,3 +1,5 @@
+export { approvalHeadline, type ToolDetail } from "@/features/agent/presentation/toolLabel";
+export { builtinToolName } from "@/features/agent/domain/toolCategory";
 export {
   planRenderUnits,
   waveStepCount,
@@ -18,7 +20,6 @@ export {
 } from "@/features/agent/presentation/toolPresentation";
 export type {
   ToolActivityCounts,
-  ToolDetail,
   ToolIntent,
   ToolMetaItem,
   ToolMetaTone,
