@@ -456,6 +456,37 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	resume := make(chan struct{})
+	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--vim-mode")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "inspect first\r")
+	waitForVisibleTerminalText(t, session, "Inspecting")
+	writeTerminalInput(t, session, "draft\th")
+	waitForVisibleTerminalText(t, session, "VIM", "collapsed", "l expand")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "complete", "All clear", "i prompt")
+	writeTerminalInput(t, session, "ElGr")
+	waitForVisibleTerminalText(t, session, "Reader", "**All clear**")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Inspecting the changes", "i prompt")
+	writeTerminalInput(t, session, "H\r")
+	waitForVisibleTerminalText(t, session, "Reader", "inspect first")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "i prompt")
+	writeTerminalInput(t, session, "gjkzxqi intact")
+	waitForVisibleTerminalText(t, session, "❯ draft intact", "ctrl+s stash")
+	writeTerminalInput(t, session, "\x13/vim-mode\r")
+	waitForVisibleTerminalText(t, session, "Vim mode off")
+	writeTerminalInput(t, session, "\x13\tj")
+	waitForVisibleTerminalText(t, session, "❯ draft intactj")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")

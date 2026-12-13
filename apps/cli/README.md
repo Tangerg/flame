@@ -97,6 +97,20 @@ blocks. `Ctrl+O` toggles tool details independently.
 opens search. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 `Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
 
+Toggle Vim navigation with `/vim-mode` or start with `--vim-mode` or
+`ui.vim-mode: true`. The composer stays in ordinary text mode. Press `Tab`
+to read and `i`, `Space` or `Tab` to resume the draft or pending decision.
+While reading, unbound letters leave the draft untouched.
+
+| While reading in Vim mode | Keys |
+| --- | --- |
+| Select entries, jump to the start or follow the end | `j` / `k`, `g` / `G` |
+| Previous / next user turn, relative to selection or viewport top | `H` / `L`, `K` / `J` |
+| Scroll half a page up / down | `U` / `D` (`Ctrl+D` keeps its quit binding) |
+| Collapse, expand, toggle one entry or toggle all folds | `h`, `l`, `e`, `E` |
+| Read Markdown source, copy content or copy command, path or IDs | `r`, `y`, `Y` |
+| Search, next match, previous match | `/`, `n`, `N` |
+
 At the first approval or question, `Esc` lets you read the conversation while
 the decision stays pending. Press `Tab` or `Space` to resume the same field.
 Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active.

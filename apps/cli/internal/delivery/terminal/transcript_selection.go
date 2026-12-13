@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -101,17 +102,30 @@ func (t *transcriptView) selectVisibleEdge(bottom bool) bool {
 	return ok
 }
 
-func (t *transcriptView) moveTurn(direction int) bool {
+func (t *transcriptView) moveTurn(direction int, atTop bool) bool {
 	t.ensureSelection()
 	if t.selected == nil {
 		return false
 	}
 	start := slices.Index(t.order, *t.selected)
+	view := t.content.Layout()
+	if atTop {
+		first, _ := view.Visible(view.StartRow()+t.scroll.Offset(), t.viewport.Value())
+		if top, ok := t.nativeEntries[first]; ok {
+			start = slices.Index(t.order, top)
+		}
+	}
 	for i := start + direction; i >= 0 && i < len(t.order); i += direction {
 		id := t.order[i]
 		entry := t.entries[id]
 		if _, user := entry.content.(*userMessageBlock); user && t.history.root(entry.origin.run) {
 			t.selectEntry(id)
+			if atTop {
+				if row, _, ok := view.Extent(entry.nativeID); ok {
+					top := row - view.StartRow()
+					t.scroll.Reveal(top, top+max(0, t.viewport.Value()-1))
+				}
+			}
 			break
 		}
 	}
@@ -224,6 +238,23 @@ func (t *transcriptView) setSelectedExpanded(expanded bool) bool {
 		t.revealSelected()
 	}
 	return true
+}
+
+func (t *transcriptView) copyMetadata() {
+	if t.selected == nil {
+		return
+	}
+	entry := t.entries[*t.selected]
+	if tools, ok := entry.content.(*toolBlock); ok {
+		var lines []string
+		for _, row := range tools.rows {
+			call := row.call
+			lines = append(lines, cmp.Or(call.Command, call.Path, call.Query, call.Summary, call.Name))
+		}
+		t.copySource(strings.Join(lines, "\n"))
+		return
+	}
+	t.copySource(strings.TrimSpace(entry.origin.run + " " + entry.origin.block))
 }
 
 func (t *transcriptView) copySelected() bool {

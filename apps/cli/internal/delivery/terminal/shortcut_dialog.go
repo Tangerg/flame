@@ -29,12 +29,7 @@ type shortcutDefinition struct {
 	keys        *keymap.Map
 }
 
-type shortcutGuide struct {
-	viewport *base.Viewport
-	dialog   *presentationDialog
-}
-
-func newShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, applicationKeys, transcriptKeys *keymap.Map) *shortcutGuide {
+func showShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, applicationKeys, transcriptKeys *keymap.Map) {
 	guideKeys := base.DefaultScrollKeys()
 	for _, binding := range base.DefaultDialogKeys().Keys(base.Close) {
 		guideKeys.Bind(base.Close, binding...)
@@ -59,7 +54,7 @@ func newShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs,
 	}
 	viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(table))})
 	viewport.SetKeys(guideKeys)
-	return &shortcutGuide{viewport: viewport, dialog: newPresentationDialog(stack, kit.DialogConfig{
+	newPresentationDialog(stack, kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Shortcuts",
 			Content: viewport.Element(),
@@ -68,12 +63,7 @@ func newShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs,
 		Scope:  theme.Scope(),
 		Glyphs: glyphs,
 		Where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
-	})}
-}
-
-func (g *shortcutGuide) show() {
-	g.viewport.Scroll().ToTop()
-	g.dialog.Show()
+	}).Show()
 }
 
 const shortcutAreaGuide = "Guide"
@@ -110,6 +100,10 @@ func collectShortcutRows(applicationKeys, transcriptKeys, guideKeys *keymap.Map)
 		{area: commandCategoryTranscript, action: scrollBottom, description: "jump to the latest output", keys: applicationKeys},
 		{area: commandCategoryTranscript, action: previousTurn, description: "previous user turn", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: nextTurn, description: "next user turn", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: previousTurnTop, description: "previous turn at top of window", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: nextTurnTop, description: "next turn at top of window", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: halfPageUp, description: "scroll half a page up", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: halfPageDown, description: "scroll half a page down", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: base.ScrollUp, description: "scroll one line up", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: base.ScrollDown, description: "scroll one line down", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: base.SelectPrev, description: "select previous entry", keys: transcriptKeys},
@@ -120,9 +114,14 @@ func collectShortcutRows(applicationKeys, transcriptKeys, guideKeys *keymap.Map)
 		{area: commandCategoryTranscript, action: base.Collapse, description: "collapse tool or reasoning", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: toggleDetails, description: "toggle details or read message", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: toggleReasoning, description: "expand or collapse all reasoning", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: toggleFolds, description: "toggle all tools and reasoning", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: searchTranscript, description: "find text in transcript", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: nextMatch, description: "next search match", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: previousMatch, description: "previous search match", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: openReader, description: "read full entry", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: openSource, description: "read reply or reasoning as Markdown", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: base.Copy, description: "copy selected entry", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: copyMetadata, description: "copy command, path or entry IDs", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: transcriptPrompt, description: "return to draft or pending decision", keys: transcriptKeys},
 	}
 

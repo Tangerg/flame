@@ -84,6 +84,7 @@ type UI struct {
 	Mouse            bool `json:"mouse"             mapstructure:"mouse"`
 	Notifications    bool `json:"notifications"     mapstructure:"notifications"`
 	ToolDetails      bool `json:"toolDetails"       mapstructure:"tool-details"`
+	VimMode          bool `json:"vimMode"           mapstructure:"vim-mode"`
 	TranscriptRetain int  `json:"transcriptRetain"  mapstructure:"transcript-retain"`
 }
 

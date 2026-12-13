@@ -35,6 +35,7 @@ ui:
   mouse: true
   notifications: true
   tool-details: false
+  vim-mode: false
   transcript-retain: 24 # 4..500 finished transcript blocks
 
 

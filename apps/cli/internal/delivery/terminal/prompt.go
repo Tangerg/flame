@@ -153,6 +153,9 @@ func (p *promptView) drawHints(view grid.View) {
 	action := func(binding keymap.Action, label string) { hint(firstKey(p.keys, binding), label) }
 	t := p.transcript
 	if t.Focused() {
+		if firstKey(t.keys, toggleFolds) != "" {
+			hint("VIM", "j/k move")
+		}
 		target := "prompt"
 		if parked := p.interrupts.parked(); parked != nil {
 			target = "approval"

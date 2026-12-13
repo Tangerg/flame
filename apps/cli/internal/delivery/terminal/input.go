@@ -128,7 +128,9 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 
 func (a *app) handleTranscriptInput(event input.Event) bool {
 	parked := a.prompts.parked()
-	switch a.transcript.action(event) {
+	switch action := a.transcript.action(event); action {
+	case searchTranscript, nextMatch, previousMatch:
+		return a.handleSessionAction(action)
 	case transcriptPrompt:
 		if parked == nil {
 			return false
@@ -167,6 +169,9 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 		}
 		if isEscapeEvent(event) {
 			return a.handleEscape()
+		}
+		if a.settings.UI.VimMode {
+			return isPromptTextEvent(event)
 		}
 		if isPromptTextEvent(event) && a.shell.FocusPrompt() {
 			return a.composer.Controller().Handle(event)

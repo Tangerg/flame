@@ -64,6 +64,12 @@ const (
 	transcriptPrompt keymap.Action = "prompt"
 	previousTurn     keymap.Action = "previous-turn"
 	nextTurn         keymap.Action = "next-turn"
+	previousTurnTop  keymap.Action = "previous-turn-top"
+	nextTurnTop      keymap.Action = "next-turn-top"
+	halfPageUp       keymap.Action = "half-page-up"
+	halfPageDown     keymap.Action = "half-page-down"
+	copyMetadata     keymap.Action = "copy-metadata"
+	toggleFolds      keymap.Action = "toggle-folds"
 	openSource       keymap.Action = "open-markdown-source"
 	toggleReasoning  keymap.Action = "toggle-reasoning"
 )
@@ -144,7 +150,6 @@ func newTranscriptView(
 		tools: make(map[string]liveTool), textStreams: make(map[string]*liveText),
 		pendingQuestions: make(map[string]trackedQuestion),
 		history:          newTranscriptHistory(),
-		keys:             transcriptKeys(),
 	}
 	c.resetWindow()
 
@@ -245,14 +250,12 @@ func (t *transcriptView) keepsSelection() bool { return t.Focused() || !t.scroll
 
 func (t *transcriptView) OnCopy(copied func(error)) { t.onCopy = copied }
 
-func (t *transcriptView) Keys() *keymap.Map { return t.keys }
-
 func (t *transcriptView) action(event input.Event) keymap.Action {
 	key, ok := event.(input.Key)
 	if !ok || !key.Down() {
 		return ""
 	}
-	action, _ := t.keys.Action(key.Chord())
+	action, _ := t.keys.ActionFor(key)
 	return action
 }
 
@@ -269,10 +272,18 @@ func (t *transcriptView) Do(action keymap.Action) bool {
 			t.Follow()
 		}
 		return true
-	case previousTurn:
-		return t.moveTurn(-1)
-	case nextTurn:
-		return t.moveTurn(1)
+	case previousTurn, previousTurnTop:
+		return t.moveTurn(-1, action == previousTurnTop)
+	case nextTurn, nextTurnTop:
+		return t.moveTurn(1, action == nextTurnTop)
+	case halfPageUp, halfPageDown:
+		delta := max(1, t.viewport.Value()/2)
+		if action == halfPageUp {
+			delta = -delta
+		}
+		t.scroll.By(delta)
+		t.selectVisibleEdge(delta > 0)
+		return true
 	case base.ScrollUp, base.ScrollDown:
 		return t.scroll.Do(action)
 	case base.Collapse:
@@ -284,14 +295,47 @@ func (t *transcriptView) Do(action keymap.Action) bool {
 	case toggleReasoning:
 		toggleAll[*markdownBlock](t)
 		return true
+	case toggleFolds:
+		toggleAll[grid.Drawable](t)
+		return true
+	case copyMetadata:
+		t.copyMetadata()
+		return true
 	case base.Copy:
 		return t.copySelected()
 	}
 	return false
 }
 
-func transcriptKeys() *keymap.Map {
+func transcriptKeys(vim bool) *keymap.Map {
 	keys := &keymap.Map{}
+	if vim {
+		bind := func(key rune, action keymap.Action) {
+			keys.Bind(action, input.Chord{Code: input.Character, Rune: key})
+		}
+		bind('j', base.SelectNext)
+		bind('k', base.SelectPrev)
+		bind('h', base.Collapse)
+		bind('l', base.Expand)
+		bind('H', previousTurn)
+		bind('L', nextTurn)
+		bind('K', previousTurnTop)
+		bind('J', nextTurnTop)
+		bind('g', base.SelectFirst)
+		bind('G', base.SelectLast)
+		bind('U', halfPageUp)
+		bind('D', halfPageDown)
+		keys.Bind(halfPageUp, input.Ctrl.Rune('u'))
+		bind('e', toggleDetails)
+		bind('E', toggleFolds)
+		bind('r', openSource)
+		bind('y', base.Copy)
+		bind('Y', copyMetadata)
+		bind('/', searchTranscript)
+		bind('n', nextMatch)
+		bind('N', previousMatch)
+		bind('i', transcriptPrompt)
+	}
 	keys.Bind(base.SelectPrev, input.Chord{Code: input.Up})
 	keys.Bind(base.SelectNext, input.Chord{Code: input.Down})
 	keys.Bind(base.SelectFirst, input.Chord{Code: input.Home})

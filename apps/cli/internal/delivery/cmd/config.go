@@ -42,6 +42,7 @@ func configureRoot(v *viper.Viper, root *cobra.Command) {
 	preference(v, flags, flags.Bool, "ui.mouse", "mouse", defaults.UI.Mouse, "Enable mouse input in the terminal UI")
 	preference(v, flags, flags.Bool, "ui.notifications", "notifications", defaults.UI.Notifications, "Enable terminal completion notifications")
 	preference(v, flags, flags.Bool, "ui.tool-details", "tool-details", defaults.UI.ToolDetails, "Expand tool output and diffs by default")
+	preference(v, flags, flags.Bool, "ui.vim-mode", "vim-mode", defaults.UI.VimMode, "Use Vim navigation in the terminal transcript")
 	preference(v, flags, flags.Int, "ui.transcript-retain", "transcript-retain", defaults.UI.TranscriptRetain, "Finished blocks retained in the live terminal viewport")
 	preference(v, flags, flags.StringSlice, pluginDirectoriesKey, "plugin-dir", defaults.Plugins.Directories, "Trusted directory containing local command packages (repeatable)")
 	v.SetDefault("approval.remember", defaults.Approval.Remember)

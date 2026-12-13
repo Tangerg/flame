@@ -79,7 +79,6 @@ type app struct {
 	palette          *pickerDialog[commandPaletteItem]
 	history          *pickerDialog[authoring.Message]
 	search           *liveSearch
-	shortcuts        *shortcutGuide
 	queueEditor      *queueEditor
 	extensions       *localExtensions
 	workspaceChoices *pickerDialog[workspaceChoice]
@@ -393,7 +392,6 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 		},
 		choose: a.chooseCommand,
 	})
-	a.shortcuts = newShortcutGuide(&a.stack, theme, glyphs, editorKeys, a.transcript.Keys())
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
 	a.confirm = &confirmPrompt{stack: &a.stack, theme: theme, glyphs: glyphs, session: &a.lifecycle.state}
 	a.reader = newReaderSurface(readerSurfaceConfig{
@@ -405,6 +403,7 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 }
 
 func (a *app) wireTranscript(transcript *transcriptView) {
+	transcript.keys = transcriptKeys(a.settings.UI.VimMode)
 	a.prompt.transcript = transcript
 	transcript.SetEntrance(a.brand)
 	transcript.OnCopy(func(err error) {

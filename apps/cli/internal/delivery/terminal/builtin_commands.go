@@ -36,6 +36,7 @@ func builtinCommands() []localCommand {
 		commandGroup(commandCategoryTranscript,
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "help", Title: "show commands available in this session"}, Run: func(a *app, _ string) error { a.showCommandPalette(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "shortcuts", Title: "show all keyboard shortcuts"}, Run: func(a *app, _ string) error { a.ShowShortcuts(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "vim-mode", Title: "toggle Vim navigation in the transcript"}, Run: func(a *app, _ string) error { a.toggleVimMode(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "clear", Title: "release the live transcript"}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.Clear(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "find", Title: "find text in the live transcript", Arguments: extensions.RequiredArguments}, Run: func(a *app, query string) error { a.search.find(query); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "next", Title: "step to the next search match"}, Run: func(a *app, _ string) error { a.search.step(1); return nil }},
@@ -224,7 +225,17 @@ func (a *app) Clear() {
 }
 
 func (a *app) ShowShortcuts() {
-	a.shortcuts.show()
+	showShortcutGuide(&a.stack, a.transcript.theme, a.transcript.glyphs, a.prompt.keys, a.transcript.keys)
+}
+
+func (a *app) toggleVimMode() {
+	a.settings.UI.VimMode = !a.settings.UI.VimMode
+	a.transcript.keys = transcriptKeys(a.settings.UI.VimMode)
+	if a.settings.UI.VimMode {
+		a.message("Vim mode on · Tab to read · i to type")
+	} else {
+		a.message("Vim mode off")
+	}
 }
 
 func (a *app) ToggleToolDetails() {
