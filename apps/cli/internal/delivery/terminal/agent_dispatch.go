@@ -79,6 +79,7 @@ func (a *app) sendAgentPrompt(target agentTarget, body string, attach bool) erro
 		delivery.attach = b.pane.dashboard
 	}
 	if params.Opening != nil {
+		b.pane.dashboard.showOpening(id, body)
 		b.catalogNotice("dispatching new agent")
 		b.startAgentTurn(id)
 	} else {

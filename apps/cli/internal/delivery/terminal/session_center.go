@@ -34,7 +34,7 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		placeholder: "search loaded sessions",
 		label: func(session conversation.Session) string {
 			if dashboard != nil {
-				return dashboard.label(session, glyphs)
+				return dashboard.label(session)
 			}
 			group := "Recent"
 			if session.Favorite {
@@ -54,17 +54,28 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 	})
 	if dashboard != nil {
 		center.picker.hint = "loaded sessions"
+		center.picker.indicator = center.agentIndicator
+		center.picker.search = func(query string) {
+			center.showAgentMatches(query)
+			center.picker.items.Select(0)
+		}
 	}
 	return center
 }
 
 func (s *sessionCenterPane) SetCatalog(catalog sessionCatalog) {
 	s.catalog = catalog
-	items := catalog.items
 	if s.dashboard != nil {
-		items = s.dashboard.sorted(items)
+		s.showAgentMatches(s.picker.query.Controller().Text())
+		return
 	}
-	s.picker.SetItems(items)
+	s.picker.SetItems(catalog.items)
+}
+
+func (s *sessionCenterPane) showAgentMatches(query string) {
+	rows, pattern := s.dashboard.matches(s.catalog.items, query)
+	s.picker.items.SetPattern(pattern)
+	s.picker.setMatches(rows, len(s.catalog.items))
 }
 
 func (s *sessionCenterPane) Element() scene.Element {
@@ -119,7 +130,10 @@ func (s *sessionCenterPane) layout(space image.Point, _ []scene.Item) []image.Re
 		grid.Area(0, header+available-preview, w, preview), grid.Area(0, h-help, w, help),
 	}
 	if s.dashboard != nil {
-		if w >= 96 && available >= 5 {
+		if s.dashboard.help && w < 96 {
+			areas[1] = grid.Area(0, header, w, min(1, available))
+			areas[2] = grid.Area(0, header+1, w, max(0, available-1))
+		} else if w >= 96 && available >= 5 {
 			split := w * 9 / 20
 			areas[1] = grid.Area(0, header, split, available)
 			areas[2] = grid.Area(split+2, header, w-split-2, available)
@@ -132,6 +146,10 @@ func (s *sessionCenterPane) layout(space image.Point, _ []scene.Item) []image.Re
 func (s *sessionCenterPane) drawPreview(view grid.View) {
 	width, height := view.Size()
 	if width <= 0 || height <= 0 {
+		return
+	}
+	if s.dashboard != nil && s.dashboard.help {
+		s.drawDashboardGuide(view)
 		return
 	}
 	session, ok := s.picker.Current()

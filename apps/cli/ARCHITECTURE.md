@@ -187,8 +187,13 @@ An explicit request for another page extends that range. A catalog change
 observed during a read invalidates the whole requested range. The center keeps
 the current selection visible until it can publish the refreshed pages together.
 The dashboard reads one bounded Session snapshot for the selected row. Changing
-selection retires the previous preview lease. Attaching a different Session
-may detach an accepted running observation, but leaves Runtime execution intact.
+selection retires the previous preview lease. The roster displays Runtime's
+last root outcome for idle Sessions. Status and title filters run against
+the loaded catalog without additional Session reads. An opening label lasts
+only for the dashboard visit and never writes the Session title.
+
+Attaching another Session may detach a running observation but leaves Runtime
+execution intact.
 Local opening, cancellation, queued input and interrupt obligations block that
 transfer. The lifecycle checks again when the destination snapshot arrives.
 

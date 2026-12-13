@@ -597,16 +597,15 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 	if agents["inspect parser"] == "" || agents["inspect tests"] == "" {
 		t.Fatalf("expected two independent prompts, got %v", agents)
 	}
-	writeTerminalInput(t, session, "\t\x1b[H")
-	screen := waitForVisibleTerminalText(t, session, "You · inspect", "ctrl+x stop")
-	target, other := "inspect parser", "inspect tests"
-	if strings.Contains(strings.Join(screen.Rows(), "\n"), "You · inspect tests") {
-		target, other = other, target
-	}
+	writeTerminalInput(t, session, "\ts:running")
+	waitForVisibleTerminalText(t, session, "2/3 loaded sessions", "inspect parser", "inspect tests")
+	writeTerminalInput(t, session, "\x06a:Parser")
+	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "You · inspect parser")
+	const target, other = "inspect parser", "inspect tests"
 	writeTerminalInput(t, session, "\tcheck edge cases\x1b\rinclude 中文\rreport back\r")
 	waitForVisibleTerminalText(t, session, "2 queued", "2 running")
-	writeTerminalInput(t, session, "\t\x1b[B")
-	waitForVisibleTerminalText(t, session, "You · "+other, "ctrl+x stop")
+	writeTerminalInput(t, session, "\t\x06a:tests")
+	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "You · "+other, "ctrl+x stop")
 	writeTerminalInput(t, session, "\x18")
 	waitForVisibleTerminalText(t, session, "Stop the current run", "Cancel")
 	writeTerminalInput(t, session, "\x1b[B\r")
@@ -615,10 +614,14 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 	if err != nil || len(stopped.Runs) != 1 || stopped.Runs[0].Outcome.Loss == nil || stopped.Runs[0].Outcome.Loss.Reason != protocol.LossUnresolvedModelCall {
 		t.Fatalf("stopped agent with an in-flight model call = %+v, %v", stopped.Runs, err)
 	}
-	writeTerminalInput(t, session, "\x1b[H")
-	waitForVisibleTerminalText(t, session, "You · "+target, "2 queued")
+	writeTerminalInput(t, session, "\x06\x1b[H")
+	waitForVisibleTerminalText(t, session, "3/3 loaded sessions", "You · "+target, "2 queued")
 	close(resume)
 	waitForVisibleTerminalText(t, session, "You · report back", "0 running", "All clear")
+	writeTerminalInput(t, session, "s:lost")
+	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "You · "+other)
+	writeTerminalInput(t, session, "\x06s:completed")
+	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "You · report back")
 	for id, want := range map[string][]string{
 		source.ID: nil, agents[target]: {target, "check edge cases\ninclude 中文", "report back"}, agents[other]: {other},
 	} {

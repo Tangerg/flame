@@ -364,15 +364,8 @@ func (s *statusView) Draw(view grid.View) {
 		view.Text(width-rightWidth, 0, right, s.theme.Subtle)
 		return
 	}
-	style := s.theme.Muted
-	switch {
-	case s.phase == statusFailed:
-		style = s.theme.Danger
-	case s.outcome.Status == runoutcome.Completed:
-		style = s.theme.Success
-	case s.outcome.Status == runoutcome.Canceled || s.outcome.Status == runoutcome.TimedOut:
-		style = s.theme.Warning
-	case s.outcome.Status == runoutcome.Failed || s.outcome.Status == runoutcome.Lost:
+	style := outcomeStyle(s.theme, s.outcome.Status)
+	if s.phase == statusFailed {
 		style = s.theme.Danger
 	}
 	left := statusLineText(s.doing)
@@ -387,6 +380,19 @@ func (s *statusView) Draw(view grid.View) {
 		}
 	}
 	kit.Split{Start: text.Of(left, style), End: text.Of(right, s.theme.Subtle), Gap: 2, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
+}
+
+func outcomeStyle(theme kit.Theme, outcome runoutcome.Kind) grid.Style {
+	switch outcome {
+	case runoutcome.Completed:
+		return theme.Success
+	case runoutcome.Canceled, runoutcome.TimedOut:
+		return theme.Warning
+	case runoutcome.Failed, runoutcome.Lost:
+		return theme.Danger
+	default:
+		return theme.Muted
+	}
 }
 
 func (s *statusView) setProblem(problem string) { s.problem = strings.TrimSpace(problem) }

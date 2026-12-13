@@ -32,6 +32,7 @@ type agentDashboard struct {
 	editor          *kit.Editor
 	target          agentTarget
 	drafts          map[agentTarget]string
+	openingLabels   map[string]string
 	queue           *workbench.Queue
 	send            func(agentTarget, string, bool) error
 	chooseWorkspace func()
@@ -52,7 +53,8 @@ func (a *app) showDashboard() {
 	d := &agentDashboard{
 		currentID: b.session.current.ID, workspace: b.session.current.Workspace.Path, model: modelLabel(a.options),
 		keys: a.keys.application, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
-		queue: a.queue, send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
+		openingLabels: make(map[string]string),
+		queue:         a.queue, send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notice: b.catalogNotice,
 		editor: kit.NewEditor(kit.EditorConfig{
 			Behavior: base.EditorConfig{MaxRows: 5, Clipboard: b.clipboard, Keys: a.composer.Controller().Keys()},
@@ -74,7 +76,7 @@ func (a *app) showDashboard() {
 		if !active() {
 			return
 		}
-		question := "Stop the current run in " + agentTitle(session) + "?"
+		question := "Stop the current run in " + d.title(session) + "?"
 		a.confirm.askWhile("Stop run", question, "Stop run", "", active, func() {
 			if session.ID == d.currentID {
 				a.runs.cancel()
@@ -148,8 +150,30 @@ func dashboardPriority(status protocol.SessionStatus) int {
 	}
 }
 
-func (d *agentDashboard) sorted(items []conversation.Session) []conversation.Session {
+func agentState(session conversation.Session) string {
+	if session.Status == protocol.SessionStatusIdle && session.LastRootOutcome != "" {
+		return string(session.LastRootOutcome)
+	}
+	return string(session.Status)
+}
+
+func (d *agentDashboard) matches(items []conversation.Session, query string) ([]conversation.Session, string) {
 	rows := slices.Clone(items)
+	prefix, value, found := strings.Cut(strings.ToLower(query), ":")
+	value = strings.TrimSpace(value)
+	switch {
+	case found && prefix == "s":
+		rows = slices.DeleteFunc(rows, func(session conversation.Session) bool {
+			return !strings.HasPrefix(strings.ToLower(agentState(session)), value) &&
+				!strings.HasPrefix(string(session.Status), value)
+		})
+		query = ""
+	case found && prefix == "a":
+		rows = slices.DeleteFunc(rows, func(session conversation.Session) bool {
+			return !strings.Contains(strings.ToLower(d.title(session)), value)
+		})
+		query = ""
+	}
 	slices.SortStableFunc(rows, func(a, b conversation.Session) int {
 		if d.byWorkspace && a.Workspace.Path != b.Workspace.Path {
 			return strings.Compare(a.Workspace.Path, b.Workspace.Path)
@@ -165,18 +189,24 @@ func (d *agentDashboard) sorted(items []conversation.Session) []conversation.Ses
 		}
 		return b.UpdatedAt.Compare(a.UpdatedAt)
 	})
-	return rows
+	return rows, query
 }
 
-func agentTitle(session conversation.Session) string {
-	if strings.TrimSpace(session.Title) == "" {
-		return shortIdentity(session.ID)
+func (d *agentDashboard) showOpening(id, prompt string) {
+	line, _, _ := strings.Cut(strings.TrimSpace(prompt), "\n")
+	label := text.Of(statusLineText(line), grid.Style{}).Truncate(wideDialogWidth, "…")
+	d.openingLabels[id] = strings.Clone(label.String())
+}
+
+func (d *agentDashboard) title(session conversation.Session) string {
+	if title := statusLineText(session.Title); title != "" {
+		return title
 	}
-	return statusLineText(session.Title)
+	return cmp.Or(d.openingLabels[session.ID], shortIdentity(session.ID))
 }
 
-func (d *agentDashboard) label(session conversation.Session, glyphs kit.Glyphs) string {
-	prefix := string(session.Status)
+func (d *agentDashboard) label(session conversation.Session) string {
+	prefix := agentState(session)
 	if session.ID == d.currentID {
 		prefix += " · here"
 	}
@@ -186,11 +216,24 @@ func (d *agentDashboard) label(session conversation.Session, glyphs kit.Glyphs) 
 	if d.byWorkspace {
 		prefix = workspaceName(displayWorkspace(session.Workspace)) + format.Separator + prefix
 	}
-	dot := glyphs.Taken
-	if session.Status == protocol.SessionStatusIdle {
-		dot = glyphs.Free
+	return prefix + format.Separator + d.title(session)
+}
+
+func (s *sessionCenterPane) agentIndicator(session conversation.Session) text.Line {
+	dot, style := s.glyphs.Taken, s.theme.Accent
+	switch session.Status {
+	case protocol.SessionStatusWaiting:
+		style = s.theme.Warning
+	case protocol.SessionStatusIdle:
+		style = outcomeStyle(s.theme, session.LastRootOutcome)
+		if session.LastRootOutcome == "" {
+			dot = s.glyphs.Free
+		}
 	}
-	return dot + " " + prefix + format.Separator + agentTitle(session)
+	if count := s.dashboard.queue.WaitingCount(session.ID); count > 0 {
+		dot += fmt.Sprintf(" +%d", count)
+	}
+	return text.Of(dot+" ", style)
 }
 
 func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
@@ -218,11 +261,7 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 
 func (s *sessionCenterPane) drawAgentPreview(view grid.View, session conversation.Session) {
 	w, h := view.Size()
-	if s.dashboard.help {
-		s.drawDashboardGuide(view)
-		return
-	}
-	title := agentTitle(session)
+	title := s.dashboard.title(session)
 	if s.dashboard.currentID == session.ID {
 		title += " · current session"
 	}

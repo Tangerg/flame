@@ -167,6 +167,14 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | Confirm stopping a running turn or deleting an idle session | `Ctrl+X`. Switch away before deleting the attached session. |
 | Load more sessions or review unconfirmed new agents | `Alt+L` or `Ctrl+Y` in the list |
 
+Use `s:running`, `s:waiting` or `s:idle` to filter by Runtime status. Idle
+agents show their last root outcome when available. Filter those results with
+`s:completed`, `s:failed`, `s:timedOut`, `s:canceled` or `s:lost`. Use `a:parser`
+to match part of a name. A newly dispatched agent shows its first prompt line
+until Runtime supplies a title or you leave the dashboard. Press `Ctrl+F`
+in the list to clear a filter. A `+2` beside a status dot means two replies
+are queued for that agent.
+
 The worktree picker requires Git support in Runtime. New worktrees contain
 committed files only. The selected directory stays active for further dispatches
 in this dashboard. Choose another worktree to isolate the next task. Closing

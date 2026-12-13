@@ -62,6 +62,17 @@ func (s *sessionCenterPane) focusOverview() {
 	_ = s.picker.query.Element().RequestFocusFirst()
 }
 
+func (s *sessionCenterPane) searchAgents(active bool) {
+	s.dashboard.searching = active
+	query := s.picker.query.Controller()
+	if active {
+		query.SetPlaceholder("s:state   a:name   or search")
+	} else {
+		query.Clear()
+		query.SetPlaceholder("search loaded sessions")
+	}
+}
+
 func (s *sessionCenterPane) canChooseWorktree() bool {
 	d := s.dashboard
 	if d.chooseWorktree == nil {
@@ -117,7 +128,9 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		selected, ok := s.picker.Current()
 		if editing {
 			s.focusOverview()
-		} else if ok && selected.Status == protocol.SessionStatusWaiting {
+		} else if !ok {
+			d.dispatchIn(d.workspace)
+		} else if selected.Status == protocol.SessionStatusWaiting {
 			d.review()
 		} else {
 			d.help = false
@@ -132,16 +145,13 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		case editing:
 			s.focusOverview()
 		case d.searching || !s.picker.query.Controller().Empty():
-			d.searching = false
-			s.picker.query.Controller().Clear()
-			s.picker.query.Controller().SetPlaceholder("search loaded sessions")
+			s.searchAgents(false)
 		default:
 			s.picker.cancel()
 		}
 	case key.Mods == input.Ctrl && (key.Rune == '/' || !editing && key.Rune == '_') || action == searchTranscript:
 		s.focusOverview()
-		d.searching = true
-		s.picker.query.Controller().SetPlaceholder("type to filter")
+		s.searchAgents(editing || !d.searching && s.picker.query.Controller().Empty())
 	case key.Mods == input.Ctrl && key.Rune == 'l':
 		d.chooseWorkspace()
 	case key.Mods == input.Ctrl && key.Rune == 'w' && s.canChooseWorktree():
@@ -201,8 +211,7 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 				_ = d.editor.Element().RequestFocusFirst()
 			}
 		case '/':
-			d.searching = true
-			s.picker.query.Controller().SetPlaceholder("type to filter")
+			s.searchAgents(true)
 		default:
 			return false
 		}
@@ -239,14 +248,15 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 				if session.Status == protocol.SessionStatusRunning {
 					label = "Queue reply"
 				}
-				panel.Title = label + " · " + agentTitle(session)
-				if session.Title != "" {
+				title := d.title(session)
+				panel.Title = label + " · " + title
+				if title != shortIdentity(session.ID) {
 					panel.Title += " · " + shortIdentity(session.ID)
 				}
 				if session.Status == protocol.SessionStatusWaiting {
 					panel.Title = "Decision pending · tab review · enter open"
 				}
-				if n := len(d.queue.Snapshot(session.ID).Waiting()); n > 0 {
+				if n := d.queue.WaitingCount(session.ID); n > 0 {
 					panel.Footer = fmt.Sprintf("%d queued", n)
 				} else {
 					panel.Footer = session.Model
@@ -264,7 +274,7 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	if height == 0 {
 		return
 	}
-	line := "ctrl+g group   ctrl+t favorite   ctrl+r rename   ctrl+l workspace"
+	line := "ctrl+g group   ctrl+l workspace"
 	hint := firstKey(d.keys, newSession) + " new   tab reply   enter open"
 	if d.editor.Element().FocusedWithin() {
 		hint = firstKey(d.keys, sendPrompt) + " send   ctrl+s send & open   tab list   esc back"
@@ -283,6 +293,9 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	if s.canChooseWorktree() {
 		line += "   ctrl+w worktree"
 	}
+	if !d.editor.Element().FocusedWithin() {
+		line += "   ctrl+t favorite   ctrl+r rename"
+	}
 	if s.catalog.traversal.Cursor() != "" {
 		line = "alt+l more   " + line
 	}
@@ -296,7 +309,7 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 	rows := []string{
 		"Agent shortcuts · ? close",
 		firstKey(s.dashboard.keys, newSession) + "   Dispatch a new agent",
-		"tab      Reply, review or return to list",
+		"tab      Reply, review or go back",
 		"enter    Send or open the agent",
 		"ctrl+s   Send and open the agent",
 		"ctrl+l   Choose dispatch workspace",
@@ -305,20 +318,28 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 		rows = append(rows, "ctrl+w   Choose a Git worktree")
 	}
 	rows = append(rows,
-		firstKey(s.dashboard.keys, searchTranscript)+"   Search the list",
-		"ctrl+g   Group by status or workspace",
+		firstKey(s.dashboard.keys, searchTranscript)+"   Search · s:state or a:name",
+		"ctrl+g   Group agents",
 		"ctrl+t   Toggle favorite",
-		"ctrl+r   Rename the selected agent",
-		"ctrl+x   Confirm stop or deletion",
-		"ctrl+y   Review pending new agents",
+		"ctrl+r   Rename agent",
+		"ctrl+x   Stop or delete",
+		"ctrl+y   Pending new agents",
 		"alt+l    Load more sessions",
 	)
 	w, h := view.Size()
-	for i, row := range rows[:min(len(rows), h)] {
+	lines := len(rows)
+	if h < lines && w >= 60 {
+		lines = (lines + 1) / 2
+		w /= 2
+	}
+	for i, row := range rows {
+		if i%lines >= h {
+			continue
+		}
 		style := s.theme.Text
 		if i == 0 {
 			style = s.theme.Accent
 		}
-		text.Of(row, style).Truncate(w, s.glyphs.Ellipsis).Draw(view, 0, i)
+		text.Of(row, style).Truncate(w-1, s.glyphs.Ellipsis).Draw(view, i/lines*w, i%lines)
 	}
 }

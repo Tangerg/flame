@@ -86,6 +86,13 @@ func (q *Queue) PendingOpenings() []PendingRun {
 	return openings
 }
 
+func (q *Queue) WaitingCount(sessionID string) int {
+	q.store.mu.Lock()
+	defer q.store.mu.Unlock()
+	pending := q.store.sessions[sessionID].runs
+	return len(pending) - firstWaitingPrompt(pending)
+}
+
 func (q *Queue) Snapshot(sessionID string) authoring.QueueSnapshot {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
