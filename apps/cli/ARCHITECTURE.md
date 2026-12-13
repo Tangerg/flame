@@ -198,6 +198,12 @@ without consuming the Session editor's draft. An opening command carries
 the chosen workspace and original Session and Run IDs together. The dashboard
 can therefore recover an unconfirmed opening even before a catalog row exists.
 
+Runtime resolves the source checkout, lists available task worktrees and
+creates a detached checkout on explicit confirmation. An uncertain creation
+keeps its original request and replay guard for retry in this terminal.
+Selecting a checkout changes only the dispatch workspace. A late creation
+result cannot redirect a different target or a newly edited draft.
+
 Only the attached Session uses the live conversation and stream follower.
 For each other queue submitted during this terminal lifetime the Session
 browser owns a separate application lease. It releases the stream on Start

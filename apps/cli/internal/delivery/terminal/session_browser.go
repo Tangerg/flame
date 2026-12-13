@@ -31,6 +31,8 @@ type sessionBrowser struct {
 	renameDialog          *presentationDialog
 	deleteDialog          *presentationDialog
 	openings              *pickerDialog[workbench.PendingRun]
+	worktrees             *pickerDialog[worktreeChoice]
+	pendingWorktree       *worktreeCreation
 	review                *interruptPrompts
 	catalogIntent         sessionCatalogIntent
 	catalogRefreshPending bool
@@ -91,6 +93,10 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 
 func (b *sessionBrowser) dismiss() {
 	b.closeAgentReview()
+	if b.worktrees != nil {
+		b.worktrees.dialog.Dismiss()
+		b.worktrees = nil
+	}
 	if b.openings != nil {
 		b.openings.dialog.Dismiss()
 		b.openings = nil

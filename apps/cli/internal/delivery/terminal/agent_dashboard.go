@@ -35,6 +35,7 @@ type agentDashboard struct {
 	queue           *workbench.Queue
 	send            func(agentTarget, string, bool) error
 	chooseWorkspace func()
+	chooseWorktree  func()
 	reviewOpenings  func()
 	review          func()
 	stopRun         func(conversation.Session, string)
@@ -59,6 +60,9 @@ func (a *app) showDashboard() {
 		}),
 	}
 	d.review = func() { a.reviewAgentInterrupts(d) }
+	if a.runtime.SupportsFeature(protocol.FeatureGit) {
+		d.chooseWorktree = func() { a.chooseAgentWorktree(d) }
+	}
 	d.stopRun = func(session conversation.Session, runID string) {
 		active := func() bool {
 			if d.previewID != session.ID || d.activeRunID != runID {

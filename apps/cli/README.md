@@ -155,6 +155,7 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | --- | --- |
 | Dispatch several agents in parallel | `Ctrl+N`, type a task and press `Enter`. The box stays ready for the next task. |
 | Choose a Runtime workspace for new agents | `Ctrl+L`. The attached session keeps its workspace. |
+| Isolate a task in Git | Press `Ctrl+W` with an empty input to choose a task worktree, return to the source checkout or confirm a new detached checkout from `HEAD`. |
 | Reply to the selected agent | `Tab`, type a message and press `Enter`. Busy agents take replies in order after the current Run. |
 | Answer a waiting agent | `Tab` opens its approval or question form. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard without answering. |
 | Send and open the agent | `Ctrl+S` in the dispatch or reply box |
@@ -165,6 +166,11 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |
 | Confirm stopping a running turn or deleting an idle session | `Ctrl+X`. Switch away before deleting the attached session. |
 | Load more sessions or review unconfirmed new agents | `Alt+L` or `Ctrl+Y` in the list |
+
+The worktree picker requires Git support in Runtime. New worktrees contain
+committed files only. The selected directory stays active for further dispatches
+in this dashboard. Choose another worktree to isolate the next task. Closing
+the dashboard leaves created worktrees in place.
 
 Dashboard messages are plain text. Open the session for slash commands and
 attachments. The Workbench keeps draining background

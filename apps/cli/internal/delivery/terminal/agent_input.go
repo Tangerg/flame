@@ -62,6 +62,17 @@ func (s *sessionCenterPane) focusOverview() {
 	_ = s.picker.query.Element().RequestFocusFirst()
 }
 
+func (s *sessionCenterPane) canChooseWorktree() bool {
+	d := s.dashboard
+	if d.chooseWorktree == nil {
+		return false
+	}
+	if d.editor.Element().FocusedWithin() {
+		return d.editor.Controller().Empty()
+	}
+	return s.picker.query.Controller().Empty()
+}
+
 func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	d := s.dashboard
 	body := d.editor.Controller().Text()
@@ -133,6 +144,8 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		s.picker.query.Controller().SetPlaceholder("type to filter")
 	case key.Mods == input.Ctrl && key.Rune == 'l':
 		d.chooseWorkspace()
+	case key.Mods == input.Ctrl && key.Rune == 'w' && s.canChooseWorktree():
+		d.chooseWorktree()
 	case key.Mods == input.Ctrl && key.Rune == 's':
 		s.submitAgentInput(true)
 	case editing && action == insertNewline:
@@ -267,6 +280,9 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 		}
 		hint += "   ? help   esc back"
 	}
+	if s.canChooseWorktree() {
+		line += "   ctrl+w worktree"
+	}
 	if s.catalog.traversal.Cursor() != "" {
 		line = "alt+l more   " + line
 	}
@@ -284,14 +300,19 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 		"enter    Send or open the agent",
 		"ctrl+s   Send and open the agent",
 		"ctrl+l   Choose dispatch workspace",
-		firstKey(s.dashboard.keys, searchTranscript) + "   Search the list",
+	}
+	if s.dashboard.chooseWorktree != nil {
+		rows = append(rows, "ctrl+w   Choose a Git worktree")
+	}
+	rows = append(rows,
+		firstKey(s.dashboard.keys, searchTranscript)+"   Search the list",
 		"ctrl+g   Group by status or workspace",
 		"ctrl+t   Toggle favorite",
 		"ctrl+r   Rename the selected agent",
 		"ctrl+x   Confirm stop or deletion",
 		"ctrl+y   Review pending new agents",
 		"alt+l    Load more sessions",
-	}
+	)
 	w, h := view.Size()
 	for i, row := range rows[:min(len(rows), h)] {
 		style := s.theme.Text

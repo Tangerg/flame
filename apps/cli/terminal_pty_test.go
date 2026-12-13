@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -714,6 +715,57 @@ func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraf
 	waitForVisibleTerminalText(t, session, "You · review desktop", "input received")
 	writeTerminalInput(t, session, "\x1c")
 	waitForVisibleTerminalText(t, session, "❯ preserve me", "review desktop")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	for _, args := range [][]string{
+		{"init", "--quiet", "--template=", "--initial-branch=main"},
+		{"commit", "--quiet", "--allow-empty", "-m", "initial"},
+	} {
+		cmd := exec.CommandContext(t.Context(), "git", append([]string{
+			"-c", "user.name=Worktree Fixture", "-c", "user.email=fixture@example.test",
+			"-c", "core.hooksPath=" + os.DevNull, "-c", "commit.gpgSign=false",
+		}, args...)...)
+		cmd.Dir = hosted.workspace
+		cmd.Env = terminalTestEnvironment(t, map[string]string{"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.DevNull})
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("prepare test repository: %v, %s", err, output)
+		}
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 104, Rows: 26}, nil, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
+	writeTerminalInput(t, session, "\x17")
+	waitForVisibleTerminalText(t, session, "Task worktrees", "New worktree from HEAD")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Create a worktree from HEAD?")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "worktree ready", "Dispatch a new agent")
+	writeTerminalInput(t, session, "review isolated\r")
+	waitForVisibleTerminalText(t, session, "agent dispatched", "2 idle")
+	catalog, err := connection.ListTaskWorktrees(t.Context(), hosted.workspace)
+	if err != nil || len(catalog.Tasks) != 1 {
+		t.Fatalf("task worktrees = %+v, %v", catalog, err)
+	}
+	task := catalog.Tasks[0]
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 || task.Workspace.Path == task.Source.Path ||
+		!slices.ContainsFunc(page.Items, func(item conversation.Session) bool {
+			return item.Workspace.Path == task.Workspace.Path && item.Status == protocol.SessionStatusIdle
+		}) {
+		t.Fatalf("isolated agent = %+v, task = %+v, %v", page, task, err)
+	}
+	writeTerminalInput(t, session, "\x17")
+	waitForVisibleTerminalText(t, session, "Task worktrees", "Worktree ·", "Source ·")
+	writeTerminalInput(t, session, "Source\r")
+	waitForVisibleTerminalText(t, session, "Dispatch in "+filepath.Base(task.Source.Path))
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	quitInteractiveSession(t, session)
 }
 
