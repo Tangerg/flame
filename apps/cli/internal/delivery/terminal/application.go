@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/term"
 
@@ -36,6 +37,7 @@ const (
 	commandPalette                 = keymap.Action(settings.ActionCommandPalette)
 	showShortcuts                  = keymap.Action(settings.ActionShortcuts)
 	showSessions                   = keymap.Action(settings.ActionSessions)
+	showDashboard                  = keymap.Action(settings.ActionDashboard)
 	showTimeline                   = keymap.Action(settings.ActionTimeline)
 	searchTranscript               = keymap.Action(settings.ActionSearch)
 	manageQueue                    = keymap.Action(settings.ActionManageQueue)
@@ -44,6 +46,9 @@ const (
 	openReader       keymap.Action = "open-reader"
 	historyPrevious                = keymap.Action(settings.ActionHistoryPrevious)
 	historyNext                    = keymap.Action(settings.ActionHistoryNext)
+	promptHistory                  = keymap.Action(settings.ActionPromptHistory)
+	stashPrompt                    = keymap.Action(settings.ActionStashPrompt)
+	newSession                     = keymap.Action(settings.ActionNewSession)
 	nextMatch                      = keymap.Action(settings.ActionNextMatch)
 	previousMatch                  = keymap.Action(settings.ActionPreviousMatch)
 	scrollPageUp                   = keymap.Action(settings.ActionScrollPageUp)
@@ -51,8 +56,7 @@ const (
 	scrollTop                      = keymap.Action(settings.ActionScrollTop)
 	scrollBottom                   = keymap.Action(settings.ActionScrollBottom)
 	editPrompt                     = keymap.Action(settings.ActionExternalEditor)
-	queueFollowUp    keymap.Action = "queue-follow-up"
-	queueOrSendNext  keymap.Action = "queue-or-send-next"
+	voiceInput                     = keymap.Action(settings.ActionVoice)
 )
 
 type app struct {
@@ -71,12 +75,13 @@ type app struct {
 	prompts          *interruptPrompts
 	confirm          *confirmPrompt
 	sessions         *sessionBrowser
+	voice            *voiceCapture
 	lifecycle        *sessionLifecycle
 	screens          screens
 	timeline         *timelineDialog
 	palette          *pickerDialog[commandPaletteItem]
+	history          *pickerDialog[authoring.Message]
 	search           *liveSearch
-	shortcuts        *shortcutGuide
 	queueEditor      *queueEditor
 	extensions       *localExtensions
 	workspaceChoices *pickerDialog[workspaceChoice]
@@ -151,8 +156,13 @@ func newTerminalAppearance(loop *program.Runtime) (terminalAppearance, error) {
 	if err != nil {
 		return terminalAppearance{}, fmt.Errorf("terminal appearance: %w", err)
 	}
+	theme := kit.Suited(ground)
+	theme.Accent.FG = flameOrange
+	if ground.Light() {
+		theme.Accent.FG = grid.RGBColor(175, 62, 12)
+	}
 	return terminalAppearance{
-		theme: kit.Suited(ground), glyphs: kit.GlyphsFor(loop.Environment().Locale()), syntax: syntax,
+		theme: theme, glyphs: kit.GlyphsFor(loop.Environment().Locale()), syntax: syntax,
 	}, nil
 }
 
@@ -166,20 +176,12 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		return nil, fmt.Errorf("terminal lifetime: %w", err)
 	}
 	transcript := newTranscriptView(appearance.theme, appearance.glyphs, loop.Environment().Locale(), appearance.syntax, cfg.settings.UI.TranscriptRetain, cfg.settings.UI.ToolDetails, loop.Clipboard())
-	brand := newBrandBanner(
-		appearance.theme,
-		appearance.glyphs,
-		cfg.clientVersion,
-		cfg.snapshot.Session,
-		displayRunOptions(cfg.options, cfg.snapshot.Session),
-	)
-	transcript.SetEntrance(brand)
 	a := &app{
 		ctx: cfg.context, loop: loop, scope: scope, runtime: cfg.runtime,
 
 		operations:     newOperationOwner(cfg.context),
 		transcript:     transcript,
-		brand:          brand,
+		brand:          &brandBanner{theme: appearance.theme, glyphs: appearance.glyphs, version: cfg.clientVersion, keys: cfg.keyBindings.application},
 		header:         newSessionHeader(appearance.theme, appearance.glyphs, cfg.snapshot.Session),
 		activity:       newActivityView(appearance.theme, appearance.glyphs),
 		queueView:      newQueueView(appearance.theme, appearance.glyphs),
@@ -241,6 +243,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.configureCompletion(appearance)
 	a.buildInterface(appearance, cfg.keyBindings.editor)
 	a.composer.observe = a.composer.Controller().Session().Subscribe(func(base.ChangeMap) {
+		a.composer.recall.reset()
 		a.composer.scheduleDraftPersistence()
 		a.completion.refreshCompletion()
 	})
@@ -316,7 +319,7 @@ func (a *app) configureComposer(appearance terminalAppearance, keys *keymap.Map,
 	a.composer.Editor = kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
 			MaxRows:     composerMaxRows,
-			Placeholder: "Ask flame to inspect, explain, or change something",
+			Placeholder: "Ask flame anything, / for commands, @ for files",
 			Keys:        keys,
 			Clipboard:   a.loop.Clipboard(),
 		},
@@ -337,8 +340,10 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 
 func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.Map) {
 	theme, glyphs := appearance.theme, appearance.glyphs
-	a.prompt = newPromptView(theme, glyphs, editorKeys, a.composer.Editor, a.displayOptions())
+	a.prompt = newPromptView(theme, glyphs, editorKeys, a.composer, a.displayOptions())
 	a.completion.prompt = a.prompt
+	a.prompt.completion = a.completion
+	a.prompt.queue = a.queueView
 	a.shell = newShellView(a.header, a.transcript, a.activity, a.queueView, a.status, a.prompt)
 	a.wireTranscript(a.transcript)
 	a.stack.preview = func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: a.Handle(event.Input())} }
@@ -350,7 +355,7 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 	a.stack.SetContent(workbench.Element())
 
 	a.queueEditor = newQueueEditor(queueEditorConfig{
-		queue: a.queue, session: &a.lifecycle.state, run: a.runs, view: a.queueView, prompt: a.prompt,
+		queue: a.queue, session: &a.lifecycle.state, run: a.runs, view: a.queueView,
 		stack: &a.stack, theme: theme, glyphs: glyphs, keys: editorKeys, clip: a.loop.Clipboard(),
 	})
 	a.contextEditors = &contextEditing{stack: &a.stack, theme: theme, glyphs: glyphs, clipboard: a.loop.Clipboard(), notify: a.message}
@@ -358,9 +363,26 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 		run: a.runs, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.syntax,
 		clipboard: a.loop.Clipboard(),
+		shell:     a.shell,
 	})
+	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
+	a.history = newPickerDialog(pickerDialogConfig[authoring.Message]{
+		stack: &a.stack, theme: theme, glyphs: glyphs, title: "Prompt history", search: "search prompts",
+		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
+		label: func(message authoring.Message) string { return statusLineText(message.Text) },
+		detail: func(message authoring.Message) string {
+			if len(message.Attachments) == 0 {
+				return ""
+			}
+			return "@" + message.Attachments[0].Name + format.Separator + countedNoun(len(message.Attachments), attachmentNoun)
+		},
+		choose: func(message authoring.Message) {
+			a.composer.replaceDraft(message)
+			a.shell.FocusPrompt()
+		},
+	})
 	a.palette = newPickerDialog(pickerDialogConfig[commandPaletteItem]{
 		stack: &a.stack, theme: theme, glyphs: glyphs, title: "Commands", search: "search commands",
 		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
@@ -373,7 +395,6 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 		},
 		choose: a.chooseCommand,
 	})
-	a.shortcuts = newShortcutGuide(&a.stack, theme, glyphs, editorKeys, a.transcript.Keys())
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
 	a.confirm = &confirmPrompt{stack: &a.stack, theme: theme, glyphs: glyphs, session: &a.lifecycle.state}
 	a.reader = newReaderSurface(readerSurfaceConfig{
@@ -385,22 +406,25 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 }
 
 func (a *app) wireTranscript(transcript *transcriptView) {
-	a.prompt.SetTranscriptKeys(transcript.Keys())
-	transcript.OnFocusChange(a.prompt.SetTranscriptFocused)
-	transcript.OnSelection(a.prompt.SetTranscriptSelection)
-	transcript.OnCopy(func(string) {
-		if !a.runs.conversation().Busy() && !a.runs.following() {
-			a.status.note("copied selected transcript text")
+	transcript.keys = transcriptKeys(a.settings.UI.VimMode)
+	a.prompt.transcript = transcript
+	transcript.SetEntrance(a.brand)
+	transcript.OnCopy(func(err error) {
+		if err != nil {
+			a.prompt.flash("copy failed: "+statusLineText(err.Error()), 3*time.Second)
+			return
 		}
+		a.prompt.flash("copied transcript text", 2*time.Second)
 	})
 }
 
 func (a *app) buildSessionPicker(theme kit.Theme, glyphs kit.Glyphs, replayPolicy mutation.ReplayPolicy) {
-	a.sessions = newSessionBrowser(sessionBrowserConfig{browser: sessionBrowser{
+	a.sessions = &sessionBrowser{
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, status: a.status, stack: &a.stack, theme: theme, glyphs: glyphs,
 		clipboard: a.loop.Clipboard(), notify: a.message, observing: a.runs.observing, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
-	}, switchTo: func(id string) { a.lifecycle.switchSession(id) }})
+		switchTo: a.lifecycle.switchSession,
+	}
 }
 
 func (a *app) Element() scene.Element { return a.stack.Element() }
@@ -497,25 +521,18 @@ func (a *app) sendNextQueuedIfBusy() {
 	if !a.runs.blocksAdmission() {
 		return
 	}
-	state := a.queue.Snapshot(a.lifecycle.state.current.ID)
-	if len(state.Entries) == 0 {
+	id, ok := a.queue.Snapshot(a.lifecycle.state.current.ID).Next()
+	if !ok {
 		return
 	}
-	index := 0
-	if state.Dispatching != nil {
-		index = 1
-	}
-	if index >= len(state.Entries) || state.Entries[index].Held {
-		return
-	}
-	if err := a.queueEditor.sendQueuedNow(state.Entries[index].ID); err != nil {
+	if err := a.queueEditor.sendQueuedNow(id); err != nil {
 		a.message(err.Error())
 	}
 }
 
 func (a *app) message(label string) {
 	if a.runs.conversation().Phase() == conversation.Running {
-		a.status.active(label)
+		a.prompt.flash(statusLineText(label), 3*time.Second)
 		return
 	}
 	a.status.note(label)
@@ -544,7 +561,6 @@ func (a *app) enterSessionHealth() {
 
 func (a *app) presentOptions() {
 	a.prompt.SetOptions(a.displayOptions())
-	a.brand.SetOptions(a.displayOptions())
 }
 
 func (a *app) appendNote(label, body string) {

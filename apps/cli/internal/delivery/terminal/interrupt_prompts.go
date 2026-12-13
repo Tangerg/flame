@@ -6,8 +6,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -29,7 +32,9 @@ type interruptPrompts struct {
 	syntax    highlight.Renderer
 	clipboard program.Clipboard
 
-	review *interruptReview
+	review      *interruptReview
+	shell       *shellView
+	parkedField scene.Element
 
 	approval          *conversation.Approval
 	approvalDraft     *approvalDecisionDraft
@@ -54,11 +59,13 @@ type interruptPromptsConfig struct {
 	glyphs      kit.Glyphs
 	syntax      highlight.Renderer
 	clipboard   program.Clipboard
+	shell       *shellView
 }
 
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
 		run: cfg.run, editContext: cfg.editContext, remember: cfg.remember,
+		shell: cfg.shell,
 		stack: cfg.stack, theme: cfg.theme, glyphs: cfg.glyphs, syntax: cfg.syntax, clipboard: cfg.clipboard,
 	}
 	p.approvalPane = approvalPane{theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text)}
@@ -78,6 +85,57 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 
 func (p *interruptPrompts) answering() bool {
 	return p.approval != nil || p.questionnaire != nil
+}
+
+// Only a deliberate decision may resolve the first unanswered request.
+// Later fields and requests already have a previous step to return to.
+func (p *interruptPrompts) canGoBack() bool {
+	return p.review != nil && p.review.current > 0 || p.questionnaire != nil && p.questionnaire.current > 0
+}
+
+func (p *interruptPrompts) formKeys() (*keymap.Map, []keymap.Action) {
+	keys := base.DefaultFormKeys()
+	leave := keymap.Action("read-chat")
+	if p.canGoBack() {
+		leave = "back"
+	}
+	keys.Bind(leave, input.Chord{Code: input.Esc})
+	return keys, []keymap.Action{base.Submit, leave}
+}
+
+func (p *interruptPrompts) park(dialog *presentationDialog, form *kit.Form) {
+	if field := form.Controller().Focused(); field != nil {
+		p.parkedField = field.Element()
+	}
+	dialog.Dismiss()
+	if err := p.shell.FocusTranscript(); err != nil {
+		p.returnToForm(dialog)
+		p.run.message("could not focus the transcript: " + err.Error())
+	}
+}
+
+func (p *interruptPrompts) parked() *presentationDialog {
+	switch {
+	case p.approval != nil && !p.approvalDialog.Open():
+		return p.approvalDialog
+	case p.questionDialog != nil && !p.questionDialog.Open():
+		return p.questionDialog
+	default:
+		return nil
+	}
+}
+
+func (p *interruptPrompts) returnToForm(dialog *presentationDialog) {
+	// The modal restores the element focused at Show when the review ends.
+	p.shell.FocusPrompt()
+	dialog.Show()
+	if !p.parkedField.IsZero() {
+		field := p.parkedField
+		p.parkedField = scene.Element{}
+		if err := field.RequestFocusFirst(); err != nil {
+			p.run.message("could not return to the previous field: " + err.Error())
+		}
+	}
 }
 
 func (p *interruptPrompts) decline() bool {
@@ -110,6 +168,7 @@ func (p *interruptPrompts) abort(reason string) {
 }
 
 func (p *interruptPrompts) dismiss() {
+	p.parkedField = scene.Element{}
 	p.clearApprovalProjection()
 	p.questionnaire = nil
 	p.review = nil

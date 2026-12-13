@@ -1,26 +1,17 @@
 package terminal
 
 import (
-	"math"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const brandTopMarginDivisor = 3
+var flameOrange = grid.RGBColor(251, 110, 48)
 
-const (
-	brandName         = "FLAME"
-	brandMarkMinWidth = 40
-)
-
-// The mask marks filled cells; the active glyph set decides how a filled cell is drawn.
-var brandMark = []string{
+var brandMark = [...]string{
 	"█████ █      ███  █   █ █████",
 	"█     █     █   █ ██ ██ █    ",
 	"████  █     █████ █ █ █ ████ ",
@@ -28,101 +19,72 @@ var brandMark = []string{
 	"█     █████ █   █ █   █ █████",
 }
 
+var welcomeActions = [...]struct {
+	key   keymap.Action
+	label string
+}{
+	{showSessions, "Resume a session"},
+	{commandPalette, "Find a command"},
+	{chooseModel, "Choose a model"},
+	{promptHistory, "Search prompts"},
+	{showShortcuts, "Keyboard shortcuts"},
+}
+
 type brandBanner struct {
-	theme     kit.Theme
-	glyphs    kit.Glyphs
-	version   string
-	model     string
-	workspace string
+	theme   kit.Theme
+	glyphs  kit.Glyphs
+	version string
+	keys    *keymap.Map
 }
 
-var _ grid.Drawable = (*brandBanner)(nil)
-
-type brandLine struct {
-	text  string
-	style grid.Style
-}
-
-func newBrandBanner(
-	theme kit.Theme,
-	glyphs kit.Glyphs,
-	version string,
-	session conversation.Session,
-	options authoring.RunOptions,
-) *brandBanner {
-	banner := &brandBanner{theme: theme, glyphs: glyphs, version: version}
-	banner.SetSession(session)
-	banner.SetOptions(options)
-	return banner
-}
-
-func (b *brandBanner) SetSession(session conversation.Session) {
-	if b != nil {
-		b.workspace = displayWorkspace(session.Workspace)
-	}
-}
-
-func (b *brandBanner) SetOptions(options authoring.RunOptions) {
-	if b != nil {
-		b.model = modelLabel(options)
-	}
-}
+const (
+	welcomeMenuWidth = 33
+	welcomeGap       = 7
+)
 
 func (b *brandBanner) HeightForWidth(width int) int {
-	if b == nil || width <= 0 {
-		return 0
+	if width >= text.Width(brandMark[0])+welcomeGap+welcomeMenuWidth {
+		return len(brandMark)
 	}
-	return len(b.lines(width, math.MaxInt))
+	return len(welcomeActions) + 2
 }
 
 func (b *brandBanner) Draw(view grid.View) {
-	if b == nil {
-		return
-	}
 	width, height := view.Size()
 	if width <= 0 || height <= 0 {
 		return
 	}
-	lines := b.lines(width, height)
-	top := max((height-len(lines))/brandTopMarginDivisor, 0)
-	for row, line := range lines {
-		value := text.Of(line.text, line.style).Truncate(width, b.glyphs.Ellipsis)
-		x := max((width-value.Width())/2, 0)
-		value.Draw(view, x, top+row)
+	brand := grid.Style{FG: flameOrange, Attr: grid.Bold}
+	markWidth := text.Width(brandMark[0])
+	title := append(text.Of("Flame CLI", b.theme.Heading), text.Of("  "+b.version, b.theme.Subtle)...)
+	menuWidth := min(welcomeMenuWidth, width)
+	menuX := (width - menuWidth) / 2
+	menuY := max((height-b.HeightForWidth(width))/2, 0)
+	if width >= markWidth+welcomeGap+menuWidth && height >= len(brandMark) {
+		left := (width - markWidth - welcomeGap - menuWidth) / 2
+		for i, line := range brandMark {
+			view.Text(left, menuY+i, strings.ReplaceAll(line, "█", b.glyphs.BarFull.String()), brand)
+		}
+		if height >= len(brandMark)+2 {
+			title.Truncate(markWidth, b.glyphs.Ellipsis).Draw(view, left+max((markWidth-title.Width())/2, 0), menuY+len(brandMark)+1)
+		}
+		menuX = left + markWidth + welcomeGap
+	} else {
+		title.Truncate(width, b.glyphs.Ellipsis).Draw(view, max((width-title.Width())/2, 0), menuY)
+		menuY += 2
 	}
-}
-
-func (b *brandBanner) lines(width, height int) []brandLine {
-	if width <= 0 || height <= 0 {
-		return nil
+	for i, action := range welcomeActions {
+		if menuY+i >= height {
+			break
+		}
+		keys := firstKey(b.keys, action.key)
+		if text.Width(keys)+4 >= menuWidth {
+			continue
+		}
+		kit.Split{
+			Start: text.Of(action.label, b.theme.Text),
+			End:   text.Of(keys, b.theme.Accent),
+			Gap:   2, Ellipsis: b.glyphs.Ellipsis,
+		}.Draw(view.Sub(grid.Area(menuX, menuY+i, menuWidth, 1)))
 	}
-	if width < brandMarkMinWidth || height < len(brandMark)+1 {
-		return b.compactLines(height)
-	}
-
-	lines := make([]brandLine, 0, len(brandMark))
-	for _, row := range brandMark {
-		lines = append(lines, brandLine{text: strings.ReplaceAll(row, "█", b.glyphs.BarFull.String()), style: b.theme.Accent})
-	}
-	if len(lines) < height-2 {
-		lines = append(lines, brandLine{})
-	}
-	return append(lines, b.detailLines(height-len(lines))...)
-}
-
-func (b *brandBanner) compactLines(height int) []brandLine {
-	lines := []brandLine{{text: brandName, style: b.theme.Accent}}
-	return append(lines, b.detailLines(height-len(lines))...)
-}
-
-func (b *brandBanner) detailLines(capacity int) []brandLine {
-	if capacity <= 0 {
-		return nil
-	}
-	candidates := []brandLine{
-		{text: "Flame CLI  " + b.version, style: b.theme.Heading},
-		{text: b.model, style: b.theme.Muted},
-		{text: b.workspace, style: b.theme.Subtle},
-	}
-	return candidates[:min(capacity, len(candidates))]
 }

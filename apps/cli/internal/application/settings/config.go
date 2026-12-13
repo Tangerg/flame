@@ -26,6 +26,7 @@ const (
 	ActionCommandPalette  Action = "command-palette"
 	ActionShortcuts       Action = "shortcuts"
 	ActionSessions        Action = "sessions"
+	ActionDashboard       Action = "dashboard"
 	ActionTimeline        Action = "timeline"
 	ActionSearch          Action = "search"
 	ActionManageQueue     Action = "manage-queue"
@@ -33,6 +34,9 @@ const (
 	ActionToggleDetails   Action = "toggle-details"
 	ActionHistoryPrevious Action = "history-previous"
 	ActionHistoryNext     Action = "history-next"
+	ActionPromptHistory   Action = "prompt-history"
+	ActionStashPrompt     Action = "stash-prompt"
+	ActionNewSession      Action = "new-session"
 	ActionNextMatch       Action = "next-match"
 	ActionPreviousMatch   Action = "previous-match"
 	ActionScrollPageUp    Action = "scroll-page-up"
@@ -40,6 +44,7 @@ const (
 	ActionScrollTop       Action = "scroll-top"
 	ActionScrollBottom    Action = "scroll-bottom"
 	ActionExternalEditor  Action = "external-editor"
+	ActionVoice           Action = "voice"
 )
 
 type Config struct {
@@ -81,6 +86,7 @@ type UI struct {
 	Mouse            bool `json:"mouse"             mapstructure:"mouse"`
 	Notifications    bool `json:"notifications"     mapstructure:"notifications"`
 	ToolDetails      bool `json:"toolDetails"       mapstructure:"tool-details"`
+	VimMode          bool `json:"vimMode"           mapstructure:"vim-mode"`
 	TranscriptRetain int  `json:"transcriptRetain"  mapstructure:"transcript-retain"`
 }
 
@@ -107,6 +113,7 @@ func Default() Config {
 			ActionCommandPalette:  {"ctrl+p"},
 			ActionShortcuts:       {"ctrl+x"},
 			ActionSessions:        {"ctrl+r"},
+			ActionDashboard:       {"ctrl+\\"},
 			ActionTimeline:        {"ctrl+g"},
 			ActionSearch:          {"ctrl+f"},
 			ActionManageQueue:     {"ctrl+;"},
@@ -114,6 +121,9 @@ func Default() Config {
 			ActionToggleDetails:   {"ctrl+o"},
 			ActionHistoryPrevious: {"alt+up"},
 			ActionHistoryNext:     {"alt+down"},
+			ActionPromptHistory:   {"alt+r"},
+			ActionStashPrompt:     {"ctrl+s", "alt+s"},
+			ActionNewSession:      {"ctrl+n"},
 			ActionNextMatch:       {"f3"},
 			ActionPreviousMatch:   {"shift+f3"},
 			ActionScrollPageUp:    {"pageup"},
@@ -121,6 +131,7 @@ func Default() Config {
 			ActionScrollTop:       {"ctrl+home"},
 			ActionScrollBottom:    {"ctrl+end"},
 			ActionExternalEditor:  {"ctrl+e"},
+			ActionVoice:           {"f8", "ctrl+space"},
 		},
 	}
 }

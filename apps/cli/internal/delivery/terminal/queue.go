@@ -42,31 +42,32 @@ func (q *queueView) Set(snapshot authoring.QueueSnapshot) {
 }
 
 func (q *queueView) HeightForWidth(width int) int {
-	if width < queueMinWidth || len(q.snapshot.Entries) == 0 {
+	if width < queueMinWidth || len(q.snapshot.Waiting()) == 0 {
 		return 0
 	}
-	return min(len(q.snapshot.Entries)+1, queueMaxRows)
+	return min(len(q.snapshot.Waiting())+1, queueMaxRows)
 }
 
 func (q *queueView) Draw(view grid.View) {
 	width, height := view.Size()
-	if width < queueMinWidth || height <= 0 || len(q.snapshot.Entries) == 0 {
+	waiting := q.snapshot.Waiting()
+	if width < queueMinWidth || height <= 0 || len(waiting) == 0 {
 		return
 	}
 	header := q.glyphs.Expanded + " Queue"
 	view.Text(0, 0, header, q.theme.Heading)
-	count := fmt.Sprintf("%d queued", len(q.snapshot.Entries))
+	count := fmt.Sprintf("%d queued", len(waiting))
 	if text.Width(header)+text.Width(count)+2 <= width {
 		view.Text(width-text.Width(count), 0, count, q.theme.Subtle)
 	}
 
 	capacity := height - 1
-	visible := min(capacity, len(q.snapshot.Entries))
-	if len(q.snapshot.Entries) > capacity && capacity > 1 {
+	visible := min(capacity, len(waiting))
+	if len(waiting) > capacity && capacity > 1 {
 		visible--
 	}
 	for index := range visible {
-		entry := q.snapshot.Entries[index]
+		entry := waiting[index]
 		style, marker := q.theme.Muted, q.glyphs.Free
 		if index == 0 {
 			style, marker = q.theme.Accent, q.glyphs.Marker
@@ -75,8 +76,8 @@ func (q *queueView) Draw(view grid.View) {
 		label := fmt.Sprintf("%s %d. %s", marker, index+1, queueEntryLabel(entry))
 		text.Of(label, style).Truncate(max(width-2, 1), q.glyphs.Ellipsis).Draw(view, 2, index+1)
 	}
-	if visible < capacity && visible < len(q.snapshot.Entries) {
-		remaining := len(q.snapshot.Entries) - visible
+	if visible < capacity && visible < len(waiting) {
+		remaining := len(waiting) - visible
 		row := visible + 1
 		view.Text(0, row, q.glyphs.Vertical.String(), q.theme.Divider)
 		view.Text(2, row, fmt.Sprintf("%s %d more", q.glyphs.Ellipsis, remaining), q.theme.Subtle)
@@ -115,7 +116,7 @@ func (r *runs) enqueueDeferredPrompt() {
 	if r.runtimeChangeBlocksRunAdmission() {
 		label = "queued behind runtime change"
 	}
-	r.link.message(fmt.Sprintf("%s · %d waiting", label, len(snapshot.Entries)))
+	r.link.message(fmt.Sprintf("%s · %d waiting", label, len(snapshot.Waiting())))
 }
 
 func (r *runs) drainQueue() bool {

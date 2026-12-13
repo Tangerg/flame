@@ -36,23 +36,14 @@ func TestAutosaveRetriesSameDraftAfterWriteFailure(t *testing.T) {
 		BEGIN SELECT RAISE(ABORT, 'draft write refused'); END`); err != nil {
 		t.Fatal(err)
 	}
-	choosePreview := func() {
+	replaceDraft := func() {
 		t.Helper()
-		if !host.Send(input.Key{Code: input.Character, Rune: 'p', Mods: input.Ctrl}) {
-			t.Fatal("terminal refused to open commands")
+		if !host.Send(input.Key{Code: input.Character, Rune: 'a', Mods: input.Alt}) || !host.Type("/preview ") {
+			t.Fatal("terminal refused to replace the selected draft")
 		}
-		host.Shows(t, "search commands")
-		if !host.Type("preview") {
-			t.Fatal("terminal refused to search commands")
-		}
-		host.Shows(t, "preview a file")
-		if !host.Press(input.Enter) {
-			t.Fatal("terminal refused the preview command")
-		}
-		host.Hides(t, "Commands")
 		host.Shows(t, "/preview")
 	}
-	choosePreview()
+	replaceDraft()
 	const writeFailure = "workbench: commit workbench state"
 	host.Shows(t, writeFailure)
 	if draft, _ := currentStore().Draft(source.ID); draft.Text != baseline {
@@ -61,7 +52,7 @@ func TestAutosaveRetriesSameDraftAfterWriteFailure(t *testing.T) {
 	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_draft_write"); err != nil {
 		t.Fatal(err)
 	}
-	choosePreview()
+	replaceDraft()
 	host.Until(t, "the same draft to be saved after the write failure", func() bool {
 		draft, _ := currentStore().Draft(source.ID)
 		return draft.Text == "/preview "

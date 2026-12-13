@@ -1,9 +1,6 @@
 package terminal
 
 import (
-	"slices"
-	"strings"
-
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/oolong/ui/base"
 )
@@ -21,6 +18,10 @@ func (a *app) chooseCommand(item commandPaletteItem) {
 		return
 	}
 	if a.commands.arguments(command.Name).TakesInput() {
+		if !a.composer.Controller().Empty() {
+			a.message("stash the current draft before entering /" + command.Name + " arguments")
+			return
+		}
 		a.composer.Controller().SetText("/" + command.Name + " ")
 		a.shell.FocusPrompt()
 		a.composer.scheduleDraftPersistence()
@@ -38,32 +39,5 @@ func (a *app) showCommandPalette() {
 			availability: a.commands.availability(match.Command.Name, a),
 		})
 	}
-	slices.SortStableFunc(commands, func(left, right commandPaletteItem) int {
-		if compared := commandCategoryRank(left.category) - commandCategoryRank(right.category); compared != 0 {
-			return compared
-		}
-		return strings.Compare(left.command.Name, right.command.Name)
-	})
 	a.palette.show(commands)
-	a.status.note("choose a command")
-}
-
-// Built-in categories in palette order; extension-defined categories follow.
-var commandCategoryOrder = []string{
-	commandCategoryApplication,
-	commandCategoryTranscript,
-	commandCategorySessions,
-	commandCategoryComposer,
-	commandCategoryRuntime,
-	commandCategoryContext,
-	commandCategoryConnections,
-	commandCategoryWorkspace,
-	commandCategoryExtensions,
-}
-
-func commandCategoryRank(category string) int {
-	if rank := slices.Index(commandCategoryOrder, category); rank >= 0 {
-		return rank
-	}
-	return len(commandCategoryOrder)
 }

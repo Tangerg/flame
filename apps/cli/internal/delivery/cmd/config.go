@@ -42,6 +42,7 @@ func configureRoot(v *viper.Viper, root *cobra.Command) {
 	preference(v, flags, flags.Bool, "ui.mouse", "mouse", defaults.UI.Mouse, "Enable mouse input in the terminal UI")
 	preference(v, flags, flags.Bool, "ui.notifications", "notifications", defaults.UI.Notifications, "Enable terminal completion notifications")
 	preference(v, flags, flags.Bool, "ui.tool-details", "tool-details", defaults.UI.ToolDetails, "Expand tool output and diffs by default")
+	preference(v, flags, flags.Bool, "ui.vim-mode", "vim-mode", defaults.UI.VimMode, "Use Vim navigation in the terminal transcript")
 	preference(v, flags, flags.Int, "ui.transcript-retain", "transcript-retain", defaults.UI.TranscriptRetain, "Finished blocks retained in the live terminal viewport")
 	preference(v, flags, flags.StringSlice, pluginDirectoriesKey, "plugin-dir", defaults.Plugins.Directories, "Trusted directory containing local command packages (repeatable)")
 	v.SetDefault("approval.remember", defaults.Approval.Remember)
@@ -92,13 +93,16 @@ func loadConfig(v *viper.Viper, cmd *cobra.Command) error {
 		if err := v.ReadConfig(bytes.NewReader(content)); err != nil {
 			return fmt.Errorf("read configuration %q: %w", source.path, err)
 		}
-		// Workspace preferences cannot grant native code execution or route a process-owned bearer.
+		// Workspace preferences cannot select executables, reroute a bearer or turn typing into microphone access.
 		// Validate the already-read bytes, not a second read of a mutable file.
 		if source.authority == workspaceConfigAuthority && v.InConfig(pluginDirectoriesKey) {
 			return errors.New("workspace configuration cannot select executable plugin directories; use --plugin-dir, user configuration, or an explicit --config")
 		}
 		if source.authority == workspaceConfigAuthority && v.InConfig(runtimeEndpointKey) {
 			return errors.New("workspace configuration cannot select a runtime endpoint; use --runtime-url, FLAME_CLI_RUNTIME_ENDPOINT, user configuration, or an explicit --config")
+		}
+		if source.authority == workspaceConfigAuthority && v.InConfig("keys."+string(settings.ActionVoice)) {
+			return errors.New("workspace configuration cannot bind voice input, use user configuration or an explicit --config")
 		}
 	}
 	_, err = readSettings(v)

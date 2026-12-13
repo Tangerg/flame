@@ -436,17 +436,25 @@ func (c *promptComposer) recallPrevious() bool {
 		c.notify(err.Error())
 		return true
 	}
-	message, ok := c.recall.previous(c.workbench, current)
+	cursor := c.recall
+	message, ok := cursor.previous(c.workbench, current)
 	if ok {
 		c.restoreComposer(message)
+		c.recall = cursor
 	}
 	return ok
 }
 
 func (c *promptComposer) recallNext() bool {
-	message, ok := c.recall.next()
+	cursor := c.recall
+	message, ok := cursor.next()
 	if ok {
 		c.restoreComposer(message)
+		c.recall = cursor
 	}
 	return ok
+}
+
+func (c *promptComposer) leaveHistory() {
+	c.replaceDraft(c.recall.original)
 }

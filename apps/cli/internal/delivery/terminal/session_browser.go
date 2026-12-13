@@ -47,34 +47,43 @@ type sessionBrowser struct {
 	notify       func(string)
 	observing    func() bool
 	adoptCurrent func(conversation.Session)
+	switchTo     func(string)
 }
 
-type sessionBrowserConfig struct {
-	browser  sessionBrowser
-	switchTo func(id string)
-}
-
-func newSessionBrowser(cfg sessionBrowserConfig) *sessionBrowser {
-	b := &cfg.browser
-	b.pane = newSessionCenterPane(b.theme, b.glyphs, func(session conversation.Session) {
+func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
+	if b.dialog.Open() || b.tasks.operations.Active(sessionCatalogOperation) {
+		return
+	}
+	title := "Sessions · Center"
+	where := layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight}
+	if dashboard != nil {
+		title = "Agent Dashboard"
+		where = layout.Placement{}
+	}
+	b.pane = newSessionCenterPane(b.theme, b.glyphs, dashboard, func(session conversation.Session) {
 		b.dismissCatalog()
-		cfg.switchTo(session.ID)
+		b.switchTo(session.ID)
 	})
 	b.pane.loadMore = b.loadMoreSessions
 	b.pane.toggleFavorite = b.toggleSessionFavorite
 	b.pane.rename = b.openSessionRename
-	b.pane.delete = b.openSessionDelete
+	if dashboard == nil {
+		b.pane.delete = b.openSessionDelete
+	} else {
+		b.pane.picker.selectionChanged = b.previewSelected
+	}
 	b.dialog = newPresentationDialog(b.stack, kit.DialogConfig{
 		Behavior: base.DialogConfig{
-			Title:   "Sessions · Center",
-			Content: b.pane.Element(),
+			Title:     title,
+			Content:   b.pane.Element(),
+			Dismissed: b.stopCatalogReads,
 		},
 		Scope:  b.theme.Scope(),
 		Glyphs: b.glyphs,
-		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
+		Where:  where,
 	})
 	b.pane.picker.cancel = b.dismissCatalog
-	return b
+	b.loadSessionCatalog(openSessionCatalog)
 }
 
 func (b *sessionBrowser) dismiss() {
@@ -87,6 +96,14 @@ func (b *sessionBrowser) dismiss() {
 		b.deleteDialog.Dismiss()
 		b.deleteDialog = nil
 	}
+}
+
+func (b *sessionBrowser) catalogNotice(label string) {
+	if b.dashboardOpen() {
+		b.dialog.Controller().SetTitle("Agent Dashboard · " + statusLineText(label))
+		return
+	}
+	b.notify(label)
 }
 
 func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
@@ -223,21 +240,21 @@ func (b *sessionBrowser) updateSessionFromCenter(request conversation.UpdateSess
 				if settled != nil {
 					settled(err)
 				}
-				b.notify(label + " failed: " + err.Error())
+				b.catalogNotice(label + " failed: " + err.Error())
 				return
 			}
 			if updated.ID == b.session.current.ID {
 				b.adoptCurrent(updated)
 			}
 			b.refreshOpenCatalog()
-			b.notify(label + " complete")
+			b.catalogNotice(label + " complete")
 			if settled != nil {
 				settled(nil)
 			}
 		},
 	)
 	if !started {
-		b.notify(sessionCenterOperation.busy().Error())
+		b.catalogNotice(sessionCenterOperation.busy().Error())
 	}
 	return started
 }

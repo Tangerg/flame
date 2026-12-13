@@ -173,6 +173,32 @@ func (s *Store) Stashes() []Stash {
 	return out
 }
 
+// PopStash commits the recovered draft and removes its stash together. Like
+// StashDraft, the caller owns the visible draft, which can be ahead of autosave.
+func (s *Store) PopStash(sessionID string) (authoring.Message, bool, error) {
+	if err := protocol.ValidateSessionID(sessionID); err != nil {
+		return authoring.Message{}, false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.stashes) == 0 {
+		return authoring.Message{}, false, nil
+	}
+	last := len(s.stashes) - 1
+	remaining := s.stashes[:last]
+	record, err := encodeRecord(stashesName, remaining)
+	if err != nil {
+		return authoring.Message{}, false, err
+	}
+	update := s.sessionUpdate(sessionID)
+	update.draft = s.stashes[last].Message
+	if err := s.commitSessions([]sessionUpdate{update}, record); err != nil {
+		return authoring.Message{}, false, err
+	}
+	s.stashes = slices.Delete(s.stashes, last, last+1)
+	return update.draft.Clone(), true, nil
+}
+
 func (s *Store) DeleteStash(id string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

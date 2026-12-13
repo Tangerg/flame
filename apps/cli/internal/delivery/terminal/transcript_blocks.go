@@ -17,7 +17,7 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 		return err
 	}
 	t.sealToolGroup()
-	for _, item := range rendered {
+	for part, item := range rendered {
 		question, isPendingQuestion := item.(*questionBlock)
 		isPendingQuestion = isPendingQuestion && !question.answered()
 		key := ""
@@ -32,7 +32,7 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 			state = liveEntry
 		}
 		id := t.place(item, state)
-		t.history.Append(block.RunID, id)
+		t.entries[id].origin = entryOrigin{run: block.RunID, block: block.ID, part: part}
 		if isPendingQuestion {
 			t.pendingQuestions[key] = trackedQuestion{runID: block.RunID, id: id, block: question}
 		}
@@ -76,7 +76,7 @@ func (t *transcriptView) placeTool(block conversation.Block, state transcriptEnt
 		t.activeToolGroup = entry
 	}
 	entry.id = t.place(tool, state)
-	t.history.Append(block.RunID, entry.id)
+	t.entries[entry.id].origin = entryOrigin{run: block.RunID, block: block.ID}
 	return liveTool{toolEntry: entry}, nil
 }
 

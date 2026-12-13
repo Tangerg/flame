@@ -5,19 +5,14 @@ import (
 	"image"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
-)
-
-const (
-	completionBoxChromeColumns = 4
-	completionBoxChromeRows    = 2
-	completionBoxMinWidth      = 32
-	completionBoxInset         = 1
 )
 
 const attachmentCompletionPrefix = "@"
@@ -79,6 +74,7 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 	keys.Bind(base.Accept, input.Chord{Code: input.Enter})
 	p.popup = base.NewCompletion(base.CompletionConfig{
 		Look: p.theme.Look(p.glyphs), Keys: keys,
+		Renderer:     completionRows{marker: p.glyphs.Marker},
 		CurrentToken: p.currentToken,
 		Accept: func(candidate base.Candidate, token base.Token) {
 			// Acceptance closes both halves of completion: Oolong has already
@@ -90,8 +86,16 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 				return
 			}
 			p.gate.Reset()
-			p.composer.Controller().Replace(token.Line, token.Start, token.End, candidate.Text)
-			p.composer.scheduleDraftPersistence()
+			editor := p.composer.Controller()
+			value := candidate.Text
+			if p.commands.arguments(value).TakesInput() && token.End == len(editor.Text()) {
+				value += " "
+			}
+			editor.Replace(token.Line, token.Start, token.End, value)
+			if query, ok := p.currentToken(); ok {
+				p.gate.Suppress(query)
+				p.popup.Dismiss()
+			}
 		},
 	})
 	return p
@@ -121,19 +125,20 @@ func (c *promptCompletion) refreshCompletion() {
 		if !availability.Enabled() {
 			detail = "unavailable: " + availability.Reason()
 		}
-		candidates = append(candidates, base.Candidate{
-			Text: match.Command.Name, Label: match.Command.Name,
-			Detail: detail, Matched: match.At,
-		})
+		candidates = append(candidates, completionCandidate(token, match.Command.Name, detail, match.At))
 	}
 	c.popup.Offer(token, candidates)
 }
 
 func (c *promptCompletion) currentToken() (base.Token, bool) {
-	return c.composer.Controller().TokenAtCursor(
+	if c.composer.recall.offset > 0 || !c.composer.Editor.Element().FocusedWithin() {
+		return base.Token{}, false
+	}
+	token, ok := c.composer.Controller().TokenAtCursor(
 		base.Trigger{Prefix: commandPrefix, AtStart: true},
 		base.Trigger{Prefix: attachmentCompletionPrefix},
 	)
+	return token, ok && (token.Trigger.Prefix != commandPrefix || token.Line == 0)
 }
 
 func (c *promptCompletion) handleCompletion(event input.Event) bool {
@@ -163,9 +168,7 @@ func (c *promptCompletion) completeFiles(query base.Token) {
 			matches, err := resolver.Complete(ctx, query.Query)
 			candidates := make([]base.Candidate, 0, len(matches))
 			for _, match := range matches {
-				candidates = append(candidates, base.Candidate{
-					Text: match.Path, Label: match.Path, Detail: match.Detail, Matched: match.Matched,
-				})
+				candidates = append(candidates, completionCandidate(query, match.Path, match.Detail, match.Matched))
 			}
 			return candidates, err
 		},
@@ -184,9 +187,9 @@ func (c *promptCompletion) completeFiles(query base.Token) {
 	)
 }
 
-func (c *promptCompletion) exactCommandCompletion() bool {
+func (c *promptCompletion) readyToRun() bool {
 	token, open := c.popup.Token()
-	if !open || token.Trigger.Prefix != commandPrefix || token.Query == "" {
+	if !open || token.Trigger.Prefix != commandPrefix || token.Query == "" || token.Start+len(token.Query) != token.End {
 		return false
 	}
 	command, found := c.commands.lookup(token.Query)
@@ -194,7 +197,7 @@ func (c *promptCompletion) exactCommandCompletion() bool {
 		return false
 	}
 	candidate, selected := c.popup.Current()
-	return selected && candidate.Text == command.Name
+	return selected && candidate.Text == command.Name && c.commands.arguments(command.Name) != extensions.RequiredArguments
 }
 
 func (c *promptCompletion) Element() scene.Element {
@@ -218,17 +221,56 @@ func (c *promptCompletion) placement(space image.Point) (kit.Box, image.Rectangl
 	width, height := space.X, space.Y
 	rows := c.popup.HeightForWidth(width)
 	promptHeight := c.prompt.HeightForWidth(width)
+	if densityForShell(width, height).usesMinimalPrompt() {
+		promptHeight = 1
+	}
 	availableHeight := height - promptHeight
-	if width <= 2 || availableHeight <= 2 || rows <= 0 {
+	if width <= 4 || availableHeight <= 2 || rows <= 0 {
 		return kit.Box{}, image.Rectangle{}
 	}
-	title, footer := "commands", "enter complete"
+	send := firstKey(c.prompt.keys, sendPrompt)
+	title, footer := "commands", "tab complete"
 	if token, ok := c.popup.Token(); ok && token.Trigger.Prefix == attachmentCompletionPrefix {
-		title, footer = "workspace files", "enter attach"
-	} else if c.exactCommandCompletion() {
-		footer = "enter run"
+		title, footer = "workspace files", "tab attach"
+	} else if c.readyToRun() {
+		footer = send + " run"
+	} else if selected, ok := c.popup.Current(); ok && c.commands.arguments(selected.Text) == extensions.RequiredArguments {
+		footer = send + " add arguments"
 	}
 	box := kit.Box{Theme: c.theme, Glyphs: c.glyphs, Padding: layout.Symmetric(0, 1), Title: title, Footer: footer, FooterAlign: layout.End}
-	area := (layout.Placement{Anchor: layout.BottomLeft, Width: max(c.popup.Width()+completionBoxChromeColumns, completionBoxMinWidth), Height: rows + completionBoxChromeRows}).In(image.Pt(width-2*completionBoxInset, availableHeight))
-	return box, area.Add(image.Pt(completionBoxInset, 0))
+	area := (layout.Placement{Anchor: layout.BottomLeft, Height: rows + box.Overhead().Y}).In(image.Pt(width, availableHeight))
+	return box, area
+}
+
+func completionCandidate(token base.Token, value, detail string, offsets []int) base.Candidate {
+	prefix := token.Trigger.Prefix
+	matched := make([]int, len(offsets))
+	for index, offset := range offsets {
+		matched[index] = len(prefix) + offset
+	}
+	return base.Candidate{Text: value, Label: prefix + value, Detail: detail, Matched: matched}
+}
+
+type completionRows struct{ marker string }
+
+func (r completionRows) Width(candidate base.Candidate) int {
+	return text.Width(r.marker) + 1 + base.DefaultCompletionRenderer{}.Width(candidate)
+}
+
+func (r completionRows) DrawRow(view grid.View, candidate base.Candidate, selected bool, look base.Look) {
+	width, _ := view.Size()
+	style := look.Text
+	if selected {
+		style = style.Merge(look.Selection)
+		view.Fill(view.Bounds(), style)
+		view.Text(0, 0, r.marker, style.Merge(look.Accent))
+	}
+	x := text.Width(r.marker) + 1
+	accent := style.Merge(look.Accent)
+	label := text.Highlight(candidate.Label, candidate.Matched, style, accent)
+	x += label.Truncate(width-x, look.Ellipsis).Draw(view, x, 0)
+	detailX := max(x+2, min(25, width/2))
+	if detailX < width {
+		text.Of(candidate.Detail, style.Merge(look.Subtle)).Truncate(width-detailX, look.Ellipsis).Draw(view, detailX, 0)
+	}
 }

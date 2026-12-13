@@ -72,7 +72,6 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 			r.searchDialog.Show()
 		}
 	}
-	r.pane.onCopied = func() { r.status.note("copied reader text") }
 
 	field := base.NewText(base.TextConfig{Label: "Find in the reader", Placeholder: findPlaceholder, Initial: "", Check: requiredText})
 	r.searchField = field
@@ -147,14 +146,36 @@ func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 	r.dialog.Show()
 }
 
-func (r *readerSurface) openTarget(target readerTarget) {
-	r.open(nil, target.readerDocument())
-	if tool, ok := target.(*toolBlock); ok {
-		r.source = tool
-		tool.onChange = func() {
-			r.replace(tool.readerDocument(), r.pane.refreshPlacement())
-		}
+func (a *app) openTranscriptReader(target readerTarget) {
+	if a.transcript.Focused() && a.transcript.scroll.FollowingEnd() {
+		a.transcript.revealSelected()
 	}
+	a.reader.open(nil, target.readerDocument())
+	if tool, ok := target.(*toolBlock); ok {
+		a.reader.observe(tool)
+	}
+}
+
+func (r *readerSurface) observe(tool *toolBlock) {
+	if r.source != nil {
+		r.source.onChange = nil
+	}
+	r.source = tool
+	tool.onChange = func() {
+		r.replace(tool.readerDocument(), r.pane.refreshPlacement())
+	}
+}
+
+func (r *readerSurface) restoreSource(tool *toolBlock) {
+	if r.source == nil {
+		return
+	}
+	if tool == nil {
+		r.dismiss()
+		return
+	}
+	r.observe(tool)
+	r.replace(tool.readerDocument(), r.pane.refreshPlacement())
 }
 
 func (r *readerSurface) replace(document readerDocument, placement readerPlacement) {
@@ -216,8 +237,6 @@ func (r *readerSurface) dismiss() {
 	r.dialog.Dismiss()
 }
 
-func (r *readerSurface) observingSource() bool { return r.source != nil }
-
 func (r *readerSurface) shutdown() {
 	r.releaseDocument()
 	r.pane.Shutdown()
@@ -232,5 +251,5 @@ func (a *app) OpenReader() {
 		a.status.note("select a readable transcript entry")
 		return
 	}
-	a.reader.openTarget(target)
+	a.openTranscriptReader(target)
 }

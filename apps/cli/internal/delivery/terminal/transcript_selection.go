@@ -1,10 +1,11 @@
 package terminal
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/core/grid"
-
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -19,22 +20,6 @@ const (
 	disclosureCollapsed
 	disclosureExpanded
 )
-
-func disclosureOf(tool *toolBlock) entryDisclosure {
-	switch {
-	case tool == nil || !tool.expandable():
-		return disclosureFixed
-	case tool.expanded:
-		return disclosureExpanded
-	default:
-		return disclosureCollapsed
-	}
-}
-
-type transcriptSelection struct {
-	disclosure entryDisclosure
-	readable   bool
-}
 
 type transcriptPressTarget struct {
 	entry  transcriptEntryID
@@ -62,7 +47,7 @@ func (t *transcriptView) handleMouse(mouse input.Mouse) {
 			t.press.cancel()
 			return
 		}
-		t.press.begin(transcriptPressTarget{entry: id, header: offset == 0 && t.tool(id) != nil})
+		t.press.begin(transcriptPressTarget{entry: id, header: offset == 0 && t.selectedDisclosure() != disclosureFixed})
 	case input.MouseDrag:
 		t.press.drag()
 	case input.MouseUp:
@@ -94,7 +79,57 @@ func (t *transcriptView) ensureSelection() {
 		t.selected = nil
 		return
 	}
+	if !t.scroll.FollowingEnd() && t.selectVisibleEdge(true) {
+		return
+	}
 	t.selected = new(first + blockOffset(t.content.Len()-1))
+}
+
+func (t *transcriptView) selectVisibleEdge(bottom bool) bool {
+	layout := t.content.Layout()
+	first, last := layout.Visible(layout.StartRow()+t.scroll.Offset(), t.viewport.Value())
+	if first == last {
+		return false
+	}
+	if bottom {
+		first = last - 1
+	}
+	id, ok := t.nativeEntries[first]
+	if ok {
+		t.selection.Clear()
+		t.setSelectedEntry(id, visibleSelection)
+	}
+	return ok
+}
+
+func (t *transcriptView) moveTurn(direction int, atTop bool) bool {
+	t.ensureSelection()
+	if t.selected == nil {
+		return false
+	}
+	start := slices.Index(t.order, *t.selected)
+	view := t.content.Layout()
+	if atTop {
+		first, _ := view.Visible(view.StartRow()+t.scroll.Offset(), t.viewport.Value())
+		if top, ok := t.nativeEntries[first]; ok {
+			start = slices.Index(t.order, top)
+		}
+	}
+	for i := start + direction; i >= 0 && i < len(t.order); i += direction {
+		id := t.order[i]
+		entry := t.entries[id]
+		if _, user := entry.content.(*userMessageBlock); user && t.history.root(entry.origin.run) {
+			t.selectEntry(id)
+			if atTop {
+				if row, _, ok := view.Extent(entry.nativeID); ok {
+					top := row - view.StartRow()
+					t.scroll.Reveal(top, top+max(0, t.viewport.Value()-1))
+				}
+			}
+			break
+		}
+	}
+	return true
 }
 
 func (t *transcriptView) isSelected(id transcriptEntryID) bool {
@@ -114,6 +149,9 @@ func (t *transcriptView) moveSelection(delta int) bool {
 		next--
 	case delta > 0 && next < last:
 		next++
+	case delta > 0:
+		t.Follow()
+		return true
 	default:
 		return true
 	}
@@ -137,7 +175,7 @@ type selectionSource uint8
 
 const (
 	keyboardSelection selectionSource = iota + 1
-	pointerSelection
+	visibleSelection
 )
 
 func (t *transcriptView) selectEntry(id transcriptEntryID) {
@@ -148,7 +186,7 @@ func (t *transcriptView) selectPointerEntry(id transcriptEntryID) bool {
 	if _, ok := t.entries[id]; !ok {
 		return false
 	}
-	t.setSelectedEntry(id, pointerSelection)
+	t.setSelectedEntry(id, visibleSelection)
 	return true
 }
 
@@ -160,81 +198,74 @@ func (t *transcriptView) setSelectedEntry(id transcriptEntryID, source selection
 	if source == keyboardSelection {
 		t.selection.Clear()
 	}
-	t.syncSelectedEntry()
+	t.surface.Element().Invalidate()
 	if source == keyboardSelection {
 		t.revealSelected()
-	}
-	t.announceSelection()
-}
-
-func (t *transcriptView) syncSelectedEntry() {
-	t.Element().Invalidate()
-	for id, entry := range t.entries {
-		switch {
-		case !t.isSelected(id):
-			entry.rail = railHidden
-		case t.focused:
-			entry.rail = railFocused
-		default:
-			entry.rail = railSelected
-		}
 	}
 }
 
 func (t *transcriptView) revealSelected() {
-	if t.selected == nil {
-		return
-	}
-	top, width := 0, max(t.content.Layout().Width(), 1)
-	for _, id := range t.order {
-		body := t.entries[id].projection
-		if body == nil {
-			continue
-		}
-		height := body.HeightForWidth(width)
-		if id == *t.selected {
-			t.scroll.Reveal(top, top+max(height-1, 0))
-			return
-		}
-		top += height
+	if t.selected != nil {
+		t.content.RevealBlock(t.entries[*t.selected].nativeID)
 	}
 }
 
-func (t *transcriptView) tool(id transcriptEntryID) *toolBlock {
-	entry := t.entries[id]
-	if entry == nil {
+func (t *transcriptView) selectedBlock() grid.Drawable {
+	if t.selected == nil {
 		return nil
 	}
-	tool, _ := entry.content.(*toolBlock)
-	return tool
+	return t.entries[*t.selected].content
+}
+
+func (t *transcriptView) selectedDisclosure() entryDisclosure {
+	if t.selected == nil {
+		return disclosureFixed
+	}
+	return t.entries[*t.selected].disclosure()
 }
 
 func (t *transcriptView) toggleSelected() bool {
-	if t.selected != nil {
-		if tool := t.tool(*t.selected); tool != nil {
-			return t.setSelectedExpanded(!tool.expanded)
-		}
-	}
-	return true
+	return t.setSelectedExpanded(t.selectedDisclosure() == disclosureCollapsed)
 }
 
 func (t *transcriptView) setSelectedExpanded(expanded bool) bool {
-	if t.selected == nil {
-		return true
+	next := disclosureCollapsed
+	if expanded {
+		next = disclosureExpanded
 	}
-	tool := t.tool(*t.selected)
-	if tool == nil || !tool.expandable() || tool.expanded == expanded {
-		return true
+	if t.selected != nil && t.entries[*t.selected].setDisclosure(next) {
+		t.projectEntry(*t.selected)
+		t.revealSelected()
 	}
-	tool.expanded = expanded
-	t.projectEntry(*t.selected)
-	t.revealSelected()
-	t.announceSelection()
 	return true
 }
 
-func (t *transcriptView) copySelected() bool {
+func (t *transcriptView) copyMetadata() {
 	if t.selected == nil {
+		return
+	}
+	entry := t.entries[*t.selected]
+	if tools, ok := entry.content.(*toolBlock); ok {
+		var lines []string
+		for _, row := range tools.rows {
+			call := row.call
+			lines = append(lines, cmp.Or(call.Command, call.Path, call.Query, call.Summary, call.Name))
+		}
+		t.copySource(strings.Join(lines, "\n"))
+		return
+	}
+	t.copySource(strings.TrimSpace(entry.origin.run + " " + entry.origin.block))
+}
+
+func (t *transcriptView) copySelected() bool {
+	switch block := t.selectedBlock().(type) {
+	case nil:
+		return true
+	case *markdownBlock:
+		t.copySource(block.source)
+		return true
+	case *userMessageBlock:
+		t.copySource(block.source)
 		return true
 	}
 	layout := t.content.Layout()
@@ -244,6 +275,14 @@ func (t *transcriptView) copySelected() bool {
 	}
 	t.copy(copyableRowsText(layout.Rows(top, height)))
 	return true
+}
+
+func (t *transcriptView) copySource(source string) {
+	lines := slices.Collect(text.LogicalLines(source))
+	for i, line := range lines {
+		lines[i] = text.Printable(line)
+	}
+	t.copy(strings.Join(lines, "\n"))
 }
 
 func (t *transcriptView) copySelection() {
@@ -257,26 +296,10 @@ func (t *transcriptView) copy(value string) {
 	if value == "" {
 		return
 	}
-	if t.clipboard.Copy(value) != nil {
-		return
-	}
+	err := t.clipboard.Copy(value)
 	if t.onCopy != nil {
-		t.onCopy(value)
+		t.onCopy(err)
 	}
-}
-
-func (t *transcriptView) announceSelection() {
-	if t.onSelection == nil {
-		return
-	}
-	if t.selected == nil {
-		t.onSelection(nil)
-		return
-	}
-	t.onSelection(&transcriptSelection{
-		disclosure: disclosureOf(t.tool(*t.selected)),
-		readable:   t.readerTargetForSelected() != nil,
-	})
 }
 
 func (t *transcriptView) readerTargetForSelected() readerTarget {
@@ -297,6 +320,11 @@ func (t *transcriptView) readerWidth() int {
 func readerTargetForBlock(block grid.Drawable, width int) readerTarget {
 	if source, ok := block.(readerTarget); ok {
 		return source
+	}
+	if message, ok := block.(*markdownBlock); ok && message.details == disclosureCollapsed {
+		expanded := *message
+		expanded.details = disclosureExpanded
+		block = &expanded
 	}
 	copyable, ok := block.(text.Projector)
 	if !ok {

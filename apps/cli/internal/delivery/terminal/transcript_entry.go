@@ -7,40 +7,58 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 type transcriptEntryID uint64
 
 const transcriptEntryInset = 2
 
-type selectionRail uint8
-
-const (
-	railHidden selectionRail = iota
-	railSelected
-	railFocused
-)
+// One Runtime block may also emit separate image entries. Positions in a
+// particular transcript window are not stable across a Session refresh.
+type entryOrigin struct {
+	run, block string
+	part       int
+}
 
 type transcriptEntry struct {
-	theme      kit.Theme
-	glyphs     kit.Glyphs
-	content    grid.Drawable
-	rail       selectionRail
-	settled    bool
-	projection *transcriptEntry
-
+	content  grid.Drawable
+	origin   entryOrigin
+	settled  bool
 	nativeID base.BlockID
+}
+
+func (e *transcriptEntry) disclosure() entryDisclosure {
+	switch block := e.content.(type) {
+	case *markdownBlock:
+		return block.details
+	case *toolBlock:
+		if block.expandable() {
+			if block.expanded {
+				return disclosureExpanded
+			}
+			return disclosureCollapsed
+		}
+	}
+	return disclosureFixed
+}
+
+func (e *transcriptEntry) setDisclosure(next entryDisclosure) bool {
+	if before := e.disclosure(); next == disclosureFixed || before == disclosureFixed || next == before {
+		return false
+	}
+	switch block := e.content.(type) {
+	case *markdownBlock:
+		block.details = next
+	case *toolBlock:
+		block.expanded = next == disclosureExpanded
+	}
+	return true
 }
 
 var (
 	_ grid.Drawable  = (*transcriptEntry)(nil)
 	_ text.Projector = (*transcriptEntry)(nil)
 )
-
-func newTranscriptEntry(theme kit.Theme, glyphs kit.Glyphs, content grid.Drawable) *transcriptEntry {
-	return &transcriptEntry{theme: theme, glyphs: glyphs, content: content}
-}
 
 func (t *transcriptEntry) HeightForWidth(width int) int {
 	contentWidth, _ := t.geometry(width)
@@ -58,16 +76,6 @@ func (t *transcriptEntry) Draw(view grid.View) {
 		return
 	}
 	t.content.Draw(view.Sub(grid.Area(inset, 0, contentWidth, height)))
-	if t.rail == railHidden {
-		return
-	}
-	style := t.theme.Subtle
-	if t.rail == railFocused {
-		style = t.theme.Accent
-	}
-	for row := range height {
-		view.Text(0, row, t.glyphs.Vertical.String(), style)
-	}
 }
 
 func (t *transcriptEntry) Rows(width int) []text.Row {

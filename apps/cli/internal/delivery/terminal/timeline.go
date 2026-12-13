@@ -198,7 +198,9 @@ func (a *app) buildTimeline(theme kit.Theme, glyphs kit.Glyphs) {
 		func(entry timelineEntry) {
 			a.timeline.dialog.Dismiss()
 			if entry.Run.Status != protocol.RunStatusFinished && a.transcript.JumpToRun(entry.Run.ID) {
-				_ = a.transcript.Element().RequestFocusFirst()
+				if err := a.shell.FocusTranscript(); err != nil {
+					a.message("could not focus the transcript: " + err.Error())
+				}
 				return
 			}
 			a.showSavedRunTranscript(entry.Run)

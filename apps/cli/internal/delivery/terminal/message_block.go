@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/extensions/latex"
 	"github.com/Tangerg/oolong/extensions/markdown"
@@ -19,6 +20,7 @@ const userMessageInset = 1
 type userMessageBlock struct {
 	box     kit.Box
 	message *kit.Entry
+	source  string
 }
 
 var (
@@ -42,7 +44,7 @@ func newUserMessageBlock(theme kit.Theme, speaker, body string) *userMessageBloc
 			Theme:   theme,
 			Padding: layout.Symmetric(0, userMessageInset),
 		},
-		message: message,
+		message: message, source: body,
 	}
 }
 
@@ -80,6 +82,7 @@ func (u *userMessageBlock) geometry(width int) (innerWidth, inset int) {
 type markdownBlock struct {
 	theme      kit.Theme
 	speaker    string
+	details    entryDisclosure
 	doc        *markdown.Snapshot
 	source     string
 	look       markdown.Look
@@ -88,9 +91,28 @@ type markdownBlock struct {
 	images     []*terminalImageBlock
 }
 
-func (m *markdownBlock) setSource(ctx context.Context, source string, look markdown.Look) {
-	m.source, m.look = source, look
-	m.setSnapshot(markdown.Render(ctx, source, look))
+func newMarkdownBlock(theme kit.Theme, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
+	details := disclosureFixed
+	if kind == conversation.BlockReasoning {
+		details = disclosureExpanded
+		look.Text, look.Strong = theme.Muted, theme.Subtle
+	}
+	return &markdownBlock{theme: theme, speaker: speaker, look: look, details: details}
+}
+
+func (m *markdownBlock) setSource(ctx context.Context, source string) {
+	m.source = source
+	m.setSnapshot(markdown.Render(ctx, source, m.look))
+}
+
+func (m *markdownBlock) heading() text.Line {
+	if m.details == disclosureCollapsed {
+		return text.Of(m.speaker+" · collapsed", m.theme.Subtle)
+	}
+	if m.details == disclosureExpanded {
+		return text.Of(m.speaker, m.theme.Muted)
+	}
+	return text.Of(m.speaker, m.theme.Strong)
 }
 
 func (m *markdownBlock) setSnapshot(snapshot *markdown.Snapshot, err error) {
@@ -120,6 +142,9 @@ func (m *markdownBlock) Close() error {
 }
 
 func (m *markdownBlock) HeightForWidth(width int) int {
+	if m.details == disclosureCollapsed {
+		return 1
+	}
 	innerWidth := max(width-2, 1)
 	rows := layout.Sum(1, m.doc.HeightForWidth(innerWidth), 1)
 	if m.diagnostic != nil {
@@ -133,7 +158,10 @@ func (m *markdownBlock) Draw(view grid.View) {
 	if width <= 0 || height <= 0 {
 		return
 	}
-	view.Text(0, 0, m.speaker, m.theme.Muted)
+	m.heading().Draw(view, 0, 0)
+	if m.details == disclosureCollapsed {
+		return
+	}
 	m.doc.Draw(view.Sub(grid.Area(2, 1, max(width-2, 0), max(height-2, 0))))
 	if m.diagnostic != nil {
 		y := 1 + m.doc.HeightForWidth(max(width-2, 1))
@@ -142,7 +170,10 @@ func (m *markdownBlock) Draw(view grid.View) {
 }
 
 func (m *markdownBlock) Rows(width int) []text.Row {
-	rows := []text.Row{{Content: text.Of(m.speaker, m.theme.Context)}}
+	rows := []text.Row{{Content: m.heading()}}
+	if m.details == disclosureCollapsed {
+		return rows
+	}
 	body := m.doc.Rows(max(width-2, 1))
 	if m.diagnostic != nil {
 		body = append(body, m.diagnostic.Rows(max(width-2, 1))...)

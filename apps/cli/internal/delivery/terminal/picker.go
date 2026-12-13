@@ -3,7 +3,6 @@ package terminal
 import (
 	"fmt"
 	"image"
-	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/fuzzy"
@@ -18,15 +17,17 @@ import (
 const pickerDetailGap = 3
 
 type picker[T any] struct {
-	theme  kit.Theme
-	glyphs kit.Glyphs
-	query  *kit.Editor
-	items  *base.Filter[T]
-	label  func(T) string
-	detail func(T) string
-	pick   func(T)
-	cancel func()
-	group  *scene.Group
+	theme            kit.Theme
+	glyphs           kit.Glyphs
+	query            *kit.Editor
+	items            *base.Filter[T]
+	label            func(T) string
+	detail           func(T) string
+	pick             func(T)
+	cancel           func()
+	selectionChanged func()
+	hint             string
+	group            *scene.Group
 
 	press pointerPress[int]
 }
@@ -54,16 +55,23 @@ func newPicker[T any](theme kit.Theme, glyphs kit.Glyphs, config pickerConfig[T]
 	p.query.Controller().Session().Subscribe(func(base.ChangeMap) {
 		p.press.cancel()
 		p.items.SetPattern(p.query.Controller().Text())
+		p.notifySelection()
 	})
 	return p
 }
 
 func (p *picker[T]) SetItems(items []T) {
 	p.press.cancel()
-	p.items.SetItems(items, func(item T) string { return strings.TrimSpace(p.label(item) + " " + p.detail(item)) })
+	p.items.SetItems(items, func(item T) string { return p.label(item) + " " + p.detail(item) })
 }
 
 func (p *picker[T]) Current() (T, bool) { return p.items.Current() }
+
+func (p *picker[T]) notifySelection() {
+	if p.selectionChanged != nil {
+		p.selectionChanged()
+	}
+}
 
 func (p *picker[T]) cancelPress() { p.press.cancel() }
 
@@ -93,11 +101,21 @@ func (p *picker[T]) Element() scene.Element {
 						return scene.EventResult{Consumed: true}
 					}
 					consumed := p.handleListMouse(mouse)
+					if consumed {
+						p.notifySelection()
+					}
 					return scene.EventResult{Consumed: consumed, Capture: consumed && mouse.Action == input.MouseDown, Focus: consumed && mouse.Action == input.MouseDown}
 				}, Detached: func() { p.press.cancel() }},
 		})
 		footer := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
-			label := fmt.Sprintf("%d/%d · ↑↓ move · enter select · esc close", p.items.Matched(), p.items.Len())
+			hint := p.hint
+			if hint == "" {
+				hint = "· up/down move · enter select · esc close"
+			}
+			label := fmt.Sprintf("%d/%d %s", p.items.Matched(), p.items.Len(), hint)
+			if p.items.Matched() == 0 {
+				label = "No matches · edit the search or press esc"
+			}
 			kit.Label{Text: label, Style: p.theme.Subtle, Align: layout.End, Ellipsis: p.glyphs.Ellipsis}.Draw(frame.View)
 		}})
 		p.group = scene.NewGroup(scene.GroupConfig{
@@ -131,7 +149,9 @@ func (p *picker[T]) handleKey(key input.Key, event input.Event) bool {
 	}
 	for _, code := range [...]input.Code{input.Up, input.Down, input.PageUp, input.PageDown, input.Home, input.End} {
 		if key.Code == code {
-			return p.items.Handle(event)
+			handled := p.items.Handle(event)
+			p.notifySelection()
+			return handled
 		}
 	}
 	return false
@@ -189,28 +209,32 @@ func (p *picker[T]) listIndexAt(point image.Point) int {
 	return index
 }
 
-func (p *picker[T]) row(view grid.View, _ int, item T, _ fuzzy.Match, selected bool) {
+func (p *picker[T]) row(view grid.View, _ int, item T, match fuzzy.Match, selected bool) {
 	width, _ := view.Size()
 	if width <= 0 {
 		return
 	}
 	base := p.theme.Text
-	prefix := "  "
+	prefixWidth := text.Width(p.glyphs.Marker) + 1
 	if selected {
 		base = base.Merge(p.theme.Selection)
 		view.Fill(view.Bounds(), p.theme.Selection)
-		prefix = p.glyphs.Marker + " "
+		view.Text(0, 0, p.glyphs.Marker, base.Merge(p.theme.Accent))
 	}
+	accent := base.Merge(p.theme.Accent)
 	label := p.label(item)
-	detail := strings.TrimSpace(p.detail(item))
-	detailWidth := text.Width(detail)
-	prefixWidth := text.Width(prefix)
-	labelWidth := max(width-prefixWidth, 1)
-	if detail != "" && detailWidth+prefixWidth+pickerDetailGap < width {
-		labelWidth = width - detailWidth - prefixWidth - pickerDetailGap
-		view.Text(width-detailWidth, 0, detail, base.Merge(p.theme.Subtle))
+	shown := text.Highlight(label, match.At, base, accent).Truncate(width-prefixWidth, p.glyphs.Ellipsis)
+	used := shown.Draw(view, prefixWidth, 0)
+	room := width - prefixWidth - used - pickerDetailGap
+	if room <= text.Width(p.glyphs.Ellipsis) {
+		return
 	}
-	shown := text.Of(label, base).Truncate(max(labelWidth, 1), p.glyphs.Ellipsis)
-	view.Text(0, 0, prefix, base.Merge(p.theme.Accent))
-	shown.Draw(view, prefixWidth, 0)
+	var offsets []int
+	for _, at := range match.At {
+		if at > len(label) {
+			offsets = append(offsets, at-len(label)-1)
+		}
+	}
+	detail := text.Highlight(p.detail(item), offsets, base.Merge(p.theme.Subtle), accent).Truncate(room, p.glyphs.Ellipsis)
+	detail.Draw(view, width-detail.Width(), 0)
 }

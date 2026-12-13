@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -135,10 +134,11 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction) {
 		draft.choice, draft.reason = selected.Value, reason.Text()
 		return true
 	}
+	keys, hints := p.formKeys()
 	dressed := kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
 			Fields: []base.Field{choice, reason},
-			Keys:   base.DefaultFormKeys(),
+			Keys:   keys,
 			Submit: func(base.SubmissionID) (scene.ActionState, error) {
 				if !capture() {
 					return scene.Unchanged, nil
@@ -149,11 +149,13 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction) {
 		},
 		Scope:  p.approvalPane.theme.Scope(),
 		Glyphs: p.approvalPane.glyphs,
-		Hints:  []keymap.Action{base.Submit, base.Cancel},
+		Hints:  append(hints, base.FocusNext),
 	})
 	p.approvalPane.setForm(dressed, func() {
 		if capture() {
-			p.backOrCancelApproval()
+			if !p.backInterrupt() {
+				p.park(p.approvalDialog, dressed)
+			}
 		}
 	})
 }
@@ -260,13 +262,6 @@ func (p *interruptPrompts) submitApproval(decision conversation.ApprovalAnswer) 
 	p.clearApprovalProjection()
 	p.approvalDialog.Dismiss()
 	p.advanceInterruptReview()
-}
-
-func (p *interruptPrompts) backOrCancelApproval() {
-	if p.backInterrupt() {
-		return
-	}
-	p.answerApproval(approvalAction{decision: protocol.ApprovalDeny})
 }
 
 func (p *interruptPrompts) advanceInterruptReview() {
