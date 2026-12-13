@@ -1,5 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
-import { Children, type ReactNode, type Ref, useId, useState } from "react";
+import { Children, type ReactNode, type Ref, useId } from "react";
+import { useT } from "@/lib/i18n/index";
+import { type Section, useSidebar } from "./SidebarProvider";
 import { Button, ContentVisibility, Tooltip } from "@flame/ui";
 import { color, font, space, type, weight } from "@flame/ui/tokens.stylex";
 import { Icon, reveal } from "@/ui/index";
@@ -28,32 +30,25 @@ const styles = stylex.create({
 });
 
 export function CollectionSection({
-  title,
-  reveal: revealKey,
+  section,
   action,
-  defaultOpen = false,
   collapsedCount = 0,
   children,
 }: {
-  title: string;
-  reveal?: string;
+  section: Section;
   action?: {
     ref?: Ref<HTMLButtonElement>;
     label: string;
     disabled: boolean;
     run(): void;
   };
-  defaultOpen?: boolean;
   collapsedCount?: number;
   children?: ReactNode;
 }) {
   const contentId = useId();
-  const [open, setOpen] = useState(defaultOpen || Boolean(revealKey));
-  const [previous, setPrevious] = useState(revealKey);
-  if (previous !== revealKey) {
-    setPrevious(revealKey);
-    if (revealKey) setOpen(true);
-  }
+  const t = useT();
+  const { expanded, toggle } = useSidebar();
+  const open = expanded.has(section);
   const hasContent = Children.toArray(children).length > 0;
   if (!hasContent && action) {
     return (
@@ -80,14 +75,14 @@ export function CollectionSection({
             styles={[styles.trigger, type.uiSm]}
             aria-expanded={open}
             aria-controls={contentId}
-            onClick={() => setOpen((value) => !value)}
+            onClick={() => toggle(section)}
             trailing={
               !open && collapsedCount > 0 && (
                 <span {...stylex.props(styles.count)}>{collapsedCount}</span>
               )
             }
           >
-            {title}
+            {t(`workIndex.section.${section}`)}
           </AgentRow>
         </h2>
         {action && (

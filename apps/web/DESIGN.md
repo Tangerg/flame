@@ -519,10 +519,13 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   Their edge and gaps follow [Boundary roles](#boundary-roles).
 - The session list uses quiet headings in a single scroll area. Recent and
   Pinned start expanded. Projects and Folders start collapsed. Recent shows
-  unpinned sessions by activity across all projects and directories. An expanded
-  history list owns the selection fill. The same session in a group uses text
-  emphasis until the history list collapses. Running and waiting states stay
-  visible on their session rows.
+  unpinned sessions by activity across all projects and directories. Opening
+  Projects or Folders folds Recent and opening Recent folds both groups.
+  Pinned and Needs attention remain independent. A visible pinned session
+  owns the current selection when its group is also open. Inside the groups,
+  reveal the selected session and leave unrelated folders closed until opened.
+  Section and group choices survive the switch between sidebar and drawer.
+  Running and waiting states stay visible on their session rows.
 - At widths up to 760px the same index opens in a full-height modal drawer.
   The conversation keeps its reading viewport when the drawer opens.
   Choosing a session dismisses the drawer, and Escape or the close control

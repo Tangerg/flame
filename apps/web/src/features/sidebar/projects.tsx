@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { createRef, type Ref, useId, useState } from "react";
+import { createRef, type Ref, useId } from "react";
 import { create } from "zustand";
 import { DataView } from "@/ui/index";
 import { TextButton } from "@/ui/index";
@@ -9,20 +9,18 @@ import { useSidebarDrawer } from "@/features/workspace/public/sidebarDrawer";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { ProjectRow } from "@/features/sidebar/ui/ProjectRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
-import { useSessionGroupDisclosure } from "@/features/sidebar/ui/useSessionGroupDisclosure";
 import { useT } from "@/lib/i18n/index";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { type WorkProjectGroup } from "@/features/navigation/public/workIndex";
 import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
-import { useWorkIndex } from "@/features/navigation/public/workIndex";
+import { useSidebar } from "@/features/sidebar/ui/SidebarProvider";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { workGroupHasRunning, workGroupPendingCount } from "@/features/navigation/public/workIndex";
 import {
   ProjectNameDialog,
   useProjects,
   useProjectsAccess,
-  useShownProjectHome,
 } from "@/features/projects/public/projects";
 import { definePlugin } from "@/extensions/definePlugin";
 import { contributeLayout } from "@/extensions/contributeHelpers";
@@ -43,7 +41,9 @@ function ProjectGroupNode({
   activeSessionId: string;
 }) {
   const access = useProjectsAccess();
-  const [open, setOpen] = useSessionGroupDisclosure(group.sessions, activeSessionId);
+  const { expanded, toggle } = useSidebar();
+  const key = `project:${group.project.id}` as const;
+  const open = expanded.has(key);
   const sessionsId = useId();
   return (
     <div {...stylex.props(vocab.column)}>
@@ -56,7 +56,7 @@ function ProjectGroupNode({
         pending={workGroupPendingCount(group)}
         running={workGroupHasRunning(group)}
         onOpen={() => access.openHome(group.project.id)}
-        onToggle={() => setOpen((value) => !value)}
+        onToggle={() => toggle(key)}
         onNewSession={() => actions.createSession(group.project.id)}
         canCreateSession={actions.canCreateSession}
       />
@@ -76,11 +76,10 @@ function ProjectGroupNode({
 
 function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLButtonElement> }) {
   const t = useT();
-  const workIndex = useWorkIndex();
+  const { index: workIndex, expanded, toggle, shownProject } = useSidebar();
   const actions = useWorkIndexActions();
   const projects = useProjects();
-  const shown = useShownProjectHome();
-  const [showArchived, setShowArchived] = useState(false);
+  const showArchived = expanded.has("archived");
   const groups = workIndex.projects;
   const active = groups?.filter((group) => !group.project.archived);
   const showRead = useRuntimeCommandsAvailable() || groups !== undefined;
@@ -94,7 +93,7 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
           key={group.project.id}
           group={group}
           actions={actions}
-          shown={shown === group.project.id}
+          shown={shownProject === group.project.id}
           activeSessionId={workIndex.activeSessionId}
         />
       ))}
@@ -103,8 +102,7 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
 
   return (
     <CollectionSection
-      title={t("workIndex.section.projects")}
-      reveal={shown}
+      section="projects"
       action={{
         ref,
         label: t("projects.create.title"),
@@ -133,7 +131,7 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
           size="xs"
           tone="faint"
           aria-expanded={showArchived}
-          onClick={() => setShowArchived((open) => !open)}
+          onClick={() => toggle("archived")}
           className={stylex.props(pj.archived).className}
         >
           {t("projects.archived", { count: archived.length })}

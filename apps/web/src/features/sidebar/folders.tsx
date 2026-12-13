@@ -5,13 +5,12 @@ import { AgentWorkIndexGroupList } from "@/ui/agent/index";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { FolderRow } from "@/features/sidebar/ui/FolderRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
-import { useSessionGroupDisclosure } from "@/features/sidebar/ui/useSessionGroupDisclosure";
 import { useT } from "@/lib/i18n/index";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { type WorkGroup, type WorkFolder } from "@/features/navigation/public/workIndex";
 import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
-import { useWorkIndex } from "@/features/navigation/public/workIndex";
+import { useSidebar } from "@/features/sidebar/ui/SidebarProvider";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { workGroupHasRunning, workGroupPendingCount } from "@/features/navigation/public/workIndex";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -30,7 +29,9 @@ function FolderGroupNode({
   activeSessionId: string;
   onNewSession: (folder: WorkFolder) => void;
 }) {
-  const [open, setOpen] = useSessionGroupDisclosure(group.sessions, activeSessionId, true);
+  const { expanded, toggle } = useSidebar();
+  const key = `folder:${group.folder.id}` as const;
+  const open = expanded.has(key);
   const pending = workGroupPendingCount(group);
   const running = workGroupHasRunning(group);
 
@@ -43,7 +44,7 @@ function FolderGroupNode({
         count={group.sessions.length}
         pending={pending}
         running={running}
-        onToggle={() => setOpen((v) => !v)}
+        onToggle={() => toggle(key)}
         onNewSession={onNewSession}
         canCreateSession={actions.canCreateSession}
       />
@@ -61,14 +62,14 @@ function FolderGroupNode({
 
 function FoldersSection() {
   const t = useT();
-  const workIndex = useWorkIndex();
+  const workIndex = useSidebar().index;
   const actions = useWorkIndexActions();
   const showRead = useRuntimeCommandsAvailable() || workIndex.groups !== undefined;
   const empty = workIndex.groups?.length === 0;
 
   return (
     <CollectionSection
-      title={t("workIndex.section.folders")}
+      section="folders"
       action={{
         label: t("workIndex.action.addFolder"),
         disabled: !actions.canCreateSession,

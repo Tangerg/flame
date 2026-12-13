@@ -3,22 +3,20 @@ import { useAgentSessions } from "@/features/agent/public/session";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { AttentionSection } from "@/features/sidebar/ui/AttentionSection";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
-import { useT } from "@/lib/i18n/index";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
-import { useWorkIndex } from "@/features/navigation/public/workIndex";
+import { useSidebar } from "@/features/sidebar/ui/SidebarProvider";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { definePlugin } from "@/extensions/definePlugin";
 
 function PinnedSection() {
-  const t = useT();
-  const { activeSessionId, recents } = useWorkIndex();
+  const { activeSessionId, recents } = useSidebar().index;
   const actions = useWorkIndexActions();
   const pinned = recents.filter((session) => session.favorite);
 
   if (pinned.length === 0) return null;
 
   return (
-    <CollectionSection title={t("workIndex.section.pinned")} defaultOpen>
+    <CollectionSection section="pinned">
       <SessionList
         sessions={pinned}
         actions={actions}
@@ -29,16 +27,15 @@ function PinnedSection() {
 }
 
 function RecentSection() {
-  const t = useT();
   const catalog = useAgentSessions();
-  const { activeSessionId, recents } = useWorkIndex();
+  const { activeSessionId, recents } = useSidebar().index;
   const actions = useWorkIndexActions();
   const sessions = recents.filter((session) => !session.favorite);
 
   if (catalog.data !== undefined && sessions.length === 0) return null;
 
   return (
-    <CollectionSection title={t("workIndex.section.recent")} defaultOpen>
+    <CollectionSection section="recent">
       <DataView
         items={sessions}
         isLoading={catalog.isPending}
@@ -55,13 +52,12 @@ function RecentSection() {
 }
 
 function HiddenSection() {
-  const t = useT();
-  const { activeSessionId, hidden } = useWorkIndex();
+  const { activeSessionId, hidden } = useSidebar().index;
   const actions = useWorkIndexActions();
   if (hidden.length === 0) return null;
 
   return (
-    <CollectionSection title={t("workIndex.section.hidden")}>
+    <CollectionSection section="hidden">
       <SessionList sessions={hidden} actions={actions} activeSessionId={activeSessionId} />
     </CollectionSection>
   );

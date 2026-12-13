@@ -3,7 +3,8 @@ import { vocab } from "@flame/ui";
 import { AgentRow } from "@/ui/agent/index";
 import { DataError } from "@/ui/atoms/data-error";
 import { useT } from "@/lib/i18n/index";
-import { useWorkAttention, useWorkIndex } from "@/features/navigation/public/workIndex";
+import { useWorkAttention } from "@/features/navigation/public/workIndex";
+import { useSidebar } from "./SidebarProvider";
 import { space } from "@flame/ui/tokens.stylex";
 import { CollectionSection } from "./CollectionSection";
 
@@ -13,17 +14,13 @@ const styles = stylex.create({
 
 export function AttentionSection() {
   const t = useT();
-  const { recents, hidden } = useWorkIndex();
+  const { recents, hidden } = useSidebar().index;
   const { pending, inputFailure, retry } = useWorkAttention([...recents, ...hidden]);
 
   if (pending.length === 0 && !inputFailure) return null;
 
   return (
-    <CollectionSection
-      title={t("workIndex.section.pending")}
-      defaultOpen
-      collapsedCount={pending.length}
-    >
+    <CollectionSection section="pending" collapsedCount={pending.length}>
       {pending.length > 0 && (
         <ul role="list" {...stylex.props(styles.list, vocab.column)}>
           {pending.map(({ id, title, detail, open }) => (

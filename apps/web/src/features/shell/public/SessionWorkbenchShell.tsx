@@ -1,5 +1,6 @@
 import { type ComponentProps } from "react";
 import { useActiveSessionId } from "@/features/agent/public/session";
+import { SidebarProvider } from "@/features/sidebar/public/SidebarPanel";
 import { useSidebarDrawer, useSidebarLayout } from "@/features/workspace/public/sidebarDrawer";
 import { AgentAppShell } from "@/ui/agent/index";
 import { TranscriptReaderProvider } from "@/ui/agent/transcript-reader";
@@ -15,14 +16,16 @@ export function SessionWorkbenchShell(props: SessionWorkbenchShellProps) {
   const { layout, save } = useSidebarLayout();
   return (
     <TranscriptReaderProvider sessionId={sessionId}>
-      <AgentAppShell
-        {...props}
-        sidebarOpen={!drawer.collapsed}
-        compactSidebar={drawer.compact}
-        sidebarLayout={layout}
-        onLayoutChanged={save}
-        onSidebarChange={drawer.setOpen}
-      />
+      <SidebarProvider>
+        <AgentAppShell
+          {...props}
+          sidebarOpen={!drawer.collapsed}
+          compactSidebar={drawer.compact}
+          sidebarLayout={layout}
+          onLayoutChanged={save}
+          onSidebarChange={drawer.setOpen}
+        />
+      </SidebarProvider>
     </TranscriptReaderProvider>
   );
 }
