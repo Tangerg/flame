@@ -118,22 +118,14 @@ func validateContent(value string) error {
 	return nil
 }
 
-func FormatMethod() (frame.TypedMethod[Document, Transformation], error) {
-	return frame.NewTypedMethod[Document, Transformation](frame.MethodConfig{Name: "flame.code-intelligence/format.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Compute a transformation of the supplied exact source version without writing workspace files. Absent content means unsupported formatting."})
-}
+var formatMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Document, Transformation], frame.MethodConfig{Name: "flame.code-intelligence/format.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Compute a transformation of the supplied exact source version without writing workspace files. Absent content means unsupported formatting."})
 
-func InspectMethod() (frame.TypedMethod[Inspection, Report], error) {
-	return frame.NewTypedMethod[Inspection, Report](frame.MethodConfig{Name: "flame.code-intelligence/inspect.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Analyze the supplied source version and render newly introduced problems against the captured baseline. Unavailable or stale diagnostics are explicit failures."})
-}
+func FormatMethod() (frame.TypedMethod[Document, Transformation], error) { return formatMethod() }
 
-func Contract() (*plugincontract.Capability, error) {
-	format, err := FormatMethod()
-	if err != nil {
-		return nil, err
-	}
-	inspect, err := InspectMethod()
-	if err != nil {
-		return nil, err
-	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.code-intelligence.v1", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, format.Method(), inspect.Method())
-}
+var inspectMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Inspection, Report], frame.MethodConfig{Name: "flame.code-intelligence/inspect.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Analyze the supplied source version and render newly introduced problems against the captured baseline. Unavailable or stale diagnostics are explicit failures."})
+
+func InspectMethod() (frame.TypedMethod[Inspection, Report], error) { return inspectMethod() }
+
+var published = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: "flame.code-intelligence.v1", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, formatMethod, inspectMethod)
+
+func Contract() (*plugincontract.Capability, error) { return published() }

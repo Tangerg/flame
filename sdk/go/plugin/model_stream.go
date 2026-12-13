@@ -6,16 +6,19 @@ import (
 	"iter"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/scope/core/chat"
 )
 
+var modelStreamMethod = plugincontract.DeclareMethod(frame.NewTypedStreamingMethod[chat.Request, chat.ResponseDelta, ModelResult], frame.MethodConfig{
+	Name: "flame.model/stream.v1", Kind: frame.Command, Target: extension.ScopeCall,
+	Description: "Consume the captured model's canonical stream and final outcome.",
+})
+
 func ModelStreamMethod() (frame.TypedStreamingMethod[chat.Request, chat.ResponseDelta, ModelResult], error) {
-	return frame.NewTypedStreamingMethod[chat.Request, chat.ResponseDelta, ModelResult](frame.MethodConfig{
-		Name: "flame.model/stream.v1", Kind: frame.Command, Target: extension.ScopeCall,
-		Description: "Consume the captured model's canonical stream and final outcome.",
-	})
+	return modelStreamMethod()
 }
 
 func StreamModel(ctx context.Context, host frame.Service, id string, request *chat.Request, receive frame.Send[chat.ResponseDelta]) (*chat.Response, error) {

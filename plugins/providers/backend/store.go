@@ -145,7 +145,7 @@ func (s *store) reopenChat(ctx context.Context, originalMethod string, invocatio
 			return pluginstorage.CommandPlan[modelprovider.Chat]{}, err
 		}
 		restored := chatProjection(construction.handle, construction.client, specification, original.Original)
-		if err := sameConstruction(original, construction.handle, restored); err != nil {
+		if err := original.ValidateReopen(restored); err != nil {
 			return pluginstorage.CommandPlan[modelprovider.Chat]{}, err
 		}
 		return pluginstorage.NewCommandPlan(restored, func(ctx context.Context) error {
@@ -175,23 +175,6 @@ func (s *store) originalChat(ctx context.Context, originalMethod string, origina
 		return modelprovider.Chat{}, modelprovider.Open{}, errors.Join(err, errors.New("model provider: original construction identity changed"))
 	}
 	return original, specification, nil
-}
-
-func sameConstruction(original modelprovider.Chat, handle modelprovider.Handle, restored modelprovider.Chat) error {
-	expected := original
-	expected.Handle = handle
-	expectedJSON, err := json.Marshal(expected)
-	if err != nil {
-		return err
-	}
-	restoredJSON, err := json.Marshal(restored)
-	if err != nil {
-		return err
-	}
-	if string(expectedJSON) != string(restoredJSON) {
-		return errors.New("model provider: original construction facts changed")
-	}
-	return nil
 }
 
 func (s *store) acquire(ctx context.Context, handle modelprovider.Handle, kind clientKind) (*client, func(), error) {
@@ -281,8 +264,7 @@ func (s *store) Close() error {
 func chatProjection(handle modelprovider.Handle, client *client, input modelprovider.Open, original pluginsdk.CommandID) modelprovider.Chat {
 	result := modelprovider.Chat{Handle: handle, Original: original, Provider: input.Connection.Provider, Model: input.Model, Streaming: client.stream != nil, TokenCounting: client.count != nil}
 	if metadata, ok := catalog.LookupModel(input.Connection.Provider, input.Model); ok {
-		cloned := metadata.Clone()
-		result.Metadata = &cloned
+		result.Metadata = &metadata
 	}
 	return result
 }

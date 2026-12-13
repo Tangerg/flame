@@ -87,52 +87,40 @@ type ReadResult struct {
 	Skill    *Skill `json:"skill,omitzero"`
 }
 
-func MineMethod() (frame.TypedMethod[Run, MineResult], error) {
-	return frame.NewTypedMethod[Run, MineResult](frame.MethodConfig{Name: "flame.skill-learning/mine.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Mine a completed Run using bounded collaborators. Commit an admitted proposal and its original mining receipt in the same transaction."})
-}
+var mineMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Run, MineResult], frame.MethodConfig{Name: "flame.skill-learning/mine.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Mine a completed Run using bounded collaborators. Commit an admitted proposal and its original mining receipt in the same transaction."})
+
+func MineMethod() (frame.TypedMethod[Run, MineResult], error) { return mineMethod() }
+
+var archiveMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ArchiveRequest, ArchiveAdvice], frame.MethodConfig{Name: "flame.skill-learning/archive.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Return an optional absolute activity cutoff for the supplied observation time. The caller alone admits and commits archival."})
 
 func ArchiveMethod() (frame.TypedMethod[ArchiveRequest, ArchiveAdvice], error) {
-	return frame.NewTypedMethod[ArchiveRequest, ArchiveAdvice](frame.MethodConfig{Name: "flame.skill-learning/archive.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Return an optional absolute activity cutoff for the supplied observation time. The caller alone admits and commits archival."})
+	return archiveMethod()
 }
+
+var conversationMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[struct{}, Conversation], frame.MethodConfig{Name: "flame.skill-learning/conversation.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read the committed conversation captured for this maintenance call."})
 
 func ConversationMethod() (frame.TypedMethod[struct{}, Conversation], error) {
-	return frame.NewTypedMethod[struct{}, Conversation](frame.MethodConfig{Name: "flame.skill-learning/conversation.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read the committed conversation captured for this maintenance call."})
+	return conversationMethod()
 }
 
-func ReadSkillMethod() (frame.TypedMethod[ReadSkill, ReadResult], error) {
-	return frame.NewTypedMethod[ReadSkill, ReadResult](frame.MethodConfig{Name: "flame.skill-learning/read.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read one admitted current user skill before proposing its revision. Absent or invalid documents return no skill."})
-}
+var readSkillMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReadSkill, ReadResult], frame.MethodConfig{Name: "flame.skill-learning/read.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read one admitted current user skill before proposing its revision. Absent or invalid documents return no skill."})
+
+func ReadSkillMethod() (frame.TypedMethod[ReadSkill, ReadResult], error) { return readSkillMethod() }
 
 type Admission struct {
 	Accepted bool `json:"accepted"`
 }
 
-func AdmitMethod() (frame.TypedMethod[Proposal, Admission], error) {
-	return frame.NewTypedMethod[Proposal, Admission](frame.MethodConfig{Name: "flame.skill-learning/admit.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Validate a mined proposal against the source and user library admitted for this mining call."})
-}
+var admitMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Proposal, Admission], frame.MethodConfig{Name: "flame.skill-learning/admit.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Validate a mined proposal against the source and user library admitted for this mining call."})
+
+func AdmitMethod() (frame.TypedMethod[Proposal, Admission], error) { return admitMethod() }
 
 func (p Proposal) Draft(run Run) Draft {
 	return Draft{Library: run.Library, Scope: skill.User, Skill: p.Skill, Origin: skill.Mined, SourceSession: run.SessionID, Revises: p.Revises, Previous: p.Previous}
 }
 
-func Contract() (*plugincontract.Capability, error) {
-	mine, err := MineMethod()
-	if err != nil {
-		return nil, err
-	}
-	archive, err := ArchiveMethod()
-	if err != nil {
-		return nil, err
-	}
-	propose, e1 := ProposeMethod()
-	queue, e2 := QueueMethod()
-	approve, e3 := ApproveMethod()
-	confirm, e4 := ConfirmMethod()
-	reject, e5 := RejectMethod()
-	discover, e6 := DiscoverMethod()
-	capture, e7 := CaptureMethod()
-	if err := errors.Join(e1, e2, e3, e4, e5, e6, e7); err != nil {
-		return nil, err
-	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, mine.Method(), archive.Method(), propose.Method(), queue.Method(), approve.Method(), confirm.Method(), reject.Method(), discover.Method(), capture.Method())
-}
+var published = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation},
+	mineMethod, archiveMethod, proposeMethod, queueMethod, approveMethod, confirmMethod, rejectMethod, discoverMethod, captureMethod,
+)
+
+func Contract() (*plugincontract.Capability, error) { return published() }

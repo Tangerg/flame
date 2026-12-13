@@ -49,7 +49,9 @@ func RequirementSlot(contribution, requirement string) string {
 
 // HostCapability is every service Runtime offers a backend besides the Runtime
 // Protocol. Call-scoped members answer only inside the Runtime call that granted them.
-var HostCapability = sync.OnceValues(func() (frame.Capability, error) {
+func HostCapability() (frame.Capability, error) { return hostCapability() }
+
+var hostCapability = sync.OnceValues(func() (frame.Capability, error) {
 	model, modelErr := pluginsdk.ModelMethod()
 	stream, streamErr := pluginsdk.ModelStreamMethod()
 	selected, selectedErr := pluginsdk.SelectedModelMethod()

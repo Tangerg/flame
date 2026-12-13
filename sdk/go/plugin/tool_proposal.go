@@ -10,19 +10,15 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+var toolProposalMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[chat.ToolCall, chat.ToolCall], frame.MethodConfig{Name: "flame.tool-proposal/transform.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Transform a captured Tool proposal's arguments before final schema admission and approval, preserving its logical identity and Tool name."})
+
 func ToolProposalMethod() (frame.TypedMethod[chat.ToolCall, chat.ToolCall], error) {
-	return frame.NewTypedMethod[chat.ToolCall, chat.ToolCall](frame.MethodConfig{Name: "flame.tool-proposal/transform.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Transform a captured Tool proposal's arguments before final schema admission and approval, preserving its logical identity and Tool name."})
+	return toolProposalMethod()
 }
 
 func ToolProposalContract() (*plugincontract.Capability, error) { return toolProposalContract() }
 
-var toolProposalContract = publishedCapability(func() (*plugincontract.Capability, error) {
-	method, err := ToolProposalMethod()
-	if err != nil {
-		return nil, err
-	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.tool-proposal.v1", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, method.Method())
-})
+var toolProposalContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: "flame.tool-proposal.v1", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, toolProposalMethod)
 
 func ValidateToolProposal(original, transformed chat.ToolCall) error {
 	if err := original.Validate(); err != nil {

@@ -7,7 +7,6 @@ import (
 	"errors"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 )
 
@@ -26,7 +25,7 @@ func encodeModelProvider(capture *modeladapter.ProviderCapture) (jsontext.Value,
 	if err := capture.Validate(); err != nil {
 		return nil, err
 	}
-	return json.Marshal(modelProviderWire{Binding: contributionBindingsWire([]plugins.ContributionBinding{capture.Binding})[0], Profile: capture.Profile, Chat: capture.Chat})
+	return json.Marshal(modelProviderWire{Binding: frozenContribution(capture.Binding), Profile: capture.Profile, Chat: capture.Chat})
 }
 
 func decodeModelProvider(value jsontext.Value) (*modeladapter.ProviderCapture, error) {
@@ -40,19 +39,13 @@ func decodeModelProvider(value jsontext.Value) (*modeladapter.ProviderCapture, e
 	if err := json.Unmarshal(value, &wire, json.RejectUnknownMembers(true)); err != nil {
 		return nil, err
 	}
-	if err := errors.Join(wire.Profile.Validate(), wire.Chat.Validate()); err != nil {
-		return nil, err
-	}
-	if wire.Profile.ID != wire.Chat.Provider {
-		return nil, errors.New("execution: provider construction identity differs")
-	}
-	contract, err := modelprovider.ContractIdentity()
+	contract, err := modelprovider.Contract()
 	if err != nil {
 		return nil, err
 	}
-	bindings, err := decodeContributionBindings([]contributionBindingWire{wire.Binding}, contract)
+	binding, err := wire.Binding.binding(contract.Identity())
 	if err != nil {
 		return nil, err
 	}
-	return &modeladapter.ProviderCapture{Binding: bindings[0], Profile: wire.Profile, Chat: wire.Chat}, nil
+	return &modeladapter.ProviderCapture{Binding: binding, Profile: wire.Profile, Chat: wire.Chat}, nil
 }

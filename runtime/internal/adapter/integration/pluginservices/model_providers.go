@@ -336,21 +336,8 @@ func (p *ModelProviders) RestoreChat(ctx context.Context, selection flamemodel.S
 		return modeladapter.ResolvedChat{}, err
 	}
 	use.handle = opened.Handle
-	if opened.Original != capture.Chat.Original || opened.Streaming != capture.Chat.Streaming || opened.TokenCounting != capture.Chat.TokenCounting {
-		return modeladapter.ResolvedChat{}, errors.New("model providers: original construction capabilities changed")
-	}
-	expected := capture.Chat
-	expected.Handle = opened.Handle
-	originalFacts, err := framevalue.EncodeJSON(expected)
-	if err != nil {
+	if err := capture.Chat.ValidateReopen(opened); err != nil {
 		return modeladapter.ResolvedChat{}, err
-	}
-	restoredFacts, err := framevalue.EncodeJSON(opened)
-	if err != nil {
-		return modeladapter.ResolvedChat{}, err
-	}
-	if originalFacts != restoredFacts {
-		return modeladapter.ResolvedChat{}, errors.New("model providers: original construction facts changed")
 	}
 	return use.chat(selection, capture.Profile, opened)
 }

@@ -4,6 +4,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"sync"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 )
@@ -24,6 +25,15 @@ func method[P, R any](name, description string, kind frame.MethodKind) (frame.Ty
 }
 
 func NewMethods() (Methods, error) {
+	methods, err := compiledMethods()
+	if err != nil {
+		return Methods{}, err
+	}
+	methods.Contract = new(*methods.Contract)
+	return methods, nil
+}
+
+var compiledMethods = sync.OnceValues(func() (Methods, error) {
 	var m Methods
 	var err error
 	if m.Recover, err = method[mcpconnector.Recovery, mcpconnector.Decision]("recover", "Mark interrupted attempts from earlier Runtime connection epochs as unconfirmed.", frame.Command); err != nil {
@@ -49,4 +59,4 @@ func NewMethods() (Methods, error) {
 	}
 	m.Contract, err = plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: mcpconnector.Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, m.Recover.Method(), m.List.Method(), m.Change.Method(), m.Start.Method(), m.RetireStart.Method(), m.Finish.Method(), m.Get.Method())
 	return m, err
-}
+})

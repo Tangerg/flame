@@ -14,19 +14,15 @@ const (
 	SessionTitleModelTokens  = int64(64)
 )
 
-func SessionTitleMethod() (frame.TypedMethod[string, string], error) {
-	return frame.NewTypedMethod[string, string](frame.MethodConfig{
-		Name: "flame.session-title/generate.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
-		Description: "Propose a title for the captured opening text using the bounded utility model grant.",
-	})
-}
+var sessionTitleMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[string, string], frame.MethodConfig{
+	Name: "flame.session-title/generate.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
+	Description: "Propose a title for the captured opening text using the bounded utility model grant.",
+})
 
-func SessionTitleContract() (*plugincontract.Capability, error) {
-	method, err := SessionTitleMethod()
-	if err != nil {
-		return nil, err
-	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{
-		Reference: SessionTitleReference, Composition: plugincontract.Selection, Scope: string(extension.ComponentScopeSession),
-	}, method.Method())
-}
+func SessionTitleMethod() (frame.TypedMethod[string, string], error) { return sessionTitleMethod() }
+
+var sessionTitleContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{
+	Reference: SessionTitleReference, Composition: plugincontract.Selection, Scope: string(extension.ComponentScopeSession),
+}, sessionTitleMethod)
+
+func SessionTitleContract() (*plugincontract.Capability, error) { return sessionTitleContract() }

@@ -4,6 +4,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
+	"sync"
 )
 
 type Request struct {
@@ -42,25 +43,38 @@ type Methods struct {
 }
 
 func Contract() (*plugincontract.Capability, Methods, error) {
+	owner, err := published()
+	if err != nil {
+		return nil, Methods{}, err
+	}
+	return &owner.capability, owner.methods, nil
+}
+
+type publication struct {
+	capability plugincontract.Capability
+	methods    Methods
+}
+
+var published = sync.OnceValues(func() (publication, error) {
 	read, err := frame.NewTypedMethod[Request, Evidence](frame.MethodConfig{
 		Name: "flame.research-artifact/read.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Verify the requested Project document revision and return its content digest and the current revision ID.",
 	})
 	if err != nil {
-		return nil, Methods{}, err
+		return publication{}, err
 	}
 	extract, err := frame.NewTypedMethod[PDFRequest, PDFExtraction](frame.MethodConfig{
 		Name: "flame.research-artifact/extract-pdf.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Read extraction and page coverage from an exact retained render of a Project PDF without starting a new render.",
 	})
 	if err != nil {
-		return nil, Methods{}, err
+		return publication{}, err
 	}
 	capability, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{
 		Reference: "flame.research-artifact.v1", Scope: extension.ScopeInstallation, Composition: plugincontract.Collection,
 	}, read.Method(), extract.Method())
 	if err != nil {
-		return nil, Methods{}, err
+		return publication{}, err
 	}
-	return capability, Methods{Read: read, ExtractPDF: extract}, nil
-}
+	return publication{capability: *capability, methods: Methods{Read: read, ExtractPDF: extract}}, nil
+})

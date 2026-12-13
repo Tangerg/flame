@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -61,12 +62,16 @@ func (r ModelCallRequest) Validate() error {
 	return nil
 }
 
+var selectedModelMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ModelCallRequest, ModelResult], frame.MethodConfig{Name: "flame.model/selected-call.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Perform one independently selected, budgeted and observed model exchange."})
+
 func SelectedModelMethod() (frame.TypedMethod[ModelCallRequest, ModelResult], error) {
-	return frame.NewTypedMethod[ModelCallRequest, ModelResult](frame.MethodConfig{Name: "flame.model/selected-call.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Perform one independently selected, budgeted and observed model exchange."})
+	return selectedModelMethod()
 }
 
+var selectedModelStreamMethod = plugincontract.DeclareMethod(frame.NewTypedStreamingMethod[ModelCallRequest, chat.ResponseDelta, ModelResult], frame.MethodConfig{Name: "flame.model/selected-stream.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Consume one independently selected, budgeted and observed model stream."})
+
 func SelectedModelStreamMethod() (frame.TypedStreamingMethod[ModelCallRequest, chat.ResponseDelta, ModelResult], error) {
-	return frame.NewTypedStreamingMethod[ModelCallRequest, chat.ResponseDelta, ModelResult](frame.MethodConfig{Name: "flame.model/selected-stream.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Consume one independently selected, budgeted and observed model stream."})
+	return selectedModelStreamMethod()
 }
 
 func CallSelectedModel(ctx context.Context, host frame.Service, id string, input ModelCallRequest) (*chat.Response, error) {

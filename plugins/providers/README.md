@@ -61,7 +61,11 @@ typed probe outcomes keep their current translated labels and status semantics.
 Runtime supplies an immutable credential snapshot when opening a model. One
 private handle retains the actual client and its supported capabilities. A
 restart reconstructs that same snapshot; changing current credentials cannot
-change an existing handle. Embedding space identity includes the exact provider,
+change an existing handle. Only the process handle may change on reopen.
+Both the store and Runtime use `modelprovider.Chat.ValidateReopen` to verify
+the complete construction, including optional metadata and capabilities.
+
+Embedding space identity includes the exact provider,
 model and configured endpoint, with credential rotation excluded.
 
 Connection probes use the capabilities declared by the released Scope binding.

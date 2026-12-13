@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"sync"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/tool"
@@ -32,28 +33,31 @@ type ToolCatalog struct {
 }
 
 type ToolMethods struct {
-	List    frame.TypedMethod[struct{}, ToolCatalog]
-	Call    frame.TypedMethod[ToolCall, ToolResult]
-	Receipt frame.TypedMethod[ReceiptRequest, ToolReceipt]
+	List       frame.TypedMethod[struct{}, ToolCatalog]
+	Call       frame.TypedMethod[ToolCall, ToolResult]
+	Receipt    frame.TypedMethod[ReceiptRequest, ToolReceipt]
+	capability frame.Capability
 }
 
-func NewToolMethods() (ToolMethods, error) {
+func NewToolMethods() (ToolMethods, error) { return toolMethods() }
+
+var toolMethods = sync.OnceValues(func() (ToolMethods, error) {
 	list, listErr := frame.NewTypedMethod[struct{}, ToolCatalog](frame.MethodConfig{Name: "list", Kind: frame.Query, Description: "List the backend's model Tools."})
 	call, callErr := frame.NewTypedMethod[ToolCall, ToolResult](frame.MethodConfig{Name: "call", Kind: frame.Command, Description: "Call one model Tool in its captured Run context."})
 	receipt, receiptErr := frame.NewTypedMethod[ReceiptRequest, ToolReceipt](frame.MethodConfig{Name: "receipt", Kind: frame.Query, Description: "Read the retained result of a Tool call whose answer was lost."})
-	return ToolMethods{List: list, Call: call, Receipt: receipt}, errors.Join(listErr, callErr, receiptErr)
-}
+	if err := errors.Join(listErr, callErr, receiptErr); err != nil {
+		return ToolMethods{}, err
+	}
+	capability, err := frame.NewCapability(ToolsReference, list.Method(), call.Method(), receipt.Method())
+	if err != nil {
+		return ToolMethods{}, err
+	}
+	return ToolMethods{List: list, Call: call, Receipt: receipt, capability: capability}, nil
+})
 
 func ToolsCapability() (frame.Capability, error) {
 	methods, err := NewToolMethods()
-	if err != nil {
-		return frame.Capability{}, err
-	}
-	return methods.capability()
-}
-
-func (methods ToolMethods) capability() (frame.Capability, error) {
-	return frame.NewCapability(ToolsReference, methods.List.Method(), methods.Call.Method(), methods.Receipt.Method())
+	return methods.capability, err
 }
 
 type commandReceipt struct {
@@ -95,10 +99,6 @@ func ServeTools(summary string, tools []tool.Tool, read ReceiptReader) (frame.Se
 		bindings[name] = entry
 		definitions = append(definitions, binding.Contract().Definition())
 	}
-	capability, err := methods.capability()
-	if err != nil {
-		return nil, err
-	}
 	catalog := ToolCatalog{Summary: summary, Tools: definitions}
 	list, listErr := methods.List.ImplementQuery(func(context.Context, struct{}) (ToolCatalog, error) {
 		return catalog, nil
@@ -133,7 +133,7 @@ func ServeTools(summary string, tools []tool.Tool, read ReceiptReader) (frame.Se
 	if err := errors.Join(listErr, callErr, receiptErr); err != nil {
 		return nil, err
 	}
-	return frame.Implement(capability, list, call, receipt)
+	return frame.Implement(methods.capability, list, call, receipt)
 }
 
 func callTool(ctx context.Context, binding tool.Binding, id string, call ToolCall) (ToolResult, error) {

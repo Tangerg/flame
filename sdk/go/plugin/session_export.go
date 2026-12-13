@@ -46,21 +46,21 @@ func (d DocumentIdentity) Read(source []byte, r DocumentRange) (string, error) {
 	return base64.StdEncoding.EncodeToString(source[r.Offset:min(r.Offset+SessionDocumentChunkBytes, d.Bytes)]), nil
 }
 
+var readDocumentRangeMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[DocumentRange, string], frame.MethodConfig{Name: "flame.session-document/read-range.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read a base64 range of the original immutable session document for this call."})
+
 func ReadDocumentRangeMethod() (frame.TypedMethod[DocumentRange, string], error) {
-	return frame.NewTypedMethod[DocumentRange, string](frame.MethodConfig{Name: "flame.session-document/read-range.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Read a base64 range of the original immutable session document for this call."})
+	return readDocumentRangeMethod()
 }
+
+var renderSessionMarkdownMethod = plugincontract.DeclareMethod(frame.NewTypedStreamingMethod[DocumentIdentity, string, DocumentIdentity], frame.MethodConfig{Name: "flame.session-markdown/render.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession), Description: "Render a coherent session snapshot into ordered Markdown fragments and report the completed document identity."})
 
 func RenderSessionMarkdownMethod() (frame.TypedStreamingMethod[DocumentIdentity, string, DocumentIdentity], error) {
-	return frame.NewTypedStreamingMethod[DocumentIdentity, string, DocumentIdentity](frame.MethodConfig{Name: "flame.session-markdown/render.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession), Description: "Render a coherent session snapshot into ordered Markdown fragments and report the completed document identity."})
+	return renderSessionMarkdownMethod()
 }
 
-func SessionMarkdownContract() (*plugincontract.Capability, error) {
-	method, err := RenderSessionMarkdownMethod()
-	if err != nil {
-		return nil, err
-	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: SessionMarkdownReference, Composition: plugincontract.Selection, Scope: string(extension.ComponentScopeSession)}, method.Method())
-}
+var sessionMarkdownContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: SessionMarkdownReference, Composition: plugincontract.Selection, Scope: string(extension.ComponentScopeSession)}, renderSessionMarkdownMethod)
+
+func SessionMarkdownContract() (*plugincontract.Capability, error) { return sessionMarkdownContract() }
 
 func ValidateRenderedChunk(previous, size int) error {
 	if previous < 0 || size <= 0 || size > SessionDocumentChunkBytes || size > protocol.MaximumSessionArtifactBytes-previous {

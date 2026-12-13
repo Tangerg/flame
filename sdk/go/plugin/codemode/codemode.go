@@ -64,26 +64,22 @@ type Outcome struct {
 	Calls  []Observation        `json:"calls"`
 }
 
-func RunMethod() (frame.TypedMethod[Request, Outcome], error) {
-	return frame.NewTypedMethod[Request, Outcome](frame.MethodConfig{
-		Name: "flame.code-mode/run.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
-		Description: "Run JavaScript with the tools captured for the original Run call.",
-	})
-}
+var runMethod = contract.DeclareMethod(frame.NewTypedMethod[Request, Outcome], frame.MethodConfig{
+	Name: "flame.code-mode/run.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
+	Description: "Run JavaScript with the tools captured for the original Run call.",
+})
 
-func Contract() (*contract.Capability, error) {
-	method, err := RunMethod()
-	if err != nil {
-		return nil, err
-	}
-	return contract.NewCapability(contract.CapabilityConfig{
-		Reference: Reference, Composition: contract.Selection, Scope: string(extension.ComponentScopeSession),
-	}, method.Method())
-}
+func RunMethod() (frame.TypedMethod[Request, Outcome], error) { return runMethod() }
 
-func ToolMethod() (frame.TypedMethod[ToolRequest, Settlement], error) {
-	return frame.NewTypedMethod[ToolRequest, Settlement](frame.MethodConfig{
-		Name: "flame.code-mode/call-tool.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
-		Description: "Call a read-only Tool declared by the approved script.",
-	})
-}
+var published = contract.DeclareCapability(contract.CapabilityConfig{
+	Reference: Reference, Composition: contract.Selection, Scope: string(extension.ComponentScopeSession),
+}, runMethod)
+
+func Contract() (*contract.Capability, error) { return published() }
+
+var toolMethod = contract.DeclareMethod(frame.NewTypedMethod[ToolRequest, Settlement], frame.MethodConfig{
+	Name: "flame.code-mode/call-tool.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
+	Description: "Call a read-only Tool declared by the approved script.",
+})
+
+func ToolMethod() (frame.TypedMethod[ToolRequest, Settlement], error) { return toolMethod() }

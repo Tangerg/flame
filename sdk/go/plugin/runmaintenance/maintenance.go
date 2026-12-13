@@ -16,19 +16,15 @@ type CompletedRun struct {
 	Compacted bool   `json:"compacted"`
 }
 
-func CompleteMethod() (frame.TypedMethod[CompletedRun, struct{}], error) {
-	return frame.NewTypedMethod[CompletedRun, struct{}](frame.MethodConfig{
-		Name: "flame.run-maintenance/complete.v1", Kind: frame.Command, Target: extension.ScopeInstallation,
-		Description: "Process the completed root Run using its original command identity.",
-	})
-}
+var completeMethod = contract.DeclareMethod(frame.NewTypedMethod[CompletedRun, struct{}], frame.MethodConfig{
+	Name: "flame.run-maintenance/complete.v1", Kind: frame.Command, Target: extension.ScopeInstallation,
+	Description: "Process the completed root Run using its original command identity.",
+})
 
-func Contract() (*contract.Capability, error) {
-	method, err := CompleteMethod()
-	if err != nil {
-		return nil, err
-	}
-	return contract.NewCapability(contract.CapabilityConfig{
-		Reference: Reference, Composition: contract.Collection, Scope: extension.ScopeInstallation,
-	}, method.Method())
-}
+func CompleteMethod() (frame.TypedMethod[CompletedRun, struct{}], error) { return completeMethod() }
+
+var published = contract.DeclareCapability(contract.CapabilityConfig{
+	Reference: Reference, Composition: contract.Collection, Scope: extension.ScopeInstallation,
+}, completeMethod)
+
+func Contract() (*contract.Capability, error) { return published() }

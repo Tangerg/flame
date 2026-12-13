@@ -28,19 +28,15 @@ type ModelContextResult struct {
 	Content []content.Block `json:"content"`
 }
 
+var modelContextMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ModelContextRequest, ModelContextResult], frame.MethodConfig{Name: "flame.model-context/contribute.v3", Kind: frame.Query, Target: extension.ScopeCall, Description: "Contribute untrusted reference data for the captured model use and original user input before capacity admission."})
+
 func ModelContextMethod() (frame.TypedMethod[ModelContextRequest, ModelContextResult], error) {
-	return frame.NewTypedMethod[ModelContextRequest, ModelContextResult](frame.MethodConfig{Name: "flame.model-context/contribute.v3", Kind: frame.Query, Target: extension.ScopeCall, Description: "Contribute untrusted reference data for the captured model use and original user input before capacity admission."})
+	return modelContextMethod()
 }
 
 func ModelContextContract() (*plugincontract.Capability, error) { return modelContextContract() }
 
-var modelContextContract = publishedCapability(func() (*plugincontract.Capability, error) {
-	method, err := ModelContextMethod()
-	if err != nil {
-		return nil, err
-	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-context.v3", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, method.Method())
-})
+var modelContextContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: "flame.model-context.v3", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, modelContextMethod)
 
 func (r ModelContextResult) Validate() error {
 	for _, block := range r.Content {

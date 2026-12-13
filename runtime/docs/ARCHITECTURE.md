@@ -409,7 +409,7 @@ Background recovery reports the first consecutive sweep failure through the same
 
 The active development contract has one current storage shape. SQLite installs that shape directly and does not maintain a schema-version or migration graph. A breaking schema change replaces the old shape completely; incompatible development state is reset explicitly unless the user authorizes a real migration requirement.
 
-Executor restore compatibility belongs to the exact BuildID and framework Deployment references. Checkpoint payloads, policy, context sources, and Tool-input continuations encode the current shape without independent hand-maintained schema counters. Decoding still validates complete identities, capabilities, prompt digests, and structural relationships before restoring execution.
+Executor restore compatibility belongs to the exact BuildID and framework Deployment references. Checkpoint payloads, policy, context sources, and Tool-input continuations encode the current shape without independent hand-maintained schema counters. Each captured model contribution stores the Frame digest of its contract. Restore resolves the declared capability from the SDK and requires an exact digest match before binding the recorded installation and release. Input continuations retain the canonical prompt so Runtime can compare it in full before accepting the answer.
 
 BuildID is the SHA-256 identity of the complete executable. Rebuilding after a
 source or package move can therefore make an older waiting checkpoint

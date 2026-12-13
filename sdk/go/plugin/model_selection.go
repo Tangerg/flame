@@ -42,14 +42,12 @@ func (r ModelSelectionRequest) Validate() error {
 	return nil
 }
 
+var modelSelectionMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ModelSelectionRequest, ModelSelection], frame.MethodConfig{Name: "flame.model-selection/select.v2", Kind: frame.Query, Target: extension.ScopeCall, Description: "Select the exact model using the actual calling use and captured limits before provider construction, request-capacity admission and metering."})
+
 func ModelSelectionMethod() (frame.TypedMethod[ModelSelectionRequest, ModelSelection], error) {
-	return frame.NewTypedMethod[ModelSelectionRequest, ModelSelection](frame.MethodConfig{Name: "flame.model-selection/select.v2", Kind: frame.Query, Target: extension.ScopeCall, Description: "Select the exact model using the actual calling use and captured limits before provider construction, request-capacity admission and metering."})
+	return modelSelectionMethod()
 }
 
-func ModelSelectionContract() (*plugincontract.Capability, error) {
-	method, err := ModelSelectionMethod()
-	if err != nil {
-		return nil, err
-	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-selection.v2", Composition: plugincontract.Selection, Scope: extension.ScopeCall}, method.Method())
-}
+var modelSelectionContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: "flame.model-selection.v2", Composition: plugincontract.Selection, Scope: extension.ScopeCall}, modelSelectionMethod)
+
+func ModelSelectionContract() (*plugincontract.Capability, error) { return modelSelectionContract() }

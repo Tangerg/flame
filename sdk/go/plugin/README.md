@@ -22,6 +22,13 @@ TypeScript authors use [`@flame/backend-sdk`](../../typescript/backend/README.md
 which serves the same unit. React components use
 [`component-sdk`](../../typescript/component/README.md).
 
+For a static Go capability, declare each unary or streaming method once with
+`plugincontract.DeclareMethod`. Group those declarations with
+`plugincontract.DeclareCapability`. Callers and handlers share Frame's immutable
+schema and wire identity. The service, activation, command and its receipts
+remain local to each binding. Use `BindMethod` when implementing a descriptor
+published by a different owner.
+
 For a shared descriptor, run `go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk contract NAME`.
 The supported names are `model-context`, `model-input`, `model-selection` and
 `research-artifact`. Consumers and providers package their own copy of the

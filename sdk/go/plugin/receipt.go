@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sync"
 
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/jsonschema"
@@ -56,17 +58,19 @@ type Receipt struct {
 
 type ReceiptReader func(context.Context, ReceiptRequest) (Receipt, error)
 
-func ReceiptMethod() (frame.TypedMethod[ReceiptRequest, Receipt], error) {
-	return frame.NewTypedMethod[ReceiptRequest, Receipt](frame.MethodConfig{Name: "get", Kind: frame.Query, Description: "Read the retained reply of a command whose answer was lost."})
-}
+var receiptMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReceiptRequest, Receipt], frame.MethodConfig{Name: "get", Kind: frame.Query, Description: "Read the retained reply of a command whose answer was lost."})
 
-func ReceiptsCapability() (frame.Capability, error) {
+func ReceiptMethod() (frame.TypedMethod[ReceiptRequest, Receipt], error) { return receiptMethod() }
+
+func ReceiptsCapability() (frame.Capability, error) { return receiptsCapability() }
+
+var receiptsCapability = sync.OnceValues(func() (frame.Capability, error) {
 	method, err := ReceiptMethod()
 	if err != nil {
 		return frame.Capability{}, err
 	}
 	return frame.NewCapability(ReceiptsReference, method.Method())
-}
+})
 
 // InvalidInputCode refuses input the contract schema admits but the owner rejects.
 const InvalidInputCode = "invalid_input"

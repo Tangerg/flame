@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"unicode"
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -218,6 +217,24 @@ func (c Chat) Validate() error {
 	return nil
 }
 
+// Reopening may replace the process handle. Every other published fact
+// belongs to the original construction, including optional catalog metadata.
+func (c Chat) ValidateReopen(reopened Chat) error {
+	c.Handle = reopened.Handle
+	expected, err := framevalue.EncodeJSON(c)
+	if err != nil {
+		return err
+	}
+	actual, err := framevalue.EncodeJSON(reopened)
+	if err != nil {
+		return err
+	}
+	if expected != actual {
+		return errors.New("model provider: original construction facts changed")
+	}
+	return nil
+}
+
 type Reopen struct {
 	Original pluginsdk.CommandID `json:"original"`
 }
@@ -361,114 +378,58 @@ func (r TokenCount) Validate() error {
 	return nil
 }
 
-func declaredMethod[T any](compile func(frame.MethodConfig) (T, error), config frame.MethodConfig) func() (T, error) {
-	return sync.OnceValues(func() (T, error) { return compile(config) })
-}
-
-var profilesMethod = declaredMethod(frame.NewTypedMethod[struct{}, []Profile], frame.MethodConfig{Name: "flame.model-provider/profiles.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read this installed adapter's provider policies and published model facts."})
+var profilesMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[struct{}, []Profile], frame.MethodConfig{Name: "flame.model-provider/profiles.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read this installed adapter's provider policies and published model facts."})
 
 func ProfilesMethod() (frame.TypedMethod[struct{}, []Profile], error) { return profilesMethod() }
 
-var remoteModelsMethod = declaredMethod(frame.NewTypedMethod[Connection, []string], frame.MethodConfig{Name: "flame.model-provider/remote-models.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read model identities from the exact configured provider endpoint."})
+var remoteModelsMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Connection, []string], frame.MethodConfig{Name: "flame.model-provider/remote-models.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read model identities from the exact configured provider endpoint."})
 
 func RemoteModelsMethod() (frame.TypedMethod[Connection, []string], error) {
 	return remoteModelsMethod()
 }
 
-var verifyMethod = declaredMethod(frame.NewTypedMethod[Connection, struct{}], frame.MethodConfig{Name: "flame.model-provider/verify.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Prove the exact configured connection authenticates with its provider."})
+var verifyMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Connection, struct{}], frame.MethodConfig{Name: "flame.model-provider/verify.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Prove the exact configured connection authenticates with its provider."})
 
 func VerifyMethod() (frame.TypedMethod[Connection, struct{}], error) { return verifyMethod() }
 
-var openChatMethod = declaredMethod(frame.NewTypedMethod[Open, Chat], frame.MethodConfig{Name: "flame.model-provider/open-chat.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture one immutable provider client shared by chat, streaming and optional token counting."})
+var openChatMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Open, Chat], frame.MethodConfig{Name: "flame.model-provider/open-chat.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture one immutable provider client shared by chat, streaming and optional token counting."})
 
 func OpenChatMethod() (frame.TypedMethod[Open, Chat], error) { return openChatMethod() }
 
-var openEmbeddingMethod = declaredMethod(frame.NewTypedMethod[Open, Embedder], frame.MethodConfig{Name: "flame.model-provider/open-embedding.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture an immutable embedding client and its vector-space identity."})
+var openEmbeddingMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Open, Embedder], frame.MethodConfig{Name: "flame.model-provider/open-embedding.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture an immutable embedding client and its vector-space identity."})
 
 func OpenEmbeddingMethod() (frame.TypedMethod[Open, Embedder], error) { return openEmbeddingMethod() }
 
-var reopenChatMethod = declaredMethod(frame.NewTypedMethod[Reopen, Chat], frame.MethodConfig{Name: "flame.model-provider/reopen-chat.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Reconstruct a fresh client from the original confirmed open receipt, without reading current credentials or authorizing generation."})
+var reopenChatMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Reopen, Chat], frame.MethodConfig{Name: "flame.model-provider/reopen-chat.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Reconstruct a fresh client from the original confirmed open receipt, without reading current credentials or authorizing generation."})
 
 func ReopenChatMethod() (frame.TypedMethod[Reopen, Chat], error) { return reopenChatMethod() }
 
-var closeMethod = declaredMethod(frame.NewTypedMethod[Handle, struct{}], frame.MethodConfig{Name: "flame.model-provider/close.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Retire the captured client after its accepted calls have joined."})
+var closeMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Handle, struct{}], frame.MethodConfig{Name: "flame.model-provider/close.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Retire the captured client after its accepted calls have joined."})
 
 func CloseMethod() (frame.TypedMethod[Handle, struct{}], error) { return closeMethod() }
 
-var callMethod = declaredMethod(frame.NewTypedMethod[ChatRequest, ChatResult], frame.MethodConfig{Name: "flame.model-provider/call.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one original provider exchange using the captured client and preserve its complete outcome."})
+var callMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ChatRequest, ChatResult], frame.MethodConfig{Name: "flame.model-provider/call.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one original provider exchange using the captured client and preserve its complete outcome."})
 
 func CallMethod() (frame.TypedMethod[ChatRequest, ChatResult], error) { return callMethod() }
 
-var streamMethod = declaredMethod(frame.NewTypedStreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], frame.MethodConfig{Name: "flame.model-provider/stream.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stream the original provider deltas and bind their complete response to the final receipt."})
+var streamMethod = plugincontract.DeclareMethod(frame.NewTypedStreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], frame.MethodConfig{Name: "flame.model-provider/stream.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stream the original provider deltas and bind their complete response to the final receipt."})
 
 func StreamMethod() (frame.TypedStreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], error) {
 	return streamMethod()
 }
 
-var countMethod = declaredMethod(frame.NewTypedMethod[ChatRequest, TokenCount], frame.MethodConfig{Name: "flame.model-provider/count.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Count the complete request using the same captured provider instance, only when that capability was advertised."})
+var countMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ChatRequest, TokenCount], frame.MethodConfig{Name: "flame.model-provider/count.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Count the complete request using the same captured provider instance, only when that capability was advertised."})
 
 func CountMethod() (frame.TypedMethod[ChatRequest, TokenCount], error) { return countMethod() }
 
-var embedMethod = declaredMethod(frame.NewTypedMethod[EmbeddingRequest, EmbeddingResult], frame.MethodConfig{Name: "flame.model-provider/embed.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one original embedding exchange and preserve the complete provider response."})
+var embedMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[EmbeddingRequest, EmbeddingResult], frame.MethodConfig{Name: "flame.model-provider/embed.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one original embedding exchange and preserve the complete provider response."})
 
 func EmbedMethod() (frame.TypedMethod[EmbeddingRequest, EmbeddingResult], error) {
 	return embedMethod()
 }
 
-func ContractIdentity() (framevalue.JSON, error) { return contractIdentity() }
+var published = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation},
+	profilesMethod, remoteModelsMethod, verifyMethod, openChatMethod, openEmbeddingMethod, reopenChatMethod, closeMethod, callMethod, streamMethod, countMethod, embedMethod,
+)
 
-var contractIdentity = sync.OnceValues(func() (framevalue.JSON, error) {
-	c, err := Contract()
-	if err != nil {
-		return framevalue.JSON{}, err
-	}
-	return c.Identity(), nil
-})
-
-func Contract() (*plugincontract.Capability, error) {
-	profiles, err := ProfilesMethod()
-	if err != nil {
-		return nil, err
-	}
-	remote, err := RemoteModelsMethod()
-	if err != nil {
-		return nil, err
-	}
-	verify, err := VerifyMethod()
-	if err != nil {
-		return nil, err
-	}
-	openChat, err := OpenChatMethod()
-	if err != nil {
-		return nil, err
-	}
-	openEmbedding, err := OpenEmbeddingMethod()
-	if err != nil {
-		return nil, err
-	}
-	reopenChat, err := ReopenChatMethod()
-	if err != nil {
-		return nil, err
-	}
-	release, err := CloseMethod()
-	if err != nil {
-		return nil, err
-	}
-	call, err := CallMethod()
-	if err != nil {
-		return nil, err
-	}
-	stream, err := StreamMethod()
-	if err != nil {
-		return nil, err
-	}
-	count, err := CountMethod()
-	if err != nil {
-		return nil, err
-	}
-	embed, err := EmbedMethod()
-	if err != nil {
-		return nil, err
-	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, profiles.Method(), remote.Method(), verify.Method(), openChat.Method(), openEmbedding.Method(), reopenChat.Method(), release.Method(), call.Method(), stream.Method(), count.Method(), embed.Method())
-}
+func Contract() (*plugincontract.Capability, error) { return published() }

@@ -8,14 +8,12 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
+var decideMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[goalworkflow.Request, goalworkflow.Decision], frame.MethodConfig{Name: goalworkflow.Namespace + "/decide." + goalworkflow.Version, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Decide a lifecycle transition for the captured objective or retain its current state."})
+
 func DecideMethod() (frame.TypedMethod[goalworkflow.Request, goalworkflow.Decision], error) {
-	return frame.NewTypedMethod[goalworkflow.Request, goalworkflow.Decision](frame.MethodConfig{Name: goalworkflow.Namespace + "/decide." + goalworkflow.Version, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Decide a lifecycle transition for the captured objective or retain its current state."})
+	return decideMethod()
 }
 
-func Contract() (*plugincontract.Capability, error) {
-	m, err := DecideMethod()
-	if err != nil {
-		return nil, err
-	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: goalworkflow.Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, m.Method())
-}
+var published = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: goalworkflow.Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, decideMethod)
+
+func Contract() (*plugincontract.Capability, error) { return published() }

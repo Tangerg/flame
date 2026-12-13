@@ -9,6 +9,7 @@ import (
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -17,8 +18,10 @@ type TextEmbeddings struct {
 	Vectors [][]float32 `json:"vectors"`
 }
 
+var textEmbeddingMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[[]string, TextEmbeddings], frame.MethodConfig{Name: "flame.model/embed-texts.v2", Kind: frame.Command, Target: extension.ScopeCall, Description: "Embed texts and identify the vector space captured by this exchange."})
+
 func TextEmbeddingMethod() (frame.TypedMethod[[]string, TextEmbeddings], error) {
-	return frame.NewTypedMethod[[]string, TextEmbeddings](frame.MethodConfig{Name: "flame.model/embed-texts.v2", Kind: frame.Command, Target: extension.ScopeCall, Description: "Embed texts and identify the vector space captured by this exchange."})
+	return textEmbeddingMethod()
 }
 
 func CallTextEmbedding(ctx context.Context, host frame.Service, id string, texts []string) (TextEmbeddings, error) {

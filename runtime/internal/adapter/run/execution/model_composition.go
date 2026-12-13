@@ -46,64 +46,76 @@ func (i *interactionSession) compositionBindings() []plugins.ContributionBinding
 }
 
 type contributionBindingWire struct {
-	Installation string `json:"installation"`
-	Digest       string `json:"digest"`
-	Contribution string `json:"contribution"`
-	Server       string `json:"server"`
-	Contract     string `json:"contract"`
+	Installation   string            `json:"installation"`
+	Digest         framevalue.Digest `json:"digest"`
+	Contribution   string            `json:"contribution"`
+	Server         string            `json:"server"`
+	ContractDigest framevalue.Digest `json:"contractDigest"`
+}
+
+func frozenContribution(binding plugins.ContributionBinding) contributionBindingWire {
+	return contributionBindingWire{
+		Installation: binding.InstallationID.String(), Digest: binding.Digest,
+		Contribution: binding.ContributionID.String(), Server: binding.ServerName.String(),
+		ContractDigest: binding.Contract.Digest(),
+	}
 }
 
 func contributionBindingsWire(bindings []plugins.ContributionBinding) []contributionBindingWire {
 	values := make([]contributionBindingWire, len(bindings))
 	for index, binding := range bindings {
-		values[index] = contributionBindingWire{Installation: binding.InstallationID.String(), Digest: binding.Digest.String(), Contribution: binding.ContributionID.String(), Server: binding.ServerName.String(), Contract: binding.Contract.String()}
+		values[index] = frozenContribution(binding)
 	}
 	return values
 }
 
-func decodeContributionBindings(values []contributionBindingWire, contract framevalue.JSON) ([]plugins.ContributionBinding, error) {
-	if err := contract.Validate(); err != nil {
-		return nil, errors.New("execution: model composition contract is required")
+func (w contributionBindingWire) binding(contract framevalue.JSON) (plugins.ContributionBinding, error) {
+	if w.ContractDigest.IsZero() || w.ContractDigest != contract.Digest() {
+		return plugins.ContributionBinding{}, errors.New("execution: model contribution contract changed")
 	}
-	bindings := make([]plugins.ContributionBinding, 0, len(values))
-	seen := map[plugin.CompositionMember]bool{}
-	for _, value := range values {
-		installation, err := flameidentity.ParseInstallation(value.Installation)
+	if err := w.Digest.Validate(); err != nil {
+		return plugins.ContributionBinding{}, err
+	}
+	installation, err := flameidentity.ParseInstallation(w.Installation)
+	if err != nil {
+		return plugins.ContributionBinding{}, err
+	}
+	contribution, err := plugin.ParseContributionID(w.Contribution)
+	if err != nil {
+		return plugins.ContributionBinding{}, err
+	}
+	server, err := mcpserver.ParseServerName(w.Server)
+	if err != nil {
+		return plugins.ContributionBinding{}, err
+	}
+	origin, err := mcpserver.InstallationOrigin(installation)
+	if err != nil {
+		return plugins.ContributionBinding{}, err
+	}
+	id, err := mcpserver.NewID(origin, server)
+	if err != nil {
+		return plugins.ContributionBinding{}, err
+	}
+	return plugins.ContributionBinding{
+		InstallationID: installation, Digest: w.Digest, ContributionID: contribution,
+		ServerName: server, ServerID: id, Contract: contract,
+	}, nil
+}
+
+func decodeContributionBindings(values []contributionBindingWire, contract framevalue.JSON) ([]plugins.ContributionBinding, error) {
+	bindings := make([]plugins.ContributionBinding, len(values))
+	seen := make(map[plugin.CompositionMember]bool, len(values))
+	for index, value := range values {
+		binding, err := value.binding(contract)
 		if err != nil {
 			return nil, err
 		}
-		digest, err := framevalue.ParseDigest(value.Digest)
-		if err != nil {
-			return nil, err
-		}
-		contribution, err := plugin.ParseContributionID(value.Contribution)
-		if err != nil {
-			return nil, err
-		}
-		server, err := mcpserver.ParseServerName(value.Server)
-		if err != nil {
-			return nil, err
-		}
-		if value.Contract != contract.String() {
-			identity, err := framevalue.ParseJSON([]byte(value.Contract))
-			if err != nil || identity != contract {
-				return nil, errors.Join(err, errors.New("execution: model contribution contract changed"))
-			}
-		}
-		member := plugin.CompositionMember{Installation: installation, Contribution: contribution}
+		member := plugin.CompositionMember{Installation: binding.InstallationID, Contribution: binding.ContributionID}
 		if seen[member] {
-			return nil, errors.New("execution: invalid model contribution binding")
+			return nil, errors.New("execution: duplicate model contribution binding")
 		}
 		seen[member] = true
-		origin, err := mcpserver.InstallationOrigin(installation)
-		if err != nil {
-			return nil, err
-		}
-		id, err := mcpserver.NewID(origin, server)
-		if err != nil {
-			return nil, err
-		}
-		bindings = append(bindings, plugins.ContributionBinding{InstallationID: installation, Digest: digest, ContributionID: contribution, ServerName: server, ServerID: id, Contract: contract})
+		bindings[index] = binding
 	}
 	return bindings, nil
 }

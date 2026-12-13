@@ -24,19 +24,15 @@ func (r ModelInputRequest) Validate() error {
 	return r.Request.Validate()
 }
 
+var modelInputMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ModelInputRequest, chat.Request], frame.MethodConfig{Name: "flame.model-input/transform.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Transform the model-visible request before its final capacity admission while preserving the captured route and Tool contracts."})
+
 func ModelInputMethod() (frame.TypedMethod[ModelInputRequest, chat.Request], error) {
-	return frame.NewTypedMethod[ModelInputRequest, chat.Request](frame.MethodConfig{Name: "flame.model-input/transform.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Transform the model-visible request before its final capacity admission while preserving the captured route and Tool contracts."})
+	return modelInputMethod()
 }
 
 func ModelInputContract() (*plugincontract.Capability, error) { return modelInputContract() }
 
-var modelInputContract = publishedCapability(func() (*plugincontract.Capability, error) {
-	method, err := ModelInputMethod()
-	if err != nil {
-		return nil, err
-	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.model-input.v1", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, method.Method())
-})
+var modelInputContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: "flame.model-input.v1", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, modelInputMethod)
 
 func ValidateModelInput(original, transformed *chat.Request) error {
 	if original == nil || transformed == nil {
