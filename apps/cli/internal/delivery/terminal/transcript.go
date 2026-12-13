@@ -47,9 +47,7 @@ type transcriptView struct {
 	selected         *transcriptEntryID
 	entries          map[transcriptEntryID]*transcriptEntry
 	press            pointerPress[transcriptPressTarget]
-	onFocusChange    func(bool)
-	onSelection      func(*transcriptSelection)
-	onCopy           func(string)
+	onCopy           func(error)
 	keys             *keymap.Map
 	matcher          keymap.Matcher
 	tools            map[string]liveTool
@@ -64,7 +62,12 @@ type transcriptView struct {
 	releaseErr       error
 }
 
-const transcriptPrompt keymap.Action = "prompt"
+const (
+	transcriptPrompt keymap.Action = "prompt"
+	previousTurn     keymap.Action = "previous-turn"
+	nextTurn         keymap.Action = "next-turn"
+	openSource       keymap.Action = "open-markdown-source"
+)
 
 type liveTool struct {
 	ids    []transcriptEntryID
@@ -73,7 +76,6 @@ type liveTool struct {
 }
 
 type liveText struct {
-	kind     conversation.BlockKind
 	document *content.StreamDocument
 	block    *markdownBlock
 	id       transcriptEntryID
@@ -86,7 +88,7 @@ type trackedTool struct {
 
 type trackedToolView struct {
 	id    transcriptEntryID
-	block toolDisclosure
+	block expandableBlock
 }
 
 type trackedToolGroup struct {
@@ -130,7 +132,6 @@ func (t *transcriptView) ToggleDetails() {
 	if selectedChanged {
 		t.revealSelected()
 	}
-	t.announceSelection()
 }
 
 func (t *transcriptView) DetailsLabel() string {
@@ -267,20 +268,12 @@ func (t *transcriptView) Focus(has bool) {
 	if has {
 		t.ensureSelection()
 	}
-	t.syncSelectedEntry()
-	if t.onFocusChange != nil {
-		t.onFocusChange(has)
-	}
-	t.announceSelection()
+	t.Element().Invalidate()
 }
 
 func (t *transcriptView) Focused() bool { return t.focused }
 
-func (t *transcriptView) OnFocusChange(change func(bool)) { t.onFocusChange = change }
-
-func (t *transcriptView) OnSelection(change func(*transcriptSelection)) { t.onSelection = change }
-
-func (t *transcriptView) OnCopy(copied func(string)) { t.onCopy = copied }
+func (t *transcriptView) OnCopy(copied func(error)) { t.onCopy = copied }
 
 func (t *transcriptView) Keys() *keymap.Map { return t.keys }
 
@@ -302,7 +295,16 @@ func (t *transcriptView) Do(action keymap.Action) bool {
 	case base.SelectFirst:
 		return t.selectFirst()
 	case base.SelectLast:
-		return t.selectLast()
+		if t.selectLast() {
+			t.Follow()
+		}
+		return true
+	case previousTurn:
+		return t.moveTurn(-1)
+	case nextTurn:
+		return t.moveTurn(1)
+	case base.ScrollUp, base.ScrollDown:
+		return t.Scroll(action)
 	case base.Collapse:
 		return t.setSelectedExpanded(false)
 	case base.Expand:
@@ -321,10 +323,15 @@ func transcriptKeys() *keymap.Map {
 	keys.Bind(base.SelectNext, input.Chord{Code: input.Down})
 	keys.Bind(base.SelectFirst, input.Chord{Code: input.Home})
 	keys.Bind(base.SelectLast, input.Chord{Code: input.End})
+	keys.Bind(previousTurn, input.Chord{Code: input.Left, Mods: input.Shift})
+	keys.Bind(nextTurn, input.Chord{Code: input.Right, Mods: input.Shift})
+	keys.Bind(base.ScrollUp, input.Ctrl.Rune('k'))
+	keys.Bind(base.ScrollDown, input.Ctrl.Rune('j'))
 	keys.Bind(base.Expand, input.Chord{Code: input.Right})
 	keys.Bind(base.Collapse, input.Chord{Code: input.Left})
 	keys.Bind(toggleDetails, input.Chord{Code: input.Enter})
 	keys.Bind(base.Copy, input.Alt.Rune('c'))
+	keys.Bind(openSource, input.Alt.Rune('m'))
 	keys.Bind(openReader, input.Chord{Code: input.Character, Rune: 'v'})
 	keys.Bind(transcriptPrompt, input.Chord{Code: input.Tab})
 	keys.Bind(transcriptPrompt, input.Chord{Code: input.Character, Rune: ' '})
@@ -332,9 +339,22 @@ func transcriptKeys() *keymap.Map {
 	return keys
 }
 
-func (t *transcriptView) Follow() { t.scroll.ToBottom() }
+func (t *transcriptView) Follow() {
+	if !t.focused {
+		t.selected = nil
+	}
+	t.scroll.ToBottom()
+}
 
-func (t *transcriptView) Scroll(action keymap.Action) bool { return t.scroll.Do(action) }
+func (t *transcriptView) Scroll(action keymap.Action) bool {
+	if !t.scroll.Do(action) {
+		return false
+	}
+	if t.focused || t.selected != nil {
+		t.selectVisibleEdge(action == scrollBottom || action == scrollPageDown || action == base.ScrollDown)
+	}
+	return true
+}
 
 func (t *transcriptView) Close() {
 	if t != nil {
@@ -389,21 +409,19 @@ const (
 )
 
 func (t *transcriptView) place(block grid.Drawable, state transcriptEntryState) transcriptEntryID {
-	t.entrance = nil
 	if t.nextEntry == ^transcriptEntryID(0) {
 		panic("terminal: transcript entry identity exhausted")
 	}
 	t.nextEntry++
 	id := t.nextEntry
-	entry := newTranscriptEntry(t.theme, t.glyphs, block)
+	entry := &transcriptEntry{content: block}
 	t.entries[id] = entry
 	t.order = append(t.order, id)
 	entry.settled = state == settledEntry
-	entry.projection = snapshotTranscriptEntry(entry)
 	if err := t.content.SetMaxItems(max(t.retain, len(t.order))); err != nil {
 		panic(err)
 	}
-	item, err := t.content.Add(entry.projection)
+	item, err := t.content.Add(snapshotTranscriptEntry(entry))
 	if err != nil {
 		panic(err)
 	}
@@ -433,8 +451,7 @@ func (t *transcriptView) settleEntry(id transcriptEntryID) {
 
 func (t *transcriptView) projectEntry(id transcriptEntryID) {
 	if entry := t.entries[id]; entry != nil {
-		entry.projection = snapshotTranscriptEntry(entry)
-		if err := t.content.Replace(entry.nativeID, entry.projection); err != nil {
+		if err := t.content.Replace(entry.nativeID, snapshotTranscriptEntry(entry)); err != nil {
 			panic(err)
 		}
 	}
@@ -467,17 +484,14 @@ func (t *transcriptView) DiscardExcess() {
 			delete(t.pendingQuestions, key)
 		}
 	}
-	t.history.DiscardBefore(first)
 	if t.selected != nil && *t.selected < first {
 		t.selected = nil
 		t.ensureSelection()
-		t.syncSelectedEntry()
-		t.announceSelection()
+		t.Element().Invalidate()
 	}
 }
 
 func (t *transcriptView) Reset() {
-	t.entrance = nil
 	old := t.entries
 	t.entries = make(map[transcriptEntryID]*transcriptEntry)
 	t.order = nil
@@ -508,14 +522,13 @@ func (t *transcriptView) SetRuns(runs []conversation.Run) {
 }
 
 func (t *transcriptView) JumpToRun(runID string) bool {
-	first := t.firstEntry()
-	last := first + blockOffset(t.content.Len())
-	id, ok := t.history.FirstRetained(runID, first, last)
-	if !ok {
-		return false
+	for _, id := range t.order {
+		if runID != "" && t.entries[id].origin.run == runID {
+			t.selectEntry(id)
+			return true
+		}
 	}
-	t.selectEntry(id)
-	return true
+	return false
 }
 
 func blockOffset(index int) transcriptEntryID {
@@ -523,12 +536,4 @@ func blockOffset(index int) transcriptEntryID {
 		panic("terminal: negative transcript block offset")
 	}
 	return transcriptEntryID(index) // #nosec G115 -- validated nonnegative and int cannot exceed uint64.
-}
-
-func (t *transcriptView) lookFor(kind conversation.BlockKind) markdown.Look {
-	look := t.look
-	if kind == conversation.BlockReasoning {
-		look.Text, look.Strong, look.Code = t.theme.Muted, t.theme.Subtle, t.theme.Info
-	}
-	return look
 }

@@ -3,6 +3,7 @@ package terminal
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -42,6 +43,45 @@ func (c *promptComposer) stashPrompt() error {
 	c.replaceDraft(authoring.Message{})
 	c.notify("stashed prompt · " + stash.ID)
 	return nil
+}
+
+func (c *promptComposer) toggleStash() error {
+	if !c.Controller().Empty() {
+		return c.stashPrompt()
+	}
+	var draft authoring.Message
+	var found bool
+	sessionID := c.session.current.ID
+	err := c.commitAuthoring(func() error {
+		var err error
+		draft, found, err = c.workbench.PopStash(sessionID)
+		return err
+	})
+	c.report(workbenchDraft, err)
+	if err != nil {
+		return fmt.Errorf("restore prompt stash: %w", err)
+	}
+	if !found {
+		c.scheduleDraftPersistence()
+		return errors.New("there are no prompt stashes")
+	}
+	c.replaceDraft(draft)
+	c.notify("restored stashed prompt")
+	return nil
+}
+
+func (a *app) showPromptHistory() {
+	if !a.composer.Controller().Empty() {
+		a.message("stash the current draft before opening prompt history")
+		return
+	}
+	entries := a.workbench.History()
+	if len(entries) == 0 {
+		a.message("prompt history is empty")
+		return
+	}
+	slices.Reverse(entries)
+	a.history.show(entries)
 }
 
 func (c *promptComposer) showPromptStashes() {

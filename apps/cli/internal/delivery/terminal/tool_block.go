@@ -21,16 +21,8 @@ const (
 	toolContentInset   = 2
 )
 
-type toolDisclosure interface {
-	grid.Drawable
-	SetExpanded(bool)
-	Expandable() bool
-	Expanded() bool
-	ToggleExpanded() bool
-}
-
 type mutableToolBlock interface {
-	toolDisclosure
+	expandableBlock
 	Update(conversation.Block)
 	AppendOutput(string)
 }
@@ -83,15 +75,6 @@ func (t *toolBlock) Expandable() bool {
 }
 
 func (t *toolBlock) Expanded() bool { return t.expanded && t.Expandable() }
-
-func (t *toolBlock) ToggleExpanded() bool {
-	if !t.Expandable() {
-		t.expanded = false
-		return false
-	}
-	t.expanded = !t.expanded
-	return t.expanded
-}
 
 func (t *toolBlock) HeightForWidth(width int) int {
 	rows := 1

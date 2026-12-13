@@ -296,6 +296,13 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	}
 	narrow := waitForVisibleTerminalText(t, session, "Tool approval", "NARROW_APPROVAL_MARKER")
 	requireFullViewportDialog(t, narrow, "Tool approval")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "tab approval")
+	if pending := readPTYSession(t, observePTYRuntime(t, hosted.endpoint)).Interrupts; len(pending) != 1 {
+		t.Fatalf("reading the conversation resolved the pending approval: %+v", pending)
+	}
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "Tool approval", "NARROW_APPROVAL_MARKER")
 	wideSize := ptytest.Size{Cols: 128, Rows: 36}
 	if err := session.Resize(wideSize); err != nil {
 		t.Fatal(err)
@@ -324,6 +331,132 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	}
 	writeTerminalInput(t, session, "/usage 0\r")
 	waitForVisibleTerminalText(t, session, "usage: /usage [positive-days|all]")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveEscapeKeepsTheRunAndFollowUp(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	provider, dispatched := runtimefixture.HoldModelCall(t)
+	hosted := startTestRuntime(t, provider)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 88, Rows: 22}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	writeTerminalInput(t, session, "start a long run\r")
+	select {
+	case <-dispatched:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the initial request did not reach the provider")
+	}
+	writeTerminalInput(t, session, "keep this draft\x1b")
+	waitForVisibleTerminalText(t, session, "use ctrl+c to clear draft, repeat to cancel", "keep this draft", "enter queue")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "1 queued", "keep this draft")
+	writeTerminalInput(t, session, "\x1b[A")
+	waitForVisibleTerminalText(t, session, "enter edit")
+	writeTerminalInput(t, session, "e")
+	waitForVisibleTerminalText(t, session, "enter save", "keep this draft")
+	if _, ok := readPTYSession(t, connection).ActiveRun(); !ok {
+		t.Fatal("reading the queued follow-up canceled the active run")
+	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 84, Rows: 20}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	writeTerminalInput(t, session, "first request\r")
+	waitForVisibleTerminalText(t, session, "input received", "enter send")
+	writeTerminalInput(t, session, "draft 你好\x1b\rnext line\x13")
+	waitForVisibleTerminalText(t, session, "stashed prompt", "Ask flame")
+	writeTerminalInput(t, session, "\x1b[A")
+	waitForVisibleTerminalText(t, session, "History 1/1", "first request")
+	writeTerminalInput(t, session, "\x1b[B")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "\x13")
+	waitForVisibleTerminalText(t, session, "restored stashed prompt", "draft 你好", "next line")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "draft 你好", "next line", "Ask flame", "complete", "tab read")
+	writeTerminalInput(t, session, "unsent edit\t\x1b[1;2D\x1b[1;2D\r")
+	waitForVisibleTerminalText(t, session, "Reader", "first request")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "unsent edit", "tab prompt")
+	writeTerminalInput(t, session, "\x1b[1;2C\r")
+	waitForVisibleTerminalText(t, session, "Reader", "draft 你好", "next line")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "unsent edit", "tab prompt")
+	writeTerminalInput(t, session, "\t\r")
+	waitForVisibleTerminalText(t, session, "unsent edit", "Ask flame", "complete", "tab read")
+	connection := observePTYRuntime(t, hosted.endpoint)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var prompts []string
+	for _, block := range snapshot.Transcript {
+		if block.Kind == conversation.BlockUser {
+			prompts = append(prompts, block.Text)
+		}
+	}
+	if !slices.Equal(prompts, []string{"first request", "draft 你好\nnext line", "unsent edit"}) {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	resume := make(chan struct{})
+	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 92, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "review this change\r")
+	waitForVisibleTerminalText(t, session, "Inspecting")
+	writeTerminalInput(t, session, "\t\x1b[D")
+	waitForVisibleTerminalText(t, session, "collapsed", "right expand")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "complete", "All clear", "collapsed", "tab prompt")
+	writeTerminalInput(t, session, "\x1b[C")
+	waitForVisibleTerminalText(t, session, "Inspecting the changes")
+	writeTerminalInput(t, session, "\x1b[B\x1bm")
+	waitForVisibleTerminalText(t, session, "Reader", "**All clear**", "    pass")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "saved draft\x10")
+	waitForVisibleTerminalText(t, session, "Commands", "search commands")
+	writeTerminalInput(t, session, "rename")
+	waitForVisibleTerminalText(t, session, "❯ rename", "/rename")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "stash the current draft", "saved draft")
+	writeTerminalInput(t, session, "\x13/ren")
+	waitForVisibleTerminalText(t, session, "/rename", "add arguments")
+	writeTerminalInput(t, session, "\tMorning review\r")
+	waitForVisibleTerminalText(t, session, "renamed session to Morning review", "Ask flame")
+	writeTerminalInput(t, session, "\x13\r")
+	waitForVisibleTerminalText(t, session, "saved draft", "input received", "complete")
+	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint))
+	if snapshot.Session.Title != "Morning review" || len(snapshot.Runs) != 1 {
+		t.Fatalf("command or original prompt was lost: %+v", snapshot)
+	}
+	writeTerminalInput(t, session, "/history\r")
+	waitForVisibleTerminalText(t, session, "Prompt history", "search prompts", "saved draft")
+	writeTerminalInput(t, session, "saved\r")
+	waitForVisibleTerminalText(t, session, "❯ saved draft", "ctrl+s stash")
 	quitInteractiveSession(t, session)
 }
 
@@ -457,12 +590,12 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 	t.Helper()
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, prompt+"\r")
-	waitForVisibleTerminalText(t, session, "enter submit", "esc cancel")
+	waitForVisibleTerminalText(t, session, "enter submit", "esc read chat")
 	pending := readPTYSession(t, connection).Interrupts
 	if len(pending) != 2 {
 		t.Fatalf("root did not park on both review decisions: %+v", pending)
 	}
-	for _, interrupt := range pending {
+	for index, interrupt := range pending {
 		switch interrupt.(type) {
 		case conversation.Approval:
 			waitForVisibleTerminalText(t, session, "╭─Tool approval", "Approve shell", "Allow once")
@@ -476,7 +609,14 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 			writeTerminalInput(t, session, "\r")
 		case conversation.Question:
 			waitForVisibleTerminalText(t, session, "╭─Question · 1/3", "Describe intent")
-			writeTerminalInput(t, session, "ship safely\r")
+			writeTerminalInput(t, session, "ship safely")
+			if index == 0 {
+				writeTerminalInput(t, session, "\x1b")
+				waitForVisibleTerminalText(t, session, "tab question", "Describe intent")
+				writeTerminalInput(t, session, "\t")
+				waitForVisibleTerminalText(t, session, "╭─Question · 1/3", "ship safely")
+			}
+			writeTerminalInput(t, session, "\r")
 			waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "Linux")
 			writeTerminalInput(t, session, "\x1b[B\r")
 			waitForVisibleTerminalText(t, session, "╭─Question · 3/3", "Choose checks", "Unit", "Integration")

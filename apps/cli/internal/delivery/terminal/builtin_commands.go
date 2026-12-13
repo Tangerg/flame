@@ -23,8 +23,15 @@ const (
 
 func builtinCommands() []localCommand {
 	return slices.Concat(
-		commandGroup(commandCategoryApplication,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "quit", Title: "leave flame", Aliases: []string{"exit"}}, Run: func(a *app, _ string) error { a.loop.Quit(); return nil }},
+		commandGroup(commandCategorySessions,
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "sessions", Title: "search and switch sessions", Aliases: []string{"resume"}}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.sessions.ShowSessions(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "timeline", Title: "browse runs and live subagents in the current session"}, Run: func(a *app, _ string) error { a.ShowTimeline(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "new", Title: "start a new session"}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.lifecycle.NewSession(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspace", Title: "start a session in a recent or specified workspace", Arguments: extensions.OptionalArguments}, Available: availableWithoutActiveRun, Run: func(a *app, path string) error { return a.lifecycle.chooseWorkspace(path) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "relocate", Title: "move the current session to another workspace", Arguments: extensions.RequiredArguments}, Available: availableForRelocation, Run: func(a *app, path string) error { return a.lifecycle.RelocateSession(path) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rename", Title: "rename the current session", Arguments: extensions.RequiredArguments}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.RenameSession(title); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "fork", Title: "fork the complete current session", Arguments: extensions.OptionalArguments}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.ForkSession(title); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rollback", Title: "rewind history, files, or both to a run boundary", Arguments: extensions.RequiredArguments}, Available: availableForRollback, Run: func(a *app, argument string) error { return a.lifecycle.prepareSessionRollback(argument) }},
 		),
 		commandGroup(commandCategoryTranscript,
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "help", Title: "show commands available in this session"}, Run: func(a *app, _ string) error { a.showCommandPalette(); return nil }},
@@ -39,17 +46,8 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "view", Title: "open the selected transcript entry in the full reader"}, Available: availableWithReadableSelection, Run: func(a *app, _ string) error { a.OpenReader(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant() }},
 		),
-		commandGroup(commandCategorySessions,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "sessions", Title: "search and switch sessions", Aliases: []string{"resume"}}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.sessions.ShowSessions(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "timeline", Title: "browse runs and live subagents in the current session"}, Run: func(a *app, _ string) error { a.ShowTimeline(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "new", Title: "start a new session"}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.lifecycle.NewSession(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspace", Title: "start a session in a recent or specified workspace", Arguments: extensions.OptionalArguments}, Available: availableWithoutActiveRun, Run: func(a *app, path string) error { return a.lifecycle.chooseWorkspace(path) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "relocate", Title: "move the current session to another workspace", Arguments: extensions.RequiredArguments}, Available: availableForRelocation, Run: func(a *app, path string) error { return a.lifecycle.RelocateSession(path) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rename", Title: "rename the current session", Arguments: extensions.RequiredArguments}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.RenameSession(title); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "fork", Title: "fork the complete current session", Arguments: extensions.OptionalArguments}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.ForkSession(title); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rollback", Title: "rewind history, files, or both to a run boundary", Arguments: extensions.RequiredArguments}, Available: availableForRollback, Run: func(a *app, argument string) error { return a.lifecycle.prepareSessionRollback(argument) }},
-		),
 		commandGroup(commandCategoryComposer,
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "history", Title: "search previous prompts"}, Available: availableWithEmptyDraft, Run: func(a *app, _ string) error { a.showPromptHistory(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "attach a local file to the next prompt", Arguments: extensions.RequiredArguments}, Run: func(a *app, path string) error { return a.composer.addAttachment(path) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "detach", Title: "remove an attachment by name, number, or all", Arguments: extensions.RequiredArguments}, Run: func(a *app, value string) error { return a.composer.removeAttachment(value) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "attachments", Title: "show files attached to the next prompt", Aliases: []string{"files"}}, Run: func(a *app, _ string) error { a.composer.showAttachments(); return nil }},
@@ -127,6 +125,9 @@ func builtinCommands() []localCommand {
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "reload", Title: "reload a local command extension and its dependents", Arguments: extensions.RequiredArguments}, Run: func(a *app, id string) error { a.extensions.ReloadPlugin(id); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "unload", Title: "unload a local command extension and its dependents", Arguments: extensions.RequiredArguments}, Run: func(a *app, id string) error { a.extensions.UnloadPlugin(id); return nil }},
+		),
+		commandGroup(commandCategoryApplication,
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "quit", Title: "leave flame", Aliases: []string{"exit"}}, Run: func(a *app, _ string) error { a.loop.Quit(); return nil }},
 		),
 	)
 }
@@ -224,7 +225,6 @@ func (a *app) Clear() {
 
 func (a *app) ShowShortcuts() {
 	a.shortcuts.show()
-	a.status.note("keyboard shortcuts")
 }
 
 func (a *app) ToggleToolDetails() {

@@ -71,7 +71,6 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 			r.searchDialog.Show()
 		}
 	}
-	r.pane.onCopied = func() { r.status.note("copied reader text") }
 
 	field := base.NewText(base.TextConfig{Label: "Find in the reader", Placeholder: findPlaceholder, Initial: "", Check: requiredText})
 	r.searchField = field

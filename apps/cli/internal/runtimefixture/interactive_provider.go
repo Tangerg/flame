@@ -2,12 +2,39 @@ package runtimefixture
 
 import (
 	json "encoding/json/v2"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 )
+
+// The test releases the second chunk only once the first is visible and folded.
+func StreamReasoning(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		serveModelTurn(w, r, func(request modelRequest) (modelTurn, bool) {
+			if !request.Stream {
+				return modelTurn{}, false
+			}
+			w.Header().Set(headerContentType, "text/event-stream")
+			for index, chunk := range []string{"Inspecting", " the changes"} {
+				if index > 0 {
+					select {
+					case <-resume:
+					case <-t.Context().Done():
+						return modelTurn{}, false
+					case <-r.Context().Done():
+						return modelTurn{}, false
+					}
+				}
+				_, _ = fmt.Fprintf(w, `data: {"id":"chatcmpl_probe","object":"chat.completion.chunk","created":1,"model":%q,"choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":%q},"finish_reason":null}]}`+"\n\n", request.Model, chunk)
+				w.(http.Flusher).Flush()
+			}
+			return modelTurn{content: "**All clear**\n\n    pass"}, true
+		})
+	}
+}
 
 // HoldModelCall signals when the external provider receives a Run request and
 // leaves its outcome unknown until the request or test ends.

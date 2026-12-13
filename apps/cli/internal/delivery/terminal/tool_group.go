@@ -27,7 +27,7 @@ type toolGroupBlock struct {
 var (
 	_ grid.Drawable        = (*toolGroupBlock)(nil)
 	_ text.Projector       = (*toolGroupBlock)(nil)
-	_ toolDisclosure       = (*toolGroupBlock)(nil)
+	_ expandableBlock      = (*toolGroupBlock)(nil)
 	_ readerDocumentSource = (*toolGroupBlock)(nil)
 )
 
@@ -79,15 +79,6 @@ func (t *toolGroupBlock) Expandable() bool {
 }
 
 func (t *toolGroupBlock) Expanded() bool { return t != nil && t.expanded && t.Expandable() }
-
-func (t *toolGroupBlock) ToggleExpanded() bool {
-	if !t.Expandable() {
-		t.SetExpanded(false)
-		return false
-	}
-	t.SetExpanded(!t.Expanded())
-	return t.Expanded()
-}
 
 func (t *toolGroupBlock) HeightForWidth(width int) int {
 	if len(t.tools) == 1 {

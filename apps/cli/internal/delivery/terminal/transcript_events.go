@@ -65,7 +65,7 @@ func (t *transcriptView) begin(block conversation.Block) error {
 	if err != nil {
 		return err
 	}
-	live := &liveText{kind: block.Kind, document: document, block: &markdownBlock{theme: t.theme, speaker: speaker}}
+	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.look, speaker, block.Kind)}
 	if err := document.Append([]byte(block.Text)); err != nil {
 		return err
 	}
@@ -73,7 +73,7 @@ func (t *transcriptView) begin(block conversation.Block) error {
 		return err
 	}
 	live.id = t.place(live.block, liveEntry)
-	t.history.Append(block.RunID, live.id)
+	t.entries[live.id].origin = entryOrigin{run: block.RunID, block: block.ID}
 	t.textStreams[key] = live
 	return nil
 }
@@ -96,21 +96,19 @@ func (t *transcriptView) delta(key string, delta conversation.BlockDelta) error 
 }
 
 func (t *transcriptView) prepareLiveText(live *liveText) error {
-	var next *markdownBlock
+	// The next frame inherits the reader's folding choice. Only the owner is
+	// mutable, so later input cannot change rows already published to Oolong.
+	next := *live.block
 	prepared := live.document.Snapshot().Prepare(context.Background(), func(ctx context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
-		block := &markdownBlock{theme: t.theme, speaker: live.block.speaker}
-		block.setSource(ctx, source, t.lookFor(live.kind))
-		next = block
-		return newTranscriptEntry(t.theme, t.glyphs, block), nil
+		next.setSource(ctx, source)
+		return &transcriptEntry{content: &next}, nil
 	})
 	if err := live.document.Accept(prepared); err != nil {
 		return err
 	}
-	live.block = next
+	*live.block = next
 	if entry := t.entries[live.id]; entry != nil {
-		entry.content = live.block
-		entry.projection = live.document.Current().Body.(*transcriptEntry)
-		if err := t.content.Replace(entry.nativeID, entry.projection); err != nil {
+		if err := t.content.Replace(entry.nativeID, live.document.Current().Body); err != nil {
 			return err
 		}
 	}
@@ -126,7 +124,6 @@ func (t *transcriptView) deltaTool(key string, delta conversation.BlockDelta) er
 		tracked.block.AppendOutput(delta.Text)
 		t.projectEntry(tracked.id)
 	}
-	t.announceSelection()
 	return nil
 }
 
@@ -156,13 +153,14 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 	if err := t.prepareLiveText(live); err != nil {
 		return err
 	}
-	final := &markdownBlock{theme: t.theme, speaker: live.block.speaker}
-	final.setSource(context.Background(), block.Text, t.lookFor(block.Kind))
-	t.finishMarkdown(live.id, final)
+	if block.Text != live.block.source {
+		live.block.setSource(context.Background(), block.Text)
+	}
+	t.finishMarkdown(live.id, live.block)
 	delete(t.textStreams, key)
-	for _, image := range block.Images {
+	for index, image := range block.Images {
 		id := t.append(t.presentImage(image))
-		t.history.Append(block.RunID, id)
+		t.entries[id].origin = entryOrigin{run: block.RunID, block: block.ID, part: index + 1}
 	}
 	return nil
 }
@@ -191,7 +189,6 @@ func (t *transcriptView) completeLiveTool(block conversation.Block) bool {
 	if len(live.blocks) == 0 {
 		return false
 	}
-	t.announceSelection()
 	return true
 }
 
@@ -203,9 +200,7 @@ func (t *transcriptView) rejectLivePresentation() {
 		if err := t.prepareLiveText(live); err != nil {
 			panic(err)
 		}
-		final := &markdownBlock{theme: t.theme, speaker: live.block.speaker}
-		final.setSource(context.Background(), live.document.Snapshot().Text(), t.lookFor(live.kind))
-		t.finishMarkdown(live.id, final)
+		t.finishMarkdown(live.id, live.block)
 		delete(t.textStreams, id)
 	}
 	t.sealToolGroup()
@@ -220,7 +215,6 @@ func (t *transcriptView) rejectLivePresentation() {
 		delete(t.tools, id)
 	}
 	t.finishPendingQuestions("")
-	t.announceSelection()
 }
 
 func (t *transcriptView) settleRun(runID string) {
@@ -228,5 +222,4 @@ func (t *transcriptView) settleRun(runID string) {
 	if t.activeToolGroup != nil && t.activeToolGroup.runID == runID {
 		t.sealToolGroup()
 	}
-	t.announceSelection()
 }

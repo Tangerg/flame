@@ -103,6 +103,7 @@ func (s *shellView) Element() scene.Element  { return s.rows.Element() }
 func (s *shellView) PromptFocused() bool     { return s.prompt.Element().FocusedWithin() }
 func (s *shellView) TranscriptFocused() bool { return s.transcript.Element().FocusedWithin() }
 func (s *shellView) FocusPrompt() bool       { return s.prompt.Element().RequestFocusFirst() == nil }
+func (s *shellView) FocusTranscript() error  { return s.transcript.Element().RequestFocusFirst() }
 
 func (s *shellView) SetTranscript(transcript *transcriptView) {
 	s.transcript = transcript

@@ -49,4 +49,7 @@ ui:
 # keys:
 #   command-palette: [ctrl+p]
 #   sessions: [ctrl+r]
+#   new-session: [ctrl+n]
+#   prompt-history: [alt+r]
+#   stash-prompt: [ctrl+s, alt+s]
 #   external-editor: [ctrl+e]

@@ -133,6 +133,19 @@ handles. A message becomes finished only after its images or diagnostics settle.
 Discard, session replacement, and shutdown cancel workers and release image data;
 the terminal transport stays open until application cleanup finishes.
 
+When a snapshot replaces the transcript in the same Session and workspace,
+Runtime Run and block identities identify retained entries. A block's inline
+images use their position within that block. The replacement inherits local
+folding, selection and reading position for retained content. Oolong resolves
+the scroll request against the next frame. An ordinary refresh keeps the live
+editor, including its caret and undo history. Session activation or rollback
+recovery can install a different Workbench draft.
+
+Leaving the first interrupt form for the transcript keeps the review and its
+field values alive. Only the form can submit a decision. The queue drawer and
+composer both use the waiting portion of the Workbench outbox. A dispatch
+awaiting its Runtime receipt is excluded from that portion.
+
 `/Users/tangerg/Desktop/grok-build` is the visual benchmark for information hierarchy, spacing, presentation density, stable streaming, and immediate interaction feedback. Flame keeps its own vocabulary, state ownership, and Oolong primitives. Compare deterministic renders at representative terminal dimensions so visual changes have reviewable evidence instead of subjective claims.
 
 Long-lived terminal features own their cancellation and settlement locally. The application root coordinates them but does not mirror every feature field or become a general service bag.

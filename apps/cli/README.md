@@ -72,6 +72,36 @@ Accepted execution continues in Runtime.
 
 ## Terminal interaction
 
+The Workbench opens in the composer. The footer shows actions for the current
+focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`.
+
+| While writing | Default keys |
+| --- | --- |
+| Send a prompt, or queue a follow-up during a Run | `Enter` |
+| Insert a newline | `Shift+Enter` or `Alt+Enter` |
+| Complete a command or file | Type `/` at the start or `@` before a path, then use the arrows and `Tab`. `Esc` dismisses suggestions. |
+| Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use `Down` to move forward and `Esc` to return to the original draft before editing. |
+| Search prompt history | `Alt+R` or `/history` with an empty draft |
+| Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. |
+| Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. |
+| Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
+| Start a new Session | Press `Ctrl+N` twice |
+
+Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
+`Shift+Left` and `Shift+Right` for user turns, and `Ctrl+K` and `Ctrl+J` for
+individual lines. `Left` and `Right` fold and unfold tools and reasoning.
+`Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
+`Alt+M` for Markdown source and `Alt+C` to copy the selected entry. `Ctrl+F`
+opens search. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
+`Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
+
+At the first approval or question, `Esc` lets you read the conversation while
+the decision stays pending. Press `Tab` or `Space` to resume the same field.
+Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active.
+`Ctrl+C` clears an ordinary draft to history first. With an empty composer it
+requests cancellation. When idle, pressing `Esc` twice stashes the draft or
+opens the timeline if the composer is empty and the transcript has entries.
+
 - `/timeline` browses Runs in the current Session. Use
   `flame sessions show <session-id>` for the complete saved transcript.
 - The Workbench owns drafts, stashes, prompt history, and pending commands for

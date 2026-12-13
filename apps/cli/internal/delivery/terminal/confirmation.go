@@ -9,6 +9,8 @@ type confirmationKind uint8
 const (
 	confirmClearDraft confirmationKind = iota + 1
 	confirmQuit
+	confirmNewSession
+	confirmTimeline
 )
 
 type pressConfirmation struct {

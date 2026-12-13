@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -68,7 +69,10 @@ func (s *sessionHeader) HeightForWidth(width int) int {
 	if width < headerMinWidth {
 		return 0
 	}
-	return 2
+	if s.goal != nil {
+		return 2
+	}
+	return 1
 }
 
 func (s *sessionHeader) Draw(view grid.View) {
@@ -77,27 +81,26 @@ func (s *sessionHeader) Draw(view grid.View) {
 		return
 	}
 	right := headerRightLabel(s.usage, s.changes)
-	rightWidth := text.Width(right)
-	if rightWidth > 0 && rightWidth < width {
-		view.Text(width-rightWidth, 0, right, s.theme.Subtle)
-	} else {
-		rightWidth = 0
-	}
-
 	available := width
-	if rightWidth > 0 {
-		available -= rightWidth + 2
+	if used := text.Width(right); used > 0 && used+headerMinWidth <= width {
+		view.Text(width-used, 0, right, s.theme.Subtle)
+		available -= used + 2
 	}
-	if available > 0 {
-		workspace := displayWorkspace(s.session.Workspace)
-		title := displayTitle(s.session)
-		separator := "  " + s.glyphs.Bullet + "  "
-		x := text.Of(workspace, s.theme.Context).Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
-		remaining := available - x
-		if remaining > text.Width(separator) {
-			x += view.Text(x, 0, separator, s.theme.Muted)
-			text.Of(title, s.theme.Muted).Truncate(remaining-text.Width(separator), s.glyphs.Ellipsis).Draw(view, x, 0)
+	title := text.Of(statusLineText(displayTitle(s.session)), s.theme.Strong)
+	workspace := displayWorkspace(s.session.Workspace)
+	gap := "  " + s.glyphs.Bullet + "  "
+	if title.Width()+text.Width(gap)+text.Width(workspace) > available {
+		short := s.session.Workspace
+		leaf := path.Base(strings.ReplaceAll(short.Path, "\\", "/"))
+		if leaf != "." && leaf != "/" && leaf != short.Path {
+			short.Path = s.glyphs.Ellipsis + "/" + leaf
+			workspace = displayWorkspace(short)
 		}
+	}
+	used := title.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
+	if remaining := available - used - text.Width(gap); remaining > text.Width(s.glyphs.Ellipsis) {
+		used += view.Text(used, 0, gap, s.theme.Subtle)
+		text.Of(workspace, s.theme.Muted).Truncate(remaining, s.glyphs.Ellipsis).Draw(view, used, 0)
 	}
 	if height > 1 {
 		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)))
@@ -157,7 +160,7 @@ func goalUsageLabel(used protocol.GoalUsage) string {
 func headerRightLabel(usage conversation.Usage, changes int) string {
 	parts := make([]string, 0, 2)
 	if tokens := headerUsageLabel(usage); tokens != "" {
-		parts = append(parts, tokens)
+		parts = append(parts, "session "+tokens)
 	}
 	if changes > 0 {
 		parts = append(parts, fmt.Sprintf("Δ%d", changes))
@@ -261,8 +264,8 @@ func (a *activityView) Draw(view grid.View) {
 		}
 		view.Text(0, row, a.glyphs.Vertical.String(), a.theme.Divider)
 		labelWidth := text.Width(label)
-		contentWidth := max(width-labelWidth-activityGutter-activityLabelGap, 1)
 		x := activityGutter + view.Text(activityGutter, row, mark+" ", style)
+		contentWidth := max(width-labelWidth-x-activityLabelGap, 1)
 		text.Of(item.Description, style).Truncate(contentWidth, a.glyphs.Ellipsis).Draw(view, x, row)
 		if labelWidth+activityGutter+activityLabelGap < width {
 			view.Text(width-labelWidth, row, label, style)
@@ -346,12 +349,14 @@ func (s *statusView) Draw(view grid.View) {
 	if s.phase == statusActive {
 		s.status.Theme, s.status.Glyphs = s.theme, s.glyphs
 		s.status.Label, s.status.Elapsed = statusLineText(s.doing), s.elapsed
-		right := joinStatusLabels(
-			contextLabel(s.contextTokens),
-			runningDescendantsLabel(s.glyphs, s.runningDescendants),
-		)
+		space := width - text.Width(s.elapsed) - text.Width(s.status.Label) - 6
+		descendants := runningDescendantsLabel(s.glyphs, s.runningDescendants)
+		right := joinStatusLabels(descendants, contextLabel(s.contextTokens))
+		if text.Width(right) > space {
+			right = descendants
+		}
 		rightWidth := text.Width(right)
-		if right == "" || rightWidth+2 >= width {
+		if right == "" || rightWidth > space {
 			s.status.Draw(view)
 			return
 		}
@@ -359,7 +364,6 @@ func (s *statusView) Draw(view grid.View) {
 		view.Text(width-rightWidth, 0, right, s.theme.Subtle)
 		return
 	}
-	right := joinStatusLabels(contextLabel(s.contextTokens), format.Usage(s.usage))
 	style := s.theme.Muted
 	switch {
 	case s.phase == statusFailed:
@@ -372,13 +376,17 @@ func (s *statusView) Draw(view grid.View) {
 		style = s.theme.Danger
 	}
 	left := statusLineText(s.doing)
-	if right == "" || text.Width(right)+2 >= width {
-		kit.Label{Text: left, Style: style, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
-		return
+	usage, compact, context := format.Usage(s.usage), headerUsageLabel(s.usage), contextLabel(s.contextTokens)
+	var right string
+	for _, detail := range []string{
+		joinStatusLabels(context, usage), usage, joinStatusLabels(context, compact), compact,
+	} {
+		if text.Width(left)+2+text.Width(detail) <= width {
+			right = detail
+			break
+		}
 	}
-	rightWidth := text.Width(right)
-	kit.Label{Text: left, Style: style, Ellipsis: s.glyphs.Ellipsis}.Draw(view.Sub(grid.Area(0, 0, width-rightWidth-1, 1)))
-	view.Text(width-rightWidth, 0, right, s.theme.Subtle)
+	kit.Split{Start: text.Of(left, style), End: text.Of(right, s.theme.Subtle), Gap: 2, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
 }
 
 func (s *statusView) setProblem(problem string) { s.problem = strings.TrimSpace(problem) }

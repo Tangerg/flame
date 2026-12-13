@@ -21,12 +21,12 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 	}
 	if block.Kind == conversation.BlockTool {
 		if tool, grouped := groupedTool(rendered); grouped {
-			t.addGroupedTool(block.RunID, tool)
+			t.addGroupedTool(block.RunID, block.ID, tool)
 			return nil
 		}
 	}
 	t.sealToolGroup()
-	for _, item := range rendered {
+	for part, item := range rendered {
 		mutable, isMutable := item.(mutableToolBlock)
 		if isMutable {
 			mutable.SetExpanded(t.details)
@@ -45,7 +45,7 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 			state = liveEntry
 		}
 		id := t.place(item, state)
-		t.history.Append(block.RunID, id)
+		t.entries[id].origin = entryOrigin{run: block.RunID, block: block.ID, part: part}
 		if isPendingQuestion {
 			t.pendingQuestions[key] = trackedQuestion{runID: block.RunID, id: id, block: question}
 		}
@@ -69,20 +69,20 @@ func (t *transcriptView) beginTool(block conversation.Block) error {
 		return err
 	}
 	if tool, grouped := groupedTool(rendered); grouped {
-		group := t.addGroupedTool(block.RunID, tool)
+		group := t.addGroupedTool(block.RunID, block.ID, tool)
 		tracked := trackedTool{id: group.id, block: tool}
 		t.tools[key] = liveTool{blocks: []trackedTool{tracked}, group: group}
 		return nil
 	}
 	t.sealToolGroup()
 	live := liveTool{}
-	for _, item := range rendered {
+	for part, item := range rendered {
 		mutable, isMutable := item.(mutableToolBlock)
 		if isMutable {
 			mutable.SetExpanded(t.details)
 		}
 		id := t.place(item, liveEntry)
-		t.history.Append(block.RunID, id)
+		t.entries[id].origin = entryOrigin{run: block.RunID, block: block.ID, part: part}
 		live.ids = append(live.ids, id)
 		if isMutable {
 			tracked := trackedTool{id: id, block: mutable}
@@ -102,7 +102,7 @@ func groupedTool(rendered []grid.Drawable) (*toolBlock, bool) {
 	return tool, ok && groupableTool(tool.call)
 }
 
-func (t *transcriptView) addGroupedTool(runID string, tool *toolBlock) *trackedToolGroup {
+func (t *transcriptView) addGroupedTool(runID, blockID string, tool *toolBlock) *trackedToolGroup {
 	group := t.activeToolGroup
 	if group == nil || group.runID != runID {
 		t.sealToolGroup()
@@ -110,7 +110,7 @@ func (t *transcriptView) addGroupedTool(runID string, tool *toolBlock) *trackedT
 		block.Add(tool)
 		group = &trackedToolGroup{runID: runID, block: block}
 		group.id = t.place(block, liveEntry)
-		t.history.Append(runID, group.id)
+		t.entries[group.id].origin = entryOrigin{run: runID, block: blockID}
 		t.toolViews = append(t.toolViews, trackedToolView{id: group.id, block: block})
 		t.activeToolGroup = group
 		return group

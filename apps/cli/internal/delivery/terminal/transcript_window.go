@@ -1,16 +1,52 @@
 package terminal
 
 import (
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"slices"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
+func (t *transcriptView) restoreReading(previous *transcriptView) {
+	retained := make(map[entryOrigin]transcriptEntryID, len(previous.order))
+	for _, id := range previous.order {
+		if origin := previous.entries[id].origin; origin.block != "" {
+			retained[origin] = id
+		}
+	}
+	layout := previous.content.Layout()
+	for _, id := range t.order {
+		current := t.entries[id]
+		oldID, found := retained[current.origin]
+		if !found {
+			continue
+		}
+		old := previous.entries[oldID]
+		if previous.isSelected(oldID) {
+			t.selected = new(id)
+		}
+		if t.scroll.FollowingEnd() && !previous.scroll.FollowingEnd() {
+			if top, _, ok := layout.Extent(old.nativeID); ok {
+				offset := max(0, layout.StartRow()+previous.scroll.Offset()-top)
+				t.scroll.Reveal(offset, offset+max(previous.viewport.Value(), 1)-1)
+			}
+		}
+		before, wasExpandable := old.content.(expandableBlock)
+		after, isExpandable := current.content.(expandableBlock)
+		if wasExpandable && isExpandable && before.Expandable() && after.Expandable() && before.Expanded() != after.Expanded() {
+			after.SetExpanded(before.Expanded())
+			t.projectEntry(id)
+		}
+	}
+	if query := previous.search.worker.query; query != "" {
+		t.search.worker.Find(t.content, query)
+	}
+}
+
 func snapshotTranscriptEntry(entry *transcriptEntry) *transcriptEntry {
-	return newTranscriptEntry(entry.theme, entry.glyphs, snapshotTranscriptBlock(entry.content))
+	return &transcriptEntry{content: snapshotTranscriptBlock(entry.content)}
 }
 
 func snapshotToolBlock(block *toolBlock) *toolBlock {

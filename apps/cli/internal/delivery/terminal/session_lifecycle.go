@@ -205,15 +205,19 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 		l.state.freshness = sessionObserved
 		previous = nil
 	}
-	l.prepareSessionProjectionReplacement(s.snapshot.Session, s.projection.conversation)
+	l.prepareSessionProjectionReplacement(s.snapshot.Session, s.projection)
 	l.tasks.operations.CancelSession()
-	l.root.dismissCompletion()
 	l.setActiveSession(s.snapshot.Session)
 	l.queue.ReleasePreparation(previousSessionID)
 	l.runs.switchProjection(s.projection.conversation)
 	l.composer.attachments = s.attachments
 	previousTranscript := l.root.presentTranscript(s.projection.transcript)
-	l.composer.replaceDraft(s.authoring.Draft)
+	// Refreshing the same session saved this editor's draft immediately before
+	// activation. Replaying it would reset the caret, undo stack and history.
+	if previous == nil || previousWorkspace != s.snapshot.Session.Workspace || s.authoring.Rollback != nil {
+		l.root.dismissCompletion()
+		l.composer.replaceDraft(s.authoring.Draft)
+	}
 	l.root.enterSessionHealth()
 	previousTranscript.Close()
 	l.restoreActivity(s.snapshot, previous)
