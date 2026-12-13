@@ -6,8 +6,12 @@ client. Enable the included installation under Plugins, open a Session with a
 workspace, and choose either view from the Dock's add menu.
 
 The terminal starts the Runtime account's interactive shell on a real
-pseudoterminal in the captured workspace or worktree. The browser starts Chrome
-or Chromium in a disposable profile and sends the rendered viewport to the Dock.
+pseudoterminal in the captured workspace or worktree. On a local macOS Desktop, **Open WebKit** creates an isolated native view.
+It supports normal text input and selection, in-page search, screenshots and
+Command+L to return to the address bar. It never shares live page data.
+**Open Chrome** starts Chrome or Chromium in a disposable profile and sends
+the rendered viewport to the Dock. Each engine has its own history and login.
+Stop the current view before choosing another engine.
 Open HTTP or HTTPS addresses, including a development server on localhost.
 Use its address bar, back, forward and reload, and interact with the visible
 page by hovering, dragging, scrolling, typing or pasting. Shift+Escape returns

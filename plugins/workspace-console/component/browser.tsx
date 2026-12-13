@@ -1,13 +1,24 @@
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { catalogs, styles, ShareButton, Snapshot, sendText } from "./surface";
 import { Button, Input, ToggleButton, useContentVisible } from "@flame/ui";
 import { type Frame, useConsoleChannel } from "./channel";
+import { useWebKit } from "./webkit";
+
 export function BrowserView(props: PluginComponentProps) {
   const { context, locale } = props;
   const t = useTranslator(catalogs, locale);
   if (!context.sessionId || !context.workspace) return <p>{t("choose")}</p>;
-  return <BrowserPane key={context.workspace.ref.path} {...props} />;
+  return (
+    <BrowserPane
+      key={JSON.stringify([
+        context.sessionId,
+        context.workspace.ref.path,
+        context.binding?.installationId,
+      ])}
+      {...props}
+    />
+  );
 }
 
 function webAddress(value: string) {
@@ -43,6 +54,39 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     undefined,
   );
 
+  const [query, setQuery] = useState("");
+  const native = useWebKit(context, t("unavailable"), (state) => {
+    if (state.focusAddress) address.current?.focus();
+    if (state.found !== undefined) setFeedback(state.found ? "" : t("empty"));
+    if (state.selection !== undefined) {
+      const source = webAddress(state.url);
+      setFeedback(state.selection ? "" : t("noContent"));
+      setSnapshot(
+        state.selection
+          ? {
+              label: t("selection"),
+              text: [
+                source && source.origin + source.pathname,
+                state.title,
+                state.selection,
+              ]
+                .filter(Boolean)
+                .join("\n"),
+            }
+          : undefined,
+      );
+    }
+    if (state.screenshot) {
+      setFeedback("");
+      setSnapshot({
+        label: t("screenshot"),
+        text: state.title,
+        image: "data:image/jpeg;base64," + state.screenshot,
+      });
+    }
+  });
+  const { preview, run } = native;
+
   const labels = {
     unavailable: t("unavailable"),
     stalled: t("stalled"),
@@ -72,7 +116,33 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     },
     labels,
   );
-  const ready = state?.phase === "ready";
+  const chromeReady = state?.phase === "ready";
+  const ready = chromeReady || !!preview;
+  const connecting = state?.phase === "connecting" || native.opening;
+  const page = preview ? native.page : frame;
+  const navigate = useCallback(
+    (url: string) => {
+      if (preview) {
+        run(preview.perform("navigate", url));
+        return true;
+      }
+      return chromeReady && send({ type: "navigate", url });
+    },
+    [preview, run, chromeReady, send],
+  );
+  function history(action: "back" | "forward" | "reload") {
+    if (preview) run(preview.perform(action));
+    else send({ type: action });
+  }
+  function stop() {
+    if (preview) native.close();
+    else close();
+    setDraft(null);
+    setFrame(undefined);
+    setSnapshot(undefined);
+    setFeedback("");
+    setQuery("");
+  }
   useEffect(
     () =>
       context.views?.subscribeTarget((value) => {
@@ -81,32 +151,28 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         pending.current = url.href;
         setDraft(url.href);
         context.views?.replaceTarget?.(null);
-        if (ready && send({ type: "navigate", url: url.href })) {
+        if (navigate(url.href)) {
           pending.current = null;
           setDraft(null);
         }
       }),
-    [context.views, ready, send],
+    [context.views, navigate],
   );
   useEffect(() => {
-    if (
-      ready &&
-      pending.current &&
-      send({ type: "navigate", url: pending.current })
-    ) {
+    if (ready && pending.current && navigate(pending.current)) {
       pending.current = null;
       setDraft(null);
     }
-  }, [ready, send]);
+  }, [ready, navigate]);
   useEffect(() => {
     drag.current = undefined;
     pick(false);
   }, [frame?.document]);
-  const url = draft ?? (frame?.url === "about:blank" ? "" : (frame?.url ?? ""));
+  const url = draft ?? (page?.url === "about:blank" ? "" : (page?.url ?? ""));
 
   useEffect(() => {
     const element = viewport.current;
-    if (!ready || !element || !visible) return;
+    if (!chromeReady || !element || !visible) return;
     const resize = new ResizeObserver(() => {
       const size = viewportSize(element);
       if (size) send({ type: "resize", ...size });
@@ -117,13 +183,13 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       resize.disconnect();
       send({ type: "watch", enabled: false });
     };
-  }, [ready, visible, send]);
+  }, [chromeReady, visible, send]);
 
   const pointer = (
     event: { clientX: number; clientY: number },
     element: HTMLDivElement,
   ) => {
-    if (!frame || !ready) return null;
+    if (!frame || !chromeReady) return null;
     const rect = element.getBoundingClientRect();
     const scale = Math.min(
       rect.width / frame.width,
@@ -145,29 +211,53 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     <section aria-label={t("browser")} style={styles.pane}>
       <div style={styles.toolbar}>
         {!ready ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={state?.phase === "connecting"}
-            onClick={() => {
-              const size = viewport.current && viewportSize(viewport.current);
-              if (!size) return;
-              setFrame(undefined);
-              setDraft(pending.current);
-              open(size);
-            }}
-          >
-            {state?.phase === "connecting" ? t("opening") : t("openChrome")}
-          </Button>
+          <div style={{ display: "grid", gap: "0.5rem" }}>
+            {draft && <bdi style={{ overflowWrap: "anywhere" }}>{draft}</bdi>}
+            {native.available && (
+              <div style={styles.toolbar}>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={connecting}
+                  onClick={() => {
+                    if (viewport.current) void native.open(viewport.current);
+                  }}
+                >
+                  {native.opening ? t("opening") : t("openWebKit")}
+                </Button>
+                <span>{t("nativeDetail")}</span>
+              </div>
+            )}
+            <div style={styles.toolbar}>
+              <Button
+                size="sm"
+                variant={native.available ? "ghost" : "primary"}
+                disabled={connecting}
+                onClick={() => {
+                  const size =
+                    viewport.current && viewportSize(viewport.current);
+                  if (!size) return;
+                  native.close();
+                  setFrame(undefined);
+                  setDraft(pending.current);
+                  open(size);
+                }}
+              >
+                {state?.phase === "connecting" ? t("opening") : t("openChrome")}
+              </Button>
+              <span>{t("chromeDetail")}</span>
+            </div>
+          </div>
         ) : (
           <>
+            <bdi>{preview ? "WebKit" : "Chrome"}</bdi>
             <Button
               size="sm"
               variant="ghost"
               isIconOnly
               aria-label={t("back")}
-              disabled={!frame?.back}
-              onClick={() => send({ type: "back" })}
+              disabled={!page?.back}
+              onClick={() => history("back")}
             >
               ←
             </Button>
@@ -176,8 +266,8 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               variant="ghost"
               isIconOnly
               aria-label={t("forward")}
-              disabled={!frame?.forward}
-              onClick={() => send({ type: "forward" })}
+              disabled={!page?.forward}
+              onClick={() => history("forward")}
             >
               →
             </Button>
@@ -185,10 +275,14 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               size="sm"
               variant="ghost"
               isIconOnly
-              aria-label={t("reload")}
-              onClick={() => send({ type: "reload" })}
+              aria-label={t(native.page?.loading ? "stopLoading" : "reload")}
+              onClick={() =>
+                preview && native.page?.loading
+                  ? run(preview.perform("stop"))
+                  : history("reload")
+              }
             >
-              ↻
+              {native.page?.loading ? "×" : "↻"}
             </Button>
             <form
               style={styles.address}
@@ -202,12 +296,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                   )
                     ? "http://"
                     : "https://";
-                if (
-                  send({
-                    type: "navigate",
-                    url: value.includes("://") ? value : prefix + value,
-                  })
-                )
+                if (navigate(value.includes("://") ? value : prefix + value))
                   setDraft(null);
               }}
             >
@@ -232,7 +321,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                 {t("go")}
               </Button>
             </form>
-            {frame?.document && (
+            {chromeReady && frame?.document && (
               <ShareButton
                 label={t("body")}
                 reference={state.reference}
@@ -247,18 +336,69 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                 supported={!!context.composer}
               />
             )}
-            <Button size="sm" variant="ghost" onClick={close}>
+            <Button size="sm" variant="ghost" onClick={stop}>
               {t("close")}
             </Button>
           </>
         )}
       </div>
-      {state?.error && (
+      {native.error && (
+        <p role="alert" style={styles.error}>
+          {native.error}
+        </p>
+      )}
+      {!preview && state?.error && (
         <p role="alert" style={styles.error}>
           {state.error}
         </p>
       )}
-      {ready && frame?.url && frame.url !== "about:blank" && (
+      {preview && page?.url && (
+        <div style={styles.toolbar}>
+          <form
+            style={styles.address}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (query) run(preview.perform("find", query));
+            }}
+          >
+            <div style={styles.addressField}>
+              <Input
+                fullWidth
+                aria-label={t("find")}
+                placeholder={t("find")}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+            <Button type="submit" size="sm" variant="ghost" disabled={!query}>
+              {t("next")}
+            </Button>
+          </form>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => run(preview.perform("selection"))}
+          >
+            {t("selection")}
+          </Button>
+          {context.composer?.addImage && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => run(preview.perform("screenshot"))}
+            >
+              {t("screenshot")}
+            </Button>
+          )}
+          {webAddress(page.url) && (
+            <a target="_blank" href={page.url} rel="noreferrer noopener">
+              {t("external")}
+            </a>
+          )}
+          {feedback && <span role="status">{feedback}</span>}
+        </div>
+      )}
+      {chromeReady && frame?.url && frame.url !== "about:blank" && (
         <div style={styles.toolbar}>
           <ToggleButton
             size="sm"
@@ -315,12 +455,13 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         ref={viewport}
         style={{
           ...styles.screen,
+          display: visible ? "grid" : "none",
           position: "relative",
           cursor: picking ? "crosshair" : "auto",
           touchAction: "none",
           overscrollBehavior: "contain",
         }}
-        role={ready ? "application" : undefined}
+        role={chromeReady ? "application" : undefined}
         aria-label={ready ? t("preview") : undefined}
         onPointerDown={(event) => {
           const position = pointer(event, event.currentTarget);
@@ -428,14 +569,14 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           });
         }}
         onPaste={(event) => {
-          if (!ready || !frame) return;
+          if (!chromeReady || !frame) return;
           event.preventDefault();
           sendText(event.clipboardData.getData("text/plain"), (data) =>
             send({ type: "text", document: frame.document, data }),
           );
         }}
       >
-        {ready && (
+        {chromeReady && (
           <textarea
             ref={keyboard}
             aria-label={t("previewKeys")}
@@ -469,7 +610,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
             draggable={false}
             style={styles.image}
           />
-        ) : ready ? (
+        ) : chromeReady ? (
           <p>{t("enterAddress")}</p>
         ) : null}
       </div>

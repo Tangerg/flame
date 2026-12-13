@@ -1,5 +1,9 @@
 import { type NotificationAuthorization } from "@flame/component-sdk/notifications";
-import { type FileSaveResult, type SaveFileRequest } from "@flame/component-sdk";
+import {
+  type FileSaveResult,
+  type OpenBrowserPreview,
+  type SaveFileRequest,
+} from "@flame/component-sdk";
 interface RuntimeTarget {
   endpoint: string;
   localToken?: string;
@@ -28,6 +32,7 @@ export interface ClientHost {
   revealWindow(): Promise<void>;
   revealPath(path: string): Promise<boolean>;
   openPath(path: string): Promise<boolean>;
+  openBrowserPreview?: OpenBrowserPreview;
   openTerminal?(directory: string): Promise<void>;
   notificationAuthorization(): Promise<NotificationAuthorization>;
   requestNotificationAuthorization(): Promise<NotificationAuthorization>;

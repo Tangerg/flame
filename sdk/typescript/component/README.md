@@ -393,6 +393,13 @@ retired draft. Attachment preparation and model compatibility remain with the ho
 connected local Runtime. It opens the captured working directory and accepts
 no path or command from the component.
 
+On a local Desktop connection, `workspaceFiles.openBrowserPreview(element, signal, update)`
+mounts a private WebKit page at the given viewport. The Host hides the page
+when the viewport is covered or hidden. Close it by aborting the signal.
+Component retirement also releases the native view. The component gets
+navigation state and explicitly requested selections and viewport captures.
+The page receives no component context, native bridge or persistent data.
+
 Client, workspace and Session components can receive optional `context.composer`,
 a frozen `CapturedComposer` bound to the Composer draft that was current when the
 context was captured. `addReference({ label, text })` attaches a reference to

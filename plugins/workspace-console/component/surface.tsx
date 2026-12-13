@@ -10,6 +10,11 @@ import {
   weight,
 } from "@flame/ui/tokens.stylex";
 const en = {
+  openWebKit: "Open WebKit",
+  nativeDetail: "Native input and selection in a private view",
+  chromeDetail: "Element picker, page errors and live text sharing",
+  stopLoading: "Stop loading",
+
   external: "Open externally",
   openChrome: "Open Chrome",
 
@@ -65,6 +70,11 @@ const en = {
   preview: "Current browser viewport",
 } as const;
 const zh: Record<keyof typeof en, string> = {
+  openWebKit: "打开 WebKit",
+  nativeDetail: "原生输入与选区，使用独立临时会话",
+  chromeDetail: "元素拾取、页面错误和实时正文共享",
+  stopLoading: "停止加载",
+
   external: "在系统浏览器中打开",
   openChrome: "打开 Chrome",
 
@@ -119,6 +129,11 @@ const zh: Record<keyof typeof en, string> = {
   preview: "当前浏览器画面",
 };
 const zhTW: Record<keyof typeof en, string> = {
+  openWebKit: "開啟 WebKit",
+  nativeDetail: "原生輸入與選取，使用獨立暫存工作階段",
+  chromeDetail: "元素選取、頁面錯誤與即時內文分享",
+  stopLoading: "停止載入",
+
   external: "在系統瀏覽器中開啟",
   openChrome: "開啟 Chrome",
 
