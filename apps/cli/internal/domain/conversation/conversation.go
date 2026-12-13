@@ -263,8 +263,8 @@ func validateBlockIdentity(started, completed Block) error {
 	if started.Kind != BlockTool {
 		return nil
 	}
-	if started.Tool.Kind != completed.Tool.Kind {
-		return fmt.Errorf("%w: tool block %s changed kind from %s to %s", errInvalidTransition, completed.ID, started.Tool.Kind, completed.Tool.Kind)
+	if started.Tool.Origin != completed.Tool.Origin {
+		return fmt.Errorf("%w: tool block %s changed origin from %s to %s", errInvalidTransition, completed.ID, started.Tool.Origin, completed.Tool.Origin)
 	}
 	if started.Tool.Name != completed.Tool.Name {
 		return fmt.Errorf("%w: tool block %s changed name from %q to %q", errInvalidTransition, completed.ID, started.Tool.Name, completed.Tool.Name)

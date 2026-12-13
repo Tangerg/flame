@@ -106,7 +106,7 @@ func projectInterrupt(value protocol.Interrupt) (conversation.Interrupt, error) 
 			return nil, fmt.Errorf("approval %s: %w", value.ItemID, err)
 		}
 		title := "Approve " + tool.Name
-		if declared := value.Payload.Tool.Title; tool.Kind == "" && declared != "" {
+		if declared := value.Payload.Tool.Title; tool.Builtin() == "" && declared != "" && declared != tool.Name {
 			title += " · " + declared
 		}
 		return conversation.Approval{

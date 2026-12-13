@@ -67,9 +67,9 @@ type transcriptView struct {
 const transcriptPrompt keymap.Action = "prompt"
 
 type liveTool struct {
-	ids    []transcriptEntryID
-	blocks []trackedTool
-	group  *trackedToolGroup
+	id    transcriptEntryID
+	block *toolBlock
+	group *toolGroupBlock
 }
 
 type liveText struct {
@@ -77,11 +77,6 @@ type liveText struct {
 	document *content.StreamDocument
 	block    *markdownBlock
 	id       transcriptEntryID
-}
-
-type trackedTool struct {
-	id    transcriptEntryID
-	block mutableToolBlock
 }
 
 type trackedToolView struct {

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -176,16 +175,9 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 	}
 	p.setApprovalForm(initial)
 	p.approvalPane.title = approval.Title
-	call := approval.Tool.Clone()
-	presentation, err := selectToolPresentation(defaultToolPresenters(), call)
-	if err != nil {
-		presentation = toolPresentation{
-			Label:    toolLabel(call),
-			Sections: []toolSection{{Title: "Presentation error", Style: toolSectionParagraph, Text: err.Error()}},
-		}
-	}
-	p.approvalSections = slices.Clone(presentation.Sections)
-	details := []string{p.review.SubmissionFailure(), format.ApprovalCause(approval.Cause), presentation.Label, "risk: " + string(approval.Risk)}
+	call := *approval.Tool
+	p.approvalSections = toolSections(call, fullToolDetail)
+	details := []string{p.review.SubmissionFailure(), format.ApprovalCause(approval.Cause), toolLabel(call), "risk: " + string(approval.Risk)}
 	p.approvalPane.detail.SetText([]text.Line{text.Of(strings.Join(nonEmptyStrings(details), "\n"), p.approvalPane.theme.Text)})
 	p.setApprovalPreview(p.approvalPreviewSections())
 	p.approvalDialog.Controller().SetDescription(approval.Title)

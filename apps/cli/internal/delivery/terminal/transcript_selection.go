@@ -305,11 +305,8 @@ func (t *transcriptView) readerWidth() int {
 }
 
 func readerTargetForBlock(block grid.Drawable, width int) (readerTarget, bool) {
-	switch tool := block.(type) {
-	case *toolBlock:
-		return readerTarget{document: tool.readerDocument(), source: tool}, true
-	case *toolGroupBlock:
-		return readerTarget{document: tool.readerDocument(), source: tool}, true
+	if source, ok := block.(readerDocumentSource); ok {
+		return readerTarget{document: source.readerDocument(), source: source}, true
 	}
 	copyable, ok := block.(text.Projector)
 	if !ok {

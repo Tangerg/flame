@@ -29,42 +29,32 @@ type toolDisclosure interface {
 	ToggleExpanded() bool
 }
 
-type mutableToolBlock interface {
-	toolDisclosure
-	Update(conversation.Block)
-	AppendOutput(string)
-}
-
 type toolBlock struct {
-	theme        kit.Theme
-	glyphs       kit.Glyphs
-	syntax       highlight.Renderer
-	presenters   []toolPresenter
-	call         conversation.ToolCall
-	presentation toolPresentation
-	expanded     bool
-	body         []grid.Drawable
-	observers    readerDocumentObservers
+	theme    kit.Theme
+	glyphs   kit.Glyphs
+	syntax   highlight.Renderer
+	call     conversation.ToolCall
+	label    string
+	sections []toolSection
+	expanded bool
+	body     []grid.Drawable
+	readerDocumentObservers
 }
 
 var (
-	_ grid.Drawable    = (*toolBlock)(nil)
-	_ text.Projector   = (*toolBlock)(nil)
-	_ mutableToolBlock = (*toolBlock)(nil)
+	_ grid.Drawable  = (*toolBlock)(nil)
+	_ text.Projector = (*toolBlock)(nil)
+	_ toolDisclosure = (*toolBlock)(nil)
 )
 
-func newToolBlock(p blockPresentation, block conversation.Block) *toolBlock {
-	t := &toolBlock{theme: p.Theme, glyphs: p.Glyphs, syntax: p.Syntax, presenters: slices.Clone(p.Tools)}
-	t.Update(block)
+func newToolBlock(p blockPresentation, call conversation.ToolCall) *toolBlock {
+	t := &toolBlock{theme: p.Theme, glyphs: p.Glyphs, syntax: p.Syntax}
+	t.Update(call)
 	return t
 }
 
-func (t *toolBlock) Update(block conversation.Block) {
-	if block.Tool == nil {
-		t.call = conversation.ToolCall{Name: "invalid tool", Summary: "runtime omitted the tool projection", Status: conversation.ToolError}
-	} else {
-		t.call = block.Tool.Clone()
-	}
+func (t *toolBlock) Update(call conversation.ToolCall) {
+	t.call = call.Clone()
 	t.rebuild()
 }
 
@@ -79,7 +69,7 @@ func (t *toolBlock) AppendOutput(chunk string) {
 func (t *toolBlock) SetExpanded(expanded bool) { t.expanded = expanded && t.Expandable() }
 
 func (t *toolBlock) Expandable() bool {
-	return t.call.Status == conversation.ToolRunning || len(t.body) > 0
+	return t.call.Status == conversation.ToolRunning || len(t.sections) > 0
 }
 
 func (t *toolBlock) Expanded() bool { return t.expanded && t.Expandable() }
@@ -96,7 +86,7 @@ func (t *toolBlock) ToggleExpanded() bool {
 func (t *toolBlock) HeightForWidth(width int) int {
 	rows := 1
 	if t.Expanded() {
-		for _, block := range t.body {
+		for _, block := range t.detailBlocks() {
 			rows = layout.Sum(rows, block.HeightForWidth(max(width-toolContentInset, 1)))
 		}
 	}
@@ -137,7 +127,7 @@ func (t *toolBlock) Draw(view grid.View) {
 		return
 	}
 	y, bodyWidth := 1, max(width-toolContentInset, 0)
-	for _, block := range t.body {
+	for _, block := range t.detailBlocks() {
 		rows := block.HeightForWidth(max(bodyWidth, 1))
 		if y >= height {
 			return
@@ -154,7 +144,7 @@ func (t *toolBlock) Rows(width int) []text.Row {
 	rows := []text.Row{{Content: text.Of(header, t.theme.Text)}}
 	if t.Expanded() {
 		bodyWidth := max(width-toolContentInset, 1)
-		for _, block := range t.body {
+		for _, block := range t.detailBlocks() {
 			height := block.HeightForWidth(bodyWidth)
 			if copyable, ok := block.(text.Projector); ok {
 				copied := copyable.Rows(bodyWidth)
@@ -181,10 +171,7 @@ func (t *toolBlock) header() (toggle, label, status string, statusStyle grid.Sty
 	if t.Expanded() {
 		toggle = t.glyphs.Expanded
 	}
-	label = t.presentation.Label
-	if label == "" {
-		label = genericToolLabel
-	}
+	label = t.label
 	statusStyle = t.theme.Muted
 	switch t.call.Status {
 	case conversation.ToolRunning:
@@ -212,28 +199,22 @@ func (t *toolBlock) header() (toggle, label, status string, statusStyle grid.Sty
 }
 
 func (t *toolBlock) rebuild() {
-	presentation, err := selectToolPresentation(t.presenters, t.call)
-	if err != nil {
-		presentation = toolPresentation{
-			Label:    unknownToolLabel(t.call),
-			Sections: []toolSection{{Title: "Presentation error", Style: toolSectionCode, Text: err.Error()}},
-		}
-	}
-	t.presentation = presentation
-	t.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Syntax: t.syntax}, presentation.Sections, inlineToolDetail)
-	t.observers.notify(t.readerDocument())
+	t.label = toolLabel(t.call)
+	t.sections = toolSections(t.call, inlineToolDetail)
+	t.body = nil
+	t.notify()
 }
 
-func (t *toolBlock) Observe(observer func(readerDocument)) func() {
-	if t == nil || observer == nil {
-		return func() {}
+func (t *toolBlock) detailBlocks() []grid.Drawable {
+	if t.body == nil {
+		t.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Syntax: t.syntax}, t.sections, inlineToolDetail)
 	}
-	return t.observers.observe(observer, t.readerDocument())
+	return t.body
 }
 
 func (t *toolBlock) readerDocument() readerDocument {
 	_, _, status, _ := t.header()
-	return readerDocument{Title: t.presentation.Label, Detail: status, Sections: slices.Clone(t.presentation.Sections)}
+	return readerDocument{Title: t.label, Detail: status, Sections: toolSections(t.call, fullToolDetail)}
 }
 
 // The transcript shows a bounded inline detail; the reader and approval dialog show all of it.
@@ -252,8 +233,9 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 			continue
 		}
 		value := section.Text
+		var truncated bool
 		if detail == inlineToolDetail {
-			value = truncateToolDetail(value)
+			value, truncated = truncateToolDetail(value)
 		}
 		if strings.TrimSpace(value) == "" {
 			continue
@@ -264,9 +246,9 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 			paragraph.SetLinks(kit.LinkConfig{Enabled: section.Links})
 			blocks = append(blocks, paragraph)
 		case toolSectionCode:
-			code := kit.NewCode(p.Syntax.Lines(sectionLanguage(section), value))
-			if section.LineNumbers {
-				code.Gutter = kit.LineNumbers{Style: p.Theme.Subtle, Separator: p.Glyphs.Vertical.String()}
+			code := kit.NewCode(sectionLines(p, section, detail, value))
+			if section.FirstLine > 0 && !truncated {
+				code.Gutter = kit.LineNumbers{First: section.FirstLine, Style: p.Theme.Subtle, Separator: p.Glyphs.Vertical.String()}
 			}
 			blocks = append(blocks, code)
 		case toolSectionDiffRows:
@@ -275,24 +257,29 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 	return blocks
 }
 
-func sectionLanguage(section toolSection) string {
-	if section.Language == "" {
-		return codeLanguagePlain
+func sectionLines(p blockPresentation, section toolSection, detail toolDetail, value string) []text.Line {
+	if section.Language != "" && section.Language != codeLanguagePlain && (detail == fullToolDetail || section.FirstLine == 0) {
+		return p.Syntax.Lines(section.Language, value)
 	}
-	return section.Language
+	var lines []text.Line
+	for line := range text.LogicalLines(value) {
+		lines = append(lines, text.Of(line, p.Theme.Text))
+	}
+	return lines
 }
 
-func truncateToolDetail(value string) string {
-	lines := strings.Split(strings.TrimRight(value, "\n"), "\n")
-	if len(lines) <= maxToolDetailLines {
-		return strings.Join(lines, "\n")
+func truncateToolDetail(value string) (string, bool) {
+	value = strings.TrimRight(value, "\n")
+	if strings.Count(value, "\n") < maxToolDetailLines {
+		return value, false
 	}
+	lines := strings.Split(value, "\n")
 	head, tail := 140, 40
 	omitted := len(lines) - head - tail
 	kept := slices.Clone(lines[:head])
 	kept = append(kept, "… "+strconv.Itoa(omitted)+" lines omitted …")
 	kept = append(kept, lines[len(lines)-tail:]...)
-	return strings.Join(kept, "\n")
+	return strings.Join(kept, "\n"), true
 }
 
 func languageForPath(path string) string {

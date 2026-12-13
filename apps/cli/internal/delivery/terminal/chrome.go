@@ -510,7 +510,7 @@ func activityLabel(activity *protocol.Activity) string {
 	case protocol.ActivityApplyingUserInput:
 		return "applying your input"
 	case protocol.ActivityToolCall:
-		return toolLabel(conversation.ToolCall{Name: activity.Tool})
+		return activity.Tool
 	default:
 		return statusWorking
 	}

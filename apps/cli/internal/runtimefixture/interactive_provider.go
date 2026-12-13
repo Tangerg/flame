@@ -49,6 +49,11 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{content: "branch completed"}, true
 			case message.Role != wireRoleUser:
 				continue
+			case strings.Contains(content, "read separate windows"):
+				return modelTurn{calls: []modelCall{
+					{"read_first", "read", `{"path":"notes.txt","start_line":2,"max_lines":1}`},
+					{"read_last", "read", `{"path":"notes.txt","start_line":4,"max_lines":1}`},
+				}}, true
 			case strings.Contains(content, "run after cancellation"):
 				return modelTurn{content: "input received"}, true
 			case strings.Contains(content, "exercise the shell branch"):

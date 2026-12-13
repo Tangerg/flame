@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -16,12 +15,12 @@ import (
 )
 
 type toolGroupBlock struct {
-	theme     kit.Theme
-	glyphs    kit.Glyphs
-	tools     []*toolBlock
-	expanded  bool
-	open      bool
-	observers readerDocumentObservers
+	theme    kit.Theme
+	glyphs   kit.Glyphs
+	tools    []*toolBlock
+	expanded bool
+	open     bool
+	readerDocumentObservers
 }
 
 var (
@@ -38,17 +37,11 @@ func newToolGroupBlock(theme kit.Theme, glyphs kit.Glyphs, expanded bool) *toolG
 func (t *toolGroupBlock) Add(tool *toolBlock) {
 	t.tools = append(t.tools, tool)
 	tool.SetExpanded(t.expanded)
-	tool.Observe(func(readerDocument) { t.notify() })
+	tool.observe(t.notify)
 	t.notify()
 }
 
-func (t *toolGroupBlock) Seal() {
-	if !t.open {
-		return
-	}
-	t.open = false
-	t.notify()
-}
+func (t *toolGroupBlock) Seal() { t.open = false }
 
 func (t *toolGroupBlock) ReadyToFinish() bool {
 	if t.open || len(t.tools) == 0 {
@@ -224,14 +217,7 @@ func (t *toolGroupBlock) readerDocument() readerDocument {
 	return document
 }
 
-func (t *toolGroupBlock) Observe(observer func(readerDocument)) func() {
-	return t.observers.observe(observer, t.readerDocument())
-}
-
-func (t *toolGroupBlock) notify() {
-	t.observers.notify(t.readerDocument())
-}
-
 func groupableTool(call conversation.ToolCall) bool {
-	return slices.Contains([]builtin.ToolCategory{builtin.CategoryRead, builtin.CategorySearch}, call.Kind)
+	category := call.Builtin().Category()
+	return category == builtin.CategoryRead || category == builtin.CategorySearch
 }

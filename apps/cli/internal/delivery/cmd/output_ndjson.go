@@ -453,7 +453,7 @@ func encodeTool(tool *conversation.ToolCall) *toolFrame {
 		return nil
 	}
 	return &toolFrame{
-		Kind:          string(tool.Kind),
+		Kind:          string(tool.Builtin().Category()),
 		Name:          tool.Name,
 		Summary:       tool.Summary,
 		Status:        string(tool.Status),

@@ -31,7 +31,8 @@ type readerDocument struct {
 }
 
 type readerDocumentSource interface {
-	Observe(func(readerDocument)) func()
+	readerDocument() readerDocument
+	observe(func()) func()
 }
 
 type readerTarget struct {
@@ -125,11 +126,10 @@ func (r *readerPane) Open(target readerTarget) {
 	r.Find("")
 	if target.source != nil {
 		r.observingSource = true
-		placement := readerAtTop
-		r.releaseSource = target.source.Observe(func(document readerDocument) {
-			r.replace(document, r.placementFor(placement))
-			placement = readerKeepsPlace
+		r.releaseSource = target.source.observe(func() {
+			r.replace(target.source.readerDocument(), r.placementFor(readerKeepsPlace))
 		})
+		r.replace(target.document, r.placementFor(readerAtTop))
 		return
 	}
 	r.replace(target.document, readerAtTop)

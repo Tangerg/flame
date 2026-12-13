@@ -17,10 +17,10 @@ type argumentSummary struct {
 }
 
 func summarizeToolArguments(call *conversation.ToolCall) {
-	if call.Kind == "" || call.ArgumentsText != "" {
+	if call.ArgumentsText != "" {
 		return
 	}
-	summary, ok := builtinArgumentSummary(builtin.Name(call.Name), call.ArgumentsJSON)
+	summary, ok := builtinArgumentSummary(call.Builtin(), call.ArgumentsJSON)
 	if !ok {
 		return
 	}
@@ -78,26 +78,24 @@ func summarized[T any](encoded []byte, summarize func(T) argumentSummary) (argum
 }
 
 func projectToolResult(call *conversation.ToolCall) error {
-	output, err := formattedJSON(call.ResultJSON)
-	if err != nil {
-		return err
-	}
-	call.Output = output
-	if call.Kind == "" {
-		return nil
-	}
-	switch builtin.Name(call.Name) {
+	switch call.Builtin() {
+	case builtin.Read:
+		if result, ok := decodeBuiltin[fs.ReadResponse](call.ResultJSON); ok && result.Content != "" {
+			call.Output, call.FirstLine = result.Content, result.StartLine
+			return nil
+		}
 	case builtin.Shell, builtin.ReadShellOutput:
 		result, ok := decodeBuiltin[builtin.CommandResult](call.ResultJSON)
 		if !ok {
-			return nil
+			break
 		}
 		call.Output, call.ExitCode = result.Output, result.ExitCode
 		call.OutputPage = result.Page
+		return nil
 	case builtin.ApplyPatch:
 		result, ok := decodeBuiltin[builtin.PatchResult](call.ResultJSON)
 		if !ok {
-			return nil
+			break
 		}
 		paths := make([]string, len(result.Changes))
 		for i, change := range result.Changes {
@@ -105,23 +103,30 @@ func projectToolResult(call *conversation.ToolCall) error {
 		}
 		if len(paths) != 0 {
 			call.Path, call.Output = paths[0], strings.Join(paths, "\n")
+			return nil
 		}
 	case builtin.SearchTools:
 		if result, ok := decodeBuiltin[builtin.SearchToolsResult](call.ResultJSON); ok && result.Message != "" {
 			call.Output = result.Message
+			return nil
 		}
 	case builtin.RunScript:
 		result, ok := decodeBuiltin[builtin.ScriptResult](call.ResultJSON)
 		if !ok {
-			return nil
+			break
 		}
 		call.Output = scriptOutput(result)
-	default:
+		return nil
 	}
+	// Unrecognized results retain their original JSON for inspection.
+	output, err := formattedJSON(call.ResultJSON)
+	if err != nil {
+		return err
+	}
+	call.Output = output
 	return nil
 }
 
-// A builtin result that does not match its typed shape keeps the formatted raw JSON as its presentation.
 func scriptOutput(result builtin.ScriptResult) string {
 	lines := []string{result.Output}
 	if result.Status != builtin.ScriptCompleted {

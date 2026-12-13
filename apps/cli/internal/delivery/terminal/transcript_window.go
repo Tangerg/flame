@@ -17,7 +17,7 @@ func snapshotToolBlock(block *toolBlock) *toolBlock {
 	copied := *block
 	copied.call = block.call.Clone()
 	copied.body = slices.Clone(block.body)
-	copied.observers = readerDocumentObservers{}
+	copied.readerDocumentObservers = readerDocumentObservers{}
 	return &copied
 }
 
@@ -27,7 +27,7 @@ func snapshotTranscriptBlock(block grid.Drawable) grid.Drawable {
 		return snapshotToolBlock(value)
 	case *toolGroupBlock:
 		copied := *value
-		copied.observers = readerDocumentObservers{}
+		copied.readerDocumentObservers = readerDocumentObservers{}
 		copied.tools = make([]*toolBlock, len(value.tools))
 		for index, tool := range value.tools {
 			copied.tools[index] = snapshotToolBlock(tool)
