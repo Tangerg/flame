@@ -3,8 +3,8 @@ package terminal
 import (
 	"fmt"
 	"image"
-	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -23,11 +23,22 @@ func (d *agentDashboard) saveDraft() {
 	if d.target == (agentTarget{}) {
 		return
 	}
-	if d.editor.Controller().Empty() {
+	message, err := d.editor.message()
+	if err != nil {
+		d.notice(err.Error())
+		return
+	}
+	if message.IsEmpty() {
 		delete(d.drafts, d.target)
 	} else {
-		d.drafts[d.target] = d.editor.Controller().Text()
+		d.drafts[d.target] = message
 	}
+}
+
+func (d *agentDashboard) replaceDraft(message authoring.Message) {
+	d.editor.clear()
+	d.editor.insertMessage(message)
+	d.editor.Controller().SelectNone()
 }
 
 func (d *agentDashboard) selectTarget(target agentTarget) {
@@ -36,9 +47,9 @@ func (d *agentDashboard) selectTarget(target agentTarget) {
 	}
 	d.saveDraft()
 	d.target = target
+	d.replaceDraft(d.drafts[target])
+	d.completion.dismiss()
 	editor := d.editor.Controller()
-	editor.Session().Reset(d.drafts[target])
-	editor.SelectNone()
 	switch {
 	case target.workspace != "":
 		editor.SetPlaceholder("Dispatch a new agent")
@@ -58,6 +69,7 @@ func (d *agentDashboard) dispatchIn(workspace string) {
 
 func (s *sessionCenterPane) focusOverview() {
 	d := s.dashboard
+	d.completion.dismiss()
 	d.selectTarget(agentTarget{sessionID: d.previewID})
 	_ = s.picker.query.Element().RequestFocusFirst()
 }
@@ -86,31 +98,42 @@ func (s *sessionCenterPane) canChooseWorktree() bool {
 
 func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	d := s.dashboard
-	body := d.editor.Controller().Text()
+	message, err := d.editor.message()
+	if err != nil {
+		d.notice(err.Error())
+		return
+	}
 	target := d.target
+	name, argument, command := parseSlashCommand(message.Text)
 	if target.workspace == "" {
 		session, ok := s.picker.Current()
 		if !ok || session.ID != target.sessionID {
 			d.notice("select an agent to reply")
 			return
 		}
-		if body == "" {
+		if message.IsEmpty() {
 			s.picker.pick(session)
 			return
 		}
-		if session.Status == protocol.SessionStatusWaiting {
+		if !command && session.Status == protocol.SessionStatusWaiting {
 			d.notice("return to the list and press Tab to review pending decisions")
 			return
 		}
 	}
-	if strings.TrimSpace(body) == "" {
+	if !message.HasInput() {
 		return
 	}
-	if err := d.send(target, body, attach); err != nil {
+	if command {
+		d.runCommand(name, argument, func() {
+			d.replaceDraft(authoring.Message{Attachments: message.Attachments})
+		})
+		return
+	}
+	if err := d.send(target, message, attach); err != nil {
 		d.notice(err.Error())
 		return
 	}
-	d.editor.Controller().Session().Reset("")
+	d.editor.clear()
 	delete(d.drafts, target)
 }
 
@@ -119,9 +142,19 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	action, _ := d.keys.ActionFor(key)
 	editing := d.editor.Element().FocusedWithin()
 	s.picker.cancelPress()
+	sendAndOpen := key.Mods == input.Ctrl && key.Rune == 's'
+	if editing && d.handleCompletion(key, action == sendPrompt || sendAndOpen) {
+		return true
+	}
 	switch {
 	case action == showDashboard:
 		s.picker.cancel()
+	case action == commandPalette:
+		d.runCommand("help", "", func() {})
+	case editing && action == voiceInput:
+		d.runCommand("voice", "", func() {})
+	case editing && key.Mods == input.Ctrl && key.Rune == 'o':
+		d.runCommand("attach", "", func() {})
 	case action == newSession:
 		d.dispatchIn(d.workspace)
 	case key.Is(input.Tab, 0):
@@ -156,7 +189,7 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		d.chooseWorkspace()
 	case key.Mods == input.Ctrl && key.Rune == 'w' && s.canChooseWorktree():
 		d.chooseWorktree()
-	case key.Mods == input.Ctrl && key.Rune == 's':
+	case sendAndOpen:
 		s.submitAgentInput(true)
 	case editing && action == insertNewline:
 		d.editor.Controller().Insert("\n")
@@ -171,9 +204,7 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		session, selected := s.picker.Current()
 		switch key.Rune {
 		case 'g':
-			d.byWorkspace = !d.byWorkspace
-			s.SetCatalog(s.catalog)
-			s.picker.notifySelection()
+			s.toggleGrouping()
 		case 'x':
 			if selected && session.Status == protocol.SessionStatusRunning && d.activeRunID != "" {
 				d.stopRun(session, d.activeRunID)
@@ -196,6 +227,17 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	case !editing && key.Rune == '?' && s.picker.query.Controller().Empty():
 		d.help = !d.help
 		s.Element().Invalidate()
+	case !editing && !d.vim && !d.searching && key.Mods == 0 && key.Rune == '/' && s.picker.query.Controller().Empty():
+		if d.target == (agentTarget{}) {
+			d.dispatchIn(d.workspace)
+		}
+		if !d.editor.Controller().Empty() {
+			d.runCommand("help", "", func() {})
+			break
+		}
+		d.help = false
+		_ = d.editor.Element().RequestFocusFirst()
+		d.editor.Controller().Insert(commandPrefix)
 	case !editing && d.vim && !d.searching && s.picker.query.Controller().Empty() && key.Mods == 0:
 		switch key.Rune {
 		case 'j', 'k':
@@ -219,6 +261,12 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		return false
 	}
 	return true
+}
+
+func (s *sessionCenterPane) toggleGrouping() {
+	s.dashboard.byWorkspace = !s.dashboard.byWorkspace
+	s.SetCatalog(s.catalog)
+	s.picker.notifySelection()
 }
 
 func (s *sessionCenterPane) agentInput() scene.Element {
@@ -262,6 +310,9 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 					panel.Footer = session.Model
 				}
 			}
+			if count := len(d.editor.Controller().Elements()); count != 0 {
+				panel.Footer = joinStatusLabels(fmt.Sprintf("%d attached", count), panel.Footer)
+			}
 			panel.Draw(frame.View)
 		}},
 	})
@@ -277,8 +328,20 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	line := "ctrl+g group   ctrl+l workspace"
 	hint := firstKey(d.keys, newSession) + " new   tab reply   enter open"
 	if d.editor.Element().FocusedWithin() {
-		hint = firstKey(d.keys, sendPrompt) + " send   ctrl+s send & open   tab list   esc back"
-		line = firstKey(d.keys, insertNewline) + " newline   ctrl+l workspace   " + firstKey(d.keys, searchTranscript) + " search"
+		send := firstKey(d.keys, sendPrompt)
+		hint = send + " send   ctrl+s send & open   tab list   esc back"
+		line = "@ file   / commands   ctrl+o attach   " + firstKey(d.keys, voiceInput) + " voice   " + firstKey(d.keys, insertNewline) + " newline"
+		if token, open := d.completion.popup.Token(); open {
+			line = "up/down choose   tab complete   esc dismiss"
+			switch {
+			case token.Trigger.Prefix == fileCompletionPrefix:
+				hint = send + " insert path   ctrl+o attach local file"
+			case d.completion.readyToRun():
+				hint = send + " run command"
+			default:
+				hint = send + " complete command"
+			}
+		}
 	} else {
 		if len(d.waiting) > 0 {
 			hint = firstKey(d.keys, newSession) + " new   tab review   enter open"
@@ -301,7 +364,7 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 		line = "alt+l more   " + line
 	}
 	if !d.editor.Element().FocusedWithin() {
-		for _, action := range []string{"   ctrl+t favorite", "   ctrl+r rename"} {
+		for _, action := range []string{"   " + firstKey(d.keys, commandPalette) + " commands", "   ctrl+t favorite", "   ctrl+r rename"} {
 			if text.Width(line+action) <= width {
 				line += action
 			}
@@ -320,6 +383,10 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 		"tab      Reply, review or go back",
 		"enter    Send or open the agent",
 		"ctrl+s   Send and open the agent",
+		"@        Reference a workspace file",
+		"ctrl+o   Attach a local file",
+		firstKey(s.dashboard.keys, commandPalette) + "   Search commands",
+		firstKey(s.dashboard.keys, voiceInput) + "       Dictate at the caret",
 		"ctrl+l   Choose workspace",
 	}
 	if s.dashboard.chooseWorktree != nil {

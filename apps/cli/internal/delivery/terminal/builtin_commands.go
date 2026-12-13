@@ -46,7 +46,7 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "queue", Title: "manage follow-ups waiting behind the current run"}, Run: func(a *app, _ string) error { a.queueEditor.ShowQueue(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "details", Title: "expand or collapse tool output and diffs"}, Run: func(a *app, _ string) error { a.ToggleToolDetails(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "view", Title: "open the selected transcript entry in the full reader"}, Available: availableWithReadableSelection, Run: func(a *app, _ string) error { a.OpenReader(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant() }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant(a.lifecycle.state.current.ID, a.message) }},
 		),
 		commandGroup(commandCategoryComposer,
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "voice", Title: "dictate text into the draft"}, Run: func(a *app, _ string) error { return a.startVoice() }},
@@ -65,7 +65,7 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tool-invoke", Title: "invoke a direct read-only diagnostic tool", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error { return a.screens.diagnosticTools.InvokeDiagnosticTool(argument) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "model", Title: "choose the current session model"}, Run: func(a *app, _ string) error { a.screens.options.ChooseModel(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "models", Title: "inspect runtime model capabilities and pricing"}, Run: func(a *app, _ string) error { a.screens.options.ShowModels(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "usage", Title: "inspect session and runtime usage", Arguments: extensions.OptionalArguments}, Run: func(a *app, days string) error { return a.screens.usage.ShowUsage(days) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "usage", Title: "inspect session and runtime usage", Arguments: extensions.OptionalArguments}, Run: func(a *app, days string) error { return a.screens.usage.ShowUsage(a.lifecycle.state.current.ID, days) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "roles", Title: "inspect utility and embedding model roles"}, Run: func(a *app, _ string) error { a.screens.modelConfig.ShowModelRoles(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "utility", Title: "set the utility model role", Arguments: extensions.RequiredArguments}, Run: func(a *app, target string) error {
 				return a.screens.modelConfig.SetModelRole(models.UtilityRole, target)
@@ -112,15 +112,7 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-reconnect", Title: "request an asynchronous MCP reconnect", Arguments: extensions.RequiredArguments}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.ReconnectMCPServer(server) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: mcpAuthorizationCommand, Title: "start or recover MCP authorization", Arguments: extensions.RequiredArguments}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.AuthorizeMCPServer(server) }},
 		),
-		commandGroup(commandCategoryWorkspace,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspaces", Title: "inspect runtime-known workspaces"}, Run: func(a *app, _ string) error { a.screens.inspection.ShowWorkspaces(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "changes", Title: "inspect authoritative workspace changes"}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(a *app, _ string) error { a.screens.inspection.ShowWorkspaceChanges(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "diff", Title: "inspect workspace changes; supports --base, --rows, and --limit", Arguments: extensions.OptionalArguments}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(a *app, argument string) error { return a.screens.inspection.ShowWorkspaceDiff(argument) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "preview", Title: "preview a file; supports --lines", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.PreviewWorkspaceFile(argument) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "grep", Title: "search files; supports --path, --limit and --scan-all", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.SearchWorkspace(argument) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "browse", Title: "browse files; supports --recursive, --ignored, and --glob", Arguments: extensions.OptionalArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.BrowseWorkspace(argument) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "read", Title: "read a file; supports --start, --end, and --max-bytes", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.ReadWorkspaceFile(argument) }},
-		),
+		workspaceCommands(func(a *app) string { return a.lifecycle.state.current.Workspace.Path }),
 		commandGroup(commandCategoryExtensions,
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "plugins", Title: "inspect packages on the CLI and Runtime hosts"}, Run: func(a *app, _ string) error {
 				a.screens.plugins.ShowPlugins(a.extensions, a.runtime.SupportsFeature(protocol.FeaturePlugins))
@@ -132,6 +124,20 @@ func builtinCommands() []localCommand {
 		commandGroup(commandCategoryApplication,
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "quit", Title: "leave flame", Aliases: []string{"exit"}}, Run: func(a *app, _ string) error { a.loop.Quit(); return nil }},
 		),
+	)
+}
+
+func workspaceCommands(root func(*app) string) []localCommand {
+	return commandGroup(commandCategoryWorkspace,
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspaces", Title: "inspect runtime-known workspaces"}, Run: func(a *app, _ string) error { a.screens.inspection.ShowWorkspaces(); return nil }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "changes", Title: "inspect authoritative workspace changes"}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(a *app, _ string) error { a.screens.inspection.ShowWorkspaceChanges(root(a)); return nil }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "diff", Title: "inspect workspace changes; supports --base, --rows, and --limit", Arguments: extensions.OptionalArguments}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(a *app, argument string) error { return a.screens.inspection.ShowWorkspaceDiff(root(a), argument) }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "preview", Title: "preview a file; supports --lines", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error {
+			return a.screens.inspection.PreviewWorkspaceFile(root(a), argument)
+		}},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "grep", Title: "search files; supports --path, --limit and --scan-all", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.SearchWorkspace(root(a), argument) }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "browse", Title: "browse files; supports --recursive, --ignored, and --glob", Arguments: extensions.OptionalArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.BrowseWorkspace(root(a), argument) }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "read", Title: "read a file; supports --start, --end, and --max-bytes", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.ReadWorkspaceFile(root(a), argument) }},
 	)
 }
 

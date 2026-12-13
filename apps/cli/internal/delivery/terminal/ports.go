@@ -63,7 +63,9 @@ type ApprovalPolicy interface {
 }
 
 type Workspaces interface {
+	Resolve(context.Context, string) (workspace.Workspace, error)
 	List(context.Context) ([]workspace.Summary, error)
+	FileSuggestions(context.Context, string, string) ([]string, error)
 	Diff(context.Context, workspace.DiffRequest) (workspace.Diff, error)
 	Search(context.Context, workspace.SearchRequest) (workspace.SearchResult, error)
 	Files(context.Context, workspace.FilesRequest) (workspace.FileListing, error)

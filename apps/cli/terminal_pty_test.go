@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
@@ -682,6 +684,318 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	resume := make(chan struct{})
+	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	local := t.TempDir()
+	for file, content := range map[string]string{
+		filepath.Join(local, "brief.txt"):            "LOCAL_BRIEF",
+		filepath.Join(local, "reply notes.txt"):      "QUEUED_NOTES",
+		filepath.Join(hosted.workspace, "brief.txt"): "REMOTE_BRIEF",
+	} {
+		if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 105, Rows: 27}, nil, "--cwd", local, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
+	source := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "\x0e/att")
+	waitForVisibleTerminalText(t, session, "/attach", "add arguments")
+	writeTerminalInput(t, session, "\tbrief.txt\r")
+	waitForVisibleTerminalText(t, session, "attached brief.txt", "@brief.txt")
+	writeTerminalInput(t, session, "/attach brief.txt\r")
+	waitForVisibleTerminalText(t, session, "already attached", "@brief.txt")
+	writeTerminalInput(t, session, "/files\r")
+	waitForVisibleTerminalText(t, session, "Attachments", "1. brief.txt")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "@brief.txt")
+	writeTerminalInput(t, session, "\t\t/attach reply notes.txt\r")
+	waitForVisibleTerminalText(t, session, "attached reply notes.txt", "@reply notes.txt")
+	writeTerminalInput(t, session, "\x0e")
+	waitForVisibleTerminalText(t, session, "+ New Agent", "@brief.txt")
+	writeTerminalInput(t, session, "Check brief\r")
+	waitForVisibleTerminalText(t, session, "1 running", "agent dispatched")
+	writeTerminalInput(t, session, "\ta:Check brief\t/attach reply notes.txt\r")
+	waitForVisibleTerminalText(t, session, "Queue reply", "@reply notes.txt")
+	writeTerminalInput(t, session, "Confirm scope\r")
+	waitForVisibleTerminalText(t, session, "1 queued")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("sessions = %+v, %v", page, err)
+	}
+	for _, item := range page.Items {
+		if item.ID != source.ID {
+			title := "Project review"
+			if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
+				SessionID: item.ID, ExpectedRevision: item.Revision, Title: &title,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	waitForVisibleTerminalText(t, session, "a:Check brief", "Project review", "1 queued")
+	writeTerminalInput(t, session, "/queue\r")
+	waitForVisibleTerminalText(t, session, "Queued replies", "Confirm scope", "reply notes.txt")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Project review", "1 queued")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "You · Confirm scope", "All clear", "0 running")
+	for _, item := range page.Items {
+		snapshot, err := connection.ReadSessionTranscript(t.Context(), item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var prompts []string
+		for _, block := range snapshot.Transcript {
+			if block.Kind == conversation.BlockUser {
+				prompts = append(prompts, block.Text)
+			}
+		}
+		if item.ID == source.ID {
+			if len(prompts) != 0 {
+				t.Fatalf("source received %q", prompts)
+			}
+			continue
+		}
+		if len(prompts) != 2 || !strings.Contains(prompts[0], "LOCAL_BRIEF") || strings.Contains(prompts[0], "QUEUED_NOTES") ||
+			!strings.Contains(prompts[1], "QUEUED_NOTES") || strings.Contains(prompts[1], "LOCAL_BRIEF") ||
+			strings.Contains(strings.Join(prompts, ""), "REMOTE_BRIEF") {
+			t.Fatalf("unexpected attachment delivery: %q", prompts)
+		}
+	}
+	writeTerminalInput(t, session, "\t\x06here\t")
+	waitForVisibleTerminalText(t, session, "@reply notes.txt", "Reply ·")
+	writeTerminalInput(t, session, "/det")
+	waitForVisibleTerminalText(t, session, "/detach", "add arguments")
+	writeTerminalInput(t, session, "\t1\r")
+	waitForVisibleTerminalText(t, session, "detached reply notes.txt")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	local := t.TempDir()
+	project := filepath.Join(hosted.workspace, "mobile")
+	if err := os.MkdirAll(filepath.Join(project, "文档"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{
+		filepath.Join(project, "Release notes.md"), filepath.Join(project, "文档", "设计.md"),
+		filepath.Join(local, "Release notes.md"), filepath.Join(local, "Local.md"),
+	} {
+		if err := os.WriteFile(file, []byte("private contents"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	other, err := connection.CreateSession(t.Context(), project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := "Mobile QA"
+	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
+		SessionID: other.ID, ExpectedRevision: other.Revision, Title: &title,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 104, Rows: 27}, nil, "--cwd", local, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "Mobile QA")
+	writeTerminalInput(t, session, "\x0c")
+	waitForVisibleTerminalText(t, session, "Workspaces", "mobile")
+	writeTerminalInput(t, session, "mobile\r")
+	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "Dispatch a new agent")
+	writeTerminalInput(t, session, "Check @Rel")
+	waitForVisibleTerminalText(t, session, "files · mobile", "@Release notes.md", "tab reference")
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "Check @\"Release notes.md\"")
+	writeTerminalInput(t, session, "\ta:Mobile QA\tReview @设")
+	waitForVisibleTerminalText(t, session, "Reply · Mobile QA", "@文档/设计.md", "tab reference")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Review @设", "enter send")
+	writeTerminalInput(t, session, "计")
+	waitForVisibleTerminalText(t, session, "@文档/设计.md", "tab reference")
+	writeTerminalInput(t, session, "\tplease\r")
+	waitForVisibleTerminalText(t, session, "You · Review @文档/设计.md please", "input received")
+	writeTerminalInput(t, session, "\x0e")
+	waitForVisibleTerminalText(t, session, "Check @\"Release notes.md\"")
+	writeTerminalInput(t, session, "now\r")
+	waitForVisibleTerminalText(t, session, "3 idle", "agent dispatched")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 3 {
+		t.Fatalf("sessions = %+v, %v", page, err)
+	}
+	for _, item := range page.Items {
+		if item.Workspace.Path != other.Workspace.Path {
+			continue
+		}
+		snapshot, err := connection.ReadSessionTranscript(t.Context(), item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "Check @\"Release notes.md\" now"
+		if item.ID == other.ID {
+			want = "Review @文档/设计.md please"
+		}
+		if !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+			return block.Kind == conversation.BlockUser && block.Text == want
+		}) {
+			t.Fatalf("missing workspace reference %q in %v", want, snapshot.Transcript)
+		}
+	}
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	project := filepath.Join(hosted.workspace, "mobile")
+	if err := os.Mkdir(project, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for directory, contents := range map[string]string{hosted.workspace: "ROOT_VERSION", project: "MOBILE_VERSION"} {
+		if err := os.WriteFile(filepath.Join(directory, "plan.md"), []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 111, Rows: 29}, nil, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
+	source := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "\x0e/cd missing\r")
+	waitForVisibleTerminalText(t, session, "workspace unavailable", "Dispatch a new agent")
+	writeTerminalInput(t, session, "/cd mobile\r")
+	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "Dispatch a new agent")
+	writeTerminalInput(t, session, "/preview @pl")
+	waitForVisibleTerminalText(t, session, "files · mobile", "@plan.md", "tab path")
+	writeTerminalInput(t, session, "\t\r")
+	waitForVisibleTerminalText(t, session, "File preview", "MOBILE_VERSION")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Dispatch in mobile")
+	writeTerminalInput(t, session, "/rename Wrong target\r")
+	waitForVisibleTerminalText(t, session, "/rename unavailable", "/rename Wrong target")
+	writeTerminalInput(t, session, "\x15/usage\r")
+	waitForVisibleTerminalText(t, session, "Runtime usage", "Runtime total")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Dispatch in mobile")
+	writeTerminalInput(t, session, "Mobile run\r")
+	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
+	writeTerminalInput(t, session, "\ta:Mobile run\t/read plan.md\r")
+	waitForVisibleTerminalText(t, session, "Workspace file", "MOBILE_VERSION")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Reply ·")
+	writeTerminalInput(t, session, "/help\r")
+	waitForVisibleTerminalText(t, session, "Agent commands", "search commands")
+	writeTerminalInput(t, session, "rename\r")
+	waitForVisibleTerminalText(t, session, "❯ /rename")
+	writeTerminalInput(t, session, "Phone QA\r")
+	waitForVisibleTerminalText(t, session, "renaming session complete", "Phone QA")
+	writeTerminalInput(t, session, "/pin\r")
+	waitForVisibleTerminalText(t, session, "updating favorite complete")
+	writeTerminalInput(t, session, "retain this draft\x10")
+	waitForVisibleTerminalText(t, session, "Agent commands", "search commands")
+	writeTerminalInput(t, session, "rename\r")
+	waitForVisibleTerminalText(t, session, "finish the current draft", "retain this draft")
+	writeTerminalInput(t, session, "\x15/unknown-dispatch\r")
+	waitForVisibleTerminalText(t, session, "unknown command", "❯ /unknown-dispatch")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("sessions = %+v, %v", page, err)
+	}
+	for _, item := range page.Items {
+		snapshot, err := connection.GetSession(t.Context(), item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if item.ID == source.ID {
+			if item.Title != source.Title || item.Favorite || len(snapshot.Runs) != 0 {
+				t.Fatalf("dashboard command changed foreground session: %+v", snapshot)
+			}
+		} else if item.Title != "Phone QA" || !item.Favorite || len(snapshot.Runs) != 1 {
+			t.Fatalf("agent command missed its target: %+v", snapshot)
+		}
+	}
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	provider := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(provider.Close)
+	dir := t.TempDir()
+	hosted := hostedTestRuntime{workspace: dir, endpoint: runtimefixture.StartService(t, dir, terminalTestEnvironment(t, map[string]string{
+		"FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5",
+		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": provider.URL,
+	}))}
+	pixel, err := base64.StdEncoding.DecodeString(transparentPixel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "diagram.png")
+	if err := os.WriteFile(path, pixel, 0600); err != nil {
+		t.Fatal(err)
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 27}, nil, "--cwd", dir, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard")
+	source := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "\x0e/attach diagram.png\r")
+	waitForVisibleTerminalText(t, session, "attached diagram.png", "image/png")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "Review diagram\r")
+	waitForVisibleTerminalText(t, session, "ctrl+y to review", "read attachment")
+	if current := readPTYSession(t, connection); current.Session.ID != source.ID || len(current.Runs) != 0 {
+		t.Fatal("dispatched partial input without the required image")
+	}
+	if err := os.WriteFile(path, pixel, 0600); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "\t\x19")
+	waitForVisibleTerminalText(t, session, "Pending new agents", "Review diagram")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Retry the original prompt?", "diagram.png")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "agent dispatched", "2 idle")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("sessions after retry = %+v, %v", page, err)
+	}
+	for _, item := range page.Items {
+		if item.ID == source.ID {
+			continue
+		}
+		snapshot, err := connection.ReadSessionTranscript(t.Context(), item.ID)
+		if err != nil || len(snapshot.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+			return block.Kind == conversation.BlockUser && block.Text == "Review diagram" &&
+				len(block.Images) == 1 && bytes.Equal(block.Images[0].Data, pixel)
+		}) {
+			t.Fatalf("missing or duplicated recovered image in %s: %v", item.ID, err)
+		}
+	}
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraft(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
@@ -871,18 +1185,78 @@ func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func dictationEnvironment(t *testing.T) map[string]string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "speech to text")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nwhile read -r line; do :; done\nprintf '你好 world\\n'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	return map[string]string{
+		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_VOICE_COMMAND": path,
+	}
+}
+
+func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	local := t.TempDir()
+	for _, filename := range []string{"brief notes.md", "extra.txt"} {
+		if err := os.WriteFile(filepath.Join(local, filename), []byte("attachment contents"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 101, Rows: 25}, dictationEnvironment(t), "--cwd", local, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
+	writeTerminalInput(t, session, "/att")
+	waitForVisibleTerminalText(t, session, "/attach", "complete command")
+	writeTerminalInput(t, session, "\t@extra")
+	waitForVisibleTerminalText(t, session, "local files", "@extra.txt", "tab path")
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "/attach extra.txt", "enter send")
+	writeTerminalInput(t, session, "\x15\x0e/attach\r")
+	waitForVisibleTerminalText(t, session, "Attach local file", "brief notes.md", "extra.txt")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Dispatch a new agent", "enter send")
+	writeTerminalInput(t, session, "Review \x0f")
+	waitForVisibleTerminalText(t, session, "Attach local file", "search local files")
+	writeTerminalInput(t, session, "brf")
+	waitForVisibleTerminalText(t, session, "❯ brf", "brief notes.md", "1/1")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "attached brief notes.md", "Review @brief notes.md")
+	const f8 = "\x1b[19~"
+	writeTerminalInput(t, session, f8)
+	waitForVisibleTerminalText(t, session, "Listening", "esc discard")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "voice input added to draft", "Review @brief notes.md 你好 world")
+	writeTerminalInput(t, session, "\t\t/voice\r")
+	waitForVisibleTerminalText(t, session, "Listening")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Reply to this agent", "enter send")
+	if snapshot := readPTYSession(t, connection); len(snapshot.Runs) != 0 {
+		t.Fatalf("draft editing sent a prompt: %+v", snapshot)
+	}
+	writeTerminalInput(t, session, "\x0e")
+	waitForVisibleTerminalText(t, session, "Review 你好 world", "@brief notes.md")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
+	writeTerminalInput(t, session, "/history\r")
+	waitForVisibleTerminalText(t, session, "Prompt history", "Review 你好 world", "@brief notes.md")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "+ New Agent", "enter send", "@brief notes.md", "Review 你好 world")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
 	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	path := filepath.Join(t.TempDir(), "speech to text")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nwhile read -r line; do :; done\nprintf '你好 world\\n'\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 99, Rows: 22}, map[string]string{
-		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_VOICE_COMMAND": path,
-	})
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 99, Rows: 22}, dictationEnvironment(t))
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	const f8 = "\x1b[19~"
 	writeTerminalInput(t, session, "before !\x1b[D"+f8)

@@ -168,7 +168,7 @@ func (r *Connection) Search(ctx context.Context, request workspace.SearchRequest
 	return result, nil
 }
 
-func validateFilePage(page *protocol.FileListPage, cursor string) error {
+func validateFilePage(page *protocol.FileListPage, cursor string, limit int) error {
 	if page == nil {
 		return runtimeContractViolation("list workspace files after cursor %q returned a nil page", cursor)
 	}
@@ -176,10 +176,31 @@ func validateFilePage(page *protocol.FileListPage, cursor string) error {
 	if coverage.ScannedEntries < len(page.Data) || coverage.ExcludedEntries < 0 || coverage.ExcludedEntries > coverage.ScannedEntries || (page.NextCursor == "" && coverage.BudgetExhausted) {
 		return runtimeContractViolation("list workspace files returned inconsistent coverage")
 	}
-	if len(page.Data) > workspaceFilePageLimit {
-		return runtimeContractViolation("list workspace files returned %d rows for limit %d", len(page.Data), workspaceFilePageLimit)
+	if len(page.Data) > limit {
+		return runtimeContractViolation("list workspace files returned %d rows for limit %d", len(page.Data), limit)
 	}
 	return nil
+}
+
+func (r *Connection) FileSuggestions(ctx context.Context, root, query string) ([]string, error) {
+	const limit = 20
+	page, err := r.client.ListWorkspaceFiles(ctx, protocol.ListFilesRequest{
+		Workspace: protocol.WorkspaceRef{Path: root}, NameQuery: &query,
+		PageQuery: protocol.PageQuery{Limit: new(limit)},
+	}, r.callOptions())
+	if err != nil {
+		return nil, classifyError(err)
+	}
+	if err := validateFilePage(page, "", limit); err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, entry := range page.Data {
+		if entry.Type == protocol.FileEntryFile {
+			files = append(files, entry.Path)
+		}
+	}
+	return files, nil
 }
 
 func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) (workspace.FileListing, error) {
@@ -200,7 +221,7 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 		if err != nil {
 			return workspace.FileListing{}, classifyError(err)
 		}
-		if err := validateFilePage(page, pages.Cursor()); err != nil {
+		if err := validateFilePage(page, pages.Cursor(), workspaceFilePageLimit); err != nil {
 			return workspace.FileListing{}, err
 		}
 		for _, entry := range page.Data {

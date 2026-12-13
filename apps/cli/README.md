@@ -160,7 +160,11 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | Answer a waiting agent | `Tab` opens its approval or question form. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard without answering. |
 | Send and open the agent | `Ctrl+S` in the dispatch or reply box |
 | Insert a line break | `Shift+Enter` or `Alt+Enter` |
-| Return to the list with a draft | `Tab` or `Esc`. The dashboard keeps separate text drafts for each agent and dispatch workspace until the terminal exits. |
+| Return to the list with a draft | `Tab` or `Esc`. The dashboard keeps separate drafts and attachments for each agent and dispatch workspace until the terminal exits. |
+| Attach local files | Press `Ctrl+O` while writing, run `/attach` to search, or enter `/attach <path>` for a text file or image. Use `/attachments` or `/files` to inspect, and `/detach <number, name or all>` to remove. |
+| Dictate or restore input | `F8` or `/voice` starts dictation at the caret. `/history` restores a prior prompt and its attachments into an empty draft. Review before sending. |
+| Reference a file in the target workspace | Type `@` and part of a path. The suggestions follow the dispatch workspace or the agent you are replying to. Accepting inserts a relative path such as `@"Release notes.md"` without uploading the file. |
+| Complete a command or reference | Start a command with `/`. Use the arrows and `Tab` to complete, or `Esc` to dismiss the menu and keep writing. `Ctrl+P` or `/help` opens the searchable command list. In the list, `/` starts a command unless you are searching or using Vim navigation. |
 | Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
 | Open a session | `Enter` in the list or an empty reply |
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |
@@ -171,17 +175,37 @@ Use `s:running`, `s:waiting` or `s:idle` to filter by Runtime status. Idle
 agents show their last root outcome when available. Filter those results with
 `s:completed`, `s:failed`, `s:timedOut`, `s:canceled` or `s:lost`. Use `a:parser`
 to match part of a name. A newly dispatched agent shows its first prompt line
-until Runtime supplies a title or you leave the dashboard. Press `Ctrl+F`
+until Runtime supplies a title. Its opening label stays searchable for this
+dashboard visit so a title change keeps the task in view. Press `Ctrl+F`
 in the list to clear a filter. A `+2` beside a status dot means two replies
 are queued for that agent.
+
+Use `/new` to start a draft and `/workspace` to choose where it will run.
+`/cd mobile` resolves a child directory on the Runtime host. An absolute path
+also works. `/worktree` opens the Git worktree picker and `/resume` searches
+the loaded agents. Use `/group`, `/pending`, `/shortcuts` and `/vim-mode`
+from either input.
+
+`/browse`, `/grep`, `/preview`, `/read`, `/diff` and `/changes` use the target
+workspace. `/usage [days]` shows Runtime totals and includes the selected
+session when replying. In a reply, use `/queue` to inspect waiting prompts,
+`/copy-last` to copy the last answer, or `/open`, `/pin`, `/rename <title>`,
+`/stop` and `/delete` to manage the selected agent. Stopping and deleting
+require confirmation. Commands unavailable here stay in the input for editing.
 
 The worktree picker requires Git support in Runtime. New worktrees contain
 committed files only. The selected directory stays active for further dispatches
 in this dashboard. Choose another worktree to isolate the next task. Closing
 the dashboard leaves created worktrees in place.
 
-Dashboard messages are plain text. Open the session for slash commands and
-attachments. The Workbench keeps draining background
+Relative attachment paths start in the CLI's local directory (`--cwd`).
+`/attach @` completes paths there. In `/read @`, `/preview @` and `/diff @`,
+the same key completes a path in the target Runtime workspace.
+Queued prompts keep their paths until dispatch. If a new agent cannot read
+a file, restore it and use `Ctrl+Y` in the list to review and retry the
+original prompt. A submitted command reuses its captured files on replay.
+
+The Workbench keeps draining background
 replies after you close the dashboard. If you quit the terminal, accepted Runs
 continue in Runtime. Reopen a session to recover its pending queue. Resolve
 pending decisions and local queued work before leaving the attached session.

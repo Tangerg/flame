@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
 func (c *promptComposer) moveDraftToHistory(message authoring.Message) error {
@@ -70,18 +71,39 @@ func (c *promptComposer) toggleStash() error {
 	return nil
 }
 
+func (a *app) newPromptHistory(choose func(authoring.Message)) *pickerDialog[authoring.Message] {
+	return newPickerDialog(pickerDialogConfig[authoring.Message]{
+		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: "Prompt history", search: "search prompts",
+		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
+		label: func(message authoring.Message) string { return statusLineText(message.Text) },
+		detail: func(message authoring.Message) string {
+			if len(message.Attachments) == 0 {
+				return ""
+			}
+			return "@" + message.Attachments[0].Name + format.Separator + countedNoun(len(message.Attachments), attachmentNoun)
+		},
+		choose: choose,
+	})
+}
+
 func (a *app) showPromptHistory() {
 	if !a.composer.Controller().Empty() {
 		a.message("stash the current draft before opening prompt history")
 		return
 	}
+	if err := a.openPromptHistory(a.history); err != nil {
+		a.message(err.Error())
+	}
+}
+
+func (a *app) openPromptHistory(picker *pickerDialog[authoring.Message]) error {
 	entries := a.workbench.History()
 	if len(entries) == 0 {
-		a.message("prompt history is empty")
-		return
+		return errors.New("prompt history is empty")
 	}
 	slices.Reverse(entries)
-	a.history.show(entries)
+	picker.show(entries)
+	return nil
 }
 
 func (c *promptComposer) showPromptStashes() {
@@ -92,7 +114,7 @@ func (c *promptComposer) showPromptStashes() {
 	}
 	lines := make([]string, 0, len(stashes))
 	for index, stash := range stashes {
-		lines = append(lines, fmt.Sprintf("%d. %s · %s · %s", index+1, stash.ID, compactRelativeAge(stash.CreatedAt), promptSummary(stash)))
+		lines = append(lines, fmt.Sprintf("%d. %s · %s · %s", index+1, stash.ID, compactRelativeAge(stash.CreatedAt), promptSummary(stash.Message)))
 	}
 	c.appendNote("prompt stashes", strings.Join(lines, "\n"))
 }
@@ -151,19 +173,19 @@ func (c *promptComposer) findPromptStash(identity string) (workbench.Stash, erro
 	}
 }
 
-func promptSummary(stash workbench.Stash) string {
-	text := strings.TrimSpace(stash.Message.Text)
+func promptSummary(message authoring.Message) string {
+	text := strings.TrimSpace(message.Text)
 	if line, _, ok := strings.Cut(text, "\n"); ok {
 		text = strings.TrimSpace(line)
 	}
-	if text == "" && len(stash.Message.Attachments) > 0 {
-		text = "@" + stash.Message.Attachments[0].Name
+	if text == "" && len(message.Attachments) > 0 {
+		text = "@" + message.Attachments[0].Name
 	}
 	if text == "" {
 		text = "empty prompt"
 	}
-	if len(stash.Message.Attachments) > 0 {
-		text += format.Separator + countedNoun(len(stash.Message.Attachments), attachmentNoun)
+	if len(message.Attachments) > 0 {
+		text += format.Separator + countedNoun(len(message.Attachments), attachmentNoun)
 	}
 	return text
 }

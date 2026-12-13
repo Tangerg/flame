@@ -73,6 +73,8 @@ func (b *sessionBrowser) dismissCatalog() {
 func (b *sessionBrowser) stopCatalogReads() {
 	if b.pane != nil && b.pane.dashboard != nil {
 		b.pane.dashboard.saveDraft()
+		b.pane.dashboard.completion.dismiss()
+		b.pane.dashboard.inputDialog.Dismiss()
 	}
 	b.tasks.operations.Cancel(sessionPreviewOperation)
 	b.tasks.operations.Cancel(sessionCatalogOperation)

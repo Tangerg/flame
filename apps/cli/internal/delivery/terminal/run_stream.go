@@ -54,18 +54,22 @@ func (a *activeDurationClock) elapsed(at time.Time) time.Duration {
 	return a.carried + current
 }
 
+func preparePromptInput(runtime Runtime, store *workbench.Store, message authoring.Message) func(context.Context) (*workbench.PreparedAttachments, error) {
+	return func(ctx context.Context) (*workbench.PreparedAttachments, error) {
+		attachments, err := runtime.CaptureAttachments(ctx, message)
+		if err != nil {
+			return nil, err
+		}
+		return store.PrepareAttachments(ctx, message, attachments)
+	}
+}
+
 func (r *runs) startQueuedRun(pending workbench.PendingRun, status string) bool {
 	if pending.Dispatch != nil {
 		return r.startPreparedRun(pending, nil, status)
 	}
 	started := r.tasks.sessionFence(inputPreparationOperation,
-		func(ctx context.Context) (*workbench.PreparedAttachments, error) {
-			attachments, err := r.runtime.CaptureAttachments(ctx, pending.Command.Message)
-			if err != nil {
-				return nil, err
-			}
-			return r.workbench.PrepareAttachments(ctx, pending.Command.Message, attachments)
-		},
+		preparePromptInput(r.runtime, r.workbench, pending.Command.Message),
 		func(prepared *workbench.PreparedAttachments, err error) {
 			if err == nil && r.startPreparedRun(pending, prepared, status) {
 				return

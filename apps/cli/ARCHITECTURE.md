@@ -63,7 +63,11 @@ CLI Domain types are behavior-rich only for CLI-owned invariants. A draft, queue
 Oolong's Editor owns completion tokens, including their line and byte range. The
 terminal captures those tokens for asynchronous candidates and reads the current
 Editor token before acceptance; moving to an identical token on another line
-cannot accept the earlier offer. Transcript rendering and hit testing consume
+cannot accept the earlier offer. The foreground prompt and the dashboard's
+`/attach` command use the local attachment resolver. Dashboard references and
+file inspection commands use one ranked page of Runtime file names and insert
+only text. A target change retires the lookup even if the new editor token
+is identical. Transcript rendering and hit testing consume
 Oolong's layout snapshot instead of maintaining another geometry owner.
 
 ## Runtime path
@@ -198,7 +202,14 @@ Local opening, cancellation, queued input and interrupt obligations block that
 transfer. The lifecycle checks again when the destination snapshot arrives.
 
 Dashboard drafts stay in the terminal, keyed by reply Session or new-agent
-workspace. Submitting independent text appends to the same Workbench FIFO
+workspace. Both editors represent files as atomic elements backed by local
+attachment metadata. A target change saves the authored message and replaces
+the editor contents and undo history together. The dashboard registers a
+scoped command catalog. Workspace reads capture the target directory, and
+Session actions require the reply target to match the selected row. The
+command palette and slash completion query that same catalog.
+
+Each independent prompt enters the same Workbench FIFO
 without consuming the Session editor's draft. An opening command carries
 the chosen workspace and original Session and Run IDs together. The dashboard
 can therefore recover an unconfirmed opening even before a catalog row exists.
@@ -211,7 +222,10 @@ result cannot redirect a different target or a newly edited draft.
 
 Only the attached Session uses the live conversation and stream follower.
 For each other queue submitted during this terminal lifetime the Session
-browser owns a separate application lease. It releases the stream on Start
+browser owns a separate application lease. It reserves the queue head while
+the same preparation used for foreground prompts captures files. A failed
+read releases the reservation without admitting a partial command. The
+browser releases the stream on Start
 acknowledgement and settles the exact Workbench command. Runtime changes
 trigger a fresh Session read before the next queued turn. A definitive busy
 refusal returns the head to the queue for a backed-off read. An uncertain

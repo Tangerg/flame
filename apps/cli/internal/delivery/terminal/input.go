@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 )
@@ -96,13 +95,8 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	}
 	switch action {
 	case sendPrompt:
-		if a.completion.popup.Open() {
-			if !a.completion.readyToRun() {
-				return a.completion.popup.Do(base.Accept)
-			}
-			if !a.completion.popup.Dismiss() {
-				return true
-			}
+		if a.completion.handleSend() {
+			return true
 		}
 		a.submit()
 		return true

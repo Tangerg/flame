@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/extensions/highlight"
@@ -209,11 +208,12 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.tasks = taskRunner{operations: a.operations, dispatch: loop.Dispatcher(), scene: loop.Scene(), settled: func() { a.runs.drainQueue() }}
 	a.runs.tasks = a.tasks
 	a.composer = &promptComposer{
-		attachments: cfg.attachments, workbench: cfg.workbench, session: &a.lifecycle.state,
+		composerContent: composerContent{ctx: cfg.context, attachments: cfg.attachments, validate: a.validateMessageCapabilities},
+		workbench:       cfg.workbench, session: &a.lifecycle.state,
 		editor: cfg.editor, terminal: loop.Session(), localDirectory: cfg.localDirectory,
-		busy: func() bool { return a.runs.blocksAdmission() },
-		ctx:  cfg.context, after: a.after, closed: func() bool { return a.closed },
-		notify: a.message, report: a.reportWorkbenchIssue, validate: a.validateMessageCapabilities,
+		busy:  func() bool { return a.runs.blocksAdmission() },
+		after: a.after, closed: func() bool { return a.closed },
+		notify: a.message, report: a.reportWorkbenchIssue,
 		appendNote: a.appendNote,
 		cleared:    a.confirmation.Reset,
 	}
@@ -332,7 +332,8 @@ func (a *app) configureComposer(appearance terminalAppearance, keys *keymap.Map,
 
 func (a *app) configureCompletion(appearance terminalAppearance) {
 	a.completion = newPromptCompletion(promptCompletionConfig{
-		composer: a.composer, tasks: a.tasks, commands: &a.commands, theme: appearance.theme, glyphs: appearance.glyphs,
+		editor: &a.composer.composerContent, files: a.composer.localFileCompletion, slot: completionOperation,
+		tasks: a.tasks, commands: &a.commands, theme: appearance.theme, glyphs: appearance.glyphs,
 		notify:       a.message,
 		availability: func(name string) extensions.CommandAvailability { return a.commands.availability(name, a) },
 	})
@@ -371,38 +372,16 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
-	a.history = newPickerDialog(pickerDialogConfig[authoring.Message]{
-		stack: &a.stack, theme: theme, glyphs: glyphs, title: "Prompt history", search: "search prompts",
-		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label: func(message authoring.Message) string { return statusLineText(message.Text) },
-		detail: func(message authoring.Message) string {
-			if len(message.Attachments) == 0 {
-				return ""
-			}
-			return "@" + message.Attachments[0].Name + format.Separator + countedNoun(len(message.Attachments), attachmentNoun)
-		},
-		choose: func(message authoring.Message) {
-			a.composer.replaceDraft(message)
-			a.shell.FocusPrompt()
-		},
+	a.history = a.newPromptHistory(func(message authoring.Message) {
+		a.composer.replaceDraft(message)
+		a.shell.FocusPrompt()
 	})
-	a.palette = newPickerDialog(pickerDialogConfig[commandPaletteItem]{
-		stack: &a.stack, theme: theme, glyphs: glyphs, title: "Commands", search: "search commands",
-		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label: func(item commandPaletteItem) string { return "/" + item.command.Name },
-		detail: func(item commandPaletteItem) string {
-			if !item.availability.Enabled() {
-				return item.category + " · unavailable: " + item.availability.Reason()
-			}
-			return item.category + format.Separator + item.command.Title
-		},
-		choose: a.chooseCommand,
-	})
+	a.palette = a.newCommandPalette("Commands", a.chooseCommand)
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
 	a.confirm = &confirmPrompt{stack: &a.stack, theme: theme, glyphs: glyphs, session: &a.lifecycle.state}
 	a.reader = newReaderSurface(readerSurfaceConfig{
 		theme: theme, glyphs: glyphs, syntax: a.syntax, stack: &a.stack, loop: a.loop,
-		tasks: a.tasks, status: a.status, message: a.message,
+		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
 	})
 	a.search.listen()
 	a.setWindowTitle()
@@ -423,7 +402,7 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 
 func (a *app) buildSessionPicker(theme kit.Theme, glyphs kit.Glyphs, replayPolicy mutation.ReplayPolicy) {
 	a.sessions = &sessionBrowser{
-		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]string),
+		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]authoring.Message),
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, status: a.status, stack: &a.stack, theme: theme, glyphs: glyphs,
 		clipboard: a.loop.Clipboard(), notify: a.message, observing: a.runs.observing, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },

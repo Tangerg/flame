@@ -25,8 +25,11 @@ type agentDelivery struct {
 	conflicts int
 }
 
-func (a *app) sendAgentPrompt(target agentTarget, body string, attach bool) error {
+func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, attach bool) error {
 	b := a.sessions
+	if err := a.validateMessageCapabilities(message); err != nil {
+		return err
+	}
 	if a.operations.Active(sessionChangeOperation) {
 		return sessionChangeOperation.busy()
 	}
@@ -54,7 +57,7 @@ func (a *app) sendAgentPrompt(target agentTarget, body string, attach bool) erro
 		}
 	}
 	if err := a.queue.EnqueueIndependent(authoring.RunDraft{
-		RunStartParameters: params, Message: authoring.Message{Text: body},
+		RunStartParameters: params, Message: message,
 	}); err != nil {
 		return err
 	}
@@ -79,7 +82,7 @@ func (a *app) sendAgentPrompt(target agentTarget, body string, attach bool) erro
 		delivery.attach = b.pane.dashboard
 	}
 	if params.Opening != nil {
-		b.pane.dashboard.showOpening(id, body)
+		b.pane.dashboard.showOpening(id, message)
 		b.catalogNotice("dispatching new agent")
 		b.startAgentTurn(id)
 	} else {
@@ -132,16 +135,31 @@ func (b *sessionBrowser) startAgentTurn(id string) {
 	if !ok {
 		return
 	}
-	guard, err := b.replayPolicy.NewGuard()
-	if err == nil {
-		head, err = queue.PrepareDispatch(id, head.Command.CommandID, guard, nil)
-	}
-	if err != nil {
+	slot := b.deliveries[id].slot
+	if !b.tasks.application(slot, preparePromptInput(b.runtime, b.workbench, head.Command.Message),
+		func(prepared *workbench.PreparedAttachments, err error) {
+			if err == nil {
+				head, err = b.stageAgentTurn(head.Command, prepared)
+			}
+			if err != nil {
+				queue.ReleasePreparation(id)
+				b.pauseDelivery(id, err)
+				return
+			}
+			b.deliverAgentTurn(head)
+		},
+	) {
 		queue.ReleasePreparation(id)
-		b.pauseDelivery(id, err)
-		return
+		b.pauseDelivery(id, slot.busy())
 	}
-	b.deliverAgentTurn(head)
+}
+
+func (b *sessionBrowser) stageAgentTurn(command authoring.RunDraft, prepared *workbench.PreparedAttachments) (workbench.PendingRun, error) {
+	guard, err := b.replayPolicy.NewGuard()
+	if err != nil {
+		return workbench.PendingRun{}, err
+	}
+	return b.workbench.Queue().PrepareDispatch(command.SessionID, command.CommandID, guard, prepared)
 }
 
 func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
@@ -264,13 +282,16 @@ func (a *app) reviewAgentOpenings() {
 		stack: b.stack, theme: b.theme, glyphs: b.glyphs, title: "Pending new agents", search: "search prompts",
 		where: layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 		label: func(head workbench.PendingRun) string {
-			return shortIdentity(head.Command.SessionID) + " · " + statusLineText(head.Command.Message.Text)
+			return shortIdentity(head.Command.SessionID) + " · " + statusLineText(promptSummary(head.Command.Message))
 		},
 		detail: func(head workbench.PendingRun) string { return head.Command.Opening.Workspace },
 		choose: func(head workbench.PendingRun) {
 			command := head.Command
 			id := command.SessionID
 			content := command.Opening.Workspace + "\n\n" + command.Message.Text
+			if len(command.Message.Attachments) != 0 {
+				content += "\n\n" + strings.Join(attachmentLines(command.Message), "\n")
+			}
 			a.confirm.ask("Pending agent", "Retry the original prompt?", "Retry", content, func() {
 				current, ok := a.queue.Head(id)
 				if !ok || current.Command.CommandID != command.CommandID || b.deliveries[id] != nil {
