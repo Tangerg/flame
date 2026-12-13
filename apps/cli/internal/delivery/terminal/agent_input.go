@@ -285,19 +285,27 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 		} else if d.activeRunID != "" {
 			hint += "   ctrl+x stop"
 		}
-		if d.vim {
-			hint += "   j/k move   / search"
+		const movement, help, back = "   j/k move   / search", "   ? help", "   esc back"
+		if d.vim && text.Width(hint+movement+help+back) <= width {
+			hint += movement
 		}
-		hint += "   ? help   esc back"
+		hint += help
+		if text.Width(hint+back) <= width {
+			hint += back
+		}
 	}
 	if s.canChooseWorktree() {
 		line += "   ctrl+w worktree"
 	}
-	if !d.editor.Element().FocusedWithin() {
-		line += "   ctrl+t favorite   ctrl+r rename"
-	}
 	if s.catalog.traversal.Cursor() != "" {
 		line = "alt+l more   " + line
+	}
+	if !d.editor.Element().FocusedWithin() {
+		for _, action := range []string{"   ctrl+t favorite", "   ctrl+r rename"} {
+			if text.Width(line+action) <= width {
+				line += action
+			}
+		}
 	}
 	if height >= 2 {
 		text.Of(line, s.theme.Context).Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, 0)
@@ -312,13 +320,13 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 		"tab      Reply, review or go back",
 		"enter    Send or open the agent",
 		"ctrl+s   Send and open the agent",
-		"ctrl+l   Choose dispatch workspace",
+		"ctrl+l   Choose workspace",
 	}
 	if s.dashboard.chooseWorktree != nil {
 		rows = append(rows, "ctrl+w   Choose a Git worktree")
 	}
 	rows = append(rows,
-		firstKey(s.dashboard.keys, searchTranscript)+"   Search · s:state or a:name",
+		firstKey(s.dashboard.keys, searchTranscript)+"   Filter s:state a:name",
 		"ctrl+g   Group agents",
 		"ctrl+t   Toggle favorite",
 		"ctrl+r   Rename agent",
