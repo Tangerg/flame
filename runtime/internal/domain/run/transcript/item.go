@@ -237,6 +237,10 @@ func (i Item) settleToolCall(
 	call.Invocation = invocation
 	call.FinishedAt = finishedAt.UTC()
 	call.ExecutionDuration = executionDuration
+	if failure != nil && failure.Kind == tool.FailureRejected && call.Approval != nil && call.Approval.Decision == approval.Deny {
+		// The model receives feedback even when the user supplied no reason.
+		failure = &tool.Failure{Kind: tool.FailureRejected, Detail: call.Approval.Reason}
+	}
 	call.Failure = failure
 	state, err := i.with(status, call)
 	if err != nil {

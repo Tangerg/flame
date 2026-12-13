@@ -732,7 +732,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         createdAt: absent(),
         droppedMessages: absent(),
         error: fields({
-          type: enumOf(["internal_error", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"]),
+          type: enumOf(["internal_error", "tool_rejected", "tool_failed", "child_run_canceled", "tool_canceled"]),
         }, []),
         input: absent(),
         inputOrigin: absent(),
@@ -872,7 +872,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ),
     ifThen(
       fields({
-        type: literal("denied_by_user"),
+        type: literal("tool_rejected"),
       }, ["type"]),
       fields({
         retryAfterSeconds: absent(),
@@ -903,7 +903,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
-  ArtifactProblemType: enumOf(["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"]),
+  ArtifactProblemType: enumOf(["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit", "tool_rejected", "tool_failed", "child_run_canceled", "tool_canceled"]),
   ArtifactRun: allOf([
     object({
       capabilities: ref(() => CHECKS.RunCapabilities),
@@ -3472,13 +3472,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
-        type: literal("denied_by_user"),
-      }, ["type"]),
-      fields({
-        activeRun: absent(),
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
         type: literal("export_too_large"),
       }, ["type"]),
       fields({
@@ -3817,6 +3810,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("tool_failed"),
+      }, ["type"]),
+      fields({
+        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("tool_rejected"),
       }, ["type"]),
       fields({
         activeRun: absent(),

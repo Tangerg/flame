@@ -68,7 +68,6 @@ type toolResultPresentation struct {
 	offload      *transcript.ToolResultOffload
 	outputText   string
 	mutatedPaths []string
-	failure      *tool.Failure
 }
 
 type toolReceiptEvidence struct {
@@ -172,7 +171,7 @@ func (i *interactionSession) toolResultProjection(relation scoperun.ProcessID, s
 		start = metadata.Start
 		if presentation := metadata.presentation; presentation != nil {
 			end.Result, end.Offload = presentation.result, presentation.offload
-			end.OutputText, end.MutatedPaths, end.Failure = presentation.outputText, presentation.mutatedPaths, presentation.failure
+			end.OutputText, end.MutatedPaths = presentation.outputText, presentation.mutatedPaths
 		} else if metadata.Receipt != nil {
 			return toolResultFact{}, errors.New("execution: captured Tool settled without its presentation")
 		}
@@ -188,7 +187,13 @@ func (i *interactionSession) toolResultProjection(relation scoperun.ProcessID, s
 			end.Result = &result
 		}
 	}
-	if entry.Result.IsError && end.Failure == nil {
+	// Scope settles some calls directly, including canceled delegates. Only
+	// the committed output is public. A Tool failure's cause is diagnostic.
+	switch entry.Disposition {
+	case interaction.ResultRejected:
+		detail, _ := entry.Result.Output.Text()
+		end.Failure = &tool.Failure{Kind: tool.FailureRejected, Detail: detail}
+	case interaction.ResultFailed:
 		detail, _ := entry.Result.Output.Text()
 		end.Failure = &tool.Failure{Kind: tool.FailureExecution, Detail: detail}
 	}

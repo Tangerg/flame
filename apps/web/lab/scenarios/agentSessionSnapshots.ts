@@ -816,7 +816,7 @@ const SHELL_FAILED: Item = {
     ...toolPresentationForName("apply_patch"),
     arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
   },
-  error: { type: "tool_failed", detail: "store.go changed on disk after it was read." },
+  error: { type: "tool_rejected", detail: "store.go changed on disk after it was read." },
 };
 
 const SHELL_PATCH: Item = {
@@ -872,7 +872,8 @@ const SHELL_DENIED: Item = {
     ...toolPresentationForName("apply_patch"),
     arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
   },
-  error: { type: "denied_by_user", detail: "You declined this write." },
+  approvalDecision: "deny",
+  error: { type: "tool_rejected" },
 };
 
 const WAVE_REASONING_ONE: Item = {

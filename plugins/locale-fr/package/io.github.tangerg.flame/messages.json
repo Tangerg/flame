@@ -881,7 +881,7 @@
   "rpcError.model_call_limit": "Cette exécution a atteint sa limite d’appels au modèle.",
   "rpcError.provider_error": "Le fournisseur du modèle n’a pas mené la demande à terme.",
   "rpcError.agent_stuck": "L’agent n’avance plus — reformulez ou restreignez la tâche.",
-  "rpcError.denied_by_user": "Vous avez refusé cette action.",
+  "rpcError.tool_rejected": "L’outil a refusé cette demande.",
   "rpcError.tool_failed": "Un outil a échoué pendant son exécution — consultez la trajectoire de la session pour voir ce qu’il a signalé.",
   "rpcError.tool_canceled": "L’appel de l’outil a été annulé avant la fin.",
   "rpcError.child_run_canceled": "Une exécution déléguée a été annulée.",

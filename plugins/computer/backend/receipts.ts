@@ -4,6 +4,7 @@ import { isAbsolute } from "node:path";
 import {
   Refusal,
   admitReply,
+  refusedTool,
   commandConflictCode,
   type CommandReply,
   type Receipt,
@@ -19,7 +20,6 @@ import {
   type ToolReceipt,
   type ToolResult,
 } from "@flame/backend-sdk";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { toolResult } from "./tool-result";
 import { evidenceBytes, receiptUsageSQL } from "./receiptEvidence";
 import { refusal } from "./refusal";
@@ -33,15 +33,30 @@ export interface OriginalCommand extends CommandEvidence {
   readonly admittedAt: string;
 }
 
+export type Outcome =
+  | { readonly kind: "tool"; readonly result: ToolResult }
+  | { readonly kind: "command"; readonly reply: CommandReply };
+
 export type ReceiptRecord = OriginalCommand & {
   readonly dispatched: boolean;
 } & (
     | { readonly state: "pending" }
-    | ({ readonly state: "settled"; readonly outcomeJSON: string } & (
-        | { readonly kind: "tool"; readonly result: ToolResult }
-        | { readonly kind: "command"; readonly reply: CommandReply }
-      ))
+    | ({ readonly state: "settled"; readonly outcomeJSON: string } & Outcome)
   );
+
+function outcome(original: OriginalCommand, encoded: string): Outcome {
+  const reply = admitReply(parseJSON(encoded));
+  if (canonicalJSON(reply) !== encoded)
+    throw new Error("computer: stored outcome is not canonical");
+  if (original.kind === "command") return { kind: "command", reply };
+  return {
+    kind: "tool",
+    result:
+      "failure" in reply
+        ? refusedTool(reply.failure)
+        : toolResult(original.method, reply.value),
+  };
+}
 
 export interface ReceiptSummary {
   readonly id: string;
@@ -64,10 +79,10 @@ export type ReceiptAdmission =
 type Row = Record<string, SQLOutputValue>;
 
 const schema =
-  "CREATE TABLE commands (sequence INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('tool','command')), method TEXT NOT NULL, input TEXT NOT NULL CHECK(json_valid(input)), digest TEXT NOT NULL, invocation TEXT NOT NULL CHECK(json_valid(invocation)), admitted_at TEXT NOT NULL, dispatched INTEGER NOT NULL DEFAULT 0 CHECK(dispatched IN (0,1)), outcome TEXT CHECK(outcome IS NULL OR json_valid(outcome)))";
+  "CREATE TABLE commands (sequence INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('tool','command')), method TEXT NOT NULL, input TEXT NOT NULL CHECK(json_valid(input)), digest TEXT NOT NULL, invocation TEXT NOT NULL CHECK(json_valid(invocation)), admitted_at TEXT NOT NULL, dispatched INTEGER NOT NULL DEFAULT 0 CHECK(dispatched IN (0,1)), reply TEXT CHECK(reply IS NULL OR json_valid(reply)))";
 
 const columns =
-  "id,kind,method,input,digest,invocation,admitted_at,dispatched,outcome";
+  "id,kind,method,input,digest,invocation,admitted_at,dispatched,reply";
 
 function conflict(): never {
   throw new Refusal(
@@ -127,7 +142,7 @@ interface ReceiptRow {
   invocation: string;
   admitted_at: string;
   dispatched: 0n | 1n;
-  outcome: string | null;
+  reply: string | null;
 }
 
 function assertReceiptRow(row: Row): asserts row is Row & ReceiptRow {
@@ -140,7 +155,7 @@ function assertReceiptRow(row: Row): asserts row is Row & ReceiptRow {
     typeof row.invocation !== "string" ||
     typeof row.admitted_at !== "string" ||
     (row.dispatched !== 0n && row.dispatched !== 1n) ||
-    (row.outcome !== null && typeof row.outcome !== "string")
+    (row.reply !== null && typeof row.reply !== "string")
   )
     throw new Error("computer: receipt storage is corrupt");
 }
@@ -193,22 +208,13 @@ export class Receipts {
     assertReceiptRow(row);
     const original = storedOriginal(row);
     const base = { ...original, dispatched: row.dispatched === 1n };
-    if (row.outcome === null) return { ...base, state: "pending" };
-    const outcome = parseJSON(row.outcome);
-    if (canonicalJSON(outcome) !== row.outcome)
-      throw new Error("computer: stored outcome is not canonical");
-    const settled = {
+    if (row.reply === null) return { ...base, state: "pending" };
+    return {
       ...base,
-      state: "settled" as const,
-      outcomeJSON: row.outcome,
+      state: "settled",
+      outcomeJSON: row.reply,
+      ...outcome(original, row.reply),
     };
-    return original.kind === "tool"
-      ? {
-          ...settled,
-          kind: "tool",
-          result: toolResult(original.method, outcome),
-        }
-      : { ...settled, kind: "command", reply: admitReply(outcome) };
   }
 
   read(id: string): ReceiptRecord | undefined {
@@ -244,13 +250,11 @@ export class Receipts {
   ): ReceiptAdmission {
     const { owner, bytes } = evidence(original, this.#limits);
     return this.#db.transaction(() => {
-      const previous = this.read(original.id);
+      const previous = this.#original(original);
       if (previous) {
         if (
           previous.kind !== original.kind ||
-          previous.method !== original.method ||
           previous.input !== original.input ||
-          previous.inputDigest !== original.inputDigest ||
           canonicalJSON(previous.invocation) !== owner
         )
           conflict();
@@ -295,34 +299,27 @@ export class Receipts {
     });
   }
 
-  #settle(id: string, kind: OriginalCommand["kind"], encoded: string): void {
+  settle(original: OriginalCommand, reply: CommandReply): Outcome {
+    const { id } = original;
+    const encoded = canonicalJSON(reply);
     if (Buffer.byteLength(encoded) > this.#limits.maxResultBytes)
       throw new Error(
         "computer: observed result exceeds retained result capacity",
       );
+    const projected = outcome(original, encoded);
     this.#db.transaction(() => {
-      const current = this.read(id);
-      if (!current || current.kind !== kind)
+      const current = this.#original(original);
+      if (!current || current.kind !== original.kind)
         throw new Error("computer: settlement requires its original admission");
       if (current.state === "settled") {
         if (current.outcomeJSON !== encoded) conflict();
         return;
       }
       this.#db
-        .prepare("UPDATE commands SET outcome=? WHERE id=?")
+        .prepare("UPDATE commands SET reply=? WHERE id=?")
         .run(encoded, id);
     });
-  }
-
-  settleTool(original: OriginalCommand, result: CallToolResult): ToolResult {
-    const encoded = canonicalJSON(result);
-    const projected = toolResult(original.method, parseJSON(encoded));
-    this.#settle(original.id, "tool", encoded);
     return projected;
-  }
-
-  settleCommand(id: string, reply: CommandReply): void {
-    this.#settle(id, "command", canonicalJSON(admitReply(reply)));
   }
 
   #original(request: ReceiptRequest): ReceiptRecord | undefined {
@@ -368,7 +365,7 @@ export class Receipts {
     if (input.before && !cursor)
       throw refusal("receipt_not_found", "receipt page cursor does not exist");
     const headers =
-      "id,kind,method,admitted_at,dispatched,outcome IS NOT NULL AS settled";
+      "id,kind,method,admitted_at,dispatched,reply IS NOT NULL AS settled";
     const rows = cursor
       ? this.#db
           .prepare(

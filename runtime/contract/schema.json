@@ -699,7 +699,7 @@
                 "type": {
                   "enum": [
                     "internal_error",
-                    "denied_by_user",
+                    "tool_rejected",
                     "tool_failed",
                     "child_run_canceled",
                     "tool_canceled"
@@ -1042,7 +1042,7 @@
           "if": {
             "properties": {
               "type": {
-                "const": "denied_by_user"
+                "const": "tool_rejected"
               }
             },
             "required": [
@@ -1119,7 +1119,7 @@
         "provider_unavailable",
         "provider_rejected",
         "model_call_limit",
-        "denied_by_user",
+        "tool_rejected",
         "tool_failed",
         "child_run_canceled",
         "tool_canceled"
@@ -9444,20 +9444,6 @@
             "requiredCapabilities": false,
             "retryAfterSeconds": false,
             "type": {
-              "const": "denied_by_user"
-            }
-          },
-          "required": [
-            "type"
-          ]
-        },
-        {
-          "properties": {
-            "activeRun": false,
-            "errors": false,
-            "requiredCapabilities": false,
-            "retryAfterSeconds": false,
-            "type": {
               "const": "export_too_large"
             }
           },
@@ -10141,6 +10127,20 @@
             "retryAfterSeconds": false,
             "type": {
               "const": "tool_failed"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "properties": {
+            "activeRun": false,
+            "errors": false,
+            "requiredCapabilities": false,
+            "retryAfterSeconds": false,
+            "type": {
+              "const": "tool_rejected"
             }
           },
           "required": [

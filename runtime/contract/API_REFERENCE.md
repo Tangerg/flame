@@ -188,7 +188,6 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `checkpoint_conflict` | — | `detail`, `docUrl` |
 | `checkpoint_unavailable` | — | `detail`, `docUrl` |
 | `child_run_canceled` | — | `detail`, `docUrl` |
-| `denied_by_user` | — | `detail`, `docUrl` |
 | `export_too_large` | — | `detail`, `docUrl` |
 | `idempotency_conflict` | — | `detail`, `docUrl` |
 | `idempotency_in_progress` | `retryAfterSeconds` | `detail`, `docUrl` |
@@ -239,6 +238,7 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `timeout` | — | `detail`, `docUrl`, `retryAfterSeconds` |
 | `tool_canceled` | — | `detail`, `docUrl` |
 | `tool_failed` | — | `detail`, `docUrl` |
+| `tool_rejected` | — | `detail`, `docUrl` |
 | `unsupported_mime` | — | `detail`, `docUrl` |
 | `vcs_unavailable` | — | `detail`, `docUrl` |
 | `workspace_file_not_found` | — | `detail`, `docUrl` |

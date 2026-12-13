@@ -34,7 +34,7 @@ export function commitVisualInterruptResponses(
                 durationMillis:
                   VISUAL_NOW -
                   Date.parse(previous?.type === "toolCall" ? previous.startedAt : group.createdAt),
-                error: { type: "denied_by_user" },
+                error: { type: "tool_rejected", detail: response.reason },
               }),
         },
       ];

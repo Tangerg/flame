@@ -51,7 +51,7 @@ func registerTranscriptItemUnions(s *Shapes) {
 			variant.AllowedValues = terminalStatuses
 		case protocol.ItemTypeToolCall:
 			variant.AllowedValues = slices.Concat(terminalStatuses, allowedArtifactProblemTypes(
-				protocol.ArtifactProblemInternalError, protocol.ArtifactProblemDeniedByUser, protocol.ArtifactProblemToolFailed,
+				protocol.ArtifactProblemInternalError, protocol.ArtifactProblemToolRejected, protocol.ArtifactProblemToolFailed,
 				protocol.ArtifactProblemChildRunCanceled, protocol.ArtifactProblemToolCanceled,
 			))
 		}

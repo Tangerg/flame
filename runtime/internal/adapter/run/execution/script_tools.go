@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -19,7 +18,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
 
-	corechat "github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -28,7 +26,6 @@ import (
 // except that it cannot pause for input. A call that would ask for approval
 // runs only when the user approved the script and no hook asks for this call.
 type scriptTools struct {
-	caller   *observedInteractionTool
 	callID   runs.InvocationID
 	member   runs.ExecutorMember
 	byName   map[string]*observedInteractionTool
@@ -47,7 +44,7 @@ func (o *observedInteractionTool) scriptTools(callID runs.InvocationID, member r
 			byName[name] = target
 		}
 	}
-	return scriptTools{caller: o, callID: callID, member: member, byName: byName, approved: approved}, nil
+	return scriptTools{callID: callID, member: member, byName: byName, approved: approved}, nil
 }
 
 func (o *observedInteractionTool) readOnlyScriptTools() map[string]*observedInteractionTool {
@@ -117,44 +114,34 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 		return toolset.ScriptToolCall{}, err
 	}
 	ctx = operation.Adopt(ctx, id.String(), extension.Model, s.member.MemberID)
-	start := s.caller.start
-	request, decision, err := (toolAdmission{
-		binding: target.binding, executable: target.inner, ref: target.ref, fingerprint: target.sourceFingerprint,
-		interpreter: s.caller.interpreter, authorizer: s.caller.authorizer, hooks: s.caller.hooks,
-		input: InteractionToolHookInput{SessionID: start.SessionID, CWD: start.CWD, WorkspaceCWD: start.WorkspaceCWD, ToolName: call.Tool, Arguments: arguments},
-	}).prepare(ctx, id.String())
-	if errors.Is(err, tool.ErrInvalidArguments) {
-		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallFailed, Message: "invalid effective arguments: " + run.Diagnostic(err)}
-		return settled, nil
-	}
+	admitted, err := target.admit(ctx, id.String(), arguments, toolcontract.Admission{})
 	if err != nil {
 		return toolset.ScriptToolCall{}, err
 	}
-	arguments = request.Arguments
-	if rewritten, ok := decision.EffectiveArguments(); ok {
-		arguments = rewritten
-	}
+	arguments = admitted.call.arguments
 	settled.Arguments = &arguments
-	if reason, denied := decision.Denied(); denied {
-		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallRejected, Message: reason}
-		return settled, nil
+	if admitted.call.failure != nil {
+		settled.Settlement, err = scriptSettlement(toolcontract.Output{}, admitted.call.failure)
+		return settled, err
 	}
-	if _, ask := decision.Approval(); ask && (request.RequireApproval || !s.approved) {
+	if admitted.prompt != nil && (admitted.forced || !s.approved) {
 		message := fmt.Sprintf("%s needs the user's approval, which this script did not receive; call it directly instead", call.Tool)
-		if request.RequireApproval {
+		if admitted.forced {
 			message = fmt.Sprintf("a hook asks the user to approve this %s call; call it directly instead", call.Tool)
 		}
 		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallRejected, Message: message}
 		return settled, nil
 	}
-	result, callErr := target.invoke(ctx, corechat.ToolCall{ID: id.String(), Name: call.Tool, Arguments: arguments.Canonical()}, arguments, toolcontract.Admission{})
+	result, callErr := target.binding.Call(ctx, admitted.call.invocation)
 	if callErr == nil && result.InputRequest != nil {
 		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallRejected,
 			Message: fmt.Sprintf("%s asks for input, which a script cannot give", call.Tool)}
 		return settled, nil
 	}
-	target.runAfterToolUseHook(ctx, id.String(), call.Tool, arguments, result.Output, callErr)
 	settled.Settlement, err = scriptSettlement(result.Output, callErr)
+	if err == nil && settled.Settlement.Status != builtincontract.ScriptCallRejected {
+		target.runAfterToolUseHook(ctx, id.String(), call.Tool, arguments, result.Output, callErr)
+	}
 	return settled, err
 }
 

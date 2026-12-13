@@ -307,10 +307,10 @@ export function Outcome({
   const outcome = useMemo(() => {
     if (record.outcomeJSON === undefined) return undefined;
     const saved = parseJSON(record.outcomeJSON);
-    if (record.kind === "tool") return { result: saved };
     if (!object(saved))
       throw new Error("computer: invalid saved command outcome");
     if (object(saved.failure)) return { failure: saved.failure };
+    if (record.kind === "tool") return { result: saved.value };
     if (object(saved.value) && object(saved.value.result))
       return { result: saved.value.result, cleanup: saved.value.cleanup };
     return { value: saved.value };

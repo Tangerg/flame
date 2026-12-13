@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/agent/interaction"
@@ -104,40 +105,37 @@ func (i *interactionSession) investigateToolReceipt(ctx context.Context, tree sc
 		return false, err
 	}
 	queryCtx, stop := context.WithTimeout(ctx, auxiliaryOperationTimeout)
-	output, queryErr := i.toolResults.OriginalToolResult(queryCtx, metadata.Start.Source, proof.Release, proof.Authority, original, metadata.Start.CallID, metadata.Start.Input.Arguments())
+	result, queryErr := i.toolResults.OriginalToolResult(queryCtx, metadata.Start.Source, proof.Release, proof.Authority, original, metadata.Start.CallID, metadata.Start.Input.Arguments())
 	stop()
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
 	// An unavailable, absent, conflicting, or malformed receipt proves nothing
 	// about the original mutation. The Effect remains Unknown.
-	failure, knownFailure := toolcontract.ClassifyFailure(queryErr)
-	if queryErr != nil && !knownFailure || output == nil {
-		if queryErr != nil {
-			slog.WarnContext(ctx, "execution: original Tool result is inconclusive", telemetry.ToolCallID(metadata.Start.CallID), telemetry.Error(queryErr))
-		}
+	if queryErr != nil {
+		slog.WarnContext(ctx, "execution: original Tool result is inconclusive", telemetry.ToolCallID(metadata.Start.CallID), telemetry.Error(queryErr))
 		return false, nil
 	}
-	if knownFailure {
-		value := failure.Output()
-		output = &value
+	if result == nil {
+		return false, nil
 	}
 	publicationCtx, stop := i.lifetime.publicationContext(ctx)
 	defer stop()
-	return i.publishToolReceipt(publicationCtx, request, owner, metadata, *output, queryErr)
+	return i.publishToolReceipt(publicationCtx, request, owner, metadata, *result)
 }
 
-func (i *interactionSession) publishToolReceipt(ctx context.Context, request scoperun.EffectRequest, owner *observedInteractionTool, capture toolCallCapture, output toolcontract.Output, outcomeErr error) (bool, error) {
-	projection, err := owner.projectToolResult(capture.Start.ToolName, output, outcomeErr, nil)
+func (i *interactionSession) publishToolReceipt(ctx context.Context, request scoperun.EffectRequest, owner *observedInteractionTool, capture toolCallCapture, receipt pluginsdk.ToolResult) (bool, error) {
+	result, outcomeErr := receipt.ToolOutcome()
+	projection, err := owner.projectToolResult(capture.Start.ToolName, result.Output, outcomeErr, nil)
 	if err != nil {
 		return false, err
 	}
 	state := interaction.ResultSucceeded
-	if failure := projection.presentation.failure; failure != nil {
+	switch projection.failure.Kind() {
+	case toolcontract.FailureKindRejected:
+		state = interaction.ResultRejected
+	case toolcontract.FailureKindFailed:
 		state = interaction.ResultFailed
-		if failure.Kind == tool.FailureDenied {
-			state = interaction.ResultRejected
-		}
 	}
 	if err := i.rememberToolMetadata(toolCallMetadata{toolCallCapture: capture, presentation: &projection.presentation}); err != nil {
 		return false, err

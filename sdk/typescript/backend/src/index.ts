@@ -4,6 +4,7 @@ export {
   InvocationScope,
   requirementSlot,
   originalCommand,
+  refusedTool,
   type CallContext,
   type CommandEvidence,
   type Invocation,

@@ -10,13 +10,13 @@ import {
   parseJSON,
   originalCommand,
   type CallContext,
+  type CommandReply,
   type Invocation,
   type ToolResult,
 } from "@flame/backend-sdk";
 import { compileSchema } from "@frame/sdk/node";
 import { isJSONNumber, projectNumber } from "@frame/sdk/json";
 import type {
-  CallToolResult,
   ElicitRequestParams,
   ElicitResult,
 } from "@modelcontextprotocol/sdk/types.js";
@@ -40,7 +40,7 @@ import {
   type EngineResult,
   type EngineSurface,
 } from "./engine";
-import { Receipts, type OriginalCommand, type ReceiptRecord } from "./receipts";
+import { Receipts, type Outcome, type ReceiptRecord } from "./receipts";
 import { Session } from "./session";
 import type { Configuration } from "./configuration";
 import { Cua } from "./cua";
@@ -108,13 +108,6 @@ function engineJSON(value: unknown): unknown {
       Object.entries(value).map(([name, child]) => [name, engineJSON(child)]),
     );
   return value;
-}
-
-function toolFailure(error: Refusal): CallToolResult {
-  return {
-    isError: true,
-    content: [{ type: "text", text: `${error.code}: ${error.message}` }],
-  };
 }
 
 export class Control {
@@ -254,45 +247,48 @@ export class Control {
     };
   }
 
-  #original(context: CallContext): OriginalCommand {
-    return {
+  async #invoke(
+    context: CallContext,
+    action: (id: string) => unknown,
+    admission: "ordinary" | "reserved" = "ordinary",
+  ): Promise<Outcome> {
+    context.signal.throwIfAborted();
+    const original = {
       ...originalCommand(context),
       invocation: capturedCaller(context),
       admittedAt: new Date().toISOString(),
     };
+    const admitted = this.#receipts.admit(original, admission);
+    if (!admitted.fresh) {
+      if (admitted.record.state !== "settled")
+        throw new Error(
+          "computer: original command outcome remains unconfirmed",
+        );
+      return admitted.record;
+    }
+    try {
+      let reply: CommandReply;
+      try {
+        reply = { value: await action(original.id) };
+      } catch (cause) {
+        if (!(cause instanceof Refusal)) throw cause;
+        reply = { failure: { code: cause.code, message: cause.message } };
+      }
+      return this.#receipts.settle(original, reply);
+    } finally {
+      this.#changed();
+    }
   }
 
   async #command<T>(
     context: CallContext,
     action: (id: string) => T | Promise<T>,
-    admission: "ordinary" | "reserved" = "ordinary",
+    admission?: "ordinary" | "reserved",
   ): Promise<T> {
-    context.signal.throwIfAborted();
-    const original = this.#original(context);
-    const admitted = this.#receipts.admit(original, admission);
-    if (!admitted.fresh) {
-      if (
-        admitted.record.state !== "settled" ||
-        admitted.record.kind !== "command"
-      )
-        throw new Error(
-          "computer: original command outcome remains unconfirmed",
-        );
-      return decodeReply(admitted.record.reply) as T;
-    }
-    try {
-      const value = await action(original.id);
-      this.#receipts.settleCommand(original.id, { value });
-      return value;
-    } catch (cause) {
-      if (cause instanceof Refusal)
-        this.#receipts.settleCommand(original.id, {
-          failure: { code: cause.code, message: cause.message },
-        });
-      throw cause;
-    } finally {
-      this.#changed();
-    }
+    const outcome = await this.#invoke(context, action, admission);
+    if (outcome.kind !== "command")
+      throw new Error("computer: expected a command");
+    return decodeReply(outcome.reply) as T;
   }
 
   #revocationAdmission(
@@ -640,27 +636,12 @@ export class Control {
   }
 
   async tool(context: CallContext, input: ToolInput): Promise<ToolResult> {
-    context.signal.throwIfAborted();
-    const original = this.#original(context);
-    const admitted = this.#receipts.admit(original);
-    if (!admitted.fresh) {
-      if (
-        admitted.record.state !== "settled" ||
-        admitted.record.kind !== "tool"
-      )
-        throw new Error("computer: original tool outcome remains unconfirmed");
-      return admitted.record.result;
-    }
-    try {
-      const result = await this.#execute(context, input, original.id);
-      return this.#receipts.settleTool(original, result.result);
-    } catch (cause) {
-      if (!(cause instanceof Refusal)) throw cause;
-      const result = toolFailure(cause);
-      return this.#receipts.settleTool(original, result);
-    } finally {
-      this.#changed();
-    }
+    const outcome = await this.#invoke(
+      context,
+      async (id) => (await this.#execute(context, input, id)).result,
+    );
+    if (outcome.kind !== "tool") throw new Error("computer: expected a Tool");
+    return outcome.result;
   }
 
   history(before: string | undefined, limit: number): HistoryPage {

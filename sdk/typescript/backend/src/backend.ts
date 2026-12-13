@@ -145,7 +145,7 @@ export interface ToolOutput {
 
 export interface ToolResult {
   readonly output: ToolOutput;
-  readonly isError?: boolean;
+  readonly failureKind?: "rejected" | "failed";
 }
 
 // An absent result means the backend retains no outcome for the call.
@@ -239,12 +239,14 @@ export function originalCommand(context: CallContext): CommandEvidence {
   return context.command;
 }
 
-function refusedTool(refusal: Refusal): ToolResult {
+export function refusedTool(
+  refusal: Pick<Refusal, "code" | "message">,
+): ToolResult {
   return {
     output: {
       content: [{ kind: "text", text: refusal.code + ": " + refusal.message }],
     },
-    isError: true,
+    failureKind: "rejected",
   };
 }
 
@@ -447,7 +449,7 @@ export class Backend {
             },
           ],
         },
-        isError: true,
+        failureKind: "rejected",
       };
     }
     const context = callContext(frame, call.name, admitted, call.context);
@@ -458,7 +460,7 @@ export class Backend {
       if (cause instanceof Refusal) return refusedTool(cause);
       throw cause;
     }
-    if (!result.isError && bound.admitOutput)
+    if (result.failureKind === undefined && bound.admitOutput)
       bound.admitOutput(result.output.details);
     return result;
   }

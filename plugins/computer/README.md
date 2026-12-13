@@ -307,8 +307,13 @@ the outcome unconfirmed. Missing receipts never authorize re-execution.
 The backend SDK owns private transaction admission. An unconfirmed rollback fences
 the original connection, including history and receipt reads, until reopening.
 
-An engine `isError` result is still a known original result. If an action result
-arrives but subsequent turn cleanup fails, the result remains known while the
+Commands and model Tools retain a single SDK reply in the `commands.reply`
+column. A local refusal records `failure` and projects as `rejected`. An
+engine response records the original MCP payload in `value`, including an
+`isError` result that projects as `failed`. Recreate development storage for
+this schema before running the new backend.
+
+If an action result arrives but subsequent turn cleanup fails, the result remains known while the
 connection retires. A screenshot, current window state or later successful call
 cannot settle an earlier unknown action.
 

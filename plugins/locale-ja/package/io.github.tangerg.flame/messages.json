@@ -855,7 +855,7 @@
   "rpcError.model_call_limit": "この実行はモデル呼び出しの上限に達しました。",
   "rpcError.provider_error": "モデルプロバイダーがリクエストを完了できませんでした。",
   "rpcError.agent_stuck": "エージェントの進行が止まりました — 表現を変えるか、タスクを絞ってください。",
-  "rpcError.denied_by_user": "この操作を拒否しました。",
+  "rpcError.tool_rejected": "ツールがこのリクエストを拒否しました。",
   "rpcError.tool_failed": "ツールの実行に失敗しました。セッション履歴で内容を確認してください。",
   "rpcError.tool_canceled": "ツール呼び出しが完了前にキャンセルされました。",
   "rpcError.child_run_canceled": "委任された実行がキャンセルされました。",

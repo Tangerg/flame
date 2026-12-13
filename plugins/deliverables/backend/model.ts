@@ -2,6 +2,7 @@ import {
   canonicalJSON,
   parseJSON,
   type CommandReply,
+  type ToolResult,
 } from "@flame/backend-sdk";
 import { projectNumbers } from "@frame/sdk/json";
 import { z } from "zod";
@@ -956,7 +957,10 @@ export async function queryProjection(
 
 // Text is the bounded model projection; structured content remains the exact
 // original result. Recovery calls this same pure projection over the original receipt.
-export function toolResult(reply: CommandReply, modelValue?: unknown) {
+export function toolResult(
+  reply: CommandReply,
+  modelValue?: unknown,
+): ToolResult {
   const retained = "value" in reply ? { value: reply.value } : reply;
   let model: unknown =
     "value" in reply
@@ -976,6 +980,6 @@ export function toolResult(reply: CommandReply, modelValue?: unknown) {
     );
   return {
     output: { content: [{ kind: "text" as const, text }], details: retained },
-    ...("failure" in reply ? { isError: true } : {}),
+    ...("failure" in reply ? { failureKind: "rejected" } : {}),
   };
 }

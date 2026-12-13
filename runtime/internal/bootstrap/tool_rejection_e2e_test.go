@@ -77,6 +77,9 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 					continue
 				}
 				input := call.Invocation.Input
+				if _, rejected := input.Rejected(); (rejected || test.planMode) && (call.Failure == nil || call.Failure.Kind != tool.FailureRejected || call.Approval != nil) {
+					t.Fatalf("rejection lost its cause: failure=%+v approval=%+v", call.Failure, call.Approval)
+				}
 				if test.planMode {
 					arguments, err := tool.ParseArguments(test.arguments)
 					if err != nil {

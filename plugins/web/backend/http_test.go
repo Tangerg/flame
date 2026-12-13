@@ -101,7 +101,7 @@ func TestHTTPOriginalResultSurvivesRestartWithoutAnotherRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	receipt, err := methods.Receipt.Query(t.Context(), tools, pluginsdk.ReceiptRequest{ID: "original", Method: requestTool, InputDigest: input.Digest()})
-	if err != nil || receipt.Result == nil || receipt.Result.IsError || calls.Load() != 1 {
+	if err != nil || receipt.Result == nil || receipt.Result.FailureKind != "" || calls.Load() != 1 {
 		t.Fatalf("original tool receipt: %+v %v, calls=%d", receipt, err, calls.Load())
 	}
 }

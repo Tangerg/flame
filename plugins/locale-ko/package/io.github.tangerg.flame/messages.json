@@ -855,7 +855,7 @@
   "rpcError.model_call_limit": "이 실행의 모델 호출 한도에 도달했습니다.",
   "rpcError.provider_error": "모델 제공자가 요청을 완료하지 못했습니다.",
   "rpcError.agent_stuck": "에이전트가 진전을 멈췄습니다 — 표현을 바꾸거나 작업 범위를 좁혀 보세요.",
-  "rpcError.denied_by_user": "이 작업을 거부했습니다.",
+  "rpcError.tool_rejected": "도구가 이 요청을 거부했습니다.",
   "rpcError.tool_failed": "도구 실행에 실패했습니다. 세션 궤적에서 보고 내용을 확인하세요.",
   "rpcError.tool_canceled": "도구 호출이 완료되기 전에 취소되었습니다.",
   "rpcError.child_run_canceled": "위임된 실행이 취소되었습니다.",

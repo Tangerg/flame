@@ -13,24 +13,36 @@ type ToolReceipt struct {
 	Result *ToolResult `json:"result,omitzero"`
 }
 
+// ToolFailureKind projects Scope's definite failures into the portable schema.
+// An unknown outcome cannot cross the wire as a ToolResult.
+type ToolFailureKind tool.FailureKind
+
+func (ToolFailureKind) JSONSchemaEnum() []string {
+	return []string{string(tool.FailureKindRejected), string(tool.FailureKindFailed)}
+}
+
 type ToolResult struct {
-	Output  tool.Output `json:"output"`
-	IsError bool        `json:"isError,omitzero"`
+	Output      tool.Output     `json:"output"`
+	FailureKind ToolFailureKind `json:"failureKind,omitzero"`
 }
 
 // ToolOutcome is the Scope result of a served Tool call.
 func (r ToolResult) ToolOutcome() (tool.Result, error) {
-	if !r.IsError {
+	if r.FailureKind == "" {
 		return tool.Result{Output: r.Output}, nil
 	}
-	failure, err := tool.NewFailure(tool.FailureConfig{Kind: tool.FailureKindFailed, Cause: errors.New("plugin: Tool failed"), Output: r.Output})
+	config := tool.FailureConfig{Kind: tool.FailureKind(r.FailureKind), Output: r.Output}
+	if config.Kind == tool.FailureKindFailed {
+		config.Cause = errors.New("plugin: Tool failed")
+	}
+	failure, err := tool.NewFailure(config)
 	if err != nil {
 		return tool.Result{}, err
 	}
 	return tool.Result{}, failure
 }
 
-func ReadToolReceipt(ctx context.Context, tools frame.Service, callID, remote string, admitted framevalue.JSON) (*tool.Output, error) {
+func ReadToolReceipt(ctx context.Context, tools frame.Service, callID, remote string, admitted framevalue.JSON) (*ToolResult, error) {
 	if err := admitted.Validate(); err != nil {
 		return nil, err
 	}
@@ -50,10 +62,5 @@ func ReadToolReceipt(ctx context.Context, tools frame.Service, callID, remote st
 	if err != nil {
 		return nil, err
 	}
-	if receipt.Result == nil {
-		return nil, nil
-	}
-	output := receipt.Result.Output
-	_, err = receipt.Result.ToolOutcome()
-	return &output, err
+	return receipt.Result, nil
 }

@@ -17,7 +17,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/samber/lo"
 )
 
@@ -57,7 +56,7 @@ func (s *ToolResults) toolSource(ctx context.Context, ref tool.Ref, release fram
 	return server, true, nil
 }
 
-func (s *ToolResults) OriginalToolResult(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation, callID string, arguments tool.Arguments) (_ *toolcontract.Output, err error) {
+func (s *ToolResults) OriginalToolResult(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation, callID string, arguments tool.Arguments) (_ *pluginsdk.ToolResult, err error) {
 	lease, err := s.originalToolSession(ctx, ref, release, authority, activation)
 	if err != nil {
 		return nil, err
@@ -77,13 +76,13 @@ func (s *ToolResults) OriginalToolResult(ctx context.Context, ref tool.Ref, rele
 		return nil, err
 	}
 	_, remote, _ := ref.MCP()
-	var output *toolcontract.Output
+	var result *pluginsdk.ToolResult
 	err = lease.Call(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 		var err error
-		output, err = pluginsdk.ReadToolReceipt(ctx, tools, callID, remote.String(), admitted)
+		result, err = pluginsdk.ReadToolReceipt(ctx, tools, callID, remote.String(), admitted)
 		return err
 	})
-	return output, err
+	return result, err
 }
 
 func (s *ToolResults) AwaitOriginalToolSource(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation) (bool, error) {

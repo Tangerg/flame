@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -42,17 +40,6 @@ type Interrupt interface {
 	ToolCall() (name, arguments string)
 	Validate() error
 	clone() Interrupt
-}
-
-func InterruptKey(prompt Interrupt) string {
-	name, arguments := prompt.ToolCall()
-	h := fnv.New64a()
-	_, _ = h.Write([]byte(prompt.Type()))
-	_, _ = h.Write([]byte{0})
-	_, _ = h.Write([]byte(name))
-	_, _ = h.Write([]byte{0})
-	_, _ = h.Write([]byte(arguments))
-	return string(prompt.Type()) + "." + strconv.FormatUint(h.Sum64(), 16)
 }
 
 func validateInterrupt(interrupt Interrupt) error {

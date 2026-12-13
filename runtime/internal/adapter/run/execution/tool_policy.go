@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -143,36 +142,6 @@ func (t *ToolAuthorizer) remembered(ctx context.Context, plan approval.ToolCallP
 		return approval.ToolCallPlan{}, fmt.Errorf("execution: evaluate remembered Tool approval: %w", err)
 	}
 	return plan, nil
-}
-
-func (t *ToolAuthorizer) ResolveToolApproval(
-	ctx context.Context,
-	request ToolAuthorizationRequest,
-	prompt runs.ApprovalPrompt,
-	resolution run.InterruptResolution,
-) (ToolAuthorizationDecision, error) {
-	if err := validateToolApprovalPrompt(request, prompt); err != nil {
-		return ToolAuthorizationDecision{}, err
-	}
-	arguments := request.Arguments
-	verdict := resolution.Approval()
-	if verdict == nil {
-		return ToolAuthorizationDecision{}, errors.New("execution: expected Tool approval answer")
-	}
-	if (verdict.Decision == approval.Allow) && verdict.EditedArguments != "" {
-		var err error
-		arguments, err = tool.ParseArguments(verdict.EditedArguments)
-		if err != nil {
-			return ToolAuthorizationDecision{}, fmt.Errorf("execution: parse approved Tool arguments: %w", err)
-		}
-	}
-	if verdict.Decision != approval.Allow {
-		return denyTool(refusalReason(verdict.Reason, userRefusal)), nil
-	}
-	if arguments.Canonical() == request.Arguments.Canonical() {
-		return allowTool(), nil
-	}
-	return allowToolWithArguments(arguments), nil
 }
 
 func validateToolAuthorizationRequest(request ToolAuthorizationRequest) error {

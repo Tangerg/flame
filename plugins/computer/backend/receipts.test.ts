@@ -59,12 +59,60 @@ function withReceipts(
   }
 }
 
+it("preserves refusals and engine failures with identical text across restart", () => {
+  const path = mkdtempSync(join(tmpdir(), "flame-computer-recovery-"));
+  const database = join(path, "computer.db");
+  const tool = (id: string): OriginalCommand => {
+    const original = command(id, "js");
+    return {
+      ...original,
+      kind: "tool",
+      invocation: { ...original.invocation, origin: InvocationOrigin.Model },
+    };
+  };
+  const refused = tool("refused");
+  const failed = tool("failed");
+  try {
+    let receipts = new Receipts(database, limits);
+    try {
+      receipts.admit(refused);
+      receipts.admit(failed);
+      expect(
+        receipts.settle(refused, {
+          failure: { code: "unavailable", message: "No session" },
+        }),
+      ).toMatchObject({ result: { failureKind: "rejected" } });
+      expect(
+        receipts.settle(failed, {
+          value: {
+            isError: true,
+            content: [{ type: "text", text: "unavailable: No session" }],
+          },
+        }),
+      ).toMatchObject({ result: { failureKind: "failed" } });
+    } finally {
+      receipts.close();
+    }
+    receipts = new Receipts(database, limits);
+    try {
+      expect(receipts.toolReceipt(refused).result?.failureKind).toBe(
+        "rejected",
+      );
+      expect(receipts.toolReceipt(failed).result?.failureKind).toBe("failed");
+    } finally {
+      receipts.close();
+    }
+  } finally {
+    rmSync(path, { recursive: true });
+  }
+});
+
 it("keeps the last record available for revocation and preserves replays", () => {
   withReceipts({ ...limits, maxRecords: 2 }, (receipts) => {
     const first = command("first", METHODS.stop);
     const last = command("last", METHODS.close);
     expect(receipts.admit(first)).toEqual({ fresh: true });
-    receipts.settleCommand(first.id, { value: {} });
+    receipts.settle(first, { value: {} });
     expect(receipts.admit(first)).toMatchObject({
       fresh: false,
       record: { state: "settled" },
@@ -110,7 +158,7 @@ it("reserves pending result bytes in the budget reported to the console", () => 
     expect(() => receipts.admit(next)).toThrow(
       "computer receipt capacity exceeded",
     );
-    receipts.settleCommand(first.id, { value: {} });
+    receipts.settle(first, { value: {} });
     expect(receipts.admit(next)).toEqual({ fresh: true });
   });
 });

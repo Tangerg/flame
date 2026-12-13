@@ -223,7 +223,7 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 		t.Fatalf("write script = %q, want %q", write, want)
 	}
 	read, _ := observed.Load("read")
-	want := fmt.Sprintf(`false {"declared":[%q],"issue":"failed: github: repository or file path is invalid","source":"mcp:installation:%s:github:get_issue"}`, names["get_issue"], installed.ID) + "\n\nTool calls: 1 failed."
+	want := fmt.Sprintf(`false {"declared":[%q],"issue":"rejected: github: repository or file path is invalid","source":"mcp:installation:%s:github:get_issue"}`, names["get_issue"], installed.ID) + "\n\nTool calls: 1 rejected."
 	if read != want {
 		t.Fatalf("read script = %q, want %q", read, want)
 	}

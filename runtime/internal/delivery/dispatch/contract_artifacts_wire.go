@@ -58,7 +58,7 @@ func registerArtifactConditions(s *Shapes) {
 }
 
 func artifactProblemRetryRules() []ConditionalRule {
-	withoutRetry := []protocol.ArtifactProblemType{protocol.ArtifactProblemInternalError, protocol.ArtifactProblemAgentStuck, protocol.ArtifactProblemInvalidCredentials, protocol.ArtifactProblemProviderRejected, protocol.ArtifactProblemModelCallLimit, protocol.ArtifactProblemDeniedByUser, protocol.ArtifactProblemToolFailed, protocol.ArtifactProblemChildRunCanceled, protocol.ArtifactProblemToolCanceled}
+	withoutRetry := []protocol.ArtifactProblemType{protocol.ArtifactProblemInternalError, protocol.ArtifactProblemAgentStuck, protocol.ArtifactProblemInvalidCredentials, protocol.ArtifactProblemProviderRejected, protocol.ArtifactProblemModelCallLimit, protocol.ArtifactProblemToolRejected, protocol.ArtifactProblemToolFailed, protocol.ArtifactProblemChildRunCanceled, protocol.ArtifactProblemToolCanceled}
 	rules := make([]ConditionalRule, 0, len(withoutRetry))
 	for _, kind := range withoutRetry {
 		rules = append(rules, ConditionalRule{

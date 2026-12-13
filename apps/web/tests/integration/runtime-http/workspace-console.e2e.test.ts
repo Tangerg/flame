@@ -286,7 +286,7 @@ describe("Workspace Console through the installed package", () => {
     );
     const later = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
     const revoked = await readWithAgent(asSessionId(later.id), "terminal", reference);
-    expect(revoked.error?.type).toBe("tool_failed");
+    expect(revoked.error?.type).toBe("tool_rejected");
     expect(JSON.stringify(revoked)).toContain("live share is unavailable");
     expect(JSON.stringify(revoked)).not.toContain(expected);
     await channel.close();
@@ -399,7 +399,7 @@ describe("Workspace Console through the installed package", () => {
         workspace: { path: fixture.root },
       });
       const afterRoute = await readWithAgent(asSessionId(freshSession.id), "browser", reference);
-      expect(afterRoute.error?.type).toBe("tool_failed");
+      expect(afterRoute.error?.type).toBe("tool_rejected");
       const route = await channel.next(
         (packet) => packet.type === "frame" && packet.url === url + "private",
         "route change without repaint",
@@ -425,7 +425,7 @@ describe("Workspace Console through the installed package", () => {
       );
       const later = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
       const revoked = await readWithAgent(asSessionId(later.id), "browser", fresh.reference);
-      expect(revoked.error?.type).toBe("tool_failed");
+      expect(revoked.error?.type).toBe("tool_rejected");
       expect(JSON.stringify(revoked)).toContain("live share is unavailable");
       await channel.close();
     },

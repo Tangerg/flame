@@ -220,6 +220,9 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			EditedArgs: map[string]any{"command": "printf approved", "description": true},
 			Remember:   &protocol.RememberScope{Scope: protocol.RememberGlobal},
 		}},
+		{name: "denial without a reason", response: protocol.InterruptResponseValue{
+			Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalDeny,
+		}},
 		{name: "user refusal", response: protocol.InterruptResponseValue{
 			Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalDeny,
 			Reason: "inspect the existing file before attempting a write",
@@ -322,6 +325,9 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				if item.Status != protocol.ItemStatusIncomplete || item.ApprovalDecision != test.response.Decision || item.Error == nil {
 					diagnostic, _ := json.Marshal(item)
 					t.Fatalf("accepted approval lost its failed Tool result: %s", diagnostic)
+				}
+				if item.Error.Type != protocol.ProblemToolRejected || (item.ApprovalDecision == protocol.ApprovalDeny && item.Error.Detail != test.reason) {
+					t.Fatalf("Tool rejection changed the approval: decision=%q error=%+v", item.ApprovalDecision, item.Error)
 				}
 				settled = item
 			}

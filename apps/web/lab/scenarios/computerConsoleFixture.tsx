@@ -87,7 +87,7 @@ async function recorded(id: string, code: string, result: unknown): Promise<Rece
       "2026-10-29T00:00:00.000Z",
     )),
     dispatched: true,
-    outcome: canonicalJSON(result),
+    outcome: canonicalJSON({ value: result }),
   };
 }
 

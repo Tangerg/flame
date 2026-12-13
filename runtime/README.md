@@ -206,6 +206,10 @@ optional remember scope. Only a denial response can include the user's `reason`.
 A decision settles the original tool Item. The pending prompt ends with the
 interrupt and the Item retains the verdict.
 
+A Tool Item reports `tool_rejected` when Scope refused the call and `tool_failed`
+when Scope recorded a definite unsuccessful outcome. Only `approvalDecision: "deny"` attributes a refusal to the user. A denial without a reason leaves the
+error detail empty, even when the model receives explanatory feedback.
+
 `sessions.exportTrajectory` reads all retained evidence from one idle
 Session snapshot. An active or waiting Run returns `session_busy`. Child
 evidence requires the negotiated capability. The export admits at most

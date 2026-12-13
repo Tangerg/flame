@@ -63,11 +63,6 @@ const CANCELED_TOOL_ENDS = new Set<ToolCallFailure>([
   "tool_canceled",
   "child_run_canceled",
 ]);
-// The user or a parent ended these calls on purpose; they are not failures.
-const DELIBERATE_TOOL_ENDS = new Set<ToolCallFailure>([
-  ...CANCELED_TOOL_ENDS,
-  "denied_by_user",
-]);
 
 export function statusTone(row: TrajectoryEntry): Tone {
   switch (row.type) {
@@ -82,7 +77,7 @@ export function statusTone(row: TrajectoryEntry): Tone {
   if (item.type === "toolCall") {
     if (
       item.approvalDecision === "deny" ||
-      (item.error !== undefined && DELIBERATE_TOOL_ENDS.has(item.error.type))
+      (item.error !== undefined && CANCELED_TOOL_ENDS.has(item.error.type))
     )
       return "default";
     if (item.error) return "danger";
@@ -134,7 +129,7 @@ const ORDINARY_END = new Set(["state.completed", "state.finished"]);
 function itemStateKey(item: ItemRow): string {
   if (item.type !== "toolCall" || item.status !== "incomplete" || !item.error)
     return `state.${item.status}`;
-  if (item.error.type === "denied_by_user") return "approval.deny";
+  if (item.approvalDecision === "deny") return "approval.deny";
   return CANCELED_TOOL_ENDS.has(item.error.type)
     ? "state.canceled"
     : "state.failed";

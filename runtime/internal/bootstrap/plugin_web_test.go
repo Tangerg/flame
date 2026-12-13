@@ -143,4 +143,14 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed || failureText.Load().(string) != typed.Failure.Message {
 		t.Fatalf("installed refusal parity: %+v typed=%+v model=%s", run, typed.Failure, failureText.Load())
 	}
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: run.ID}}, "").(*protocol.ListItemsResponse)
+	for _, item := range items.Data {
+		if item.Tool != nil && item.Tool.Name == name.Load().(string) {
+			if item.ApprovalDecision != "" || item.Error == nil || item.Error.Type != protocol.ProblemToolRejected || item.Error.Detail != typed.Failure.Message {
+				t.Fatalf("installation refusal misattributed: decision=%q error=%+v", item.ApprovalDecision, item.Error)
+			}
+			return
+		}
+	}
+	t.Fatal("missing installed Web Tool result")
 }

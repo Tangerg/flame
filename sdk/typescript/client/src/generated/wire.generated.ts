@@ -221,7 +221,6 @@ export const PROBLEM_RECOVERY = {
 export const RUN_PROBLEM_RECOVERY = {
   "agent_stuck": "promptUser",
   "child_run_canceled": "stop",
-  "denied_by_user": "stop",
   "internal_error": "promptUser",
   "invalid_credentials": "reauthenticate",
   "model_call_limit": "stop",
@@ -231,6 +230,7 @@ export const RUN_PROBLEM_RECOVERY = {
   "timeout": "promptUser",
   "tool_canceled": "stop",
   "tool_failed": "promptUser",
+  "tool_rejected": "stop",
 } as const satisfies Partial<Record<ProblemData['type'], RecoveryAction>>;
 
 // The methods the runtime sends downstream. A client only ever subscribes.
@@ -344,7 +344,7 @@ export type ArtifactItem =
   | { type: "agentMessage"; content: ContentBlock[]; createdAt: string; id: string; phase: MessagePhase; runId: string; status: "completed" | "incomplete" }
   | { type: "reasoning"; createdAt: string; id: string; redacted?: boolean; runId: string; status: "completed" | "incomplete"; text: string }
   | { type: "question"; createdAt: string; id: string; question: Question; runId: string; status: "completed" }
-  | { type: "toolCall"; approvalDecision?: ApprovalDecision; durationMillis?: number; error?: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "internal_error" | "denied_by_user" | "tool_failed" | "child_run_canceled" | "tool_canceled" }; finishedAt?: string; id: string; runId: string; safetyClass?: SafetyClass; startedAt: string; status: "completed" | "incomplete"; tool: RecordedToolInvocation }
+  | { type: "toolCall"; approvalDecision?: ApprovalDecision; durationMillis?: number; error?: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "internal_error" | "tool_rejected" | "tool_failed" | "child_run_canceled" | "tool_canceled" }; finishedAt?: string; id: string; runId: string; safetyClass?: SafetyClass; startedAt: string; status: "completed" | "incomplete"; tool: RecordedToolInvocation }
   | { type: "compaction"; createdAt: string; droppedMessages?: number; id: string; runId: string; status: "completed"; summary: string };
 
 export type ArtifactOutcome =
@@ -361,7 +361,7 @@ export interface ArtifactProblem {
   type: ArtifactProblemType;
 }
 
-export type ArtifactProblemType = "internal_error" | "agent_stuck" | "rate_limited" | "invalid_credentials" | "timeout" | "provider_unavailable" | "provider_rejected" | "model_call_limit" | "denied_by_user" | "tool_failed" | "child_run_canceled" | "tool_canceled";
+export type ArtifactProblemType = "internal_error" | "agent_stuck" | "rate_limited" | "invalid_credentials" | "timeout" | "provider_unavailable" | "provider_rejected" | "model_call_limit" | "tool_rejected" | "tool_failed" | "child_run_canceled" | "tool_canceled";
 
 export interface ArtifactRun {
   capabilities?: RunCapabilities;
@@ -1807,7 +1807,6 @@ export type ProblemData =
   | { type: "checkpoint_conflict"; detail?: string; docUrl?: string }
   | { type: "checkpoint_unavailable"; detail?: string; docUrl?: string }
   | { type: "child_run_canceled"; detail?: string; docUrl?: string }
-  | { type: "denied_by_user"; detail?: string; docUrl?: string }
   | { type: "export_too_large"; detail?: string; docUrl?: string }
   | { type: "idempotency_conflict"; detail?: string; docUrl?: string }
   | { type: "idempotency_in_progress"; detail?: string; docUrl?: string; retryAfterSeconds: number }
@@ -1858,6 +1857,7 @@ export type ProblemData =
   | { type: "timeout"; detail?: string; docUrl?: string; retryAfterSeconds?: number }
   | { type: "tool_canceled"; detail?: string; docUrl?: string }
   | { type: "tool_failed"; detail?: string; docUrl?: string }
+  | { type: "tool_rejected"; detail?: string; docUrl?: string }
   | { type: "unsupported_mime"; detail?: string; docUrl?: string }
   | { type: "vcs_unavailable"; detail?: string; docUrl?: string }
   | { type: "workspace_file_not_found"; detail?: string; docUrl?: string }
@@ -2935,7 +2935,7 @@ export const WIRE_ENUMS = {
   ApprovalRuleDecision: ["allow", "deny"],
   ApprovalRuleScope: ["session", "workspace", "global"],
   ApprovalSubjectType: ["all", "exact", "glob"],
-  ArtifactProblemType: ["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"],
+  ArtifactProblemType: ["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit", "tool_rejected", "tool_failed", "child_run_canceled", "tool_canceled"],
   CancelRunResponseType: ["root", "child"],
   CapabilityRequirementType: ["feature", "interruptType", "runtimeTopic"],
   ChangeStatus: ["added", "deleted", "modified", "moved"],

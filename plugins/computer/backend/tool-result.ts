@@ -300,7 +300,7 @@ export function toolResult(method: string, result: unknown): ToolResult {
   admitToolResult(result);
   return {
     output: projectToolOutput(method, result),
-    ...(result.isError ? { isError: true } : {}),
+    ...(result.isError ? { failureKind: "failed" } : {}),
   };
 }
 

@@ -257,7 +257,7 @@ const (
 	ArtifactProblemProviderUnavailable ArtifactProblemType = ProblemProviderUnavailable
 	ArtifactProblemProviderRejected    ArtifactProblemType = ProblemProviderRejected
 	ArtifactProblemModelCallLimit      ArtifactProblemType = ProblemModelCallLimit
-	ArtifactProblemDeniedByUser        ArtifactProblemType = ProblemDeniedByUser
+	ArtifactProblemToolRejected        ArtifactProblemType = ProblemToolRejected
 	ArtifactProblemToolFailed          ArtifactProblemType = ProblemToolFailed
 	ArtifactProblemChildRunCanceled    ArtifactProblemType = ProblemChildRunCanceled
 	ArtifactProblemToolCanceled        ArtifactProblemType = ProblemToolCanceled

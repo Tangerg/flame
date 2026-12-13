@@ -147,7 +147,7 @@ func callTool(ctx context.Context, binding tool.Binding, id string, call ToolCal
 		if !public {
 			return ToolResult{}, err
 		}
-		return ToolResult{Output: tool.NewTextOutput(rejection.Message()), IsError: true}, nil
+		return ToolResult{Output: tool.NewTextOutput(rejection.Message()), FailureKind: ToolFailureKind(tool.FailureKindRejected)}, nil
 	}
 	return servedResult(binding.Call(ctx, invocation))
 }
@@ -158,7 +158,7 @@ func servedResult(result tool.Result, err error) (ToolResult, error) {
 		if !known {
 			return ToolResult{}, err
 		}
-		return ToolResult{Output: failure.Output(), IsError: true}, nil
+		return ToolResult{Output: failure.Output(), FailureKind: ToolFailureKind(failure.Kind())}, nil
 	}
 	if result.InputRequest != nil {
 		return ToolResult{}, errors.New("plugin: Tool requested input the call cannot continue")

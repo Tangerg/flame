@@ -79,7 +79,7 @@ const (
 	ProblemProviderUnavailable = "provider_unavailable"
 	ProblemProviderRejected    = "provider_rejected"
 	ProblemModelCallLimit      = "model_call_limit"
-	ProblemDeniedByUser        = "denied_by_user"
+	ProblemToolRejected        = "tool_rejected"
 	ProblemToolFailed          = "tool_failed"
 	ProblemToolCanceled        = "tool_canceled"
 	ProblemChildRunCanceled    = "child_run_canceled"

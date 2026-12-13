@@ -97,7 +97,7 @@ func (ArtifactProblemType) wireEnumValues() []string {
 		string(ArtifactProblemProviderUnavailable),
 		string(ArtifactProblemProviderRejected),
 		string(ArtifactProblemModelCallLimit),
-		string(ArtifactProblemDeniedByUser),
+		string(ArtifactProblemToolRejected),
 		string(ArtifactProblemToolFailed),
 		string(ArtifactProblemChildRunCanceled),
 		string(ArtifactProblemToolCanceled),

@@ -147,6 +147,7 @@ func (i *itemProjection) project() error {
 			status:     i.source.Status, safety: i.source.SafetyClass,
 			startedAt: i.source.StartedAt, finishedAt: i.source.FinishedAt,
 			durationMillis: i.source.DurationMillis, problem: i.source.Error,
+			approval: i.source.ApprovalDecision,
 		})
 		if err != nil {
 			return fmt.Errorf("item %s: %w", i.source.ID, err)
@@ -231,6 +232,7 @@ type toolProjection struct {
 	finishedAt     time.Time
 	durationMillis *int64
 	problem        *protocol.ProblemData
+	approval       protocol.ApprovalDecision
 }
 
 func projectTool(projection toolProjection) (conversation.ToolCall, error) {
@@ -284,8 +286,7 @@ func (p toolProjection) toolStatus() (conversation.ToolStatus, error) {
 	case protocol.ItemStatusCompleted:
 		return conversation.ToolOK, nil
 	case protocol.ItemStatusIncomplete:
-		if p.problem != nil && (p.problem.Type == protocol.ProblemDeniedByUser ||
-			p.problem.Type == protocol.ProblemChildRunCanceled || p.problem.Type == protocol.ProblemToolCanceled) {
+		if p.approval == protocol.ApprovalDeny || p.problem != nil && (p.problem.Type == protocol.ProblemChildRunCanceled || p.problem.Type == protocol.ProblemToolCanceled) {
 			return conversation.ToolCanceled, nil
 		}
 		return conversation.ToolError, nil

@@ -24,7 +24,6 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -48,14 +47,6 @@ type observedInteractionTool struct {
 
 func (o *observedInteractionTool) Definition() toolcontract.Definition {
 	return o.binding.Contract().Definition()
-}
-
-func (o *observedInteractionTool) InputValidator() func([]byte) error {
-	contract := o.binding.Contract()
-	return func(arguments []byte) error {
-		_, err := contract.Prepare(toolcontract.Request{Name: contract.Name(), Arguments: string(arguments)}, toolcontract.Admission{})
-		return err
-	}
 }
 
 func (o *observedInteractionTool) Unwrap() toolcontract.Tool { return o.inner }
@@ -87,11 +78,7 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	ctx = o.session.modelCallContext(ctx, member, callID)
 	ctx = operation.Adopt(ctx, callID, extension.Model, member.MemberID)
 	ctx = runinput.WithCapabilities(ctx, o.start.InterruptTypes)
-	preparedInput, continuation, err := restoreToolInput(bound)
-	if err != nil {
-		return toolcontract.Result{}, err
-	}
-	prepared, err := o.prepare(ctx, bound, callID, call.Name, arguments, preparedInput)
+	prepared, err := o.prepare(ctx, bound, callID, arguments)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
@@ -108,7 +95,7 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	if err := o.commitStart(ctx, invocation, member, start, prepared.runs()); err != nil {
 		return toolcontract.Result{}, err
 	}
-	executed, err := o.execute(ctx, identity, member, bound, call, prepared, continuation)
+	executed, err := o.execute(ctx, identity, member, prepared)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
@@ -119,11 +106,11 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	if err := o.settle(ctx, member, invocation.ProcessID(), start, arguments, projection, executed.failure); err != nil {
+	if err := o.settle(ctx, member, invocation.ProcessID(), start, arguments, projection); err != nil {
 		return toolcontract.Result{}, err
 	}
-	if projection.outcome != nil {
-		return toolcontract.Result{}, projection.outcome
+	if projection.failure != nil {
+		return toolcontract.Result{}, projection.failure
 	}
 	return toolcontract.Result{Output: projection.output}, nil
 }
@@ -139,10 +126,7 @@ func (o *observedInteractionTool) execute(
 	ctx context.Context,
 	identity runs.InvocationID,
 	member runs.ExecutorMember,
-	bound toolcontract.Invocation,
-	call corechat.ToolCall,
 	prepared preparedCall,
-	continuation *toolcontract.Continuation,
 ) (toolExecution, error) {
 	if !prepared.runs() {
 		return toolExecution{failure: prepared.failure}, nil
@@ -154,8 +138,9 @@ func (o *observedInteractionTool) execute(
 		}
 		ctx = toolset.WithScriptTools(ctx, tools)
 	}
-	ran, mutatedPaths, err := o.run(ctx, bound, call, prepared.arguments, continuation)
-	return toolExecution{result: ran, mutatedPaths: mutatedPaths, failure: err}, nil
+	ctx, changedPaths := toolset.TrackFileMutations(ctx)
+	ran, err := o.binding.Call(ctx, prepared.invocation)
+	return toolExecution{result: ran, mutatedPaths: changedPaths(), failure: err}, nil
 }
 
 func (o *observedInteractionTool) recordUnknownEffect(invocation interaction.ToolInvocation, err error) {
@@ -184,15 +169,7 @@ func (o *observedInteractionTool) commitStart(ctx context.Context, invocation in
 	return nil
 }
 
-func (o *observedInteractionTool) run(ctx context.Context, bound toolcontract.Invocation, call corechat.ToolCall, arguments tool.Arguments, continuation *toolcontract.Continuation) (toolcontract.Result, []string, error) {
-	ctx, changedPaths := toolset.TrackFileMutations(ctx)
-	result, err := o.invoke(ctx, corechat.ToolCall{
-		ID: call.ID, Name: call.Name, Arguments: arguments.Canonical(),
-	}, arguments, toolcontract.Admission{IdempotencyKey: bound.IdempotencyKey(), Continuation: continuation})
-	return result, changedPaths(), err
-}
-
-func (o *observedInteractionTool) settle(ctx context.Context, member runs.ExecutorMember, processID scoperun.ProcessID, start runs.ToolCallStarted, arguments tool.Arguments, projection projectedToolResult, callErr error) error {
+func (o *observedInteractionTool) settle(ctx context.Context, member runs.ExecutorMember, processID scoperun.ProcessID, start runs.ToolCallStarted, arguments tool.Arguments, projection projectedToolResult) error {
 	metadata := toolCallMetadata{
 		toolCallCapture: toolCallCapture{MemberID: member.MemberID, ProcessID: processID, Start: start},
 		presentation:    &projection.presentation,
@@ -200,27 +177,14 @@ func (o *observedInteractionTool) settle(ctx context.Context, member runs.Execut
 	if err := o.session.rememberToolMetadata(metadata); err != nil {
 		return o.projectionFailure(err)
 	}
-	if projection.presentation.failure != nil && projection.presentation.failure.Kind == tool.FailureDenied {
+	if projection.failure.Kind() == toolcontract.FailureKindRejected {
 		return nil
 	}
 	outcomeCtx, cancelOutcome := context.WithTimeout(context.WithoutCancel(ctx), auxiliaryOperationTimeout)
-	o.projectToolOutcome(outcomeCtx, member, start.ToolName, callErr == nil)
+	o.projectToolOutcome(outcomeCtx, member, start.ToolName, projection.failure == nil)
 	cancelOutcome()
-	o.runAfterToolUseHook(ctx, start.CallID, start.ToolName, arguments, projection.output, callErr)
+	o.runAfterToolUseHook(ctx, start.CallID, start.ToolName, arguments, projection.output, projection.failure.Cause())
 	return nil
-}
-
-func restoreToolInput(bound toolcontract.Invocation) (*runinput.Continuation, *toolcontract.Continuation, error) {
-	continued, resumed, err := runinput.Restore(bound)
-	if err != nil || !resumed {
-		return nil, nil, err
-	}
-	var continuation *toolcontract.Continuation
-	if _, question := continued.Interrupt.(runs.QuestionPrompt); question {
-		restored, _ := bound.Continuation()
-		continuation = &restored
-	}
-	return &continued, continuation, nil
 }
 
 func (o *observedInteractionTool) capturePreparedTool(ctx context.Context, invocation interaction.ToolInvocation, member runs.ExecutorMember, start runs.ToolCallStarted) (runs.ToolCallPrepared, error) {
@@ -255,7 +219,7 @@ func (o *observedInteractionTool) capturePreparedTool(ctx context.Context, invoc
 type projectedToolResult struct {
 	output       toolcontract.Output
 	presentation toolResultPresentation
-	outcome      error
+	failure      *toolcontract.Failure
 }
 
 func (o *observedInteractionTool) projectToolResult(toolName string, output toolcontract.Output, callErr error, mutatedPaths []string) (projectedToolResult, error) {
@@ -291,57 +255,16 @@ func (o *observedInteractionTool) projectToolResult(toolName string, output tool
 		parsed, presentation.outputText = o.presenter.Present(o.ref, parsed)
 		presentation.result = &parsed
 	}
-	var outcome error
 	if failure != nil {
-		presentation.failure = &tool.Failure{Kind: tool.FailureExecution, Detail: run.Diagnostic(callErr)}
-		if failure.Kind() == toolcontract.FailureKindRejected {
-			detail, _ := output.Text()
-			presentation.failure = &tool.Failure{Kind: tool.FailureDenied, Detail: detail}
-		}
 		// Scope settles a failure from Failure.Output, so the projection goes there.
-		projected, err := toolcontract.NewFailure(toolcontract.FailureConfig{
+		failure, err = toolcontract.NewFailure(toolcontract.FailureConfig{
 			Kind: failure.Kind(), Output: modelOutput, Cause: callErr,
 		})
 		if err != nil {
 			return projectedToolResult{}, err
 		}
-		outcome = projected
 	}
-	return projectedToolResult{output: modelOutput, presentation: presentation, outcome: outcome}, nil
-}
-
-func (o *observedInteractionTool) invoke(
-	ctx context.Context,
-	call corechat.ToolCall,
-	arguments tool.Arguments,
-	admission toolcontract.Admission,
-) (toolcontract.Result, error) {
-	bound, err := o.prepareInvocation(call, arguments, admission)
-	if err != nil {
-		return toolcontract.Result{}, err
-	}
-	return o.binding.Call(ctx, bound)
-}
-
-func (o *observedInteractionTool) prepareInvocation(call corechat.ToolCall, arguments tool.Arguments, admission toolcontract.Admission) (toolcontract.Invocation, error) {
-	bound, err := o.binding.Contract().Prepare(call.Request(), admission)
-	if err != nil {
-		cause := fmt.Errorf("execution: prepare Tool %q invocation: %w", call.Name, err)
-		failure, failureErr := toolcontract.NewFailure(toolcontract.FailureConfig{
-			Kind: toolcontract.FailureKindFailed, Cause: cause,
-			Output: toolcontract.NewTextOutput("invalid effective arguments: " + run.Diagnostic(cause)),
-		})
-		if failureErr != nil {
-			return toolcontract.Invocation{}, failureErr
-		}
-		return toolcontract.Invocation{}, failure
-	}
-	if o.interpreter.UsesStandardPolicy(o.ref) {
-		if err := o.validateApprovalSubject(call.Name, arguments); err != nil {
-			return toolcontract.Invocation{}, err
-		}
-	}
-	return bound, nil
+	return projectedToolResult{output: modelOutput, presentation: presentation, failure: failure}, nil
 }
 
 func (o *observedInteractionTool) projectionFailure(cause error) error {

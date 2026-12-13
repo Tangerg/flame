@@ -276,8 +276,7 @@ function argsText(tool: ToolInvocation): string {
 }
 
 function toolStatus(item: Extract<AgentItem, { type: "toolCall" }>): ToolCallStatus {
-  if (item.error?.code === "denied_by_user" && item.approvalDecision !== "approve")
-    return "denied";
+  if (item.approvalDecision === "deny") return "denied";
   if (item.error || item.status === "incomplete") return "err";
   if (item.status === "running") return "running";
   return "ok";
@@ -305,7 +304,7 @@ export function projectToolCall(
         : argsText(item.tool),
     status: toolStatus(item),
     result: previous?.result,
-    error: item.error ? (item.error.message ?? item.error.code) : undefined,
+    error: item.error?.message ?? (item.approvalDecision === "deny" ? undefined : item.error?.code),
     durationMillis: item.durationMillis,
     safetyClass: item.safetyClass,
     approvalDecision: item.approvalDecision,

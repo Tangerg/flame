@@ -911,7 +911,7 @@ export const en = {
   "rpcError.provider_error": "The model provider didn’t complete the request.",
   "rpcError.agent_stuck":
     "The agent stopped making progress — try rephrasing or narrowing the task.",
-  "rpcError.denied_by_user": "You declined this action.",
+  "rpcError.tool_rejected": "The tool rejected this request.",
   "rpcError.tool_failed":
     "A tool failed while running — inspect the Session trajectory for what it reported.",
   "rpcError.tool_canceled": "The tool call was canceled before it finished.",

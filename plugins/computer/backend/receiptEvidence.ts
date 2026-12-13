@@ -28,13 +28,13 @@ export function evidenceBytes(evidence: ReceiptEvidence): number {
 
 // An unsettled outcome reserves the complete result bound; its parameter is
 // maxResultBytes. SQLite reads octet lengths from record metadata.
-export const receiptUsageSQL = `count(*) AS count, coalesce(sum(CASE WHEN outcome IS NULL THEN 1 ELSE 0 END),0) AS pending, coalesce(sum(${Object.values(
+export const receiptUsageSQL = `count(*) AS count, coalesce(sum(CASE WHEN reply IS NULL THEN 1 ELSE 0 END),0) AS pending, coalesce(sum(${Object.values(
   columns,
 )
   .map((column) => `octet_length(${column})`)
   .join(
     "+",
-  )}+CASE WHEN outcome IS NULL THEN ? ELSE octet_length(outcome) END),0) AS bytes`;
+  )}+CASE WHEN reply IS NULL THEN ? ELSE octet_length(reply) END),0) AS bytes`;
 
 export function receiptCapacity(
   records: Iterable<ReceiptEvidence & { readonly outcome?: string }>,

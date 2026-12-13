@@ -18,7 +18,6 @@ import {
   useRendererTitle,
 } from "@/features/plugins/public/renderers";
 import { toolRenderers } from "@/features/chat/tools/application/toolResultRenderer";
-import { declinedToolApproval } from "@/features/chat/tools/application/toolCardModel";
 
 const styles = stylex.create({
   path: { display: "block", marginBlockEnd: space.s1_5 },
@@ -96,8 +95,8 @@ export function ToolPreview({
   raw,
   expandedPath,
 }: ToolPreviewProps & { raw?: boolean; expandedPath?: string }) {
-  const decline = declinedToolApproval(tool);
-  const inspected = decline ? { ...tool, result: undefined } : tool;
+  const declined = tool.status === "denied";
+  const inspected = declined ? { ...tool, result: undefined } : tool;
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
   const match = toolRenderers(renderers, inspected);
   const { renderer, control } = useRendererChoice("tool", match?.target, match?.candidates ?? []);
@@ -117,8 +116,8 @@ export function ToolPreview({
           {control}
         </div>
       )}
-      {decline?.reason && (
-        <p {...stylex.props(styles.refusal, vocab.muted, typeStep.uiSm)}>{decline.reason}</p>
+      {declined && tool.error && (
+        <p {...stylex.props(styles.refusal, vocab.muted, typeStep.uiSm)}>{tool.error}</p>
       )}
       <ToolInspector tool={inspected} collapseResult={raw}>
         {renderer && !raw

@@ -1,14 +1,12 @@
 package tool
 
-import (
-	"fmt"
-)
+import "fmt"
 
 type FailureKind string
 
 const (
 	FailureInternal         FailureKind = "internal_error"
-	FailureDenied           FailureKind = "denied_by_user"
+	FailureRejected         FailureKind = "tool_rejected"
 	FailureExecution        FailureKind = "tool_failed"
 	FailureChildRunCanceled FailureKind = "child_run_canceled"
 	FailureCanceled         FailureKind = "tool_canceled"
@@ -16,7 +14,7 @@ const (
 
 func (f FailureKind) Valid() bool {
 	switch f {
-	case FailureInternal, FailureDenied, FailureExecution, FailureChildRunCanceled, FailureCanceled:
+	case FailureInternal, FailureRejected, FailureExecution, FailureChildRunCanceled, FailureCanceled:
 		return true
 	default:
 		return false

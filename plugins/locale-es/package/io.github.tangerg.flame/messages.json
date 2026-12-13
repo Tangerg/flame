@@ -881,7 +881,7 @@
   "rpcError.model_call_limit": "Esta ejecución alcanzó su límite de llamadas al modelo.",
   "rpcError.provider_error": "El proveedor del modelo no completó la solicitud.",
   "rpcError.agent_stuck": "El agente dejó de avanzar — reformula o acota la tarea.",
-  "rpcError.denied_by_user": "Rechazaste esta acción.",
+  "rpcError.tool_rejected": "La herramienta rechazó esta solicitud.",
   "rpcError.tool_failed": "Una herramienta falló durante la ejecución: revisa la trayectoria de la sesión para ver qué informó.",
   "rpcError.tool_canceled": "La llamada a la herramienta se canceló antes de terminar.",
   "rpcError.child_run_canceled": "Se canceló una ejecución delegada.",

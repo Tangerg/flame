@@ -868,7 +868,7 @@
   "rpcError.model_call_limit": "Dieser Lauf hat sein Limit für Modellaufrufe erreicht.",
   "rpcError.provider_error": "Der Modellanbieter konnte die Anfrage nicht abschließen.",
   "rpcError.agent_stuck": "Der Agent kommt nicht weiter — formuliere um oder grenze die Aufgabe ein.",
-  "rpcError.denied_by_user": "Du hast diese Aktion abgelehnt.",
+  "rpcError.tool_rejected": "Das Tool hat diese Anfrage abgelehnt.",
   "rpcError.tool_failed": "Ein Tool ist bei der Ausführung fehlgeschlagen — sieh im Sitzungsverlauf nach, was es gemeldet hat.",
   "rpcError.tool_canceled": "Der Tool-Aufruf wurde vor dem Ende abgebrochen.",
   "rpcError.child_run_canceled": "Ein delegierter Lauf wurde abgebrochen.",

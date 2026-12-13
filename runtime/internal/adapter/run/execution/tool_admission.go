@@ -5,60 +5,102 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type toolAdmission struct {
-	binding     toolcontract.Binding
-	executable  toolcontract.Tool
-	ref         tool.Ref
-	fingerprint framevalue.Digest
-	interpreter interactionToolInterpreter
-	authorizer  interactionToolAuthorizer
-	hooks       interactionToolHooks
-	input       InteractionToolHookInput
-	// declared is set only for run_script; see observedInteractionTool.scriptRequiresApproval.
-	declared func(context.Context, tool.Arguments) (bool, error)
+	call   preparedCall
+	prompt *runs.ApprovalPrompt
+	forced bool
 }
 
-func (a toolAdmission) prepare(ctx context.Context, callID string) (ToolAuthorizationRequest, ToolAuthorizationDecision, error) {
-	arguments := a.input.Arguments
-	hooked, err := a.hooks.BeforeToolUse(ctx, a.input)
+func (o *observedInteractionTool) authorizationRequest(callID string, arguments tool.Arguments) ToolAuthorizationRequest {
+	definition := o.Definition()
+	return ToolAuthorizationRequest{
+		SessionID: o.start.SessionID, WorkspaceCWD: o.start.WorkspaceCWD,
+		CallID: callID, Tool: o.ref, Title: definition.Title, QualifiedName: definition.Name != o.ref.ModelName(),
+		SourceFingerprint: o.sourceFingerprint, Arguments: arguments,
+		SafetyClass:  o.interpreter.SafetyClass(o.ref),
+		FileMutation: fileMutationScope(o.inner, arguments, o.start.CWD),
+		ShellCommand: o.interpreter.ShellCommand(o.ref, arguments.Canonical()),
+	}
+}
+
+func (o *observedInteractionTool) bindCall(arguments tool.Arguments, admission toolcontract.Admission) (preparedCall, error) {
+	contract := o.binding.Contract()
+	invocation, err := contract.Prepare(toolcontract.Request{Name: contract.Name(), Arguments: arguments.Canonical()}, admission)
 	if err != nil {
-		return ToolAuthorizationRequest{}, ToolAuthorizationDecision{}, fmt.Errorf("execution: run pre-Tool hook: %w", err)
-	}
-	if rewritten, changed := hooked.EffectiveArguments(); changed {
-		arguments = rewritten
-	}
-	if reason, denied := hooked.Denied(); denied {
-		return ToolAuthorizationRequest{Arguments: arguments}, denyTool(reason), nil
-	}
-	forceApproval := hooked.RequiresApproval()
-	request := ToolAuthorizationRequest{SessionID: a.input.SessionID, WorkspaceCWD: a.input.WorkspaceCWD, CallID: callID, Tool: a.ref, Title: a.binding.Contract().Definition().Title, QualifiedName: a.binding.Contract().Definition().Name != a.ref.ModelName(), SourceFingerprint: a.fingerprint, Arguments: arguments,
-		SafetyClass: a.interpreter.SafetyClass(a.ref), FileMutation: fileMutationScope(a.executable, arguments, a.input.CWD), ShellCommand: a.interpreter.ShellCommand(a.ref, arguments.Canonical()), RequireApproval: forceApproval}
-	if _, err := a.binding.Contract().Prepare(toolcontract.Request{Name: request.Tool.PublishedName(request.QualifiedName), Arguments: arguments.Canonical()}, toolcontract.Admission{}); err != nil {
-		return request, ToolAuthorizationDecision{}, errors.Join(tool.ErrInvalidArguments, err)
-	}
-	if a.declared != nil {
-		if request.ScriptRequiresApproval, err = a.declared(ctx, arguments); err != nil {
-			return request, ToolAuthorizationDecision{}, err
+		if rejection, ok := toolcontract.ClassifyInputRejection(err); ok {
+			return refuseCall(arguments, "invalid effective arguments: "+rejection.Message())
 		}
+		return preparedCall{}, hostFailure(fmt.Errorf("execution: prepare Tool %q invocation: %w", contract.Name(), err))
 	}
-	if !a.interpreter.UsesStandardPolicy(a.ref) {
-		if forceApproval {
-			return request, denyTool("a lifecycle hook requires approval, but approval is unavailable"), nil
-		}
-		return request, allowTool(), nil
-	}
-	if _, err := a.interpreter.ApprovalSubject(a.ref, arguments); err != nil {
-		return request, ToolAuthorizationDecision{}, err
-	}
-	decision, err := a.authorizer.AuthorizeTool(ctx, request)
+	return preparedCall{arguments: arguments, invocation: invocation}, nil
+}
+
+func (o *observedInteractionTool) admit(ctx context.Context, callID string, arguments tool.Arguments, admission toolcontract.Admission) (toolAdmission, error) {
+	hook, err := o.hooks.BeforeToolUse(ctx, InteractionToolHookInput{
+		SessionID: o.start.SessionID, CWD: o.start.CWD, WorkspaceCWD: o.start.WorkspaceCWD,
+		ToolName: o.binding.Contract().Name(), Arguments: arguments,
+	})
 	if err != nil {
-		return request, ToolAuthorizationDecision{}, fmt.Errorf("execution: authorize Tool %q: %w", request.Tool.PublishedName(request.QualifiedName), err)
+		return toolAdmission{}, hostFailure(fmt.Errorf("execution: run pre-Tool hook: %w", err))
 	}
-	return request, decision, nil
+	if hook.arguments != nil {
+		arguments = *hook.arguments
+	}
+	if hook.reason != "" {
+		return deniedAdmission(arguments, hook.reason)
+	}
+	call, err := o.bindCall(arguments, admission)
+	if err != nil || call.failure != nil {
+		return toolAdmission{call: call}, err
+	}
+	request := o.authorizationRequest(callID, arguments)
+	request.RequireApproval = hook.requireApproval
+	decision, err := o.authorize(ctx, &request)
+	if err != nil {
+		if errors.Is(err, tool.ErrInvalidArguments) {
+			return deniedAdmission(arguments, "invalid effective arguments: "+run.Diagnostic(err))
+		}
+		return toolAdmission{}, hostFailure(fmt.Errorf("execution: authorize Tool %q: %w", o.binding.Contract().Name(), err))
+	}
+	if decision.reason != "" {
+		return deniedAdmission(arguments, decision.reason)
+	}
+	if decision.approval != nil {
+		if err := validateToolApprovalPrompt(request, *decision.approval); err != nil {
+			return toolAdmission{}, hostFailure(err)
+		}
+		return toolAdmission{call: call, prompt: decision.approval, forced: request.RequireApproval}, nil
+	}
+	// Passing a required approval means a remembered rule approved this script.
+	call.approved = request.RequireApproval || request.ScriptRequiresApproval
+	return toolAdmission{call: call}, nil
+}
+
+func deniedAdmission(arguments tool.Arguments, reason string) (toolAdmission, error) {
+	call, err := refuseCall(arguments, reason)
+	return toolAdmission{call: call}, err
+}
+
+func (o *observedInteractionTool) authorize(ctx context.Context, request *ToolAuthorizationRequest) (ToolAuthorizationDecision, error) {
+	if o.scriptCatalog != nil {
+		required, err := o.scriptRequiresApproval(ctx, request.Arguments)
+		if err != nil {
+			return ToolAuthorizationDecision{}, err
+		}
+		request.ScriptRequiresApproval = required
+	}
+	if !o.interpreter.UsesStandardPolicy(o.ref) {
+		if request.RequireApproval {
+			return denyTool("a lifecycle hook requires approval, but approval is unavailable"), nil
+		}
+		return allowTool(), nil
+	}
+	return o.authorizer.AuthorizeTool(ctx, *request)
 }

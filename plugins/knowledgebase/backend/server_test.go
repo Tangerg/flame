@@ -128,7 +128,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 		t.Fatal(err)
 	}
 	result := callKnowledgeTool(t, tools, "model-search", searchTool, toolQuery)
-	if result.IsError {
+	if result.FailureKind != "" {
 		t.Fatalf("model retrieval = %+v", result)
 	}
 	var fromTool []knowledge.Match
@@ -142,7 +142,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 		t.Fatalf("typed original read: %+v %v", read, err)
 	}
 	readResult := callKnowledgeTool(t, tools, "model-read", readDocumentTool, location)
-	if readResult.IsError {
+	if readResult.FailureKind != "" {
 		t.Fatalf("model original read without an embedding call: %+v", readResult)
 	}
 	var modelRead struct {
@@ -231,7 +231,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	} else if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != "embedding_space_changed" {
 		t.Fatalf("changed space refusal = %v", err)
 	}
-	if result := callKnowledgeTool(t, tools, "model-search-changed", searchTool, toolQuery); !result.IsError {
+	if result := callKnowledgeTool(t, tools, "model-search-changed", searchTool, toolQuery); result.FailureKind == "" {
 		t.Fatalf("Tool space mismatch lost its known refusal: %+v", result)
 	}
 	if _, err := contracts.Delete.Command(owner, knowledgebase, "delete-original", wire.DocumentInput{ID: "fruit", ExpectedRevision: 1}); err != nil {

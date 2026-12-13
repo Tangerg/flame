@@ -138,7 +138,7 @@ var runFailureKinds = wireVocabulary[rundomain.FailureKind, protocol.ArtifactPro
 
 var toolFailureKinds = wireVocabulary[tool.FailureKind, protocol.ArtifactProblemType]{
 	{tool.FailureInternal, protocol.ArtifactProblemInternalError},
-	{tool.FailureDenied, protocol.ArtifactProblemDeniedByUser},
+	{tool.FailureRejected, protocol.ArtifactProblemToolRejected},
 	{tool.FailureExecution, protocol.ArtifactProblemToolFailed},
 	{tool.FailureChildRunCanceled, protocol.ArtifactProblemChildRunCanceled},
 	{tool.FailureCanceled, protocol.ArtifactProblemToolCanceled},

@@ -297,7 +297,7 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	if invocation.Origin != extension.Model || invocation.Parent == "" || invocation.Target.Scope != extension.ScopeInstallation {
 		t.Fatalf("calling-owner evidence was lost: %+v", invocation)
 	}
-	if invocation.ID == "" || invocation.ID == "provider-reused" || evidence.Request.Params.CommandID == "" || evidence.Response.Result.IsError {
+	if invocation.ID == "" || invocation.ID == "provider-reused" || evidence.Request.Params.CommandID == "" || evidence.Response.Result.FailureKind != "" {
 		t.Fatalf("probe did not witness the canonical committed invocation: %s", encoded)
 	}
 	if committed, ok := evidence.Response.Result.Output.Text(); !ok || observed.Load() != committed {

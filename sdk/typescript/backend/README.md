@@ -55,6 +55,12 @@ settled command requires `{ found: true, reply }`. Use `admitReply` at the
 storage boundary and `decodeReply` to return its value or throw the retained
 refusal. The application decides what to retain and when to settle.
 
+A successful Tool returns `{ output }`. A refused invocation carries
+`failureKind: "rejected"`. Use `refusedTool(reply.failure)` to publish a
+stored refusal with the same message as a live refusal. Use `failureKind: "failed"` for a definite unsuccessful outcome, including a reported engine
+failure. Return the same output and kind when reading a Tool receipt. Only
+public feedback belongs in the output.
+
 `@flame/backend-sdk/sqlite` supplies `Database` for synchronous private SQLite
 transactions. A file receives the declared objects it lacks, in the same
 exclusive transaction that admits it, so a newer plugin can add a table and keep

@@ -50,7 +50,7 @@ func callMemoryModelTool(t *testing.T, b memoryBackend, project, id, name string
 
 func memoryToolValue[T any](t *testing.T, result pluginsdk.ToolResult) T {
 	t.Helper()
-	if result.IsError {
+	if result.FailureKind != "" {
 		t.Fatalf("tool failed: %+v", result)
 	}
 	var value T
@@ -121,8 +121,9 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 		t.Fatal(err)
 	}
 	stale, staleInput := callMemoryModelTool(t, owner, project, "stale", updateMemoryTool, updateMemoryArgs{Item: memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: updated.Revision}, Content: new("stale replacement")})
-	if !stale.IsError {
-		t.Fatal("stale model correction overwrote the human edit")
+	_, staleErr := stale.ToolOutcome()
+	if failure, ok := tool.ClassifyFailure(staleErr); !ok || failure.Kind() != tool.FailureKindRejected {
+		t.Fatalf("stale model correction must be rejected before execution: %v", staleErr)
 	}
 	listed, _ := callMemoryModelTool(t, owner, project, "list", listMemoriesTool, listMemoryArgs{Scope: agentmemory.ScopeProject})
 	page := memoryToolValue[memoryPage](t, listed)
@@ -154,10 +155,9 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	checkReceipts := func() {
 		t.Helper()
 		for _, p := range proofs {
-			output, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], p.id, p.method, p.input)
-			_, failed := tool.ClassifyFailure(err)
-			if !reflect.DeepEqual(output, &p.live.Output) || failed != p.live.IsError || (err != nil && !failed) {
-				t.Fatalf("receipt differs from live %s result: %+v, %v", p.id, output, err)
+			result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], p.id, p.method, p.input)
+			if err != nil || !reflect.DeepEqual(result, &p.live) {
+				t.Fatalf("receipt differs from live %s result: %+v, %v", p.id, result, err)
 			}
 		}
 	}
@@ -240,8 +240,8 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 		if err != nil || !found || stored.Status() != status || stored.Revision() != item.Revision+1 {
 			t.Fatalf("review did not reach the owner: %+v, %v", stored, err)
 		}
-		if output, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], item.ID, reviewMemoryTool, admitted); err != nil || output == nil {
-			t.Fatalf("review receipt is unavailable: %+v, %v", output, err)
+		if result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], item.ID, reviewMemoryTool, admitted); err != nil || result == nil || result.FailureKind != "" {
+			t.Fatalf("review receipt is unavailable: %+v, %v", result, err)
 		}
 	}
 	added, _ := callMemoryModelTool(t, owner, other, "add-foreign", addMemoryTool, addMemoryArgs{
@@ -258,7 +258,7 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 		{tool: reviewMemoryTool, input: reviewMemoryArgs{Item: item, Decision: agentmemory.ReviewReject}},
 	} {
 		result, _ := callMemoryModelTool(t, owner, project, "foreign-"+attempt.tool, attempt.tool, attempt.input)
-		if !result.IsError {
+		if tool.FailureKind(result.FailureKind) != tool.FailureKindRejected {
 			t.Fatalf("%s escaped its captured project", attempt.tool)
 		}
 	}

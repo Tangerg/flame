@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -63,32 +62,14 @@ type ToolApprovalScope struct {
 }
 
 type ToolAuthorizationDecision struct {
-	toolVerdict
+	reason   string
 	approval *runs.ApprovalPrompt
-}
-
-type toolVerdict struct {
-	reason    string
-	arguments *tool.Arguments
-}
-
-func (v toolVerdict) Denied() (string, bool) { return v.reason, v.reason != "" }
-
-func (v toolVerdict) EffectiveArguments() (tool.Arguments, bool) {
-	if v.arguments == nil {
-		return tool.Arguments{}, false
-	}
-	return *v.arguments, true
 }
 
 func allowTool() ToolAuthorizationDecision { return ToolAuthorizationDecision{} }
 
-func allowToolWithArguments(arguments tool.Arguments) ToolAuthorizationDecision {
-	return ToolAuthorizationDecision{toolVerdict: toolVerdict{arguments: &arguments}}
-}
-
 func denyTool(reason string) ToolAuthorizationDecision {
-	return ToolAuthorizationDecision{toolVerdict: toolVerdict{reason: refusalReason(reason, policyRefusal)}}
+	return ToolAuthorizationDecision{reason: refusalReason(reason, policyRefusal)}
 }
 
 func askToolApproval(prompt runs.ApprovalPrompt) (ToolAuthorizationDecision, error) {
@@ -112,13 +93,6 @@ func validateToolApprovalPrompt(request ToolAuthorizationRequest, prompt runs.Ap
 	return nil
 }
 
-func (d ToolAuthorizationDecision) Approval() (runs.ApprovalPrompt, bool) {
-	if d.approval == nil {
-		return runs.ApprovalPrompt{}, false
-	}
-	return *d.approval, true
-}
-
 const (
 	policyRefusal = "denied by Tool policy"
 	userRefusal   = "tool call denied by user"
@@ -136,12 +110,6 @@ func refusalReason(reason, fallback string) string {
 // are host failures and cannot supply a Tool result.
 type interactionToolAuthorizer interface {
 	AuthorizeTool(ctx context.Context, request ToolAuthorizationRequest) (ToolAuthorizationDecision, error)
-	ResolveToolApproval(
-		ctx context.Context,
-		request ToolAuthorizationRequest,
-		prompt runs.ApprovalPrompt,
-		resolution run.InterruptResolution,
-	) (ToolAuthorizationDecision, error)
 	AsksForTool(ctx context.Context, scope ToolApprovalScope) (bool, error)
 }
 
@@ -158,7 +126,8 @@ type InteractionToolHookInput struct {
 }
 
 type InteractionToolHookDecision struct {
-	toolVerdict
+	reason          string
+	arguments       *tool.Arguments
 	requireApproval bool
 }
 
@@ -166,14 +135,12 @@ func allowToolHook(requireApproval bool, arguments *tool.Arguments) InteractionT
 	if arguments != nil {
 		arguments = new(*arguments)
 	}
-	return InteractionToolHookDecision{toolVerdict: toolVerdict{arguments: arguments}, requireApproval: requireApproval}
+	return InteractionToolHookDecision{arguments: arguments, requireApproval: requireApproval}
 }
 
 func denyToolHook(reason string) InteractionToolHookDecision {
-	return InteractionToolHookDecision{toolVerdict: toolVerdict{reason: refusalReason(reason, hookRefusal)}}
+	return InteractionToolHookDecision{reason: refusalReason(reason, hookRefusal)}
 }
-
-func (d InteractionToolHookDecision) RequiresApproval() bool { return d.requireApproval }
 
 // PostToolUse is observational and cannot rewrite a completed result.
 // Implementations must be safe for concurrent calls from one Tool batch.

@@ -143,6 +143,13 @@ the Tool name to the registered method and reads the original reply through the
 same reader as the business command. Live and recovered replies share one model
 projection. The receipt query cannot execute the command.
 
+Scope owns the distinction between a refused call and an unsuccessful outcome.
+Both the live reply and a retained `ToolResult` carry the same public `output`
+and optional `failureKind` (`rejected` or `failed`). Success omits the kind.
+`ReadToolReceipt` returns a nil result when there is no proof of settlement.
+A query error describes the read itself. Use `ToolOutcome` on a proven result
+to restore the Scope outcome.
+
 ## Host methods
 
 `Setup.Host` serves the host capability. Each call is scoped to the Runtime call

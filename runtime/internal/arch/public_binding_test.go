@@ -152,7 +152,7 @@ func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
  methods, err := pluginsdk.NewToolMethods()
  if err != nil { t.Fatal(err) }
  projected, err := methods.Receipt.Query(t.Context(), tools, pluginsdk.ReceiptRequest{ID: "original", Method: "update_record", InputDigest: input.Digest()})
- if err != nil || projected.Result == nil || projected.Result.IsError || string(projected.Result.Output.Details) != "true" { t.Fatalf("public Tool projection = %+v, %v", projected, err) }
+ if err != nil || projected.Result == nil || projected.Result.FailureKind != "" || string(projected.Result.Output.Details) != "true" { t.Fatalf("public Tool projection = %+v, %v", projected, err) }
  changed, err := framevalue.EncodeJSON(map[string]bool{"changed": true})
  if err != nil { t.Fatal(err) }
  _, err = pluginstorage.Command(t.Context(), db, "records.update", "original", changed, nil, func(context.Context, map[string]bool) (pluginstorage.CommandPlan[bool], error) {
