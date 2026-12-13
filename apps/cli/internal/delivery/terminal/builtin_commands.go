@@ -24,6 +24,7 @@ const (
 func builtinCommands() []localCommand {
 	return slices.Concat(
 		commandGroup(commandCategorySessions,
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "dashboard", Title: "monitor agents and open a session"}, Run: func(a *app, _ string) error { a.showDashboard(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "sessions", Title: "search and switch sessions", Aliases: []string{"resume"}}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.sessions.ShowSessions(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "timeline", Title: "browse runs and live subagents in the current session"}, Run: func(a *app, _ string) error { a.ShowTimeline(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "new", Title: "start a new session"}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.lifecycle.NewSession(); return nil }},

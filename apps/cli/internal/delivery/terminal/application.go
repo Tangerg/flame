@@ -37,6 +37,7 @@ const (
 	commandPalette                 = keymap.Action(settings.ActionCommandPalette)
 	showShortcuts                  = keymap.Action(settings.ActionShortcuts)
 	showSessions                   = keymap.Action(settings.ActionSessions)
+	showDashboard                  = keymap.Action(settings.ActionDashboard)
 	showTimeline                   = keymap.Action(settings.ActionTimeline)
 	searchTranscript               = keymap.Action(settings.ActionSearch)
 	manageQueue                    = keymap.Action(settings.ActionManageQueue)
@@ -416,11 +417,12 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 }
 
 func (a *app) buildSessionPicker(theme kit.Theme, glyphs kit.Glyphs, replayPolicy mutation.ReplayPolicy) {
-	a.sessions = newSessionBrowser(sessionBrowserConfig{browser: sessionBrowser{
+	a.sessions = &sessionBrowser{
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, status: a.status, stack: &a.stack, theme: theme, glyphs: glyphs,
 		clipboard: a.loop.Clipboard(), notify: a.message, observing: a.runs.observing, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
-	}, switchTo: func(id string) { a.lifecycle.switchSession(id) }})
+		switchTo: a.lifecycle.switchSession,
+	}
 }
 
 func (a *app) Element() scene.Element { return a.stack.Element() }

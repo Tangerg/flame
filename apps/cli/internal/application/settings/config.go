@@ -26,6 +26,7 @@ const (
 	ActionCommandPalette  Action = "command-palette"
 	ActionShortcuts       Action = "shortcuts"
 	ActionSessions        Action = "sessions"
+	ActionDashboard       Action = "dashboard"
 	ActionTimeline        Action = "timeline"
 	ActionSearch          Action = "search"
 	ActionManageQueue     Action = "manage-queue"
@@ -111,6 +112,7 @@ func Default() Config {
 			ActionCommandPalette:  {"ctrl+p"},
 			ActionShortcuts:       {"ctrl+x"},
 			ActionSessions:        {"ctrl+r"},
+			ActionDashboard:       {"ctrl+\\"},
 			ActionTimeline:        {"ctrl+g"},
 			ActionSearch:          {"ctrl+f"},
 			ActionManageQueue:     {"ctrl+;"},

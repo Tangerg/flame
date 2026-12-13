@@ -233,8 +233,14 @@ func (p *promptView) drawHints(view grid.View) {
 	if queued > 0 {
 		action(manageQueue, "queue")
 	}
+	if p.busy {
+		action(showDashboard, "agents")
+	}
 	action(commandPalette, "commands")
 	action(showShortcuts, "keys")
 	action(showSessions, "sessions")
+	if !p.busy {
+		action(showDashboard, "agents")
+	}
 	action(chooseModel, "model")
 }

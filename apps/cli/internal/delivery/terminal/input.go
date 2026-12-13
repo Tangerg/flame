@@ -46,6 +46,12 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		a.handleQuit()
 		return true
 	case cancelRun:
+		if a.sessions.dashboardOpen() {
+			if a.sessions.dialog.foreground() {
+				a.sessions.dismissCatalog()
+			}
+			return true
+		}
 		// A parked decision must not be answered from the transcript or its overlays.
 		if a.prompts.parked() != nil {
 			return true
@@ -340,6 +346,9 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		return true
 	case showSessions:
 		a.sessions.ShowSessions()
+		return true
+	case showDashboard:
+		a.showDashboard()
 		return true
 	case showTimeline:
 		a.ShowTimeline()

@@ -17,15 +17,17 @@ import (
 const pickerDetailGap = 3
 
 type picker[T any] struct {
-	theme  kit.Theme
-	glyphs kit.Glyphs
-	query  *kit.Editor
-	items  *base.Filter[T]
-	label  func(T) string
-	detail func(T) string
-	pick   func(T)
-	cancel func()
-	group  *scene.Group
+	theme            kit.Theme
+	glyphs           kit.Glyphs
+	query            *kit.Editor
+	items            *base.Filter[T]
+	label            func(T) string
+	detail           func(T) string
+	pick             func(T)
+	cancel           func()
+	selectionChanged func()
+	hint             string
+	group            *scene.Group
 
 	press pointerPress[int]
 }
@@ -53,6 +55,7 @@ func newPicker[T any](theme kit.Theme, glyphs kit.Glyphs, config pickerConfig[T]
 	p.query.Controller().Session().Subscribe(func(base.ChangeMap) {
 		p.press.cancel()
 		p.items.SetPattern(p.query.Controller().Text())
+		p.notifySelection()
 	})
 	return p
 }
@@ -63,6 +66,12 @@ func (p *picker[T]) SetItems(items []T) {
 }
 
 func (p *picker[T]) Current() (T, bool) { return p.items.Current() }
+
+func (p *picker[T]) notifySelection() {
+	if p.selectionChanged != nil {
+		p.selectionChanged()
+	}
+}
 
 func (p *picker[T]) cancelPress() { p.press.cancel() }
 
@@ -92,11 +101,18 @@ func (p *picker[T]) Element() scene.Element {
 						return scene.EventResult{Consumed: true}
 					}
 					consumed := p.handleListMouse(mouse)
+					if consumed {
+						p.notifySelection()
+					}
 					return scene.EventResult{Consumed: consumed, Capture: consumed && mouse.Action == input.MouseDown, Focus: consumed && mouse.Action == input.MouseDown}
 				}, Detached: func() { p.press.cancel() }},
 		})
 		footer := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
-			label := fmt.Sprintf("%d/%d · up/down move · enter select · esc close", p.items.Matched(), p.items.Len())
+			hint := p.hint
+			if hint == "" {
+				hint = "· up/down move · enter select · esc close"
+			}
+			label := fmt.Sprintf("%d/%d %s", p.items.Matched(), p.items.Len(), hint)
 			if p.items.Matched() == 0 {
 				label = "No matches · edit the search or press esc"
 			}
@@ -133,7 +149,9 @@ func (p *picker[T]) handleKey(key input.Key, event input.Event) bool {
 	}
 	for _, code := range [...]input.Code{input.Up, input.Down, input.PageUp, input.PageDown, input.Home, input.End} {
 		if key.Code == code {
-			return p.items.Handle(event)
+			handled := p.items.Handle(event)
+			p.notifySelection()
+			return handled
 		}
 	}
 	return false

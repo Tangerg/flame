@@ -85,6 +85,7 @@ func collectShortcutRows(applicationKeys, transcriptKeys, guideKeys *keymap.Map)
 		{area: commandCategoryApplication, action: commandPalette, description: "open command palette", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showShortcuts, description: "open this shortcut guide", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showSessions, description: "search and switch sessions", keys: applicationKeys},
+		{area: commandCategoryApplication, action: showDashboard, description: "monitor agents across sessions", keys: applicationKeys},
 		{area: commandCategoryApplication, action: newSession, description: "press twice for a new session", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showTimeline, description: "inspect runs and live subagents", keys: applicationKeys},
 		{area: commandCategoryApplication, action: searchTranscript, description: "find text in the live transcript", keys: applicationKeys},

@@ -118,6 +118,19 @@ Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active
 requests cancellation. When idle, pressing `Esc` twice stashes the draft or
 opens the timeline if the composer is empty and the transcript has entries.
 
+Open **Agent Dashboard** with `Ctrl+\` or `/dashboard`. It follows Runtime
+changes and previews the selected session's latest turn, goal, decisions,
+usage and subagent activity. Counts cover the loaded sessions. Use `Alt+L`
+for more, `Ctrl+G` to group by workspace or status, `Ctrl+T` to favorite and
+`Ctrl+R` to rename. Type to filter. In Vim mode, `j` and `k` move the cursor
+and `/` starts a search. `Esc` clears a filter before closing the dashboard.
+
+Press `Enter` to attach or `Ctrl+N` to confirm a new session in the current
+workspace. An accepted Run continues in Runtime while you work elsewhere.
+Come back through the dashboard to resume it. Resolve pending decisions and
+local queued work before leaving. `Ctrl+X` offers to stop the attached running
+session after confirmation. Open another session before stopping its Run.
+
 - `/timeline` browses Runs in the current Session. Use
   `flame sessions show <session-id>` for the complete saved transcript.
 - The Workbench owns drafts, stashes, prompt history, and pending commands for

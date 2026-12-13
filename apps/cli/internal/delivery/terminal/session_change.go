@@ -41,8 +41,19 @@ const (
 	openCreatedSession
 )
 
+type sessionChangeKind uint8
+
+const (
+	editSession sessionChangeKind = iota
+	attachSession
+)
+
 func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source sessionOpeningSource, command func(context.Context) (sessionMutationResult, error)) {
-	if !l.beginSessionChange(text.working) {
+	kind := editSession
+	if source == openCreatedSession {
+		kind = attachSession
+	}
+	if !l.beginSessionChange(text.working, kind) {
 		return
 	}
 	l.runSessionChangeStep(text.working, command, func(committed sessionMutationResult, err error) {
@@ -79,8 +90,8 @@ func (l *sessionLifecycle) finishSessionOpening(snapshot conversation.SessionSna
 	l.settleSessionChange(err)
 }
 
-func (l *sessionLifecycle) runSessionChange[T any](label string, work func(context.Context) (T, error), apply func(T) error) {
-	if !l.beginSessionChange(label) {
+func (l *sessionLifecycle) runSessionChange[T any](label string, kind sessionChangeKind, work func(context.Context) (T, error), apply func(T) error) {
+	if !l.beginSessionChange(label, kind) {
 		return
 	}
 	l.runSessionChangeStep(label, work, func(result T, err error) {
@@ -94,13 +105,13 @@ func (l *sessionLifecycle) runSessionChange[T any](label string, work func(conte
 	})
 }
 
-func (l *sessionLifecycle) beginSessionChange(label string) bool {
-	if l.runs.observing() {
+func (l *sessionLifecycle) beginSessionChange(label string, kind sessionChangeKind) bool {
+	if kind == editSession && l.runs.observing() {
 		l.root.message("finish or cancel the current run before changing sessions")
 		return false
 	}
-	if l.runs.cancelPending() {
-		l.root.message("wait for runtime cancellation to finish")
+	if err := l.runs.detachBlocker(); err != nil {
+		l.root.message(err.Error())
 		return false
 	}
 	if l.tasks.operations.Active(sessionChangeOperation) {
@@ -127,6 +138,31 @@ func (l *sessionLifecycle) beginSessionChange(label string) bool {
 	l.supersedeSessionRefresh()
 	l.state.change = &sessionChange{baseline: baseline}
 	return true
+}
+
+// Only the observation can move. Starts, cancellations, decisions and local
+// follow-ups still need the current session's authoring and settlement paths.
+func (r *runs) detachBlocker() error {
+	if r.cancelPending() {
+		return errors.New("wait for runtime cancellation to finish")
+	}
+	if r.tasks.operations.Active(inputPreparationOperation) || r.execution.opening != nil {
+		return errors.New("wait for the current input to be accepted")
+	}
+	if !r.observing() {
+		return nil
+	}
+	if r.conversation().Phase() == conversation.Waiting {
+		return errors.New("resolve the pending decision before switching sessions")
+	}
+	if r.conversation().Phase() != conversation.Running || r.conversation().RunID() == "" ||
+		r.tasks.operations.BlocksRunAdmission() || r.tasks.operations.Active(steerRunOperation) {
+		return errors.New("wait for the current run action to finish")
+	}
+	if _, pending := r.queue.Head(r.session.current.ID); pending {
+		return errors.New("wait for queued prompts or remove them before switching sessions")
+	}
+	return nil
 }
 
 func (l *sessionLifecycle) runSessionChangeStep[T any](label string, work func(context.Context) (T, error), apply func(T, error)) {

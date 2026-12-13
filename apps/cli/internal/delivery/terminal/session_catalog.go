@@ -45,9 +45,7 @@ func (b *sessionBrowser) ShowSessions() {
 		b.notify("finish or cancel the current run before switching sessions")
 		return
 	}
-	if !b.dialog.Open() {
-		b.loadSessionCatalog(openSessionCatalog)
-	}
+	b.showCatalog(nil)
 }
 
 func (b *sessionBrowser) loadMoreSessions() {
@@ -65,9 +63,17 @@ func (b *sessionBrowser) refreshOpenCatalog() {
 }
 
 func (b *sessionBrowser) dismissCatalog() {
+	if b.dialog.Open() {
+		b.dialog.Dismiss()
+	} else {
+		b.stopCatalogReads()
+	}
+}
+
+func (b *sessionBrowser) stopCatalogReads() {
+	b.tasks.operations.Cancel(sessionPreviewOperation)
 	b.tasks.operations.Cancel(sessionCatalogOperation)
 	b.catalogRefreshPending = false
-	b.dialog.Dismiss()
 }
 
 func (b *sessionBrowser) loadSessionCatalog(intent sessionCatalogIntent) {
@@ -84,8 +90,6 @@ func (b *sessionBrowser) loadSessionCatalog(intent sessionCatalogIntent) {
 	var base sessionCatalog
 	pages := 1
 	switch intent {
-	case openSessionCatalog:
-		b.pane.Reset()
 	case extendSessionCatalog:
 		pages = b.pane.catalog.traversal.Pages() + 1
 		if !replacingRefresh {
@@ -94,7 +98,7 @@ func (b *sessionBrowser) loadSessionCatalog(intent sessionCatalogIntent) {
 	case refreshSessionCatalog:
 		pages = b.pane.catalog.traversal.Pages()
 	}
-	if intent != refreshSessionCatalog {
+	if intent != refreshSessionCatalog && b.pane.dashboard == nil {
 		b.notify("loading sessions")
 	}
 	slot := sessionCatalogOperation
@@ -119,12 +123,16 @@ func (b *sessionBrowser) startCatalogRead(slot operationSlot, intent sessionCata
 				return
 			}
 			if err != nil {
-				b.notify("could not load sessions: " + err.Error())
+				b.catalogNotice("could not load sessions: " + err.Error())
 				return
 			}
 			b.pane.SetCatalog(catalog)
 			if intent == openSessionCatalog {
 				b.dialog.Show()
+			}
+			if b.dashboardOpen() {
+				b.refreshPreview()
+				return
 			}
 			if intent != refreshSessionCatalog {
 				b.status.note("choose a session")

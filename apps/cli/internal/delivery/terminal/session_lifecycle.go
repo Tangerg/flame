@@ -68,7 +68,7 @@ func (l *sessionLifecycle) RenameSession(title string) {
 		return
 	}
 	target := l.state.current
-	l.runSessionChange("renaming session",
+	l.runSessionChange("renaming session", editSession,
 		func(ctx context.Context) (conversation.Session, error) {
 			return l.runtime.UpdateSession(ctx, conversation.UpdateSession{
 				SessionID: target.ID, Title: &title, ExpectedRevision: target.Revision,
@@ -108,7 +108,7 @@ func (l *sessionLifecycle) switchSession(id string) {
 		l.root.message("already in " + displayTitle(l.state.current))
 		return
 	}
-	l.runSessionChange("loading session",
+	l.runSessionChange("loading session", attachSession,
 		func(ctx context.Context) (openedSession, error) {
 			return openTerminalSession(ctx, l.runtime, l.workbench, l.replayPolicy, id, "")
 		},
@@ -221,6 +221,7 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	l.root.enterSessionHealth()
 	previousTranscript.Close()
 	l.restoreActivity(s.snapshot, previous)
+	l.runs.syncAnimation()
 	l.runs.restoreSessionOutbox()
 	if l.state.current.Workspace != previousWorkspace {
 		l.root.followRuntimeChanges()
@@ -232,6 +233,11 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 }
 
 func (l *sessionLifecycle) installSnapshot(snapshot conversation.SessionSnapshot) error {
+	if snapshot.Session.ID != l.state.current.ID {
+		if err := l.runs.detachBlocker(); err != nil {
+			return err
+		}
+	}
 	installation, err := l.prepareSessionInstallation(snapshot)
 	if err != nil {
 		return err

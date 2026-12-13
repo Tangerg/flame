@@ -54,6 +54,7 @@ var (
 	readerDocumentOperation       = latestSlot()
 	pickerCatalogOperation        = latestSlot()
 	sessionCatalogOperation       = exclusiveSlot("session catalog read")
+	sessionPreviewOperation       = latestSlot()
 	approvalModeOperation         = latestSlot()
 	sessionCenterOperation        = exclusiveSlot("session action")
 	sessionChangeOperation        = exclusiveSlot("session change")

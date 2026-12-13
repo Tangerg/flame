@@ -487,6 +487,93 @@ func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	resume := make(chan struct{})
+	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 25}, nil, "--vim-mode")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/rename Code review\r")
+	waitForVisibleTerminalText(t, session, "renamed session to Code review")
+	connection := observePTYRuntime(t, hosted.endpoint)
+	source := readPTYSession(t, connection).Session
+	other, err := connection.CreateSession(t.Context(), hosted.workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := "Documentation"
+	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: other.ID, Title: &title, ExpectedRevision: other.Revision}); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "examine patch\r")
+	waitForVisibleTerminalText(t, session, "Inspecting")
+	writeTerminalInput(t, session, "review draft\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 running", "1 idle", "You · examine patch")
+	writeTerminalInput(t, session, "\x18")
+	waitForVisibleTerminalText(t, session, "Stop the current run", "Cancel")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "ctrl+x stop")
+	writeTerminalInput(t, session, "j")
+	waitForVisibleTerminalText(t, session, "No runs yet", "Documentation")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "session · Documentation", "Ask flame")
+	active, err := connection.GetSession(t.Context(), source.ID)
+	if err != nil || active.Session.Status != protocol.SessionStatusRunning {
+		t.Fatalf("left session = %+v, %v", active.Session, err)
+	}
+	writeTerminalInput(t, session, "notes draft\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 running")
+	if err := session.Resize(ptytest.Size{Cols: 75, Rows: 22}); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "\x07/review")
+	waitForVisibleTerminalText(t, session, "By workspace", "You · examine patch")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "0 running", "2 idle", "All clear")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Code review", "❯ review draft", "All clear")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard")
+	writeTerminalInput(t, session, "documentation\r")
+	waitForVisibleTerminalText(t, session, "Documentation", "❯ notes draft")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	resume := make(chan struct{})
+	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 97, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "check the release\r")
+	waitForVisibleTerminalText(t, session, "Inspecting")
+	connection := observePTYRuntime(t, hosted.endpoint)
+	source := readPTYSession(t, connection).Session
+	other, err := connection.CreateSession(t.Context(), hosted.workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "then document it\r")
+	waitForVisibleTerminalText(t, session, "1 queued")
+	writeTerminalInput(t, session, "/dashboard\r")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 running", "1 idle")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "wait for queued prompts", "then document it")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "then document it", "complete", "enter send")
+	for id, count := range map[string]int{source.ID: 2, other.ID: 0} {
+		snapshot, err := connection.GetSession(t.Context(), id)
+		if err != nil || len(snapshot.Runs) != count {
+			t.Fatalf("runs for %s = %v, %v", id, snapshot.Runs, err)
+		}
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")

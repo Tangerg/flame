@@ -92,6 +92,14 @@ func (p *presentationDialog) Open() bool {
 	return p != nil && p.dialog != nil && p.dialog.Controller().Open()
 }
 
+func (p *presentationDialog) foreground() bool {
+	if !p.Open() {
+		return false
+	}
+	top, ok := p.workspace.Top()
+	return ok && top == p.dialog.Element()
+}
+
 func (p *presentationDialog) Controller() *base.Dialog {
 	if p == nil || p.dialog == nil {
 		return nil
