@@ -143,16 +143,16 @@ func webTools(contracts rpc.Contracts, research *research, requests *requests) (
 }
 
 func (requests *requests) tool(method string) (tool.Tool, error) {
-	return pluginsdk.NewCommandTool[requestArgs](pluginsdk.ToolConfig{Name: requestTool, Title: "Send an HTTP request", Description: requestDescription}, pluginsdk.ToolCommand[httpreq.Response]{
-		Method:  method,
-		Execute: requests.execute,
+	return pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: requestTool, Title: "Send an HTTP request", Description: requestDescription}, pluginsdk.ToolCommand[requestArgs, httpreq.Response]{
+		Method: method,
+		Execute: func(ctx context.Context, invocation frame.Invocation, args requestArgs) (httpreq.Response, error) {
+			return requests.execute(ctx, invocation, httpreq.Request{URL: args.URL, Method: httpreq.Method(args.Method), Headers: args.Headers, Query: args.Query, TimeoutMS: args.TimeoutMS})
+		},
 	})
 }
 
 func implementMethods(contracts rpc.Contracts, research *research, requests *requests) ([]frame.Implementation, error) {
-	request, requestErr := contracts.Request.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ httpreq.Request) (httpreq.Response, error) {
-		return requests.execute(ctx, invocation)
-	})
+	request, requestErr := contracts.Request.ImplementInvocation(requests.execute)
 	search, searchErr := contracts.Search.ImplementQuery(func(ctx context.Context, input web.SearchRequest) (wire.SearchResponse, error) {
 		response, err := research.searchWeb(ctx, input)
 		return response, pluginsdk.Refuse(err, classify)

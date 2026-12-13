@@ -133,12 +133,12 @@ func (s reviewService) modelTools() ([]tool.Tool, error) {
 		return nil, err
 	}
 	method := s.contracts.Update.Method()
-	update, err := pluginsdk.NewCommandTool[reviews.Update](pluginsdk.ToolConfig{
+	update, err := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{
 		Name: updateReviewTool, Title: "Update a review", Description: method.Descriptor().Description,
-	}, pluginsdk.ToolCommand[reviews.UpdateResult]{
+	}, pluginsdk.ToolCommand[reviews.Update, reviews.UpdateResult]{
 		Method: method.Name(),
-		Execute: func(ctx context.Context, command frame.Invocation) (reviews.UpdateResult, error) {
-			return modelUpdate(s.store.update(ctx, command.CommandID(), command.Input()))
+		Execute: func(ctx context.Context, command frame.Invocation, input reviews.Update) (reviews.UpdateResult, error) {
+			return modelUpdate(s.store.update(ctx, command.CommandID(), command.Input(), input))
 		},
 		DecodeReply: func(reply []byte) (reviews.UpdateResult, error) {
 			return modelUpdate(pluginsdk.DecodeReply[reviews.UpdateResult](reply))
@@ -160,8 +160,8 @@ func (s reviewService) implementations() ([]frame.Implementation, error) {
 	list, listErr := s.contracts.List.ImplementQuery(func(ctx context.Context, _ struct{}) (reviews.ListResult, error) {
 		return s.read(ctx)
 	})
-	update, updateErr := s.contracts.Update.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ reviews.Update) (reviews.UpdateResult, error) {
-		return s.store.update(ctx, invocation.CommandID(), invocation.Input())
+	update, updateErr := s.contracts.Update.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input reviews.Update) (reviews.UpdateResult, error) {
+		return s.store.update(ctx, invocation.CommandID(), invocation.Input(), input)
 	})
 	analyze, analyzeErr := s.contracts.Analyzers.ImplementQuery(func(ctx context.Context, _ struct{}) (reviews.Analysis, error) {
 		return s.analyze(ctx)

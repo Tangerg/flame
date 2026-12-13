@@ -81,13 +81,13 @@ func (c *connector) tools(contracts rpc.Contracts) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	send, err := pluginsdk.NewCommandTool[wire.SendRequest](pluginsdk.ToolConfig{Name: sendMessageTool, Title: "Message a remote agent", Description: sendMessageDescription}, pluginsdk.ToolCommand[wire.Result]{
+	send, err := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: sendMessageTool, Title: "Message a remote agent", Description: sendMessageDescription}, pluginsdk.ToolCommand[wire.SendRequest, wire.Result]{
 		Method: contracts.Send.Method().Name(), Execute: c.send,
 	})
 	if err != nil {
 		return nil, err
 	}
-	cancel, err := pluginsdk.NewCommandTool[wire.TaskRequest](pluginsdk.ToolConfig{Name: cancelTaskTool, Title: "Cancel a remote task", Description: cancelTaskDescription}, pluginsdk.ToolCommand[wire.Result]{
+	cancel, err := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: cancelTaskTool, Title: "Cancel a remote task", Description: cancelTaskDescription}, pluginsdk.ToolCommand[wire.TaskRequest, wire.Result]{
 		Method: contracts.Cancel.Method().Name(), Execute: c.cancel,
 	})
 	if err != nil {
@@ -120,15 +120,11 @@ func (c *connector) implementMethods(contracts rpc.Contracts) ([]frame.Implement
 	if err != nil {
 		return nil, err
 	}
-	send, err := contracts.Send.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.SendRequest) (wire.Result, error) {
-		return c.send(ctx, invocation)
-	})
+	send, err := contracts.Send.ImplementInvocation(c.send)
 	if err != nil {
 		return nil, err
 	}
-	cancel, err := contracts.Cancel.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.TaskRequest) (wire.Result, error) {
-		return c.cancel(ctx, invocation)
-	})
+	cancel, err := contracts.Cancel.ImplementInvocation(c.cancel)
 	if err != nil {
 		return nil, err
 	}

@@ -46,12 +46,23 @@ func (p CommandPlan[R]) validateOutput(method frame.Method) error {
 }
 
 func Command[P, R any](ctx context.Context, db framesqlite.Database, method, id string, admitted framevalue.JSON, classify pluginsdk.Classifier, prepare func(context.Context, P) (CommandPlan[R], error)) (R, error) {
+	if prepare == nil {
+		var zero R
+		return zero, errors.New("managed plugin: command preparation is required")
+	}
+	return command(ctx, db, method, id, admitted, classify, func(ctx context.Context) (CommandPlan[R], error) {
+		var input P
+		if err := admitted.Decode(&input); err != nil {
+			return CommandPlan[R]{}, errors.Join(frame.ErrOutcomeUnknown, err)
+		}
+		return prepare(ctx, input)
+	})
+}
+
+func command[R any](ctx context.Context, db framesqlite.Database, method, id string, admitted framevalue.JSON, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (R, error) {
 	var zero R
 	if err := validateCommandIdentity(db, method, id); err != nil {
 		return zero, err
-	}
-	if prepare == nil {
-		return zero, errors.New("managed plugin: command preparation is required")
 	}
 	if err := admitted.Validate(); err != nil {
 		return zero, err
@@ -75,16 +86,7 @@ func Command[P, R any](ctx context.Context, db framesqlite.Database, method, id 
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		// The retained request is the only input authority; a separate typed argument
-		// would allow effects that disagree with their receipt. A model Tool retains
-		// its snake_case arguments, which decode through the wire projection.
-		input, err := pluginsdk.DecodeInput[P](admitted)
-		if err != nil {
-			return err
-		}
-		reply, err = executeCommandPlan(ctx, db, classify, func(ctx context.Context) (CommandPlan[R], error) {
-			return prepare(ctx, input)
-		})
+		reply, err = executeCommandPlan(ctx, db, classify, prepare)
 		if err != nil {
 			return err
 		}
@@ -129,10 +131,12 @@ func CommandTool[P, R any](db framesqlite.Database, config pluginsdk.ToolConfig,
 	if !db.Valid() || prepare == nil {
 		return nil, errors.New("managed plugin: command Tool requires a database and preparation")
 	}
-	return pluginsdk.NewCommandTool[P](config, pluginsdk.ToolCommand[R]{
+	return pluginsdk.NewCommandTool(config, pluginsdk.ToolCommand[P, R]{
 		Method: method,
-		Execute: func(ctx context.Context, invocation frame.Invocation) (R, error) {
-			return Command(ctx, db, invocation.Member(), invocation.CommandID(), invocation.Input(), classify, prepare)
+		Execute: func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
+			return command(ctx, db, invocation.Member(), invocation.CommandID(), invocation.Input(), classify, func(ctx context.Context) (CommandPlan[R], error) {
+				return prepare(ctx, input)
+			})
 		},
 	})
 }
@@ -144,8 +148,8 @@ func CommandImplementation[P, R any](db framesqlite.Database, method frame.Typed
 	if !db.Valid() || prepare == nil || definition.Kind() != frame.Command {
 		return frame.Implementation{}, errors.New("managed plugin: database, command method and command preparation are required")
 	}
-	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ P) (R, error) {
-		return Command(ctx, db, definition.Name(), invocation.CommandID(), invocation.Input(), classify, func(ctx context.Context, input P) (CommandPlan[R], error) {
+	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
+		return command(ctx, db, definition.Name(), invocation.CommandID(), invocation.Input(), classify, func(ctx context.Context) (CommandPlan[R], error) {
 			plan, err := prepare(ctx, input)
 			if err != nil {
 				return CommandPlan[R]{}, err

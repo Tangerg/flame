@@ -35,9 +35,11 @@ acknowledgement is indeterminate. An indeterminate command also returns
 `ErrCommandUnconfirmed`. The original retained receipt is the only evidence that
 can establish the outcome after reopening.
 
-`Command` accepts the original admitted JSON and decodes its typed preparation
-input from that value. Callers cannot supply a separate mutation input under the
-same receipt identity. Stored numeric lexemes remain unchanged. A completed
+`CommandImplementation` consumes the typed input supplied by Frame.
+`CommandTool` consumes the Tool's typed projection of its model arguments.
+Both store the invocation's exact input, including numeric lexemes and original
+field names. Use `Command` for an admitted wire document that has no typed
+handler. It decodes the document after the replay check. A completed
 same-key redelivery returns the original reply without preparing or applying
 again. Reusing an identity with a changed method or original input is
 `frame/call.ErrConflict`. A pending receipt remains unconfirmed;

@@ -34,7 +34,7 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 	var mu sync.Mutex
 	var priorIDs []string
 	claim := func(ctx context.Context, id string) error {
-		result, err := store.update(ctx, id, admitted)
+		result, err := store.update(ctx, id, admitted, prior)
 		if err != nil {
 			return fmt.Errorf("prepare prior private binding: %w", err)
 		}

@@ -132,12 +132,16 @@ against a private SQLite file.
 `plugin.NewTool` takes a `plugin.ToolConfig` and a typed function. Give the
 Tool a stable `Name`, a short action `Title` for people and a `Description`
 whose first line explains when to use it. The model sees arguments and
-results in snake_case. Published wire types keep their camelCase keys. `Prepared.Tools` and `ToolSummary` become the `tools`
-export. Use `plugin.NewCommandTool` for a retained command. Register its private
-method, execution function and any owner-specific reply decoder together in
-`plugin.ToolCommand`. Scope supplies the admitted identity and arguments to a
-single Frame invocation. The backend keeps that original input for digest
-comparison and decodes the command at its business boundary.
+results in snake_case. Published wire types keep their camelCase keys.
+`Prepared.Tools` and `ToolSummary` become the `tools` export.
+
+Use `plugin.NewCommandTool` with `plugin.ToolCommand[P, R]` for retained commands.
+Its `Execute` callback has Frame's typed invocation signature. Use the supplied
+`P` for the decision and the invocation's original arguments for the receipt.
+A model Tool and a matching Frame command can share the handler. A Tool with a
+narrower public input maps that input to its business request at the boundary.
+An owner-specific reply decoder can check the retained result before replay.
+
 `ToolContextFromContext` returns the Run's execution directory in `CWD`, including
 an isolated worktree. Use the captured `Project` identity for project data.
 A backend granted the original workspace also receives `WorkspaceCWD`. Its

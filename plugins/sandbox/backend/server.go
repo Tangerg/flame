@@ -42,15 +42,15 @@ func newUnit(db sqlite.Database, scratch string) (backend.Unit, error) {
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			executeTool, err := pluginsdk.NewCommandTool[wire.ExecuteInput](pluginsdk.ToolConfig{Name: executeToolName, Title: "Run a sandboxed script", Description: executeDescription}, pluginsdk.ToolCommand[sandbox.Result]{
+			executeTool, err := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: executeToolName, Title: "Run a sandboxed script", Description: executeDescription}, pluginsdk.ToolCommand[wire.ExecuteInput, sandbox.Result]{
 				Method: execute, DecodeReply: readOutcome,
 				Execute: runner.execute,
 			})
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			executeCommand, err := contracts.Execute.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.ExecuteInput) (sandbox.Result, error) {
-				result, err := runner.execute(ctx, invocation)
+			executeCommand, err := contracts.Execute.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input wire.ExecuteInput) (sandbox.Result, error) {
+				result, err := runner.execute(ctx, invocation, input)
 				return result, pluginsdk.Refuse(err, classify)
 			})
 			if err != nil {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -61,7 +62,7 @@ func TestHTTPOriginalResultSurvivesRestartWithoutAnotherRequest(t *testing.T) {
 		AllowedNetworks: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")},
 	})
 	input := httpInput(t, httpreq.Request{URL: server.URL})
-	first, err := requests.execute(t.Context(), httpCommand(t, method, "original", input))
+	first, err := requests.execute(httpCommand(t, method, "original", input))
 	if err != nil || first.Status != http.StatusOK {
 		t.Fatalf("request: %+v %v", first, err)
 	}
@@ -77,7 +78,7 @@ func TestHTTPOriginalResultSurvivesRestartWithoutAnotherRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := restarted.execute(t.Context(), httpCommand(t, method, "original", input))
+	second, err := restarted.execute(httpCommand(t, method, "original", input))
 	if err != nil || second.Duration != first.Duration || calls.Load() != 1 {
 		t.Fatalf("replay: %+v %v, calls=%d", second, err, calls.Load())
 	}
@@ -85,7 +86,7 @@ func TestHTTPOriginalResultSurvivesRestartWithoutAnotherRequest(t *testing.T) {
 		t.Fatalf("original body: %+v", second.Body)
 	}
 	changed := httpInput(t, httpreq.Request{URL: server.URL + "/changed"})
-	if _, err := restarted.execute(t.Context(), httpCommand(t, method, "original", changed)); !errors.Is(err, frame.ErrConflict) {
+	if _, err := restarted.execute(httpCommand(t, method, "original", changed)); !errors.Is(err, frame.ErrConflict) {
 		t.Fatalf("changed request reused identity: %v", err)
 	}
 	executable, err := restarted.tool(method)
@@ -123,7 +124,7 @@ func TestHTTPPolicyRefusalsNeverReachTransport(t *testing.T) {
 				return nil, errors.New("unexpected dispatch")
 			})}
 			requests, method, _ := httpFixture(t, httpreq.ClientConfig{AllowedHosts: test.hosts, HTTPClient: client})
-			_, err := requests.execute(t.Context(), httpCommand(t, method, "refused", httpInput(t, test.input)))
+			_, err := requests.execute(httpCommand(t, method, "refused", httpInput(t, test.input)))
 			if _, known := frame.RefusalOf(err); !known {
 				t.Fatalf("policy failure is unconfirmed: %v", err)
 			}
@@ -145,17 +146,21 @@ func TestHTTPHostGrantDoesNotAuthorizePrivateAddresses(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	requests, method, _ := httpFixture(t, httpreq.ClientConfig{AllowedHosts: []string{server.Listener.Addr().String()}})
-	_, err := requests.execute(t.Context(), httpCommand(t, method, "private-address", httpInput(t, httpreq.Request{URL: server.URL})))
+	_, err := requests.execute(httpCommand(t, method, "private-address", httpInput(t, httpreq.Request{URL: server.URL})))
 	if err == nil || calls.Load() != 0 {
 		t.Fatalf("host grant bypassed private address policy: calls=%d error=%v", calls.Load(), err)
 	}
 }
 
-func httpCommand(t *testing.T, method, id string, input framevalue.JSON) frame.Invocation {
+func httpCommand(t *testing.T, method, id string, input framevalue.JSON) (context.Context, frame.Invocation, httpreq.Request) {
 	t.Helper()
 	command, err := frame.NewCommandInvocation(id, method, input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return command
+	var value httpreq.Request
+	if err := input.Decode(&value); err != nil {
+		t.Fatal(err)
+	}
+	return t.Context(), command, value
 }

@@ -63,7 +63,7 @@ func (c *connector) list(context.Context, struct{}) (wire.Agents, error) {
 	return result, nil
 }
 
-func (c *connector) send(ctx context.Context, command frame.Invocation) (_ wire.Result, err error) {
+func (c *connector) send(ctx context.Context, command frame.Invocation, request wire.SendRequest) (_ wire.Result, err error) {
 	method, id, input := command.Member(), command.CommandID(), command.Input()
 	previous, retained, reply, err := pluginstorage.ResumeCommand(ctx, c.db, method, id)
 	if err == nil {
@@ -78,7 +78,7 @@ func (c *connector) send(ctx context.Context, command frame.Invocation) (_ wire.
 	if !errors.Is(err, sql.ErrNoRows) {
 		return wire.Result{}, err
 	}
-	request, selected, err := c.admitSend(input)
+	selected, err := c.admitSend(request)
 	if err != nil {
 		return c.refuseSend(ctx, method, id, input, err)
 	}
@@ -139,19 +139,15 @@ func (c *connector) refuseSend(ctx context.Context, method, id string, input fra
 
 const maxMessageBytes = 64 << 10
 
-func (c *connector) admitSend(input framevalue.JSON) (wire.SendRequest, agent, error) {
-	request, err := pluginsdk.DecodeInput[wire.SendRequest](input)
-	if err != nil {
-		return wire.SendRequest{}, agent{}, invalidRequest()
-	}
+func (c *connector) admitSend(request wire.SendRequest) (agent, error) {
 	if len(request.Message) > maxMessageBytes || strings.TrimSpace(request.Message) == "" {
-		return wire.SendRequest{}, agent{}, invalidRequest()
+		return agent{}, invalidRequest()
 	}
 	selected, found := c.agents[request.Agent]
 	if !found {
-		return wire.SendRequest{}, agent{}, &frame.Refusal{Code: refusalAgentUnconfigured, Message: "a2a: agent is not configured"}
+		return agent{}, &frame.Refusal{Code: refusalAgentUnconfigured, Message: "a2a: agent is not configured"}
 	}
-	return request, selected, nil
+	return selected, nil
 }
 
 func (c *connector) status(ctx context.Context, request wire.TaskRequest) (_ wire.Result, err error) {
@@ -171,7 +167,7 @@ func (c *connector) status(ctx context.Context, request wire.TaskRequest) (_ wir
 	return binding.project(request.RequestID, task)
 }
 
-func (c *connector) cancel(ctx context.Context, command frame.Invocation) (_ wire.Result, err error) {
+func (c *connector) cancel(ctx context.Context, command frame.Invocation, request wire.TaskRequest) (_ wire.Result, err error) {
 	method, id, input := command.Member(), command.CommandID(), command.Input()
 	prepared, reply, err := pluginstorage.AdmitCommand(ctx, c.db, method, id, input, nil)
 	if err != nil {
@@ -182,10 +178,6 @@ func (c *connector) cancel(ctx context.Context, command frame.Invocation) (_ wir
 	}
 	if !prepared.NewlyAdmitted() {
 		return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
-	}
-	request, err := pluginsdk.DecodeInput[wire.TaskRequest](input)
-	if err != nil {
-		return complete(ctx, prepared, wire.Result{}, invalidRequest())
 	}
 	binding, selected, err := c.binding(ctx, request.RequestID)
 	if err != nil {

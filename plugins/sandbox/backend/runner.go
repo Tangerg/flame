@@ -52,13 +52,9 @@ func (r *runner) limits() wire.Limits {
 	return wire.Limits{Available: processsandbox.Available(), Platform: runtime.GOOS, MaxScriptBytes: sandbox.MaxScriptBytes, MaxTimeoutMillis: sandbox.MaxTimeoutMillis, RetainedBytesPerStream: processsandbox.MaxCommandOutputBytes}
 }
 
-func (r *runner) execute(ctx context.Context, command frame.Invocation) (sandbox.Result, error) {
+func (r *runner) execute(ctx context.Context, command frame.Invocation, input wire.ExecuteInput) (sandbox.Result, error) {
 	method, id, original := command.Member(), command.CommandID(), command.Input()
-	var input wire.ExecuteInput
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, original, func(context.Context) (err error) {
-		input, err = pluginsdk.DecodeInput[wire.ExecuteInput](original)
-		return err
-	})
+	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, original, nil)
 	if err != nil {
 		return sandbox.Result{}, err
 	}

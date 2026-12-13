@@ -134,12 +134,8 @@ func (s *store) decodeUpdate(admitted framevalue.JSON) (reviews.Update, error) {
 	return input, err
 }
 
-func (s *store) update(ctx context.Context, invocationID string, admitted framevalue.JSON) (_ reviews.UpdateResult, err error) {
+func (s *store) update(ctx context.Context, invocationID string, admitted framevalue.JSON, input reviews.Update) (_ reviews.UpdateResult, err error) {
 	if err := validateInvocationID(invocationID); err != nil {
-		return reviews.UpdateResult{}, err
-	}
-	input, err := s.decodeUpdate(admitted)
-	if err != nil {
 		return reviews.UpdateResult{}, err
 	}
 	arguments := admitted.String()

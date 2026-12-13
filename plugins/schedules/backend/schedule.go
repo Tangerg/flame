@@ -69,7 +69,7 @@ func buildSchedules(t toolCommands) ([]toolcontract.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	manualRun, err := pluginsdk.NewCommandTool[wire.ItemInput](pluginsdk.ToolConfig{Name: runScheduleTool, Title: "Run a schedule now", Description: runScheduleDescription}, pluginsdk.ToolCommand[schedule.RunReference]{
+	manualRun, err := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: runScheduleTool, Title: "Run a schedule now", Description: runScheduleDescription}, pluginsdk.ToolCommand[wire.ItemInput, schedule.RunReference]{
 		Method: wire.RunNow, Execute: t.run, DecodeReply: decodeRunReference,
 	})
 	if err != nil {

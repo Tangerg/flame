@@ -31,23 +31,12 @@ func decodeWriteReply[R any](method frame.Method, reply []byte) (R, error) {
 	return result, err
 }
 
-func mutate[P, R any](ctx context.Context, c *connector, method frame.Method, id string, admitted framevalue.JSON, call func(context.Context, P) (R, error)) (R, error) {
+func mutate[P, R any](ctx context.Context, c *connector, method frame.Method, invocation frame.Invocation, input P, call func(context.Context, P) (R, error)) (R, error) {
 	var zero R
-	var input P
-	prepared, original, err := pluginstorage.AdmitCommand(ctx, c.store.db, method.Name(), id, admitted, func(ctx context.Context) error {
-		wireInput, err := pluginsdk.WireInput[P](admitted)
-		if err != nil {
-			return err
-		}
-		if err := method.ValidateInput(wireInput); err != nil {
-			return err
-		}
-		if err := wireInput.Decode(&input); err != nil {
-			return err
-		}
+	prepared, original, err := pluginstorage.AdmitCommand(ctx, c.store.db, method.Name(), invocation.CommandID(), invocation.Input(), func(ctx context.Context) error {
 		// Invalidation joins admission so a lost acknowledgement cannot preserve a
 		// pre-write cache.
-		_, err = c.store.db.Executor(ctx).ExecContext(ctx, `DELETE FROM responses`)
+		_, err := c.store.db.Executor(ctx).ExecContext(ctx, `DELETE FROM responses`)
 		return err
 	})
 	if err != nil {
@@ -81,18 +70,27 @@ func settleWriteReply[R any](ctx context.Context, command *pluginstorage.Prepare
 
 func addWrite[P, R any](o *operations, c *connector, method frame.TypedMethod[P, R], config pluginsdk.ToolConfig, call func(context.Context, P) (R, error)) {
 	contract := method.Method()
-	model, err := pluginsdk.NewCommandTool[P](config, pluginsdk.ToolCommand[R]{
+	execute := func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
+		return mutate(ctx, c, contract, invocation, input, call)
+	}
+	model, err := pluginsdk.NewCommandTool(config, pluginsdk.ToolCommand[P, R]{
 		Method: contract.Name(),
-		Execute: func(ctx context.Context, invocation frame.Invocation) (R, error) {
-			return mutate(ctx, c, contract, invocation.CommandID(), invocation.Input(), call)
+		Execute: func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
+			var zero R
+			wire, err := framevalue.EncodeJSON(input)
+			if err != nil {
+				return zero, err
+			}
+			if err := contract.ValidateInput(wire); err != nil {
+				return zero, err
+			}
+			return execute(ctx, invocation, input)
 		},
 		DecodeReply: func(reply []byte) (R, error) { return decodeWriteReply[R](contract, reply) },
 	})
 	o.tools = append(o.tools, model)
 	o.failures = append(o.failures, err)
-	o.add(implementCommand(method, func(ctx context.Context, invocation frame.Invocation, _ P) (R, error) {
-		return mutate(ctx, c, contract, invocation.CommandID(), invocation.Input(), call)
-	}))
+	o.add(implementCommand(method, execute))
 }
 
 func (c *connector) sendWrite(ctx context.Context, method, path string, payload any, status int) (body []byte, err error) {

@@ -31,7 +31,7 @@ func TestReceiptHistoryRuntimeFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	for index := range 4096 {
-		result, err := store.update(t.Context(), fmt.Sprintf("runtime-history-%d", index), admitted)
+		result, err := store.update(t.Context(), fmt.Sprintf("runtime-history-%d", index), admitted, input)
 		if err != nil || result.Type != reviews.NotFound {
 			t.Fatalf("prepare receipt history: %+v, %v", result, err)
 		}

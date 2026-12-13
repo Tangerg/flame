@@ -68,8 +68,8 @@ func newUnit(db framesqlite.Database, store store, paths scheduling.CWDResolver)
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			runNowCommand, err := contracts.RunNow.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ wire.ItemInput) (schedule.RunReference, error) {
-				reference, err := runNow(ctx, db, store, setup.Runtime, invocation)
+			runNowCommand, err := contracts.RunNow.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input wire.ItemInput) (schedule.RunReference, error) {
+				reference, err := runNow(ctx, db, store, setup.Runtime, invocation, input)
 				return reference, pluginsdk.Refuse(err, classify)
 			})
 			if err != nil {
@@ -156,8 +156,8 @@ func (t toolCommands) update(ctx context.Context, input scheduling.UpdateCommand
 	return definitionPlan(t.coordinator.PrepareUpdate(ctx, input))
 }
 
-func (t toolCommands) run(ctx context.Context, command frame.Invocation) (schedule.RunReference, error) {
-	return captureManual(ctx, t.db, t.store, t.runtime, command)
+func (t toolCommands) run(ctx context.Context, command frame.Invocation, input wire.ItemInput) (schedule.RunReference, error) {
+	return captureManual(ctx, t.db, t.store, t.runtime, command, input)
 }
 
 func (t toolCommands) delete(ctx context.Context, input wire.DeleteInput) (pluginstorage.CommandPlan[wire.DeleteResult], error) {

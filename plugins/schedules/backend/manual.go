@@ -22,19 +22,15 @@ import (
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
-func runNow(ctx context.Context, db framesqlite.Database, store store, runtime *runtimeclient.Client, command frame.Invocation) (schedule.RunReference, error) {
+func runNow(ctx context.Context, db framesqlite.Database, store store, runtime *runtimeclient.Client, command frame.Invocation, input wire.ItemInput) (schedule.RunReference, error) {
 	invocation, found := framecall.InvocationFrom(ctx)
 	if !found || invocation.ID != command.CommandID() {
 		return schedule.RunReference{}, errors.New("schedules: manual command differs from its calling owner")
 	}
-	return captureManual(ctx, db, store, runtime, command)
+	return captureManual(ctx, db, store, runtime, command, input)
 }
 
-func captureManual(ctx context.Context, db framesqlite.Database, store store, runtime *runtimeclient.Client, command frame.Invocation) (result schedule.RunReference, err error) {
-	input, err := pluginsdk.DecodeInput[wire.ItemInput](command.Input())
-	if err != nil {
-		return result, err
-	}
+func captureManual(ctx context.Context, db framesqlite.Database, store store, runtime *runtimeclient.Client, command frame.Invocation, input wire.ItemInput) (result schedule.RunReference, err error) {
 	invocation, found := framecall.InvocationFrom(ctx)
 	if !found {
 		return result, errors.New("schedules: manual command requires its calling owner")
