@@ -33,8 +33,7 @@ export function ComposerChipExample({ variant, locale, observe }: LabExampleProp
             label={label}
             actionLabel={localize(messages.samples.modelChoice, locale)}
             disabled={scenario.disabled}
-            shrink="gives"
-            labelVisibility={scenario.compact ? "wide" : "always"}
+            kind="model"
           />
           <Popover.Content
             placement="bottom start"

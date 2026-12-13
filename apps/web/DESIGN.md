@@ -917,7 +917,9 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   actions and focus rings inside the popup inset and leaves extra space below
   the controls. Provider settings use the same names as the picker and show
   credential information in the provider's form.
-  Reasoning effort appears beside the model when it offers at least two levels.
+  When the model offers at least two reasoning levels, show the current effort
+  inside the model trigger and the choices in the same picker. Use the current
+  model's levels even when a search narrows the catalog.
   Toolbar menus open next to their own trigger, below when space permits
   and above when needed. Choosing a model or reasoning effort returns to the
   existing editor selection. An approval choice resumes the draft after
@@ -935,13 +937,12 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   holds the draft through keyboard and button submission. Steering uses the
   running model's capabilities. Each image's view and remove actions name
   that image. In the desktop layout, configuration controls share one row.
-  Reasoning can become an icon target to leave room for the model and approval labels.
-  Long labels can shorten in place and keep their full names on the controls.
+  The approval control names the mode. Its Runtime scope stays in the tooltip,
+  accessible name and menu. Long labels keep their full names on the controls.
   The context gauge stays with the send and stop actions at the trailing edge.
-  In a narrow composer the approval control shows the mode. Its full Runtime
-  scope stays in the tooltip, accessible name and menu. The model group can use
-  the full first row, with approval and submission controls together below it.
-  Long model names and translated labels can wrap within their controls.
+  In a narrow composer, drop the provider mark and visible effort before
+  shortening the model name. Reserve a second row for steering or when the
+  controls cannot share one row.
   Text editing deepens the composer's neutral fill. Toolbar actions show
   focus on the active control. A file drag shows the drop cue only over the
   composer. Leaving the target reveals the draft immediately. Place the

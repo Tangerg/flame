@@ -43,7 +43,9 @@ translations and placement variables.
 `CatalogList`, `CatalogPicker` and `RankedCatalogPicker` handle filtering and
 keyboard selection. `CatalogPicker` restores trigger focus on dismissal or
 reselection of the active item. A different selection lets the destination
-take focus. `InlineAutocomplete` accepts already ranked results and
+take focus. A `RankedCatalogPicker` footer action can use its supplied close
+function to finish a related choice with the same focus return as a catalog
+selection. `InlineAutocomplete` accepts already ranked results and
 keeps the original navigation available when search is idle. Segmentation of
 compact scripts follows the host document language.
 

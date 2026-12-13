@@ -23,7 +23,7 @@ const styles = stylex.create({
     display: "flex",
     flexWrap: {
       default: "nowrap",
-      [compactComposer]: "wrap",
+      "@container composer (width < 320px)": "wrap",
       "@container composer (max-width: 540px)": { ":has([data-composer-steer])": "wrap" },
     },
     alignItems: "center",
