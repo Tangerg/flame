@@ -10,7 +10,7 @@ import { createLocalWorkspaceActions } from "@/features/workspace/adapters/local
 import { runtimeWorkspaceErrorClassifier } from "@/features/workspace/adapters/runtimeWorkspaceErrorClassifier";
 export function createWorkspace(
   navigation: Navigator,
-  host: Pick<ClientHost, "kind" | "openPath" | "revealPath">,
+  host: Pick<ClientHost, "kind" | "openPath" | "revealPath" | "openTerminal" | "openBrowserPreview">,
   canAccessLocalWorkspace: () => boolean,
 ) {
   const dock = createContextDockStore();

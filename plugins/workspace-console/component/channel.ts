@@ -12,9 +12,10 @@ import {
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 
 export type Surface = "terminal" | "browser";
-type Size = { width: number; height: number };
+type Size = { width: number; height: number; scale?: number };
 export type Frame = Size & {
   type: "frame";
+  document: number;
   data: string;
   url?: string;
   title?: string;
@@ -23,31 +24,70 @@ export type Frame = Size & {
 };
 
 type ConsoleEvent =
-  | { type: "ready" }
-  | { type: "output"; data: string }
+  | { type: "ready"; resume?: string }
+  | { type: "output"; data: string; seq: number }
   | { type: "exit" | "error"; message?: string }
-  | { type: "shared"; reference?: string }
+  | { type: "shared"; reference?: string; document?: number }
+  | {
+      type: "snapshot";
+      scope: "inspect" | "selection" | "diagnostics";
+      document: number;
+      url: string;
+      title?: string;
+      data?: string;
+    }
   | Frame;
 
-type Input =
-  | { type: "open" | "resize"; width: number; height: number }
-  | { type: "input" | "text"; data: string }
+export type Input =
+  | { type: "open" | "resize"; width: number; height: number; resume?: string }
+  | { type: "ack"; seq: number }
+  | { type: "detach" }
+  | { type: "input" | "text"; data: string; document?: number }
   | { type: "navigate"; url: string }
-  | { type: "key"; key: string; data: string; modifiers: number }
-  | { type: "click"; x: number; y: number; modifiers: number }
+  | {
+      type: "key";
+      key: string;
+      data: string;
+      modifiers: number;
+      document: number;
+    }
+  | {
+      type: "move" | "down" | "up";
+      width: number;
+      height: number;
+      button?: number;
+      document: number;
+      x: number;
+      y: number;
+      modifiers: number;
+      buttons: number;
+      count: number;
+    }
+  | {
+      type: "inspect";
+      width: number;
+      height: number;
+      document: number;
+      x: number;
+      y: number;
+    }
+  | { type: "selection" | "diagnostics"; document: number }
   | {
       type: "scroll";
+      width: number;
+      height: number;
+      document: number;
       x: number;
       y: number;
       dx: number;
       dy: number;
       modifiers: number;
     }
-  | { type: "share" | "watch"; enabled: boolean }
+  | { type: "share" | "watch"; enabled: boolean; document?: number }
   | { type: "reload" | "back" | "forward" };
 
 type ChannelState = {
-  phase: "connecting" | "ready" | "closed";
+  phase: "connecting" | "ready" | "closed" | "detached";
   error?: string;
   reference?: string;
 };
@@ -87,12 +127,15 @@ export function useConsoleChannel(
   },
 ) {
   const active = useRef<AbortController | null>(null);
+  const token = useRef<string | undefined>(undefined);
   const connection = useRef<WebSocket | null>(null);
+  const stalled = useRef(labels.stalled);
   const onEvent = useRef(receive);
   const [state, setState] = useContextState<ChannelState>(context);
   useEffect(() => {
+    stalled.current = labels.stalled;
     onEvent.current = receive;
-  }, [receive]);
+  }, [receive, labels.stalled]);
   useEffect(() => () => active.current?.abort(), [context.signal]);
 
   const send = useCallback(
@@ -100,22 +143,25 @@ export function useConsoleChannel(
       const socket = connection.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) return false;
       if (socket.bufferedAmount > 256 * 1024) {
-        setState({ phase: "closed", error: labels.stalled });
+        setState({ phase: "closed", error: stalled.current });
         active.current?.abort();
         return false;
       }
       socket.send(JSON.stringify(input));
       return true;
     },
-    [labels.stalled, setState],
+    [setState],
   );
 
   const close = () => {
+    token.current = undefined;
     active.current?.abort();
+    active.current = null;
     setState({ phase: "closed" });
   };
 
-  function open(size: Size) {
+  function open(size: Size, reconnect = false) {
+    if (!reconnect) token.current = undefined;
     const { sessionId, workspace, project, binding } = context;
     if (!sessionId || !workspace || !binding || active.current) return;
     const attempt = new AbortController();
@@ -146,15 +192,21 @@ export function useConsoleChannel(
         connection.current = socket;
         await new Promise<void>((resolve) => {
           let ready = false;
+          let sharedDocument: number | undefined;
           const timer = setTimeout(() => {
             if (!signal.aborted)
               setState({ phase: "closed", error: labels.unavailable });
             attempt.abort();
           }, 15_000);
-          const closer = () => socket.close();
+          const closer = () => {
+            if (socket.readyState === WebSocket.OPEN)
+              socket.send(JSON.stringify({ type: "stop" }));
+            socket.close(1000);
+          };
           signal.addEventListener("abort", closer, { once: true });
           socket.onopen = () => {
-            if (!signal.aborted) send({ type: "open", ...size });
+            if (!signal.aborted)
+              send({ type: "open", ...size, resume: token.current });
           };
           socket.onmessage = (e) => {
             if (signal.aborted) return;
@@ -163,10 +215,22 @@ export function useConsoleChannel(
               switch (value.type) {
                 case "ready":
                   ready = true;
+                  token.current = value.resume;
                   clearTimeout(timer);
                   setState({ phase: "ready" });
                   break;
+                case "frame":
+                  if (sharedDocument && sharedDocument !== value.document) {
+                    sharedDocument = undefined;
+                    setState((previous) => ({
+                      ...previous,
+                      phase: "ready",
+                      reference: undefined,
+                    }));
+                  }
+                  break;
                 case "shared":
+                  sharedDocument = value.reference ? value.document : undefined;
                   if (value.reference) {
                     const tool =
                       surface === "terminal"
@@ -176,7 +240,9 @@ export function useConsoleChannel(
                       label: labels.share,
                       text:
                         "The user shared the live Dock " +
-                        surface +
+                        (surface === "terminal"
+                          ? "terminal's recent raw output, including overwritten text"
+                          : "browser document text, including offscreen content until the page navigates or reloads") +
                         ". Load workspace_console_" +
                         tool +
                         " with search_tools if needed, then call it with reference " +
@@ -199,6 +265,7 @@ export function useConsoleChannel(
                   }));
                   break;
                 case "error":
+                  if (!ready) token.current = undefined;
                   setState((previous) => ({
                     ...previous,
                     phase: ready ? "ready" : "closed",
@@ -206,6 +273,7 @@ export function useConsoleChannel(
                   }));
                   break;
                 case "exit":
+                  token.current = undefined;
                   setState({ phase: "closed", error: value.message });
                   break;
               }
@@ -223,12 +291,18 @@ export function useConsoleChannel(
             signal.removeEventListener("abort", closer);
             if (connection.current === socket) connection.current = null;
             if (!signal.aborted) {
-              setState((previous) => ({
-                phase: "closed",
-                error:
-                  previous?.error ??
-                  (e.wasClean && ready ? undefined : labels.unavailable),
-              }));
+              setState((previous) =>
+                token.current
+                  ? { phase: "detached" }
+                  : {
+                      phase: "closed",
+                      error:
+                        previous?.error ??
+                        (previous?.phase === "closed" || (e.wasClean && ready)
+                          ? undefined
+                          : labels.unavailable),
+                    },
+              );
             }
             resolve();
           };

@@ -47,13 +47,14 @@ func main() {
 			app.Event.Emit(bridge.ViewLinkAvailableEvent, link)
 		}
 	})
-	discardExport := func(*application.WindowEvent) {
+	discardRenderer := func(*application.WindowEvent) {
+		nativePreview(window.NativeWindow(), "", "discard", "", bridge.PreviewBounds{})
 		if err := host.transfer.abort(); err != nil {
 			log.Printf("desktop host: discard export: %v", err)
 		}
 	}
-	window.RegisterHook(events.Mac.WebViewDidCommitNavigation, discardExport)
-	window.RegisterHook(events.Common.WindowClosing, discardExport)
+	window.RegisterHook(events.Mac.WebViewDidCommitNavigation, discardRenderer)
+	window.RegisterHook(events.Common.WindowClosing, discardRenderer)
 	err = errors.Join(app.Run(), host.transfer.abort())
 	if err != nil {
 		log.Fatal(err)

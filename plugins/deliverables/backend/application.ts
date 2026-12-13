@@ -3,6 +3,7 @@ import {
   canonicalJSON,
   Refusal,
   originalCommand,
+  InvocationOrigin,
   type CallContext,
 } from "@flame/backend-sdk";
 import { z } from "zod";
@@ -16,7 +17,11 @@ import {
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
 import { inspectionSchema, type Inspection } from "../contracts/content";
 import { projectNumbers, type FrozenJSONValue } from "@frame/sdk/json";
-import { engineCatalogSchema, renderReportSchema } from "../contracts/evidence";
+import {
+  engineCatalogSchema,
+  renderReportSchema,
+  reviewReportSchema,
+} from "../contracts/evidence";
 import { Archive, retainedJSON } from "./archive";
 import { digest } from "./document";
 import { Engine } from "./engine";
@@ -133,7 +138,17 @@ export class Application {
         : { processingJSON: retainedJSON(source.processing) }),
       assessments: this.#archive
         .assessments(input.id, source.metadata.id)
-        .map(({ reportJSON: _report, ...header }) => header),
+        .map(({ reportJSON, ...header }) => {
+          if (header.kind !== "review") return header;
+          const report = reviewReportSchema.parse(JSON.parse(reportJSON));
+          if (
+            report.sourceRevision !== source.metadata.id ||
+            report.sourceSha256 !== source.metadata.sha256
+          )
+            throw new Error("deliverables: review belongs to another revision");
+          const { renderId, pages, verdict, reviewer } = report;
+          return { ...header, review: { renderId, pages, verdict, reviewer } };
+        }),
     });
   }
 
@@ -409,9 +424,24 @@ export class Application {
           command,
           now,
         );
+      case "updateCells":
+        return this.#preparation.prepareCellUpdate(
+          context,
+          schemas.updateCells.parse(input),
+          command,
+          now,
+        );
       case "edit": {
         const value = schemas.edit.parse(input);
-        return this.#preparation.prepareRevision(
+        if (
+          value.adopted &&
+          context.invocation?.origin !== InvocationOrigin.Human
+        )
+          throw refusal(
+            "invalid_suggestion",
+            "only a person can save adopted edits",
+          );
+        const publish = await this.#preparation.prepareRevision(
           context,
           value,
           command,
@@ -426,6 +456,16 @@ export class Application {
               )
               .then((bytes) => ({ bytes, provenance: value.provenance })),
         );
+        return () => {
+          const revision = publish();
+          if (value.adopted)
+            this.#archive.recordPublication(
+              revision,
+              value.operationsJSON,
+              value.adopted,
+            );
+          return revision;
+        };
       }
       case "recalculate":
         return this.#preparation.prepareRevision(
@@ -543,6 +583,7 @@ export class Application {
             value.id,
             value.suggestion,
             value.outcome,
+            value.chosen,
             now,
           );
       }
@@ -567,11 +608,13 @@ export class Application {
         };
       }
       default: {
-        const value = schemas.threadTarget.parse(input);
+        const value = schemas.changeStatus.parse(input);
         return () => {
           const thread = this.#archive.thread(value.id, value.thread);
           return this.#archive.saveThread(
-            operation === "resolve" ? thread.resolve(now) : thread.reopen(now),
+            operation === "resolve"
+              ? thread.resolve(value.expectedVersion, now)
+              : thread.reopen(value.expectedVersion, now),
           );
         };
       }

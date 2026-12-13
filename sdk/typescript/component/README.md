@@ -398,9 +398,23 @@ workspace’s full change list. Use `hasNextPage` for continuation. File selecti
 raw reader, and native reveal is available when the host owns a local filesystem
 connection. The workbench retains file navigation and expanded directories for
 the current Session.
+`workspaceFiles.open(path, origin, restoreFocus?, line?)` can target a one-based source line.
+When present, `context.composer.addImage(file)` submits a user-selected image
+to the same captured draft's regular attachment intake. It returns false for a
+retired draft. Attachment preparation and model compatibility remain with the host.
+
 `workspaceFiles.openTerminal()` is available on the native host for the
 connected local Runtime. It opens the captured working directory and accepts
 no path or command from the component.
+
+On a local Desktop connection, `workspaceFiles.openBrowserPreview(element, signal, update)`
+mounts a private WebKit page at the given viewport. The Host hides the page
+when the viewport is covered or hidden. If positioning fails, the Host closes
+the view and reports `{ closed: true, error }` so the component can reopen it.
+Close the view explicitly by aborting the signal.
+Component retirement also releases the native view. The component gets
+navigation state and explicitly requested selections and viewport captures.
+The page receives no component context, native bridge or persistent data.
 
 Client, workspace and Session components can receive optional `context.composer`,
 a frozen `CapturedComposer` bound to the Composer draft that was current when the

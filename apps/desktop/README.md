@@ -102,6 +102,15 @@ Vite owns frontend HMR at the one `VITE_PORT` selected by the Taskfile. Wails
 watches native Go sources and ignores generated Web staging. Teardown closes the
 window generation and its client resources; the native host attaches to its configured local Runtime and reads its credential through local-runtime.
 
+The workbench hosts local HTTP(S) previews in separate WKWebView children.
+The native layer creates a fresh nonpersistent data store and configuration
+per view, with no application URL schemes or Wails handlers. It applies the
+navigation policy even to redirects and refuses downloads and new windows.
+The Web adapter measures the Dock rectangle in CSS pixels, sends changes in
+order and withdraws covered views. AppKit applies the workbench page zoom.
+Observations return as structured values to the workbench. Replacing the
+renderer or closing its window removes all children.
+
 The native save panel owns each export destination. Each save uses the same exclusive
 transfer from destination selection through publication. The Web client sends bounded
 base64 chunks at the current file offset. Finish publishes the staged file after all

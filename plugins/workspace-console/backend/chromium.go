@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-rod/rod/lib/cdp"
@@ -57,11 +58,16 @@ type chromium struct {
 	directory     string
 	client        *cdp.Client
 	frames        chan screencastFrame
+	routes        chan struct{}
+	document      atomic.Uint64
+	history       atomic.Uint64
+	diagnostics   browserDiagnostics
 }
 
 // Data stays Chrome's base64 text so a frame reaches the view without being
 // decoded and encoded again.
 type screencastFrame struct {
+	document uint64
 	Data     string `json:"data"`
 	Metadata struct {
 		DeviceWidth  float64 `json:"deviceWidth"`
@@ -137,12 +143,36 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 	process := &chromium{
 		cmd: cmd, reader: reader, input: input, directory: directory, client: client,
 		exited: make(chan struct{}), frames: make(chan screencastFrame, screencastFramesInFlight),
+		routes: make(chan struct{}, 1),
 	}
 	go func() {
 		defer close(process.frames)
+		var mainFrame proto.PageFrameID
 		for e := range client.Event() {
+			switch e.Method {
+			case "Page.frameNavigated":
+				var navigation proto.PageFrameNavigated
+				if json.Unmarshal(e.Params, &navigation) == nil && navigation.Frame != nil && navigation.Frame.ParentID == "" {
+					mainFrame = navigation.Frame.ID
+					process.navigated()
+				}
+			case "Page.navigatedWithinDocument":
+				var navigation proto.PageNavigatedWithinDocument
+				if json.Unmarshal(e.Params, &navigation) == nil && mainFrame != "" && navigation.FrameID == mainFrame {
+					process.navigated()
+					select {
+					case process.routes <- struct{}{}:
+					default:
+					}
+				}
+			case "Page.loadEventFired", "Page.domContentEventFired":
+				process.history.Add(1)
+			case "Runtime.consoleAPICalled", "Runtime.exceptionThrown", "Network.responseReceived", "Network.loadingFailed":
+				process.diagnostics.record(e.Method, e.Params)
+			}
 			var frame screencastFrame
 			if e.Method == "Page.screencastFrame" && json.Unmarshal(e.Params, &frame) == nil {
+				frame.document = process.document.Load()
 				select {
 				case process.frames <- frame:
 				default:
@@ -155,6 +185,12 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 		close(process.exited)
 	}()
 	return process, nil
+}
+
+func (p *chromium) navigated() {
+	p.document.Add(1)
+	p.history.Add(1)
+	p.diagnostics.reset()
 }
 
 type debugger struct {

@@ -239,7 +239,14 @@ function ComponentRecovery({
 // redirect a component's text into another conversation.
 function captureComposer(composer: ComposerAccess, signal: AbortSignal): CapturedComposer {
   const add = composer.captureAddReference();
+  const images = composer.captureImageIntake();
   return Object.freeze({
+    addImage(file: File) {
+      signal.throwIfAborted();
+      if (!images.current()) return false;
+      images.addFiles([file]);
+      return true;
+    },
     addReference({ label, text }: ComposerReference) {
       signal.throwIfAborted();
       if (!label.trim() || /[\r\n]/.test(label))

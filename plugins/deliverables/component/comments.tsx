@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Button,
+  Callout,
   Disclosure,
   FormField,
   Metadata,
@@ -25,10 +26,10 @@ import type { DocumentRead, Thread } from "./types";
 export type CommentTarget = { object: string; quote: string; label: string };
 
 export function quoteOf(text: string): string {
-  const characters = Array.from(text);
-  return characters.length > FIELD_LIMITS.quote
-    ? characters.slice(0, FIELD_LIMITS.quote - 1).join("") + "…"
-    : text;
+  if (text.length <= FIELD_LIMITS.quote) return text;
+  // The schema limits UTF-16 code units. Leave a complete final character.
+  const prefix = text.slice(0, FIELD_LIMITS.quote - 1);
+  return prefix.replace(/[\uD800-\uDBFF]$/u, "") + "…";
 }
 
 export function commentLocation(
@@ -52,48 +53,42 @@ export function commentLocation(
   };
 }
 
-function Reference({
-  thread,
-  label,
-  document,
-  handoff,
-  t,
-}: {
-  thread: Thread;
-  label: string;
-  document: DocumentRead;
-  handoff: ReturnType<typeof useHandoff>;
-  t: Translate;
-}) {
-  return (
-    <Button
-      onClick={() =>
-        handoff.hand(
-          {
-            label: `${t("comments.title")} · ${label}`,
-            text: [
-              ...selectionPreamble(document),
-              `Comment thread: ${thread.id}`,
-              `Anchored to revision ${thread.anchor.revision}${thread.anchor.object ? `, object ${thread.anchor.object}` : ""}`,
-              ...(thread.anchor.quote
-                ? [`Quoted then: ${JSON.stringify(thread.anchor.quote)}`]
-                : []),
-              `Comment: ${thread.messages[0]!.body}`,
-              "Read the thread with the Deliverables threads tool, make the change it asks for, and answer with reply naming the revision that addresses it.",
-            ].join("\n"),
-          },
-          {
-            document: document.document.id,
-            revision: thread.anchor.revision,
-            object: thread.anchor.object,
-          },
-        )
-      }
-      variant="ghost"
-    >
-      {handoff.label}
-    </Button>
-  );
+function messageReference(
+  thread: Thread,
+  message: Thread["messages"][number],
+  label: string,
+  document: DocumentRead,
+) {
+  const first = thread.messages[0]!;
+  return {
+    thread: true,
+    reference: {
+      label,
+      text: [
+        ...selectionPreamble(document, thread.anchor.revision),
+        "Comment thread: " + thread.id + " (version " + thread.version + ")",
+        ...(thread.anchor.object
+          ? ["Object: " + JSON.stringify(thread.anchor.object)]
+          : []),
+        ...(thread.anchor.quote
+          ? ["Quoted then: " + JSON.stringify(thread.anchor.quote)]
+          : []),
+        ...(message.id !== first.id
+          ? ["Original comment " + first.id + ": " + JSON.stringify(first.body)]
+          : []),
+        "Selected message " + message.id + ": " + JSON.stringify(message.body),
+        ...(message.revision
+          ? ["Revision cited in this message: " + message.revision]
+          : []),
+        "Read the exact thread with deliverables_list_threads. If the thread has changed, confirm before proceeding.",
+      ].join("\n"),
+    },
+    target: {
+      document: document.document.id,
+      revision: thread.anchor.revision,
+      object: thread.anchor.object,
+    },
+  };
 }
 
 function ThreadEntry({
@@ -153,12 +148,16 @@ function ThreadEntry({
                   {formatTimestamp(message.createdAt, dateTime)}
                 </Metadata>
                 <RecordBody>{message.body}</RecordBody>
+                {handoff.menu(() =>
+                  messageReference(thread, message, label, document),
+                )}
                 {message.revision && (
                   <Button
                     onClick={() =>
                       state.open({
                         id: thread.documentId,
                         revision: message.revision!,
+                        changes: true,
                       })
                     }
                     variant="ghost"
@@ -185,7 +184,10 @@ function ThreadEntry({
                   void state
                     .run(METHODS.reply, { ...target, body: reply.trim() })
                     .then((value) => {
-                      if (value) setReply("");
+                      if (value)
+                        setReply((current) =>
+                          current === reply ? "" : current,
+                        );
                     })
                 }
               >
@@ -194,10 +196,16 @@ function ThreadEntry({
               <Button
                 disabled={state.blocked}
                 onClick={() =>
-                  void state.run(
-                    thread.status === "open" ? METHODS.resolve : METHODS.reopen,
-                    target,
-                  )
+                  void state
+                    .run(
+                      thread.status === "open"
+                        ? METHODS.resolve
+                        : METHODS.reopen,
+                      { ...target, expectedVersion: thread.version },
+                    )
+                    .then((result) => {
+                      if (!result) void state.refresh();
+                    })
                 }
                 variant="ghost"
               >
@@ -212,13 +220,6 @@ function ThreadEntry({
                   {t("comments.locate")}
                 </Button>
               )}
-              <Reference
-                thread={thread}
-                label={label}
-                document={document}
-                handoff={handoff}
-                t={t}
-              />
             </Toolbar>
           </Disclosure.Body>
         </Disclosure.Content>
@@ -265,7 +266,8 @@ export function Comments({
         body: captured,
       })
       .then((value) => {
-        if (value) setBody("");
+        if (value)
+          setBody((current) => (current.trim() === captured ? "" : current));
       });
   };
   return (
@@ -313,6 +315,14 @@ export function Comments({
               <ToggleButton value="all">{t("comments.all")}</ToggleButton>
             </ToggleButtonGroup>
           )}
+          {state.threads?.error && (
+            <Callout kind="warning">
+              {t("annotations.incomplete")} {state.threads.error}{" "}
+              <Button variant="ghost" onClick={() => void state.refresh()}>
+                {t("refresh")}
+              </Button>
+            </Callout>
+          )}
           {shown.length ? (
             <RecordGroup variant="list" aria-label={t("comments.title")}>
               {shown.map((thread) => (
@@ -328,6 +338,9 @@ export function Comments({
                 />
               ))}
             </RecordGroup>
+          ) : state.threads?.error ? null : !state.threads?.value ||
+            state.threads.loading ? (
+            <Metadata>{t("reading")}</Metadata>
           ) : (
             <Metadata>
               {t(threads.length ? "comments.noneOpen" : "comments.none")}

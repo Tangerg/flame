@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -228,24 +228,20 @@ export function SavedBlock({
   selected,
   editing,
   editable,
-  dirty,
   apply,
   onSelect,
   onInsert,
-  onHand,
-  handLabel,
+  reference,
   t,
 }: {
   item: Extract<DocItem, { source: "saved" }>;
   selected: boolean;
   editing: boolean;
   editable: boolean;
-  dirty: boolean;
   apply(change: (draft: Draft<DocOperation>) => Draft<DocOperation>): void;
   onSelect(selection: Selection | undefined, editing?: boolean): void;
   onInsert(after: BlockView): void;
-  onHand(block: BlockView): void;
-  handLabel: string;
+  reference: ReactNode;
   t: Translate;
 }) {
   const { block, saved, deleted } = item;
@@ -300,11 +296,9 @@ export function SavedBlock({
           style={block.kind === "paragraph" ? block.style : ""}
           deleted={deleted}
           editable={editable}
-          dirty={dirty}
           apply={apply}
           onInsert={onInsert}
-          onHand={onHand}
-          handLabel={handLabel}
+          reference={reference}
           t={t}
         />
       )}
@@ -317,11 +311,9 @@ function SavedActions({
   style,
   deleted,
   editable,
-  dirty,
   apply,
   onInsert,
-  onHand,
-  handLabel,
+  reference,
   t,
 }: {
   block: BlockView;
@@ -329,11 +321,9 @@ function SavedActions({
   style: string;
   deleted: boolean;
   editable: boolean;
-  dirty: boolean;
   apply(change: (draft: Draft<DocOperation>) => Draft<DocOperation>): void;
   onInsert(after: BlockView): void;
-  onHand(block: BlockView): void;
-  handLabel: string;
+  reference: ReactNode;
   t: Translate;
 }) {
   return (
@@ -367,9 +357,7 @@ function SavedActions({
         >
           {t(deleted ? "docs.restore" : "docs.delete")}
         </Button>
-        <Button disabled={dirty} onClick={() => onHand(block)} variant="ghost">
-          {handLabel}
-        </Button>
+        {reference}
       </Toolbar>
       {block.kind === "paragraph" && !block.runs.length && (
         <Metadata>{t("docs.emptyHelp")}</Metadata>

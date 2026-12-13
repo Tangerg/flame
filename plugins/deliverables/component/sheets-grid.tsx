@@ -10,13 +10,14 @@ import {
 import type { Translate } from "@flame/component-sdk";
 import { isImeKey } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
-import { type CellValue } from "../contracts/content";
+import { cellAddressSchema, type CellValue } from "../contracts/content";
 import {
   type SheetCellView,
   type SheetView,
   type ShownCell,
+  type WorkbookLayout,
 } from "../contracts/layouts";
-import { entryText } from "./sheets-draft";
+import { entryText, splitCellId } from "./sheets-draft";
 
 const ROW_HEIGHT = 28;
 const VIEW_ROWS = 18;
@@ -86,6 +87,24 @@ export function pointOf(ref: string): Point {
   for (const letter of match[1]!)
     column = column * 26 + letter.charCodeAt(0) - 64;
   return { row: Number(match[2]), column };
+}
+
+export function inGrid(point: Point) {
+  return (
+    point.row >= 1 &&
+    point.row <= MAX_ROWS &&
+    point.column >= 1 &&
+    point.column <= MAX_COLUMNS
+  );
+}
+
+// External view targets name a revision, but their object strings are untrusted.
+export function resolveCell(layout: WorkbookLayout, id: string) {
+  const { sheet: name, ref } = splitCellId(id);
+  const sheet = layout.sheets.find((entry) => entry.id === name);
+  if (!sheet || !cellAddressSchema.safeParse(ref).success) return;
+  const point = pointOf(ref);
+  if (inGrid(point)) return { sheet, ref, point };
 }
 
 function rangeOf(ref: string) {

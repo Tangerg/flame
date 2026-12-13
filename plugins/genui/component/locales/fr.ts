@@ -19,6 +19,8 @@ export const fr: Record<string, string> = {
   "code.copy": "Copier le code",
   "code.wrap": "Activer le retour à la ligne",
   "code.unwrap": "Désactiver le retour à la ligne",
+  "data.source": "Afficher la source des valeurs",
+  "data.index": "Indice du tableau",
   "data.empty": "Aucune donnée à afficher",
   "data.missing": "Aucune valeur",
   "slider.label": "Valeur du paramètre",

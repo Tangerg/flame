@@ -4,6 +4,7 @@ import { isAbsolute } from "node:path";
 import {
   Refusal,
   commandConflictCode,
+  parseJSON,
   canonicalJSON,
   admitReply,
   decodeReply,
@@ -13,6 +14,7 @@ import {
   type ReceiptRequest,
   type Invocation,
 } from "@flame/backend-sdk";
+import type { AdoptedEdit } from "../contracts/content";
 import { LIMITS } from "../contracts/limits";
 import {
   schemas,
@@ -51,7 +53,7 @@ function annotationTable(
   const allowed = statuses.map((status) => `'${status}'`).join(",");
   return `CREATE TABLE ${name} (
     sequence INTEGER PRIMARY KEY,
-    payload TEXT NOT NULL CHECK(json_valid(payload)),
+    payload TEXT NOT NULL CHECK(json_valid(payload)) CHECK(${name === "threads" ? "json_type(payload,'$.version') IS 'integer'" : "json_extract(payload,'$.status')='pending' OR json_type(payload,'$.chosen') IS 'array'"}),
     id TEXT GENERATED ALWAYS AS (json_extract(payload,'$.id')) STORED NOT NULL UNIQUE,
     document_id TEXT GENERATED ALWAYS AS (json_extract(payload,'$.documentId')) STORED NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     status TEXT GENERATED ALWAYS AS (json_extract(payload,'$.status')) STORED NOT NULL CHECK(status IN (${allowed}))
@@ -111,9 +113,11 @@ export function retainedJSON(value: unknown): string {
 
 function encodeReply(reply: CommandReply): string {
   const encoded = canonicalJSON(reply);
-  if (Buffer.byteLength(encoded) > LIMITS.reportBytes * 2)
-    throw new Error(
-      "deliverables: original result exceeds the reserved capacity",
+  // Suggestion receipts retain the full edit input alongside decision evidence.
+  if (Buffer.byteLength(encoded) > LIMITS.inputBytes + LIMITS.reportBytes)
+    throw refusal(
+      "report_capacity",
+      "original result exceeds the deliverable receipt capacity",
     );
   return encoded;
 }
@@ -383,7 +387,11 @@ export class Archive {
     project?: string,
   ): Revision {
     this.#writing();
-    const header = Document.create(title, prepared.metadata, project).snapshot();
+    const header = Document.create(
+      title,
+      prepared.metadata,
+      project,
+    ).snapshot();
     if (
       (this.#db.prepare("SELECT count(*) AS n FROM documents").get()!
         .n as bigint) >= BigInt(LIMITS.documents)
@@ -444,11 +452,7 @@ export class Archive {
     return metadata;
   }
 
-  list(
-    before: string | undefined,
-    limit: number,
-    project: string | undefined,
-  ): { entries: Header[]; next?: string } {
+  list(before: string | undefined, limit: number, project: string | undefined) {
     const cursor = before
       ? this.#db
           .prepare("SELECT sequence FROM documents WHERE id=?")
@@ -459,22 +463,25 @@ export class Archive {
         "cursor_not_found",
         "deliverable cursor is no longer retained",
       );
-    // The header owns the Project; without one every document is listed.
-    const scope = project ?? null;
-    const rows = cursor
-      ? this.#db
-          .prepare(
-            "SELECT id,header FROM documents WHERE sequence < ?1 AND (?2 IS NULL OR json_extract(header,'$.project') = ?2) ORDER BY sequence DESC LIMIT ?3",
-          )
-          .all(cursor.sequence!, scope, limit + 1)
-      : this.#db
-          .prepare(
-            "SELECT id,header FROM documents WHERE ?1 IS NULL OR json_extract(header,'$.project') = ?1 ORDER BY sequence DESC LIMIT ?2",
-          )
-          .all(scope, limit + 1);
-    const entries = rows
-      .slice(0, limit)
-      .map((row) => this.document(text(row.id)).snapshot());
+    const rows = this.#db
+      .prepare(
+        `SELECT header,
+      (SELECT count(*) FROM threads WHERE document_id=documents.id AND status='open') AS opened,
+      (SELECT count(*) FROM suggestions WHERE document_id=documents.id AND status='pending') AS pending
+      FROM documents WHERE sequence < ? AND (? IS NULL OR json_extract(header,'$.project')=?)
+      ORDER BY sequence DESC LIMIT ?`,
+      )
+      .all(
+        cursor?.sequence ?? Number.MAX_SAFE_INTEGER,
+        project ?? null,
+        project ?? null,
+        limit + 1,
+      );
+    const entries = rows.slice(0, limit).map((row) => ({
+      ...schemas.header.parse(json(row.header)),
+      openThreads: Number(row.opened),
+      pendingSuggestions: Number(row.pending),
+    }));
     return {
       entries,
       ...(rows.length > limit ? { next: entries.at(-1)!.id } : {}),
@@ -543,18 +550,27 @@ export class Archive {
       .prepare(
         `SELECT payload FROM ${table} WHERE document_id=? AND (? IS NULL OR status=?) AND sequence < ? ORDER BY sequence DESC LIMIT ?`,
       )
-      .all(
+      .iterate(
         documentId,
         status ?? null,
         status ?? null,
         cursor ? cursor.sequence! : Number.MAX_SAFE_INTEGER,
         limit + 1,
       );
-    const entries = rows.slice(0, limit).map((row) => parse(json(row.payload)));
-    return {
-      entries,
-      ...(rows.length > limit ? { next: entries.at(-1)!.id } : {}),
-    };
+    const entries: T[] = [];
+    let size = 0;
+    for (const row of rows) {
+      size += Buffer.byteLength(text(row.payload));
+      // A full-size suggestion must fit by itself. Stop before combining a
+      // page of such records into a response larger than the transport frame.
+      if (
+        entries.length === limit ||
+        (entries.length > 0 && size > LIMITS.inputBytes)
+      )
+        return { entries, next: entries.at(-1)!.id };
+      entries.push(parse(json(row.payload)));
+    }
+    return { entries };
   }
 
   threads(
@@ -601,39 +617,115 @@ export class Archive {
     return value;
   }
 
-  // Only a pending suggestion settles, once.
-  settleSuggestion(
-    documentId: string,
-    id: string,
-    outcome: SettledSuggestion["status"],
-    at: string,
-  ): SettledSuggestion {
-    this.#writing();
+  #suggestion(documentId: string, id: string) {
     const row = this.#db
-      .prepare(
-        "SELECT payload FROM suggestions WHERE document_id=? AND id=?",
-      )
+      .prepare("SELECT payload FROM suggestions WHERE document_id=? AND id=?")
       .get(documentId, id);
     if (!row)
       throw refusal(
         "suggestion_not_found",
         "suggestion was not found in this deliverable",
       );
-    const current = schemas.suggestion.parse(json(row.payload));
+    return schemas.suggestion.parse(json(row.payload));
+  }
+
+  // A link describes an unchanged operation, never a best-effort match after
+  // rebase. The revision, verified links and command receipt share one commit.
+  recordPublication(
+    revision: Revision,
+    operationsJSON: string,
+    adopted: AdoptedEdit[],
+  ) {
+    this.#writing();
+    const edits = (parseJSON(operationsJSON) as { operations: unknown[] })
+      .operations;
+    const positions = new Set<number>();
+    for (const [id, links] of Map.groupBy(adopted, (link) => link.suggestion)) {
+      const suggestion = this.#suggestion(revision.documentId, id);
+      if (
+        suggestion.status !== "adopted" ||
+        suggestion.revision !== revision.parent ||
+        suggestion.publication
+      )
+        throw refusal(
+          "invalid_suggestion",
+          "the suggestion does not belong to this draft",
+        );
+      const offered = (
+        parseJSON(suggestion.operationsJSON) as { operations: unknown[] }
+      ).operations;
+      const choices = new Set<number>();
+      for (const { position, choice } of links) {
+        if (
+          positions.has(position) ||
+          choices.has(choice) ||
+          !suggestion.chosen.includes(choice) ||
+          position >= edits.length ||
+          canonicalJSON(edits[position]) !== canonicalJSON(offered[choice])
+        )
+          throw refusal(
+            "invalid_suggestion",
+            "the saved edit differs from the adopted operation",
+          );
+        positions.add(position);
+        choices.add(choice);
+      }
+      this.#db
+        .prepare(
+          "UPDATE suggestions SET payload=? WHERE document_id=? AND id=?",
+        )
+        .run(
+          canonicalJSON({
+            ...suggestion,
+            publication: {
+              revision: revision.id,
+              choices: [...choices].sort((a, b) => a - b),
+            },
+          }),
+          revision.documentId,
+          id,
+        );
+    }
+  }
+
+  // Only a pending suggestion settles, once.
+  settleSuggestion(
+    documentId: string,
+    id: string,
+    outcome: SettledSuggestion["status"],
+    chosen: number[],
+    at: string,
+  ): SettledSuggestion {
+    this.#writing();
+    const current = this.#suggestion(documentId, id);
     if (current.status !== "pending")
       throw refusal(
         "suggestion_state",
         `the suggestion is already ${current.status}`,
       );
+    const { operations } = parseJSON(current.operationsJSON) as {
+      operations: unknown[];
+    };
+    if (
+      (outcome === "adopted") !== chosen.length > 0 ||
+      chosen.some(
+        (index, position) =>
+          index >= operations.length ||
+          (position > 0 && index <= chosen[position - 1]!),
+      )
+    )
+      throw refusal(
+        "invalid_suggestion",
+        "choose distinct operations in their original order for adoption only",
+      );
     const value = schemas.settledSuggestion.parse({
+      chosen,
       ...current,
       status: outcome,
       settledAt: at,
     });
     this.#db
-      .prepare(
-        "UPDATE suggestions SET payload=? WHERE document_id=? AND id=?",
-      )
+      .prepare("UPDATE suggestions SET payload=? WHERE document_id=? AND id=?")
       .run(canonicalJSON(value), documentId, id);
     return value;
   }
@@ -672,9 +764,7 @@ export class Archive {
     this.#writing();
     const value = thread.snapshot();
     this.#db
-      .prepare(
-        "UPDATE threads SET payload=? WHERE document_id=? AND id=?",
-      )
+      .prepare("UPDATE threads SET payload=? WHERE document_id=? AND id=?")
       .run(canonicalJSON(value), value.documentId, value.id);
     return value;
   }

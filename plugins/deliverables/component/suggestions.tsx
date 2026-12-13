@@ -11,7 +11,7 @@ import {
   Toolbar,
   Label,
 } from "@flame/ui";
-import { parseJSON, projectNumbers } from "@frame/sdk/json";
+import { canonicalJSON, parseJSON, projectNumbers } from "@frame/sdk/json";
 import { METHODS } from "../contracts/methods";
 import { formatTimestamp } from "./archive";
 import { edited, type Draft } from "./live-draft";
@@ -64,12 +64,48 @@ function SuggestionCard<T, Operation>({
         : undefined;
   const needsProjection =
     !!draft?.operations.length && projection === undefined;
-  const settle = (outcome: "adopted" | "dismissed") =>
-    state.run(METHODS.settle, {
-      id: suggestion.documentId,
-      suggestion: suggestion.id,
-      outcome,
-    });
+  const settle = (
+    outcome: "adopted" | "dismissed",
+    applied?: Draft<Operation>,
+  ) => {
+    const choices =
+      outcome === "adopted" ? [...chosen].sort((a, b) => a - b) : [];
+    return state.run(
+      METHODS.settle,
+      {
+        id: suggestion.documentId,
+        suggestion: suggestion.id,
+        outcome,
+        chosen: choices,
+      },
+      () => {
+        if (!applied) return;
+        live.setDraft((current) => {
+          if (current !== applied) return current;
+          const step = current.undo.length;
+          const origins = [...(current.origins ?? [])];
+          const positions = new Map(
+            current.operations.map((operation, position) => [
+              canonicalJSON(operation),
+              position,
+            ]),
+          );
+          for (const choice of choices) {
+            const position = positions.get(canonicalJSON(operations[choice]));
+            if (
+              position === undefined ||
+              origins.some(
+                (link) => link.step === step && link.position === position,
+              )
+            )
+              continue;
+            origins.push({ step, choice, position, suggestion: suggestion.id });
+          }
+          return { ...current, origins };
+        });
+      },
+    );
+  };
   return (
     <RecordGroup>
       <Metadata>
@@ -107,20 +143,23 @@ function SuggestionCard<T, Operation>({
           onClick={() => {
             const offered = operations.filter((_, index) => chosen.has(index));
             const base = suggestion.revision;
-            let accepted = false;
+            let applied: Draft<Operation> | undefined;
             live.setDraft((current) => {
               if (current?.operations.length) {
                 if (current.base !== base || projection === undefined)
                   return current;
-                accepted = true;
-                return merge(current, projection, offered);
+                applied = merge(current, projection, offered);
+              } else {
+                applied = edited(
+                  current?.base === base
+                    ? current
+                    : { base, operations: [], undo: [] },
+                  offered,
+                );
               }
-              accepted = true;
-              return current?.base === base
-                ? edited(current, offered)
-                : { base, operations: offered, undo: [] };
+              return applied;
             });
-            if (accepted) void settle("adopted");
+            if (applied) void settle("adopted", applied);
           }}
         >
           {t("suggestions.adopt")}
@@ -155,14 +194,16 @@ export function Suggestions<T, Operation>({
   dateTime: Intl.DateTimeFormat;
   t: Translate;
 }) {
-  const pending =
+  const entries =
     state.suggestions?.value?.entries.filter(
-      (entry) =>
-        entry.status === "pending" && entry.documentId === live.documentId,
+      (entry) => entry.documentId === live.documentId,
     ) ?? [];
-  if (!pending.length) return null;
+  const pending = entries.filter((entry) => entry.status === "pending");
+  const settled = entries.filter((entry) => entry.status !== "pending");
+  const failure = state.suggestions?.error;
+  if (!entries.length && !failure) return null;
   return (
-    <Disclosure defaultOpen>
+    <Disclosure defaultOpen={!!pending.length || !!failure}>
       <Disclosure.Heading>
         <Disclosure.Trigger>
           {t("suggestions.title", { count: pending.length })}
@@ -171,6 +212,14 @@ export function Suggestions<T, Operation>({
       </Disclosure.Heading>
       <Disclosure.Content>
         <Disclosure.Body>
+          {failure && (
+            <Callout kind="warning">
+              {t("annotations.incomplete")} {failure}{" "}
+              <Button variant="ghost" onClick={() => void state.refresh()}>
+                {t("refresh")}
+              </Button>
+            </Callout>
+          )}
           {pending.map((suggestion) => (
             <SuggestionCard
               key={suggestion.id}
@@ -183,6 +232,54 @@ export function Suggestions<T, Operation>({
               t={t}
             />
           ))}
+          {settled.map((entry) => {
+            const published = entry.publication;
+            const indexes = (ids: typeof entry.chosen) =>
+              ids.map((value) => Number(value) + 1).join(", ");
+            return (
+              <RecordGroup key={entry.id}>
+                <Metadata>
+                  {formatTimestamp(entry.settledAt, dateTime)} ·{" "}
+                  {entry.status === "dismissed"
+                    ? t("suggestions.dismissed")
+                    : t("suggestions.chosen", { items: indexes(entry.chosen) })}
+                </Metadata>
+                {entry.note && <RecordBody>{entry.note}</RecordBody>}
+                <Toolbar label={t("suggestions.actions")}>
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      state.open({
+                        id: entry.documentId,
+                        revision: entry.revision,
+                      })
+                    }
+                  >
+                    {t("suggestions.revision", {
+                      id: entry.revision.slice(0, 12),
+                    })}
+                  </Button>
+                  {published && (
+                    <Button
+                      variant="ghost"
+                      onClick={() =>
+                        state.open({
+                          id: entry.documentId,
+                          revision: published.revision,
+                          changes: true,
+                        })
+                      }
+                    >
+                      {t("suggestions.published", {
+                        items: indexes(published.choices),
+                        id: published.revision.slice(0, 12),
+                      })}
+                    </Button>
+                  )}
+                </Toolbar>
+              </RecordGroup>
+            );
+          })}
         </Disclosure.Body>
       </Disclosure.Content>
     </Disclosure>

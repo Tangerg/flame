@@ -593,6 +593,13 @@ export type PresentationOperation = z.infer<
   typeof presentationEditSchema
 >["operations"][number];
 
+export const adoptedEditSchema = z.strictObject({
+  suggestion: z.string().regex(/^[a-f0-9]{64}$/u),
+  choice: z.number().int().nonnegative(),
+  position: z.number().int().nonnegative(),
+});
+export type AdoptedEdit = z.infer<typeof adoptedEditSchema>;
+
 export const editorEditSchemas = {
   pptx: presentationEditSchema,
   xlsx: workbookEditSchema,

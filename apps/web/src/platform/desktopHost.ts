@@ -9,6 +9,7 @@ import {
   NotificationTargetSchema,
   ViewLinkAvailableEvent,
 } from "@/platform/desktop.generated";
+import { createBrowserPreview } from "@/platform/browserPreview";
 
 interface DesktopHostBinding {
   call(method: string, ...args: unknown[]): Promise<unknown>;
@@ -79,6 +80,7 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
   let pending: Promise<ClientBootstrap> | undefined;
   return {
     kind: "desktop",
+    openBrowserPreview: createBrowserPreview(binding),
     bootstrap() {
       pending ??= (async () => {
         const host = binding;

@@ -70,8 +70,25 @@ export function useProjections(
           },
         };
       });
+      let partial: MethodOutputs[K] | undefined;
       try {
-        const value = await operations.query(method, input, lifetime);
+        let value = await operations.query(method, input, lifetime);
+        // Annotations have a bounded lifetime count and an immutable insertion
+        // order. Refresh the whole chain before replacing a visible list.
+        if (PER_DOCUMENT.has(method)) {
+          while ("next" in value && value.next) {
+            lifetime.throwIfAborted();
+            partial = value;
+            const page: MethodOutputs[K] = await operations.query(
+              method,
+              { ...input, before: value.next },
+              lifetime,
+            );
+            if (Array.isArray(page) || !("entries" in page))
+              throw new Error("deliverables: expected an annotation page");
+            value = { ...page, entries: [...value.entries, ...page.entries] };
+          }
+        }
         if (lifetime.aborted) return;
         setProjections((previous) => ({
           ...previous,
@@ -87,6 +104,7 @@ export function useProjections(
               [method]: {
                 ...existing[method],
                 input: existing[method]?.input ?? input,
+                value: existing[method]?.value ?? partial,
                 loading: false,
                 error: failureText(error),
               },

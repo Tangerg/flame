@@ -1,6 +1,13 @@
 package main
 
 type packet struct {
+	Button    int     `json:"button"`
+	Document  uint64  `json:"document"`
+	Buttons   int     `json:"buttons"`
+	Count     int     `json:"count"`
+	Scale     float64 `json:"scale"`
+	Resume    string  `json:"resume"`
+	Seq       uint64  `json:"seq"`
 	Type      string  `json:"type"`
 	Data      string  `json:"data"`
 	Key       string  `json:"key"`
@@ -16,6 +23,10 @@ type packet struct {
 }
 
 type event struct {
+	Document  uint64 `json:"document,omitempty"`
+	Scope     string `json:"scope,omitempty"`
+	Resume    string `json:"resume,omitempty"`
+	Seq       uint64 `json:"seq,omitempty"`
 	Type      string `json:"type"`
 	Data      string `json:"data,omitempty"`
 	Message   string `json:"message,omitempty"`

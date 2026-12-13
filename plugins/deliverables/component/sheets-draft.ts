@@ -7,16 +7,14 @@ export type CellOperation = DraftOperation<"xlsx">;
 
 export const cellId = (sheet: string, ref: string) => `${sheet}!${ref}`;
 
-function split(id: string) {
+export function splitCellId(id: string) {
   const separator = id.lastIndexOf("!");
+  if (separator < 1) return { sheet: "", ref: "" };
   return { sheet: id.slice(0, separator), ref: id.slice(separator + 1) };
 }
 
-function cellOf(
-  layout: WorkbookLayout,
-  id: string,
-): SheetCellView | undefined {
-  const { sheet, ref } = split(id);
+function cellOf(layout: WorkbookLayout, id: string): SheetCellView | undefined {
+  const { sheet, ref } = splitCellId(id);
   return layout.sheets
     .find((entry) => entry.id === sheet)
     ?.cells.find((cell) => cell.ref === ref);
@@ -99,7 +97,7 @@ export function reconcile(
   operations: CellOperation[],
 ): Reconciliation<CellOperation>[] {
   return operations.map((operation): Reconciliation<CellOperation> => {
-    const { sheet } = split(operation.id);
+    const { sheet } = splitCellId(operation.id);
     if (!head.sheets.some((entry) => entry.id === sheet))
       return { operation, status: "missing" };
     const current = cellOf(head, operation.id);

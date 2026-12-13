@@ -18,6 +18,7 @@ import type {
 import {
   Button,
   Checkbox,
+  Disclosure,
   FormActions,
   FormField,
   FormRow,
@@ -64,6 +65,7 @@ export function ProjectBackground({ context, locale }: PluginComponentProps) {
           key={projectId}
           context={context}
           projectId={projectId}
+          locale={locale}
           t={t}
         />
       ) : (
@@ -76,10 +78,12 @@ export function ProjectBackground({ context, locale }: PluginComponentProps) {
 function BackgroundWork({
   context,
   projectId,
+  locale,
   t,
 }: {
   context: ComponentContext;
   projectId: string;
+  locale: string;
   t: Translation;
 }) {
   const { runtime, signal, track } = context;
@@ -106,7 +110,9 @@ function BackgroundWork({
       clearTimeout(reset);
       const current = (reader = new AbortController());
       const reading = AbortSignal.any([watching, current.signal]);
-      void track(() => runtime.projects.background.get(projectId, reading)).then(
+      void track(() =>
+        runtime.projects.background.get(projectId, reading),
+      ).then(
         (data) => {
           if (reading.aborted) return;
           setActivity({ data });
@@ -169,6 +175,19 @@ function BackgroundWork({
   }
 
   const data = activity?.data;
+  const sources = Map.groupBy(data?.recent ?? [], ({ source }) =>
+    JSON.stringify([
+      source.installationId,
+      source.release,
+      source.contribution,
+      source.name,
+      source.id,
+    ]),
+  );
+  const clock = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  });
   return (
     <>
       <PanelSection title={t("settings")}>
@@ -302,27 +321,55 @@ function BackgroundWork({
           </Button>
         )}
       </PanelSection>
-      {data && data.recent.length > 0 && (
+      {sources.size > 0 && (
         <PanelSection title={t("recent")}>
           {openError && <p role="alert">{openError}</p>}
-          <ul>
-            {data.recent.map((entry) => (
-              <li key={entry.runId}>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={entry.status === "retired" || !context.openSession}
-                  onClick={() => void open(entry.sessionId)}
-                >
-                  {entry.source.title}
-                </Button>
+          {[...sources].map(([key, runs]) => {
+            const latest = runs[0]!;
+            return (
+              <Disclosure key={key}>
+                <Disclosure.Heading>
+                  <Disclosure.Trigger>
+                    {latest.source.title} ({runs.length}) ·{" "}
+                    {latest.outcome || latest.status}
+                    <Disclosure.Indicator />
+                  </Disclosure.Trigger>
+                </Disclosure.Heading>
                 <Metadata>
-                  {entry.source.name} · {entry.source.version} ·{" "}
-                  {entry.outcome || entry.status}
+                  {latest.source.name} · {latest.source.id}
                 </Metadata>
-              </li>
-            ))}
-          </ul>
+                <Disclosure.Content>
+                  <Disclosure.Body>
+                    <ul>
+                      {runs.map((entry) => (
+                        <li key={entry.runId}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={
+                              entry.status === "retired" || !context.openSession
+                            }
+                            onClick={() => void open(entry.sessionId)}
+                          >
+                            {clock.format(new Date(entry.admittedAt))} ·{" "}
+                            {entry.outcome || entry.status}
+                          </Button>
+                          <Metadata>
+                            {entry.source.title} · {entry.source.version} ·{" "}
+                            {entry.runId}
+                          </Metadata>
+                        </li>
+                      ))}
+                    </ul>
+                    <Metadata>
+                      {latest.source.installationId} ·{" "}
+                      {latest.source.contribution} · {latest.source.release}
+                    </Metadata>
+                  </Disclosure.Body>
+                </Disclosure.Content>
+              </Disclosure>
+            );
+          })}
         </PanelSection>
       )}
     </>

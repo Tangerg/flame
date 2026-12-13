@@ -70,6 +70,7 @@ export type RefusalCode =
   | "suggestion_capacity"
   | "suggestion_not_found"
   | "suggestion_state"
+  | "thread_conflict"
   | "thread_capacity"
   | "thread_not_found"
   | "thread_state"

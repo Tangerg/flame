@@ -75,6 +75,30 @@ export interface WorkspaceDirectory {
   refetch(): Promise<unknown>;
 }
 
+export interface BrowserPreviewState {
+  readonly url: string;
+  readonly title: string;
+  readonly loading: boolean;
+  readonly back: boolean;
+  readonly forward: boolean;
+  readonly error?: string;
+  readonly selection?: string;
+  readonly screenshot?: string;
+  readonly found?: boolean;
+  readonly focusAddress?: boolean;
+}
+
+export type OpenBrowserPreview = (
+  viewport: HTMLElement,
+  signal: AbortSignal,
+  update: (state: BrowserPreviewState | { readonly closed: true; readonly error: string }) => void,
+) => Promise<BrowserPreview>;
+
+export interface BrowserPreview {
+  perform(action: "back" | "forward" | "reload" | "stop" | "selection" | "screenshot"): Promise<void>;
+  perform(action: "navigate" | "find", value: string): Promise<void>;
+}
+
 export interface CapturedWorkspaceFiles {
   useDirectory(path: string, visible: boolean): WorkspaceDirectory;
   useChanges(): readonly Readonly<WorkspaceFileChange>[] | undefined;
@@ -85,8 +109,9 @@ export interface CapturedWorkspaceFiles {
   };
   setExpandedDirs(paths: readonly string[]): void;
   // Return true once the source takes focus, including while its file row loads.
-  open(path: string, origin: HTMLElement, restoreFocus?: () => boolean): void;
+  open(path: string, origin: HTMLElement, restoreFocus?: () => boolean, line?: number): void;
   readonly reveal?: (path: string) => Promise<void>;
+  readonly openBrowserPreview?: OpenBrowserPreview;
   readonly openTerminal?: () => Promise<void>;
 }
 
@@ -196,6 +221,7 @@ export interface ComposerReference {
 export interface CapturedComposer {
   // False when another Session's draft has replaced the captured one.
   addReference(reference: ComposerReference): boolean;
+  addImage?(file: File): boolean;
 }
 
 export interface SaveFileRequest {

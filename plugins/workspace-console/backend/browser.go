@@ -14,10 +14,14 @@ import (
 )
 
 type browser struct {
-	ctx           context.Context
-	chrome        *chromium
-	tab           proto.TargetSessionID
-	width, height int
+	ctx            context.Context
+	chrome         *chromium
+	tab            proto.TargetSessionID
+	width, height  int
+	scale          float64
+	historyVersion uint64
+	navigation     event
+	watch          chan bool
 }
 
 func openBrowser(ctx context.Context, data, executable string, first packet) (_ *browser, err error) {
@@ -41,12 +45,22 @@ func openBrowser(ctx context.Context, data, executable string, first packet) (_ 
 	if err != nil {
 		return nil, err
 	}
-	b := &browser{ctx: ctx, chrome: chrome, tab: attached.SessionID}
+	b := &browser{ctx: ctx, chrome: chrome, tab: attached.SessionID, watch: make(chan bool)}
 	err = (proto.BrowserSetDownloadBehavior{Behavior: proto.BrowserSetDownloadBehaviorBehaviorDeny}).Call(root)
 	if err != nil {
 		return nil, err
 	}
-	if err := b.resize(b.page(startup), first); err != nil {
+	page := b.page(startup)
+	if err := (proto.PageEnable{}).Call(page); err != nil {
+		return nil, err
+	}
+	if err := (proto.RuntimeEnable{}).Call(page); err != nil {
+		return nil, err
+	}
+	if err := (proto.NetworkEnable{}).Call(page); err != nil {
+		return nil, err
+	}
+	if err := b.resize(page, first); err != nil {
 		return nil, err
 	}
 	return b, nil
@@ -61,12 +75,13 @@ func (b *browser) resize(page debugger, p packet) error {
 		return errors.New("invalid browser viewport")
 	}
 	width, height := min(p.Width, 1600), min(p.Height, 1200)
-	if width == b.width && height == b.height {
+	scale := math.Max(1, math.Min(2, p.Scale))
+	if width == b.width && height == b.height && scale == b.scale {
 		return nil
 	}
-	err := (proto.EmulationSetDeviceMetricsOverride{Width: width, Height: height, DeviceScaleFactor: 1}).Call(page)
+	err := (proto.EmulationSetDeviceMetricsOverride{Width: width, Height: height, DeviceScaleFactor: scale}).Call(page)
 	if err == nil {
-		b.width, b.height = width, height
+		b.width, b.height, b.scale = width, height, scale
 	}
 	return err
 }
@@ -87,11 +102,24 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	defer cancel()
 	page := b.page(ctx)
 	switch p.Type {
-	case "watch":
-		if p.Enabled {
-			return event{}, (proto.PageStartScreencast{Format: proto.PageStartScreencastFormatJpeg, Quality: new(70)}).Call(page)
+	case "down", "move", "up", "scroll", "inspect":
+		if p.Width != b.width || p.Height != b.height {
+			return event{}, errors.New("the browser viewport changed")
 		}
-		return event{}, (proto.PageStopScreencast{}).Call(page)
+		fallthrough
+	case "key", "text", "selection", "diagnostics":
+		if p.Document == 0 || b.chrome.document.Load() != p.Document {
+			return event{}, errors.New("the page changed, select the current page again")
+		}
+	}
+	switch p.Type {
+	case "watch":
+		select {
+		case b.watch <- p.Enabled:
+			return event{}, nil
+		case <-ctx.Done():
+			return event{}, ctx.Err()
+		}
 	case "resize":
 		return event{}, b.resize(page, p)
 	case "navigate":
@@ -110,7 +138,9 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 		return event{}, (proto.PageReload{}).Call(page)
 	case "back", "forward":
 		return event{}, navigateHistory(page, p.Type)
-	case "click", "scroll":
+	case "inspect", "selection", "diagnostics":
+		return b.capture(ctx, p)
+	case "down", "up", "move", "scroll":
 		return event{}, b.pointer(page, p)
 	case "key":
 		return event{}, browserKey(page, p)
@@ -122,13 +152,54 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	return event{}, nil
 }
 
-// Chrome pushes a frame only when the page repaints, so an idle page costs nothing.
-func (b *browser) stream(emit func(event) error) {
-	for frame := range b.chrome.frames {
-		if b.present(frame, emit) != nil {
+func (b *browser) stream(ctx context.Context, emit func(event) error) {
+	watching := false
+	for {
+		var enabled bool
+		select {
+		case <-ctx.Done():
+			return
+		case frame, ok := <-b.chrome.frames:
+			if !ok || b.present(frame, emit) != nil {
+				return
+			}
+			continue
+		case enabled = <-b.watch:
+			if enabled == watching {
+				continue
+			}
+		case <-b.chrome.routes:
+			if !watching {
+				continue
+			}
+			// History API navigation can change the URL without a repaint.
+			// Request a fresh frame instead of relabelling the old image.
+			enabled = true
+		}
+		if err := b.screencast(ctx, watching, enabled); err != nil {
+			_ = emit(problem(err))
 			return
 		}
+		watching = enabled
 	}
+}
+
+func (b *browser) screencast(ctx context.Context, running, enabled bool) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	page := b.page(ctx)
+	if running {
+		if err := (proto.PageStopScreencast{}).Call(page); err != nil {
+			return err
+		}
+	}
+	if !enabled {
+		return nil
+	}
+	return (proto.PageStartScreencast{
+		Format: proto.PageStartScreencastFormatJpeg, Quality: new(88),
+		MaxWidth: new(2560), MaxHeight: new(1920),
+	}).Call(page)
 }
 
 // Every frame is acknowledged, even one that cannot be described: Chrome stops
@@ -137,30 +208,41 @@ func (b *browser) present(frame screencastFrame, emit func(event) error) error {
 	ctx, cancel := context.WithTimeout(b.ctx, 5*time.Second)
 	defer cancel()
 	page := b.page(ctx)
-	shown, err := describeFrame(page, frame)
-	if err != nil {
-		shown = problem(err)
-	}
-	if err := emit(shown); err != nil {
-		return err
+	// Frames from the initial about:blank can arrive during the first renderer swap.
+	if frame.document != 0 && frame.document == b.chrome.document.Load() {
+		shown, err := b.describeFrame(page, frame)
+		if frame.document == b.chrome.document.Load() {
+			if err != nil {
+				shown = problem(fmt.Errorf("read page history: %w", err))
+			}
+			if err := emit(shown); err != nil {
+				return err
+			}
+		}
 	}
 	return (proto.PageScreencastFrameAck{SessionID: frame.SessionID}).Call(page)
 }
 
-func describeFrame(page debugger, frame screencastFrame) (event, error) {
-	history, err := (proto.PageGetNavigationHistory{}).Call(page)
-	if err != nil {
-		return event{}, err
+// Navigation changes much less often than the picture during a drag or scroll.
+func (b *browser) describeFrame(page debugger, frame screencastFrame) (event, error) {
+	version := b.chrome.history.Load()
+	if b.navigation.URL == "" || b.historyVersion != version {
+		history, err := (proto.PageGetNavigationHistory{}).Call(page)
+		if err != nil {
+			return event{}, err
+		}
+		if history.CurrentIndex < 0 || history.CurrentIndex >= len(history.Entries) {
+			return event{}, errors.New("browser has no current page")
+		}
+		current := history.Entries[history.CurrentIndex]
+		b.navigation = event{Type: "frame", URL: current.URL, Title: current.Title, Back: history.CurrentIndex > 0, Forward: history.CurrentIndex+1 < len(history.Entries)}
+		b.historyVersion = version
 	}
-	if history.CurrentIndex < 0 || history.CurrentIndex >= len(history.Entries) {
-		return event{}, errors.New("browser has no current page")
-	}
-	current := history.Entries[history.CurrentIndex]
-	return event{
-		Type: "frame", Data: frame.Data, URL: current.URL, Title: current.Title,
-		Width: int(frame.Metadata.DeviceWidth), Height: int(frame.Metadata.DeviceHeight),
-		Back: history.CurrentIndex > 0, Forward: history.CurrentIndex+1 < len(history.Entries),
-	}, nil
+	shown := b.navigation
+	shown.Document = frame.document
+	shown.Data = frame.Data
+	shown.Width, shown.Height = int(frame.Metadata.DeviceWidth), int(frame.Metadata.DeviceHeight)
+	return shown, nil
 }
 
 func navigateHistory(page debugger, direction string) error {
@@ -188,11 +270,28 @@ func (b *browser) pointer(page debugger, p packet) error {
 		action.DeltaX, action.DeltaY = math.Max(-1600, math.Min(1600, p.DX)), math.Max(-1600, math.Min(1600, p.DY))
 		return action.Call(page)
 	}
-	action.Type, action.Button, action.ClickCount = proto.InputDispatchMouseEventTypeMousePressed, proto.InputMouseButtonLeft, 1
-	if err := action.Call(page); err != nil {
-		return err
+	if p.Buttons < 0 || p.Buttons > 7 || p.Count < 0 || p.Count > 3 {
+		return errors.New("invalid pointer state")
 	}
-	action.Type = proto.InputDispatchMouseEventTypeMouseReleased
+	action.Buttons = &p.Buttons
+	switch p.Type {
+	case "move":
+		action.Type = proto.InputDispatchMouseEventTypeMouseMoved
+	case "down", "up":
+		switch p.Button {
+		case 0:
+			action.Button = proto.InputMouseButtonLeft
+		case 2:
+			action.Button = proto.InputMouseButtonRight
+		default:
+			return errors.New("unsupported pointer button")
+		}
+		action.ClickCount = max(1, p.Count)
+		action.Type = proto.InputDispatchMouseEventTypeMousePressed
+		if p.Type == "up" {
+			action.Type = proto.InputDispatchMouseEventTypeMouseReleased
+		}
+	}
 	return action.Call(page)
 }
 
@@ -219,6 +318,10 @@ func browserKey(page debugger, p packet) error {
 }
 
 func (b *browser) observe(ctx context.Context) (observation, error) {
+	return b.readDocument(ctx, `(document.body?.innerText ?? "").slice(0,12000)`)
+}
+
+func (b *browser) readDocument(ctx context.Context, expression string) (observation, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	page := b.page(ctx)
@@ -234,7 +337,7 @@ func (b *browser) observe(ctx context.Context) (observation, error) {
 		return observation{}, err
 	}
 	result, err := (proto.RuntimeEvaluate{
-		Expression:    `({url: location.href, title: document.title.slice(0, 1024), text: (document.body?.innerText ?? "").slice(0, 12000)})`,
+		Expression:    `({url: location.href, title: document.title.slice(0, 1024), text: ` + expression + `})`,
 		ReturnByValue: true,
 		ContextID:     world.ExecutionContextID,
 	}).Call(page)

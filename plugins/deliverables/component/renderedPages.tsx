@@ -199,12 +199,32 @@ export function RenderedPages({
     asset &&
     asset.mime === ASSET_MIME.png &&
     asset.sha256 === selected.sha256;
+  const reviewed = new Set(
+    document.assessments.flatMap((entry) =>
+      entry.kind === "review" &&
+      entry.review.renderId === assessment.id &&
+      entry.sourceSha256 === document.revision.sha256 &&
+      entry.review.reviewer.origin === "human"
+        ? entry.review.pages.map(Number)
+        : [],
+    ),
+  );
+  const remaining = report.pages.filter((entry) => !reviewed.has(entry.number));
   const installationId = state.context.binding?.installationId;
   const hasRenderErrors = report.checks.some(
     ({ severity }) => severity === "error",
   );
   return (
     <RecordGroup>
+      {report.pages.length > 0 && (
+        <Metadata>
+          {remaining.length
+            ? t("review.remaining", {
+                pages: remaining.map((entry) => entry.number).join(", "),
+              })
+            : t("review.covered")}
+        </Metadata>
+      )}
       {report.pages.length ? (
         <Toolbar label={t("preview.navigation")}>
           <Button

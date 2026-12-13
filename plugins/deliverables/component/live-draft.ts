@@ -1,3 +1,4 @@
+import type { AdoptedEdit } from "../contracts/content";
 import { canonicalJSON } from "@frame/sdk/json";
 
 // A draft owns only unsubmitted intent; the native revision named by base
@@ -6,6 +7,7 @@ export interface Draft<Operation> {
   base: string;
   operations: Operation[];
   undo: Operation[][];
+  origins?: (AdoptedEdit & { step: number })[];
 }
 
 export type DraftUpdate<Operation> = (
@@ -28,7 +30,9 @@ export function mergeDraftEdits<Operation>(
   incoming: Operation[],
   targetOf: (operation: Operation) => EditTarget | undefined,
 ): Draft<Operation> {
-  const targets = incoming.map(targetOf).filter((target) => target !== undefined);
+  const targets = incoming
+    .map(targetOf)
+    .filter((target) => target !== undefined);
   const operations = [
     ...draft.operations.filter((operation) => {
       const prior = targetOf(operation);
@@ -65,10 +69,19 @@ export function edited<Operation>(
   draft: Draft<Operation>,
   operations: Operation[],
 ): Draft<Operation> {
+  const step = draft.undo.length;
+  // Only an untouched operation carries attribution into the next undo step.
+  // Equal text typed later or an edit re-addressed during rebase is a new edit.
+  const carried = draft.origins?.flatMap((origin) => {
+    if (origin.step !== step) return [];
+    const position = operations.indexOf(draft.operations[origin.position]!);
+    return position < 0 ? [] : [{ ...origin, step: step + 1, position }];
+  });
   return {
     base: draft.base,
     operations,
     undo: [...draft.undo, draft.operations],
+    origins: carried?.length ? [...draft.origins!, ...carried] : draft.origins,
   };
 }
 
@@ -78,6 +91,7 @@ export function undone<Operation>(draft: Draft<Operation>): Draft<Operation> {
     base: draft.base,
     operations: draft.undo.at(-1)!,
     undo: draft.undo.slice(0, -1),
+    origins: draft.origins?.filter((origin) => origin.step < draft.undo.length),
   };
 }
 

@@ -19,6 +19,8 @@ export const ja: Record<string, string> = {
   "code.copy": "コードをコピー",
   "code.wrap": "折り返しを有効にする",
   "code.unwrap": "折り返しを無効にする",
+  "data.source": "値の出所を表示",
+  "data.index": "配列の添字",
   "data.empty": "表示するデータがありません",
   "data.missing": "値なし",
   "slider.label": "パラメーター値",

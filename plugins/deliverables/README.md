@@ -173,8 +173,9 @@ that choice.
 
 "Hand to Agent" appends the saved revision's document, revision and selected
 identities to the conversation's Composer draft through `context.composer`. The
-user adds the instruction and sends it, and the model resolves the identities
-with the same projection. A Slides reference can be sent while edits are
+user chooses whether to ask a question, request suggestions or request an
+edit and can add instructions before sending. A question requests an answer
+in chat only. The model resolves the identities with the same projection. A Slides reference can be sent while edits are
 unsaved. It names the revision shown beneath the local draft and leaves the draft
 in the editor. Word and workbook references require the draft to be saved or
 discarded. Hosts without a Composer
@@ -212,14 +213,41 @@ present there. If it is gone, the thread opens the original location and retains
 its quote. People open, reply to, resolve
 and reopen threads; the model reads them with `list_threads` and answers with
 `reply`, optionally naming the revision that addresses the comment, and never
-resolves one. "Hand to Agent" carries a thread's identity and its first
-comment. Each message records its author's original invocation, not a name.
+resolves one. The three handoff actions ask for an explanation, a proposal
+or an edit. Each adds a draft reference anchored to the original revision with
+the thread version, object, quote, first comment and exact selected message. It does
+not submit a Run. A reply naming a revision opens its Changes comparison.
+Resolution and reopening require the exact thread version shown. A reply or
+status change advances that version. Replies append to the current thread
+independently. A stale decision fails with `thread_conflict`. Replaying a
+confirmed decision returns its original receipt without changing the thread. Each message records its author's original invocation, not a name.
 The archive owns threads with their document, so removing the document removes
 them, and they count toward the archive's capacity.
 
 Each annotation is stored as one record. SQLite derives its document key,
-identity and filter state from that record. A settled suggestion always
-includes the time of the decision.
+identity and filter state from that record. Follow the `next` cursor even when
+a page has fewer entries than requested. Large annotations can fill a page
+on their own. A settled suggestion always
+includes the time of the decision and the ordered, zero-based indices
+adopted into the draft (empty for dismissal). That receipt does not claim
+publication. A later human save can link the unmodified choices to a new
+revision. The archive checks the original document, parent revision, decision,
+unique indices and exact operation values. The revision and its links commit
+together. Editing a choice drops that attribution, undo restores the prior
+step, and rebasing drops the old links. Reviewers can open the saved comparison
+from the decision history.
+
+Activity for a revision is a read-only view of its creation, comments, suggestion
+decisions, published choices, renders and page reviews. It uses the original
+timestamps and links to the relevant objects, comparisons and renders. A render
+lists pages without a human review of that exact render. Coverage includes
+requests for changes. It does not imply acceptance. A model review, a viewed
+revision or a review of a different render cannot satisfy that coverage.
+
+Both lists read all bounded pages, retain prior results on failure
+and flag incomplete data. The archive reports open threads and pending
+suggestions. A head associated with a recorded tool result stays in the Work
+Index while either count is positive, even if the head has been viewed.
 
 "Changes" lists what the shown revision changed since an earlier revision of
 the same document, by default its parent. The list is derived in the component
@@ -255,6 +283,21 @@ the exact numeric codec cannot hold stays text. Cells in merges, tables and
 shared-formula regions are locked with their reason, except a merge's anchor. A
 formula shows its formula until the workbook is recalculated, because cached
 results are never authored.
+
+**Workbook results.** Select a destination cell, choose another workbook
+in the same Project and enter a source range. Review the exact cells and
+values before saving a new revision. The source is read again by the backend.
+The source and destination heads must both still match at commit. Every
+destination carries its native precondition. The update transfers dense
+rectangles of representable scalar values within the edit limit. Formula
+values require an explicit recalculation of the source, which is itself a
+new revision. The update stores the source revision, hash and address pairs
+as processing evidence. Opening the results section or refreshing it checks
+the retained source against the current list. Choose **Preview latest values
+at the saved addresses** to reread that workbook and reuse every recorded
+address pair, independent of the current grid selection. If any source
+value or sheet is unavailable the entire preview is blocked. Saving still
+requires explicit confirmation and fresh destination preconditions.
 
 **Documents.** Body paragraphs render with their style, list and alignment;
 tables and other blocks are read-only here. Editing a paragraph's text changes
@@ -571,7 +614,10 @@ External sharing and messaging continue to belong to their existing connectors.
 
 ## Development
 
-The generated annotation fields require a fresh development archive.
+The thread version and suggestion selection constraints require a fresh
+development archive. Preserve older data separately. The current schema does
+not open or convert those archives. Rebuild the host and installed plugin
+together to use the new descriptor.
 
 Install dependencies at the repository root. Generate contracts and components
 with `make generate`. The [Go plugin SDK](../../sdk/go/plugin/researchartifact)
