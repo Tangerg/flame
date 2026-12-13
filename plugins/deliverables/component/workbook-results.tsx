@@ -32,6 +32,8 @@ import type { LiveState } from "./live";
 import { cellId, entryText } from "./sheets-draft";
 import {
   bounds,
+  inGrid,
+  resolveCell,
   lockOf,
   pointOf,
   refOf,
@@ -110,7 +112,7 @@ function rangeMapping(
         column: start.column + column - area.start.column,
         row: start.row + row - area.start.row,
       };
-      if (dest.row > 1048576 || dest.column > 16384) return;
+      if (!inGrid(dest)) return;
       cells.push({
         from: cellId(source.id, refOf({ row, column })),
         to: cellId(target.id, refOf(dest)),
@@ -121,18 +123,14 @@ function rangeMapping(
 }
 
 function workbookCells(layout: WorkbookLayout) {
-  const sheets = new Map(layout.sheets.map((sheet) => [sheet.id, sheet]));
   const cells = new Map(
     layout.sheets.flatMap((sheet) =>
       sheet.cells.map((cell) => [cellId(sheet.id, cell.ref), cell] as const),
     ),
   );
   return (id: string) => {
-    const separator = id.lastIndexOf("!");
-    const sheet = sheets.get(id.slice(0, separator));
-    const ref = id.slice(separator + 1);
-    if (sheet && separator > 0 && cellAddressSchema.safeParse(ref).success)
-      return { sheet, ref, cell: cells.get(id) };
+    const address = resolveCell(layout, id);
+    return address && { ...address, cell: cells.get(id) };
   };
 }
 
@@ -150,7 +148,7 @@ function preview(
       !input?.cell ||
       !output ||
       !transferable(input.cell, operation) ||
-      lockOf(output.sheet, pointOf(output.ref))
+      lockOf(output.sheet, output.point)
     )
       return;
     const original = output.cell;

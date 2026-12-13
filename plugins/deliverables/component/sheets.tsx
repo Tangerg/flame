@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { ComposerReference, Translate } from "@flame/component-sdk";
 import {
   Button,
+  Callout,
   isImeKey,
   Metadata,
   PanelSection,
@@ -33,6 +34,7 @@ import {
 import type { Focus } from "./targets";
 import {
   cellId,
+  splitCellId,
   entryText,
   mergeSuggestion,
   parseEntry,
@@ -47,6 +49,7 @@ import {
   lockOf,
   pointOf,
   refOf,
+  resolveCell,
   shownText,
   within,
   type Entry,
@@ -113,13 +116,11 @@ export function describeCellOperation(
   operation: CellOperation,
   t: Translate,
 ) {
-  const separator = operation.id.lastIndexOf("!");
-  const sheet = layout?.sheets.find(
-    (entry) => entry.id === operation.id.slice(0, separator),
-  );
+  const address = splitCellId(operation.id);
+  const sheet = layout?.sheets.find((entry) => entry.id === address.sheet);
   return t("sheets.op.setCell", {
     sheet: sheet?.name ?? "",
-    ref: operation.id.slice(separator + 1),
+    ref: address.ref,
   });
 }
 
@@ -174,16 +175,9 @@ function describeCell(
   object: string,
   t: Translate,
 ): string | undefined {
-  const separator = object.lastIndexOf("!");
-  const sheet = layout.sheets.find(
-    (entry) => entry.id === object.slice(0, separator),
-  );
+  const cell = resolveCell(layout, object);
   return (
-    sheet &&
-    t("sheets.op.setCell", {
-      sheet: sheet.name,
-      ref: object.slice(separator + 1),
-    })
+    cell && t("sheets.op.setCell", { sheet: cell.sheet.name, ref: cell.ref })
   );
 }
 
@@ -275,6 +269,7 @@ export function WorkbookStudio({
   const handoff = useHandoff(state, t);
   const layout = live.read?.value;
   const [sheetId, setSheetId] = useState<string>();
+  const [missingCell, setMissingCell] = useState(false);
   const [anchor, setAnchor] = useState<Point>({ row: 1, column: 1 });
   const [focus, setFocus] = useState<Point>({ row: 1, column: 1 });
   const entry = useRef<Entry | undefined>(undefined);
@@ -313,6 +308,7 @@ export function WorkbookStudio({
     if (changes.length) apply((current) => record(current, changes));
   };
   const select = (next: Point, extend: boolean) => {
+    setMissingCell(false);
     setFocus(next);
     if (!extend) setAnchor(next);
     handoff.clear();
@@ -329,13 +325,15 @@ export function WorkbookStudio({
     set([active.ref], parseEntry(active.text));
     if (next) select(next, false);
   };
-  // A cell identity names its sheet before the last "!".
   const locate = (object: string) => {
-    const separator = object.lastIndexOf("!");
-    if (separator < 0) return;
-    setSheetId(object.slice(0, separator));
+    const cell = layout && resolveCell(layout, object);
+    if (!cell) {
+      setMissingCell(true);
+      return;
+    }
+    setSheetId(cell.sheet.id);
     edit(undefined);
-    select(pointOf(object.slice(separator + 1)), false);
+    select(cell.point, false);
     editor.current?.scrollIntoView({ block: "nearest" });
   };
   useFocus(link, layout && live.viewed, locate);
@@ -349,6 +347,7 @@ export function WorkbookStudio({
 
   return (
     <PanelSection title={t("sheets.title")} description={t("sheets.help")}>
+      {missingCell && <Callout kind="warning">{t("link.unavailable")}</Callout>}
       <RevisionNotices
         t={t}
         loading={t("sheets.loading")}

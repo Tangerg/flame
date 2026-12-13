@@ -26,10 +26,10 @@ import type { DocumentRead, Thread } from "./types";
 export type CommentTarget = { object: string; quote: string; label: string };
 
 export function quoteOf(text: string): string {
-  const characters = Array.from(text);
-  return characters.length > FIELD_LIMITS.quote
-    ? characters.slice(0, FIELD_LIMITS.quote - 1).join("") + "…"
-    : text;
+  if (text.length <= FIELD_LIMITS.quote) return text;
+  // The schema limits UTF-16 code units. Leave a complete final character.
+  const prefix = text.slice(0, FIELD_LIMITS.quote - 1);
+  return prefix.replace(/[\uD800-\uDBFF]$/u, "") + "…";
 }
 
 export function commentLocation(
