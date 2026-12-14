@@ -116,7 +116,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const summaries = (await readRuntimeSessionSummaries(client, undefined)).filter(({ id }) => ids.includes(id));
     expect(summaries.find(({ id }) => id === recent.id)?.lastRootOutcome).toBeUndefined();
     expect(summaries.find(({ id }) => id === pinned.id)?.lastRootOutcome?.finishedAt).toBe(older);
-    const index = buildWorkIndex({
+    const history = {
       sessions: summaries,
       hiddenSessions: {},
       folders: [{ id: pinned.workspace.ref.path, name: "Clock", sessionCount: 2 }],
@@ -124,7 +124,19 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       readOutcomes: { [pinned.id]: { runId: "already-read-run", finishedAt: later } },
       childFailureReads: {},
       pendingReviews: new Map([[recent.id, 1]]),
+    };
+    const index = buildWorkIndex(history);
+    expect(index.ungrouped).toEqual([]);
+    const withoutFolders = buildWorkIndex({ ...history, folders: [] });
+    expect(withoutFolders.ungrouped.map(({ id }) => id)).toEqual([recent.id, pinned.id]);
+    const withMissingProject = buildWorkIndex({
+      ...history,
+      sessions: summaries.map((session) =>
+        session.id === recent.id ? { ...session, projectId: "absent" } : session,
+      ),
     });
+    expect(withMissingProject.ungrouped.map(({ id }) => id)).toEqual([recent.id]);
+    expect(withMissingProject.groups?.[0]?.sessions.map(({ id }) => id)).toEqual([pinned.id]);
     expect(index.recents.map(({ id }) => id)).toEqual([recent.id, pinned.id]);
     expect(index.groups?.[0]?.sessions.map(({ id }) => id)).toEqual([pinned.id, recent.id]);
     expect(index.recents[0]?.pendingReviews).toBe(1);

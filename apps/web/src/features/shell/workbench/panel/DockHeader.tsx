@@ -4,7 +4,6 @@ import { useRef, type ComponentProps, type RefObject } from "react";
 import { vocab, Button, Tooltip, Icon, CatalogPicker, type CatalogPickerGroup } from "@flame/ui";
 import { type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { iconGlyph, type IconName } from "@/ui/icons/index";
-import { fileIconName } from "@/ui/icons/fileIcon";
 import { ReturnButton } from "@/features/shell/workbench/panel/ReturnButton";
 import {
   type AgentDockTab,
@@ -35,6 +34,7 @@ const styles = stylex.create({
 export interface OpenDockPanel {
   label: string;
   filePath?: string;
+  icon?: IconName;
 }
 
 function panelIcon(name: IconName = "panel-r") {
@@ -74,12 +74,12 @@ function useDockCatalogGroups(
     return items.length ? [{ id: group.id, label, items }] : [];
   });
   if (!openPanels.size) return catalog;
-  const alreadyOpen = Array.from(openPanels, ([id, { label, filePath }]) => {
+  const alreadyOpen = Array.from(openPanels, ([id, { label, filePath, icon }]) => {
     const item = openItems.get(id);
     return {
       id,
       label,
-      leading: filePath ? panelIcon(fileIconName(filePath)) : (item?.leading ?? panelIcon()),
+      leading: panelIcon(icon),
       keywords: [...(item?.keywords ?? [id]), ...(filePath ? [filePath] : [])],
       active: id === currentViewId,
     };

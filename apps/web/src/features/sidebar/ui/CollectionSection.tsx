@@ -25,6 +25,7 @@ const styles = stylex.create({
     color: color.muted,
   },
   trigger: { fontWeight: weight.medium },
+  disclosure: { display: "inline-flex", alignItems: "center", gap: space.s2 },
   count: { fontVariantNumeric: "tabular-nums", flexShrink: 0 },
   content: { paddingBlockStart: space.s1 },
 });
@@ -47,7 +48,8 @@ export function CollectionSection({
 }) {
   const contentId = useId();
   const t = useT();
-  const { expanded, toggle } = useSidebar();
+  const { expanded, toggle, view } = useSidebar();
+  if (view !== "grouped" && (section === "projects" || section === "folders")) return null;
   const open = expanded.has(section);
   const hasContent = Children.toArray(children).length > 0;
   if (!hasContent && action) {
@@ -70,16 +72,18 @@ export function CollectionSection({
       <div {...stylex.props(styles.header, reveal.host)}>
         <h2 {...stylex.props(styles.heading, type.uiSm)}>
           <AgentRow
-            icon={open ? "chevron-down" : "chevron-right"}
             look="quiet"
             styles={[styles.trigger, type.uiSm]}
             aria-expanded={open}
             aria-controls={contentId}
             onClick={() => toggle(section)}
             trailing={
-              !open && collapsedCount > 0 && (
-                <span {...stylex.props(styles.count)}>{collapsedCount}</span>
-              )
+              <span {...stylex.props(styles.disclosure)}>
+                {!open && collapsedCount > 0 && (
+                  <span {...stylex.props(styles.count)}>{collapsedCount}</span>
+                )}
+                <Icon name={open ? "chevron-down" : "chevron-right"} size="xs" />
+              </span>
             }
           >
             {t(`workIndex.section.${section}`)}

@@ -14,7 +14,8 @@ const pr = stylex.create({
 
 export function ProjectRow({
   project,
-  active,
+  shown,
+  containsActiveSession,
   open,
   count,
   sessionsId,
@@ -26,7 +27,8 @@ export function ProjectRow({
   canCreateSession,
 }: {
   project: WorkProject;
-  active: boolean;
+  shown: boolean;
+  containsActiveSession: boolean;
   open: boolean;
   count: number;
   sessionsId: string;
@@ -40,8 +42,8 @@ export function ProjectRow({
   const t = useT();
   return (
     <AgentRow
-      active={active}
-      aria-current={active ? "page" : undefined}
+      active={shown || (!open && containsActiveSession)}
+      aria-current={shown ? "page" : undefined}
       onClick={onOpen}
       icon="blocks"
       revealOverflow

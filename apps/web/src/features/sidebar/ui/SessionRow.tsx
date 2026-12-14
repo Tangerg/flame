@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useId, useLayoutEffect, useRef } from "react";
 import { formatClock, formatDay, isConcealed, Tooltip, vocab } from "@flame/ui";
 import { AgentRow } from "@/ui/agent/index";
+import { Icon } from "@/ui/index";
 import { StatusDot } from "@/ui/atoms/status-dot";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { type WorkSession } from "@/features/navigation/public/workIndex";
@@ -85,7 +86,7 @@ export function SessionRow({ session, qualifier, active, indented = false, onSel
         <div ref={hostRef} {...stylex.props(sr.host)}>
           <AgentRow
             ref={rowRef}
-            data-work-session={indented ? undefined : session.id}
+            data-work-session={session.id}
             onClick={() => onSelect(session.id)}
             aria-current={active ? "page" : undefined}
             aria-describedby={description}
@@ -129,8 +130,10 @@ export function SessionRow({ session, qualifier, active, indented = false, onSel
             trailing={
               attentionLabel ? (
                 <span {...stylex.props(sr.status, typeStep.uiXs)}>{attentionLabel}</span>
+              ) : running ? (
+                <StatusDot tone="running" ring label={t("session.status.running")} />
               ) : (
-                running && <StatusDot tone="running" ring label={t("session.status.running")} />
+                indented && session.favorite && <Icon name="pin" size="xs" />
               )
             }
           >
@@ -146,7 +149,9 @@ export function SessionRow({ session, qualifier, active, indented = false, onSel
                   <bdi dir="auto">{qualifier}</bdi>
                 </span>
               </span>
-            ) : title}
+            ) : (
+              title
+            )}
           </AgentRow>
           <span id={description} hidden>
             {[project, session.workspacePath, time].filter(Boolean).join(" — ")}

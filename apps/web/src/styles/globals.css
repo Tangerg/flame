@@ -808,14 +808,6 @@ body:has([data-slot="notification-toast"])
   mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
 }
 
-/* Reserve the selection fill for the current history row while its list is expanded. */
-.agent-index-scroll:has([data-work-session][aria-current="page"]:not([hidden] *))
-  [data-slot="work-index-group"] [data-active] {
-  --wash-nav-current: transparent;
-  --wash-nav-current-hover: var(--wash-nav-hover);
-  --row-weight: var(--fw-medium);
-}
-
 .agent-dock-tabs[data-overflow-end]:not([data-overflow-start]) {
   -webkit-mask-image: linear-gradient(
     to right,

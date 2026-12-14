@@ -93,7 +93,7 @@ export function SessionActionsMenu({
   const actions: MenuAction[] = [
     {
       id: "pin",
-      icon: "star",
+      icon: favorite ? "pin-off" : "pin",
       label: t(favorite ? "session.action.unpin" : "session.action.pin"),
       run: () => void toggleFavorite(id, revision, !favorite),
     },
@@ -125,7 +125,7 @@ export function SessionActionsMenu({
   });
   actions.push({
     id: "visibility",
-    icon: hidden ? "eye" : "archive",
+    icon: hidden ? "eye" : "eye-off",
     label: t(hidden ? "session.action.showInLists" : "session.action.hideFromLists"),
     disabled: session.status !== "idle",
     run: () => {

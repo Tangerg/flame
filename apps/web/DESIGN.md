@@ -422,14 +422,12 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   the resize rail in its gap; floor 240px, ceiling 520px). Both flanks clamp against one reading
   floor, `CONVERSATION_READING_MIN_PX` (440px): the sidebar never widens past it,
   and a dock that cannot fit beside it opens its material full width instead.
-- **Pinned identity** above the scrolling index: the active session's workspace,
-  because the one fact you must be able to read without scrolling is where the next
-  command will run.
-- Search workbench, New session, and Tools & plugins sit above the scrolling
-  index. Search uses the secondary search field's neutral fill, with a stronger
-  fill on hover and the shared keyboard focus ring. Populated sections use one
-  leading chevron aligned with navigation icons. The whole heading toggles the
-  list. A trailing add action has its own hit target.
+- Keep Search workbench and New session in the drawer header with their
+  configured shortcuts in tooltips. The conversation header names the working
+  folder. Tools & plugins stays with Settings in the footer. Resources appears
+  there when client-scoped views are available.
+  Section labels align with top-level session titles. Each heading toggles
+  only its own list. The trailing add action has its own hit target.
   Search workbench and Mod+K open one palette with Sessions, actions,
   and workspace files. It names the connected Runtime and the folder that supplies
   file matches. Each Session shows its Project and workspace. Mod+Shift+P opens
@@ -512,21 +510,26 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   46px header after the traffic-light gutter; collapsed, ownership moves to the
   content header. The browser uses the reading gutter for the toggle. The header
   and toggle share the same inset, and keyboard focus follows the toggle.
+  The left and right panel controls keep their partition in place. On hover
+  and keyboard focus, a chevron points in the direction the edge will move.
+  Reserve the close glyph for dismissing individual tabs and dialogs.
 - The resize rail is a focusable vertical separator: pointer movement writes only
   `--sidebar-width`, pointer release commits once, and Arrow/Home/End provide the
   same bounded resize path for keyboard users.
 - The drawer is the opaque window floor (`--app-drawer-surface`), never a
   translucent sheet. The islands outrank it on z-index so it can slide underneath.
   Their edge and gaps follow [Boundary roles](#boundary-roles).
-- The session list uses quiet headings in a single scroll area. Recent and
-  Pinned start expanded. Projects and Folders start collapsed. Recent shows
-  unpinned sessions by activity across all projects and directories. Opening
-  Projects or Folders folds Recent and opening Recent folds both groups.
-  Pinned and Needs attention remain independent. A visible pinned session
-  owns the current selection when its group is also open. Inside the groups,
-  reveal the selected session and leave unrelated folders closed until opened.
-  Section and group choices survive the switch between sidebar and drawer.
-  Running and waiting states stay visible on their session rows.
+- The index switches between By time and By group. By time starts with Pinned
+  and Recent expanded. By group shows Projects and Folders with pinned sessions
+  first inside each group. Other sessions keeps history reachable while a
+  catalog is unavailable. Needs attention and Hidden work in either view.
+  Opening a Project home selects By group. A selected session reveals its
+  group without changing the browsing mode. Section and group choices survive
+  switching between the docked sidebar and the compact drawer. Session titles
+  keep a stable trailing inset as actions appear. Running and waiting states
+  stay visible on their session rows.
+  Use the same pin for pinned rows, files and actions. Unpin and Hide use the
+  crossed pin and eye. Show restores the open eye. Keep Archive for archival actions.
 - At widths up to 760px the same index opens in a full-height modal drawer.
   The conversation keeps its reading viewport when the drawer opens.
   Choosing a session dismisses the drawer, and Escape or the close control
@@ -690,7 +693,9 @@ including Task Overview. Find a panel stays at the trailing edge of the panel
 toolbar. Material-specific actions come before it.
 One panel uses the available title space without a selection fill. Keep the
 tab's close action, keyboard support and context menu. Multiple tabs use
-bounded labels, an active fill and overflow fades.
+bounded labels, an active fill and overflow fades. The tab and directory share
+the panel icon, including the file type for previews. Keep Close visible on the
+active tab. Keyboard reordering temporarily uses the same space for the grip.
 Both ways to browse put a switch-to group above overview and outputs, files
 and changes, task activity, and environment and diagnostics. The switch-to group
 includes file previews and retained tabs whose plugin is unavailable. Both
