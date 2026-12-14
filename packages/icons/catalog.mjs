@@ -450,6 +450,7 @@ export const families = [
     label: "Panel Left",
     group: "Layout",
     tags: [],
+    base: "panel-frame",
   },
   {
     name: "panel-right",
@@ -457,6 +458,7 @@ export const families = [
     label: "Panel Right",
     group: "Layout",
     tags: [],
+    base: "panel-frame",
   },
   {
     name: "columns",
@@ -464,6 +466,7 @@ export const families = [
     label: "Columns",
     group: "Layout",
     tags: [],
+    base: "panel-frame",
   },
   {
     name: "list",
@@ -3272,6 +3275,7 @@ export const families = [
     label: "rows",
     group: "Layout",
     tags: ["layout", "pane"],
+    base: "panel-frame",
   },
   {
     name: "panels-top",
@@ -3279,6 +3283,7 @@ export const families = [
     label: "panels top",
     group: "Layout",
     tags: ["layout", "pane"],
+    base: "panel-frame",
   },
   {
     name: "panels-bottom",
@@ -3286,20 +3291,27 @@ export const families = [
     label: "panels bottom",
     group: "Layout",
     tags: ["layout", "pane"],
+    base: "panel-frame",
   },
   {
     name: "sidebar-open",
+    source: "panel-left",
+    modifier: "sidebar-open",
     component: "SidebarOpen",
     label: "sidebar open",
     group: "Layout",
     tags: ["layout", "pane"],
+    base: "panel-frame",
   },
   {
     name: "sidebar-close",
+    source: "panel-left",
+    modifier: "sidebar-close",
     component: "SidebarClose",
     label: "sidebar close",
     group: "Layout",
     tags: ["layout", "pane"],
+    base: "panel-frame",
   },
   {
     name: "file-diff",

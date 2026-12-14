@@ -41,6 +41,12 @@ These are Flame's reference ink spans, including the nominal stroke. They balanc
 
 `Circle` owns the recurring circular contour. Its related glyphs author only their internal details; the builder composes the shared contour into complete standalone SVGs and React drawings. A clock, globe, face, and circular status symbol must not acquire different rim dimensions independently. File, folder, calendar, clipboard, book, message, bookmark, square, and shield states likewise share their base contour. Each internal symbol is positioned for that object’s usable interior, rather than automatically centered in the viewport.
 
+The panel family shares the horizontal `panel-frame` contour. A lighter partition
+identifies the side or the split. Sidebar actions reuse the left partition and
+add a single chevron in the reading pane. Keep the partition fixed when the
+action changes. At 16px the compose pencil uses the tip and rounded end alone.
+The 24px drawing has room for the cap seam.
+
 Build cloud and flame silhouettes from horizontal, vertical, and diagonal segments with deliberate corner transitions. Round an intentional construction rather than assembling inflated bubbles. Keep natural curves for objects where they communicate the concept. Star points use short rounded transitions, and the small star in `Sparkles` has a lighter stroke and a larger counter relative to its body.
 
 Correct dense junctions locally. The globe's meridians end slightly inside its rim; the paper plane's crease ends inside the tip and central junction; the at sign's counter joins its stem without stacking a full circle underneath it. Braces and the asterisk have thinner central strokes. The transparent cube keeps its complete intersecting structure with lighter internal rays. These small authored adjustments must remain readable at actual size; do not turn every junction into a visible gap.

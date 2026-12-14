@@ -46,6 +46,31 @@ test("SVG downloads and React components carry the same paths, weights and paint
   }
 });
 
+test("panel actions retain their frame and left partition at both optical sizes", async () => {
+  for (const size of [16, 24]) {
+    const paths = async (name) => {
+      const file = new URL(`../dist/svg/${size}/${name}.svg`, import.meta.url);
+      const svg = await readFile(file, "utf8");
+      return [...svg.matchAll(/<path [^>]+\/>/g)].map(([path]) => path);
+    };
+    const left = await paths("panel-left");
+    for (const name of [
+      "panel-right",
+      "rows",
+      "columns",
+      "panels-top",
+      "panels-bottom",
+    ]) {
+      assert.equal((await paths(name))[0], left[0]);
+    }
+    const open = await paths("sidebar-open");
+    const close = await paths("sidebar-close");
+    assert.deepEqual(open.slice(0, left.length), left);
+    assert.deepEqual(close.slice(0, left.length), left);
+    assert.notDeepEqual(open, close);
+  }
+});
+
 test("source parser refuses unsupported or unsafe SVG features", () => {
   const root =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">';
