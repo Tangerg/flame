@@ -999,6 +999,7 @@ export const families = [
     group: "Media",
     tags: ["sound"],
     offLabel: "Volume off",
+    base: "speaker-cone",
   },
   {
     name: "eye-closed",
@@ -2385,6 +2386,7 @@ export const families = [
     label: "wifi low",
     group: "Devices",
     tags: ["wireless", "network", "low"],
+    base: "wifi-zero",
   },
   {
     name: "wifi-high",
@@ -2392,6 +2394,7 @@ export const families = [
     label: "wifi high",
     group: "Devices",
     tags: ["wireless", "network", "high"],
+    base: "wifi-zero",
   },
   {
     name: "wifi",
@@ -2400,6 +2403,7 @@ export const families = [
     group: "Devices",
     tags: ["wireless", "network", ""],
     offLabel: "wifi off",
+    base: "wifi-zero",
   },
   {
     name: "battery",
@@ -2414,6 +2418,7 @@ export const families = [
     label: "battery low",
     group: "Devices",
     tags: ["power", "charge"],
+    base: "battery",
   },
   {
     name: "battery-medium",
@@ -2421,6 +2426,7 @@ export const families = [
     label: "battery medium",
     group: "Devices",
     tags: ["power", "charge"],
+    base: "battery",
   },
   {
     name: "battery-full",
@@ -2428,6 +2434,7 @@ export const families = [
     label: "battery full",
     group: "Devices",
     tags: ["power", "charge"],
+    base: "battery",
   },
   {
     name: "battery-charging",
@@ -2435,6 +2442,7 @@ export const families = [
     label: "battery charging",
     group: "Devices",
     tags: ["power", "charge"],
+    base: "battery",
   },
   {
     name: "lock",
@@ -2611,6 +2619,7 @@ export const families = [
     label: "volume 1",
     group: "Media",
     tags: ["sound", "volume", "low"],
+    base: "speaker-cone",
   },
   {
     name: "volume-2",
@@ -2618,6 +2627,7 @@ export const families = [
     label: "volume 2",
     group: "Media",
     tags: ["sound", "volume", "high"],
+    base: "speaker-cone",
   },
   {
     name: "headset",
@@ -2632,6 +2642,7 @@ export const families = [
     label: "image plus",
     group: "Media",
     tags: ["image", "plus"],
+    base: "image-action",
   },
   {
     name: "image-minus",
@@ -2639,6 +2650,7 @@ export const families = [
     label: "image minus",
     group: "Media",
     tags: ["image", "minus"],
+    base: "image-action",
   },
   {
     name: "image-upload",
@@ -2646,6 +2658,7 @@ export const families = [
     label: "image upload",
     group: "Media",
     tags: ["image", "up"],
+    base: "image-action",
   },
   {
     name: "image-download",
@@ -2653,6 +2666,7 @@ export const families = [
     label: "image download",
     group: "Media",
     tags: ["image", "down"],
+    base: "image-action",
   },
   {
     name: "image-check",
@@ -2660,6 +2674,7 @@ export const families = [
     label: "image check",
     group: "Media",
     tags: ["image", "check"],
+    base: "image-action",
   },
   {
     name: "image-x",
@@ -2667,6 +2682,7 @@ export const families = [
     label: "image x",
     group: "Media",
     tags: ["image", "x"],
+    base: "image-action",
   },
   {
     name: "image-search",
@@ -2674,6 +2690,7 @@ export const families = [
     label: "image search",
     group: "Media",
     tags: ["image", "search"],
+    base: "image-action",
   },
   {
     name: "chart-line",
@@ -3991,6 +4008,7 @@ export const families = [
     label: "web window code",
     group: "Development",
     tags: ["browser", "developer"],
+    base: "web-window",
   },
   {
     name: "terminal-square",
