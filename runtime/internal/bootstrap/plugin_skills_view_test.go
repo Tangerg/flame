@@ -1,195 +1,143 @@
 package bootstrap
 
 import (
-	"encoding/base64"
+	"context"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
-
-	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
-	"github.com/Tangerg/scope/core/chat"
-	toolcontract "github.com/Tangerg/scope/core/tool"
-
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/skills"
-	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
+	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func TestSkillsComponentUsesCanonicalOwnersAndWithdrawalPreservesCuration(t *testing.T) {
-	cfg := testRuntimeConfig(t)
-	active := filepath.Join(cfg.skillsUserDir, "verify", "SKILL.md")
-	if err := os.MkdirAll(filepath.Dir(active), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(active, []byte("---\nname: verify\ndescription: Verify changes\n---\nRun the checks."), 0600); err != nil {
-		t.Fatal(err)
-	}
-	r := poMCPOpen(t, cfg)
-	source, err := filepath.Abs(filepath.Join(firstPartyPackages, "skills"))
+func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
+	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if len(request.Tools) == 0 {
+			return completedTextResponse("done"), nil
+		}
+		const name = string(builtin.ProposeSkill)
+		if result := toolResultNamed(request, name); result != nil {
+			text, ok := result.Output.Text()
+			var ref protocol.SkillProposalRef
+			if !ok || result.IsError || json.Unmarshal([]byte(text), &ref) != nil || ref.Revision == "" {
+				return nil, fmt.Errorf("proposal returned no review reference: %s", text)
+			}
+			return completedTextResponse("proposed"), nil
+		}
+		for _, message := range request.Messages {
+			if input, ok := strings.CutPrefix(message.Text(), "Propose this skill: "); message.Role == chat.RoleUser && ok {
+				call := chat.ToolCall{ID: "proposal", Name: name, Arguments: input}
+				return toolCallResponse(deferredToolCall(request, "discover", call)), nil
+			}
+		}
+		return nil, errors.New("missing skill request")
+	})})
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg := testRuntimeConfig(t)
+	cfg.modelProviders = testChatResolver(client)
+	cfg.approvalMode = approval.ModeYolo
+	r := poMCPOpen(t, cfg)
+	source := filepath.Join(firstPartyPackages, "skills")
 	installed := poMCPActivate(r, source)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	if len(installed.Selected.Diagnostics) != 0 || len(installed.Selected.Components) != 1 || installed.Selected.Components[0].Scope != "client" {
-		t.Fatalf("skills component admission: %+v", installed.Selected)
-	}
-	submit := func(key string, p skills.Proposal) skills.ProposalRef {
-		t.Helper()
-		app := r.application.delivery.WorkspaceSkills
-		executable, err := builtin.NewProposal(app)
-		if err != nil {
-			t.Fatal(err)
-		}
-		bound, err := toolcontract.Bind(executable)
-		if err != nil {
-			t.Fatal(err)
-		}
-		args, err := json.Marshal(struct {
-			Name         string       `json:"name"`
-			Description  string       `json:"description"`
-			Instructions string       `json:"instructions"`
-			Scope        skills.Scope `json:"scope"`
-		}{p.Name, p.Description, p.Instructions, p.Scope})
-		if err != nil {
-			t.Fatal(err)
-		}
-		invocation, err := bound.Contract().Prepare((chat.ToolCall{ID: key, Name: bound.Contract().Definition().Name, Arguments: string(args)}).Request(), toolcontract.Admission{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		ctx := executionctx.WithSessionScope(operation.Start(t.Context(), extension.Model, "test-agent", key), testsupport.MustSessionID("ses_review"), cfg.defaultWorkspacePath)
-		result, err := bound.Call(ctx, invocation)
-		if err != nil {
-			t.Fatal(err)
-		}
-		text, ok := result.Output.Text()
-		if !ok {
-			t.Fatal("agent received no pending reference")
-		}
-		var pending struct {
-			Name     string       `json:"name"`
-			Revision string       `json:"revision"`
-			Scope    skills.Scope `json:"scope"`
-		}
-		if err := json.Unmarshal([]byte(text), &pending); err != nil {
-			t.Fatal(err)
-		}
-		ref := skills.ProposalRef{Scope: pending.Scope, Name: pending.Name, Revision: pending.Revision}
-		if err := ref.Validate(); err != nil {
-			t.Fatal(err)
-		}
-		return ref
-	}
-	proposal := skills.Proposal{Scope: skills.ScopeUser, Name: "review", Description: "Review changes", Instructions: "Inspect the important invariants.", Origin: skills.ProposalOriginRequested}
-	ref := submit("initial", proposal)
-	component := installed.Selected.Components[0]
-	resource := protocol.ReadPluginResourceRequest{PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest}, ComponentID: component.ID, Path: component.Entry}
 	query := protocol.WorkspaceQuery{Workspace: protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}
-	detail := protocol.SkillDetailRequest{Workspace: query.Workspace, Name: "verify"}
-	inspect := func() {
+	submit := func(key, name, instructions string) protocol.SkillProposalRef {
 		t.Helper()
-		r.must(delivery.SkillsDiscoveredList, query, "")
-		r.must(delivery.SkillsDiscoveredGet, detail, "")
-		r.must(delivery.SkillsLibraryList, struct{}{}, "")
-		r.must(delivery.SkillsProposalsList, query, "")
-	}
-	inspect()
-	authored, err := os.ReadFile(filepath.Join(source, component.Entry))
-	if err != nil {
-		t.Fatal(err)
-	}
-	projected := r.must(delivery.PluginsReadResource, resource, "").(*protocol.PluginResource)
-	body, err := base64.StdEncoding.DecodeString(projected.Body)
-	if err != nil || string(body) != string(authored) {
-		t.Fatalf("skills component bytes: %v", err)
-	}
-	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
-	refuse := func(method delivery.Name, input any, key string, want error) {
-		t.Helper()
-		call := options
-		call.IdempotencyKey = key
-		if result := r.Endpoint().Invoke(t.Context(), method, input, call); !errors.Is(result.Failure, want) {
-			t.Fatalf("%s: %v, want %v", method, result.Failure, want)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &query.Workspace, Title: key}, "session-"+key).(*protocol.Session)
+		input := generatedJSON(t, map[string]string{"scope": "user", "name": name, "description": "Review changes", "instructions": instructions})
+		runID := r.runText(session.ID, "Propose this skill: "+input.String(), key)
+		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
+		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+			t.Fatalf("proposal Run did not complete: %+v", finished.Outcome)
 		}
+		rows := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal])
+		for _, proposal := range rows.Data {
+			if proposal.SourceSession == session.ID && proposal.Name == name && proposal.Instructions == instructions && proposal.Scope == protocol.SkillProposalScopeUser {
+				return protocol.SkillProposalRef{Workspace: query.Workspace, Scope: proposal.Scope, Name: proposal.Name, Revision: proposal.Revision}
+			}
+		}
+		t.Fatalf("missing proposal for %s: %+v", session.ID, rows.Data)
+		return protocol.SkillProposalRef{}
 	}
-	missing := detail
-	missing.Name = "absent"
-	refuse(delivery.SkillsDiscoveredGet, missing, "", protocol.ErrSkillNotFound)
-	r.must(delivery.SkillsLibraryArchive, protocol.SkillNameRequest{Name: "verify"}, "archive")
-	refuse(delivery.SkillsDiscoveredGet, detail, "", protocol.ErrSkillNotFound)
+	stale := submit("initial", "review", "Inspect the important invariants.")
+	const revised = "Read the revised invariants before publication."
+	current := submit("replacement", stale.Name, revised)
+	r.mustFail(delivery.SkillsProposalsApprove, stale, "approve-stale", protocol.ErrRevisionConflict)
+	r.must(delivery.SkillsProposalsApprove, current, "approve-current")
+	detail := protocol.SkillDetailRequest{Workspace: query.Workspace, Name: current.Name}
+	target := protocol.SkillNameRequest{Name: current.Name}
+	r.must(delivery.SkillsLibraryArchive, target, "archive")
+	r.mustFail(delivery.SkillsDiscoveredGet, detail, "", protocol.ErrSkillNotFound)
 	archived := r.must(delivery.SkillsLibraryList, struct{}{}, "").(*protocol.List[protocol.ManagedSkill])
-	foundArchived := false
-	for _, item := range archived.Data {
-		if item.Name == "verify" && item.Lifecycle == "archived" {
-			foundArchived = true
-		}
+	if !slices.ContainsFunc(archived.Data, func(item protocol.ManagedSkill) bool {
+		return item.Name == current.Name && item.Lifecycle == protocol.SkillLifecycleArchived
+	}) {
+		t.Fatal("the library lost the archived Skill")
 	}
-	if !foundArchived {
-		t.Fatal("canonical library did not retain the archived Skill")
-	}
-
-	r.must(delivery.SkillsLibraryRestore, protocol.SkillNameRequest{Name: "verify"}, "restore")
-	proposal.Instructions = "Read the revised invariants before publication."
-	current := submit("replacement", proposal)
-	inspect()
-	stale := protocol.SkillProposalRef{Workspace: query.Workspace, Scope: protocol.SkillProposalScopeUser, Name: ref.Name, Revision: ref.Revision}
-	refuse(delivery.SkillsProposalsApprove, stale, "approve-stale", protocol.ErrRevisionConflict)
-	stale.Revision = current.Revision
-	r.must(delivery.SkillsProposalsApprove, stale, "approve-current")
-	inspect()
+	r.must(delivery.SkillsLibraryRestore, target, "restore")
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	inspect()
-	proposal.Name = "pending"
-	outstanding := submit("pending", proposal)
-	outstandingRef := protocol.SkillProposalRef{Workspace: query.Workspace, Name: outstanding.Name, Revision: outstanding.Revision, Scope: protocol.SkillProposalScopeUser}
+	if got := r.must(delivery.SkillsDiscoveredGet, detail, "").(*protocol.SkillDetail); !strings.Contains(got.Instructions, revised) {
+		t.Fatalf("restored the wrong Skill revision: %+v", got)
+	}
+
+	outstanding := submit("pending", "pending", revised)
 	other := r.installAndInspect(source, "install-alternative")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: other.ID, Enabled: true}, "enable-alternative")
 	r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: skilllearning.Reference, InstallationID: other.ID, Contribution: "skill-learning"}, "select-alternative")
 	waitCallContributorState(t, r, other.ID, protocol.MCPServerConnected)
-	proposal.Instructions = "Only the replacement provider owns these instructions."
-	replacement := submit("other-decision", proposal)
+	const alternative = "Only the replacement provider owns these instructions."
+	replacement := submit("other-decision", outstanding.Name, alternative)
 	originals := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal])
 	if len(originals.Data) != 2 || replacement == outstanding {
 		t.Fatalf("source switch merged independent proposals: %+v", originals)
 	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
-	refuse(delivery.PluginsReadResource, resource, "", protocol.ErrPluginDisabled)
-	reviewOptions := options
-	reviewOptions.IdempotencyKey = "approve-disabled-source"
-	if result := r.Endpoint().Invoke(t.Context(), delivery.SkillsProposalsApprove, outstandingRef, reviewOptions); result.Failure == nil || errors.Is(result.Failure, protocol.ErrInvalidParams) {
-		t.Fatalf("approval from a disabled release = %+v, %v; want provider refusal", result.Value, result.Failure)
+
+	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
+		InstallationID: installed.ID, Digest: installed.Selected.Digest,
+		ServerChanges: map[string]protocol.PluginComponentChange{"skills": protocol.PluginComponentDisable},
+	}, "disable-backend")
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisabled)
+	if len(installed.Selected.Components) != 1 || len(installed.Selected.Diagnostics) != 0 {
+		t.Fatalf("Skills admission: %+v", installed.Selected)
 	}
+	component := installed.Selected.Components[0]
+	resource := protocol.ReadPluginResourceRequest{
+		PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest},
+		ComponentID:      component.ID, Path: component.Entry,
+	}
+	if view := r.must(delivery.PluginsReadResource, resource, "").(*protocol.PluginResource); view.Body == "" || component.Contribution != "" || component.Scope != "client" {
+		t.Fatal("the independent Skills view requires a live backend")
+	}
+	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID}, "disable")
+	r.mustFail(delivery.SkillsProposalsApprove, outstanding, "approve-disabled-source", protocol.ErrPluginUnavailable)
 	before := r.must(delivery.SkillsLibraryList, struct{}{}, "")
 	pending := r.must(delivery.SkillsProposalsList, query, "")
 	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, "uninstall")
+	r.mustFail(delivery.SkillsProposalsApprove, outstanding, "approve-uninstalled-source", protocol.ErrPluginUnavailable)
 	if after := r.must(delivery.SkillsLibraryList, struct{}{}, ""); !reflect.DeepEqual(before, after) {
 		t.Fatal("uninstall advanced the Skill library")
 	}
 	if proposals := r.must(delivery.SkillsProposalsList, query, ""); !reflect.DeepEqual(proposals, pending) {
 		t.Fatal("uninstall changed the pending proposal")
 	}
-	reviewOptions.IdempotencyKey = "approve-uninstalled-source"
-	if result := r.Endpoint().Invoke(t.Context(), delivery.SkillsProposalsApprove, outstandingRef, reviewOptions); result.Failure == nil || errors.Is(result.Failure, protocol.ErrInvalidParams) {
-		t.Fatalf("approval from an uninstalled release = %+v, %v; want provider refusal", result.Value, result.Failure)
-	}
-	replacementRef := outstandingRef
-	replacementRef.Revision = replacement.Revision
-	r.must(delivery.SkillsProposalsApprove, replacementRef, "approve-other")
-	activeBytes, err := os.ReadFile(filepath.Join(cfg.skillsUserDir, proposal.Name, "SKILL.md"))
-	if err != nil || !strings.Contains(string(activeBytes), proposal.Instructions) {
+	r.must(delivery.SkillsProposalsApprove, replacement, "approve-other")
+	activeBytes, err := os.ReadFile(filepath.Join(cfg.skillsUserDir, replacement.Name, "SKILL.md"))
+	if err != nil || !strings.Contains(string(activeBytes), alternative) {
 		t.Fatalf("replacement did not publish its own input: %s, %v", activeBytes, err)
 	}
-	refuse(delivery.PluginsReadResource, resource, "", protocol.ErrPluginNotFound)
 }

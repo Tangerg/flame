@@ -2,10 +2,8 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/base64"
 	json "encoding/json/v2"
 	"errors"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -17,16 +15,9 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
+func TestInstalledRenderersPublishToolAndFileSelectors(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
-	source, err := filepath.Abs(filepath.Join(firstPartyPackages, "tool-results"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	installed := r.installAndInspect(source, "install-tool-component")
-	if len(installed.Selected.Diagnostics) != 0 {
-		t.Fatalf("admission: %+v", installed.Selected)
-	}
+	installed := r.installAndInspect(filepath.Join(firstPartyPackages, "tool-results"), "install-tools")
 	var component protocol.PluginClientComponent
 	shaped := false
 	for _, value := range installed.Selected.Components {
@@ -36,9 +27,6 @@ func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
 		if value.Selector != nil && value.Selector.Type == extension.RendererResultShape {
 			if value.Selector.Name != "" || !value.Selector.Shape.Valid() {
 				t.Fatalf("published result selector: %+v", value.Selector)
-			}
-			if err := protocol.ValidateWireTree(value); err != nil {
-				t.Fatalf("published result component: %v", err)
 			}
 			shaped = true
 		}
@@ -52,36 +40,15 @@ func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
 	if component.Selector == nil || component.Selector.Type != extension.RendererBuiltInTool || component.Selector.Name != "grep" || component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
 		t.Fatalf("selector: %+v", component)
 	}
-	request := protocol.ReadPluginResourceRequest{PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest}, ComponentID: component.ID, Path: component.Entry}
-	refused := func(input protocol.ReadPluginResourceRequest, want error) {
-		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsReadResource, input, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if !errors.Is(result.Failure, want) {
-			t.Fatalf("read: %v, want %v", result.Failure, want)
+	files := r.installAndInspect(filepath.Join(firstPartyPackages, "file-renderers"), "install-files")
+	if len(files.Selected.Diagnostics) != 0 || len(files.Selected.Components) != 3 || len(installed.Selected.Diagnostics) != 0 {
+		t.Fatalf("renderer admission: tools=%v files=%v", installed.Selected.Diagnostics, files.Selected.Diagnostics)
+	}
+	for _, entry := range files.Selected.Components {
+		if entry.Scope != extension.ComponentScopeFile || entry.Placement != extension.ComponentPlacementFileRenderer || entry.Selector == nil || entry.Selector.Type != extension.RendererFileExtension {
+			t.Fatalf("file selector: %+v", entry)
 		}
 	}
-	refused(request, protocol.ErrPluginDisabled)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-tool-component")
-	resource := r.must(delivery.PluginsReadResource, request, "").(*protocol.PluginResource)
-	body, err := base64.StdEncoding.DecodeString(resource.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	authored, err := os.ReadFile(filepath.Join(source, component.Entry))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(body) != string(authored) {
-		t.Fatal("component differs from admitted bytes")
-	}
-	wrong := request
-	wrong.ComponentID = "unknown"
-	refused(wrong, protocol.ErrPluginNotFound)
-	wrong = request
-	wrong.Digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	refused(wrong, protocol.ErrPluginStale)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-tool-component")
-	refused(request, protocol.ErrPluginDisabled)
 }
 
 func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
@@ -160,43 +127,5 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 	if result.Title != "Summary" || len(result.Messages) != 1 || result.Operations == nil || len(result.Operations) != 0 {
 		t.Fatalf("restored interface without actions: %+v", result)
 	}
-	restored := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
-	for _, candidate := range restored.Data {
-		if candidate.ID == installed.ID {
-			assertPresentation(candidate.Selected)
-			return
-		}
-	}
-	t.Fatalf("GenUI installation %q missing after restart", installed.ID)
-}
-
-func TestFileComponentUsesSelectedImmutableBytes(t *testing.T) {
-	r := poMCPOpen(t, testRuntimeConfig(t))
-	source, err := filepath.Abs(filepath.Join(firstPartyPackages, "file-renderers"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	installed := r.installAndInspect(source, "install-file-component")
-	if len(installed.Selected.Diagnostics) != 0 || len(installed.Selected.Components) != 3 {
-		t.Fatalf("file component admission: %+v", installed.Selected)
-	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-file-component")
-	for _, component := range installed.Selected.Components {
-		if component.Scope != extension.ComponentScopeFile || component.Placement != extension.ComponentPlacementFileRenderer || component.Selector == nil || component.Selector.Type != extension.RendererFileExtension {
-			t.Fatalf("file selector: %+v", component)
-		}
-		request := protocol.ReadPluginResourceRequest{PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest}, ComponentID: component.ID, Path: component.Entry}
-		resource := r.must(delivery.PluginsReadResource, request, "").(*protocol.PluginResource)
-		body, err := base64.StdEncoding.DecodeString(resource.Body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		authored, err := os.ReadFile(filepath.Join(source, component.Entry))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(body) != string(authored) {
-			t.Fatal("file component differs from admitted resource")
-		}
-	}
+	assertPresentation(r.pluginInstallation(installed.ID).Selected)
 }

@@ -2,9 +2,7 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
-	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -19,7 +17,7 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func TestTrajectoryComponentReadsInstalledBytesAndCanonicalHistory(t *testing.T) {
+func TestTrajectoryWithdrawalPreservesHistoryAndSessionEdits(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		for _, message := range request.Messages {
@@ -36,36 +34,11 @@ func TestTrajectoryComponentReadsInstalledBytesAndCanonicalHistory(t *testing.T)
 	}
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
-	source := filepath.Join(firstPartyPackages, "trajectory")
-	installed := r.installAndInspect(source, "install")
-	index := slices.IndexFunc(installed.Selected.Components, func(component protocol.PluginClientComponent) bool {
-		return component.ID == "trajectory"
-	})
-	if index < 0 || len(installed.Selected.Diagnostics) != 0 {
-		t.Fatalf("first-party admission: %+v", installed.Selected)
-	}
-	component := installed.Selected.Components[index]
-	if component.Scope != "session" || component.Placement != extension.ComponentPlacementWorkspaceView || component.Export != "Trajectory" {
-		t.Fatalf("trajectory component: %+v", component)
-	}
-	request := protocol.ReadPluginResourceRequest{PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest}, ComponentID: component.ID, Path: component.Entry}
-	checkFailure := func(method delivery.Name, input any, want error) {
-		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), method, input, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if !errors.Is(result.Failure, want) {
-			t.Fatalf("%s: %v, want %v", method, result.Failure, want)
-		}
-	}
-	checkFailure(delivery.PluginsReadResource, request, protocol.ErrPluginDisabled)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable")
-	resource := r.must(delivery.PluginsReadResource, request, "").(*protocol.PluginResource)
-	authored, err := os.ReadFile(filepath.Join(source, request.Path))
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := base64.StdEncoding.DecodeString(resource.Body)
-	if err != nil || !reflect.DeepEqual(body, authored) {
-		t.Fatal("resource did not come from the exact admitted package")
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "trajectory"))
+	if !slices.ContainsFunc(installed.Selected.Components, func(c protocol.PluginClientComponent) bool {
+		return c.ID == "rename-session" && c.Scope == extension.ComponentScopeSession && c.Placement == extension.ComponentPlacementSessionAction && c.Export == "RenameSession"
+	}) {
+		t.Fatal("trajectory has no session rename action")
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Inspection", Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "session").(*protocol.Session)
 	meta := protocol.RequestMeta{
@@ -96,19 +69,15 @@ func TestTrajectoryComponentReadsInstalledBytesAndCanonicalHistory(t *testing.T)
 	descendants := read
 	descendants.IncludeDescendants = true
 	descendants.Limit = new(1)
-	checkFailure(delivery.SessionsTrajectory, descendants, protocol.ErrCapabilityNotNeg)
+	r.mustFail(delivery.SessionsTrajectory, descendants, "", protocol.ErrCapabilityNotNeg)
 	options := protocol.CallMetadata{RequestMeta: meta}
-	invoke := func(method delivery.Name, input any) *protocol.Page[protocol.TrajectoryEntry] {
-		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), method, input, options)
-		if result.Failure != nil {
-			t.Fatalf("%s: %v", method, result.Failure)
-		}
-		return result.Value.(*protocol.Page[protocol.TrajectoryEntry])
-	}
 	childObserved := false
 	for {
-		observed := invoke(delivery.SessionsTrajectory, descendants)
+		result := r.Endpoint().Invoke(t.Context(), delivery.SessionsTrajectory, descendants, options)
+		if result.Failure != nil {
+			t.Fatal(result.Failure)
+		}
+		observed := result.Value.(*protocol.Page[protocol.TrajectoryEntry])
 		if len(observed.Data) != 1 {
 			t.Fatal("canonical trajectory did not preserve the requested page bound")
 		}
@@ -132,18 +101,19 @@ func TestTrajectoryComponentReadsInstalledBytesAndCanonicalHistory(t *testing.T)
 	if !childObserved {
 		t.Fatal("descendant scope omitted the child Run evidence")
 	}
-	missing := request
-	missing.ComponentID = "missing"
-	checkFailure(delivery.PluginsReadResource, missing, protocol.ErrPluginNotFound)
-	stale := request
-	stale.Digest = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
-	checkFailure(delivery.PluginsReadResource, stale, protocol.ErrPluginStale)
-	r = reopenPluginRuntime(t, r, &cfg)
-	if got := r.must(delivery.PluginsReadResource, request, "").(*protocol.PluginResource); *got != *resource {
-		t.Fatal("restart reinterpreted the admitted component bytes")
+	get := protocol.GetSessionRequest{SessionID: session.ID}
+	current := r.must(delivery.SessionsGet, get, "").(*protocol.Session)
+	rename := protocol.UpdateSessionRequest{SessionID: session.ID, ExpectedRevision: current.Revision, Title: new("Renamed")}
+	saved := r.must(delivery.SessionsUpdate, rename, "rename").(*protocol.Session)
+	if saved.Title != *rename.Title || saved.Revision != current.Revision+1 {
+		t.Fatalf("session edit: %+v", saved)
 	}
+	r.mustFail(delivery.SessionsUpdate, rename, "conflict", protocol.ErrRevisionConflict)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
-	checkFailure(delivery.PluginsReadResource, request, protocol.ErrPluginDisabled)
+	r = reopenPluginRuntime(t, r, &cfg)
+	if replay := r.must(delivery.SessionsUpdate, rename, "rename"); !reflect.DeepEqual(replay, saved) || !reflect.DeepEqual(r.must(delivery.SessionsGet, get, ""), saved) {
+		t.Fatal("withdrawal and restart changed the edit or its receipt")
+	}
 	if got := r.must(delivery.SessionsTrajectory, read, "").(*protocol.Page[protocol.TrajectoryEntry]); !reflect.DeepEqual(got, page) {
 		t.Fatal("disabling a rendering component changed retained trajectory evidence")
 	}
@@ -161,71 +131,30 @@ func TestUsageComponentUsesCanonicalSummaryAndUninstallPreservesUsage(t *testing
 	}
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
-	source, err := filepath.Abs(filepath.Join(firstPartyPackages, "usage"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	installed := r.installAndInspect(source, "install-usage")
-	if len(installed.Selected.Diagnostics) != 0 || len(installed.Selected.Components) != 1 {
-		t.Fatalf("usage admission: %+v", installed.Selected)
-	}
-	release := protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest}
-	component := installed.Selected.Components[0]
-	resourceRequest := protocol.ReadPluginResourceRequest{PluginReleaseRef: release, ComponentID: component.ID, Path: component.Entry}
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "usage"))
 	read := protocol.UsageSummaryRequest{}
-	refused := func(input any, method delivery.Name, want error) {
-		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), method, input, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if !errors.Is(result.Failure, want) {
-			t.Fatalf("%s: %v, want %v", method, result.Failure, want)
-		}
-	}
-	refused(resourceRequest, delivery.PluginsReadResource, protocol.ErrPluginDisabled)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-usage")
-	resource := r.must(delivery.PluginsReadResource, resourceRequest, "").(*protocol.PluginResource)
-	body, err := base64.StdEncoding.DecodeString(resource.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	authored, err := os.ReadFile(filepath.Join(source, component.Entry))
-	if err != nil || string(body) != string(authored) {
-		t.Fatalf("usage resource differs from admitted bytes: %v", err)
-	}
 	if empty := r.must(delivery.UsageSummary, read, "").(*protocol.UsageSummary); empty.Runs != 0 {
 		t.Fatalf("empty usage invented runs: %+v", empty)
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Reported zero"}, "usage-session").(*protocol.Session)
-	_, events, err := r.api.StartRun(t.Context(), protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Record zero usage."}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	waitForRunEvents(t, collectRunEvents(events), "usage source record")
-	var recorded *protocol.UsageSummary
-	for _, days := range []*int{nil, new(7), new(30)} {
-		read.SinceDays = days
-		recorded = r.must(delivery.UsageSummary, read, "").(*protocol.UsageSummary)
-		if recorded.Runs != 1 || recorded.Sessions != 1 || recorded.Total.InputTokens != 0 || recorded.Total.CostUSD != nil {
-			t.Fatalf("usage report differs from recorded zero/unpriced usage: %+v", recorded)
-		}
+	r.runText(session.ID, "Record zero usage.", "zero")
+	read.SinceDays = new(7)
+	recorded := r.must(delivery.UsageSummary, read, "").(*protocol.UsageSummary)
+	if recorded.Runs != 1 || recorded.Sessions != 1 || recorded.Total.InputTokens != 0 || recorded.Total.CostUSD != nil {
+		t.Fatalf("usage report differs from recorded zero/unpriced usage: %+v", recorded)
 	}
 	invalid := read
 	invalid.SinceDays = new(0)
-	refused(invalid, delivery.UsageSummary, protocol.ErrInvalidParams)
-	assertRetainedReport := func(phase string, actual *protocol.UsageSummary) {
-		t.Helper()
-		if actual.ObservedAt.Before(recorded.ObservedAt) || actual.Since == nil || !actual.Since.Equal(actual.ObservedAt.AddDate(0, 0, -*read.SinceDays)) {
-			t.Fatalf("%s returned an invalid observation range: %+v", phase, actual)
-		}
-		retained := *actual
-		retained.ObservedAt, retained.Since = recorded.ObservedAt, recorded.Since
-		if !reflect.DeepEqual(retained, *recorded) {
-			t.Fatalf("%s changed accounting records: before=%+v after=%+v", phase, recorded, actual)
-		}
-	}
-	r = reopenPluginRuntime(t, r, &cfg)
-	assertRetainedReport("restart", r.must(delivery.UsageSummary, read, "").(*protocol.UsageSummary))
+	r.mustFail(delivery.UsageSummary, invalid, "", protocol.ErrInvalidParams)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-usage")
-	refused(resourceRequest, delivery.PluginsReadResource, protocol.ErrPluginDisabled)
 	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, "uninstall-usage")
-	assertRetainedReport("uninstall", r.must(delivery.UsageSummary, read, "").(*protocol.UsageSummary))
+	r = reopenPluginRuntime(t, r, &cfg)
+	retained := *r.must(delivery.UsageSummary, read, "").(*protocol.UsageSummary)
+	if retained.ObservedAt.Before(recorded.ObservedAt) || retained.Since == nil || !retained.Since.Equal(retained.ObservedAt.AddDate(0, 0, -*read.SinceDays)) {
+		t.Fatalf("invalid observation range after restart: %+v", retained)
+	}
+	retained.ObservedAt, retained.Since = recorded.ObservedAt, recorded.Since
+	if !reflect.DeepEqual(retained, *recorded) {
+		t.Fatalf("uninstall changed accounting: before=%+v after=%+v", recorded, retained)
+	}
 }

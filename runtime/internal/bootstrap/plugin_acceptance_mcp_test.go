@@ -123,6 +123,13 @@ func (r *poMCPRuntime) must(method delivery.Name, input any, key string, interru
 	return result.Value
 }
 
+func (r *poMCPRuntime) mustFail(method delivery.Name, input any, key string, want error) {
+	r.t.Helper()
+	if result := r.invoke(method, input, key); !errors.Is(result.Failure, want) {
+		r.t.Fatalf("%s: got %v, want %v", method, result.Failure, want)
+	}
+}
+
 func (r *poMCPRuntime) runText(sessionID, text, key string, interrupts ...protocol.InterruptType) string {
 	r.t.Helper()
 	result := r.invoke(delivery.RunsStart, protocol.StartRunRequest{

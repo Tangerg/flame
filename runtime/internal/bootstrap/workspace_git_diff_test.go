@@ -243,6 +243,7 @@ func TestWorkspaceGitDiffPreservesFileIdentities(t *testing.T) {
 	write(before, "renamed without content changes\n")
 	git("add", ".")
 	git("commit", "--quiet", "-m", "original files")
+	git("branch", "main")
 	git("config", "core.filemode", "false")
 	git("update-index", "--chmod=+x", "--", modeOnly, binaryModeOnly)
 	git("mv", "--", before, after)
@@ -253,10 +254,13 @@ func TestWorkspaceGitDiffPreservesFileIdentities(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "diff"))
 	workspace := protocol.WorkspaceRef{Path: source}
-	diff := r.must(delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
-		Workspace: workspace, Format: protocol.DiffFormatVisual,
-	}, "").(*protocol.Diff)
+	read := protocol.GetDiffRequest{Workspace: workspace, Format: protocol.DiffFormatVisual, Mode: protocol.DiffModeWorktree}
+	diff := r.must(delivery.WorkspaceDiffGet, read, "").(*protocol.Diff)
+	if diff.Baseline.Type != protocol.DiffBaselineHead || diff.Baseline.Commit != git("rev-parse", "HEAD") {
+		t.Fatalf("worktree baseline: %+v", diff.Baseline)
+	}
 	want := []struct {
 		path, previous string
 		status         protocol.FileStatus
@@ -278,10 +282,34 @@ func TestWorkspaceGitDiffPreservesFileIdentities(t *testing.T) {
 	}
 	for _, expected := range want {
 		if !slices.ContainsFunc(diff.Visual.Manifest, func(change protocol.WorkspaceFileChange) bool {
-			return change.Path == expected.path && change.PreviousPath == expected.previous && change.Status == expected.status && change.Binary == expected.binary
+			return change.Path == expected.path && change.PreviousPath == expected.previous && change.Status == expected.status && change.Binary == expected.binary &&
+				(!change.Binary || change.Added == nil && change.Removed == nil)
 		}) {
 			t.Errorf("workspace diff lacks %+v: %+v", expected, diff.Visual.Manifest)
 		}
+	}
+	base := read
+	base.Mode = protocol.DiffModeBase
+	if got := r.must(delivery.WorkspaceDiffGet, base, "").(*protocol.Diff); got.Baseline.Type != protocol.DiffBaselineMergeBase || got.Baseline.Commit != diff.Baseline.Commit {
+		t.Fatalf("base comparison: %+v", got.Baseline)
+	}
+	invalid := read
+	invalid.Path = "../outside"
+	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrPathOutsideRoot)
+	invalid = read
+	invalid.Workspace.Path = t.TempDir()
+	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrVcsUnavailable)
+	invalid = read
+	invalid.Mode = "invalid"
+	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrInvalidParams)
+
+	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID}, "disable-diff")
+	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, "uninstall-diff")
+	if got := r.must(delivery.WorkspaceDiffGet, read, ""); !reflect.DeepEqual(got, diff) {
+		t.Fatal("uninstall changed workspace evidence")
+	}
+	if data, err := os.ReadFile(filepath.Join(source, untracked)); err != nil || string(data) != "new draft\n" {
+		t.Fatalf("uninstall changed the untracked file: %q, %v", data, err)
 	}
 }
 
