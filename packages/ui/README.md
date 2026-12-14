@@ -408,7 +408,9 @@ bounded keyboard scroll region. An optional `caption` keeps a captured source's
 identity visible in its header without changing the `language` used for highlighting.
 An optional `sourceBodyRef` exposes that same scroll region for local reading continuity.
 `CodeBody` owns that stable literal source region,
-its code typography, shared wrap preference and host-supplied highlighting. It
+its code typography, shared wrap preference and host-supplied highlighting.
+A host can supply a live code element while source is arriving and switch
+to a string for highlighting when complete, keeping the same scroll region. It
 reserves a transparent 2 px edge outside the content clip, so scrolled glyphs
 cannot cross its inset keyboard focus perimeter. The edge stays within the existing
 inline inset, preserving the caption and source's leading alignment. The literal frame minimum

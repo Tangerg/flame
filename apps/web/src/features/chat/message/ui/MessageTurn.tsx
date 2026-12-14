@@ -9,6 +9,7 @@ import { MessageBlock } from "@/features/chat/message/ui/MessageBlock";
 import { finalAnswerFollows } from "@/features/chat/message/application/messageBlockModel";
 import { type TurnResults } from "@/features/chat/message/application/turnResults";
 import { TurnResultsDisclosure } from "@/features/chat/message/ui/TurnResultsDisclosure";
+import { ReplyWait } from "./ReplyWait";
 const styles = stylex.create({
   turn: { position: "relative" },
   next: { marginTop: space.s6 },
@@ -41,9 +42,21 @@ export function MessageTurn({
     previous.role === message.role &&
     previous.runId === message.runId;
   const followsCommentary = previous && finalAnswerFollows(previous, message);
+  const waiting =
+    message.role === "user" &&
+    !message.steer &&
+    props.isRunning &&
+    props.row.runOwner.kind === "owned" &&
+    props.row.runOwner.status === "running" &&
+    (!next ||
+      (next.role === "assistant" &&
+        next.runId === message.runId &&
+        next.blocks.every(
+          (block) => block.kind === "text" && block.status === "running" && !block.text,
+        )));
   return (
     <motion.div
-      {...enterUp}
+      {...(message.role === "assistant" && message.blocks[0]?.kind === "text" ? {} : enterUp)}
       className={clsx(
         stylex.props(
           styles.turn,
@@ -55,6 +68,7 @@ export function MessageTurn({
       )}
     >
       <MessageBlock {...props} answerFollows={finalAnswerFollows(message, next)} />
+      {message.role === "user" && <ReplyWait waiting={waiting} />}
       {turnResults && message.runId && (
         <TurnResultsDisclosure
           results={turnResults}

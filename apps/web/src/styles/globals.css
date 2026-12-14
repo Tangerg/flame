@@ -24,18 +24,23 @@
 :root {
   --color-line-soft: transparent;
   --animate-sweep: flame-sweep calc(1300ms * var(--motion-scale)) linear infinite;
-  --animate-shimmer: flame-shimmer calc(4000ms * var(--motion-scale)) linear infinite;
+  --animate-shimmer: flame-shimmer calc(1600ms * var(--motion-scale)) linear infinite;
   --animate-pulse-dot: flame-pulse calc(1600ms * var(--motion-scale)) ease-in-out infinite;
   --animate-rise-in: flame-rise-in calc(140ms * var(--motion-scale)) cubic-bezier(0.3, 0, 0, 1);
   --animate-spin: flame-spin calc(1000ms * var(--motion-scale)) linear infinite;
   --animate-breathe: flame-breathe calc(2000ms * var(--motion-scale)) cubic-bezier(0.4, 0, 0.6, 1)
     infinite;
 }
+@starting-style {
+  [data-slot="latest-reply-actions"] {
+    opacity: 0;
+  }
+}
+
 @keyframes flame-shimmer {
   0% {
     background-position: -50% 0;
   }
-  25%,
   100% {
     background-position: 150% 0;
   }

@@ -276,3 +276,28 @@
     max-width: var(--md-wide-width);
   }
 }
+
+/* A substitute occupies only its real glyph's box and has no accessible text. */
+[data-glyph-overlay] {
+  position: relative;
+  color: transparent;
+}
+[data-glyph-overlay]::after {
+  content: attr(data-glyph-overlay) / "";
+  color: var(--glyph-ink);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  overflow: clip;
+  pointer-events: none;
+  user-select: none;
+}
+
+.stream-code {
+  display: block;
+  font: inherit;
+  white-space: inherit;
+  padding-block: var(--diffs-gap-block, 8px);
+}

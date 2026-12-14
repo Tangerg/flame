@@ -7,6 +7,8 @@ import { edge, space, surface } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
 import { reveal } from "@/ui/atoms/reveal";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
+import { StreamText } from "@/ui/atoms/stream-text";
+import type { RevealedText } from "@/ui/atoms/stream-reveal";
 interface Props {
   lang: string;
   code: string;
@@ -15,6 +17,7 @@ interface Props {
   copyable?: boolean;
   ref?: Ref<HTMLDivElement>;
   sourceBodyRef?: Ref<HTMLDivElement>;
+  stream?: { view: RevealedText; offset: number };
 }
 
 const previewButtonFocus = 'button[data-message-image-preview-trigger="true"]:focus-visible';
@@ -67,6 +70,7 @@ export function CodeArtifact({
   copyable = true,
   ref,
   sourceBodyRef,
+  stream,
 }: Props) {
   const labels = useCodeActionLabels();
   const t = useT();
@@ -80,10 +84,16 @@ export function CodeArtifact({
     <CodeBody
       ref={sourceBodyRef}
       label={scrollLabel ?? t(plainOutput ? "message.code.textContent" : "message.code.content")}
-      language={plainOutput ? "text" : lang}
+      language={plainOutput ? "text" : lang === "svg" ? "xml" : lang}
       styles={[scrollLabel !== undefined && styles.compact, plainOutput && styles.outputBody]}
     >
-      {code}
+      {stream ? (
+        <code className="stream-code">
+          <StreamText text={code} offset={stream.offset} view={stream.view} code />
+        </code>
+      ) : (
+        code
+      )}
     </CodeBody>
   );
   return (
@@ -92,6 +102,7 @@ export function CodeArtifact({
       bounded
       dir="ltr"
       data-slot="code-block"
+      aria-busy={stream ? true : undefined}
       data-focus-unit=""
       data-variant={isPreview ? "preview" : "code"}
       data-markdown-copy="code-block"

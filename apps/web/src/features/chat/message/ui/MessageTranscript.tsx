@@ -1,6 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { ReadingList, type ReadingListHandle } from "@flame/ui";
-import { memo, useMemo, type ComponentProps, type ReactNode, type Ref } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { type Message } from "@/features/agent/public/sessionView";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
@@ -14,6 +22,8 @@ import { readingColumn as rc } from "@/features/chat/message/ui/readingColumn";
 import { TurnErrorBoundary } from "@/features/chat/message/ui/TurnErrorBoundary";
 import { useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
 import { resultsByMessage } from "@/features/chat/message/application/turnResults";
+import { TranscriptStreams } from "./markdown/MarkdownMessage";
+import { StreamPacer } from "@/ui/atoms/stream-reveal";
 
 const styles = stylex.create({ dayPad: { paddingBlock: space.s1 } });
 
@@ -106,37 +116,54 @@ export function MessageTranscript({
     [ctx.childRunId, rows, standaloneToolResult, workspacePath],
   );
   const dayBreaks = transcriptDayBreaks(rows);
+  // Text already present when opening a transcript is a snapshot, even during a run.
+  const [streams] = useState(() => {
+    const initial = new Map<string, StreamPacer>();
+    for (const row of rows) {
+      for (const block of row.message.blocks) {
+        if (block.kind === "text" && block.status === "running" && block.itemId)
+          initial.set(block.itemId, new StreamPacer(block.text, true));
+      }
+    }
+    return initial;
+  });
+  useEffect(() => {
+    // An offscreen row can finish without mounting its final text reader.
+    if (!isRunning) streams.clear();
+  }, [isRunning, streams]);
   return (
-    <ReadingList
-      role="group"
-      ref={listRef}
-      className={className}
-      data={rows}
-      keyExtractor={(row) => row.message.id}
-      label={t("chat.conversation")}
-      header={header}
-      footer={footer}
-      renderAll={renderAll}
-      trackScrollEdges
-      initialEndLayoutReady={initialEndLayoutReady}
-      maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
-      onFollowChange={onFollowChange}
-      renderItem={(row, index) => (
-        <TurnErrorBoundary key={row.message.id} resetKey={row.message.id}>
-          <TranscriptTurn
-            row={row}
-            ctx={ctx}
-            sessionId={sessionId}
-            isLast={index === rows.length - 1}
-            isRunning={isRunning}
-            standaloneToolResult={standaloneToolResult}
-            turnResults={results?.get(row.message.id)}
-            previous={rows[index - 1]?.message}
-            next={rows[index + 1]?.message}
-            opensDay={dayBreaks[index] ?? false}
-          />
-        </TurnErrorBoundary>
-      )}
-    />
+    <TranscriptStreams value={streams}>
+      <ReadingList
+        role="group"
+        ref={listRef}
+        className={className}
+        data={rows}
+        keyExtractor={(row) => row.message.id}
+        label={t("chat.conversation")}
+        header={header}
+        footer={footer}
+        renderAll={renderAll}
+        trackScrollEdges
+        initialEndLayoutReady={initialEndLayoutReady}
+        maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
+        onFollowChange={onFollowChange}
+        renderItem={(row, index) => (
+          <TurnErrorBoundary key={row.message.id} resetKey={row.message.id}>
+            <TranscriptTurn
+              row={row}
+              ctx={ctx}
+              sessionId={sessionId}
+              isLast={index === rows.length - 1}
+              isRunning={isRunning}
+              standaloneToolResult={standaloneToolResult}
+              turnResults={results?.get(row.message.id)}
+              previous={rows[index - 1]?.message}
+              next={rows[index + 1]?.message}
+              opensDay={dayBreaks[index] ?? false}
+            />
+          </TurnErrorBoundary>
+        )}
+      />
+    </TranscriptStreams>
   );
 }

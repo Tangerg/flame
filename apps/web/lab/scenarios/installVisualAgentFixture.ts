@@ -212,10 +212,6 @@ function visualPlanProgress(
           : undefined,
       }),
     },
-    runtimeEvents: {
-      ...client.runtimeEvents,
-      subscribe: async () => ({ result: {}, events: { async *[Symbol.asyncIterator]() {} } }),
-    },
   };
   return definePlugin({
     name: "flame.visual.plan-progress",

@@ -3,7 +3,10 @@ import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import /* @flame-lazy:math-styles */ "katex/dist/katex.min.css";
 import { remarkSyntax } from "./remarkSyntax";
-import { MarkdownBlockSource, markdownComponents } from "./markdownComponents";
+import { MarkdownStream, markdownComponents } from "./markdownComponents";
+import { rehypeStreamText, streamingMarkdown } from "./streamMarkdown";
+import type { RevealedText } from "@/ui/atoms/stream-reveal";
+import type { PluggableList } from "unified";
 import { MARKDOWN_COPY_ROOT } from "./markdownSelectionCopy";
 import { rehypeFileRefs } from "./rehypeFileRefs";
 import { isInlineImage } from "@/lib/inlineImage";
@@ -20,18 +23,36 @@ const markdownUrlTransform: NonNullable<
     ? value
     : defaultUrlTransform(value);
 
-export const MarkdownRenderer = memo(function MarkdownRenderer({ text }: { text: string }) {
+export const MarkdownRenderer = memo(function MarkdownRenderer({
+  text,
+  arrivals = [],
+  pending = false,
+}: {
+  text: string;
+  arrivals?: RevealedText["arrivals"];
+  pending?: boolean;
+}) {
   const t = useT();
   const footnotePrefix = `user-content-${useId()}-`;
-  useVisibleTextMaterial(true);
-  const rehypePlugins = useMemo(() => {
+  const first = arrivals[0]?.start;
+  const { markdown, codeStart } = pending ? streamingMarkdown(text) : { markdown: text };
+  useVisibleTextMaterial(!pending && first === undefined);
+  const rehypePlugins = useMemo<PluggableList>(() => {
     const labels: [typeof rehypeFootnoteLabels, string] = [rehypeFootnoteLabels, footnotePrefix];
-    return [labels, rehypeFileRefs, rehypeKatex];
-  }, [footnotePrefix]);
+    const plugins: PluggableList = [labels, rehypeFileRefs, rehypeKatex];
+    if (first !== undefined) plugins.push([rehypeStreamText, first, text]);
+    return plugins;
+  }, [footnotePrefix, first, text]);
 
   return (
-    <div {...MARKDOWN_COPY_ROOT} className="md" data-prose="" dir="auto">
-      <MarkdownBlockSource value={text}>
+    <div
+      {...MARKDOWN_COPY_ROOT}
+      className="md"
+      data-prose=""
+      dir="auto"
+      aria-busy={pending || undefined}
+    >
+      <MarkdownStream value={{ view: { text, arrivals }, codeStart }}>
         <ReactMarkdown
           remarkPlugins={remarkPlugins}
           remarkRehypeOptions={{
@@ -46,9 +67,9 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({ text }: { text:
           components={markdownComponents}
           urlTransform={markdownUrlTransform}
         >
-          {text}
+          {markdown}
         </ReactMarkdown>
-      </MarkdownBlockSource>
+      </MarkdownStream>
     </div>
   );
 });

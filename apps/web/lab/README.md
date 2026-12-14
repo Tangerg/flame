@@ -18,6 +18,11 @@ captured link:
 - `/lab/?panel=foundation&story=text-field&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
+- `/lab/fixture.html?fixture=agent&state=long-content&stream-arrival&motion=full&stream-reveal=smooth&sidebar=open`
+
+In the last fixture, choose **Stream a reply in 3 seconds** to review uneven
+delivery of mixed-language prose, a table and code. Set `stream-reveal=typewriter`
+to compare the two reading modes, or `motion=off` to check reduced motion.
 
 The Lab compiles shared UI and local StyleX from source. Rebuild icons after
 editing them. After editing an installed component,

@@ -1158,8 +1158,14 @@ Batches of tools can fold into an activity summary.
 
 Settings → Behavior controls whether activity summaries open by default and
 how live replies appear. Readers can open or close each summary independently.
-Smooth output reveals whole words and Typewriter advances by grapheme. Reduced
-motion and completed replies show all available text immediately.
+The reply starts with a small Thinking indicator if the wait exceeds 300 ms.
+Smooth reveals whole words in prose, or individual CJK characters with closing
+punctuation. Typewriter advances by grapheme. Both soften the arrival of new
+text and adjust the pace to the amount waiting to be read. Code, table data
+and live tool output reveal individual characters with a short decoding trail.
+The underlying text stays selectable throughout. When delivery finishes, the
+remaining text appears within about 300 ms. Reduced motion skips the effects
+and pacing. Opening a transcript shows existing text immediately.
 
 The last reply of a finished turn can disclose its recorded outputs, file
 changes, and command outcomes. The work narrative and the copied handoff

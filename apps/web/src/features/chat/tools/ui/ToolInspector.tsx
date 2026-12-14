@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { Component, createRef, type ReactNode } from "react";
+import { Component, createRef, useState, type ReactNode } from "react";
+import { StreamPacer, useStreamReveal } from "@/ui/atoms/stream-reveal";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
 import { Disclosure, vocab, isConcealed } from "@flame/ui";
@@ -21,7 +22,29 @@ const ti = stylex.create({
   empty: { margin: 0 },
 });
 
-const sourceLang = (body: ToolInspectorBody) => (body.isJson ? "json" : "text");
+function ToolSource({
+  body,
+  running,
+  args,
+}: {
+  body: ToolInspectorBody;
+  running: boolean;
+  args?: boolean;
+}) {
+  const t = useT();
+  const [pacer] = useState(() => new StreamPacer(body.text, running));
+  const view = useStreamReveal(body.text, running, "letter", pacer);
+  const active = running || view.text !== body.text || view.arrivals.length > 0;
+  return (
+    <CodeArtifact
+      lang={body.isJson ? "json" : "text"}
+      code={view.text}
+      scrollLabel={t(args ? "toolInspector.arguments" : "toolInspector.result")}
+      stream={active ? { view, offset: 0 } : undefined}
+      copyable={!args}
+    />
+  );
+}
 
 interface ToolResultLayoutProps {
   tool: ToolCall;
@@ -102,13 +125,7 @@ export function ToolInspector({
 
   const result = (
     <>
-      {hasResult && (
-        <CodeArtifact
-          lang={sourceLang(model.result)}
-          code={model.result.text}
-          scrollLabel={t("toolInspector.result")}
-        />
-      )}
+      {hasResult && <ToolSource body={model.result} running={tool.status === "running"} />}
       {model.emptyResult && (
         <p {...stylex.props(ti.empty, vocab.faint, typeStep.uiSm)}>{t(model.emptyResult)}</p>
       )}
@@ -148,12 +165,7 @@ export function ToolInspector({
           </Disclosure.Heading>
           <Disclosure.Content>
             <Disclosure.Body>
-              <CodeArtifact
-                lang={sourceLang(model.args)}
-                code={model.args.text}
-                scrollLabel={t("toolInspector.arguments")}
-                copyable={false}
-              />
+              <ToolSource body={model.args} running={tool.status === "running"} args />
             </Disclosure.Body>
           </Disclosure.Content>
         </Disclosure>

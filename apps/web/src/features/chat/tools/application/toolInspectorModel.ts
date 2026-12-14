@@ -11,8 +11,9 @@ interface ToolInspectorModel {
   emptyResult?: "toolInspector.noResult" | "toolInspector.readPastEnd" | "toolInspector.blankReadLine";
 }
 
-function formatToolInspectorBody(raw: string | undefined): ToolInspectorBody {
+function formatToolInspectorBody(raw: string | undefined, running: boolean): ToolInspectorBody {
   if (!raw) return emptyBody();
+  if (running) return { text: raw, isJson: false };
   const trimmed = raw.trim();
   if (!looksStructured(trimmed) || !isStrictJson(trimmed)) return { text: raw, isJson: false };
   return { text: formatJSONText(trimmed), isJson: true };
@@ -21,8 +22,8 @@ function formatToolInspectorBody(raw: string | undefined): ToolInspectorBody {
 export function toolInspectorModel(
   tool: Pick<ToolCall, "args" | "result" | "status" | "lines" | "readWithoutLines">,
 ): ToolInspectorModel {
-  const args = formatToolInspectorBody(tool.args);
-  const result = formatToolInspectorBody(tool.result);
+  const args = formatToolInspectorBody(tool.args, tool.status === "running");
+  const result = formatToolInspectorBody(tool.result, tool.status === "running");
   if (result.text || tool.status !== "ok") return { args, result };
   if (tool.readWithoutLines === "past-end")
     return { args, result, emptyResult: "toolInspector.readPastEnd" };

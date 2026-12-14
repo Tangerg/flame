@@ -20,6 +20,8 @@ import { MarkdownMath } from "@/features/chat/message/ui/markdown/MarkdownMath";
 import { MermaidBlock } from "@/features/chat/message/ui/markdown/MermaidBlock";
 import { MarkdownTable } from "@/features/chat/message/ui/markdown/MarkdownTable";
 import { SvgArtifact } from "@/features/chat/message/ui/markdown/SvgArtifact";
+import { StreamText } from "@/ui/atoms/stream-text";
+import type { RevealedText } from "@/ui/atoms/stream-reveal";
 const WHITESPACE_ONLY = /^\s*$/;
 
 const NUMERIC_CELL = /^[+-]?\d[\d,\u202f\u00a0]*(?:\.\d+)?\s*(?:%|[a-zA-Z]{1,3})?$/;
@@ -58,11 +60,14 @@ function imagesDeferToTheLink(children: ReactNode): ReactNode {
   });
 }
 
-export const MarkdownBlockSource = createContext<string | null>(null);
+export const MarkdownStream = createContext<{ view: RevealedText; codeStart?: number } | null>(
+  null,
+);
 
 function MarkdownTableAdapter({ children, node }: ComponentProps<"table"> & ExtraProps) {
-  const markdownSource = use(MarkdownBlockSource);
-  if (markdownSource === null) throw new Error("markdown: table source requires its reading owner");
+  const markdownSource = use(MarkdownStream)?.view.text;
+  if (markdownSource === undefined)
+    throw new Error("markdown: table source requires its reading owner");
   const start = node?.position?.start.offset;
   const end = node?.position?.end.offset;
   const tableSource =
@@ -85,7 +90,19 @@ function MarkdownTableAdapter({ children, node }: ComponentProps<"table"> & Extr
 // ReactMarkdown uses tag renderers as component types; source changes must keep their identity.
 export const markdownComponents: Components = {
   table: MarkdownTableAdapter,
-  span({ className, node: _node, ...props }) {
+  span({ className, node, ...props }) {
+    const stream = use(MarkdownStream);
+    const offset = node?.properties.dataStreamOffset;
+    if (stream && typeof offset === "number" && typeof props.children === "string") {
+      return (
+        <StreamText
+          text={props.children}
+          offset={offset}
+          view={stream.view}
+          code={node?.properties.dataStreamCode === ""}
+        />
+      );
+    }
     return className?.split(/\s+/).includes("katex-display") ? (
       <MarkdownMath className={className} {...props} />
     ) : (
@@ -198,7 +215,8 @@ export const markdownComponents: Components = {
     if (kind) return <Callout kind={kind}>{children}</Callout>;
     return <blockquote dir="auto">{children}</blockquote>;
   },
-  pre({ children }) {
+  pre({ children, node }) {
+    const stream = use(MarkdownStream);
     const child = Children.toArray(children)[0];
     if (
       Children.count(children) === 1 &&
@@ -211,11 +229,12 @@ export const markdownComponents: Components = {
       !child.props.className
     ) {
       const code = String(child.props.children ?? "").replace(/\n$/, "");
-      return <CodeArtifact lang="text" code={code} />;
+      return <CodeArtifact lang="text" code={code} stream={codeStream(stream, node)} />;
     }
     return <>{children}</>;
   },
-  code({ className, children }) {
+  code({ className, children, node }) {
+    const stream = use(MarkdownStream);
     const cls = String(className ?? "");
     const match = /language-([\w+-]+)/.exec(cls);
     if (!match) {
@@ -227,6 +246,8 @@ export const markdownComponents: Components = {
     }
     const lang = match[1]!.toLowerCase();
     const codeStr = String(children ?? "").replace(/\n$/, "");
+    const live = codeStream(stream, node);
+    if (live) return <CodeArtifact lang={lang} code={codeStr} stream={live} />;
     if (lang === "mermaid") return <MermaidBlock code={codeStr} />;
     if (
       lang === "svg" ||
@@ -314,3 +335,12 @@ export const markdownComponents: Components = {
     );
   },
 };
+
+function codeStream(
+  stream: { view: RevealedText; codeStart?: number } | null,
+  node: ExtraProps["node"],
+) {
+  if (stream?.codeStart === undefined || (node?.position?.end.offset ?? 0) < stream.codeStart)
+    return undefined;
+  return { view: stream.view, offset: stream.codeStart };
+}

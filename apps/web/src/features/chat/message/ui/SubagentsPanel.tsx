@@ -67,6 +67,7 @@ import {
 } from "@/features/chat/message/ui/DelegatedRunLink";
 import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
 import { MessageTranscript } from "@/features/chat/message/ui/MessageTranscript";
+import { ReplyWait } from "./ReplyWait";
 import { readingColumn as rc } from "./readingColumn";
 import { UnresolvedRunEffects } from "@/features/chat/message/ui/UnresolvedRunEffects";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
@@ -565,6 +566,7 @@ function SubagentTranscript({
       <MessageTranscript
         className="transcript-edges"
         initialEndLayoutReady
+        maintainScrollAtEndThreshold={0}
         onFollowChange={(list, atEnd) => setReader({ list, atEnd })}
         header={
           <>
@@ -584,7 +586,11 @@ function SubagentTranscript({
                 )}
               </div>
             )}
-            {rows.length === 0 && !hasRunDetails && (
+            {narrative.run.status === "running" ? (
+              <div {...stylex.props(rc.box, rc.gutter)}>
+                <ReplyWait waiting={rows.length === 0 && !hasRunDetails} />
+              </div>
+            ) : rows.length === 0 && !hasRunDetails && (
               <p {...stylex.props(rc.box, rc.gutter, vocab.muted, typeStep.uiSm)}>
                 {t("agent.runTree.material.empty")}
               </p>

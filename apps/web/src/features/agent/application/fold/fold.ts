@@ -21,6 +21,10 @@ function mutateMessage(
   return { ...state, messages: state.messages.map((m) => (m.id === id ? fn(m) : m)) };
 }
 
+function turnId(itemId: string) {
+  return `turn:${itemId}`;
+}
+
 function ensureTurn(
   state: AgentSessionView,
   runId: string,
@@ -34,7 +38,7 @@ function ensureTurn(
       ? assistantTurnMessageId
       : null;
   if (open) return { state, id: open };
-  const id = `turn:${itemId}`;
+  const id = turnId(itemId);
   if (state.messages.some((m) => m.id === id)) {
     return {
       state: {
@@ -211,7 +215,13 @@ function foldFinalMessage(
   item: ItemOf<"agentMessage">,
   blocks: ContentBlock[],
 ): AgentSessionView {
-  const finalId = `final:${item.id}`;
+  // Keep the live row and its measured height when only the phase changes.
+  // A mixed turn keeps its own key when the answer splits off.
+  const id = turnId(item.id);
+  const shared = state.messages.some((message) =>
+    message.id === id && message.blocks.some((block) => !assistantItemBlock(block, item.id)),
+  );
+  const finalId = shared ? `final:${item.id}` : id;
 
   let foundFinal = false;
   const messages: Message[] = [];

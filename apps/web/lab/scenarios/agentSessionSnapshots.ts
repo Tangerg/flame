@@ -1083,6 +1083,8 @@ const NEXT_CREATED_AT = "2026-07-31T08:01:00.000Z";
 const STREAMED_REPLY_MARKDOWN = [
   "## Restart path",
   "",
+  "先**重放已接受的命令**，再检查 `session.ID` 和事件游标。",
+  "",
   "The restart path replays accepted commands before it reopens the stream.[^replay] Each phase keeps its durable fact with the owner that advances it.",
   "",
   "| Phase | Owner | Evidence |",
@@ -1131,7 +1133,7 @@ const STREAMED_REPLY_MARKDOWN = [
   "[^cursor]: The cursor belongs to the delivery endpoint that published it.",
 ].join("\n");
 
-// A provider streams a long reply as small text deltas; the lab keeps that grain.
+// Runtime classifies the text as commentary or a final answer only on completion.
 function streamedMessage(
   id: string,
   runId: string,
@@ -1143,13 +1145,13 @@ function streamedMessage(
     type: "agentMessage",
     id,
     runId,
-    phase,
     status: "running",
     createdAt,
     content: [],
   } satisfies Item;
   const completed: Item = {
     ...started,
+    phase,
     status: "completed",
     content: [{ type: "text", text: STREAMED_REPLY_MARKDOWN }],
   };
@@ -1160,7 +1162,13 @@ function streamedMessage(
     segmentId,
     timestamp: createdAt,
   });
-  const chunks = STREAMED_REPLY_MARKDOWN.match(/[\s\S]{1,24}/g) ?? [];
+  const chunks: string[] = [];
+  const sizes = [4, 2, 5, 84, 12, 37];
+  for (let offset = 0; offset < STREAMED_REPLY_MARKDOWN.length;) {
+    const length = sizes[chunks.length % sizes.length]!;
+    chunks.push(STREAMED_REPLY_MARKDOWN.slice(offset, offset + length));
+    offset += length;
+  }
   return {
     completed,
     event,

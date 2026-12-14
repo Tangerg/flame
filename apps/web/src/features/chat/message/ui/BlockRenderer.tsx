@@ -108,7 +108,11 @@ function renderBlock(
           data-slot="message-text"
           {...{ [TRANSCRIPT_MESSAGE_ITEM]: block.itemId }}
         >
-          <MarkdownMessage text={block.text} streaming={block.status === "running"} />
+          <MarkdownMessage
+            text={block.text}
+            streaming={block.status === "running"}
+            itemId={block.itemId}
+          />
           {block.citations && <Citations citations={block.citations} />}
         </div>
       );
@@ -262,6 +266,8 @@ export function renderMessageBlocks(
   ) => {
     const anchor = renderUnitAnchor(message.id, unit);
     const imageNumber = unit.kind === "block" ? imageNumbers.get(unit.index) : undefined;
+    const assistantText =
+      message.role === "assistant" && unit.kind === "block" && unit.block.kind === "text";
     const activity =
       unit.kind === "toolGroup" ||
       (unit.kind === "block" &&
@@ -270,7 +276,7 @@ export function renderMessageBlocks(
     return (
       <motion.div
         key={renderUnitKey(message.id, unit)}
-        {...stepEnter}
+        {...(assistantText ? {} : stepEnter)}
         {...{ [BLOCK_ANCHOR_ATTR]: anchor }}
         onFocusCapture={
           activity

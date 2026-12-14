@@ -32,7 +32,7 @@ import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
 import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
-import { APP_LAYOUTS, UI_DENSITY_MODES } from "@/features/theme/kit/appearance";
+import { APP_LAYOUTS, STREAM_REVEALS, UI_DENSITY_MODES } from "@/features/theme/kit/appearance";
 import { VisualFoundationFixture } from "./VisualFoundationFixture";
 import {
   VISUAL_AGENT_STATES,
@@ -135,6 +135,7 @@ function fixtureAppearance(query: URLSearchParams) {
   const fontSize = requestedFontSize === null ? undefined : Number(requestedFontSize);
   const density = UI_DENSITY_MODES.find((mode) => mode === query.get("density"));
   const layout = APP_LAYOUTS.find((candidate) => candidate === query.get("layout"));
+  const streamReveal = STREAM_REVEALS.find((mode) => mode === query.get("stream-reveal"));
   const uiFont = query.get("ui-font");
   const smoothing = query.get("smoothing");
   const requestedRadius = query.get("radius");
@@ -145,6 +146,7 @@ function fixtureAppearance(query: URLSearchParams) {
     ...(fontSize !== undefined && Number.isFinite(fontSize) ? { fontSize } : {}),
     ...(density ? { density } : {}),
     ...(layout ? { layout } : {}),
+    ...(streamReveal ? { streamReveal } : {}),
     colors: fixtureColors(query),
     ...(uiFont ? { uiFont } : {}),
     ...(radiusScale !== undefined && Number.isFinite(radiusScale) ? { radiusScale } : {}),

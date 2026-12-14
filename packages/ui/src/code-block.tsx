@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type ComponentPropsWithRef,
   type ComponentPropsWithoutRef,
+  type ReactElement,
   type Ref,
 } from "react";
 import { ARTIFACT_SURFACE } from "./artifact-surface";
@@ -272,7 +273,7 @@ export function CodeBody({
   styles: extra,
   ref,
 }: {
-  children: string;
+  children: string | ReactElement;
   label: string;
   language?: string;
   styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
@@ -329,13 +330,17 @@ export function CodeBody({
         extra,
       )}
     >
-      <Source
-        source={children}
-        language={language}
-        wrapped={wrapped}
-        selectionContentRef={selectionContentRef}
-        onContentRendered={presentCodeContent}
-      />
+      {typeof children === "string" ? (
+        <Source
+          source={children}
+          language={language}
+          wrapped={wrapped}
+          selectionContentRef={selectionContentRef}
+          onContentRendered={presentCodeContent}
+        />
+      ) : (
+        children
+      )}
     </div>
   );
 }
