@@ -1,115 +1,37 @@
 # Workspace ownership
 
-The repository root coordinates `go.work` and npm workspaces. It is not a Go
-module. Each maintained Go module has an independent compilation and dependency
-boundary; packages within one module follow cohesive ownership rather than a
-module-per-directory rule.
+Use the [repository map](../../README.md#repository) to find a feature.
+[`go.work`](../../go.work) lists the Go modules. The root coordinates builds
+and owns the npm lock. Modules require local siblings at `v0.0.0` and replace
+them with checkout paths so `GOWORK=off` builds the same source.
+[Author exports](../reference/consumers.md#current-source-author-export)
+give the SDK a version and the exported project its own dependency graph.
 
-| Module directory                   | Responsibility                                                  |
-| ---------------------------------- | --------------------------------------------------------------- |
-| `sdk/go`                          | Flame values, protocol, client and product-specific author APIs |
-| `packages/local-runtime`           | Runtime process and companion distribution contracts            |
-| `plugins`                          | First-party plugin implementations and publisher contracts      |
-| `runtime`                          | Product domain, application, adapters and delivery              |
-| `apps/cli`                         | Workbench and CLI/terminal delivery over the public protocol    |
-| `apps/desktop`                     | Native host, pure bridge DTOs and source generator              |
-| `tooling`                          | Repository coordination, API inventory and cross-product tests  |
-| `examples/plugins/reviews/backend` | Independent author namespace                                    |
+## Dependency direction
 
-`tooling/check-boundaries.mjs` owns the allowed dependencies between these
-modules. It checks them against each member's Go manifest. Domain and
-Application imports in Runtime and CLI are checked against their inward
-dependency rules using the packages selected by the Go toolchain.
+- [Runtime](../../runtime/docs/ARCHITECTURE.md#dependency-direction) and
+  [CLI](../../apps/cli/ARCHITECTURE.md) keep domain decisions independent of
+  adapters. [Go boundary checks](../../tooling/check-boundaries.mjs) inspect
+  module manifests and the packages selected by the Go toolchain.
+- [Web](../../apps/web/ARCHITECTURE.md) composes features at the application
+  root. Cross-feature imports go through the target's public directory.
+  [Source checks](../../tooling/check-source-imports.mjs) resolve aliases,
+  type imports and re-exports before TypeScript erases them.
+- [Desktop](../../apps/desktop/README.md) stages the built Web bundle in
+  `assets/web`. Native packaging inputs live in `apps/desktop/build`.
+- [Plugins](../../plugins/README.md#package-layout) compile against the SDK.
+  Runtime exercises assembled packages through published contracts.
+  First-party implementation packages stay private to their module.
 
-Root npm workspaces own one lock. Exported author projects select their own
-dependencies and locks. `sdk/typescript` keeps the Runtime client and the
-component and backend authoring packages together. Each package has independent
-exports and installs by its npm name.
+## Contract generation
 
-Each in-repo Go dependency is required at `v0.0.0` and replaced with its
-checkout directory, so a module built on its own (`GOWORK=off`) and the
-workspace use the same source. `tooling/check-boundaries.mjs` rejects any other
-replacement. Only an author export assigns the SDK a version, derived from the
-exported commit.
+| Change | Edit here | Derived artifacts |
+| --- | --- | --- |
+| Runtime operation, capability or failure policy | [Delivery registry](../../runtime/internal/delivery) | Local and remote Go methods, TypeScript client, schemas and references |
+| Wire values, presence rules or closed vocabulary | [Go protocol](../../sdk/go/protocol) | Strict decoders, schemas and client types |
+| Product contribution and point contracts | [Plugin SDK](../../sdk/go/plugin/contract) and the [publisher](../../plugins/README.md#publishing-plugin-contracts) | Frame descriptors, schemas and caller types |
 
-A Flame distribution builds its CLI, standalone Runtime, Desktop companions and
-first-party plugins against the same go.work graph.
-
-Runtime owns durable product behavior. `runtime/internal/delivery` registers each
-operation's name, Go name, shape, kind, capability and failure policy once.
-`runtime/cmd/contractgen` projects that registry into local/remote Go methods,
-remote metadata, protocol schemas, TypeScript and references. Local and remote
-calls enter the same server delivery semantics. The remote client never imports
-the host, Domain, Application, adapters, bootstrap or server transport.
-
-`sdk/go/protocol` owns wire shapes, strict request/response admission, call
-options, shared problem vocabulary and strict RPC envelope admission. Native
-JSON-RPC message types retain their released upstream owner; server request
-metadata and handlers remain private.
-`sdk/go/identity` owns lexical declaration IDs and pure digest encoding. Backend SDKs, ordinary SDK tests and author commands consume these public
-mechanisms without importing Runtime. SDK enum declarations carry closed-vocabulary
-markers; the Host generator resolves their typed constants. Derived runtime-event
-sets remain projections of their existing descriptor owners. Runtime's schema and TypeScript projections remain in its own contract generator;
-`protocol.WireFields` and `DecodeWire` describe the same DTO field ownership, required
-presence, timestamp and measurement rules. Opaque numbers use Frame's exact JSON codec.
-
-Frame is an external dependency, pinned in Go and npm manifests. `frame`
-and `frame/value` own portable schema admission, method identity and exact JSON;
-the root owns Host and lifetimes. Browser, SQLite, process, runner and distribution
-remain the framework's execution/storage owners. Flame's `plugin/contract` owns
-product composition, scope and point declarations. `plugin/backend` and
-`@flame/backend-sdk` serve an installed backend as a Frame process unit that
-imports the Runtime Protocol and host and exports receipts and Tools beside its
-contributions; they use Frame methods and invocations rather than a second
-schema or session engine.
-`flame-sdk feature` projects the product envelope through Frame's public
-`portable/contractgen.Generate` API. Frame source and its toolchain are not vendored
-into this workspace.
-The Host command walks the operation registry. `make generate` writes the public
-Go API catalog to `out/sdk/go-api.json` from the active workspace declarations.
-Runtime production and ordinary testsupport never
-import first-party implementation packages. Product integration uses public
-bindings; private adapter/bootstrapping contract tests remain adjacent to the
-boundary they exercise.
-
-Web `app` composes product policy, `platform` supplies Browser/Wails effects,
-`features` owns actual user capabilities and Frame supplies generic registration, lifetimes and React hosting.
-The consumer adapters never import product features to select providers. Business point declarations, types and selectors live at the feature's
-real public source. Connection owns endpoint/client/journal/generation retirement;
-app injects product request metadata. Plugins owns installed component leases,
-module evaluation and contribution retirement independently of Settings mounts.
-Agent adapters retain wire-rich drivers and original opening retry handles;
-Application/public views carry neutral input, receipt, key and display facts.
-
-Settings composes public feature controls while features contribute Settings
-panes. These are distinct modules and contracts in the same owner directories.
-Cross-feature imports go through the owning feature's public modules. Review
-cycles and dependency direction at the module level, including type imports
-and re-exports. `tooling/check-source-imports.mjs` checks authored JavaScript and
-TypeScript across product, lab, SDK, author and build sources before type erasure.
-Rolldown resolves literal imports with the Web path aliases and StyleX source
-export conditions. Imports between features must resolve to the target feature’s public directory.
-The app composition root wires the concrete feature implementations. Test fixtures
-and packaged distributions have separate checks. Agent public types expose neutral facts. Each release build
-compiles its component and verifies the published modules against the host's
-shared module list.
-
-Each plugin keeps executable composition in `backend/`, private Go behavior in
-its feature-local `internal/`, optional browser UI in `component/`, and distributable
-resources in `package/`. Cross-product fixtures consume published contracts and
-real executables; they do not import private application, persistence or transport
-packages. Memory retains its canonical publisher, while independent Reviews
-retains the contract its analyzer consumes.
-The builder accepts explicit source/output directories. Installation consumes an
-assembled package in `out/`, never a source directory. Generated contracts have
-the corresponding component/backend owner; component ESM exists only in builds. Memory, Schedules and Skills
-keep query/draft/command coordination separate from presentation without adding
-a second command settlement mechanism.
-
-Web feature construction captures explicit dependencies and creates each feature's mutable state and retirement in one owner instance. Rebinding a global port
-slot cannot preserve state from a previous instance because such slots do not exist.
-
-Desktop embeds generated `assets/web`, staged from the exact Web `dist` output.
-Wails tasks delegate the shared build graph to the root. Native packaging inputs
-remain source under `apps/desktop/build`; icon masters and brand originals remain
-source under `packages/icons/source` and `assets/brand`.
+Frame supplies portable method identity, exact JSON, execution and release
+integrity. Flame supplies product policy and admission. Run
+[`make generate`](../../DEVELOPMENT.md) from the root after changing a
+contract. Ship Runtime, its companions and plugins from the same graph.

@@ -1,65 +1,29 @@
 # Installed backends on Frame's process wire
 
-An installed package's backend is a Frame process unit. Runtime and the backend
-speak Frame's process wire on the child's stdio: describe, prepare, activate,
-calls in both directions, streamed chunks and close. MCP is the protocol of
-third-party servers only. Flame does not carry a second plugin protocol inside
-MCP, and a backend has no loopback HTTP endpoint or bearer credential.
+An installed backend runs as a Frame process unit over child stdio. This lets
+Runtime bind both directions of a call to the admitted package and process
+lifetime. MCP serves external servers. Installed backends need no loopback
+listener or bearer token.
 
-## Package
+## Authority
 
-Each `managedBackends` item declares an `id`, a `runtime` (`native` or `node`),
-and an `entry` relative to the package root. Native entries are packaged
-executables and may take `args`. Node entries are ES modules with a host-owned
-launch policy. Inputs bind a `key` in the named backend's environment. A secret
-stays with the release that received it.
-`mcp.json` is not part of a package. A backend is the Frame unit
-`backend/<name>`. Each contribution is one export of its backend, named by the
-contribution ID; each requirement is one import slot. The backend binary
-declares the same exports, imports and contracts, and Frame refuses a binary
-whose description differs from the release.
+The [release declaration](../../plugins/README.md#package-layout) fixes each
+backend's exports, requirements and contracts. Frame checks the executable's
+description against that release. An installation binds requirements to
+providers, each responsible for its own effects and receipts.
 
-## Host services
+Each backend has a dedicated host unit bound to its installation and release.
+The `runtime` import enters the same delivery endpoint as HTTP. The `host`
+import grants services such as model calls and document reads within their
+authorized lifetime. Isolated backends get neither provider.
 
-Runtime adds a native unit `host/<backend>` to every release with backends. Its
-setup captures the installation, release and backend that the unit serves, so
-every service it exports acts for exactly that backend. A backend imports:
+Backends relay the original invocation for work on a caller's behalf.
+Runtime checks it against the admitted Tool, command or declared background
+grant. Frame transports that evidence. Only Runtime can validate its authority.
 
-- `runtime`: the Runtime Protocol. Its operations are the protocol's methods,
-  with the same JSON values; commands carry the idempotency key as the Frame
-  command ID and streaming operations are streaming methods. They enter the same
-  delivery endpoint as HTTP clients, and a protocol failure that leaves no effect
-  is a Frame refusal with the protocol's code.
-- `host`: model calls, model streams, embeddings, Session document ranges and
-  the skill-learning and code-mode methods. Call-scoped members answer only
-  inside the Runtime call that granted them.
+## Lost replies
 
-An isolated backend receives no host services: Runtime plans both slots without
-a provider.
-
-Runtime plans these slots to the backend's own host unit. Requirements keep the
-bindings the installation chose, and a backend calls a provider through its
-import directly; the provider settles its own commands.
-
-## Calls
-
-A call carries Frame's calling-owner `call.Invocation`. A backend handling a
-call relays that invocation on every call it makes for the same work. Background
-work runs under an Automatic invocation that targets its own installation, and
-only contributions that declare background work may use it. Runtime validates
-every invocation that reaches a host service against its own records: the
-dispatched command, the Tool call that admitted it, or the background grant.
-Frame carries the evidence and grants no authority.
-
-A business refusal is a Frame refusal. Every other handler failure leaves the
-outcome unknown.
-
-## Exports Runtime reads
-
-Every backend serves two fixed exports besides its contributions:
-
-- `receipts` returns the retained outcome of a command after its reply was lost.
-- `tools` lists the backend's model Tools and calls them. A Tool call carries
-  its `ToolContext` in the input and returns Scope's result or classified
-  failure. Runtime adapts these into Scope Tools under the installation's
-  identity.
+The Frame command ID carries the idempotency key. A business refusal settles
+the command. An unexpected failure leaves its outcome unknown. Recover from
+the original backend's [receipt](../../sdk/go/plugin/README.md#outcomes-and-receipts)
+even if the installation now selects another release.

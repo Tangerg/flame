@@ -1,25 +1,15 @@
 # Tool identity and policy ownership
 
-Runtime owns durable Tool identity and approval policy. A typed source reference
-identifies a built-in or MCP installation/user server. Model-visible
-names, transcript labels and UI strings are projections; none can replace that
-identity or grant authority.
+Runtime keys approval on the exact source authority, subject and scope.
+A model label can change and two sources can publish the same Tool name.
+Neither a display name nor exposure in the MCP catalog grants permission.
 
-The built-in descriptor catalog supplies behavior for domain-owned built-in
-names. The selected external MCP connector owns the user directory and authorization attempts.
-An installation owns its backend units. Runtime binds transport grants and execution
-evidence to the exact source. Standing
-approval rules belong to the approval use case, bound to exact source authority,
-subject and scope. MCP exposure is a separate decision about visibility; it does
-not authorize execution. Configuration views edit these owners through their
-public operations and do not carry an independent approval flag.
+Built-in descriptors define built-in behavior. The external MCP connector
+owns the server directory and authorization attempts. An installation owns
+its backend units. Runtime binds transport grants and execution evidence
+to the source that obtained them.
 
-Installation callbacks and command retries retain their captured source,
-activation, contract and command identity. A selected release or a renamed model
-label cannot retarget previously admitted work. Historical records publish the
-captured evidence; fresh execution uses current explicit admission.
-
-Domain models, wire values, persistence and clients preserve this vocabulary.
-Read [Runtime architecture](../../runtime/docs/ARCHITECTURE.md) and the
-[generated protocol reference](../../runtime/contract/API_REFERENCE.md) for exact
-current contracts. This decision records ownership rather than another API table.
+Callbacks and retries retain the admitted source, activation, contract and
+command identity. Selecting a new release cannot redirect pending work.
+[Run history](../../runtime/docs/ARCHITECTURE.md#execution-and-recovery)
+preserves the original evidence. Fresh calls require current admission.

@@ -25,41 +25,36 @@ Flame is an agent product with a Go Runtime, a terminal CLI, and one React appli
 
 ## Development
 
-Read [AGENTS.md](AGENTS.md) and [PROJECT_RULES.md](PROJECT_RULES.md). [DEVELOPMENT.md](DEVELOPMENT.md) owns the toolchain and command workflow. From this directory:
-
-```sh
-make setup
-make generate
-make check
-make check-native
-make check-author
-```
-
-Use `make dev-web` or `make dev-desktop` for the same Web product. `make build-runtime`, `make build-cli` and `make package-desktop` create distributions under `out/`. Ship the Runtime executable beside `frame-runner`, `flame-worktree-writer`, the `plugins/` directory and the pinned Node companion at `runtimes/node/<os>-<arch>/`. Managed plugins use the bundled Node executable. The macOS app is distributed independently and attaches to a local or remote Runtime. The Web build writes to `apps/web/dist` and native embed staging writes to `apps/desktop/assets/web`.
-
-The repository root owns `go.work` and has no `go.mod`. Go SDK, local-runtime, Runtime, CLI, Desktop, first-party plugins, tooling and the independent Reviews backend own their Go dependency graphs. Root npm workspaces use one lock and one install. See [workspace ownership](docs/architecture/workspace.md) for module boundaries.
-
-Use the [consumer reference](docs/reference/consumers.md) for Flame SDK imports,
-release packaging and independent author exports.
-
-`localruntime.DataDirectory` selects `flame-frame.db` for Frame framework records
-and Flame business references in one SQLite database. No historical storage reader
-or automatic conversion is supplied.
+Read [AGENTS.md](AGENTS.md) and [PROJECT_RULES.md](PROJECT_RULES.md).
+[Development](DEVELOPMENT.md) covers prerequisites, verification and the
+pre-release data policy. Start with `make setup` and `make generate`.
+Use `make dev-web` or `make dev-desktop` for the shared UI.
 
 ## Connect to a Runtime
 
-Build one standalone Runtime with `make build-runtime` and a client with `make build-cli`. Start the distribution in the foreground with `make dev-runtime`. On macOS, set `provider` and `model` in `${FLAME_HOME:-$HOME/.flame}/runtime/config.yaml` before running the distribution’s `install-user-runtime`. The installer starts a per-user LaunchAgent, which reads that file at startup. Keep that distribution in its installed location. Stop it with `launchctl bootout gui/$(id -u)/io.github.tangerg.flame.runtime` before replacing its files, then run the installer again. For an incompatible development store, select a fresh absolute `FLAME_HOME` when starting the service and its clients.
+1. Run `make build-runtime` and follow [server configuration](runtime/README.md#run-the-server)
+   to choose a provider and model. Keep the complete distribution together.
+2. Start `make dev-runtime` in the foreground. On macOS you can instead run
+   the distribution's `install-user-runtime` after configuring
+   `${FLAME_HOME:-$HOME/.flame}/runtime/config.yaml`. Keep the distribution
+   at its installed path. Before replacing it, stop the LaunchAgent with
+   `launchctl bootout gui/$(id -u)/io.github.tangerg.flame.runtime`, then
+   rerun the installer.
+3. Run `make build-cli` for the command-line client or open the server in
+   a browser.
 
-CLI and Desktop attach to `http://127.0.0.1:17171` and read the user's Runtime token. Open that URL in a browser and enter the token from the Runtime data directory in Connection settings. An explicit remote endpoint uses its own `FLAME_RUNTIME_TOKEN`.
+CLI and Desktop read the local token for `http://127.0.0.1:17171`. In a
+browser, open that URL and enter the token from the Runtime data directory
+in Connection settings. For a remote CLI endpoint, set `FLAME_RUNTIME_TOKEN`.
 
 ```sh
 ./out/cli/darwin-arm64/flame --runtime-url http://127.0.0.1:17171
 ./out/cli/darwin-arm64/flame --runtime-url http://127.0.0.1:17171 run --workspace /server/project "Review this project"
 ```
 
-Runtime appends and serves its generated `/v2/rpc` route. Provider configuration and filesystem paths belong to the Runtime host. Closing a client releases its transport and views; explicit cancellation is a Runtime command. Only the host that opened a Runtime owns shutdown.
-
-The packaged service serves its sibling `web/` directory. To serve a separate Web build, set `server.webDirectory` (or `FLAME_SERVER_WEBDIRECTORY`) to the absolute `apps/web/dist` path. Static assets are public; RPC retains its token gate.
+Workspace paths refer to the Runtime host. Runs continue after a client
+disconnects. Cancel a Run explicitly to stop work. For a separate
+frontend build see [serving Web assets](runtime/README.md#serve-the-browser-application).
 
 ## Documentation
 

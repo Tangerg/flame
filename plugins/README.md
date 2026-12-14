@@ -231,6 +231,10 @@ and original receipt remain with Runtime.
 
 ## Workbench locales
 
-`locale-*` packages carry static JSON dictionaries. Runtime reads the selected
-release, while the graphical host owns language preference and English fallback.
-Withdrawal removes the dictionary and retains the preference.
+Declare `{tag, title, entry}` in `contributes.locales`. Use a canonical
+BCP-47 language tag. The host reserves `en` for its fallback. The entry must
+be a `.json` file under the Flame namespace, at most 4 MiB, containing a
+nonempty flat dictionary of unique message keys and string values.
+
+Runtime reads the selected release. Removing a catalog retains the user's
+language preference.
