@@ -3,7 +3,6 @@ import { asRunId, asSessionId } from "@flame/runtime-client";
 import {
   HTTP_HEADERS,
   type ApprovalModeResult,
-  type MCPServerID,
 } from "@flame/runtime-client/wire";
 import { RuntimeAgentGateway } from "@/features/agent/adapters/agentRuntimeGateway";
 import { runtimeSessionMaterial } from "@/features/agent/adapters/runtimeSessionMaterial";
@@ -28,7 +27,7 @@ import {
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
-  const fixture = useRuntimeFixture("plans-interrupts");
+  const fixture = useRuntimeFixture("plans-interrupts", { packages: ["plans", "providers"] });
 
   it("publishes the Plan on the stream and through the exact cold read", async () => {
     const plans = (await fixture.client.plugins.list()).data.find(
@@ -332,23 +331,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       arguments: { command: "printf approval-original" },
     });
 
-    // The paused tree also retains MCP sources introduced by earlier cases.
-    const capturedSources = new Map<string, { server: MCPServerID; count: number }>();
-    for (const tool of (await fixture.client.mcp.listTools()).data) {
-      const key = JSON.stringify(tool.server);
-      const source = capturedSources.get(key);
-      capturedSources.set(key, { server: tool.server, count: (source?.count ?? 0) + 1 });
-    }
-
     await fixture.client.close();
     await fixture.killRuntimeProcess();
     await fixture.startRuntimeProcess();
-
-    await Promise.all(
-      [...capturedSources.values()].map(({ server, count }) =>
-        fixture.awaitMCPTools(server, (tools) => tools.length === count),
-      ),
-    );
 
     const restored = await fixture.client.runs.get(runId);
     expect(

@@ -15,7 +15,7 @@ import { HTTP_HEADERS, type PluginBrowserSession } from "@flame/runtime-client/w
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
-  const fixture = useRuntimeFixture("plugins");
+  const fixture = useRuntimeFixture("plugins", { packages: "all" });
 
   it("admits the shipped portable package through the shared client and revokes its reads", async () => {
     await expect(fixture.client.plugins.install({ source: "relative/package" })).rejects.toSatisfy(

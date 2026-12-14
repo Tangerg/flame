@@ -30,7 +30,7 @@ import {
 import { openWebSession } from "./webSessionFixture";
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
-  const fixture = useRuntimeFixture("agent-session-recovery");
+  const fixture = useRuntimeFixture("agent-session-recovery", { packages: ["providers", "trajectory"] });
 
   it("restores ordered user content and the provider's cited answer", async () => {
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });

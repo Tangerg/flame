@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   mutationSettlementIsUnknown,
@@ -12,22 +11,13 @@ import { useRuntimeFixture } from "./fixture";
 import { faultUnaryResponse } from "./transportFaults";
 
 describe("Deliverables commands over Runtime HTTP", () => {
-  const fixture = useRuntimeFixture("deliverables");
+  const fixture = useRuntimeFixture("deliverables", { packages: "all" });
 
   it("delivers the committed revision to the original matching view after recovery", async () => {
-    let installed = (await fixture.client.plugins.list()).data.find(
+    const installed = (await fixture.client.plugins.list()).data.find(
       ({ selected }) => selected.name === "flame.deliverables",
     );
-    if (!installed) {
-      const receipt = await fixture.client.plugins.install({
-        source: join(fixture.shippedPluginsDirectory, "deliverables"),
-      });
-      installed = await fixture.getInstallation(receipt.installationId);
-    }
-    if (!installed.enabled) {
-      await fixture.client.plugins.setEnablement({ installationId: installed.id, enabled: true });
-      installed = await fixture.getInstallation(installed.id);
-    }
+    if (!installed?.enabled) throw new Error("the distribution did not enable Deliverables");
     const contribution = installed.selected.contributions.find(({ id }) => id === "deliverables");
     if (!contribution) throw new Error("installed archive has no command contribution");
 

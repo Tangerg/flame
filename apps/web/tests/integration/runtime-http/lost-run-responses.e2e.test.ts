@@ -23,7 +23,7 @@ const unconfirmedModelOutcome = {
 };
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost responses", () => {
-  const fixture = useRuntimeFixture("lost-run-responses");
+  const fixture = useRuntimeFixture("lost-run-responses", { packages: ["goals", "providers"] });
 
   it("keeps one Goal drive across lost start, stop and resume responses", async () => {
     const callAfterCommitLoss = replayAfterCommitLoss(

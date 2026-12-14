@@ -35,7 +35,7 @@ function observeResolutions(client: FlameClient) {
 }
 
 describe("Schedules commands over Runtime HTTP", () => {
-  const fixture = useRuntimeFixture("schedules");
+  const fixture = useRuntimeFixture("schedules", { packages: ["providers", "schedules"] });
 
   const bindView = (runtime: FlameClient, signal: AbortSignal) => {
     const installed = fixture.initialManagedInstallation("schedules");

@@ -8,8 +8,8 @@ import { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 
 describe("CLI Workbench Runtime ownership", () => {
-  const original = useRuntimeFixture("cli-workbench-original");
-  const replacement = useRuntimeFixture("cli-workbench-replacement");
+  const original = useRuntimeFixture("cli-workbench-original", { packages: ["providers"] });
+  const replacement = useRuntimeFixture("cli-workbench-replacement", { packages: ["providers"] });
 
   it("keeps an unconfirmed fork with its original Runtime store", async () => {
     const firstNamespace = original.negotiated?.limits.idempotency.namespace;

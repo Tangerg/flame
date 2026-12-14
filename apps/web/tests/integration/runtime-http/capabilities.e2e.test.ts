@@ -14,7 +14,7 @@ import { faultUnaryResponse } from "./transportFaults";
 import { MemoryMutationStorage } from "./mutationStorage";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => {
-  const fixture = useRuntimeFixture("capabilities", { isolationUnavailable: true });
+  const fixture = useRuntimeFixture("capabilities", { packages: ["providers"], isolationUnavailable: true });
 
   it("requires isolation for an explicit false patch before reserving its key", async () => {
     expect(fixture.negotiated.features.isolation?.enabled).toBe(false);
@@ -220,7 +220,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
 });
 
 describe.skipIf(process.platform !== "darwin")("Runtime replay after capability loss", () => {
-  const fixture = useRuntimeFixture("capability-replay");
+  const fixture = useRuntimeFixture("capability-replay", { packages: ["providers"] });
 
   const restartRuntime = async (isolationUnavailable: boolean) => {
     await fixture.stopRuntimeProcess();

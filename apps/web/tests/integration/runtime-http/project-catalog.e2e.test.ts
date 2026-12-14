@@ -5,7 +5,7 @@ import { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 
 describe("Go Runtime ↔ HTTP ↔ Web Project catalog", () => {
-  const fixture = useRuntimeFixture("project-catalog");
+  const fixture = useRuntimeFixture("project-catalog", { packages: [] });
 
   it("observes a Project once when it moves between active and archived", async () => {
     const project = await fixture.client.projects.create({ name: "Archive during a catalog read" });

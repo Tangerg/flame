@@ -9,7 +9,7 @@ import { within } from "./observation";
 const deletionJournal = "session-deletions";
 
 describe("Go CLI ↔ HTTP Runtime: session deletion settlement", () => {
-  const fixture = useRuntimeFixture("cli-deletion");
+  const fixture = useRuntimeFixture("cli-deletion", { packages: ["providers"] });
 
   async function deleteSession(home: string, sessionId: string) {
     const command = fixture.startCLI(["sessions", "delete", sessionId, "--yes"], home);

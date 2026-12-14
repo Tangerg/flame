@@ -112,9 +112,11 @@ diff. Run `git diff --check`. Do not change global Go/npm configuration.
 Use targeted race tests only for changed concurrent ownership. Use real PTY tests for terminal mode, input decoding, resize, focus, or restoration.
 
 Use the [UI lab](apps/web/lab/README.md) to inspect components and interactions.
-The [Runtime HTTP suite](apps/web/tests/integration/runtime-http) builds local
-Runtime, CLI and plugin processes once; each of its files then starts its own
-Runtime, runner and scripted provider to verify one area of service behavior.
+The [Runtime HTTP suite](apps/web/tests/integration/runtime-http) builds one distribution.
+Each fixture starts an isolated Runtime and lists the packages it needs. Use
+`packages: []` for core behavior and `packages: "all"` to test the shipped preset.
+Set `FLAME_WORKSPACE_CONSOLE_TEST_CHROME` to a local Chrome executable to include
+the console's real browser session against a local page.
 
 Follow the [project test rules](PROJECT_RULES.md#tests) when adding, reviewing, or removing coverage.
 

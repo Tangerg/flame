@@ -11,7 +11,7 @@ import {
 import { managedSkillName, useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
-  const fixture = useRuntimeFixture("skills");
+  const fixture = useRuntimeFixture("skills", { packages: ["filewatch", "providers", "skills"] });
 
   it("reconciles skill archive and restore through skills.changed", async () => {
     const workspace = fixture.client.workspace({ path: fixture.root });

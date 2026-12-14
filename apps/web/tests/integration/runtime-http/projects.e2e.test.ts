@@ -22,7 +22,7 @@ import { observeRuntimeEvent, watchRuntimeEvents, within } from "./observation";
 import { openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
-  const fixture = useRuntimeFixture("projects");
+  const fixture = useRuntimeFixture("projects", { packages: ["github", "providers"] });
 
   it("creates a Project Session in the most recently active available workspace", async () => {
     const project = await fixture.client.projects.create({ name: "Workspace activity precision" });

@@ -17,7 +17,7 @@ import { MemoryMutationStorage } from "./mutationStorage";
 import { within } from "./observation";
 
 describe("Memory commands over Runtime HTTP", () => {
-  const fixture = useRuntimeFixture("memory");
+  const fixture = useRuntimeFixture("memory", { packages: ["memory"] });
 
   it("recovers the original saved Memory after the authoring client closes", async () => {
     const installation = fixture.initialManagedInstallation("memory");

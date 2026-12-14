@@ -16,7 +16,7 @@ const unconfirmedModelOutcome = {
 };
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
-  const fixture = useRuntimeFixture("goals");
+  const fixture = useRuntimeFixture("goals", { packages: ["goals", "providers"] });
 
   it("fences every Goal mutation to the incarnation observed by its caller", async () => {
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });

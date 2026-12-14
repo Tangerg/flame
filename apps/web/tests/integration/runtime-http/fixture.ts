@@ -101,12 +101,12 @@ export function useRuntimeFixture(
     modelCatalogUnavailable,
     withLocalToken = false,
   }: {
-    packages?: readonly string[];
+    packages: readonly string[] | "all";
     instructions?: string;
     isolationUnavailable?: boolean;
     modelCatalogUnavailable?: () => boolean;
     withLocalToken?: boolean;
-  } = {},
+  },
 ) {
   const environmentRoot = inject("runtimeHttpEnvironmentRoot");
   // Each suite owns a fresh Runtime, so its workspace and durable state start
@@ -118,8 +118,8 @@ export function useRuntimeFixture(
   const runtimeStore = join(runtimeData, "runtime");
   const localTokenPath = join(suiteRoot, "runtime-token");
   const shippedPluginsDirectory = join(environmentRoot, "plugins");
-  const distribution = packages ? join(suiteRoot, "distribution") : environmentRoot;
-  let mcpFixturePath = "";
+  const distribution = packages === "all" ? environmentRoot : join(suiteRoot, "distribution");
+  const mcpFixturePath = join(suiteRoot, "mcp-fixture.mjs");
   let providerBaseUrl = "";
   let runtime: ReturnType<typeof observeProcess> | undefined;
   let processRunner: ReturnType<typeof observeProcess> | undefined;
@@ -133,7 +133,7 @@ export function useRuntimeFixture(
   const cliExecutable = join(environmentRoot, "flame-cli-e2e");
   const initialManagedInstallations = new Map<ManagedPackage, PluginInstallation>();
   const managedPackages = managedPackageTools.filter(
-    ([name]) => !packages || packages.includes(name),
+    ([name]) => packages === "all" || packages.includes(name),
   );
 
   const current = () => {
@@ -398,7 +398,7 @@ export function useRuntimeFixture(
   beforeAll(async () => {
     const readyBefore = Date.now() + runtimeFixtureStartupMilliseconds;
     await Promise.all([mkdir(root, { recursive: true }), mkdir(runtimeHome, { recursive: true })]);
-    if (packages) {
+    if (packages !== "all") {
       const directory = join(distribution, "plugins");
       const names = new Set(
         await Promise.all(
@@ -435,14 +435,17 @@ export function useRuntimeFixture(
         ),
       ]);
     }
-    mcpFixturePath = join(suiteRoot, "mcp-fixture.mjs");
-    await copyFile(mcpFixtureSource, mcpFixturePath);
-    const managedSkillDirectory = join(runtimeStore, "skills", managedSkillName);
-    await mkdir(managedSkillDirectory, { recursive: true });
-    await writeFile(
-      join(managedSkillDirectory, "SKILL.md"),
-      `---\nname: ${managedSkillName}\ndescription: Exercise the real Runtime skill lifecycle.\n---\n\nRun the Runtime HTTP E2E suite.\n`,
-    );
+    if (packages === "all" || packages.includes("mcp")) {
+      await copyFile(mcpFixtureSource, mcpFixturePath);
+    }
+    if (packages === "all" || packages.includes("skills")) {
+      const managedSkillDirectory = join(runtimeStore, "skills", managedSkillName);
+      await mkdir(managedSkillDirectory, { recursive: true });
+      await writeFile(
+        join(managedSkillDirectory, "SKILL.md"),
+        `---\nname: ${managedSkillName}\ndescription: Exercise the real Runtime skill lifecycle.\n---\n\nRun the Runtime HTTP E2E suite.\n`,
+      );
+    }
     provider = await startFakeProvider(() => providerGate, modelCatalogUnavailable);
     providerBaseUrl = provider.baseUrl;
 
@@ -487,9 +490,7 @@ export function useRuntimeFixture(
     get localToken() {
       return current().localToken;
     },
-    get mcpFixturePath() {
-      return mcpFixturePath;
-    },
+    mcpFixturePath,
     get providerBaseUrl() {
       return providerBaseUrl;
     },

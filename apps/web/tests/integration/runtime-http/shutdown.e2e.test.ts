@@ -8,7 +8,7 @@ import { useRuntimeFixture } from "./fixture";
 import { watchRuntimeEvents, within } from "./observation";
 
 describe("Runtime process shutdown over HTTP", () => {
-  const fixture = useRuntimeFixture("http-drain");
+  const fixture = useRuntimeFixture("http-drain", { packages: [] });
 
   it("drains subscriptions and incomplete HTTP requests", async () => {
     const { events } = await watchRuntimeEvents(fixture.client, {

@@ -11,7 +11,7 @@ import { waitUntilReady, within } from "./observation";
 const exec = promisify(execFile);
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
-  const fixture = useRuntimeFixture("plugin-streams");
+  const fixture = useRuntimeFixture("plugin-streams", { packages: [] });
   it("closes a plugin stream after its result or consumer failure", async () => {
     const packagePath = join(fixture.suiteRoot, "stream-probe-package");
     const extension = "io.github.tangerg.flame";

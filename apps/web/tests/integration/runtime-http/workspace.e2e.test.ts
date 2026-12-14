@@ -24,12 +24,10 @@ import {
   reviewInstalledMemory,
   updateInstalledMemory,
 } from "./memoryOperations";
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { link, mkdir, readFile, realpath, rename, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setInterval as interval } from "node:timers/promises";
-import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
   collectRunEvents,
@@ -40,9 +38,8 @@ import {
   within,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
+import { gitIn } from "./gitCrash";
 import { MemoryMutationStorage } from "./mutationStorage";
-
-const execFileAsync = promisify(execFile);
 
 function worktreePanel(runtime: FlameClient) {
   const lifetime = new AbortController();
@@ -51,27 +48,8 @@ function worktreePanel(runtime: FlameClient) {
   return { commands, retire: () => lifetime.abort() };
 }
 
-function workspaceGit(cwd: string) {
-  return (...args: string[]) =>
-    execFileAsync(
-      "git",
-      [
-        "-c",
-        "user.name=Runtime HTTP E2E",
-        "-c",
-        "user.email=runtime-http-e2e@example.invalid",
-        "-c",
-        "core.hooksPath=/dev/null",
-        "-c",
-        "commit.gpgSign=false",
-        ...args,
-      ],
-      { cwd },
-    );
-}
-
 describe("Go Runtime ↔ HTTP: Git command receipts", () => {
-  const fixture = useRuntimeFixture("git-receipts");
+  const fixture = useRuntimeFixture("git-receipts", { packages: ["providers"] });
 
   it("reads committed Git receipts while Git is unavailable", async () => {
     const source = join(fixture.root, "source");
@@ -79,7 +57,7 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     const baseline = "original checkout\n";
     const material = "approved handoff\n";
     await mkdir(source);
-    const git = workspaceGit(source);
+    const git = gitIn(source);
     await git("init", "--quiet", "--template=");
     await writeFile(join(source, file), baseline);
     await git("add", "--", file);
@@ -206,12 +184,12 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
-  const fixture = useRuntimeFixture("workspace");
+  const fixture = useRuntimeFixture("workspace", { packages: ["filewatch", "hooks", "memory", "providers"] });
 
   it("recovers the original create receipt after reopening the installed worktree panel", async () => {
     const source = join(fixture.root, "task-worktree-command");
     await mkdir(source);
-    const git = workspaceGit(source);
+    const git = gitIn(source);
     const file = "tracked.txt";
     const baseline = "original source\n";
     const change = "worktree handoff\n";
@@ -314,7 +292,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     async (operation) => {
       const source = join(fixture.root, `task-recovery-${operation}`);
       await mkdir(source);
-      const git = workspaceGit(source);
+      const git = gitIn(source);
       const file = "tracked.txt";
       const baseline = "original source\n";
       const change = "approved handoff\n";
@@ -408,7 +386,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await mkdir(otherSource);
     await mkdir(plainFolder);
     for (const path of [source, otherSource]) {
-      const git = workspaceGit(path);
+      const git = gitIn(path);
       await git("init", "--quiet", "--template=", "--initial-branch=main");
       await git("commit", "--quiet", "--allow-empty", "-m", "initial");
     }
@@ -694,18 +672,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const repositoryRoot = join(fixture.root, "workspace-file-events");
     const workspaceRoot = join(repositoryRoot, "packages", "desktop");
     await mkdir(workspaceRoot, { recursive: true });
-    await execFileAsync("git", ["init", "--quiet"], { cwd: repositoryRoot });
-    await execFileAsync("git", ["config", "user.name", "Runtime HTTP E2E"], {
-      cwd: repositoryRoot,
-    });
-    await execFileAsync("git", ["config", "user.email", "runtime-http-e2e@example.invalid"], {
-      cwd: repositoryRoot,
-    });
+    const git = gitIn(repositoryRoot);
+    await git("init", "--quiet", "--template=");
     await writeFile(join(workspaceRoot, "tracked.txt"), "before\n");
-    await execFileAsync("git", ["add", "packages/desktop/tracked.txt"], { cwd: repositoryRoot });
-    await execFileAsync("git", ["commit", "--quiet", "-m", "baseline"], {
-      cwd: repositoryRoot,
-    });
+    await git("add", "packages/desktop/tracked.txt");
+    await git("commit", "--quiet", "-m", "baseline");
 
     const watchId = "workspace-file-events";
     const { events } = await watchRuntimeEvents(fixture.client, {
@@ -714,7 +685,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     });
 
     await writeFile(join(workspaceRoot, "tracked.txt"), "after\n");
-    await execFileAsync("git", ["add", "packages/desktop/tracked.txt"], { cwd: repositoryRoot });
+    await git("add", "packages/desktop/tracked.txt");
 
     const changed = await nextRuntimeEvent(events, "resync");
     expect(changed.type === "resync" && changed.topics).toContain("files.changed");
@@ -777,7 +748,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const headAlias = "refs/heads/selection/checked-out";
     const otherHead = "refs/heads/alternate/base";
     await mkdir(root);
-    const git = workspaceGit(root);
+    const git = gitIn(root);
     await git("init", "--quiet", "--template=", `--initial-branch=${branch}`);
     await writeFile(join(root, "tracked.txt"), "base\n");
     await git("add", "--", "tracked.txt");
@@ -834,7 +805,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const root = join(fixture.root, "workspace-git-availability");
     const selected = join(root, "packages", "desktop");
     await mkdir(selected, { recursive: true });
-    const git = workspaceGit(root);
+    const git = gitIn(root);
     const workspace = fixture.client.workspace({ path: selected });
     await expect(workspace.diff.get()).rejects.toBeInstanceOf(RpcError);
 
@@ -866,7 +837,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await resync();
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
 
-    await workspaceGit(selected)("init", "--quiet", "--template=", "--initial-branch=main");
+    await gitIn(selected)("init", "--quiet", "--template=", "--initial-branch=main");
     await resync();
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { type: "emptyTree" } });
     await rename(join(selected, ".git"), join(fixture.root, "workspace-nested-git-metadata"));
@@ -879,7 +850,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const linked = join(fixture.root, "workspace-linked-worktree");
     const selected = join(linked, "packages", "desktop");
     await mkdir(join(root, "packages", "desktop"), { recursive: true });
-    const git = workspaceGit(root);
+    const git = gitIn(root);
     await git("init", "--quiet", "--template=", "--initial-branch=main");
     await writeFile(join(root, "packages", "desktop", "tracked.txt"), "tracked\n");
     await git("add", "--", "packages/desktop/tracked.txt");
@@ -902,7 +873,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     );
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: initial } });
 
-    const linkedGit = workspaceGit(linked);
+    const linkedGit = gitIn(linked);
     await linkedGit("commit", "--quiet", "--allow-empty", "-m", "advance the linked worktree");
     const head = (await linkedGit("rev-parse", "HEAD")).stdout.trim();
     await resync();
@@ -928,7 +899,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const nested = join(root, "nested");
     const metadata = join(fixture.root, "workspace-separate-metadata");
     await mkdir(nested, { recursive: true });
-    const git = workspaceGit(root);
+    const git = gitIn(root);
     await git("init", "--quiet", "--template=", "--initial-branch=main", "--separate-git-dir", metadata);
     await git("commit", "--quiet", "--allow-empty", "-m", "initial commit");
     const initial = (await git("rev-parse", "HEAD")).stdout.trim();
@@ -961,7 +932,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const workspaceRoot = join(fixture.root, "workspace-diff-no-base");
     const file = "tracked.txt";
     await mkdir(workspaceRoot);
-    const git = workspaceGit(workspaceRoot);
+    const git = gitIn(workspaceRoot);
     await git("init", "--quiet", "--template=", "--initial-branch=review");
     await writeFile(join(workspaceRoot, file), "before\n");
     await git("add", "--", file);
@@ -1151,7 +1122,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const repositoryRoot = join(fixture.root, "workspace-side-api-project");
     const workspaceRoot = join(repositoryRoot, "packages", "desktop");
     await mkdir(workspaceRoot, { recursive: true });
-    await execFileAsync("git", ["init", "--quiet"], { cwd: repositoryRoot });
+    await gitIn(repositoryRoot)("init", "--quiet", "--template=");
 
     await Promise.all([
       mkdir(join(repositoryRoot, ".flame"), { recursive: true }),

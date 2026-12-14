@@ -7,7 +7,7 @@ import { gitIn, holdGitWrite, shellWord } from "./gitCrash";
 import { within } from "./observation";
 
 describe("task worktree release", () => {
-  const fixture = useRuntimeFixture("release-head");
+  const fixture = useRuntimeFixture("release-head", { packages: [] });
 
   it("keeps a commit made after preflight and records the refusal under the original key", async () => {
     const source = join(fixture.root, "source");
