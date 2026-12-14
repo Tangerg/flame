@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 )
 
 const commandPrefix = "/"
@@ -32,6 +33,7 @@ func splitCommandArgument(value string) (identity, remainder string, ok bool) {
 }
 
 type localCommand struct {
+	Shortcut    keymap.Action
 	StagesDraft bool
 	Descriptor  extensions.CommandDescriptor
 	Available   func(*app) extensions.CommandAvailability

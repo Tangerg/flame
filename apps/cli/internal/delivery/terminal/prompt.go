@@ -25,6 +25,7 @@ type promptView struct {
 	keys       *keymap.Map
 	pending    *keymap.Matcher
 	focus      *keymap.Map
+	multiline  bool
 	busy       bool
 	queue      *queueView
 	notice     string
@@ -120,6 +121,14 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	case p.busy:
 		box.Title = "Follow-up"
 	}
+	if p.multiline && parked == nil {
+		box.Footer = joinStatusLabels("Multiline", box.Footer)
+	}
+	if box.Title == "" && p.composer.Controller().Empty() {
+		if count := p.composer.workbench.StashCount(); count > 0 {
+			box.Title = fmt.Sprintf("%d stashed · %s restore", count, firstKey(p.keys, stashPrompt))
+		}
+	}
 	if !p.transcript.scroll.FollowingEnd() && p.transcript.content.Len() > 0 && parked == nil {
 		box.Footer = box.Glyphs.Descending + " " + firstKey(p.keys, scrollBottom) + " latest"
 	}
@@ -206,18 +215,24 @@ func (p *promptView) drawHints(view grid.View) {
 	if p.composer.recall != nil {
 		hint("up/down", "history")
 		action(base.Dismiss, "restore")
+		action(scrollPageUp, "older")
+		action(scrollPageDown, "newer")
 		return
 	}
 	if p.busy {
 		if !empty {
+			action(steerPrompt, "steer")
 			action(cancelRun, "clear")
 		} else {
 			action(cancelRun, "cancel")
 		}
 	}
-	if !empty {
+	if !empty || p.multiline {
 		action(insertNewline, "newline")
+	}
+	if !empty {
 		action(stashPrompt, "stash")
+		action(toggleMultiline, "multiline")
 		action(editPrompt, "edit")
 	} else if queued > 0 {
 		hint("up", "queue")

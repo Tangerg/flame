@@ -70,12 +70,9 @@ func (t *transcriptView) moveTurn(direction int, atTop bool) bool {
 	start := t.content.BlockIndex(selected)
 	for i := start + direction; i >= 0 && i < t.content.Len(); i += direction {
 		id := t.content.BlockAt(i)
-		entry := t.entries[id]
-		if _, user := entry.content.(*userMessageBlock); user && t.history.root(entry.origin.run) {
+		if _, user := t.userTurn(id); user {
 			if atTop {
-				t.content.SetCurrent(id)
-				t.selection.Clear()
-				t.content.RestoreReading(base.ReadingAnchor{}, id)
+				t.alignTurn(id)
 			} else {
 				t.selectEntry(id)
 			}
@@ -230,9 +227,7 @@ func readerTargetForBlock(block grid.Drawable, width int) readerTarget {
 	case *markdownBlock:
 		title = block.speaker
 	case *userMessageBlock:
-		if strings.TrimSpace(block.message.Label) != "" {
-			title = block.message.Label
-		}
+		title = block.speaker
 	case *kit.Entry:
 		if strings.TrimSpace(block.Label) != "" {
 			title = block.Label

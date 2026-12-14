@@ -39,9 +39,8 @@ type sessionHeader struct {
 	theme   kit.Theme
 	glyphs  kit.Glyphs
 	session conversation.Session
-	usage   conversation.Usage
 	goal    *protocol.Goal
-	changes int
+	changes []workspace.Change
 }
 
 func newSessionHeader(theme kit.Theme, glyphs kit.Glyphs, session conversation.Session) *sessionHeader {
@@ -49,8 +48,6 @@ func newSessionHeader(theme kit.Theme, glyphs kit.Glyphs, session conversation.S
 }
 
 func (s *sessionHeader) SetSession(session conversation.Session) { s.session = session }
-
-func (s *sessionHeader) SetUsage(usage conversation.Usage) { s.usage = usage.Clone() }
 
 func (s *sessionHeader) SetGoal(current *protocol.Goal) {
 	if current == nil {
@@ -61,8 +58,8 @@ func (s *sessionHeader) SetGoal(current *protocol.Goal) {
 	s.goal = &goal
 }
 
-func (s *sessionHeader) SetWorkspaceChanges(count int) {
-	s.changes = max(count, 0)
+func (s *sessionHeader) SetWorkspaceChanges(changes []workspace.Change) {
+	s.changes = changes
 }
 
 func (s *sessionHeader) HeightForWidth(width int) int {
@@ -80,21 +77,27 @@ func (s *sessionHeader) Draw(view grid.View) {
 	if width < headerMinWidth || height <= 0 {
 		return
 	}
-	right := headerRightLabel(s.usage, s.changes)
+	right := shortIdentity(s.session.ID)
+	if len(s.changes) > 0 {
+		right = joinStatusLabels(countedNoun(len(s.changes), "change"), right)
+	}
 	available := width
 	if used := text.Width(right); used > 0 && used+headerMinWidth <= width {
 		view.Text(width-used, 0, right, s.theme.Subtle)
 		available -= used + 2
 	}
-	title := text.Of(statusLineText(displayTitle(s.session)), s.theme.Strong)
-	workspace := displayWorkspace(s.session.Workspace)
 	gap := "  " + s.glyphs.Bullet + "  "
+	title := text.Of("Flame", s.theme.Accent)
+	if name := statusLineText(s.session.Title); name != "" {
+		title = append(title, text.Of("  "+name, s.theme.Strong)...)
+	}
+	workspace := statusLineText(displayWorkspace(s.session.Workspace))
 	if title.Width()+text.Width(gap)+text.Width(workspace) > available {
 		short := s.session.Workspace
 		leaf := path.Base(strings.ReplaceAll(short.Path, "\\", "/"))
 		if leaf != "." && leaf != "/" && leaf != short.Path {
 			short.Path = s.glyphs.Ellipsis + "/" + leaf
-			workspace = displayWorkspace(short)
+			workspace = statusLineText(displayWorkspace(short))
 		}
 	}
 	used := title.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
@@ -157,17 +160,6 @@ func goalUsageLabel(used protocol.GoalUsage) string {
 	return strings.Join(parts, "  ")
 }
 
-func headerRightLabel(usage conversation.Usage, changes int) string {
-	parts := make([]string, 0, 2)
-	if tokens := headerUsageLabel(usage); tokens != "" {
-		parts = append(parts, "session "+tokens)
-	}
-	if changes > 0 {
-		parts = append(parts, fmt.Sprintf("Δ%d", changes))
-	}
-	return strings.Join(parts, "  ")
-}
-
 func displayWorkspace(value workspace.Workspace) string {
 	path := value.Path
 	if path == "." || path == "" {
@@ -179,7 +171,7 @@ func displayWorkspace(value workspace.Workspace) string {
 	return path
 }
 
-func headerUsageLabel(usage conversation.Usage) string {
+func compactUsageLabel(usage conversation.Usage) string {
 	if usage.InputTokens == 0 && usage.OutputTokens == 0 {
 		return ""
 	}
@@ -247,10 +239,14 @@ func (a *activityView) Draw(view grid.View) {
 	}
 	if progressWidth := text.Width(progress); progressWidth+text.Width(header)+2 <= width {
 		view.Text(width-progressWidth, 0, progress, a.theme.Subtle)
+		if barWidth := min(width-progressWidth-text.Width(header)-4, 16); barWidth >= 4 {
+			bar := kit.Progress{Theme: a.theme, Glyphs: a.glyphs, Done: done, Total: len(a.items)}
+			bar.Draw(view.Sub(grid.Area(width-progressWidth-barWidth-2, 0, barWidth, 1)))
+		}
 	}
 
 	capacity := height - 1
-	start, end := activityWindow(len(a.items), capacity, active)
+	start, end := centeredWindow(len(a.items), capacity, active)
 	for row, index := 1, start; row < height && index < end; row, index = row+1, index+1 {
 		item := a.items[index]
 		mark, label, style := a.glyphs.Free, "pending", a.theme.Muted
@@ -287,7 +283,7 @@ func activityProgress(items []protocol.PlanStep) (done, active int) {
 	return done, active
 }
 
-func activityWindow(total, capacity, active int) (start, end int) {
+func centeredWindow(total, capacity, active int) (start, end int) {
 	if total <= 0 || capacity <= 0 {
 		return 0, 0
 	}
@@ -347,20 +343,25 @@ func (s *statusView) Draw(view grid.View) {
 		return
 	}
 	if s.phase == statusActive {
-		s.status.Theme, s.status.Glyphs = s.theme, s.glyphs
-		s.status.Label, s.status.Elapsed = statusLineText(s.doing), s.elapsed
-		space := width - s.status.Width() - 1
+		status := s.status
+		status.Theme, status.Glyphs = s.theme, s.glyphs
+		status.Label, status.Elapsed = statusLineText(s.doing), s.elapsed
+		space := width - status.Width() - 2
 		descendants := runningDescendantsLabel(s.glyphs, s.runningDescendants)
-		right := joinStatusLabels(descendants, contextLabel(s.contextTokens))
+		context := contextLabel(s.contextTokens)
+		right := joinStatusLabels(descendants, context, compactUsageLabel(s.usage))
+		if text.Width(right) > space {
+			right = joinStatusLabels(descendants, context)
+		}
 		if text.Width(right) > space {
 			right = descendants
 		}
 		rightWidth := text.Width(right)
 		if right == "" || rightWidth > space {
-			s.status.Draw(view)
+			status.Draw(view)
 			return
 		}
-		s.status.Draw(view.Sub(grid.Area(0, 0, width-rightWidth-1, 1)))
+		status.Draw(view.Sub(grid.Area(0, 0, width-rightWidth-2, 1)))
 		view.Text(width-rightWidth, 0, right, s.theme.Subtle)
 		return
 	}
@@ -369,7 +370,7 @@ func (s *statusView) Draw(view grid.View) {
 		style = s.theme.Danger
 	}
 	left := statusLineText(s.doing)
-	usage, compact, context := format.Usage(s.usage), headerUsageLabel(s.usage), contextLabel(s.contextTokens)
+	usage, compact, context := format.Usage(s.usage), compactUsageLabel(s.usage), contextLabel(s.contextTokens)
 	var right string
 	for _, detail := range []string{
 		joinStatusLabels(context, usage), usage, joinStatusLabels(context, compact), compact,
@@ -456,7 +457,11 @@ func displayRunOptions(options authoring.RunOptions, session conversation.Sessio
 
 func (s *statusView) tick(elapsed time.Duration) {
 	s.status.Tick()
-	s.elapsed = fmt.Sprintf("%4.1fs", elapsed.Seconds())
+	if elapsed >= time.Minute {
+		s.elapsed = elapsed.Truncate(time.Second).String()
+	} else {
+		s.elapsed = fmt.Sprintf("%.1fs", elapsed.Seconds())
+	}
 }
 
 func (s *statusView) settled(run conversation.Run) {
@@ -483,6 +488,7 @@ func (s *statusView) settled(run conversation.Run) {
 func (s *statusView) beginRun(label string) {
 	s.usage = conversation.Usage{}
 	s.contextTokens = 0
+	s.elapsed = ""
 	s.active(label)
 }
 
@@ -494,17 +500,10 @@ func (s *statusView) observeRun(run conversation.Run) {
 func (s *statusView) active(label string) {
 	s.doing = label
 	s.outcome = conversation.Outcome{}
-	s.elapsed = ""
 	s.phase = statusActive
 }
 
 func (s *statusView) progress(progress conversation.RunProgress) {
-	if progress.Usage != nil {
-		s.usage = progress.Usage.Clone()
-	}
-	if progress.ContextTokens != nil {
-		s.contextTokens = *progress.ContextTokens
-	}
 	parts := []string{activityLabel(progress.Activity)}
 	if progress.Step != nil {
 		parts = append(parts, "step "+strconv.Itoa(*progress.Step))

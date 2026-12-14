@@ -28,6 +28,9 @@ const composerMaxRows = 6
 
 const (
 	sendPrompt                     = keymap.Action(settings.ActionSend)
+	toggleMultiline                = keymap.Action(settings.ActionMultiline)
+	steerPrompt                    = keymap.Action(settings.ActionSteer)
+	jumpTurn                       = keymap.Action(settings.ActionJump)
 	insertNewline                  = keymap.Action(settings.ActionNewline)
 	cancelRun                      = keymap.Action(settings.ActionCancelRun)
 	quitApp                        = keymap.Action(settings.ActionQuit)
@@ -76,7 +79,9 @@ type app struct {
 	lifecycle        *sessionLifecycle
 	screens          screens
 	timeline         *timelineDialog
+	turnPicker       *pickerDialog[turnChoice]
 	palette          *pickerDialog[base.Candidate]
+	stashes          *pickerDialog[workbench.Stash]
 	history          *pickerDialog[authoring.Message]
 	search           *liveSearch
 	queueEditor      *queueEditor
@@ -84,7 +89,6 @@ type app struct {
 	workspaceChoices *pickerDialog[workspaceChoice]
 
 	transcript *transcriptView
-	brand      *brandBanner
 	header     *sessionHeader
 	activity   *activityView
 	queueView  *queueView
@@ -175,7 +179,6 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		ctx: cfg.context, loop: loop, scope: scope, runtime: cfg.runtime,
 
 		operations:     newOperationOwner(cfg.context),
-		brand:          &brandBanner{theme: appearance.theme, glyphs: appearance.glyphs, version: cfg.clientVersion, keys: cfg.keyBindings.application},
 		header:         newSessionHeader(appearance.theme, appearance.glyphs, cfg.snapshot.Session),
 		activity:       newActivityView(appearance.theme, appearance.glyphs),
 		queueView:      newQueueView(appearance.theme, appearance.glyphs),
@@ -202,7 +205,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		runtime:   cfg.runtime, workbench: cfg.workbench, queue: cfg.queue, replayPolicy: cfg.replayPolicy,
 		session: &a.lifecycle.state, every: a.every, setProgress: a.setProgress,
 		report: a.reportWorkbenchIssue, link: a, transcript: func() *transcriptView { return a.transcript },
-		status: a.status, header: a.header, activity: a.activity,
+		status: a.status, activity: a.activity,
 	}
 	a.tasks = taskRunner{loop: loop, operations: a.operations, dispatch: loop.Dispatcher(), scene: loop.Scene(), settled: func() { a.runs.drainQueue() }}
 	a.runs.tasks = a.tasks
@@ -239,12 +242,13 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	}
 	a.configureComposer(appearance, cfg.keyBindings.editor, cfg.initialDraft)
 	a.configureCompletion(appearance)
-	a.buildInterface(appearance)
+	a.buildInterface(appearance, cfg.clientVersion)
 	stopCompletion := a.completion.popup.Bind(a.composer.Controller(), a.completion.lookup)
 	stopDraft := a.composer.Controller().Session().Subscribe(func(base.ChangeMap) {
-		if !a.composer.recalling {
-			a.composer.recall = nil
+		if a.composer.recalling {
+			return
 		}
+		a.composer.recall = nil
 		a.composer.scheduleDraftPersistence()
 	})
 	a.composer.stopObserving = func() {
@@ -351,14 +355,14 @@ func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyph
 	})
 }
 
-func (a *app) buildInterface(appearance terminalAppearance) {
+func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	theme, glyphs := appearance.theme, appearance.glyphs
 	a.prompt = newPromptView(theme, glyphs, &a.keys, a.composer, a.displayOptions())
 	a.completion.prompt = a.prompt
 	a.prompt.completion = a.completion
 	a.prompt.queue = a.queueView
 	a.stack.preview = func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: a.Handle(event.Input())} }
-	a.shell = newShellView(a.header, a.transcript, a.activity, a.queueView, a.status, a.prompt, a.stack.preview)
+	a.shell = a.newShellView(version)
 	a.wireTranscript(a.transcript)
 	a.stack.SetContent(a.shell.Element())
 
@@ -371,6 +375,8 @@ func (a *app) buildInterface(appearance terminalAppearance) {
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
+	a.turnPicker = a.newTurnPicker()
+	a.stashes = a.newStashPicker()
 	a.history = a.newPromptHistory(func(message authoring.Message) {
 		a.composer.replaceDraft(message)
 		a.focusPrompt()
@@ -389,7 +395,6 @@ func (a *app) buildInterface(appearance terminalAppearance) {
 func (a *app) wireTranscript(transcript *transcriptView) {
 	transcript.keys = transcriptKeys(a.settings.UI.VimMode)
 	a.prompt.transcript = transcript
-	transcript.SetEntrance(a.brand)
 	transcript.OnCopy(func(err error) {
 		if err != nil {
 			a.prompt.flash("copy failed: "+statusLineText(err.Error()), 3*time.Second)
@@ -403,8 +408,8 @@ func (a *app) buildSessionPicker(theme kit.Theme, glyphs kit.Glyphs, replayPolic
 	a.sessions = &sessionBrowser{
 		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]base.EditorSnapshot),
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
-		session: &a.lifecycle.state, tasks: a.tasks, status: a.status, stack: &a.stack, theme: theme, glyphs: glyphs,
-		clipboard: a.loop.Clipboard(), notify: a.message, observing: a.runs.observing, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
+		session: &a.lifecycle.state, tasks: a.tasks, stack: &a.stack, theme: theme, glyphs: glyphs,
+		clipboard: a.loop.Clipboard(), notify: a.message, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
 		switchTo: a.lifecycle.switchSession,
 	}
 	a.sessions.agentEdits = newDraftSession(a.sessions.catalogNotice)

@@ -64,7 +64,9 @@ discards work from a retired observation when the user switches Sessions.
 ## Terminal interaction
 
 - [Session lifecycle](internal/delivery/terminal/session_lifecycle.go) owns the
-  attached Session. The dashboard can observe other Sessions and submit to
+  attached Session. The session picker and dashboard share the selected
+  session preview. Only attaching changes the active Session.
+  The dashboard can observe other Sessions and submit to
   their queues. [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
   advances queues submitted in this terminal. Saved queues from earlier visits
   require review.
@@ -72,6 +74,11 @@ discards work from a retired observation when the user switches Sessions.
   transcript selection. The [composer](internal/delivery/terminal/composer.go)
   translates edits to authoring values. A completion belongs to its original
   input and target. The same scoped actions drive key handling and help.
+  During history recall, the cursor holds the unsent draft for autosave
+  until an edit or submission commits the displayed prompt.
+- The [turn navigator](internal/delivery/terminal/turns.go) projects retained
+  user entries. A click resolves the displayed Runtime origin against the
+  current transcript because a refresh can reuse local block IDs.
 - [Dictation](internal/adapter/dictation) controls local recording and recognition.
   The [voice dialog](internal/delivery/terminal/voice.go) applies a successful
   result to its captured editor. Cancellation or failure leaves the draft intact.

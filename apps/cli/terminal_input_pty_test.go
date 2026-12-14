@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -141,6 +142,11 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "match 3/3", "ANCHOR third")
 	writeTerminalInput(t, session, "\x1bOR")
 	waitForVisibleTerminalText(t, session, "match 1/3", "ANCHOR first")
+	writeTerminalInput(t, session, "\x06")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript")
+	// The next-match key can arrive before the initial scan has finished.
+	writeTerminalInput(t, session, "padding row\r\x1bOR")
+	waitForVisibleTerminalText(t, session, "match 2/44")
 	quitInteractiveSession(t, session)
 }
 
@@ -294,4 +300,148 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 		t.Fatalf("repeated newline changed with its binding: %q", contents)
 	}
 	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveHistoryPreviewLeavesTheUnsentDraftOnRestart(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	env := terminalTestEnvironment(t, map[string]string{
+		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint,
+	})
+	size := ptytest.Size{Cols: 96, Rows: 24}
+	session := launchTerminalPTY(t, size, env, "--workspace", hosted.workspace, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "previous request\r")
+	waitForVisibleTerminalText(t, session, "input received", "complete", "tab read")
+	id := readPTYSession(t, connection).Session.ID
+	writeTerminalInput(t, session, "discarded note\x03")
+	waitForVisibleTerminalText(t, session, "draft cleared", "Ask flame")
+	const draft = "keep this unsent draft"
+	writeTerminalInput(t, session, draft+"\x1b[1;3A")
+	waitForVisibleTerminalText(t, session, "History 2/2", "❯ discarded note")
+	writeTerminalInput(t, session, "\x1b[5~")
+	history := waitForVisibleTerminalText(t, session, "History 1/2", "❯ previous request")
+	clickTerminalLabel(t, session, history, "discarded note")
+	waitForVisibleTerminalText(t, session, "History 2/2", "❯ discarded note")
+	quitInteractiveSession(t, session)
+
+	reopened := launchTerminalPTY(t, size, env, "--session", id, "--notifications=false")
+	screen := waitForVisibleTerminalText(t, reopened, "input received", "enter send")
+	if !strings.Contains(strings.Join(screen.Rows(), "\n"), "❯ "+draft) {
+		t.Fatalf("browsing history replaced the saved draft:\n%s", strings.Join(screen.Rows(), "\n"))
+	}
+	quitInteractiveSession(t, reopened)
+}
+
+func TestInteractiveMultilineDraftSurvivesStashChoiceAndTurnJump(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 132, Rows: 28}, nil, "--notifications=false")
+	screen := waitForVisibleTerminalText(t, s, "Find a command")
+	clickTerminalLabel(t, s, screen, "Find a command")
+	waitForVisibleTerminalText(t, s, "Commands", "search commands")
+	writeTerminalInput(t, s, "multiline")
+	waitForVisibleTerminalText(t, s, "/multiline", "1/")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "Multiline on", "enter newline")
+	writeTerminalInput(t, s, "first line\rsecond line")
+	waitForVisibleTerminalText(t, s, "first line", "second line", "shift+enter send")
+	writeTerminalInput(t, s, "\x1b\r")
+	waitForVisibleTerminalText(t, s, "input received", "complete", "Recent turns")
+	writeTerminalInput(t, s, "\x1bOQ")
+	waitForVisibleTerminalText(t, s, "Multiline off", "enter send")
+	writeTerminalInput(t, s, "older draft\x13")
+	waitForVisibleTerminalText(t, s, "1 stashed", "Ask flame")
+	writeTerminalInput(t, s, "more recent draft\x13")
+	waitForVisibleTerminalText(t, s, "2 stashed", "Ask flame")
+	writeTerminalInput(t, s, "/stashes\r")
+	waitForVisibleTerminalText(t, s, "Stashed drafts", "older draft", "more recent draft")
+	writeTerminalInput(t, s, "older")
+	waitForVisibleTerminalText(t, s, "1/2")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "❯ older draft", "applied prompt stash")
+	writeTerminalInput(t, s, "\x14")
+	waitForVisibleTerminalText(t, s, "Jump to turn", "first line second line")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "tab prompt", "older draft")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "Reader", "first line", "second line")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "tab prompt", "older draft")
+	writeTerminalInput(t, s, "\t\r")
+	screen = waitForVisibleTerminalText(t, s, "Recent turns  2", "complete", "Ask flame", "❯ older draft")
+	clickTerminalLabel(t, s, screen, "❯ older draft")
+	waitForVisibleTerminalText(t, s, "tab prompt")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "Reader", "older draft")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "tab prompt")
+	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint))
+	var prompts []string
+	for _, block := range snapshot.Transcript {
+		if block.Kind == conversation.BlockUser {
+			prompts = append(prompts, block.Text)
+		}
+	}
+	if len(prompts) != 2 || prompts[0] != "first line\nsecond line" || prompts[1] != "older draft" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveSidebarOpensOnlyTheChosenWorkspaceDiff(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	init := exec.CommandContext(t.Context(), "git", "-C", hosted.workspace, "init", "--quiet", "--template=")
+	init.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "GIT_CONFIG_NOSYSTEM=1"}
+	if output, err := init.CombinedOutput(); err != nil {
+		t.Fatalf("initialize test workspace: %v: %s", err, output)
+	}
+	const path = "--base note.txt"
+	for name, body := range map[string]string{path: "selected change", "other.txt": "unrelated change"} {
+		if err := os.WriteFile(filepath.Join(hosted.workspace, name), []byte(body+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 136, Rows: 28}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "check edits\r")
+	waitForVisibleTerminalText(t, s, "input received", "complete", path, "other.txt")
+	writeTerminalInput(t, s, "pending review")
+	screen := waitForVisibleTerminalText(t, s, "pending review", path)
+	clickTerminalLabel(t, s, screen, path)
+	diff := waitForVisibleTerminalText(t, s, "Workspace diff", path, "selected change")
+	if strings.Contains(strings.Join(diff.Rows(), "\n"), "unrelated change") {
+		t.Fatal("the file name was interpreted as diff options")
+	}
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "❯ pending review", "enter send")
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
+	resume := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 102, Rows: 26}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "review now\r")
+	waitForVisibleTerminalText(t, s, "Inspecting", "enter queue")
+	connection := observePTYRuntime(t, hosted.endpoint)
+	original, ok := readPTYSession(t, connection).ActiveRun()
+	if !ok {
+		t.Fatal("no active run during reasoning")
+	}
+	writeTerminalInput(t, s, "also check tests")
+	waitForVisibleTerminalText(t, s, "ctrl+enter steer")
+	writeTerminalInput(t, s, "\x12")
+	waitForVisibleTerminalText(t, s, "Sessions · Center", "You · review now", "running")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "also check tests", "ctrl+enter steer")
+	writeTerminalInput(t, s, "\x1b[13;5u")
+	waitForVisibleTerminalText(t, s, "steer accepted", "Ask flame")
+	close(resume)
+	waitForVisibleTerminalText(t, s, "All clear", "enter send")
+	snapshot := readPTYSession(t, connection)
+	if len(snapshot.Runs) != 1 || snapshot.Runs[0].ID != original.ID {
+		t.Fatalf("steering replaced the original run %s: %v", original.ID, snapshot.Runs)
+	}
+	quitInteractiveSession(t, s)
 }

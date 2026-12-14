@@ -20,6 +20,9 @@ type Action string
 
 const (
 	ActionSend            Action = "send"
+	ActionMultiline       Action = "multiline"
+	ActionSteer           Action = "steer"
+	ActionJump            Action = "jump"
 	ActionNewline         Action = "newline"
 	ActionCancelRun       Action = "cancel-run"
 	ActionQuit            Action = "quit"
@@ -107,6 +110,9 @@ func Default() Config {
 		UI:       UI{Mouse: true, Notifications: true, ToolDetails: false, TranscriptRetain: defaultTranscriptRetain},
 		Keys: map[Action][]string{
 			ActionSend:            {"enter"},
+			ActionMultiline:       {"f2"},
+			ActionSteer:           {"ctrl+enter"},
+			ActionJump:            {"ctrl+t"},
 			ActionNewline:         {"shift+enter", "alt+enter"},
 			ActionCancelRun:       {"ctrl+c"},
 			ActionQuit:            {"ctrl+q", "ctrl+d"},

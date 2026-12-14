@@ -176,8 +176,9 @@ func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
 	if !c.popup.Open() || space.X <= frame.X || space.Y <= frame.Y {
 		return image.Rectangle{}
 	}
-	height := c.panel.HeightForWidth(space.X)
-	return (layout.Placement{Anchor: layout.BottomLeft, Height: height}).In(space).Add(available.Min)
+	width := min(space.X, wideDialogWidth)
+	height := c.panel.HeightForWidth(width)
+	return (layout.Placement{Anchor: layout.BottomLeft, Width: width, Height: height}).In(space).Add(available.Min)
 }
 
 func (c *promptCompletion) navigationKeys() string {

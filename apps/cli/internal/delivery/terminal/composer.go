@@ -31,7 +31,7 @@ type promptComposer struct {
 	composerContent
 	stopObserving  func()
 	drafts         draftAutosave
-	recall         *base.HistoryCursor[authoring.Message, base.EditorSnapshot]
+	recall         *promptHistoryCursor
 	recalling      bool
 	workbench      *workbench.Store
 	editor         *draftEditor
@@ -252,9 +252,17 @@ func contentMessage(content base.EditContent) (authoring.Message, error) {
 	return message, nil
 }
 
+// History recall is a preview until the user edits or submits the recalled prompt.
+func (c *promptComposer) unsentDraft() (authoring.Message, error) {
+	if c.recall != nil {
+		return contentMessage(c.recall.Draft().Content)
+	}
+	return c.message()
+}
+
 func (c *promptComposer) persistDraft() error {
 	c.drafts.cancel()
-	message, err := c.message()
+	message, err := c.unsentDraft()
 	if err == nil {
 		err = c.saveDraft(message)
 	}
@@ -295,7 +303,7 @@ func (c *promptComposer) scheduleDraftPersistence() {
 		return
 	}
 	c.drafts.schedule(c.after, func() (string, authoring.Message, error) {
-		message, err := c.message()
+		message, err := c.unsentDraft()
 		return c.session.current.ID, message, err
 	}, func(err error) { c.report(workbenchDraft, err) })
 }
@@ -339,15 +347,32 @@ func (c *promptComposer) replaceDraft(message authoring.Message) {
 	c.cleared()
 }
 
-func (c *promptComposer) recallPrevious() bool {
+func (c *promptComposer) moveHistory(steps int) bool {
 	cursor := c.recall
 	if cursor == nil {
+		if steps < 0 {
+			return false
+		}
 		history := base.BrowseHistory(c.workbench.History(), c.Controller().Snapshot())
 		cursor = &history
 	}
-	message, ok := cursor.Back()
-	if !ok {
-		return false
+	offset, total := cursor.Position()
+	target := min(offset+steps, total)
+	if target == offset {
+		return c.recall != nil
+	}
+	if target <= 0 {
+		c.leaveHistory()
+		return true
+	}
+	var message authoring.Message
+	for offset < target {
+		message, _ = cursor.Back()
+		offset++
+	}
+	for offset > target {
+		message, _ = cursor.Forward()
+		offset--
 	}
 	c.recall = cursor
 	c.recallMessage(message)
@@ -359,18 +384,6 @@ func (c *promptComposer) recallMessage(message authoring.Message) {
 	defer func() { c.recalling = false }()
 	installMessage(c.Controller(), message)
 	c.cleared()
-}
-
-func (c *promptComposer) recallNext() bool {
-	if c.recall == nil {
-		return false
-	}
-	if message, ok := c.recall.Forward(); ok {
-		c.recallMessage(message)
-	} else {
-		c.leaveHistory()
-	}
-	return true
 }
 
 func (c *promptComposer) leaveHistory() {

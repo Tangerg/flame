@@ -116,7 +116,15 @@ func (t *toolBlock) view() kit.Stack {
 			details = append(details, t.rowView(&t.rows[i], true))
 		}
 	}
-	return t.section(t.groupHeader(), details, t.expanded)
+	header := t.groupHeader()
+	if !t.expanded {
+		first, last := t.rows[0].label, t.rows[len(t.rows)-1].label
+		header.label += format.Separator + statusLineText(first)
+		if first != last {
+			header.label += "  " + t.glyphs.Ellipsis + "  " + statusLineText(last)
+		}
+	}
+	return t.section(header, details, t.expanded)
 }
 
 func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {

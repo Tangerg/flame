@@ -74,16 +74,20 @@ original cause and risk with the pending decision across restarts.
 
 The Workbench opens in the composer. The footer shows actions for the current
 focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`.
+On an empty transcript, click a welcome action or use the key printed beside it.
+Both `/` and the command palette show the configured shortcuts.
 
 | While writing | Default keys |
 | --- | --- |
 | Send a prompt, or queue a follow-up during a Run | `Enter` |
 | Insert a newline | `Shift+Enter` or `Alt+Enter` |
+| Toggle multiline editing | `F2`, `/multiline` or `/ml` exchanges the send and newline bindings in the main composer. With the defaults, `Enter` now inserts a newline and `Shift+Enter` or `Alt+Enter` sends. |
+| Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the running segment. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
-| Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use `Down` to move forward and `Esc` to return to the original draft before editing. |
+| Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` to return to the original draft. Exiting while previewing also preserves that draft. |
 | Search prompt history | `Alt+R` or `/history` with an empty draft |
-| Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. |
+| Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to search and restore a copy while keeping the saved draft. |
 | Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
 | Start a new Session | Press `Ctrl+N` twice |
@@ -127,6 +131,14 @@ An automatically discovered workspace file cannot bind voice input.
 
 ### Reading
 
+Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
+At 120 columns and 17 rows or more, the sidebar shows the plan and recent
+turns. Click a prompt to read it, or click the heading to search. Toggle
+the sidebar with `/sidebar`. When the workspace has Git changes, click a
+file to inspect its diff or the Changes heading for the complete list.
+The view follows the retained transcript.
+Use `Ctrl+G` or `/timeline` to browse older Runs.
+
 Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
 `Shift+Left` and `Shift+Right` for user turns, and `Ctrl+K` and `Ctrl+J` for
 individual lines without changing the selection. `Left` and `Right` fold and
@@ -160,6 +172,13 @@ requests cancellation. When idle, pressing `Esc` twice stashes the draft or
 opens the timeline if the composer is empty and the transcript has entries.
 
 ### Sessions
+
+Press `Ctrl+R` or run `/sessions` to search loaded sessions. The preview
+shows the selected session's workspace, latest prompt and reply, goal and
+pending decisions. `Esc` returns to the draft. You can browse while a Run
+is active. Switching sessions leaves accepted work running in Runtime.
+Finish pending decisions and wait for queued prompts or remove them before
+switching away from an active Run.
 
 Start with `flame dashboard` or open **Agent Dashboard** from the Workbench
 with `Ctrl+\` or `/dashboard`. The command accepts the same `--session` and

@@ -40,17 +40,9 @@ const (
 	refreshSessionCatalog
 )
 
-func (b *sessionBrowser) ShowSessions() {
-	if b.observing() {
-		b.notify("finish or cancel the current run before switching sessions")
-		return
-	}
-	b.showCatalog(nil)
-}
-
 func (b *sessionBrowser) loadMoreSessions() {
 	if b.pane.catalog.traversal.Cursor() == "" {
-		b.notify("all sessions are already loaded")
+		b.catalogNotice("all sessions are already loaded")
 		return
 	}
 	b.loadSessionCatalog(extendSessionCatalog)
@@ -95,7 +87,7 @@ func (b *sessionBrowser) loadSessionCatalog(intent sessionCatalogIntent) {
 		if intent == refreshSessionCatalog {
 			b.catalogRefreshPending = true
 		} else {
-			b.notify(sessionCatalogOperation.busy().Error())
+			b.catalogNotice(sessionCatalogOperation.busy().Error())
 		}
 		return
 	}
@@ -109,9 +101,6 @@ func (b *sessionBrowser) loadSessionCatalog(intent sessionCatalogIntent) {
 		}
 	case refreshSessionCatalog:
 		pages = b.pane.catalog.traversal.Pages()
-	}
-	if intent != refreshSessionCatalog && b.pane.dashboard == nil {
-		b.notify("loading sessions")
 	}
 	slot := sessionCatalogOperation
 	if replacingRefresh {
@@ -145,14 +134,8 @@ func (b *sessionBrowser) startCatalogRead(slot operationSlot, intent sessionCata
 				b.dialog.Show()
 			}
 			b.pane.SetCatalog(catalog)
-			if b.dashboardOpen() {
-				if intent == openSessionCatalog && len(b.pendingOpenings()) > 0 {
-					b.catalogNotice("pending new agents · ctrl+y review")
-				}
-				return
-			}
-			if intent != refreshSessionCatalog {
-				b.status.note("choose a session")
+			if intent == openSessionCatalog && b.dashboardOpen() && len(b.pendingOpenings()) > 0 {
+				b.catalogNotice("pending new agents · ctrl+y review")
 			}
 		},
 	)

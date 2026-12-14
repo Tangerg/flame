@@ -98,7 +98,6 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 	l.setActiveSession(snapshot.Session)
 	l.runs.adoptProjection(projection.conversation)
 	previousTranscript := l.root.presentTranscript(projection.transcript)
-	l.header.SetUsage(projection.conversation.Usage())
 	l.header.SetGoal(snapshot.Goal)
 	l.activity.Set(projection.conversation.PlanItems())
 	l.status.setRunningDescendants(projection.conversation.RunningDescendants())
@@ -118,7 +117,6 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 func (l *sessionLifecycle) restoreActivity(snapshot conversation.SessionSnapshot, previous *conversation.Conversation) {
 	current := l.runs.conversation()
 	l.activity.Set(current.PlanItems())
-	l.header.SetUsage(current.Usage())
 	l.header.SetGoal(snapshot.Goal)
 	l.prompt.SetBusy(current.Busy())
 	// The same settled Run can gain usage details without superseding command feedback.

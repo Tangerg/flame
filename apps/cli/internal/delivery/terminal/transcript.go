@@ -32,7 +32,6 @@ type transcriptView struct {
 	retain           int
 	details          bool
 	clipboard        base.Clipboard
-	entrance         grid.Drawable
 	entries          map[base.BlockID]*transcriptEntry
 	onCopy           func(error)
 	keys             *keymap.Map
@@ -144,9 +143,6 @@ func (t *transcriptView) mount(pane *scene.Group) {
 func (t *transcriptView) Draw(frame scene.Frame) {
 	window := t.surface.Draw(frame)
 	t.paintSelectionMarker(window)
-	if t.content.Len() == 0 && t.entrance != nil {
-		t.entrance.Draw(frame.View)
-	}
 }
 
 func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
@@ -165,11 +161,6 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 	for row := visible.Min.Y; row < visible.Max.Y; row++ {
 		window.Body.Text(0, row, t.glyphs.Vertical.String(), style)
 	}
-}
-
-func (t *transcriptView) SetEntrance(entrance grid.Drawable) {
-	t.entrance = entrance
-	t.surface.Element().Invalidate()
 }
 
 func (t *transcriptView) Focus(has bool) {

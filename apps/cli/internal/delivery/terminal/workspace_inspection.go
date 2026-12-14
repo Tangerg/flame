@@ -66,10 +66,14 @@ func (w *workspaceScreens) ShowWorkspaceDiff(root, argument string) error {
 	if err != nil {
 		return err
 	}
-	request := workspace.DiffRequest{
+	w.showDiff(workspace.DiffRequest{
 		Workspace: root, Path: selection.path,
 		Mode: selection.mode, Format: selection.format, RowLimit: selection.limit,
-	}
+	})
+	return nil
+}
+
+func (w *workspaceScreens) showDiff(request workspace.DiffRequest) {
 	w.runWorkspaceQuery("loading workspace diff",
 		func(ctx context.Context) (readerDocument, error) {
 			diff, err := w.service.Diff(ctx, request)
@@ -78,7 +82,6 @@ func (w *workspaceScreens) ShowWorkspaceDiff(root, argument string) error {
 			}
 			return workspaceDiffDocument(request, diff), nil
 		})
-	return nil
 }
 
 func (w *workspaceScreens) PreviewWorkspaceFile(root, argument string) error {

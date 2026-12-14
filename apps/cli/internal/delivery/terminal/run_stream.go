@@ -141,7 +141,6 @@ func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared *workbenc
 func (r *runs) presentRunStart(status string) {
 	r.transcript().Follow()
 	r.activity.Reset()
-	r.header.SetUsage(conversation.Usage{})
 	r.prompt.SetBusy(true)
 	r.status.beginRun(status)
 	r.execution.clock.start(0, time.Now())
@@ -234,7 +233,7 @@ func (r *runs) applyPresentationEvent(envelope conversation.RunEvent) {
 			r.noteRootSegmentStarted(event)
 		}
 	case conversation.BlockStarted:
-		r.noteBlockStarted(event.Block)
+		r.noteBlockStarted(envelope.RunID, event.Block)
 	case conversation.BlockCompleted:
 		if event.Block.Kind == conversation.BlockTool {
 			r.status.active(statusWorking)
@@ -269,7 +268,6 @@ func (r *runs) noteRootSegmentStarted(event conversation.SegmentStarted) {
 
 func (r *runs) noteProgress(runID string, event conversation.RunProgress) {
 	if runID == r.execution.conversation.RunID() {
-		r.header.SetUsage(r.execution.conversation.Usage())
 		r.observeCurrentRunStatus()
 		r.status.progress(event)
 	} else if event.Activity != nil {
@@ -285,26 +283,41 @@ func (r *runs) noteSegmentFinished(runID string, event conversation.SegmentFinis
 		}
 	case r.execution.conversation.Phase() == conversation.Waiting:
 		r.openInterrupts(r.execution.conversation.Interrupts())
-		r.header.SetUsage(r.execution.conversation.Usage())
 		r.observeCurrentRunStatus()
 		r.status.note(statusWaitingForAnswers)
 	}
 }
 
-func (r *runs) noteBlockStarted(block conversation.Block) {
-	if block.Kind == conversation.BlockTool && block.Tool != nil {
-		label := strings.TrimSpace(block.Tool.Summary)
+func (r *runs) noteBlockStarted(runID string, block conversation.Block) {
+	if r.cancelPending() || r.queuedDispatchCanceling() {
+		return
+	}
+	var label string
+	switch block.Kind {
+	case conversation.BlockReasoning:
+		label = "thinking"
+	case conversation.BlockAssistant:
+		label = "writing"
+	case conversation.BlockTool:
+		if block.Tool == nil {
+			return
+		}
+		label = strings.TrimSpace(block.Tool.Summary)
 		if label == "" {
 			label = "using " + toolLabel(*block.Tool)
 		}
-		r.status.active(label)
+	default:
+		return
 	}
+	if runID != r.execution.conversation.RunID() {
+		label = "subagent · " + label
+	}
+	r.status.active(label)
 }
 
 func (r *runs) noteRunFinished() {
 	r.observeCurrentRunStatus()
 	r.status.note("finishing run")
-	r.header.SetUsage(r.execution.conversation.Usage())
 }
 
 func (r *runs) settleObservedRun() {
@@ -361,7 +374,6 @@ func (r *runs) fail(err error) {
 	}
 	r.transcript().rejectLivePresentation()
 	r.transcript().Append(presentError(r.transcript().theme, err.Error()))
-	r.header.SetUsage(r.execution.conversation.Usage())
 	blocked := r.runAdmissionBlocked()
 	r.prompt.SetBusy(blocked)
 	r.status.fail(err.Error(), blocked)

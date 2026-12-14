@@ -102,7 +102,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	}
 	if a.prompts.parked() != nil {
 		switch action {
-		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
+		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, jumpTurn, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
 			return a.handleSessionAction(action)
 		default:
 			return false
@@ -120,6 +120,9 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			return true
 		}
 		a.submit()
+		return true
+	case steerPrompt:
+		a.steerDraft()
 		return true
 	case insertNewline:
 		return a.composer.Controller().Do(action)
@@ -151,10 +154,10 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 			return true
 		}
 		if a.composer.Controller().Empty() || a.composer.recall != nil {
-			return a.composer.recallPrevious()
+			return a.composer.moveHistory(1)
 		}
 	case input.Down:
-		return a.composer.recallNext()
+		return a.composer.moveHistory(-1)
 	}
 	return false
 }
@@ -359,6 +362,9 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		}
 		a.runCommand("new", "", func() {})
 		return true
+	case toggleMultiline:
+		a.toggleMultiline()
+		return true
 	case promptHistory:
 		a.showPromptHistory()
 		return true
@@ -369,10 +375,13 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		a.ShowShortcuts()
 		return true
 	case showSessions:
-		a.sessions.ShowSessions()
+		a.sessions.showCatalog(nil)
 		return true
 	case showDashboard:
 		a.showDashboard()
+		return true
+	case jumpTurn:
+		a.showTurns()
 		return true
 	case showTimeline:
 		a.ShowTimeline()
@@ -403,10 +412,48 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		if a.completion.popup.Open() {
 			return false
 		}
+		if a.shell.PromptFocused() && a.composer.recall != nil {
+			switch action {
+			case scrollPageUp:
+				return a.composer.moveHistory(historyPanelRows)
+			case scrollPageDown:
+				return a.composer.moveHistory(-historyPanelRows)
+			}
+		}
 		return a.transcript.Scroll(action)
 	default:
 		return false
 	}
+}
+
+func (a *app) toggleMultiline() {
+	p := a.prompt
+	send, newline := p.keys.Keys(sendPrompt), p.keys.Keys(insertNewline)
+	if len(send) == 0 || len(newline) == 0 {
+		a.message("bind both send and newline to use multiline mode")
+		return
+	}
+	p.keys.Rebind(sendPrompt, newline...)
+	p.keys.Rebind(insertNewline, send...)
+	p.multiline = !p.multiline
+	label := "Multiline off"
+	if p.multiline {
+		label = "Multiline on"
+	}
+	a.message(label + " · " + formatKeyBindings(p.keys, sendPrompt, " or ") + " to send")
+}
+
+func (a *app) steerDraft() {
+	message, err := a.composer.message()
+	if err != nil {
+		a.message(err.Error())
+		return
+	}
+	if _, _, command := parseSlashCommand(message.Text); command || !message.HasTextInput() {
+		a.message("write an instruction to steer the running turn")
+		return
+	}
+	a.runCommand("steer", message.Text, func() {})
 }
 
 func (a *app) handlePromptAction(action keymap.Action) bool {
@@ -432,12 +479,12 @@ func (a *app) handlePromptAction(action keymap.Action) bool {
 func (a *app) handleHistoryAction(action keymap.Action) bool {
 	switch action {
 	case historyPrevious:
-		if !a.composer.recallPrevious() {
+		if !a.composer.moveHistory(1) {
 			a.composer.Controller().MoveUp()
 		}
 		return true
 	case historyNext:
-		if !a.composer.recallNext() {
+		if !a.composer.moveHistory(-1) {
 			a.composer.Controller().MoveDown()
 		}
 		return true

@@ -106,17 +106,40 @@ func (a *app) openPromptHistory(picker *pickerDialog[authoring.Message]) error {
 	return nil
 }
 
-func (c *promptComposer) showPromptStashes() {
-	stashes := c.workbench.Stashes()
+func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
+	return newPickerDialog(pickerDialogConfig[workbench.Stash]{
+		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: "Stashed drafts", search: "search drafts or IDs",
+		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
+		label: func(stash workbench.Stash) string {
+			if stash.Message.HasTextInput() {
+				return statusLineText(stash.Message.Text)
+			}
+			return promptSummary(stash.Message)
+		},
+		detail: func(stash workbench.Stash) string {
+			label := compactRelativeAge(stash.CreatedAt) + format.Separator + stash.ID
+			if n := len(stash.Message.Attachments); n > 0 {
+				label = countedNoun(n, attachmentNoun) + format.Separator + label
+			}
+			return label
+		},
+		choose: func(item workbench.Stash) {
+			if err := a.composer.applyPromptStash(item.ID); err != nil {
+				a.message(err.Error())
+				return
+			}
+			a.focusPrompt()
+		},
+	})
+}
+
+func (a *app) showPromptStashes() {
+	stashes := a.workbench.Stashes()
 	if len(stashes) == 0 {
-		c.notify("there are no prompt stashes")
+		a.message("there are no prompt stashes")
 		return
 	}
-	lines := make([]string, 0, len(stashes))
-	for index, stash := range stashes {
-		lines = append(lines, fmt.Sprintf("%d. %s · %s · %s", index+1, stash.ID, compactRelativeAge(stash.CreatedAt), promptSummary(stash.Message)))
-	}
-	c.appendNote("prompt stashes", strings.Join(lines, "\n"))
+	a.stashes.show(stashes)
 }
 
 func (c *promptComposer) applyPromptStash(identity string) error {
