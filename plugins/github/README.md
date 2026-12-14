@@ -1,83 +1,57 @@
 # GitHub connector
 
-The optional `flame.github` backend reads GitHub.com issues, pull requests,
-discussion, reviews, changed files, CI checks and UTF-8 repository files. It also
-creates and edits issues, manages discussion and inline comments, creates PRs,
-submits reviews and performs guarded direct merges. Typed operations and model Tools
-enter the same use cases. GitHub owns the upstream business facts. This backend
-owns original command admission, confirmed response receipts and read projections.
+`flame.github` reads GitHub.com issues, pull requests, discussions, CI and
+UTF-8 files. It can also write issues, comments, reviews and pull requests
+and request a direct merge. GitHub owns repository state. The installed
+backend stores local review work and the original outcomes of commands.
 
-Build/install this package through the ordinary
-[`first-party distribution`](../README.md). Its `github-operations` contribution
-exports `flame.github.v1`; generated contracts and TypeScript bindings live in
-`io.github.tangerg.flame/contracts`.
-
-Open Pull request reviews from Project Home to manage the Project's saved
-references. The GitHub plugin owns the links, their revision and their original
-command receipts. Saving a reference does not access GitHub or enable follow-up
-work. Opening a review uses the backend's existing access check.
-
-Task Overview shows a saved pull request when its head repository, branch and
-commit uniquely match the session checkout's configured upstream and local HEAD.
-Expanding the row reads the base repository's check runs for that exact commit.
+[Build the package](../README.md#build-a-distribution) and select the
+`github-operations` contribution. See the [generated operations](package/io.github.tangerg.flame/contracts/API_REFERENCE.md)
+and [wire schema](package/io.github.tangerg.flame/contracts/schema.json) for
+the supported queries, commands and inputs.
 
 ## Credentials and private data
 
-Configure the optional secret input `token` through `plugins.configure` using the
-installation's exact selected digest. Runtime's existing private installation
-input store is the sole credential owner. It redacts inspection and delivers the
-credential only as `GITHUB_TOKEN` to the selected executable. The backend retains
-an immutable process-lifetime value and does not copy the token into its database,
-query inputs, responses or portable package. Changing/clearing it uses the existing
-quiescence and backend replacement lifecycle. Stdio release changes require entering
-the credential again because the recipient executable changed.
+Use `plugins.configure` with the selected release digest to set the optional
+secret `token`. Runtime delivers it as `GITHUB_TOKEN` to that executable.
+Changing it requires a quiescent backend. Re-authorize a new executable.
+Omitting the token permits public reads. Invalid credentials fail explicitly.
 
-An unset input permits unauthenticated public reads. A configured empty/invalid
-token refuses backend startup; a rejected token returns `unauthorized`. Neither
-path silently switches to public access. Fine-grained tokens need Issues read
-permission for issue operations, Pull requests read for PR details/files/reviews,
-Checks read for check runs/annotations, Commit statuses read for external CI and
-Contents read for file reads in their selected repositories. See GitHub's
-[authentication documentation](https://docs.github.com/en/rest/authentication/authenticating-to-the-rest-api).
+Grant only the repository access required by the intended work. Reads can
+require Issues, Pull requests, Checks, Commit statuses or Contents access.
+Writes require the corresponding permission and the user's intent. Merging
+requires Contents write access. Repository protections still apply. See
+[GitHub authentication](https://docs.github.com/en/rest/authentication/authenticating-to-the-rest-api).
 
-Every write requires a configured token and the user's corresponding intent.
-Fine-grained tokens require Issues write for issues, Issues or Pull requests write
-for discussion comments, Pull requests write for PR creation/reviews/inline comments,
-and Contents write for merging. GitHub enforces repository access, actor permissions,
-branch protection and review restrictions. Enabling this installation does not grant
-standing approval to its model tools; Runtime retains source-qualified tool policy.
-
-`PLUGIN_DATA/github.db` retains original command inputs and value/refusal receipts,
-plus conditional-response projections keyed by the exact API request/version and
-credential fingerprint. It stores neither a credential nor another upstream issue
-database. Every read contacts GitHub with current authority;
-`304` uses only the captured body matching that request's ETag. Credential changes
-cannot borrow another scope's cached response. Authentication, transport and storage
-failures never return stale cached content. The cache retains at most 64 MiB of
-response data/metadata, excluding SQLite overhead; eviction affects projections only.
+`PLUGIN_DATA/github.db` retains command evidence, review work and conditional
+read results. Each read uses current authority. A `304` reuses only the
+matching response for the original request and credential fingerprint.
+An access or transport error cannot serve a cached body.
 
 ## Pull request reviews
 
-Open the installed **Pull request reviews** view and enter a repository and PR
-number, such as `owner/repo#42`. Inspect the current revision to retain its base
-and head commits. On a later inspection, findings from the preceding captured
-revision stay available for recheck. Accept or defer an individual finding with
-a reason on its inspected revision. Its code reference names the exact file,
-commit, side and line. Revision links reopen the original base/head pair.
+1. Open **Pull request reviews** from Project Home. Enter a reference such
+   as `owner/repo#42`. Saving a reference only saves the link. Inspect the
+   PR to retain the base and head commits.
+2. Inspect findings on the captured commit, file, side and line. Record a
+   reason to accept, defer or resolve each finding. A new head carries
+   unresolved findings forward for recheck. Earlier decisions remain
+   available at their original revision.
+3. Choose **Follow new commits** to reconcile on activation and every two
+   minutes while running. Verification checks the captured SHA in a private
+   detached worktree. Pending work resumes at that SHA after restart.
+4. Review check runs and commit statuses separately. Inspect unfinished
+   checks, incomplete pages and SHA mismatches. Empty results cannot prove
+   branch protection passed. **Continue from this comment** adds the
+   captured discussion to the Composer.
+5. **Publish comment to GitHub** is a separate write. The backend checks
+   the current head before submitting the inspected SHA. A concurrent head
+   change during submission can leave the review on the earlier commit.
 
-Choose **Follow new commits** to track this PR while the plugin is running. It
-reconciles against GitHub once when following starts and every two minutes.
-Each observed revision is saved before verification. A restart resumes pending
-work at its captured head. A completed revision reuses its evidence when the
-same base and head arrive again.
-
-Verification fetches the captured base and head to a private detached worktree,
-verifies the checkout SHA and checks the diff for whitespace errors. Prior
-findings show their source revision and a bounded file diff. A person can
-confirm, defer or resolve a finding on the selected revision with a reason.
-The original finding and its earlier decisions remain accessible. Unresolved
-findings carry forward when the next captured revision is checked. Private
-repositories require GitHub Contents read permission.
+Task Overview shows a saved PR only for a unique match on head repository,
+branch and commit. The inspector reads current access before serving retained
+work. A missing file patch can mean GitHub omitted it. Use the inspected
+base and head SHAs for exact content. Check `limitReached` on file lists.
 
 ### Project checks
 
@@ -111,196 +85,36 @@ can rerun its checks in fresh copies of the same commit.
 
 ### GitHub App delivery
 
-Set the optional `webhook-port` and secret `webhook-secret` installation inputs
-together. The selected backend listens only on `127.0.0.1`. Configure the GitHub
-App to send JSON pull request events to a trusted HTTPS endpoint forwarding
-`POST /github/review-webhook` to the local listener. Preserve the request body
-and GitHub signature headers and use the same signing secret in the App. The
-receiver verifies the raw-body HMAC before interpreting the event. See GitHub's
-[validation guide](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries).
+Set `webhook-port` and secret `webhook-secret` together. Forward
+`POST /github/review-webhook` through a trusted HTTPS endpoint to the
+loopback listener. Preserve the raw JSON body and GitHub signature headers.
+Use the same secret in the App. See [delivery validation](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries).
 
-A signed `pull_request.synchronize` event for a followed PR durably captures the
-exact base and head before acknowledging it. Duplicate captures and events for
-other PRs are ignored. A delayed delivery can add a historical revision while
-the current publication target still comes from a fresh GitHub read. The
-background worker rechecks current PR access before verification. Polling
-continues to reconcile the current head when the listener is disabled or an
-event is missed. Intermediate heads are available when those commits reach
-Flame by delivery or polling.
+The backend verifies the signature before parsing. A synchronization event
+for a followed PR records its exact base and head before acknowledgement.
+Polling covers missed events. A delayed delivery can add a historical
+revision without changing the current publication target.
 
-Checking a retained revision records CI only for its head SHA. Discussion
-comments captured from the pull request retain their upstream identities and
-revision times. Repeated observations of one comment version reuse its captured
-entry. Use **Continue from this comment** to attach it to the current Composer.
-The review inspector reads the first 32 comments and check runs at a time.
-The plugin reports incomplete check coverage if GitHub offers another page or
-returns a different SHA.
+## Writes and recovery
 
-`review-work.v1` checks current access to the pull request before serving stored
-review work. `update-review-work.v1` uses the expected work version for a new
-inspection, finding or individual human decision. The local decision and
-command receipt commit together. **Publish comment to GitHub** submits a separate
-review at the selected head through the original GitHub write and receipt
-protocol. Publishing checks GitHub's current head before sending the review and
-rejects a stale draft. The GitHub API takes the captured commit SHA without a
-conditional head check, so a head change during submission can still leave a
-review on that captured commit. Reopening an original command recovers its
-receipt even when the head has advanced. The review workspace stores its data in
-the same account-scoped GitHub database.
+- Preserve omitted fields on edits. Empty bodies and empty label or assignee
+  lists clear those values. Re-read before replacing metadata. Closing a
+  duplicate requires the canonical issue's global `id` in `duplicateIssueId`.
+- Reviews require `commitId` and an event. `REQUEST_CHANGES` and `COMMENT`
+  need a body. Inline locations use the inspected path, line and side.
+  PR creation uses existing branches.
+- Direct merges require `headSha` and `mergeMethod`. A changed head returns a
+  conflict. Confirm completion from the returned merge SHA.
 
-## Writes and original outcomes
+The [write path](backend/mutations.go) records the command and original input
+before its only remote dispatch. After a disconnect, timeout, redirect, server
+error, malformed acknowledgement or failed local commit, read the original
+receipt. An absent receipt leaves the outcome unconfirmed. A similar issue
+or comment cannot prove which command produced it. Retiring the local command
+abandons recovery without undoing any GitHub action.
 
-Use the same `github-operations` contribution, installation target and complete
-generated contract. Human commands carry an idempotency key. Model tools obtain
-their logical identity from Runtime metadata; arguments cannot select another key.
+## Development
 
-| Typed method                                  | Model Tool                    | Operation                                                                                            |
-| --------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `flame.github/create-issue.v1`                | `create_issue`                | Create an issue with title, optional body, labels and assignees.                                     |
-| `flame.github/update-issue.v1`                | `update_issue`                | Patch supplied title/body/state/reason/labels/assignees.                                             |
-| `flame.github/create-issue-comment.v1`        | `create_issue_comment`        | Add discussion to an issue or PR.                                                                    |
-| `flame.github/update-issue-comment.v1`        | `update_issue_comment`        | Replace an inspected discussion comment's body.                                                      |
-| `flame.github/delete-issue-comment.v1`        | `delete_issue_comment`        | Delete an inspected discussion comment.                                                              |
-| `flame.github/create-pull-request.v1`         | `create_pull_request`         | Create a PR from existing branches, optionally as a draft or from a fork.                            |
-| `flame.github/submit-pull-request-review.v1`  | `submit_pull_request_review`  | Create and submit an explicit review event at the inspected commit, optionally with inline comments. |
-| `flame.github/merge-pull-request.v1`          | `merge_pull_request`          | Direct merge with the inspected head SHA and explicit merge method.                                  |
-| `flame.github/create-pull-request-comment.v1` | `create_pull_request_comment` | Add an inline code-review comment at an inspected commit/path/line/side.                             |
-| `flame.github/reply-pull-request-comment.v1`  | `reply_pull_request_comment`  | Reply to a top-level inline comment in its existing thread.                                          |
-| `flame.github/update-pull-request-comment.v1` | `update_pull_request_comment` | Replace an inspected inline comment's body.                                                          |
-| `flame.github/delete-pull-request-comment.v1` | `delete_pull_request_comment` | Delete an inspected inline comment.                                                                  |
-
-Input preserves authored text. Empty update body clears it; empty `labels` or
-`assignees` arrays clear those sets. Omission preserves the corresponding upstream
-field. Metadata arrays are replacement sets, so inspect current issue metadata
-before editing them. GitHub has no atomic revision condition for issue/comment
-edits; the plugin does not invent a local revision or claim that a prior read locks
-the resource. Responses expose GitHub's actual issue ID, metadata and state reason,
-including label/assignee changes GitHub can ignore when the actor lacks push access.
-Closing as a duplicate requires `duplicateIssueId`, the canonical issue's global
-`id` returned by `get_issue`, rather than its repository-local `number`.
-
-Review submission requires an explicit `commitId` and `APPROVE`, `REQUEST_CHANGES`
-or `COMMENT` event. The latter two require a body. The single GitHub request creates
-and submits that review; no pending review or local review state machine is created.
-Creating one inline comment takes a named `comment` object containing its path,
-body and location. The same inline-comment type owns each entry in a submitted
-review's `comments`. Ranges use `line`/`side` and paired `startLine`/`startSide`; the plugin does not
-translate outdated lines to a new head. PR creation never pushes or creates commits.
-
-Merge requires `headSha` and `mergeMethod` (`merge`, `squash`, `rebase`). GitHub checks
-that SHA while merging; a changed head returns `conflict`, and a blocked merge
-returns `not_allowed` or `forbidden`. A successful result requires GitHub's explicit
-merged flag and merge commit SHA. Merge queues and stacked PRs require GitHub's
-separate asynchronous API; this direct operation does not implement or emulate it.
-Successful merge results contain the merge SHA and message; successful deletions
-contain the deleted comment ID. The typed success result owns that conclusion,
-without an independently writable `merged` or `deleted` flag.
-
-Before any remote write, one short private transaction retains the exact original
-JSON and command identity and invalidates cached read projections. Only the first
-admission may perform HTTP I/O. No SQLite transaction spans that I/O. The confirmed
-GitHub response or known refusal then commits as the original receipt. Recovery
-reads that receipt without contacting GitHub or rerunning the operation, including
-after backend restart, later edits or deletion. Changed method/input under the same
-key returns `command_conflict`. Human and model receipts project this same record.
-
-Transport loss, cancellation, 5xx, redirects, malformed/oversized success bodies
-and local settlement failure leave the outcome unconfirmed. GitHub may already
-have changed the resource. No retry, current-resource comparison, matching-comment
-search or synthetic GitHub idempotency key can establish the original command's
-outcome. An absent receipt never authorizes another attempt. Explicitly retiring
-Runtime's retained command abandons recovery; it does not cancel or undo upstream
-work. Known argument, credential, permission, rate-limit and validation refusals
-remain immutable results of that original command.
-
-Titles are bounded to 256 Unicode code points, comment/body text to 65,536 and each
-encoded outbound write to one MiB. Success acknowledgements remain bounded by the
-same four-MiB response policy as reads. Credentials and raw GitHub error bodies are
-not copied into errors or receipts.
-
-## Queries
-
-Use generic `plugins.call` / `plugins call --request ...` with the contribution's
-installation, release, contract and an installation target. Queries have no command
-key or mutation receipt.
-
-List queries default to page 1 and 32 results. Issues and pull requests
-default to open items. Use the returned next page with the same filters
-and page size to continue. An absent next page ends the list.
-
-| Typed method                                 | Model Tool                   | Input                                                                               |
-| -------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------- |
-| `flame.github/list-issues.v1`                | `list_issues`                | `repository`, `state` (`open`, `closed`, `all`), `page` (positive), `limit` (1–100) |
-| `flame.github/get-issue.v1`                  | `get_issue`                  | `repository`, positive issue `number`                                               |
-| `flame.github/read-file.v1`                  | `read_file`                  | `repository`, relative `path`, optional nonempty `ref`                              |
-| `flame.github/list-pull-requests.v1`         | `list_pull_requests`         | Issue-list inputs, optional `base` branch and `head` (`owner:branch`)               |
-| `flame.github/get-pull-request.v1`           | `get_pull_request`           | `repository`, PR `number`                                                           |
-| `flame.github/list-pull-request-files.v1`    | `list_pull_request_files`    | `repository`, PR `number`, `page`, `limit`                                          |
-| `flame.github/list-issue-comments.v1`        | `list_issue_comments`        | `repository`, issue/PR `number`, `page`, `limit`                                    |
-| `flame.github/list-pull-request-reviews.v1`  | `list_pull_request_reviews`  | `repository`, PR `number`, `page`, `limit`                                          |
-| `flame.github/list-pull-request-comments.v1` | `list_pull_request_comments` | `repository`, PR `number`, `page`, `limit`                                          |
-| `flame.github/list-check-runs.v1`            | `list_check_runs`            | `repository`, commit `ref`, `page`, `limit`                                         |
-| `flame.github/list-check-annotations.v1`     | `list_check_annotations`     | `repository`, `checkRunId`, `page`, `limit`                                         |
-| `flame.github/list-commit-statuses.v1`       | `list_commit_statuses`       | `repository`, commit `ref`, `page`, `limit`                                         |
-
-PR details retain the head/base SHA, draft flag, merge timestamp, mergeability and
-change counts. Missing `mergeable` means GitHub has not computed an answer; it is
-not a conflict verdict. A deleted fork can have no head repository. Discussion
-comments, review decisions and inline comments remain distinct upstream resources.
-Inline comments retain the original commit/line and reply parent; a missing current
-line does not move an outdated comment onto the latest diff.
-
-Changed files retain renames and optional patches. An absent patch does not mean
-an empty diff. GitHub exposes at most 3000 PR files; `limitReached` marks this
-ceiling and ends the exposed continuation without claiming completeness. Pages
-are live upstream reads, not a frozen PR snapshot. Read exact head/base file
-contents and checks using the SHAs from the inspected PR when revision matters.
-
-Check runs use GitHub's `latest` filter, expose unfinished status and nullable
-conclusions, and retain original diagnostic text and annotation counts. The
-annotation query supplies line diagnostics using the returned check run ID.
-GitHub limits ref-based checks to the most recent 1000 check suites. Commit
-statuses separately cover external CI and preserve upstream reverse chronological
-history; an older successful status does not supersede a newer pending/failing one.
-Empty check/status pages do not establish that branch protection requirements pass.
-
-`repository` is `owner/name`. Issues include a `pullRequest` discriminator because
-GitHub's issue endpoints also return pull requests. Listing projects the next page
-number from GitHub's Link header; later requests stay bound to the caller's
-repository and filters. No link, redirect or download URL can choose an HTTP target.
-Files preserve their returned path, SHA, URL and UTF-8 text. Directories, other
-resource kinds, binary content and unsupported encodings are explicit refusals.
-The local file ceiling is one MiB; a representation unavailable from GitHub's
-Contents API is refused rather than fetched from another endpoint.
-
-The client uses REST API `2026-03-10`, a 30-second request deadline, four MiB
-response admission and a fixed HTTPS API origin. It refuses redirects and does not
-retry HTTP error responses. Rate limits, forbidden/not-found resources and invalid
-queries remain explicit failures. Malformed upstream data stays a protocol failure;
-it cannot become an empty successful page.
-
-GitHub's [issues](https://docs.github.com/en/rest/issues/issues?apiVersion=2026-03-10),
-[pull requests](https://docs.github.com/en/rest/pulls/pulls?apiVersion=2026-03-10),
-[reviews](https://docs.github.com/en/rest/pulls/reviews?apiVersion=2026-03-10),
-[review comments](https://docs.github.com/en/rest/pulls/comments?apiVersion=2026-03-10),
-[checks](https://docs.github.com/en/rest/checks/runs?apiVersion=2026-03-10),
-[commit statuses](https://docs.github.com/en/rest/commits/statuses?apiVersion=2026-03-10),
-[contents](https://docs.github.com/en/rest/repos/contents?apiVersion=2026-03-10) and
-[conditional request](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests)
-contracts define the external boundary. Enterprise endpoints, OAuth flows,
-asynchronous merge queues and context contribution require their own demonstrated needs.
-
-Generate with `make generate` and verify the
-changed backend with `go test ./plugins/github/backend/... -count=1` from
-the repository workspace. Tests use deterministic HTTP transports and no live
-GitHub credentials.
-
-## Contract publication
-
-The plugin's `contractgen/` program owns its Portable definition. `make generate`
-from the repository root refreshes `contracts/contract.generated.go` before the
-package and client projections. Handwritten DTOs and schema hooks in
-`internal/wire` remain independent of that generated descriptor. The backend and
-exported author implementation bind the published contract with `plugincontract.BindMethod`;
-an author's local `go generate` refreshes projections without redefining identity
-from relocated Go types.
+Update the [contract publisher](contractgen) and run `make generate` for API
+changes. From the repository root run `go test -count=1 ./plugins/github/backend`.
+The suite uses local Git repositories, temporary databases and loopback HTTP.

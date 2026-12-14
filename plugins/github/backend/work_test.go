@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -31,20 +30,25 @@ type githubBackend struct {
 	stop      func()
 }
 
-// openGitHub prepares the production unit in this process. A Git origin also
-// follows reviews the way the installed backend does, announcing each
-// committed change through notify instead of Runtime.
-func openGitHub(t *testing.T, database string, transport http.RoundTripper, token *string, gitOrigin string, notify func(context.Context) error) *githubBackend {
+type githubUpstream struct{ *httptest.Server }
+
+func (s githubUpstream) RoundTrip(request *http.Request) (*http.Response, error) {
+	local := request.Clone(request.Context())
+	local.URL.Scheme, local.URL.Host = "http", s.Listener.Addr().String()
+	return s.Client().Transport.RoundTrip(local)
+}
+
+func openGitHub(t *testing.T, upstream *httptest.Server, database, gitOrigin string) *githubBackend {
 	t.Helper()
 	store, err := openStore(t.Context(), database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	credential, err := newCredential(token)
+	credential, err := newCredential(new("local-github-fixture"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := newConnector(store, transport, credential)
+	c, err := newConnector(store, githubUpstream{upstream}, credential)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,6 +88,17 @@ func openGitHub(t *testing.T, database string, transport http.RoundTripper, toke
 		if err != nil {
 			t.Fatal(err)
 		}
+		notify := func(ctx context.Context) error {
+			request, err := http.NewRequestWithContext(ctx, http.MethodPost, upstream.URL+"/review-notice", nil)
+			if err != nil {
+				return err
+			}
+			response, err := upstream.Client().Do(request)
+			if err != nil {
+				return err
+			}
+			return response.Body.Close()
+		}
 		if err := lifetime.Go(ctx, func(ctx context.Context) {
 			c.followReviews(ctx, interval, notify)
 			if closeWebhook != nil {
@@ -96,31 +111,6 @@ func openGitHub(t *testing.T, database string, transport http.RoundTripper, toke
 		}
 	}
 	return &githubBackend{connector: c, exports: prepared.Exports, stop: stop}
-}
-
-func reviewBackend(t *testing.T, address, database, gitOrigin string) *githubBackend {
-	t.Helper()
-	upstream, err := url.Parse(address)
-	if err != nil {
-		t.Fatal(err)
-	}
-	token := "local-review-fixture"
-	transport := roundTrip(func(request *http.Request) (*http.Response, error) {
-		testRequest := request.Clone(request.Context())
-		testRequest.URL.Scheme, testRequest.URL.Host = upstream.Scheme, upstream.Host
-		return http.DefaultTransport.RoundTrip(testRequest)
-	})
-	return openGitHub(t, database, transport, &token, gitOrigin, func(ctx context.Context) error {
-		request, err := http.NewRequestWithContext(ctx, http.MethodPost, address+"/review-notice", nil)
-		if err != nil {
-			return err
-		}
-		response, err := http.DefaultClient.Do(request)
-		if err != nil {
-			return err
-		}
-		return response.Body.Close()
-	})
 }
 
 type reviewFixtureSource struct {
@@ -197,22 +187,21 @@ func reviewCheckJSON(id int, head, status, conclusion string) string {
 
 func reviewRequest[P, R any](t *testing.T, b *githubBackend, method frame.TypedMethod[P, R], key string, request P) R {
 	t.Helper()
-	result, err := reviewResult(t, b, method, key, request)
+	result, err := githubResult(t, b, method, key, request)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return result
 }
 
-// reviewResult issues command "review-"+key, or queries when method is a query.
-func reviewResult[P, R any](t *testing.T, b *githubBackend, method frame.TypedMethod[P, R], key string, request P) (R, error) {
+func githubResult[P, R any](t *testing.T, b *githubBackend, method frame.TypedMethod[P, R], key string, request P) (R, error) {
 	t.Helper()
-	ctx, err := framecall.WithInvocation(t.Context(), framecall.Invocation{ID: "review-" + key, Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "github-owner"}})
+	ctx, err := framecall.WithInvocation(t.Context(), framecall.Invocation{ID: key, Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "github-owner"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if method.Method().Kind() == frame.Command {
-		return method.Command(ctx, b.exports[contribution], "review-"+key, request)
+		return method.Command(ctx, b.exports[contribution], key, request)
 	}
 	return method.Query(ctx, b.exports[contribution], request)
 }
@@ -250,7 +239,7 @@ func TestReviewWorkKeepsCommitEvidenceAndDiscussionAcrossRestart(t *testing.T) {
 	server := httptest.NewServer(source)
 	t.Cleanup(server.Close)
 	database := filepath.Join(t.TempDir(), "github.db")
-	owner := reviewBackend(t, server.URL, database, "")
+	owner := openGitHub(t, server, database, "")
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		t.Fatal(err)
@@ -306,8 +295,8 @@ func TestReviewWorkKeepsCommitEvidenceAndDiscussionAcrossRestart(t *testing.T) {
 		t.Fatalf("wrong publication acknowledgement: %+v", review)
 	}
 	owner.stop()
-	owner = reviewBackend(t, server.URL, database, "")
-	receipt, found := githubReceipt(t, owner, contracts.SubmitReview, "review-publish", publication)
+	owner = openGitHub(t, server, database, "")
+	receipt, found := githubReceipt(t, owner, contracts.SubmitReview, "publish", publication)
 	if !found || receipt.ID != 40 || source.reviewCount.Load() != 1 {
 		t.Fatalf("original publication was not recovered: found=%v calls=%d receipt=%+v", found, source.reviewCount.Load(), receipt)
 	}

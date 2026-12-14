@@ -1,226 +1,85 @@
 # Knowledge base
 
-Knowledge base owns imported user documents, revisions, deterministic Unicode-safe
-chunks and their vector index in `PLUGIN_DATA/knowledgebase.db`. Runtime owns model
-construction, embedding dispatch/evidence, execution, approval and accounting.
-The document catalog and citation reads load source material independently of
-its embeddings. Searches load vectors for shared documents and the requested
-Project. Development databases using the former combined snapshot schema
-require a fresh plugin data directory and reimport of the original material.
+[Build and enable the package](../README.md#build-a-distribution), configure
+Runtime's embedding role and open **Project research**. The library owns
+source documents, retained revisions, citations and their vector index in
+`PLUGIN_DATA/knowledgebase.db`. Reading a stored source requires no embedding.
 
-Build this package with the ordinary first-party builder documented in
-[`../README.md`](../README.md). Installation requires the built package, including
-its executable. Enable it and configure Runtime's embedding role before importing
-documents. Open **Project research** from a project home or the workspace view catalog.
+## Add source material
 
-The research inbox projects decisions that need recheck, unreadable PDF pages,
-and recent background Runs waiting for input or requiring review. It also reads
-the current Project background pause policy. Selecting a decision or source
-opens the retained revision. Selecting a Run opens its original Session, where
-the Runtime owns the pending reply or cancellation.
+- **Text or Markdown** uses UTF-8. A form feed starts a numbered page.
+  Import with `expectedRevision: 0` for a new ID. Replacing a document
+  requires its current revision and scope. To move a text document, use
+  the move operation. Deletion retires that identity.
+- **PDF** requires [Deliverables](../deliverables/README.md) in the same
+  Project. Enable it before Knowledge base captures its optional dependency.
+  Reconnect after changing the selected release. Render the native PDF and
+  paste its research reference into **Import a rendered PDF**. Use a complete
+  retained extraction. For a document without readable text, supply a
+  transcription of page 1. Correct other pages against the original preview.
+- **Visibility** includes shared documents and those in the selected Project.
+  Omitting the Project selects the shared library. A model can use only its
+  Run's captured Project. A PDF stays with the Project that granted access.
+  Archiving a Project leaves its documents intact.
 
-Open **Work inbox** from the workspace view catalog to see pending requests
-and execution issues across Sessions. The inbox reports no pending work only
-after both lists finish loading. It keeps items already found if a later page
-fails and shows that the check is incomplete. Select a question or approval
-to open its original conversation or Subagent transcript at the request.
-Select an execution issue to inspect the Run outcome. Expand a Project to see its pause policy,
-source gaps, claim rechecks and reviewed deliverables. Each research entry
-opens the exact retained revision. The view makes no changes to Runs, evidence,
-acceptances or files.
+See the [operation reference](package/io.github.tangerg.flame/contracts/API_REFERENCE.md)
+for typed requests. A shared text import can use the following input.
 
-## Operations and tools
+```json
+{
+  "content": {
+    "id": "guide-1",
+    "title": "Guide",
+    "source": "docs/guide.md",
+    "text": "Flame owns durable Runs."
+  },
+  "expectedRevision": 0
+}
+```
 
-The `knowledgebase-operations` contribution exports the Go-owned
-`flame.knowledgebase.v1` collection contract. Its generated descriptors and typed
-TypeScript bindings are in `io.github.tangerg.flame/contracts`. Use ordinary
-`plugins.call` or the generic CLI `plugins call --request ...` entrance with the
-installed contribution's exact release and contract.
+## Verify a claim
 
-- `flame.knowledgebase/import.v1` accepts `content` (`id`, `title`, `source`, `text`,
-  optional `project`) and `expectedRevision`. Zero creates a new identity.
-  Replacement requires the revision returned by list/import and the material's existing
-  Project scope. Omit `project` when replacing shared material. Use
-  `flame.knowledgebase/move.v1` to transfer a text material between Projects.
-  This example creates a shared guide with
-  `{"content":{"id":"guide-1","title":"Guide","source":"docs/guide.md","text":"Flame owns durable Runs."},"expectedRevision":0}`.
-- `flame.knowledgebase/list.v1` takes an optional `project` and reads document headers.
-- `flame.knowledgebase/read.v2` accepts a material `id`, optional `project` and
-  optional retained `revision`. The overview returns the source and index
-  identity, page count and any PDF extraction gaps. Request `page` for its
-  complete text, or `range` for exact inclusive lines within one page. A
-  single-line range can also select inclusive Unicode code-point columns. These
-  reads use retained material directly.
-- `flame.knowledgebase/read-table.v1` projects a fixed-layout table from the
-  exact material `id`, `revision`, inspected `header` page and line, and ordered
-  `ranges`. Each populated cell has exact inclusive, one-based Unicode code-point
-  columns on its source line. `knowledgebase_read_table` uses the same query and the
-  Run's captured Project.
-- `flame.knowledgebase/reindex.v1` accepts `id` and `expectedRevision`, rebuilds the
-  index from that exact stored revision and advances the document revision. A
-  concurrent edit or deletion refuses publication without replacing its result.
-- `flame.knowledgebase/search.v2` accepts a nonblank `query`, `limit` (1–8) and an optional
-  `project` and returns chunks with the document header, one-based chunk number,
-  starting page, line and Unicode code-point column, and cosine score.
-- `flame.knowledgebase/delete.v1` accepts `id` and `expectedRevision`. Deletion
-  removes content/index and retires the identity permanently. Import a new ID to
-  recreate a document; an old inspected revision cannot authorize a later incarnation.
+1. Search for relevant material, then open the source. A positive similarity
+   score is only a retrieval signal. Check the exact document revision, page
+   and inclusive line range. Single-line selections use one-based Unicode
+   code-point columns.
+2. For a fixed-width table select the header and ordered row ranges.
+   Inspect omitted rows and verify OCR values against the original page.
+3. Record the statement, reason and inspected citations. **Copy source link**
+   preserves the revision and selection. After a source edit, recheck changed
+   passages. A material moved outside the Project withdraws affected text
+   and links from that Project.
+4. Accept a deliverable against current claim revisions and the exact native
+   document revision. Revalidate after a change to either. A new head needs
+   a new acceptance. Use the `review-research-evidence` Skill to reuse a
+   reviewed method and inspect competing evidence.
 
-Document queries include shared material and the named Project's own documents.
-Omitting `project` selects the shared library. Listing research claims or accepted
-Work requires a `project`. A malformed Project ID returns `invalid_project`,
-and a whitespace-only search returns `invalid_search`.
-Another Project's document is reported as not found. Runtime owns the Project itself,
-so archiving one changes no document. Model Tools and the context contribution read
-within the calling Run's captured Project and never accept one from model arguments.
+**Work inbox** shows pending decisions and execution issues across Sessions.
+A partial scan retains earlier results and reports incomplete coverage.
+Open the original Session or child transcript to respond.
 
-`knowledgebase_search` calls the exact same retrieval use case as the typed query,
-including its host callback and explicit space-mismatch refusal.
-`knowledgebase_list_documents` reads the same private headers. Tools cannot change the
-corpus. `knowledgebase_read_document` uses the same overview and source selections.
-For a selection exceeding the Tool's read limit, request a narrower range. Use
-the accepted claim's citations to see which parts of a retrieved material were
-verified. `knowledgebase_read_research` reads the accepted method,
-claim revisions and native evidence for a Work ID and optional revision in
-the calling Run's Project. It uses the same recheck and withdrawal rules as
-the research view. Import, reindex and delete remain explicit durable commands.
+## Retrieval and recovery
 
-The corpus admits 32 active documents, each up to 131,072 Unicode code
-points. Paragraphs and fenced blocks are packed into chunks of at most 1,024
-code points. Larger blocks are split at that limit. Import and reindex call the
-embedding provider in batches of at most 32 chunks. The command publishes one
-material revision and its complete index only after every batch succeeds.
-Search uses one query embedding and a bounded scan of the private index.
-
-## Project research
-
-Import a UTF-8 text or Markdown file from the research view. A form-feed
-character separates numbered pages, including text extracted from a paginated
-source. A page reader shows line numbers so a citation can identify one
-document, revision, page and range. Accept a research statement by recording a
-reason and one or more inspected citations. A decision link opens that exact
-claim revision in the owning Project.
-
-Use **Copy source link** on accepted evidence to put the inspected revision,
-page and text selection in a report. Opening the link returns to that selection
-while the original source remains available to the Project. A later extraction
-correction leaves the link's original selection intact.
-
-Use **Inspect a table** after locating the heading and row lines in the page
-reader. For example, enter `1:3` for the header and `1:4-8` and `2:2-6` on
-separate lines for the body. The projection reads up to 256 lines and 16 columns
-from the selected revision. A tab or two consecutive whitespace characters
-separate columns in fixed-layout text. Repeated matching headings are omitted.
-Rows with a different column count and selections without readable text are
-listed with their source locations. Verify OCR cells against the original page
-before citing a value.
-
-When a document changes, the research view compares each cited range with the
-current text and retains the old passage and reason. Matching ranges stay
-current. Each replacement or move retains the previous source revision. After
-32 revisions have been retained, another change returns `capacity`. Moving
-a document preserves its index. A later move from the former Project returns
-`not_found`. The original Project's research view
-then omits the affected statement, reason and passages. The accept receipt
-contains the decision identity, revision and acceptance time.
-
-For a PDF in the same Project, import its native revision in Deliverables and
-render it there. Copy the research reference from that render and paste it into
-**Import a rendered PDF**. The Knowledgebase reads the selected installation's
-exact retained extraction through its declared dependency. It keeps its own
-indexed revision and original page count. Deliverables owns the render and
-native bytes. PDF text must fit the Knowledgebase code-point limit and come
-from a complete retained extraction. If the render has no readable text, enter
-a transcription of page 1 during import so the material can be indexed.
-
-From a material page, open the original render at that page and correct the
-extracted text. A correction advances only the indexed material revision.
-The research inbox follows pages that still lack usable text in that revision.
-The original render keeps its extraction gaps as evidence.
-The correction draft stays with the page during a refresh and keeps the
-revision where editing began. Loading newer page text replaces that draft.
-Historical citations keep their inspected text. Claims whose passages changed
-need a new acceptance. Import a newer native revision or render into the same
-material to review source changes. A PDF material remains in the Project
-that granted access to its native source.
-
-Research deliverable drafts keep the exact revision of each selected claim.
-If a selected revision becomes unavailable, remove it or explicitly select
-the current revision before accepting the work.
-
-Use the installed `review-research-evidence` skill to verify competing evidence
-and reuse an accepted research method in a new Project Session. Open the
-reviewed Work in Research deliverables to find its ID and revision. The Session
-can retrieve the original method and see which claims or report evidence need
-recheck.
-
-## Model context
+The corpus admits 32 active documents of up to 131,072 code points each.
+Indexing uses chunks up to 1,024 code points and batches up to 32 chunks.
+The [library](backend/library.go) publishes a revision and its complete index
+together. Changing the embedding provider, model or endpoint can yield
+`embedding_space_changed` even at the same dimension. Reindex the current
+revision from its stored content. Source reads remain available.
 
 Add `knowledgebase-context` to the ordered `flame.model-context.v3` composition
-through `plugins.setComposition`. Enablement alone does not select a composition.
-It retrieves four chunks visible in the request's captured `project`, using the final
-4,096 code points of the host-captured original `userMessage`. Host-added user-role catalogs cannot replace that input.
-A text-free input or empty corpus contributes nothing. Only `use: interaction`
-performs retrieval; utility and independent model calls contribute no material and
-perform no query embedding. The contribution contains role-free reference data;
-Runtime frames it as untrusted material after the conversation, preserving the
-stable instruction prefix and source/document/chunk citations. Authored messages and Session history
-remain unchanged. Callback/storage failures refuse preparation explicitly.
+using `plugins.setComposition` to enable automatic retrieval. Interaction calls
+use the last 4,096 code points of the original user message to retrieve four
+chunks. Runtime labels the material as untrusted reference data. Utility and
+independent calls perform no retrieval.
 
-Every embedding reply carries the actual provider/model/endpoint-derived vector
-space. Index publication captures that identity with its vectors. Search refuses
-`embedding_space_changed` after a role/endpoint change, even when dimensions match.
-Reindex existing documents at their current revisions to rebuild them from the
-original content already owned by the library; reads remain available throughout.
-Snapshots retain their exact `chunkEnds`, so source citations keep the boundaries
-used for indexing. Reindexing is the explicit boundary for changing those chunks.
-Snapshots require valid `chunkEnds`. A positive cosine score admits a candidate,
-but does not by itself establish that its excerpt answers the question.
+Import and reindex admit the original command before embedding. A stale
+revision fails before model work. On an uncertain response, read the original
+receipt. That lookup never embeds again. Preserve incompatible development
+stores separately and reimport into a fresh one.
 
-## Durable publication
+## Development
 
-Import first retains the original admitted JSON in the private command table.
-Reindex shares this exact admission and publication workflow. Its original ID and
-revision bind the captured stored text; recovery never captures a later revision
-or repeats embedding. A missing or stale document refuses before model dispatch.
-Only its first admission may invoke embedding. The document/index and success or
-known refusal receipt commit atomically after that exchange. Reconciliation reads
-the original receipt without embedding again, including after restart or a later
-revision. Changed original JSON conflicts with the retained identity. An uncertain
-embedding/commit remains unconfirmed; absence of a receipt cannot authorize replay.
-Database corruption is a protocol failure, not a business refusal.
-
-Generate contracts from the repository workspace with
-`make generate`. Run the backend's tests from
-the workspace with `go test ./plugins/knowledgebase/backend/... -count=1`.
-
-## Research deliverables
-
-In Project Research, accept work against current claim revisions and an exact
-document revision. The document provider checks Project access and verifies
-the original bytes. A new head requires fresh acceptance. The research procedure has an
-immutable content version that can be reused by another work item.
-Repeating an acceptance command returns its original receipt, including the reason
-for a refused submission. Submit corrected input under a new command identity.
-
-Revalidate to check the original page lines and current native head. Work with
-changed inputs needs a new acceptance. If a cited material is moved out of the
-Project, the affected work hides its derived text and links. Open the latest
-authorized revision in Deliverables to download the editable native file.
-Enable Deliverables before Knowledge Base captures its optional dependency.
-After installing or changing that dependency, reconnect Knowledge Base to
-capture the current release.
-
-## Contract publication
-
-The plugin's `contractgen/` program owns its Portable definition. `make generate`
-from the repository root refreshes `contracts/contract.generated.go` before the
-package and client projections. Handwritten DTOs and schema hooks in
-`internal/wire` remain independent of that generated descriptor. The backend and
-exported author implementation bind the published contract with `plugincontract.BindMethod`;
-an author's local `go generate` refreshes projections without redefining identity
-from relocated Go types.
-The [Go plugin SDK](../../sdk/go/plugin/researchartifact) supplies the
-Research Artifact methods and descriptor. Each provider is selected by its
-captured installation and release. The exported author project includes the
-descriptor and binds the same SDK methods.
+The [contract publisher](contractgen) owns generated descriptors and bindings.
+From the repository root run `make generate` after contract changes and
+`go test -count=1 ./plugins/knowledgebase/backend/...` to test the backend.

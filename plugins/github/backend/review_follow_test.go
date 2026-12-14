@@ -109,7 +109,7 @@ func (f *followFixture) connect(t *testing.T) *githubBackend {
 	for name, value := range f.env {
 		t.Setenv(name, value)
 	}
-	return reviewBackend(t, f.server.URL, f.database, f.gitOrigin)
+	return openGitHub(t, f.server, f.database, f.gitOrigin)
 }
 
 func (f *followFixture) read(t *testing.T, b *githubBackend, revision string) wire.ReviewWork {
@@ -283,7 +283,7 @@ func TestReviewPublicationRejectsNewHeadAndRecoversOriginalReceipt(t *testing.T)
 	draft := publish
 	draft.Body = new("Still waiting to publish this B draft.")
 	f.source.headIndex.Store(2)
-	_, err := reviewResult(t, b, f.contracts.SubmitReview, "stale-draft", draft)
+	_, err := githubResult(t, b, f.contracts.SubmitReview, "stale-draft", draft)
 	refusal, known := frame.RefusalOf(err)
 	if !known || refusal.Code != "conflict" || f.source.reviewCount.Load() != 1 {
 		t.Fatalf("stale draft reached GitHub or returned the wrong outcome: writes=%d error=%v", f.source.reviewCount.Load(), err)
@@ -291,7 +291,7 @@ func TestReviewPublicationRejectsNewHeadAndRecoversOriginalReceipt(t *testing.T)
 	b.stop()
 	b = f.connect(t)
 	replay := reviewRequest(t, b, f.contracts.SubmitReview, "published", publish)
-	receipt, found := githubReceipt(t, b, f.contracts.SubmitReview, "review-published", publish)
+	receipt, found := githubReceipt(t, b, f.contracts.SubmitReview, "published", publish)
 	if !found || !reflect.DeepEqual(receipt, first) ||
 		!reflect.DeepEqual(replay, first) || f.source.reviewCount.Load() != 1 {
 		t.Fatalf("original receipt did not survive the new head and restart: found=%v writes=%d replay=%+v",

@@ -30,7 +30,7 @@ func TestConditionalResponseEvictionCountsUTF8HeaderBytes(t *testing.T) {
 		_, _ = w.Write(body)
 	}))
 	defer upstream.Close()
-	owner := reviewBackend(t, upstream.URL, filepath.Join(t.TempDir(), "github.db"), "")
+	owner := openGitHub(t, upstream, filepath.Join(t.TempDir(), "github.db"), "")
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		t.Fatal(err)
