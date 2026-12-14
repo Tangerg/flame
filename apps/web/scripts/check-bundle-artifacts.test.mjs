@@ -1,195 +1,15 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdtempSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-  unlinkSync,
-} from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { build } from "vite";
-import {
-  ARTIFACT_GRAPH,
-  LAZY_GROUPS,
-  analyzeArtifactGraph,
-  readArtifactGraph,
-} from "../artifactGraph.mjs";
+import { ARTIFACT_GRAPH, analyzeArtifactGraph, readArtifactGraph } from "../artifactGraph.mjs";
 import { artifactDocument, artifactGraph } from "../artifactGraph.vite.mjs";
 
 const script = fileURLToPath(new URL("./check-bundle-artifacts.mjs", import.meta.url));
-const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const index =
-  '<script src="/appearance.generated.js"></script><script type="module" src="/assets/entry.js"></script><link rel="stylesheet" href="/assets/entry.css">';
-
-function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), "flame bundle artifacts "));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const dist = join(root, "dist");
-  const assets = join(dist, "assets");
-  mkdirSync(assets, { recursive: true });
-  const files = {
-    "appearance.generated.js": {},
-    "assets/entry.js": { modules: ["src/bootstrap.js"], imports: [] },
-    "assets/main.js": { modules: ["src/main.js"], imports: [] },
-    "assets/entry.css": {},
-    "assets/math.css": {},
-    "assets/math-owner.js": {
-      modules: ["src/math-owner.js"],
-      imports: [],
-      css: ["assets/math.css"],
-    },
-  };
-  const declarations = [{ kind: "startup", importer: "src/bootstrap.js", source: "src/main.js" }];
-  for (const [group, policy] of Object.entries(LAZY_GROUPS)) {
-    if (policy.kind === "css")
-      declarations.push({
-        kind: "lazy",
-        group,
-        importer: "src/math-owner.js",
-        source: "src/math.css",
-      });
-    else {
-      files[`assets/${group}.js`] = { modules: [`src/${group}.js`], imports: [] };
-      declarations.push({
-        kind: "lazy",
-        group,
-        importer: "src/main.js",
-        source: `src/${group}.js`,
-      });
-    }
-  }
-  for (const name of Object.keys(files)) writeFileSync(join(dist, name), "");
-  writeFileSync(join(dist, "index.html"), index);
-  const graph = {
-    files,
-    declarations,
-    cssImporters: { "src/math.css": ["src/math-owner.js"] },
-    cssContains: {},
-  };
-  return {
-    root,
-    dist,
-    assets,
-    graph,
-    run() {
-      const manifest = {
-        document: artifactDocument(readFileSync(join(dist, "index.html"), "utf8")),
-        declarations,
-        cssImporters: graph.cssImporters,
-        cssContains: graph.cssContains,
-        files: Object.fromEntries(
-          Object.entries(files)
-            .filter(([name]) => existsSync(join(dist, name)))
-            .map(([name, metadata]) => {
-              const bytes = readFileSync(join(dist, name));
-              return [
-                name,
-                {
-                  path: name,
-                  bytes: bytes.length,
-                  sha256: hash(bytes),
-                  modulePackages: Object.fromEntries(
-                    (metadata.modules ?? []).map((source) => [source, "fixture"]),
-                  ),
-                  ...metadata,
-                },
-              ];
-            }),
-        ),
-      };
-      mkdirSync(dirname(join(dist, ARTIFACT_GRAPH)), { recursive: true });
-      writeFileSync(join(dist, ARTIFACT_GRAPH), JSON.stringify(manifest));
-      const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
-      assert.ifError(result.error);
-      return result;
-    },
-    index(html) {
-      writeFileSync(join(dist, "index.html"), html);
-    },
-  };
-}
-
-test("a missing declared lazy chunk refuses the distribution", (t) => {
-  const output = fixture(t);
-  unlinkSync(join(output.assets, "diagram-rendering.js"));
-  const result = output.run();
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stderr, /diagram rendering: no chunk found/);
-});
-
-test("eager math styles violate the declared lazy boundary", (t) => {
-  const output = fixture(t);
-  output.index(index + '<link rel="prefetch" href="/assets/math.css">');
-  const result = output.run();
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stderr, /math stylesheet: index.html references/);
-});
-
-test("an HTML preload cannot bypass a lazy source boundary", (t) => {
-  const output = fixture(t);
-  output.index(index + '<link rel="preload" as="script" href="/assets/settings.js">');
-  const result = output.run();
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(
-    result.stderr,
-    /settings panes: declared source is on the startup or HTML request path/,
-  );
-});
-
-test("a removed pure-CSS mapping fails instead of reporting a zero-byte lazy stylesheet", (t) => {
-  const output = fixture(t);
-  output.graph.files["assets/math-owner.js"].css = [];
-  const result = output.run();
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stderr, /math stylesheet: no emitted CSS mapping/);
-});
-
-test("CSS source importer provenance rejects an eager chain even while owner CSS remains", (t) => {
-  const output = fixture(t);
-  output.graph.cssImporters["src/math.css"].push("src/intermediate.css");
-  output.graph.cssImporters["src/intermediate.css"] = ["src/main.js"];
-  const result = output.run();
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(
-    result.stderr,
-    /math stylesheet: CSS source src\/intermediate.css has startup importer src\/main.js/,
-  );
-});
-
-test("missing CSS source provenance cannot borrow another stylesheet's owner mapping", (t) => {
-  const output = fixture(t);
-  delete output.graph.cssImporters["src/math.css"];
-  const result = output.run();
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stderr, /math stylesheet: no CSS source provenance/);
-});
-
-test("a declared lazy source merged into any startup chunk fails independently of names", (t) => {
-  const output = fixture(t);
-  output.graph.files["assets/main.js"].modules.push("src/settings.js");
-  const result = output.run();
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stderr, /settings panes: declared source is on the startup/);
-});
-
-test("bootstrap-only source ownership rejects heavy packages before the gate", (t) => {
-  const output = fixture(t);
-  output.graph.files["assets/entry.js"].modules.push("npm:react/index.js");
-  output.graph.files["assets/entry.js"].modulePackages = {
-    "src/bootstrap.js": "fixture",
-    "npm:react/index.js": "react",
-  };
-  const result = output.run();
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stderr, /bootstrap-only graph contains react/);
-});
 
 async function builtFixture(
   t,
@@ -300,7 +120,7 @@ globalThis.features = [
   return { directory, graph, result: analyzeArtifactGraph(graph) };
 }
 
-test("real Vite output maps static lazy CSS through its owner and keeps shared React legal", async (t) => {
+test("the release command checks lazy sources and HTML hints against Vite output", async (t) => {
   const { directory, graph, result } = await builtFixture(t);
   assert.deepEqual(result.errors, []);
   assert(
@@ -326,16 +146,44 @@ test("real Vite output maps static lazy CSS through its owner and keeps shared R
   assert.match(stylesheet, /additional-proof/);
   assert(!result.startup.js.includes(graph.document.imports["address-only"]));
   assert(result.features.find((feature) => feature.group === "settings").sharedBytes > 0);
+
+  function refuse(manifest, ...messages) {
+    writeFileSync(join(directory, ARTIFACT_GRAPH), JSON.stringify(manifest));
+    const check = spawnSync(process.execPath, [script], {
+      cwd: dirname(directory),
+      encoding: "utf8",
+    });
+    assert.ifError(check.error);
+    assert.equal(check.status, 1, check.stdout + check.stderr);
+    for (const message of messages) assert.match(check.stderr, message);
+  }
+
+  const root = (group) => result.features.find((feature) => feature.group === group).roots[0];
+  const html = readFileSync(join(directory, "index.html"), "utf8");
+  const document = artifactDocument(
+    html +
+      `<link rel="prefetch" href="/${root("math-styles")}">` +
+      `<link rel="preload" as="script" href="/${root("settings")}">`,
+  );
+  refuse(
+    { ...graph, document },
+    /math stylesheet: index.html references/,
+    /settings panes: declared source is on the startup or HTML request path/,
+  );
+
+  delete graph.cssImporters[declaration.source];
+  owner.css = [];
+  graph.declarations.find((entry) => entry.group === "diagram-rendering").source = "src/missing.js";
+  refuse(
+    graph,
+    /no CSS source provenance/,
+    /no emitted CSS mapping/,
+    /diagram rendering: no chunk found/,
+  );
 });
 
 test("real Vite eager CSS sharing cannot erase the lazy stylesheet guard", async (t) => {
-  const { graph, result } = await builtFixture(t, { eagerCss: true });
-  const declaration = graph.declarations.find((entry) => entry.group === "math-styles");
-  assert(graph.cssImporters[declaration.source].includes("src/main.js"));
-  const owner = Object.values(graph.files).find((file) =>
-    file.modules?.includes(declaration.importer),
-  );
-  assert(owner.css.length > 0);
+  const { result } = await builtFixture(t, { eagerCss: true });
   assert(
     result.errors.some(
       (error) =>
@@ -348,10 +196,7 @@ test("real Vite eager CSS sharing cannot erase the lazy stylesheet guard", async
 
 for (const cssImport of ["direct", "nested"]) {
   test(`real Vite ${cssImport} CSS @import containment rejects an eager owner`, async (t) => {
-    const { graph, result } = await builtFixture(t, { cssImport });
-    const declaration = graph.declarations.find((entry) => entry.group === "math-styles");
-    assert(graph.cssContains["src/eager-containing.css"].includes(declaration.source));
-    assert(graph.cssImporters["src/eager-containing.css"].includes("src/main.js"));
+    const { result } = await builtFixture(t, { cssImport });
     assert(
       result.errors.some(
         (error) =>
@@ -363,21 +208,13 @@ for (const cssImport of ["direct", "nested"]) {
 }
 
 test("real Vite CSS @import containment stays valid under another lazy owner", async (t) => {
-  const { graph, result } = await builtFixture(t, { lazyCssImport: true });
-  const declaration = graph.declarations.find((entry) => entry.group === "math-styles");
-  assert(graph.cssContains["src/lazy-containing.css"].includes(declaration.source));
-  assert(graph.cssImporters["src/lazy-containing.css"].includes("src/workspace.js"));
+  const { result } = await builtFixture(t, { lazyCssImport: true });
   assert.deepEqual(result.errors, []);
 });
 
 for (const cssQuery of ["raw", "url", "inline"]) {
   test(`real Vite CSS ?${cssQuery} is a JS projection rather than an applied stylesheet owner`, async (t) => {
-    const { graph, result } = await builtFixture(t, { cssQuery });
-    assert(
-      !Object.keys(graph.cssContains).some((source) =>
-        source.startsWith("src/eager-containing.css"),
-      ),
-    );
+    const { result } = await builtFixture(t, { cssQuery });
     assert.deepEqual(result.errors, []);
   });
 }

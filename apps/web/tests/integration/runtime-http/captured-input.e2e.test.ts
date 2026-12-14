@@ -78,11 +78,16 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     try {
       expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
       const prompt = "    E2E_RUN example()\n        return result\n\n";
-      const next = "Unsent follow-up";
+      const next = "Review @";
       const observedSessions: string[] = [];
-      composer.access.checkpoint(DraftContent.fromText(prompt));
+      const { startFileReference } = composer.store.getState();
       composer.access.captureAddReference()({ label: "notes.txt:1", text: "Captured context" });
+      startFileReference("Review");
+      expect(composer.access.captureSubmission().draft.value).toBe("");
+      composer.access.checkpoint(DraftContent.fromText(prompt));
+      startFileReference("Review");
       const submission = composer.access.captureSubmission();
+      expect(submission.draft.value).toBe(prompt);
       const original = submission.draft.toInput();
       submitComposer({
         submission,
@@ -100,7 +105,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       expect(composer.access.captureSubmission().draft.isEmpty).toBe(true);
       await within(replied.promise, "the Runtime replying to the original input");
       expect(observedSessions).toEqual([]);
-      composer.access.checkpoint(composer.access.captureSubmission().draft.content.append(next));
+      startFileReference("Review");
       release.resolve();
       await within(settled.promise, "the Web receiving the captured input receipt");
       const snapshot = await fixture.client.sessions.snapshot({ sessionId });

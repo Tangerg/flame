@@ -23,29 +23,17 @@ function messageParts(source: string) {
   return paragraph.children;
 }
 
-it("opens the full path in a quoted file reference from an existing message", () => {
-  const path = "Delivery notes/Studio South/Weekly summary/README.md";
-  const mention = `@"${path}"`;
-  expect(messageParts(`Read ${mention} today.`)).toMatchObject([
-    { type: "text", value: "Read " },
-    {
-      type: "link",
-      data: { hProperties: { dataFileRef: path } },
-      children: [{ type: "text", value: mention }],
-    },
-    { type: "text", value: " today." },
-  ]);
-});
-
 it("preserves Markdown punctuation and escaped characters in a selected file name", () => {
   const path = String.raw`Studio "[North]"\_draft_/README.md`;
   const source = DraftContent.of([{ kind: "file", path }]).text;
-  expect(messageParts(source)).toMatchObject([
+  expect(messageParts(`Read ${source} today.`)).toMatchObject([
+    { type: "text", value: "Read " },
     {
       type: "link",
       data: { hProperties: { dataFileRef: path } },
       children: [{ type: "text", value: source }],
     },
+    { type: "text", value: " today." },
   ]);
 });
 

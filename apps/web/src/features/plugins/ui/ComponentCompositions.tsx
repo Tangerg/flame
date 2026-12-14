@@ -16,7 +16,7 @@ import {
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
-import { usePackages } from "@/features/plugins/adapters/packages";
+import { operationBinding, usePackages } from "@/features/plugins/adapters/packages";
 import {
   ComponentModules,
   type LoadedComponent,
@@ -148,11 +148,7 @@ export class ComponentCompositions {
             `Component composition cycle: ${[...ancestry, reference].map(identity).join(" -> ")}`,
           );
         assertCapturedScope(entry.scope, context);
-        const contribution = installation.selected.contributions.find(
-          (row) => row.id === entry.contribution,
-        );
-        if (entry.contribution && !contribution)
-          throw new Error("The composed component's callable contribution is unavailable.");
+        const operations = operationBinding(installation, entry);
         const loaded = await settleBeforeAbort(
           this.modules.component(
             this.moduleScope,
@@ -171,14 +167,7 @@ export class ComponentCompositions {
           key: `${binding.installationId}/${binding.digest}/${binding.contribution}`,
           reference,
           value,
-          binding: contribution
-            ? {
-                installationId: binding.installationId,
-                digest: binding.digest,
-                contribution: contribution.id,
-                contract: contribution.contract,
-              }
-            : undefined,
+          binding: operations,
         };
       }),
     );

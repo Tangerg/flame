@@ -8,6 +8,7 @@ import {
   type MethodInputs,
   type MethodOutputs,
 } from "../../../../../plugins/workspace-console/package/io.github.tangerg.flame/contracts/methods.generated";
+import { operationBinding } from "@/features/plugins/adapters/packages";
 import { useRuntimeFixture } from "./fixture";
 import { collectRunEvents, originalOpeningEvents, within } from "./observation";
 
@@ -110,26 +111,13 @@ describe("Workspace Console through the installed package", () => {
 
   async function open(surface: "terminal" | "browser", sessionId?: string, resume?: string) {
     const installation = await fixture.getInstallation(installedID);
-    expect(installation.selected.components.map(({ id }) => id).sort()).toEqual([
-      "browser",
-      "terminal",
-    ]);
-    expect(installation.selected.components.find(({ id }) => id === surface)).toMatchObject({
-      placement: "workspaceView",
-      material: surface,
-    });
-    const contribution = installation.selected.contributions.find(({ id }) => id === "console");
-    if (!contribution) throw new Error("Workspace Console has no callable contribution");
+    const component = installation.selected.components.find(({ id }) => id === surface)!;
+    expect(component).toMatchObject({ placement: "workspaceView", material: surface });
     const lifetime = new AbortController();
     onTestFinished(() => lifetime.abort());
     const binding = bindOperations<MethodInputs, MethodOutputs>(
       {
-        binding: {
-          installationId: installation.id,
-          digest: installation.selected.digest,
-          contribution: contribution.id,
-          contract: contribution.contract,
-        },
+        binding: operationBinding(installation, component),
         runtime: fixture.client,
         signal: lifetime.signal,
         track: (call) => call(lifetime.signal),

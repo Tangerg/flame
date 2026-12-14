@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createFlameClient,
+  type FlameClient,
   createHttpTransport,
   mutationSettlementIsUnknown,
 } from "@flame/runtime-client";
@@ -11,26 +12,32 @@ import {
 } from "@flame/runtime-client/wire";
 import { METHODS } from "../../../../../plugins/memory/component/methods";
 import { bindMemoryOperations } from "../../../../../plugins/memory/component/memoryOperations";
-import type { AddV3Output } from "../../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
+import type {
+  AddV3Output,
+  MethodInputs,
+} from "../../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
+import { operationBinding } from "@/features/plugins/adapters/packages";
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
-import { within } from "./observation";
+import { nextRuntimeEvent, watchRuntimeEvents, within } from "./observation";
+import { faultUnaryResponse } from "./transportFaults";
 
 describe("Memory commands over Runtime HTTP", () => {
-  const fixture = useRuntimeFixture("memory", { packages: ["memory"] });
+  const fixture = useRuntimeFixture("memory", { packages: ["memory", "providers"] });
 
-  it("recovers the original saved Memory after the authoring client closes", async () => {
+  function bindView(runtime: FlameClient, signal: AbortSignal) {
     const installation = fixture.initialManagedInstallation("memory");
     const component = installation.selected.components.find(({ id }) => id === "memory")!;
-    const contribution = installation.selected.contributions.find(
-      ({ id }) => id === component.contribution,
-    )!;
-    const binding = {
-      installationId: installation.id,
-      digest: installation.selected.digest,
-      contribution: contribution.id,
-      contract: contribution.contract,
-    };
+    expect(component.scope).toBe("client");
+    return bindMemoryOperations({
+      binding: operationBinding(installation, component),
+      runtime,
+      signal,
+      track: (operation) => operation(signal),
+    });
+  }
+
+  it("recovers the original saved Memory after the authoring client closes", async () => {
     const storage = new MemoryMutationStorage();
     const originalLifetime = new AbortController();
     const replacementLifetime = new AbortController();
@@ -64,15 +71,7 @@ describe("Memory commands over Runtime HTTP", () => {
         }),
         { capabilities: () => fixture.negotiated, mutationStorage: storage },
       );
-      return {
-        runtime,
-        memory: bindMemoryOperations({
-          binding,
-          runtime,
-          signal,
-          track: (operation) => operation(signal),
-        }),
-      };
+      return { runtime, memory: bindView(runtime, signal) };
     };
     const first = openClient(originalLifetime.signal);
     let second: ReturnType<typeof openClient> | undefined;
@@ -94,12 +93,20 @@ describe("Memory commands over Runtime HTTP", () => {
 
       second = openClient(replacementLifetime.signal);
       const pending = second.memory.originalCommand();
-      if (pending?.state !== "recoverable") throw new Error("the replacement client lost the original command");
+      if (pending?.state !== "recoverable")
+        throw new Error("the replacement client lost the original command");
       expect(pending).toMatchObject({ method: METHODS.add, idempotencyKey: original.key });
+      const retained = await second.runtime.plugins.getCommand({
+        namespace: fixture.negotiated.limits.idempotency.namespace,
+        key: original.key,
+      });
+      expect(second.runtime.plugins.commands()[0]?.binding).toEqual(retained.route);
+      expect(retained.route).not.toHaveProperty("input");
       expect(second.memory.submit(METHODS.add, input)).toBeUndefined();
       expect(delivered).toEqual([original.key]);
       await expect(pending.recover()).resolves.toEqual(original.result);
       expect(second.memory.originalCommand()).toBeUndefined();
+      expect(storage.size).toBe(0);
       expect(delivered).toEqual([original.key, original.key]);
 
       const saved = await second.memory.query(METHODS.list, {
@@ -107,9 +114,11 @@ describe("Memory commands over Runtime HTTP", () => {
         cwd: "",
         cursor: "",
       });
-      expect(saved.rows).toEqual([
-        expect.objectContaining({ id: original.result.item.id, content: input.content }),
-      ]);
+      expect(saved.rows).toEqual([original.result.item]);
+      const { id, revision } = original.result.item;
+      await expect(
+        second.memory.submit(METHODS.delete, { id, expectedRevision: revision }),
+      ).resolves.toEqual({});
     } finally {
       originalLifetime.abort();
       replacementLifetime.abort();
@@ -117,6 +126,112 @@ describe("Memory commands over Runtime HTTP", () => {
       await outstanding;
       await first.runtime.close();
       await second?.runtime.close();
+    }
+  }, 30_000);
+
+  it("keeps scoped facts and their revisions through duplicate saves, lost replies and withdrawal", async () => {
+    const lifetime = new AbortController();
+    const view = bindView(fixture.client, lifetime.signal);
+    const cwd = fixture.root;
+    const project = { scope: "project" as const, cwd, content: "Project fact" };
+    const read = async (scope: "project" | "user") => {
+      const page = await view.query(METHODS.list, {
+        scope,
+        cwd: scope === "project" ? cwd : "",
+        cursor: "",
+      });
+      expect(page.nextCursor).toBe("");
+      return page.rows;
+    };
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["plugins.dataChanged", "sessions.changed"],
+    });
+    const changed = () => nextRuntimeEvent(events, "plugins.dataChanged");
+    async function recover<M extends typeof METHODS.update | typeof METHODS.delete>(
+      method: M,
+      input: MethodInputs[M],
+    ) {
+      const fault = faultUnaryResponse("plugins.call", "afterCommit");
+      const client = fixture.createRuntimeClient(fault.fetch);
+      try {
+        const memory = bindView(client, lifetime.signal);
+        await expect(memory.submit(method, input)).rejects.toSatisfy(mutationSettlementIsUnknown);
+        expect(fault.attempts()).toBe(1);
+        const pending = memory.originalCommand();
+        if (pending?.state !== "recoverable" || pending.method !== method)
+          throw new Error("Memory lost the original command");
+        const receipt = await pending.recover();
+        expect(fault.attempts()).toBe(2);
+        expect(memory.originalCommand()).toBeUndefined();
+        await changed();
+        return receipt;
+      } finally {
+        await client.close();
+      }
+    }
+    try {
+      const added = await view.submit(METHODS.add, project);
+      if (!added?.changed) throw new Error("the project fact was not saved");
+      const { item } = added;
+      expect(item).toMatchObject({
+        scope: project.scope,
+        content: project.content,
+        origin: "user",
+        status: "active",
+        pinned: false,
+      });
+      await changed();
+      await expect(view.submit(METHODS.add, project)).resolves.toEqual({ changed: false, item });
+      await changed();
+      const marker = await fixture.client.sessions.create({
+        workspace: { path: cwd },
+        title: "After duplicate save",
+      });
+      expect(await within(events.next(), "change after duplicate save")).toMatchObject({
+        done: false,
+        value: { type: "sessions.changed", sessionIds: expect.arrayContaining([marker.id]) },
+      });
+
+      const user = await view.submit(METHODS.add, { scope: "user", cwd: "", content: "User fact" });
+      if (!user?.changed) throw new Error("the user fact was not saved");
+      expect(user.item).toMatchObject({ scope: "user", origin: "user", status: "active" });
+      await changed();
+      expect(await read("user")).toEqual([user.item]);
+      expect(await read("project")).toEqual([item]);
+
+      const edit = {
+        id: item.id,
+        expectedRevision: item.revision,
+        content: "Corrected fact",
+        pinned: true,
+      };
+      const receipt = await recover(METHODS.update, edit);
+      const [updated] = await read("project");
+      if (!updated) throw new Error("lost the corrected fact");
+      expect(updated).toEqual(receipt);
+      expect(updated).toMatchObject({ id: item.id, content: edit.content, pinned: true });
+      const target = { id: item.id, expectedRevision: updated.revision };
+      await expect(
+        view.submit(METHODS.review, { ...target, decision: "approve" }),
+      ).rejects.toMatchObject({ code: "not_pending" });
+
+      const installationId = fixture.initialManagedInstallation("memory").id;
+      await fixture.client.plugins.setEnablement({ installationId, enabled: false });
+      try {
+        await expect(read("project")).rejects.toMatchObject({ data: { type: "plugin_disabled" } });
+      } finally {
+        await fixture.client.plugins.setEnablement({ installationId, enabled: true });
+      }
+      expect(await read("project")).toEqual([updated]);
+      await expect(recover(METHODS.delete, target)).resolves.toEqual({});
+      await expect(
+        view.submit(METHODS.delete, { id: user.item.id, expectedRevision: user.item.revision }),
+      ).resolves.toEqual({});
+      await changed();
+      expect(await read("project")).toEqual([]);
+      expect(await read("user")).toEqual([]);
+    } finally {
+      lifetime.abort();
     }
   }, 30_000);
 });

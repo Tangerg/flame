@@ -1,17 +1,22 @@
-import {
-  addInstalledMemory,
-  captureMemoryBinding,
-  deleteInstalledMemory,
-  readInstalledMemory,
-} from "./memoryOperations";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { componentExport, hostModuleProfile } from "@flame/component-sdk/runtime-profile";
-import { defineUnit, FrameError, Service } from "@frame/sdk";
+import { defineUnit, FrameError, Lifetime, Service } from "@frame/sdk";
 import { connectRealm } from "@frame/sdk/browser";
-import { mutationSettlementIsUnknown, RpcError } from "@flame/runtime-client";
+import {
+  mutationSettlementIsUnknown,
+  RpcError,
+  type PluginCommandChange,
+  type PluginRecoveryResolution,
+} from "@flame/runtime-client";
 import { HTTP_HEADERS, type PluginBrowserSession } from "@flame/runtime-client/wire";
+import { trackComponentWork } from "@/features/plugins/adapters/componentLifetime";
+import { METHODS } from "../../../../../plugins/deliverables/contracts/methods";
+import { bindDeliverableOperations } from "../../../../../plugins/deliverables/component/operations";
+import type { Revision } from "../../../../../plugins/deliverables/component/types";
+import { faultUnaryResponse } from "./transportFaults";
+import { operationBinding } from "@/features/plugins/adapters/packages";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
@@ -26,7 +31,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       .filter((item) => item.enabled)
       .flatMap((item) => item.selected.components)
       .filter((entry) => entry.placement === "workspaceView" && entry.scope === "workspace");
-    for (const role of ["files", "worktrees"]) {
+    for (const role of ["files", "worktrees", "diff"]) {
       expect(workspaceViews.filter((view) => view.material === role)).toHaveLength(1);
     }
     const defaultTrajectory = packages.find((item) => item.selected.name === "flame.trajectory")!;
@@ -205,7 +210,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       key: crypto.randomUUID(),
     };
     const { code, stderr } = await fixture.startCLI([
-      "plugins", "retire-command", "--request", JSON.stringify(request),
+      "plugins",
+      "retire-command",
+      "--request",
+      JSON.stringify(request),
     ]).done;
     expect(code, stderr).toBe(0);
     expect(stderr).toBe("");
@@ -213,6 +221,84 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       data: { type: "plugin_command_retired" },
     });
   });
+
+  it("delivers the committed revision to the original matching view after recovery", async () => {
+    const installed = (await fixture.client.plugins.list()).data.find(
+      ({ selected }) => selected.name === "flame.deliverables",
+    );
+    if (!installed?.enabled) throw new Error("the distribution did not enable Deliverables");
+    const component = installed.selected.components.find(({ id }) => id === "deliverables")!;
+
+    const fault = faultUnaryResponse("plugins.call", "afterCommit");
+    let disconnected = true;
+    const client = fixture.createRuntimeClient((url, init) => {
+      if (!disconnected) return fetch(url, init);
+      if (fault.attempts() !== 0) throw new Error("the reply remains unavailable");
+      return fault.fetch(url, init);
+    });
+    const lifetime = new Lifetime("deliverables");
+    const settlements: PluginRecoveryResolution<Revision>[] = [];
+    const unrelated: unknown[] = [];
+    const announcements: PluginCommandChange[] = [];
+    const stop = client.plugins.subscribeCommands((change) => {
+      if (change.type === "resolved") announcements.push(change);
+    });
+    try {
+      const view = bindDeliverableOperations({
+        binding: operationBinding(installed, component),
+        runtime: client,
+        signal: lifetime.signal,
+        track: (operation) => trackComponentWork(lifetime, lifetime.signal, operation),
+      });
+      const title = "Receipt belongs to the original Deliverables view";
+      const command = view.command(METHODS.create, {
+        title,
+        format: "docx",
+        contentJSON: JSON.stringify({
+          title,
+          blocks: [{ type: "paragraph", runs: [{ text: "Committed once" }] }],
+        }),
+        provenance: { sources: [], assumptions: [], units: "", reproduction: "" },
+      });
+      const id = command.idempotencyKey;
+      view.observeRecovery(METHODS.create, id, (resolution) => settlements.push(resolution));
+      view.observeRecovery(METHODS.copy, id, (resolution) => unrelated.push(resolution));
+      await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
+      expect(settlements).toEqual([]);
+      disconnected = false;
+      const original = client.plugins
+        .commands()
+        .find(({ idempotencyKey }) => idempotencyKey === id);
+      if (original?.state !== "recoverable")
+        throw new Error("the original create was not retained");
+
+      const decoderFailure = new Error("the recovering caller cannot read the result");
+      await expect(
+        original.recover(() => {
+          throw decoderFailure;
+        }),
+      ).rejects.toBe(decoderFailure);
+      const [resolution] = settlements;
+      expect(settlements).toHaveLength(1);
+      if (resolution?.type !== "confirmed")
+        throw new Error("the originating view did not receive confirmation");
+      const retained = await view.query(METHODS.list, { limit: 10 });
+      const documents = retained.entries.filter((entry) => entry.title === title);
+      expect(documents).toMatchObject([
+        { id: resolution.output.documentId, head: resolution.output.id },
+      ]);
+      expect(client.plugins.commands()).toEqual([]);
+      expect(unrelated).toEqual([]);
+      expect(announcements).toEqual([
+        { type: "resolved", idempotencyKey: id, resolution: { type: "confirmed" } },
+      ]);
+    } finally {
+      stop();
+      const outcome = await lifetime.close();
+      await client.close();
+      expect(outcome).toMatchObject({ status: "released", failures: [] });
+    }
+  }, 30_000);
 
   it("admits plugins after SIGKILL while a vanished window still holds a component", async () => {
     const installation = (await fixture.client.plugins.list()).data.find(
@@ -305,48 +391,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     );
     expect(restored?.presentation).toBe("admitted");
   }, 60_000);
-
-  it("reads the shipped Memory backend page and resumes private facts after withdrawal", async () => {
-    const installation = fixture.initialManagedInstallation("memory");
-    const binding = await captureMemoryBinding(fixture.client);
-    const release = { installationId: installation.id, digest: installation.selected.digest };
-    const component = installation.selected.components[0]!;
-    const resourceRequest = { ...release, componentId: component.id, path: component.entry };
-    const workspace = { path: fixture.root };
-    const created = await addInstalledMemory(fixture.client, binding, {
-      scope: "project",
-      cwd: workspace.path,
-      content: "Memory page canonical ownership fixture",
-    });
-    try {
-      const readMemory = () =>
-        readInstalledMemory(fixture.client, binding, "project", workspace.path);
-      expect(await readMemory()).toContainEqual(created);
-      expect(component.scope).toBe("client");
-      expect(
-        Buffer.from((await fixture.client.plugins.readResource(resourceRequest)).body, "base64"),
-      ).toEqual(await readFile(join(fixture.shippedPluginsDirectory, "memory", component.entry)));
-      await fixture.client.plugins.setEnablement({
-        installationId: installation.id,
-        enabled: false,
-      });
-      try {
-        await expect(fixture.client.plugins.readResource(resourceRequest)).rejects.toMatchObject({
-          code: -32042,
-        });
-        await expect(readMemory()).rejects.toMatchObject({ data: { type: "plugin_disabled" } });
-      } finally {
-        await fixture.client.plugins.setEnablement({
-          installationId: installation.id,
-          enabled: true,
-        });
-      }
-
-      expect(await readMemory()).toContainEqual(created);
-    } finally {
-      await deleteInstalledMemory(fixture.client, binding, created.id, created.revision);
-    }
-  }, 30_000);
 
   it("does not reserve an idempotency key for a change notice", async () => {
     const send = async (method: string, params: object, key?: string) => {

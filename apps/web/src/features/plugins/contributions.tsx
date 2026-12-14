@@ -31,15 +31,11 @@ import {
   INSTALLED_PLUGIN_LOADER,
   PACKAGE_ID_PREFIX,
   PACKAGES_KEY,
+  operationBinding,
   packageScopedId,
   PROVIDERS_KEY,
 } from "@/features/plugins/adapters/packages";
-import {
-  contributeComponent,
-  contributeThemes,
-  localeSources,
-  operationBinding,
-} from "./contributionKinds";
+import { contributeComponent, contributeThemes, localeSources } from "./contributionKinds";
 
 function createPackageReconciler(
   scope: ContributionScope,

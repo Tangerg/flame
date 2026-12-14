@@ -24,6 +24,24 @@ export function packageScopedId(installationId: string, localId: string): string
   return `${packageId(installationId)}:${localId}`;
 }
 
+export function operationBinding(
+  installation: PluginInstallation,
+  entry: PluginClientComponent,
+) {
+  const release = installation.selected;
+  const contribution = release.contributions.find((value) => value.id === entry.contribution);
+  if (entry.contribution && !contribution)
+    throw new Error("The component's declared callable contribution is unavailable.");
+  return contribution
+    ? {
+        installationId: installation.id,
+        digest: release.digest,
+        contribution: contribution.id,
+        contract: contribution.contract,
+      }
+    : undefined;
+}
+
 export function installedWorkspaceViewTitle(
   installation: PluginInstallation,
   entry: PluginClientComponent,

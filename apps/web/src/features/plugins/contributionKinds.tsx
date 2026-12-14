@@ -47,24 +47,6 @@ import { contributePaletteTheme } from "@/features/theme/public/appearance";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { installedWorkspaceViewTitle, packageScopedId } from "@/features/plugins/adapters/packages";
 
-export function operationBinding(
-  installation: PluginInstallation,
-  entry: PluginInstallation["selected"]["components"][number],
-) {
-  const release = installation.selected;
-  const contribution = release.contributions.find((value) => value.id === entry.contribution);
-  if (entry.contribution && !contribution)
-    throw new Error("The component's declared callable contribution is unavailable.");
-  return contribution
-    ? {
-        installationId: installation.id,
-        digest: release.digest,
-        contribution: contribution.id,
-        contract: contribution.contract,
-      }
-    : undefined;
-}
-
 type ComponentEntry = PluginInstallation["selected"]["components"][number];
 
 // One installed component and the scope that owns everything it contributes.

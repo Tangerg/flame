@@ -14,6 +14,7 @@ import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPlugin
 import { METHODS } from "../../../../../plugins/schedules/component/methods";
 import { bindScheduleOperations } from "../../../../../plugins/schedules/component/scheduleCommands";
 import { type RunNowV2Output } from "../../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
+import { operationBinding } from "@/features/plugins/adapters/packages";
 import { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 
@@ -37,19 +38,11 @@ function observeResolutions(client: FlameClient) {
 describe("Schedules commands over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("schedules", { packages: ["providers", "schedules"] });
 
-  const bindView = (runtime: FlameClient, signal: AbortSignal) => {
+  const bindView = (runtime: FlameClient, signal: AbortSignal, componentId = "schedules") => {
     const installed = fixture.initialManagedInstallation("schedules");
-    const component = installed.selected.components.find(({ id }) => id === "schedules")!;
-    const contribution = installed.selected.contributions.find(
-      ({ id }) => id === component.contribution,
-    )!;
+    const component = installed.selected.components.find(({ id }) => id === componentId)!;
     return bindScheduleOperations({
-      binding: {
-        installationId: installed.id,
-        digest: installed.selected.digest,
-        contribution: contribution.id,
-        contract: contribution.contract,
-      },
+      binding: operationBinding(installed, component),
       runtime,
       signal,
       track: (operation) => operation(signal),
@@ -164,7 +157,7 @@ describe("Schedules commands over Runtime HTTP", () => {
     const other = await fixture.client.projects.create({ name: "Independent project" });
     const lifetime = new AbortController();
     try {
-      const schedules = bindView(fixture.client, lifetime.signal);
+      const schedules = bindView(fixture.client, lifetime.signal, "project-schedules");
       const created: string[] = [];
       for (const [index, projectId] of [project.id, other.id, project.id].entries()) {
         const schedule = await schedules.submit(METHODS.create, {

@@ -1,6 +1,5 @@
 import {
   JSONRPC_VERSION,
-  OperationFailure,
   RpcConnectionError,
   RpcError,
   asSessionId,
@@ -23,14 +22,6 @@ import {
   staleReviewNotes,
 } from "../../../../../plugins/diff/component/reviewFeedback";
 import { parseVisualDiff } from "../../../../../plugins/diff/component/visualDiff";
-import {
-  addInstalledMemory,
-  captureMemoryBinding,
-  deleteInstalledMemory,
-  readInstalledMemory,
-  reviewInstalledMemory,
-  updateInstalledMemory,
-} from "./memoryOperations";
 import { createHash } from "node:crypto";
 import { link, mkdir, readFile, realpath, rename, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -191,7 +182,7 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
-  const fixture = useRuntimeFixture("workspace", { packages: ["filewatch", "hooks", "memory", "providers"] });
+  const fixture = useRuntimeFixture("workspace", { packages: ["filewatch", "hooks", "providers"] });
 
   it("recovers the original create receipt after reopening the installed worktree panel", async () => {
     const source = join(fixture.root, "task-worktree-command");
@@ -435,14 +426,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await mkdir(workspace.path);
     const filename = "diagnostic-notes.txt";
     const path = join(workspace.path, filename);
-    const read = () =>
-      fixture.client.queryJSON("tools.invoke", {
-        workspace,
-        name: "read",
-        arguments: { path: filename },
-      });
+    const request = { workspace, name: "read", arguments: { path: filename } };
+    const read = () => fixture.client.queryJSON("tools.invoke", request);
     await writeFile(path, "original diagnostic text\n");
     await expect(read()).resolves.toContain("original diagnostic text");
+    const keyed = await fixture.postRPC("tools.invoke", request, {
+      [HTTP_HEADERS.idempotencyKey]: "diagnostic-read",
+    });
+    await expect(keyed.json()).resolves.toMatchObject({
+      error: { data: { problem: { type: "invalid_params" } } },
+    });
     await writeFile(path, "current diagnostic text\n");
     await expect(read()).resolves.toContain("current diagnostic text");
   });
@@ -1057,130 +1050,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       baseline: { type: "mergeBase", commit },
       visual,
     });
-  }, 30_000);
-
-  it("round-trips project and user agent memory through durable cold reads", async () => {
-    const workspaceRoot = join(fixture.root, "workspace-agent-memory");
-    await mkdir(workspaceRoot);
-    const workspace = fixture.client.workspace({ path: workspaceRoot });
-    const binding = await captureMemoryBinding(fixture.client);
-    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
-      topics: ["plugins.dataChanged", "sessions.changed"],
-    });
-    const project = await addInstalledMemory(fixture.client, binding, {
-      scope: "project",
-      cwd: workspaceRoot,
-      content: "project memory marker",
-    });
-    await expect(nextRuntimeEvent(runtimeEvents, "plugins.dataChanged")).resolves.toMatchObject({
-      type: "plugins.dataChanged",
-    });
-    expect(project).toMatchObject({
-      scope: "project",
-      content: "project memory marker",
-      origin: "user",
-      status: "active",
-      pinned: false,
-    });
-    const duplicate = await addInstalledMemory(fixture.client, binding, {
-      scope: "project",
-      cwd: workspaceRoot,
-      content: "project memory marker",
-    });
-    expect(duplicate.id).toBe(project.id);
-    await expect(nextRuntimeEvent(runtimeEvents, "plugins.dataChanged")).resolves.toMatchObject({
-      type: "plugins.dataChanged",
-    });
-    await expect(
-      readInstalledMemory(fixture.client, binding, "project", workspaceRoot),
-    ).resolves.toEqual([project]);
-
-    const orderingMarker = await fixture.client.sessions.create({
-      workspace: { path: workspaceRoot },
-      title: "Agent memory duplicate ordering marker",
-    });
-    const next = await within(runtimeEvents.next(), "event after duplicate agent-memory add");
-    expect(next).toMatchObject({
-      done: false,
-      value: { type: "sessions.changed", sessionIds: expect.arrayContaining([orderingMarker.id]) },
-    });
-
-    const user = await addInstalledMemory(fixture.client, binding, {
-      scope: "user",
-      content: "user memory marker",
-    });
-    await expect(nextRuntimeEvent(runtimeEvents, "plugins.dataChanged")).resolves.toMatchObject({
-      type: "plugins.dataChanged",
-    });
-    expect(user).toMatchObject({ scope: "user", origin: "user", status: "active" });
-    await expect(
-      readInstalledMemory(fixture.client, binding, "project", workspace.ref.path).then((data) => ({
-        data,
-      })),
-    ).resolves.toMatchObject({
-      data: [expect.objectContaining({ id: project.id, content: "project memory marker" })],
-    });
-    await expect(
-      readInstalledMemory(fixture.client, binding, "user", "").then((data) => ({ data })),
-    ).resolves.toMatchObject({
-      data: [expect.objectContaining({ id: user.id, content: "user memory marker" })],
-    });
-
-    const updated = await updateInstalledMemory(fixture.client, binding, {
-      id: project.id,
-      expectedRevision: project.revision,
-      content: "project memory marker updated",
-      pinned: true,
-    });
-    await expect(nextRuntimeEvent(runtimeEvents, "plugins.dataChanged")).resolves.toMatchObject({
-      type: "plugins.dataChanged",
-    });
-    expect(updated).toMatchObject({
-      id: project.id,
-      content: "project memory marker updated",
-      pinned: true,
-    });
-    await expect(
-      readInstalledMemory(fixture.client, binding, "project", workspace.ref.path).then((data) => ({
-        data,
-      })),
-    ).resolves.toMatchObject({
-      data: [
-        expect.objectContaining({
-          id: project.id,
-          content: "project memory marker updated",
-          pinned: true,
-        }),
-      ],
-    });
-    await expect(
-      reviewInstalledMemory(fixture.client, binding, project.id, updated.revision, "approve"),
-    ).rejects.toSatisfy(
-      (error: unknown) => error instanceof OperationFailure && error.code === "not_pending",
-    );
-
-    await deleteInstalledMemory(fixture.client, binding, project.id, updated.revision);
-    await expect(nextRuntimeEvent(runtimeEvents, "plugins.dataChanged")).resolves.toMatchObject({
-      type: "plugins.dataChanged",
-    });
-    await deleteInstalledMemory(fixture.client, binding, user.id, user.revision);
-    await expect(nextRuntimeEvent(runtimeEvents, "plugins.dataChanged")).resolves.toMatchObject({
-      type: "plugins.dataChanged",
-    });
-    expect(
-      (
-        await readInstalledMemory(fixture.client, binding, "project", workspace.ref.path).then(
-          (data) => ({
-            data,
-          }),
-        )
-      ).data.some((item) => item.id === project.id),
-    ).toBe(false);
-    expect(
-      (
-        await readInstalledMemory(fixture.client, binding, "user", "").then((data) => ({ data }))
-      ).data.some((item) => item.id === user.id),
-    ).toBe(false);
   }, 30_000);
 
   it("settles an out-of-range file read on the first Runtime rejection", async () => {
