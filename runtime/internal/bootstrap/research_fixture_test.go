@@ -1,11 +1,9 @@
 package bootstrap
 
 import (
-	json "encoding/json/v2"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -15,13 +13,12 @@ import (
 )
 
 type researchFixture struct {
-	runtime                         *poMCPRuntime
-	config                          assemblyConfig
-	provider                        *knowledgeProvider
-	knowledgebase                   *protocol.PluginInstallation
-	project, otherProject           string
-	deliverablesID                  string
-	knowledgeRequest, nativeRequest func(string, any) protocol.CallPluginRequest
+	deliverablesFixture
+	config                assemblyConfig
+	provider              *knowledgeProvider
+	knowledgebase         *protocol.PluginInstallation
+	project, otherProject string
+	knowledgeRequest      func(string, any) protocol.CallPluginRequest
 }
 
 func configureKnowledgeProviders(r *poMCPRuntime, baseURL, token string) {
@@ -76,36 +73,16 @@ func openResearchFixture(t *testing.T) *researchFixture {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
 	first := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments research"}, "research-new").(*protocol.Project)
 	second := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Independent work"}, "research-other").(*protocol.Project)
-	contribution := slices.IndexFunc(deliverables.Selected.Contributions, func(value protocol.PluginContribution) bool {
-		return value.ID == "deliverables"
-	})
-	if contribution < 0 {
-		t.Fatal("deliverables capability is missing")
-	}
 	return &researchFixture{
-		runtime: r, config: cfg, provider: kb, knowledgebase: installed, project: first.ID, otherProject: second.ID,
-		deliverablesID:   deliverables.ID,
+		deliverablesFixture: bindDeliverables(r, deliverables),
+		config:              cfg, provider: kb, knowledgebase: installed, project: first.ID, otherProject: second.ID,
 		knowledgeRequest: knowledgebaseRequests(t, installed),
-		nativeRequest:    installedCapabilityRequests(t, deliverables, "deliverables", deliverables.Selected.Contributions[contribution].Contract),
 	}
 }
 
 func (study *researchFixture) call(method string, input any, key string) *protocol.CallPluginResponse {
 	study.runtime.t.Helper()
 	return study.runtime.must(delivery.PluginsCall, study.knowledgeRequest(method, input), key).(*protocol.CallPluginResponse)
-}
-
-func (study *researchFixture) nativeCall(method string, input any, key string, out any) {
-	t := study.runtime.t
-	t.Helper()
-	request := study.nativeRequest("flame.deliverables/"+method+".v1", input)
-	response := study.runtime.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
-	if response.Failure != nil {
-		t.Fatal(response.Failure)
-	}
-	if err := json.Unmarshal([]byte(response.Output), out); err != nil {
-		t.Fatalf("%s output: %v", method, err)
-	}
 }
 
 func (study *researchFixture) importSource(id, project, text string, expected int, key string) {
