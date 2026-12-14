@@ -2,90 +2,157 @@ package bootstrap
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
+	scopefs "github.com/Tangerg/scope/tools/fs"
 )
 
 func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing.T) {
-	script := &readEvidenceScript{steps: []readEvidenceStep{
-		{call: chat.ToolCall{ID: "directory_edit", Name: "edit", Arguments: `{"path":"folder","old_string":"before","new_string":"applied"}`}, refusal: "unsupported file mode"},
-		{call: chat.ToolCall{ID: "read_before", Name: "read", Arguments: `{"path":"notes.txt"}`}},
-		{call: chat.ToolCall{ID: "first_edit", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"before","new_string":"applied"}`}},
-		{call: chat.ToolCall{ID: "unread_edit", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"applied","new_string":"overwritten"}`}, refusal: "before changing it"},
-		{call: chat.ToolCall{ID: "read_after", Name: "read", Arguments: `{"path":"notes.txt"}`}},
-		{call: chat.ToolCall{ID: "second_edit", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"applied","new_string":"finished"}`}},
-	}}
-	model := delegateRestartModel{chat.ModelFunc(script.Call)}
-	stores, runtime, ctx, home := newSessionStateE2ERuntime(t, model)
-	api := runtime.api
-	if err := stores.ApprovalModes.SetDefaultMode(ctx, approval.ModeBalanced); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(home, "notes.txt")
-	if err := os.Mkdir(filepath.Join(home, "folder"), 0o700); err != nil {
+	work, git := taskWorktreeTestRepository(t)
+	path := filepath.Join(work, "notes.txt")
+	if err := os.Mkdir(filepath.Join(work, "folder"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte("before\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}, Title: "read evidence"})
-	if err != nil {
+	git("add", "--", "notes.txt")
+	git("commit", "--quiet", "-m", "before edit")
+	script := &readEvidenceScript{}
+	stores, runtime, ctx, _ := newSessionStateE2ERuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
+	if _, err := runtime.api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeBalanced}); err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "update notes"}},
-	})
-	if err != nil {
-		t.Fatal(err)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: work}, Title: "read evidence"}, "session").(*protocol.Session)
+	const patch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-applied\n+finished\n"
+	script.steps = []readEvidenceStep{
+		{call: chat.ToolCall{ID: "directory_edit", Name: "edit", Arguments: `{"path":"folder","old_string":"before","new_string":"applied"}`}, refusal: "unsupported file mode"},
+		{call: chat.ToolCall{ID: "read_before", Name: "read", Arguments: `{"path":"notes.txt"}`}},
+		{call: chat.ToolCall{ID: "first_edit", Name: "edit", Arguments: fmt.Sprintf(`{"path":%q,"old_string":"before","new_string":"applied"}`, filepath.Join(session.Workspace.Ref.Path, "notes.txt"))}},
+		{call: chat.ToolCall{ID: "unread_edit", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"applied","new_string":"overwritten"}`}, refusal: "before changing it"},
+		{call: chat.ToolCall{ID: "read_after", Name: "read", Arguments: `{"path":"notes.txt"}`}},
+		{call: chat.ToolCall{ID: "patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, scopefs.ApplyPatchRequest{Patch: patch}).String()}},
 	}
-	waitForRunEvents(t, collectRunEvents(events), "mutation read evidence")
-	ended, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || ended.Outcome == nil || ended.Outcome.Type != runoutcome.Completed || len(script.results) != len(script.steps) {
-		t.Fatalf("Run=%+v error=%v results=%+v", ended, err, script.results)
-	}
+	run := runtime.runText(session.ID, "update notes", "update")
+	items := script.finishedItems(t, runtime, run)
 	if content, err := os.ReadFile(path); err != nil || string(content) != "finished\n" {
 		t.Fatalf("workspace content = %q, %v", content, err)
+	}
+	if got := git("diff", "--numstat", "HEAD", "--", "notes.txt"); got != "1\t1\tnotes.txt" {
+		t.Fatalf("Git found %q, want one replaced line", got)
+	}
+	var receipt builtin.PatchResult
+	index := slices.IndexFunc(items, func(item protocol.Item) bool {
+		return item.Tool != nil && item.Tool.Name == string(builtin.ApplyPatch)
+	})
+	if index < 0 {
+		t.Fatal("the applied patch has no Tool receipt")
+	}
+	want := []builtin.AppliedChange{{Path: "notes.txt", Status: builtin.Modified, Hunks: 1}}
+	if err := json.Unmarshal(items[index].Tool.Result, &receipt, json.RejectUnknownMembers(true)); err != nil || !slices.Equal(receipt.Changes, want) {
+		t.Fatalf("applied patch receipt: %+v, %v", items[index], err)
 	}
 	history, err := stores.Conversations.Read(ctx, testsupport.MustSessionID(session.ID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var durable []chat.ToolResult
-	for _, message := range history {
-		for _, part := range message.Parts {
-			if part.ToolResult != nil {
-				durable = append(durable, *part.ToolResult)
-			}
+	if durable := clonedToolResults(history); !reflect.DeepEqual(durable, script.results) {
+		t.Fatalf("stored results differ from model input: %+v vs %+v", durable, script.results)
+	}
+}
+
+func TestRuntimeFileMutationsRefuseProtectedAndExternalTargets(t *testing.T) {
+	parent := t.TempDir()
+	work := filepath.Join(parent, "work")
+	if err := os.MkdirAll(filepath.Join(work, ".git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	external := filepath.Join(parent, "outside.txt")
+	originals := []string{filepath.Join(work, "ok.txt"), filepath.Join(work, ".git", "config"), external}
+	for _, path := range originals {
+		if err := os.WriteFile(path, []byte("old\n"), 0o600); err != nil {
+			t.Fatal(err)
 		}
 	}
-	if len(durable) != len(script.results) {
-		t.Fatalf("durable results = %+v", durable)
+	const protected = "which file tools cannot change"
+	const outside = "outside the workspace"
+	edit := func(id, path, refusal string) readEvidenceStep {
+		return readEvidenceStep{call: chat.ToolCall{ID: id, Name: string(builtin.Edit), Arguments: fmt.Sprintf(`{"path":%q,"old_string":"old","new_string":"new"}`, path)}, refusal: refusal}
 	}
-	for index, result := range durable {
-		if !reflect.DeepEqual(result, script.results[index]) {
-			t.Fatalf("durable result[%d] differs from model input", index)
+	patch := func(id, body string) readEvidenceStep {
+		args := generatedJSON(t, scopefs.ApplyPatchRequest{Patch: body})
+		return readEvidenceStep{call: chat.ToolCall{ID: id, Name: string(builtin.ApplyPatch), Arguments: args.String()}, refusal: protected}
+	}
+	script := &readEvidenceScript{steps: []readEvidenceStep{
+		edit("external", external, outside),
+		edit("traversal", "../outside.txt", outside),
+		edit("config", ".git/config", protected),
+		patch("partial", "--- a/ok.txt\n+++ b/ok.txt\n@@ -1 +1 @@\n-old\n+new\n"+
+			"--- a/.git/config\n+++ b/.git/config\n@@ -1 +1 @@\n-old\n+new\n"),
+		patch("into", "diff --git a/ok.txt b/.git/moved\nsimilarity index 100%\nrename from ok.txt\nrename to .git/moved\n"),
+		patch("from", "diff --git a/.git/config b/moved.txt\nsimilarity index 100%\nrename from .git/config\nrename to moved.txt\n"),
+	}}
+	_, r, ctx, _ := newSessionStateE2ERuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
+	if _, err := r.api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeYolo}); err != nil {
+		t.Fatal(err)
+	}
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: work}, Title: "File boundaries"}, "session").(*protocol.Session)
+	run := r.runText(session.ID, "Try the file changes", "mutations", protocol.InterruptApproval)
+	for _, key := range []string{"external", "traversal"} {
+		pending := r.pendingInterrupt(run, protocol.InterruptApproval)
+		if pending.Payload == nil || pending.Payload.Cause != protocol.ApprovalCauseOutsideWorkspace {
+			t.Fatalf("%s approval: %+v", key, pending.Payload)
+		}
+		r.resumeRun(approveInterrupt(run, pending.ItemID), "approve-"+key, protocol.InterruptApproval)
+	}
+	rejected := 0
+	for _, item := range script.finishedItems(t, r, run) {
+		if item.Tool != nil && item.Error != nil && item.Error.Type == protocol.ProblemToolRejected {
+			rejected++
 		}
 	}
+	if rejected != len(script.steps) {
+		t.Fatalf("recorded %d rejections, want %d", rejected, len(script.steps))
+	}
+	for _, path := range originals {
+		if data, err := os.ReadFile(path); err != nil || string(data) != "old\n" {
+			t.Fatalf("a refused change modified %s: %q, %v", path, data, err)
+		}
+	}
+	for _, path := range []string{"moved.txt", ".git/moved"} {
+		if _, err := os.Stat(filepath.Join(work, path)); !os.IsNotExist(err) {
+			t.Fatalf("a refused rename created %s: %v", path, err)
+		}
+	}
+}
+
+func (s *readEvidenceScript) finishedItems(t *testing.T, r *poMCPRuntime, id string) []protocol.Item {
+	t.Helper()
+	ended := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: id}, "").(*protocol.RunRef)
+	if ended.Outcome == nil || ended.Outcome.Type != runoutcome.Completed || len(s.results) != len(s.steps) {
+		t.Fatalf("file changes: outcome=%+v, received %d of %d results", ended.Outcome, len(s.results), len(s.steps))
+	}
+	return r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: id}}, "").(*protocol.ListItemsResponse).Data
 }
 
 type readEvidenceStep struct {
-	call chat.ToolCall
-	// refusal is the text a refused step must carry; empty steps succeed.
+	call    chat.ToolCall
 	refusal string
 }
 
-// readEvidenceScript issues each step once its predecessors' results arrived
-// in order, failing the Run if any result differs from its step's expectation.
 type readEvidenceScript struct {
 	steps   []readEvidenceStep
 	results []chat.ToolResult
@@ -95,36 +162,19 @@ func (s *readEvidenceScript) Call(_ context.Context, request *chat.Request) (*ch
 	if len(request.Tools) == 0 {
 		return completedTextResponse("read evidence"), nil
 	}
-	s.results = nil
-	for _, message := range request.Messages {
-		for _, part := range message.Parts {
-			if part.ToolResult != nil {
-				s.results = append(s.results, *part.ToolResult)
-			}
-		}
+	s.results = clonedToolResults(request.Messages)
+	if len(s.results) > len(s.steps) {
+		return nil, fmt.Errorf("unexpected file tool results: %+v", s.results)
 	}
-	for index, result := range s.results {
-		if err := s.check(index, result); err != nil {
-			return nil, err
+	for i, result := range s.results {
+		step := s.steps[i]
+		text, _ := result.Output.Text()
+		if result.ID != step.call.ID || result.IsError != (step.refusal != "") || !strings.Contains(text, step.refusal) {
+			return nil, fmt.Errorf("step %s expected refusal %q, got %+v", step.call.ID, step.refusal, result)
 		}
 	}
 	if len(s.results) == len(s.steps) {
-		return completedTextResponse("finished after reading the applied contents"), nil
+		return completedTextResponse("finished"), nil
 	}
-	message := chat.NewAssistantMessage(chat.NewToolCallPart(s.steps[len(s.results)].call))
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
-}
-
-func (s *readEvidenceScript) check(index int, result chat.ToolResult) error {
-	if index >= len(s.steps) {
-		return fmt.Errorf("read evidence result[%d] = %+v", index, result)
-	}
-	step := s.steps[index]
-	if result.ID != step.call.ID || result.IsError != (step.refusal != "") {
-		return fmt.Errorf("read evidence result[%d] = %+v", index, result)
-	}
-	if text, _ := result.Output.Text(); step.refusal != "" && !strings.Contains(text, step.refusal) {
-		return fmt.Errorf("missing refusal %q: %q", step.refusal, text)
-	}
-	return nil
+	return toolCallResponse(s.steps[len(s.results)].call), nil
 }

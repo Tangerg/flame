@@ -119,3 +119,20 @@ func deferredToolCall(request *chat.Request, discoveryID string, call chat.ToolC
 	}
 	return loadToolsCall(discoveryID, call.Name)
 }
+
+// clonedToolResults copies every tool result the request carries, so later
+// requests cannot alias what the test inspects.
+func clonedToolResults(messages []chat.Message) []chat.ToolResult {
+	var results []chat.ToolResult
+	for _, message := range messages {
+		for _, part := range message.Parts {
+			if part.ToolResult == nil {
+				continue
+			}
+			result := *part.ToolResult
+			result.Output = result.Output.Clone()
+			results = append(results, result)
+		}
+	}
+	return results
+}

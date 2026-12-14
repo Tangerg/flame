@@ -170,10 +170,10 @@ func (s *preparationFailureScript) Call(_ context.Context, request *chat.Request
 	call := s.calls.Add(1)
 	switch call {
 	case 3:
-		results := clonedToolResults(request)
+		results := clonedToolResults(request.Messages)
 		s.observed.Store(&results)
 	case 4:
-		results := clonedToolResults(request)
+		results := clonedToolResults(request.Messages)
 		s.recovered.Store(&results)
 	}
 	message := chat.NewAssistantMessage(chat.NewTextPart("The hook prevented execution."))
@@ -188,21 +188,4 @@ func (s *preparationFailureScript) Call(_ context.Context, request *chat.Request
 	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: finish}, &chat.ResponseMetadata{
 		Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1},
 	})
-}
-
-// clonedToolResults copies every tool result the request carries, so later
-// requests cannot alias what the test inspects.
-func clonedToolResults(request *chat.Request) []chat.ToolResult {
-	var results []chat.ToolResult
-	for _, message := range request.Messages {
-		for _, part := range message.Parts {
-			if part.ToolResult == nil {
-				continue
-			}
-			result := *part.ToolResult
-			result.Output = result.Output.Clone()
-			results = append(results, result)
-		}
-	}
-	return results
 }
