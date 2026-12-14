@@ -20,17 +20,13 @@ const french = { "common.copied": "Copié" };
 const chineseOffered = new Set(["zh"]);
 
 beforeEach(() => {
-  const storage = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => storage.set(key, value),
-    removeItem: (key: string) => storage.delete(key),
-  });
+  vi.stubGlobal("localStorage", sessionStorage);
 });
 
 afterEach(() => {
   setLocale("en");
   retireProvisionalLocale(new Set());
+  sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 

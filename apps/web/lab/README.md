@@ -38,7 +38,7 @@ The static preview writes `out/web/lab`. For native qualification, open a
 loopback HTTP Lab URL in a disposable Wails host with isolated app identity and
 data. Keep its ordinary zoom and bindings. Validate packaged startup separately
 using the production entry and staged assets. See
-[Desktop UI polish](../DESKTOP_UI_POLISH.md).
+[native review](#native-review).
 
 ## Use
 
@@ -89,6 +89,15 @@ npm test --workspace @flame/web -- --project runtime
 
 Use the Lab for manual qualification and the Runtime project for real service
 integration. The normal Web check builds the production bundle independently.
+
+## Native review
+
+Repeat the affected Lab task in [Wails](../../desktop/README.md). Inspect the
+same material through entry, action and return. Check selection, draft, focus
+and scroll position across resize and text zoom. Compare [boundary roles](../DESIGN.md#boundary-roles)
+in both themes and with reduced motion. For startup, storage, installation or
+delivery changes, repeat the task against an isolated Runtime with the rebuilt
+release. Stop its workers and remove the disposable profile and app afterward.
 
 ## Design comparisons
 

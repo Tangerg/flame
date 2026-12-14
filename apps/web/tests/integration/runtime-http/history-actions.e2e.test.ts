@@ -300,11 +300,12 @@ describe("Web history actions through Runtime", () => {
       editMessageInComposer(composer.access, steer, (apply) => {
         replaceWithDifferentAttachments = apply;
       });
-      expect(replaceWithDifferentAttachments).toBeTypeOf("function");
       expect(composer.access.captureSubmission().draft.toInput()).toEqual([
         ...steerInput,
         { type: "reference", ...personalNote },
       ]);
+      expect(replaceWithDifferentAttachments?.()).toBe(true);
+      expect(composer.access.captureSubmission().draft.toInput()).toEqual(steerInput);
 
       let rewind: (() => boolean) | undefined;
       editAndRerunMessage(

@@ -70,8 +70,8 @@ production bundle checks. The HTTP suite starts disposable Runtime, runner,
 and plugin processes against a scripted provider without live credentials.
 Cross-product distribution tests live in [tooling](../../tooling/integration).
 
-Use the [UI Lab](lab/README.md) for rendered fixtures and the [Desktop polish
-checklist](DESKTOP_UI_POLISH.md) for native interaction acceptance. Follow the
+Use the [UI Lab](lab/README.md) for rendered fixtures and the [native
+review](lab/README.md#native-review) for native interaction acceptance. Follow the
 [design specification](DESIGN.md) for layout and shared visual decisions.
 Run `make check-native` for macOS packaging verification.
 

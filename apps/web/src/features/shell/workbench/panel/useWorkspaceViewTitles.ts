@@ -31,7 +31,7 @@ export function workspaceFileViewTitles(paths: Iterable<string>): ViewTitles {
   return titles;
 }
 
-export function retainOpenViewTitles(
+function retainOpenViewTitles(
   previous: ViewTitles,
   registered: ViewTitles,
   open: ReadonlySet<string>,

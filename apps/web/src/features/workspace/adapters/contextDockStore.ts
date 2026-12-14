@@ -18,7 +18,8 @@ const CONTEXT_DOCK_STORAGE_KEY = "flame.context-dock.by-runtime-store";
 
 const NON_NEGATIVE_DECIMAL = /^(0|[1-9]\d*)$/;
 
-const persistedFileSchema = z.object({
+const persistedReaderSchema = z.object({
+  pinned: z.boolean(),
   path: z.string(),
   line: z.number().int().nonnegative(),
   mode: z.enum(["source", "rendered"]).optional(),
@@ -26,20 +27,15 @@ const persistedFileSchema = z.object({
 
 const persistedDockScopeSchema = z.object({
   dockViewIds: z.array(z.string().refine((id) => id !== WORKSPACE_DOCK_CATALOG)),
-  dockAddresses: z
-    .array(
-      z.tuple([
-        z.string(),
-        z.object({ target: z.string().nullable(), source: z.string().nullable() }),
-      ]),
-    )
-    .optional(),
+  dockAddresses: z.array(
+    z.tuple([
+      z.string(),
+      z.object({ target: z.string().nullable(), source: z.string().nullable() }),
+    ]),
+  ),
   lastViewId: z.string().nullable(),
   fileFocus: z.object({ path: z.string(), revision: z.string().regex(NON_NEGATIVE_DECIMAL) }),
-  fileReaders: z
-    .array(z.tuple([z.string(), persistedFileSchema.extend({ pinned: z.boolean() })]))
-    .optional(),
-  fileViewer: persistedFileSchema.nullish(),
+  fileReaders: z.array(z.tuple([z.string(), persistedReaderSchema])),
   memory: z.object({
     expandedDirs: z.array(z.string()),
     lastFilePath: z.string().nullable(),
@@ -107,7 +103,7 @@ interface ContextDockState extends ContextDockSessionScope {
   inspection: WorkspaceInspection | null;
   readingDockViewId: string | null;
   activeSessionScopeId: string | null;
-  sessionScopes: Map<string, ContextDockSessionScope>;
+  inactiveSessions: Map<string, ContextDockSessionScope>;
 }
 
 interface ContextDockActions {
@@ -151,7 +147,7 @@ function emptyDockState(): ContextDockState {
     inspection: null,
     readingDockViewId: null,
     activeSessionScopeId: null,
-    sessionScopes: new Map(),
+    inactiveSessions: new Map(),
     ...emptySessionScope(),
   };
 }
@@ -190,7 +186,8 @@ function keepFileReaders(
 export function createContextDockStore() {
   const persistence = new ScopedPersistence<ContextDockState>(CONTEXT_DOCK_STORAGE_KEY);
 
-  function cloneSessionScope(scope: ContextDockSessionScope): ContextDockSessionScope {
+  // Retire the old reader intents so late page loads cannot update a reopened Session.
+  function parkSession(scope: ContextDockSessionScope): ContextDockSessionScope {
     return {
       fileFocus: scope.fileFocus,
       fileReaders: new Map([...scope.fileReaders].map(([id, { pinned, viewer }]) => [
@@ -205,15 +202,10 @@ export function createContextDockStore() {
     };
   }
 
-  function saveCurrentSessionScope(state: ContextDockState) {
-    const scopes = new Map(state.sessionScopes);
-    if (state.activeSessionScopeId)
-      scopes.set(state.activeSessionScopeId, cloneSessionScope(state));
-    return scopes;
-  }
-
   function persistedSessionScopes(state: ContextDockState): [string, PersistedDockScope][] {
-    return [...saveCurrentSessionScope(state)].map(([sessionId, scope]) => [
+    const scopes = [...state.inactiveSessions];
+    if (state.activeSessionScopeId) scopes.push([state.activeSessionScopeId, state]);
+    return scopes.map(([sessionId, scope]) => [
       sessionId,
       {
         dockViewIds: scope.dockTabs.map(({ viewId }) => viewId),
@@ -233,17 +225,14 @@ export function createContextDockStore() {
   }
 
   function restorePersistedScope(scope: PersistedDockScope): ContextDockSessionScope {
-    const entries = scope.fileReaders ?? (scope.fileViewer
-      ? [["file", { ...scope.fileViewer, pinned: false }] as const]
-      : []);
     const ids = new Set(scope.dockViewIds);
     return {
       ...emptySessionScope(),
       dockTabs: [...ids].map((viewId) => ({ viewId })),
-      dockAddresses: new Map(scope.dockAddresses?.filter(([id]) => ids.has(id))),
+      dockAddresses: new Map(scope.dockAddresses.filter(([id]) => ids.has(id))),
       lastViewId: scope.lastViewId,
       fileFocus: WorkspaceFileFocus.restore(scope.fileFocus.path, BigInt(scope.fileFocus.revision)),
-      fileReaders: new Map(entries.map(([id, { path, line, mode, pinned }]) => [
+      fileReaders: new Map(scope.fileReaders.map(([id, { path, line, mode, pinned }]) => [
         id,
         { pinned, viewer: { intent: { path, line }, mode, scroll: { current: null } } },
       ])),
@@ -405,14 +394,16 @@ export function createContextDockStore() {
         activateSessionScope: (sessionId) => {
           const state = get();
           if (state.activeSessionScopeId === sessionId) return state.lastViewId;
-          const sessionScopes = saveCurrentSessionScope(state);
-          const nextScope = sessionId ? sessionScopes.get(sessionId) : undefined;
-          const scope = nextScope ? cloneSessionScope(nextScope) : emptySessionScope();
+          const inactiveSessions = new Map(state.inactiveSessions);
+          if (state.activeSessionScopeId)
+            inactiveSessions.set(state.activeSessionScopeId, parkSession(state));
+          const scope = (sessionId ? inactiveSessions.get(sessionId) : undefined) ?? emptySessionScope();
+          if (sessionId) inactiveSessions.delete(sessionId);
           set({
             inspection: null,
             readingDockViewId: null,
             activeSessionScopeId: sessionId,
-            sessionScopes,
+            inactiveSessions,
             ...scope,
           });
           return scope.lastViewId;
@@ -420,18 +411,18 @@ export function createContextDockStore() {
         forgetSessionScopes: (openSessionIds) =>
           set((state) => {
             const open = new Set(openSessionIds);
-            const sessionScopes = new Map<string, ContextDockSessionScope>();
-            for (const [sessionId, scope] of state.sessionScopes) {
-              if (open.has(sessionId)) sessionScopes.set(sessionId, scope);
+            const inactiveSessions = new Map<string, ContextDockSessionScope>();
+            for (const [sessionId, scope] of state.inactiveSessions) {
+              if (open.has(sessionId)) inactiveSessions.set(sessionId, scope);
             }
             if (state.activeSessionScopeId && open.has(state.activeSessionScopeId)) {
-              return { sessionScopes };
+              return { inactiveSessions };
             }
             return {
               inspection: null,
               readingDockViewId: null,
               activeSessionScopeId: null,
-              sessionScopes,
+              inactiveSessions,
               ...emptySessionScope(),
             };
           }),
@@ -447,7 +438,7 @@ export function createContextDockStore() {
         },
         merge: (persisted, current) =>
           rehydrateOrDefault(CONTEXT_DOCK_STORAGE_KEY, contextDockPersistSchema, (data) => ({
-            sessionScopes: new Map<string, ContextDockSessionScope>(
+            inactiveSessions: new Map<string, ContextDockSessionScope>(
               data.sessionScopes.map(([sessionId, scope]) => [
                 sessionId,
                 restorePersistedScope(scope),

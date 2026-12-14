@@ -771,7 +771,7 @@ export async function installVisualWorkspaceFixture(
   const fileViewer = visualFileViewer(state);
   visual.workspace.dock.store.setState({
     activeSessionScopeId: VISUAL_SESSION_ID,
-    sessionScopes: new Map(),
+    inactiveSessions: new Map(),
     dockTabs:
       state === "dock-catalog"
         ? []
