@@ -74,6 +74,8 @@ original cause and risk with the pending decision across restarts.
 
 The Workbench opens in the composer. The footer shows actions for the current
 focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`.
+Search the guide by key, action or area. Press `Enter` to show the chosen hint
+in the composer. Choosing a hint leaves the action for you to perform.
 On an empty transcript, click a welcome action or use the key printed beside it.
 Both `/` and the command palette show the configured shortcuts.
 
@@ -86,11 +88,16 @@ Both `/` and the command palette show the configured shortcuts.
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` to return to the original draft. Exiting while previewing also preserves that draft. |
-| Search prompt history | `Alt+R` or `/history` with an empty draft |
+| Search prompt history | Use `Alt+R` while writing, or run `/history`. With a draft, `Enter` previews a result and `Esc` restores your original text, files and caret. Editing or sending accepts the preview. An empty composer loads the result directly. |
+| Add files | `Alt+O` or `/attach` searches local files. Choose one to insert at the caret, or run `/attach <path>`. |
+| Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Enter` to detach one, `Esc` to keep it or `Ctrl+_` in the composer to undo a removal. `/detach` also accepts a number, name or `all`. |
 | Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to search and restore a copy while keeping the saved draft. |
 | Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
 | Start a new Session | Press `Ctrl+N` twice |
+
+Click the model, attachment control, Multiline label or jump to latest hint on
+the bottom edge of the composer to use that action.
 
 Completions follow the caret. Wait for the new selection to appear before
 accepting a suggestion or acting on a search result, queued prompt, run
@@ -134,18 +141,24 @@ An automatically discovered workspace file cannot bind voice input.
 Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
 At 120 columns and 17 rows or more, the sidebar shows the plan and recent
 turns. Click a prompt to read it, or click the heading to search. Toggle
-the sidebar with `/sidebar`. When the workspace has Git changes, click a
+the sidebar with `F6` or `/sidebar`. Click the plan in either layout, press
+`F7` or run `/plan` to read and search all steps. The reader follows plan
+updates from Runtime. When the workspace has Git changes, click a
 file to inspect its diff or the Changes heading for the complete list.
 The view follows the retained transcript.
 Use `Ctrl+G` or `/timeline` to browse older Runs.
 
 Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
-`Shift+Left` and `Shift+Right` for user turns, and `Ctrl+K` and `Ctrl+J` for
+`Shift+Left` and `Shift+Right` for user turns, `Alt+Left` and `Alt+Right` to
+align the previous or next turn at the top, and `Ctrl+K` and `Ctrl+J` for
 individual lines without changing the selection. `Left` and `Right` fold and
 unfold tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
 blocks. `Ctrl+O` toggles tool details independently.
 `Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
-`Alt+M` for Markdown source and `Alt+C` to copy the selected entry. `Ctrl+F`
+`Alt+M` for Markdown source and `Alt+C` to copy selected text or the current
+entry. `Alt+Y` copies a command, path or entry IDs. `Alt+Q` inserts a Markdown
+quote into your draft and returns to the composer. Undo with `Ctrl+_`.
+Quoting is unavailable while a decision is parked. `Ctrl+F`
 opens search. `F3` and `Shift+F3` move between matches and show the current
 position. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 `Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
@@ -164,6 +177,13 @@ While reading, unbound letters leave the draft untouched.
 | Read Markdown source, copy content or copy command, path or IDs | `r`, `y`, `Y` |
 | Search, next match, previous match | `/`, `n`, `N` |
 
+In an approval or question, press `Ctrl+F` for the full request or question
+and its options. In that reader, `Ctrl+F` searches the content and `Esc` returns
+to the form. On a choice list, use the arrows, `j` / `k` or the displayed
+numbers `1` through `9`. Numbers select one choice or toggle a check. Press
+`z` to write a custom answer when offered. Text fields accept these keys as
+text. Only `Enter` submits a step. Groups still require a final review.
+
 At the first approval or question, `Esc` lets you read the conversation while
 the decision stays pending. Press `Tab` or `Space` to resume the same field.
 Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active.
@@ -179,6 +199,12 @@ pending decisions. `Esc` returns to the draft. You can browse while a Run
 is active. Switching sessions leaves accepted work running in Runtime.
 Finish pending decisions and wait for queued prompts or remove them before
 switching away from an active Run.
+
+Both the session picker and dashboard accept filters after an optional search
+term. Combine `s:running` or `s:favorite` with `w:workspace`, `id:session-id`,
+`m:provider/model` or `a:session title`. For example, `s:idle w:flame a:code review`
+matches idle sessions whose workspace contains “flame” and whose title contains
+“code review”. Use `Alt+L` in the session picker to load more sessions.
 
 Start with `flame dashboard` or open **Agent Dashboard** from the Workbench
 with `Ctrl+\` or `/dashboard`. The command accepts the same `--session` and

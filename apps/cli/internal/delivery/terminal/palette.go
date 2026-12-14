@@ -8,13 +8,17 @@ import (
 	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
+func (c *commandCatalog) paletteNeedsInput(name string) bool {
+	return name != "attach" && c.arguments(name).TakesInput()
+}
+
 func (a *app) chooseCommand(item base.Candidate) {
 	name := item.Text
 	if availability := a.commands.availability(name, a); !availability.Enabled() {
 		a.message("/" + name + " unavailable: " + availability.Reason())
 		return
 	}
-	if a.commands.arguments(name).TakesInput() {
+	if a.commands.paletteNeedsInput(name) {
 		if !a.composer.Controller().Empty() {
 			a.message("stash the current draft before entering /" + name + " arguments")
 			return

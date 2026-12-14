@@ -17,7 +17,16 @@ func (w *workspaceScene) hasModal() bool {
 }
 
 func (w *workspaceScene) dialog(config kit.DialogConfig) *base.Dialog {
-	config.Behavior.Preview = w.preview
+	if preview := config.Behavior.Preview; preview != nil {
+		config.Behavior.Preview = func(event scene.Event) scene.EventResult {
+			if result := w.preview(event); result.Consumed {
+				return result
+			}
+			return preview(event)
+		}
+	} else {
+		config.Behavior.Preview = w.preview
+	}
 	config.Behavior.Layers = &w.Layers
 	return kit.NewDialog(config).Controller()
 }

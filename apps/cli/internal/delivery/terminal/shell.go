@@ -75,7 +75,7 @@ func (a *app) newShellView(version string) *shellView {
 		Items: []scene.Item{
 			{Key: "header", Element: scene.NewElement(scene.Passive(a.header))},
 			{Key: transcriptPaneKey, Element: s.pane.Element()},
-			{Key: "activity", Element: scene.NewElement(scene.Passive(a.activity))},
+			{Key: "activity", Element: a.planPanel()},
 			{Key: "queue", Element: scene.NewElement(scene.Passive(a.queueView))},
 			{Key: "status", Element: scene.NewElement(scene.Passive(a.status))},
 			{Key: promptPaneKey, Element: a.prompt.Element()},
@@ -102,6 +102,18 @@ func (a *app) newShellView(version string) *shellView {
 		Layout: s.layout,
 	})
 	return s
+}
+
+func (a *app) planPanel() scene.Element {
+	config := scene.Passive(a.activity)
+	config.Handle = func(event scene.Event) scene.EventResult {
+		if mouse, ok := event.Input().(input.Mouse); ok && mouse.Presses(input.ButtonLeft) && event.CurrentLayout() {
+			a.showPlan()
+			return event.Result(true)
+		}
+		return event.Result(false)
+	}
+	return scene.NewElement(config)
 }
 
 func (s *shellView) layout(space image.Point, items []scene.Item) []image.Rectangle {

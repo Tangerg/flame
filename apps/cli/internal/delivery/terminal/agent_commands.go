@@ -73,12 +73,11 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 		case "models", "roles":
 			commands = append(commands, command)
 			continue
+		case "attachments":
+			command.Descriptor.Title = "inspect files attached to the draft"
 		case "workspace":
 			command.Descriptor.Aliases = []string{"cd"}
 			command.Descriptor.Title = "choose a dispatch workspace or enter its path"
-		case "attach":
-			command.Descriptor.Title = "select a local file or enter its path"
-			command.Descriptor.Arguments = extensions.OptionalArguments
 		case "sessions":
 			command.Descriptor.Title = "search the agent list"
 		case "new":
@@ -209,7 +208,7 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 			d.notice("/" + name + " unavailable: " + availability.Reason())
 			return
 		}
-		if !d.commands.arguments(name).TakesInput() || name == "attach" {
+		if !d.commands.paletteNeedsInput(name) {
 			d.runCommand(name, "", func() {})
 			return
 		}

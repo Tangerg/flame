@@ -143,24 +143,7 @@ func agentState(session conversation.Session) string {
 	return string(session.Status)
 }
 
-func (d *agentDashboard) matches(items []conversation.Session, query string) ([]conversation.Session, string) {
-	rows := slices.Clone(items)
-	prefix, value, found := strings.Cut(strings.ToLower(query), ":")
-	value = strings.TrimSpace(value)
-	switch {
-	case found && prefix == "s":
-		rows = slices.DeleteFunc(rows, func(session conversation.Session) bool {
-			return !strings.HasPrefix(strings.ToLower(agentState(session)), value) &&
-				!strings.HasPrefix(string(session.Status), value)
-		})
-		query = ""
-	case found && prefix == "a":
-		rows = slices.DeleteFunc(rows, func(session conversation.Session) bool {
-			return !strings.Contains(strings.ToLower(d.title(session)), value) &&
-				!strings.Contains(strings.ToLower(d.openingLabels[session.ID]), value)
-		})
-		query = ""
-	}
+func (d *agentDashboard) sortSessions(rows []conversation.Session) {
 	slices.SortStableFunc(rows, func(a, b conversation.Session) int {
 		if d.byWorkspace && a.Workspace.Path != b.Workspace.Path {
 			return strings.Compare(a.Workspace.Path, b.Workspace.Path)
@@ -176,7 +159,6 @@ func (d *agentDashboard) matches(items []conversation.Session, query string) ([]
 		}
 		return b.UpdatedAt.Compare(a.UpdatedAt)
 	})
-	return rows, query
 }
 
 func (d *agentDashboard) showOpening(id string, message authoring.Message) {

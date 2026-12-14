@@ -26,6 +26,9 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 		return false, false
 	}
 	keys := a.keys.application
+	if a.shell.TranscriptFocused() {
+		keys = a.keys.reading
+	}
 	route := a.stack.Element()
 	if a.stack.hasModal() {
 		keys = a.keys.global
@@ -67,6 +70,15 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		a.handleQuit()
 		return true
 	case cancelRun:
+		if a.inputDialog != nil && a.inputDialog.Foreground() {
+			a.inputDialog.Dismiss()
+			return true
+		}
+		if a.reader.showing(&a.activity.plan) || a.reader.showing(&a.prompts.details) ||
+			a.sessions.review != nil && a.reader.showing(&a.sessions.review.details) {
+			a.reader.dismiss()
+			return true
+		}
 		if a.voice != nil {
 			a.voice.dialog.Dismiss()
 			return true
@@ -102,7 +114,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	}
 	if a.prompts.parked() != nil {
 		switch action {
-		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, jumpTurn, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
+		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, jumpTurn, toggleSidebar, showPlan, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
 			return a.handleSessionAction(action)
 		default:
 			return false
@@ -194,6 +206,11 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 		return true
 	case openReader:
 		a.OpenReader()
+		return true
+	case quoteSelection:
+		if parked == nil {
+			a.quoteSelection()
+		}
 		return true
 	case openSource:
 		if block, ok := a.transcript.selectedBlock().(*markdownBlock); ok {
@@ -380,6 +397,12 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 	case showDashboard:
 		a.showDashboard()
 		return true
+	case toggleSidebar:
+		a.toggleSidebar()
+		return true
+	case showPlan:
+		a.showPlan()
+		return true
 	case jumpTurn:
 		a.showTurns()
 		return true
@@ -391,7 +414,7 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 			a.message(err.Error())
 		}
 		return true
-	case chooseModel, editPrompt, stashPrompt:
+	case chooseModel, editPrompt, stashPrompt, attachFile, manageAttachments:
 		return a.handlePromptAction(action)
 	case searchTranscript:
 		a.search.show()
@@ -459,6 +482,14 @@ func (a *app) steerDraft() {
 func (a *app) handlePromptAction(action keymap.Action) bool {
 	if !a.shell.PromptFocused() {
 		return false
+	}
+	if action == attachFile || action == manageAttachments {
+		name := "attach"
+		if action == manageAttachments {
+			name = "attachments"
+		}
+		a.runCommand(name, "", func() {})
+		return true
 	}
 	if action == chooseModel {
 		a.screens.options.ChooseModel()

@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"image"
+	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -45,7 +47,7 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		center.keys.SetPressOnly(binding.Action, true)
 	}
 	config := pickerConfig[conversation.Session]{
-		placeholder: "search loaded sessions",
+		placeholder: "search loaded sessions · s:state w:path id:…",
 		label: func(session conversation.Session) string {
 			if dashboard != nil {
 				return dashboard.label(session)
@@ -66,17 +68,15 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		same:   func(left, right conversation.Session) bool { return left.ID == right.ID },
 		choose: open,
 	}
-	if dashboard != nil {
-		config.source = func(query string, deliver func(string, []conversation.Session, error)) func() {
-			rows, pattern := dashboard.matches(center.catalog.items, query)
-			deliver(pattern, rows, nil)
-			return nil
-		}
+	config.source = func(query string, deliver func(string, []conversation.Session, error)) func() {
+		rows, pattern := center.matches(query)
+		deliver(pattern, rows, nil)
+		return nil
 	}
 	center.picker = newPicker(theme, glyphs, config)
+	center.picker.total = func() int { return len(center.catalog.items) }
 	if dashboard != nil {
 		center.picker.hint = "loaded sessions"
-		center.picker.total = func() int { return len(center.catalog.items) }
 	}
 	center.picker.indicator = center.agentIndicator
 	return center
@@ -91,12 +91,64 @@ func (s *sessionCenterPane) title() string {
 
 func (s *sessionCenterPane) SetCatalog(catalog sessionCatalog) {
 	s.catalog = catalog
-	if s.dashboard != nil {
-		rows, _ := s.dashboard.matches(catalog.items, s.picker.Query().Text())
-		s.picker.SetItems(rows)
-		return
+	rows, _ := s.matches(s.picker.Query().Text())
+	s.picker.SetItems(rows)
+}
+
+type sessionFilter struct {
+	key, value string
+}
+
+func (s *sessionCenterPane) matches(query string) ([]conversation.Session, string) {
+	var pattern []string
+	var filters []sessionFilter
+	for word := range strings.FieldsSeq(query) {
+		key, value, found := strings.Cut(strings.ToLower(word), ":")
+		if found {
+			switch key {
+			case "a", "s", "w", "id", "m":
+				filters = append(filters, sessionFilter{key, value})
+				continue
+			}
+		}
+		if len(filters) == 0 {
+			pattern = append(pattern, word)
+		} else {
+			last := &filters[len(filters)-1]
+			last.value = strings.TrimSpace(last.value + " " + strings.ToLower(word))
+		}
 	}
-	s.picker.SetItems(catalog.items)
+	rows := slices.Clone(s.catalog.items)
+	for _, filter := range filters {
+		rows = slices.DeleteFunc(rows, func(session conversation.Session) bool {
+			return !s.matchesFilter(session, filter)
+		})
+	}
+	if s.dashboard != nil {
+		s.dashboard.sortSessions(rows)
+	}
+	return rows, strings.Join(pattern, " ")
+}
+
+func (s *sessionCenterPane) matchesFilter(session conversation.Session, filter sessionFilter) bool {
+	contains := func(value string) bool { return strings.Contains(strings.ToLower(value), filter.value) }
+	switch filter.key {
+	case "a":
+		if s.dashboard != nil {
+			return contains(s.dashboard.title(session)) || contains(s.dashboard.openingLabels[session.ID])
+		}
+		return contains(session.Title)
+	case "s":
+		return strings.HasPrefix(strings.ToLower(agentState(session)), filter.value) || strings.HasPrefix(string(session.Status), filter.value) ||
+			session.Favorite && strings.HasPrefix("favorite", filter.value)
+	case "w":
+		return contains(displayWorkspace(session.Workspace))
+	case "id":
+		return contains(session.ID)
+	case "m":
+		return contains(session.Provider + "/" + session.Model)
+	}
+	return false
 }
 
 func (s *sessionCenterPane) Element() scene.Element {

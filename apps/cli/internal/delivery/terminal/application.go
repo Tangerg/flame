@@ -27,36 +27,40 @@ import (
 const composerMaxRows = 6
 
 const (
-	sendPrompt                     = keymap.Action(settings.ActionSend)
-	toggleMultiline                = keymap.Action(settings.ActionMultiline)
-	steerPrompt                    = keymap.Action(settings.ActionSteer)
-	jumpTurn                       = keymap.Action(settings.ActionJump)
-	insertNewline                  = keymap.Action(settings.ActionNewline)
-	cancelRun                      = keymap.Action(settings.ActionCancelRun)
-	quitApp                        = keymap.Action(settings.ActionQuit)
-	commandPalette                 = keymap.Action(settings.ActionCommandPalette)
-	showShortcuts                  = keymap.Action(settings.ActionShortcuts)
-	showSessions                   = keymap.Action(settings.ActionSessions)
-	showDashboard                  = keymap.Action(settings.ActionDashboard)
-	showTimeline                   = keymap.Action(settings.ActionTimeline)
-	searchTranscript               = keymap.Action(settings.ActionSearch)
-	manageQueue                    = keymap.Action(settings.ActionManageQueue)
-	chooseModel                    = keymap.Action(settings.ActionChooseModel)
-	toggleDetails                  = keymap.Action(settings.ActionToggleDetails)
-	openReader       keymap.Action = "open-reader"
-	historyPrevious                = keymap.Action(settings.ActionHistoryPrevious)
-	historyNext                    = keymap.Action(settings.ActionHistoryNext)
-	promptHistory                  = keymap.Action(settings.ActionPromptHistory)
-	stashPrompt                    = keymap.Action(settings.ActionStashPrompt)
-	newSession                     = keymap.Action(settings.ActionNewSession)
-	nextMatch                      = keymap.Action(settings.ActionNextMatch)
-	previousMatch                  = keymap.Action(settings.ActionPreviousMatch)
-	scrollPageUp                   = keymap.Action(settings.ActionScrollPageUp)
-	scrollPageDown                 = keymap.Action(settings.ActionScrollPageDown)
-	scrollTop                      = keymap.Action(settings.ActionScrollTop)
-	scrollBottom                   = keymap.Action(settings.ActionScrollBottom)
-	editPrompt                     = keymap.Action(settings.ActionExternalEditor)
-	voiceInput                     = keymap.Action(settings.ActionVoice)
+	sendPrompt                      = keymap.Action(settings.ActionSend)
+	toggleMultiline                 = keymap.Action(settings.ActionMultiline)
+	steerPrompt                     = keymap.Action(settings.ActionSteer)
+	jumpTurn                        = keymap.Action(settings.ActionJump)
+	toggleSidebar                   = keymap.Action(settings.ActionSidebar)
+	showPlan                        = keymap.Action(settings.ActionPlan)
+	insertNewline                   = keymap.Action(settings.ActionNewline)
+	cancelRun                       = keymap.Action(settings.ActionCancelRun)
+	quitApp                         = keymap.Action(settings.ActionQuit)
+	commandPalette                  = keymap.Action(settings.ActionCommandPalette)
+	showShortcuts                   = keymap.Action(settings.ActionShortcuts)
+	showSessions                    = keymap.Action(settings.ActionSessions)
+	showDashboard                   = keymap.Action(settings.ActionDashboard)
+	showTimeline                    = keymap.Action(settings.ActionTimeline)
+	searchTranscript                = keymap.Action(settings.ActionSearch)
+	manageQueue                     = keymap.Action(settings.ActionManageQueue)
+	chooseModel                     = keymap.Action(settings.ActionChooseModel)
+	toggleDetails                   = keymap.Action(settings.ActionToggleDetails)
+	openReader        keymap.Action = "open-reader"
+	historyPrevious                 = keymap.Action(settings.ActionHistoryPrevious)
+	historyNext                     = keymap.Action(settings.ActionHistoryNext)
+	promptHistory                   = keymap.Action(settings.ActionPromptHistory)
+	attachFile                      = keymap.Action(settings.ActionAttachFile)
+	manageAttachments               = keymap.Action(settings.ActionAttachments)
+	stashPrompt                     = keymap.Action(settings.ActionStashPrompt)
+	newSession                      = keymap.Action(settings.ActionNewSession)
+	nextMatch                       = keymap.Action(settings.ActionNextMatch)
+	previousMatch                   = keymap.Action(settings.ActionPreviousMatch)
+	scrollPageUp                    = keymap.Action(settings.ActionScrollPageUp)
+	scrollPageDown                  = keymap.Action(settings.ActionScrollPageDown)
+	scrollTop                       = keymap.Action(settings.ActionScrollTop)
+	scrollBottom                    = keymap.Action(settings.ActionScrollBottom)
+	editPrompt                      = keymap.Action(settings.ActionExternalEditor)
+	voiceInput                      = keymap.Action(settings.ActionVoice)
 )
 
 type app struct {
@@ -82,7 +86,7 @@ type app struct {
 	turnPicker       *pickerDialog[turnChoice]
 	palette          *pickerDialog[base.Candidate]
 	stashes          *pickerDialog[workbench.Stash]
-	history          *pickerDialog[authoring.Message]
+	inputDialog      *base.Dialog
 	search           *liveSearch
 	queueEditor      *queueEditor
 	extensions       *localExtensions
@@ -216,8 +220,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		busy:  func() bool { return a.runs.blocksAdmission() },
 		after: a.after, closed: func() bool { return a.closed },
 		notify: a.message, report: a.reportWorkbenchIssue,
-		appendNote: a.appendNote,
-		cleared:    a.confirmation.Reset,
+		cleared: a.confirmation.Reset,
 	}
 	a.composer.drafts.writer = newDraftPersistence(cfg.workbench.SaveDraft, func(result draftPersistenceResult) {
 		if err := loop.Dispatcher().Post(func() {
@@ -351,7 +354,7 @@ func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyph
 	return newInterruptPrompts(interruptPromptsConfig{
 		run: run, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.appearance.syntax,
-		clipboard: a.loop.Clipboard(), shell: a.shell,
+		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reader,
 	})
 }
 
@@ -360,6 +363,11 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.prompt = newPromptView(theme, glyphs, &a.keys, a.composer, a.displayOptions())
 	a.completion.prompt = a.prompt
 	a.prompt.completion = a.completion
+	a.prompt.activate = func(action keymap.Action) {
+		if action == scrollBottom || a.focusPrompt() {
+			a.handleSessionAction(action)
+		}
+	}
 	a.prompt.queue = a.queueView
 	a.stack.preview = func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: a.Handle(event.Input())} }
 	a.shell = a.newShellView(version)
@@ -371,23 +379,20 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 		stack: &a.stack, theme: theme, glyphs: glyphs, keys: a.keys.queue, clip: a.loop.Clipboard(),
 	})
 	a.contextEditors = &contextEditing{stack: &a.stack, theme: theme, glyphs: glyphs, clipboard: a.loop.Clipboard(), notify: a.message}
+	a.reader = newReaderSurface(readerSurfaceConfig{
+		theme: theme, glyphs: glyphs, syntax: a.appearance.syntax, stack: &a.stack, loop: a.loop,
+		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
+	})
+	a.activity.reader = a.reader
 	a.prompts = a.interruptForms(a.runs, theme, glyphs)
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
 	a.turnPicker = a.newTurnPicker()
 	a.stashes = a.newStashPicker()
-	a.history = a.newPromptHistory(func(message authoring.Message) {
-		a.composer.replaceDraft(message)
-		a.focusPrompt()
-	})
 	a.palette = a.newCommandPalette("Commands", &a.commands, a.chooseCommand)
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
 	a.confirm = &confirmPrompt{stack: &a.stack, theme: theme, glyphs: glyphs, session: &a.lifecycle.state}
-	a.reader = newReaderSurface(readerSurfaceConfig{
-		theme: theme, glyphs: glyphs, syntax: a.appearance.syntax, stack: &a.stack, loop: a.loop,
-		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
-	})
 	a.search.listen()
 	a.setWindowTitle()
 }

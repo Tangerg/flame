@@ -3,6 +3,7 @@
     "feedback": true,
     "hooks": true,
     "mcp": true,
+    "plans": true,
     "providers": true,
     "skills": true,
     "trajectory": true,
@@ -24,6 +25,10 @@
     {
       "package": "flame.trajectory",
       "contribution": "continuity-compaction"
+    },
+    {
+      "package": "flame.plans",
+      "contribution": "plan-workflow"
     },
     {
       "package": "flame.providers",

@@ -13,6 +13,60 @@ import (
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
+func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
+	local := t.TempDir()
+	if err := os.WriteFile(filepath.Join(local, "brief notes.md"), []byte("local evidence"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, nil, "--cwd", local)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/attach\r")
+	waitForVisibleTerminalText(t, session, "Attach local file", "brief notes.md")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	writeTerminalInput(t, session, "previous request\r")
+	waitForVisibleTerminalText(t, session, "input received", "complete", "Ask flame")
+	writeTerminalInput(t, session, "参考 !\x1b[D\x18")
+	waitForVisibleTerminalText(t, session, "Shortcuts", "search keys or actions")
+	writeTerminalInput(t, session, "alt+o")
+	waitForVisibleTerminalText(t, session, "❯ alt+o", "choose a local file")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "alt+o · choose a local file", "参考 !")
+	writeTerminalInput(t, session, "\x1bo")
+	waitForVisibleTerminalText(t, session, "Attach local file", "brief notes.md")
+	writeTerminalInput(t, session, "brf")
+	waitForVisibleTerminalText(t, session, "❯ brf", "brief notes.md")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "参考 @brief notes.md !", "alt+x manage")
+	writeTerminalInput(t, session, "\x1br")
+	waitForVisibleTerminalText(t, session, "Prompt history", "search prompts")
+	writeTerminalInput(t, session, "previous")
+	waitForVisibleTerminalText(t, session, "❯ previous  ", "previous request")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "History 1/1", "esc restore", "❯ previous request")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "参考 @brief notes.md !", "alt+x manage")
+	writeTerminalInput(t, session, "next\x1bx")
+	waitForVisibleTerminalText(t, session, "Attachments", "brief notes.md", "14 bytes", "enter detach")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "detached brief notes.md", "参考 next!")
+	writeTerminalInput(t, session, "\x1f")
+	screen := waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "alt+x manage")
+	clickTerminalLabel(t, session, screen, "alt+x manage")
+	waitForVisibleTerminalText(t, session, "Attachments", "brief notes.md", "esc keep")
+	writeTerminalInput(t, session, "\x1b[27u")
+	screen = waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "deepseek/deepseek-flash", "ctrl+s stash")
+	clickTerminalLabel(t, session, screen, "deepseek/deepseek-flash")
+	waitForVisibleTerminalText(t, session, "Models", "search models")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "ctrl+s stash")
+	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint)); len(snapshot.Runs) != 1 {
+		t.Fatalf("draft navigation submitted a prompt: %+v", snapshot)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	local := t.TempDir()
 	const contents = "structured attachment evidence"
@@ -273,7 +327,13 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 		"FLAME_EDITOR": "sh -c 'cp \"$1\" \"$FLAME_TEST_EDITOR_INPUT\"' sh", "FLAME_TEST_EDITOR_INPUT": captured,
 	}, "--cwd", root, "--config", config, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
-	writeTerminalInput(t, session, "see @bri")
+	writeTerminalInput(t, session, "see \x18")
+	waitForVisibleTerminalText(t, session, "Shortcuts", "search keys or actions")
+	writeTerminalInput(t, session, "toggle details")
+	waitForVisibleTerminalText(t, session, "enter · Transcript", "toggle details or read message")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "❯ see ", "f4 send")
+	writeTerminalInput(t, session, "@bri")
 	screen := waitForVisibleTerminalText(t, session, "@brief.md", "f4 attach")
 	if strings.Contains(strings.Join(screen.Rows(), "\n"), "tab attach") {
 		t.Fatal("completion advertised a shortcut claimed by the palette")
@@ -336,7 +396,7 @@ func TestInteractiveHistoryPreviewLeavesTheUnsentDraftOnRestart(t *testing.T) {
 func TestInteractiveMultilineDraftSurvivesStashChoiceAndTurnJump(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 132, Rows: 28}, nil, "--notifications=false")
-	screen := waitForVisibleTerminalText(t, s, "Find a command")
+	screen := waitForVisibleTerminalText(t, s, "Find a command", "Ask flame", "enter send", "ctrl+p commands")
 	clickTerminalLabel(t, s, screen, "Find a command")
 	waitForVisibleTerminalText(t, s, "Commands", "search commands")
 	writeTerminalInput(t, s, "multiline")
@@ -367,7 +427,9 @@ func TestInteractiveMultilineDraftSurvivesStashChoiceAndTurnJump(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "Reader", "first line", "second line")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "tab prompt", "older draft")
-	writeTerminalInput(t, s, "\t\r")
+	writeTerminalInput(t, s, "\x1bq")
+	waitForVisibleTerminalText(t, s, "older draft", "> first line", "> second line", "enter send")
+	writeTerminalInput(t, s, "\x1f\r")
 	screen = waitForVisibleTerminalText(t, s, "Recent turns  2", "complete", "Ask flame", "❯ older draft")
 	clickTerminalLabel(t, s, screen, "❯ older draft")
 	waitForVisibleTerminalText(t, s, "tab prompt")
@@ -385,6 +447,27 @@ func TestInteractiveMultilineDraftSurvivesStashChoiceAndTurnJump(t *testing.T) {
 	if len(prompts) != 2 || prompts[0] != "first line\nsecond line" || prompts[1] != "older draft" {
 		t.Fatalf("submitted prompts = %q", prompts)
 	}
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractivePlanSurvivesLayoutChangesWithoutReplacingTheDraft(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 132, Rows: 30}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "exercise a long session plan\r")
+	waitForVisibleTerminalText(t, s, "Recent turns", "branch completed", "step 2/6")
+	writeTerminalInput(t, s, "draft in progress\x1b[17~")
+	screen := waitForVisibleTerminalText(t, s, "turn sidebar hidden", "step 2/6", "draft in progress")
+	clickTerminalLabel(t, s, screen, "step 2/6")
+	waitForVisibleTerminalText(t, s, "Session plan", "Step 2 · active", "Archive the supporting documents")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "draft in progress", "enter send")
+	writeTerminalInput(t, s, "\x1b[17~")
+	waitForVisibleTerminalText(t, s, "Recent turns", "step 2/6", "draft in progress")
+	writeTerminalInput(t, s, "\x1b[18~")
+	waitForVisibleTerminalText(t, s, "Session plan", "Step 6 · pending", "Archive the supporting documents")
+	writeTerminalInput(t, s, "\x03")
+	waitForVisibleTerminalText(t, s, "draft in progress", "enter send")
 	quitInteractiveSession(t, s)
 }
 
@@ -433,6 +516,13 @@ func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "ctrl+enter steer")
 	writeTerminalInput(t, s, "\x12")
 	waitForVisibleTerminalText(t, s, "Sessions · Center", "You · review now", "running")
+	sessionID := readPTYSession(t, connection).Session.ID
+	writeTerminalInput(t, s, "s:idle")
+	waitForVisibleTerminalText(t, s, "No matches", "No loaded sessions")
+	writeTerminalInput(t, s, "\x15s:run id:missing")
+	waitForVisibleTerminalText(t, s, "s:run id:missing", "No matches")
+	writeTerminalInput(t, s, "\x15s:run id:"+sessionID)
+	waitForVisibleTerminalText(t, s, sessionID, "You · review now", "1/1")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "also check tests", "ctrl+enter steer")
 	writeTerminalInput(t, s, "\x1b[13;5u")

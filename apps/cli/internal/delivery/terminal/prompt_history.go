@@ -13,14 +13,15 @@ const historyPanelRows = 5
 
 type promptHistoryCursor = base.HistoryCursor[authoring.Message, base.EditorSnapshot]
 
+type historyEntry struct {
+	cursor  promptHistoryCursor
+	message authoring.Message
+}
+
 func (p *promptView) historyPanel() scene.Element {
-	type row struct {
-		cursor  promptHistoryCursor
-		message authoring.Message
-	}
 	type panel struct {
 		owner *promptHistoryCursor
-		rows  []row
+		rows  []historyEntry
 	}
 	var shown scene.Snapshot[panel]
 	return scene.NewElement(scene.ElementConfig{
@@ -44,9 +45,9 @@ func (p *promptView) historyPanel() scene.Element {
 			for step := offset; step <= total-start; step++ {
 				message, _ = cursor.Back()
 			}
-			rows := make([]row, end-start)
+			rows := make([]historyEntry, end-start)
 			for i := range rows {
-				rows[i] = row{cursor, message}
+				rows[i] = historyEntry{cursor, message}
 				marker, style := "  ", p.theme.Muted
 				if start+i == total-offset {
 					marker, style = p.box.Glyphs.Marker+" ", p.theme.Accent

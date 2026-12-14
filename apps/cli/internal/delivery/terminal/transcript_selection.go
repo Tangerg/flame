@@ -23,7 +23,9 @@ const (
 
 func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 	if g.Kind != base.TranscriptClick {
-		t.copySelection()
+		if t.selection.Active() {
+			t.copySelected()
+		}
 		return
 	}
 	if g.Row == 0 && t.isSelected(g.Block) && t.selectedDisclosure() != disclosureFixed {
@@ -141,46 +143,73 @@ func (t *transcriptView) copyMetadata() {
 			call := row.call
 			lines = append(lines, cmp.Or(call.Command, call.Path, call.Query, call.Summary, call.Name))
 		}
-		t.copySource(strings.Join(lines, "\n"))
+		t.copy(printableSource(strings.Join(lines, "\n")))
 		return
 	}
-	t.copySource(strings.TrimSpace(entry.origin.run + " " + entry.origin.block))
+	t.copy(printableSource(strings.TrimSpace(entry.origin.run + " " + entry.origin.block)))
+}
+
+func (a *app) quoteSelection() {
+	t := a.transcript
+	t.ensureSelection()
+	value, err := t.selectedText()
+	if err != nil {
+		a.message("could not read selection: " + err.Error())
+		return
+	}
+	value = strings.TrimRight(value, "\n")
+	if strings.TrimSpace(value) == "" {
+		a.message("select text or a message to quote")
+		return
+	}
+	if !a.focusPrompt() {
+		return
+	}
+	editor := a.composer.Controller()
+	start, _, selected := editor.Selection()
+	if !selected {
+		start = editor.Cursor()
+	}
+	quote := "> " + strings.ReplaceAll(value, "\n", "\n> ") + "\n"
+	if start.Byte > 0 {
+		quote = "\n" + quote
+	}
+	editor.Insert(quote)
+	t.selection.Clear()
 }
 
 func (t *transcriptView) copySelected() bool {
-	switch block := t.selectedBlock().(type) {
-	case nil:
-		return true
-	case *markdownBlock:
-		t.copySource(block.source)
-		return true
-	case *userMessageBlock:
-		t.copySource(block.source)
-		return true
-	}
-	if value, ok := t.content.Layout().BlockText(t.selectedID()); ok {
-		t.copy(strings.TrimRight(value, "\n"))
-	}
-	return true
-}
-
-func (t *transcriptView) copySource(source string) {
-	lines := slices.Collect(text.LogicalLines(source))
-	for i, line := range lines {
-		lines[i] = text.Printable(line)
-	}
-	t.copy(strings.Join(lines, "\n"))
-}
-
-func (t *transcriptView) copySelection() {
-	value, err := t.selection.Text(t.content.Layout())
+	value, err := t.selectedText()
 	if err != nil {
 		if t.onCopy != nil {
 			t.onCopy(err)
 		}
-		return
+		return true
 	}
 	t.copy(value)
+	return true
+}
+
+func (t *transcriptView) selectedText() (string, error) {
+	if t.selection.Active() {
+		return t.selection.Text(t.content.Layout())
+	}
+	switch block := t.selectedBlock().(type) {
+	case *markdownBlock:
+		return printableSource(block.source), nil
+	case *userMessageBlock:
+		return printableSource(block.source), nil
+	}
+	value, _ := t.content.Layout().BlockText(t.selectedID())
+	return strings.TrimRight(value, "\n"), nil
+}
+
+func printableSource(source string) string {
+	lines := slices.Collect(text.LogicalLines(source))
+	for i, line := range lines {
+		lines[i] = text.Printable(line)
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (t *transcriptView) copy(value string) {

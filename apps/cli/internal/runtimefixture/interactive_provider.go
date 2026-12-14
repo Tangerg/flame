@@ -104,6 +104,8 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				continue
 			case strings.Contains(content, "run after cancellation"):
 				return modelTurn{content: "input received"}, true
+			case strings.Contains(content, "exercise a long session plan"):
+				return modelTurn{calls: []modelCall{{"progress", "set_plan", `{"steps":[{"description":"Collect the evidence","status":"completed"},{"description":"Inspect the draft","status":"in_progress"},{"description":"Resolve feedback","status":"pending"},{"description":"Recheck links","status":"pending"},{"description":"Share the revised report","status":"pending"},{"description":"Archive the supporting documents","status":"pending"}]}`}}}, true
 			case strings.Contains(content, "exercise the shell branch"):
 				return modelTurn{calls: []modelCall{{"shell_check", "shell", `{"command":"printf original","description":"Run contract checks"}`}}}, true
 			case strings.Contains(content, "exercise the question branch"):

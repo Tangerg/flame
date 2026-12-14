@@ -82,6 +82,7 @@ type keyBindings struct {
 	queue       queueKeys
 	editor      *keymap.Map
 	application *keymap.Map
+	reading     *keymap.Map
 	global      *keymap.Map
 	dashboard   *keymap.Map
 }
@@ -90,12 +91,15 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 	bindings := keyBindings{
 		editor:      base.DefaultEditorKeys(),
 		application: &keymap.Map{},
+		reading:     &keymap.Map{},
 		global:      &keymap.Map{},
 		dashboard:   dashboardKeys(),
 		queue:       queueBindings(),
 	}
-	bindings.application.Bind(base.Dismiss, input.Chord{Code: input.Esc})
-	bindings.application.SetPressOnly(base.Dismiss, true)
+	for _, keys := range []*keymap.Map{bindings.application, bindings.reading} {
+		keys.Bind(base.Dismiss, input.Chord{Code: input.Esc})
+		keys.SetPressOnly(base.Dismiss, true)
+	}
 	bindings.editor.Rebind(base.InsertNewline)
 	bindings.queue.text = bindings.editor
 	parsed, err := keybinding.Parse(configured.Keys)
@@ -110,6 +114,11 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 			keys.SetPressOnly(action, !repeat)
 		}
 		bind(bindings.application)
+		switch action {
+		case sendPrompt, insertNewline, steerPrompt, historyPrevious, historyNext, chooseModel, editPrompt, stashPrompt, attachFile, manageAttachments:
+		default:
+			bind(bindings.reading)
+		}
 		switch action {
 		case cancelRun, quitApp, voiceInput:
 			bind(bindings.global)
@@ -127,7 +136,7 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 }
 
 func (k keyBindings) setResolver(resolve keymap.Resolver) {
-	for _, keys := range []*keymap.Map{k.application, k.global, k.dashboard, k.queue.list, k.queue.editor} {
+	for _, keys := range []*keymap.Map{k.application, k.reading, k.global, k.dashboard, k.queue.list, k.queue.editor} {
 		if keys != nil {
 			keys.SetResolver(resolve)
 		}
@@ -139,8 +148,8 @@ type keyRouter struct {
 	pending keymap.Matcher
 }
 
-func formatKeyBindings(keys *keymap.Map, action keymap.Action, separator string) string {
-	sequences := keys.Keys(action)
+func formatKeyBindings(keys *keymap.Map, action keymap.Action, separator string, earlier ...*keymap.Map) string {
+	sequences := keys.KeysAfter(action, earlier...)
 	names := make([]string, len(sequences))
 	for i, sequence := range sequences {
 		names[i] = sequence.String()

@@ -1,0 +1,110 @@
+package terminal
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
+)
+
+const reviewDetails keymap.Action = "details"
+
+func numberedOptions[T any](options []base.Option[T]) []base.Option[T] {
+	for i := range min(9, len(options)) {
+		options[i].Label = fmt.Sprintf("%d. %s", i+1, options[i].Label)
+	}
+	return options
+}
+
+func reviewListKeys(keys *keymap.Map) *keymap.Map {
+	keys.Bind(base.SelectNext, input.Chord{Rune: 'j'})
+	keys.Bind(base.SelectPrev, input.Chord{Rune: 'k'})
+	return keys
+}
+
+func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, custom *base.Text) bool {
+	key, ok := event.(input.Key)
+	if !ok || key.Transition != input.Press {
+		return false
+	}
+	if action, _ := form.Keys().ActionFor(key); action == reviewDetails {
+		p.showReviewDetails()
+		return true
+	}
+	if custom != nil && key.Typed() == "z" && form.Focused() != custom {
+		other := customQuestionChoice()
+		switch field := form.Focused().(type) {
+		case *base.Select[questionChoice]:
+			field.Choose(other)
+		case *base.MultiSelect[questionChoice]:
+			if values := field.Taken(); !slices.Contains(values, other) {
+				field.SetTaken(append(values, other))
+			}
+		default:
+			return false
+		}
+		if err := custom.Element().RequestFocusFirst(); err != nil {
+			p.run.message("could not focus the custom answer: " + err.Error())
+		}
+		return true
+	}
+
+	typed := key.Typed()
+	if len(typed) != 1 || typed[0] < '1' || typed[0] > '9' {
+		return false
+	}
+	index := int(typed[0] - '1')
+	// A number changes the field only. Submission still goes through the form.
+	switch field := form.Focused().(type) {
+	case *base.Select[approvalAction]:
+		chooseNumber(field, index)
+	case *base.Select[questionChoice]:
+		chooseNumber(field, index)
+	case *base.MultiSelect[questionChoice]:
+		if index < len(field.Options()) {
+			field.Do(base.SelectFirst)
+			for range index {
+				field.Do(base.SelectNext)
+			}
+			field.Toggle()
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+func chooseNumber[T any](field *base.Select[T], index int) {
+	if options := field.Options(); index < len(options) {
+		field.Choose(options[index].Value)
+	}
+}
+
+func (p *interruptPrompts) showReviewDetails() {
+	if p.approval != nil {
+		summary := toolSection{Title: "Request", Style: toolSectionParagraph, Text: p.approval.Title + "\n" + p.approvalSummary()}
+		p.reader.open(&p.details, readerDocument{
+			Title:    "Tool approval",
+			Sections: append([]toolSection{summary}, p.approvalPreviewSections()...),
+		})
+		return
+	}
+	if p.questionnaire == nil {
+		return
+	}
+	_, field, ok := p.questionnaire.Current()
+	if !ok {
+		return
+	}
+	lines := []string{questionFieldLabel(field)}
+	for _, option := range numberedOptions(questionOptions(field)) {
+		lines = append(lines, option.Label)
+	}
+	p.reader.open(&p.details, readerDocument{
+		Title:    p.questionnaire.Title(),
+		Sections: []toolSection{{Title: "Question details", Style: toolSectionParagraph, Text: strings.Join(lines, "\n\n")}},
+	})
+}

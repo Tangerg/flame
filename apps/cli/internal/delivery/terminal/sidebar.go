@@ -73,6 +73,9 @@ func (a *app) drawSidebar(view grid.View) []func() {
 	y := 0
 	if n := min(a.activity.HeightForWidth(w), end-3); n >= 2 {
 		a.activity.Draw(view.Sub(grid.Area(0, 0, w, n)))
+		for i := range n {
+			rows[i] = a.showPlan
+		}
 		y = n + 1
 	}
 	if a.prompts.parked() == nil && len(a.header.changes) > 0 && end-y >= 7 {

@@ -2,18 +2,8 @@ package terminal
 
 import (
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
-	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/kit"
-)
-
-const (
-	shortcutAreaMinWidth = 4
-	shortcutAreaMaxWidth = 12
-	shortcutKeysMinWidth = 8
-	shortcutKeysMaxWidth = 28
 )
 
 type shortcutRow struct {
@@ -29,49 +19,33 @@ type shortcutDefinition struct {
 	keys        *keymap.Map
 }
 
-func showShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, applicationKeys, transcriptKeys *keymap.Map) {
-	guideKeys := base.DefaultScrollKeys()
+func (a *app) ShowShortcuts() {
+	guideKeys := base.DefaultListKeys()
 	for _, binding := range base.DefaultDialogKeys().Keys(base.Close) {
 		guideKeys.Bind(base.Close, binding...)
 	}
-	rows := collectShortcutRows(applicationKeys, transcriptKeys, guideKeys)
-	table := &kit.Table{
-		Theme: theme,
-		Columns: []kit.Column{
-			{Title: "Area", Size: layout.Measured(shortcutAreaMinWidth, shortcutAreaMaxWidth)},
-			{Title: "Keys", Size: layout.Measured(shortcutKeysMinWidth, shortcutKeysMaxWidth)},
-			{Title: "Action", Size: layout.Flex(1)},
+	guide := newPickerDialog(pickerDialogConfig[shortcutRow]{
+		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
+		title: "Shortcuts", search: "search keys or actions",
+		where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
+		label:  func(row shortcutRow) string { return row.bindings + " · " + row.area },
+		detail: func(row shortcutRow) string { return row.description },
+		choose: func(row shortcutRow) {
+			a.message(row.bindings + " · " + row.description)
 		},
-		Rows:   len(rows),
-		Header: true,
-		Gap:    2,
-		Cell: func(row, column int) kit.Cell {
-			entry := rows[row]
-			values := [...]string{entry.area, entry.bindings, entry.description}
-			styles := [...]grid.Style{theme.Subtle, theme.Accent, theme.Text}
-			return kit.LabelCell(kit.Label{Text: values[column], Style: styles[column], Ellipsis: glyphs.Ellipsis})
-		},
-	}
-	viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(table))})
-	viewport.SetKeys(guideKeys)
-	stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   "Shortcuts",
-			Content: viewport.Element(),
-			Keys:    guideKeys,
-		},
-		Scope:  theme.Scope(),
-		Glyphs: glyphs,
-		Where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
-	}).Show()
+	})
+	guide.picker.hint = "· up/down move · enter show hint · esc close"
+	a.inputDialog = guide.dialog
+	guide.show(collectShortcutRows(a.keys.keyBindings, a.transcript.keys, guideKeys))
 }
 
 const shortcutAreaGuide = "Guide"
 
-func collectShortcutRows(applicationKeys, transcriptKeys, guideKeys *keymap.Map) []shortcutRow {
+func collectShortcutRows(keys keyBindings, transcriptKeys, guideKeys *keymap.Map) []shortcutRow {
+	applicationKeys := keys.application
 	definitions := []shortcutDefinition{
-		{area: shortcutAreaGuide, action: base.ScrollUp, description: "scroll this guide up", keys: guideKeys},
-		{area: shortcutAreaGuide, action: base.ScrollDown, description: "scroll this guide down", keys: guideKeys},
+		{area: shortcutAreaGuide, action: base.SelectPrev, description: "previous shortcut", keys: guideKeys},
+		{area: shortcutAreaGuide, action: base.SelectNext, description: "next shortcut", keys: guideKeys},
 		{area: shortcutAreaGuide, action: base.Close, description: "close this guide", keys: guideKeys},
 		{area: commandCategoryComposer, action: sendPrompt, description: "send prompt or queue follow-up", keys: applicationKeys},
 		{area: commandCategoryComposer, action: insertNewline, description: "insert a newline", keys: applicationKeys},
@@ -80,7 +54,9 @@ func collectShortcutRows(applicationKeys, transcriptKeys, guideKeys *keymap.Map)
 		{area: commandCategoryComposer, action: cancelRun, description: "clear draft or cancel active run", keys: applicationKeys},
 		{area: commandCategoryComposer, action: historyPrevious, description: "recall previous prompt", keys: applicationKeys},
 		{area: commandCategoryComposer, action: historyNext, description: "recall next prompt", keys: applicationKeys},
-		{area: commandCategoryComposer, action: promptHistory, description: "search prompts from an empty draft", keys: applicationKeys},
+		{area: commandCategoryComposer, action: promptHistory, description: "search prompts, Esc restores a draft", keys: applicationKeys},
+		{area: commandCategoryComposer, action: attachFile, description: "choose a local file", keys: applicationKeys},
+		{area: commandCategoryComposer, action: manageAttachments, description: "inspect or remove attachments", keys: applicationKeys},
 		{area: commandCategoryComposer, action: stashPrompt, description: "stash draft or restore newest stash", keys: applicationKeys},
 		{area: commandCategoryComposer, action: editPrompt, description: "edit prompt in external editor", keys: applicationKeys},
 		{area: commandCategoryComposer, action: voiceInput, description: "dictate into draft, Esc to discard", keys: applicationKeys},
@@ -90,6 +66,8 @@ func collectShortcutRows(applicationKeys, transcriptKeys, guideKeys *keymap.Map)
 		{area: commandCategoryApplication, action: showSessions, description: "search and switch sessions", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showDashboard, description: "monitor agents across sessions", keys: applicationKeys},
 		{area: commandCategoryApplication, action: newSession, description: "press twice for a new session", keys: applicationKeys},
+		{area: commandCategoryApplication, action: toggleSidebar, description: "toggle the sidebar on wide terminals", keys: applicationKeys},
+		{area: commandCategoryApplication, action: showPlan, description: "read the complete session plan", keys: applicationKeys},
 		{area: commandCategoryApplication, action: jumpTurn, description: "find a user turn in the live transcript", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showTimeline, description: "inspect runs and live subagents", keys: applicationKeys},
 		{area: commandCategoryApplication, action: searchTranscript, description: "find text in the live transcript", keys: applicationKeys},
@@ -125,14 +103,19 @@ func collectShortcutRows(applicationKeys, transcriptKeys, guideKeys *keymap.Map)
 		{area: commandCategoryTranscript, action: previousMatch, description: "previous search match", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: openReader, description: "read full entry", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: openSource, description: "read reply or reasoning as Markdown", keys: transcriptKeys},
-		{area: commandCategoryTranscript, action: base.Copy, description: "copy selected entry", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: base.Copy, description: "copy selection or entry", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: quoteSelection, description: "quote selection or entry in the draft", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: copyMetadata, description: "copy command, path or entry IDs", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: transcriptPrompt, description: "return to draft or pending decision", keys: transcriptKeys},
 	}
 
 	rows := make([]shortcutRow, 0, len(definitions))
 	for _, definition := range definitions {
-		bindings := formatKeyBindings(definition.keys, definition.action, " / ")
+		var earlier *keymap.Map
+		if definition.keys == transcriptKeys {
+			earlier = keys.reading
+		}
+		bindings := formatKeyBindings(definition.keys, definition.action, " / ", earlier)
 		if bindings == "" {
 			continue
 		}

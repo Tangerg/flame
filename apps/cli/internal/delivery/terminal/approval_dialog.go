@@ -117,7 +117,10 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction) {
 		p.approvalDraft = draft
 	}
 	draft.choice = initial
-	choice := base.NewSelect(base.SelectConfig[approvalAction]{Same: base.Equal[approvalAction], Label: "How should flame proceed?", Initial: initial, Options: approvalOptions(), Rows: approvalChoiceRows})
+	choice := base.NewSelect(base.SelectConfig[approvalAction]{
+		Same: base.Equal[approvalAction], Label: "How should flame proceed? · 1–9 select", Initial: initial,
+		Options: numberedOptions(approvalOptions()), Keys: reviewListKeys(base.DefaultListKeys()), Rows: approvalChoiceRows,
+	})
 	reason := base.NewText(base.TextConfig{Label: "Denial feedback (optional)", Placeholder: "Explain what should change before retrying", Initial: draft.reason, Clipboard: p.clipboard})
 	capture := func() bool {
 		if p.review != review || p.approval != approval || p.approvalDraft != draft {
@@ -175,11 +178,17 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 	p.approvalPane.title = approval.Title
 	call := *approval.Tool
 	p.approvalSections = toolSections(call, fullToolDetail)
-	details := []string{p.review.SubmissionFailure(), format.ApprovalCause(approval.Cause), toolLabel(call), "risk: " + string(approval.Risk)}
-	p.approvalPane.detail.SetText([]text.Line{text.Of(strings.Join(nonEmptyStrings(details), "\n"), p.approvalPane.theme.Text)})
+	p.approvalPane.detail.SetText([]text.Line{text.Of(p.approvalSummary(), p.theme.Text)})
 	p.setApprovalPreview(p.approvalPreviewSections())
 	p.approvalDialog.SetDescription(approval.Title)
 	p.approvalDialog.Show()
+}
+
+func (p *interruptPrompts) approvalSummary() string {
+	return strings.Join(nonEmptyStrings([]string{
+		p.review.SubmissionFailure(), format.ApprovalCause(p.approval.Cause),
+		toolLabel(*p.approval.Tool), "risk: " + string(p.approval.Risk),
+	}), "\n")
 }
 
 func (p *interruptPrompts) setApprovalPreview(sections []toolSection) {

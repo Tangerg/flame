@@ -56,7 +56,10 @@ func (a *app) dismissModals() {
 	a.contextEditors.dismiss()
 	a.search.dialog.Dismiss()
 	a.palette.dialog.Dismiss()
-	a.history.dialog.Dismiss()
+	if a.inputDialog != nil {
+		a.inputDialog.Dismiss()
+		a.inputDialog = nil
+	}
 	a.stashes.dialog.Dismiss()
 	a.timeline.dialog.Dismiss()
 	a.turnPicker.dialog.Dismiss()

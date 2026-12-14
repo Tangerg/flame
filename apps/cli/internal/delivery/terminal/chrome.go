@@ -199,6 +199,8 @@ type activityView struct {
 	theme  kit.Theme
 	glyphs kit.Glyphs
 	items  []protocol.PlanStep
+	reader *readerSurface
+	plan   readerQuery
 }
 
 func newActivityView(theme kit.Theme, glyphs kit.Glyphs) *activityView {
@@ -206,12 +208,47 @@ func newActivityView(theme kit.Theme, glyphs kit.Glyphs) *activityView {
 }
 
 func (a *activityView) Set(items []protocol.PlanStep) {
-	a.items = append(a.items[:0], items...)
+	a.items = items
+	if a.reader.showing(&a.plan) {
+		if len(items) == 0 {
+			a.reader.dismiss()
+		} else {
+			a.reader.update(&a.plan, a.document())
+		}
+	}
 }
 
-func (a *activityView) Reset() {
-	clear(a.items)
-	a.items = a.items[:0]
+func (a *activityView) Reset() { a.Set(nil) }
+
+func (a *app) showPlan() {
+	if len(a.activity.items) == 0 {
+		a.message("no plan for this session")
+		return
+	}
+	a.reader.open(&a.activity.plan, a.activity.document())
+}
+
+func (a *activityView) document() readerDocument {
+	done, _ := activityProgress(a.items)
+	doc := readerDocument{Title: "Session plan", Detail: fmt.Sprintf("%d/%d completed", done, len(a.items))}
+	for i, item := range a.items {
+		mark, status, _ := a.stepStyle(item.Status)
+		doc.Sections = append(doc.Sections, toolSection{
+			Title: fmt.Sprintf("%s Step %d · %s", mark, i+1, status), Text: item.Description, Style: toolSectionParagraph,
+		})
+	}
+	return doc
+}
+
+func (a *activityView) stepStyle(status protocol.PlanStatus) (string, string, grid.Style) {
+	switch status {
+	case protocol.PlanStatusInProgress:
+		return a.glyphs.Marker, "active", a.theme.Accent
+	case protocol.PlanStatusCompleted:
+		return a.glyphs.Taken, "done", a.theme.Success
+	default:
+		return a.glyphs.Free, "pending", a.theme.Muted
+	}
 }
 
 func (a *activityView) HeightForWidth(width int) int {
@@ -249,15 +286,7 @@ func (a *activityView) Draw(view grid.View) {
 	start, end := centeredWindow(len(a.items), capacity, active)
 	for row, index := 1, start; row < height && index < end; row, index = row+1, index+1 {
 		item := a.items[index]
-		mark, label, style := a.glyphs.Free, "pending", a.theme.Muted
-		switch item.Status {
-		case protocol.PlanStatusInProgress:
-			mark, label, style = a.glyphs.Marker, "active", a.theme.Accent
-		case protocol.PlanStatusCompleted:
-			mark, label, style = a.glyphs.Taken, "done", a.theme.Success
-		case protocol.PlanStatusPending:
-		default:
-		}
+		mark, label, style := a.stepStyle(item.Status)
 		view.Text(0, row, a.glyphs.Vertical.String(), a.theme.Divider)
 		labelWidth := text.Width(label)
 		x := activityGutter + view.Text(activityGutter, row, mark+" ", style)

@@ -36,7 +36,8 @@ func builtinCommands() []localCommand {
 		),
 		commandGroup(commandCategoryTranscript,
 			localCommand{Shortcut: jumpTurn, Descriptor: extensions.CommandDescriptor{Name: "jump", Title: "find and jump to a recent user turn"}, Run: func(a *app, _ string) error { a.showTurns(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "sidebar", Title: "toggle recent turns and workspace changes on wide terminals"}, Run: func(a *app, _ string) error { a.toggleSidebar(); return nil }},
+			localCommand{Shortcut: showPlan, Descriptor: extensions.CommandDescriptor{Name: "plan", Title: "read the complete session plan"}, Run: func(a *app, _ string) error { a.showPlan(); return nil }},
+			localCommand{Shortcut: toggleSidebar, Descriptor: extensions.CommandDescriptor{Name: "sidebar", Title: "toggle recent turns and workspace changes on wide terminals"}, Run: func(a *app, _ string) error { a.toggleSidebar(); return nil }},
 			localCommand{Shortcut: commandPalette, Descriptor: extensions.CommandDescriptor{Name: "help", Title: "show commands available in this session"}, Run: func(a *app, _ string) error { a.showCommandPalette(); return nil }},
 			localCommand{Shortcut: showShortcuts, Descriptor: extensions.CommandDescriptor{Name: "shortcuts", Title: "show all keyboard shortcuts"}, Run: func(a *app, _ string) error { a.ShowShortcuts(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "vim-mode", Title: "toggle Vim navigation in the transcript"}, Run: func(a *app, _ string) error { a.toggleVimMode(); return nil }},
@@ -53,10 +54,10 @@ func builtinCommands() []localCommand {
 		commandGroup(commandCategoryComposer,
 			localCommand{Shortcut: toggleMultiline, Descriptor: extensions.CommandDescriptor{Name: "multiline", Aliases: []string{"ml"}, Title: "swap send and newline in the main composer"}, Run: func(a *app, _ string) error { a.toggleMultiline(); return nil }},
 			localCommand{Shortcut: voiceInput, Descriptor: extensions.CommandDescriptor{Name: "voice", Title: "dictate text into the draft"}, Run: func(a *app, _ string) error { return a.startVoice() }},
-			localCommand{Shortcut: promptHistory, Descriptor: extensions.CommandDescriptor{Name: "history", Title: "search previous prompts"}, Available: availableWithEmptyDraft, Run: func(a *app, _ string) error { a.showPromptHistory(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "attach a local file to the next prompt", Arguments: extensions.RequiredArguments}, Run: func(a *app, path string) error { return a.composer.addAttachment(path, nil) }},
+			localCommand{Shortcut: promptHistory, Descriptor: extensions.CommandDescriptor{Name: "history", Title: "search previous prompts"}, Run: func(a *app, _ string) error { a.showPromptHistory(); return nil }},
+			localCommand{Shortcut: attachFile, Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "select a local file or enter its path", Arguments: extensions.OptionalArguments}, Run: func(a *app, path string) error { return a.attachFile(path) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "detach", Title: "remove an attachment by name, number, or all", Arguments: extensions.RequiredArguments}, Run: func(a *app, value string) error { return a.composer.removeAttachment(value) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "attachments", Title: "show files attached to the next prompt", Aliases: []string{"files"}}, Run: func(a *app, _ string) error { a.composer.showAttachments(); return nil }},
+			localCommand{Shortcut: manageAttachments, Descriptor: extensions.CommandDescriptor{Name: "attachments", Title: "inspect or remove files from the draft", Aliases: []string{"files"}}, Run: func(a *app, _ string) error { return a.showAttachments() }},
 			localCommand{Shortcut: stashPrompt, Descriptor: extensions.CommandDescriptor{Name: "stash", Title: "stash the current prompt and clear the composer"}, Available: availableWithDraft, Run: func(a *app, _ string) error { return a.composer.stashPrompt() }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "stashes", Title: "search saved drafts and restore a copy"}, Run: func(a *app, _ string) error { a.showPromptStashes(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "stash-apply", Title: "apply a prompt stash by id or unique prefix", Arguments: extensions.RequiredArguments}, Available: availableWithEmptyDraft, Run: func(a *app, id string) error { return a.composer.applyPromptStash(id) }},
@@ -232,10 +233,6 @@ func (a *app) Clear() {
 	a.activity.Reset()
 	a.status.Reset()
 	a.status.note("cleared")
-}
-
-func (a *app) ShowShortcuts() {
-	showShortcutGuide(&a.stack, a.transcript.theme, a.transcript.glyphs, a.prompt.keys, a.transcript.keys)
 }
 
 func (a *app) toggleVimMode() {
