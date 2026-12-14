@@ -17,7 +17,9 @@ import (
 
 func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testing.T) {
 	ctx := t.Context()
-	binding, content := openPluginReclamationRuntime(t)
+	cfg := isolatedConfig(t)
+	binding := openTestRuntime(t, cfg)
+	content := filepath.Join(cfg.DataDirectory, "plugins", "frame")
 	options := protocol.CommandOptions{}
 	const packageName = "test.release-ownership"
 	initialSource, _ := buildContentRelease(t, packageName, "selected")
@@ -28,6 +30,47 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 	if _, err := binding.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{InstallationID: first.InstallationID, Enabled: true}, options); err != nil {
 		t.Fatal(err)
 	}
+
+	t.Run("invalid Flame declaration", func(t *testing.T) {
+		// Frame can verify this archive before Flame looks for its own declaration.
+		var archive bytes.Buffer
+		release, err := distribution.Build(t.Context(), t.TempDir(), distribution.Manifest{
+			Package: "test.neutral-only", Version: "1.0.0",
+		}, &archive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source := filepath.Join(t.TempDir(), "neutral.zip")
+		if err := os.WriteFile(source, archive.Bytes(), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := binding.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: source}, options); !errors.Is(err, protocol.ErrInvalidParams) {
+			t.Fatalf("install neutral-only archive = %v", err)
+		}
+		requireReleaseContent(t, content, release.Digest.String(), false)
+	})
+	t.Run("refused stage", func(t *testing.T) {
+		ctx := t.Context()
+		refused, digest := buildContentRelease(t, "test.other-package", "refused")
+		stage := protocol.StagePluginRequest{InstallationID: first.InstallationID, Source: refused}
+		if _, err := binding.StagePlugin(ctx, stage, options); !errors.Is(err, protocol.ErrInvalidParams) {
+			t.Fatalf("stage an unrelated package = %v", err)
+		}
+		requireReleaseContent(t, content, digest, false)
+
+		sibling, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: refused}, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := binding.StagePlugin(ctx, stage, options); !errors.Is(err, protocol.ErrInvalidParams) {
+			t.Fatalf("stage an installed sibling package = %v", err)
+		}
+		requireReleaseContent(t, content, digest, true)
+		if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: sibling.InstallationID}, options); err != nil {
+			t.Fatal(err)
+		}
+		requireReleaseContent(t, content, digest, false)
+	})
 
 	second, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: initialSource}, options)
 	if err != nil {
@@ -63,58 +106,6 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 	}
 	requireReleaseContent(t, content, replacement.Digest, false)
 	requireReleaseContent(t, content, staged.Digest, false)
-}
-
-func TestRejectedPluginCandidatesReleaseTheirContent(t *testing.T) {
-	binding, content := openPluginReclamationRuntime(t)
-	options := protocol.CommandOptions{}
-	t.Run("invalid Flame declaration", func(t *testing.T) {
-		// Frame can verify this archive before Flame looks for its own declaration.
-		var archive bytes.Buffer
-		release, err := distribution.Build(t.Context(), t.TempDir(), distribution.Manifest{
-			Package: "test.neutral-only", Version: "1.0.0",
-		}, &archive)
-		if err != nil {
-			t.Fatal(err)
-		}
-		source := filepath.Join(t.TempDir(), "neutral.zip")
-		if err := os.WriteFile(source, archive.Bytes(), 0600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := binding.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: source}, options); !errors.Is(err, protocol.ErrInvalidParams) {
-			t.Fatalf("install neutral-only archive = %v", err)
-		}
-		requireReleaseContent(t, content, release.Digest.String(), false)
-	})
-	t.Run("refused stage", func(t *testing.T) {
-		ctx := t.Context()
-		source, _ := buildContentRelease(t, "test.selected-release", "selected")
-		installed, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: source}, options)
-		if err != nil {
-			t.Fatal(err)
-		}
-		refused, digest := buildContentRelease(t, "test.other-package", "refused")
-		stage := protocol.StagePluginRequest{InstallationID: installed.InstallationID, Source: refused}
-		if _, err := binding.StagePlugin(ctx, stage, options); !errors.Is(err, protocol.ErrInvalidParams) {
-			t.Fatalf("stage an unrelated package = %v", err)
-		}
-		requireReleaseContent(t, content, digest, false)
-
-		if _, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: refused}, options); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := binding.StagePlugin(ctx, stage, options); !errors.Is(err, protocol.ErrInvalidParams) {
-			t.Fatalf("stage an installed sibling package = %v", err)
-		}
-		requireReleaseContent(t, content, digest, true)
-	})
-}
-
-func openPluginReclamationRuntime(t *testing.T) (*Runtime, string) {
-	t.Helper()
-	cfg := isolatedConfig(t)
-	binding := openTestRuntime(t, cfg)
-	return binding, filepath.Join(cfg.DataDirectory, "plugins", "frame")
 }
 
 func requireReleaseContent(t *testing.T, directory, digest string, present bool) {

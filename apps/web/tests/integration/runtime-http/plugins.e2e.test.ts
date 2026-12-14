@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { componentExport, hostModuleProfile } from "@flame/component-sdk/runtime-profile";
@@ -300,11 +300,32 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     }
   }, 30_000);
 
-  it("admits plugins after SIGKILL while a vanished window still holds a component", async () => {
-    const installation = (await fixture.client.plugins.list()).data.find(
-      (item) => item.selected.name === "flame.trajectory",
+  it("keeps the independent release held by a vanished window across SIGKILL", async () => {
+    const bundled = (await fixture.client.plugins.list()).data.find(
+      (item) => item.selected.name === "flame.usage",
     )!;
-    const entry = installation.selected.components.find((value) => value.id === "trajectory")!;
+    const entry = bundled.selected.components.find(({ id }) => id === "usage")!;
+    const read = (installationId: string) =>
+      fixture.client.plugins.readResource({
+        installationId,
+        digest: bundled.selected.digest,
+        componentId: entry.id,
+        path: entry.entry,
+      });
+    const expected = await read(bundled.id);
+    expect(expected.body).not.toBe("");
+    const source = join(fixture.root, "independent-usage");
+    await cp(join(fixture.shippedPluginsDirectory, "usage"), source, { recursive: true });
+    const target = await fixture.client.plugins.install({ source });
+    const installation = await fixture.getInstallation(target.installationId);
+    expect(installation.id).not.toBe(bundled.id);
+    expect(installation.source).not.toBe(bundled.source);
+    expect(installation.selected).toEqual(bundled.selected);
+    expect(target.digest).toBe(bundled.selected.digest);
+    await fixture.client.plugins.setEnablement({ installationId: installation.id, enabled: true });
+    await expect(read(installation.id)).resolves.toEqual(expected);
+    await fixture.client.plugins.setEnablement({ installationId: bundled.id, enabled: false });
+    await expect(read(installation.id)).resolves.toEqual(expected);
     const session = await fixture.client.plugins.openBrowserRealm({
       operationId: crypto.randomUUID(),
       resumeToken: crypto.randomUUID() + crypto.randomUUID(),
@@ -386,10 +407,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     );
     const readiness = await fetch(`${fixture.baseUrl}/v2/health/ready`);
     expect(await readiness.json()).toMatchObject({ checks: { plugins: "ok" } });
-    const restored = (await fixture.client.plugins.list()).data.find(
-      (item) => item.id === installation.id,
-    );
-    expect(restored?.presentation).toBe("admitted");
+    const restored = (await fixture.client.plugins.list()).data;
+    expect(restored.find(({ id }) => id === installation.id)?.presentation).toBe("admitted");
+    expect(restored.find(({ id }) => id === bundled.id)?.enabled).toBe(false);
+    await expect(read(installation.id)).resolves.toEqual(expected);
+    await fixture.client.plugins.uninstall(installation.id);
+    await fixture.client.plugins.setEnablement({ installationId: bundled.id, enabled: true });
   }, 60_000);
 
   it("does not reserve an idempotency key for a change notice", async () => {
