@@ -9,11 +9,9 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
@@ -81,14 +79,9 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 	if original := binding.Snapshot(); original.Method != method.Method().Name() || original.Provider.InstallationID.String() != installed.ID || !original.Phase.WasDispatched() {
 		t.Fatalf("original completed Run command = %+v", original)
 	}
-	fake := runtime.Endpoint().Invoke(ctx, delivery.PluginsCall, protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID, Digest: installed.Selected.Digest, Contribution: "contributor",
-			Contract: contract.Identity().String(), Method: method.Method().Name(),
-			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-		},
-		Input: `{"runId":"forged","sessionId":"forged","toolCalls":1,"compacted":false}`,
-	}, protocol.CallMetadata{IdempotencyKey: "forged-completion"})
+	forged := installationCall(installed, "contributor", contract.Identity().String(), method.Method().Name(),
+		`{"runId":"forged","sessionId":"forged","toolCalls":1,"compacted":false}`)
+	fake := runtime.Endpoint().Invoke(ctx, delivery.PluginsCall, forged, protocol.CallMetadata{IdempotencyKey: "forged-completion"})
 	if fake.Failure == nil {
 		t.Fatal("public command accepted a forged Run completion")
 	}

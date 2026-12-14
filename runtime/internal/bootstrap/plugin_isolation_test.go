@@ -1,8 +1,6 @@
 package bootstrap
 
 import (
-	json "encoding/json/v2"
-	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -11,9 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/backendfixture"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *testing.T) {
@@ -41,23 +37,15 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 
 	ordinary := source("1.1.0", false)
 	install := protocol.InstallPluginRequest{Source: ordinary, Isolated: true}
-	assertRefusal := func(method delivery.Name, input any, key string, want error) {
-		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), method, input, protocol.CallMetadata{
-			RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key,
-		})
-		if !errors.Is(result.Failure, want) {
-			t.Fatalf("%s failure = %v, want %v", method, result.Failure, want)
-		}
-	}
-	assertRefusal(delivery.PluginsInstall, install, "reject-trusted-source", protocol.ErrInvalidParams)
+	r.mustFail(delivery.PluginsInstall, install, "reject-trusted-source", protocol.ErrInvalidParams)
 	install.Source = source("1.0.0", true)
 	receipt := r.must(delivery.PluginsInstall, install, "isolate").(*protocol.PluginReleaseRef)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: receipt.InstallationID, Enabled: true}, "enable-isolate")
-	assertRefusal(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: receipt.InstallationID, Source: ordinary}, "reject-weaker-release", protocol.ErrInvalidParams)
+	r.mustFail(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: receipt.InstallationID, Source: ordinary}, "reject-weaker-release", protocol.ErrInvalidParams)
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	if installation := r.pluginInstallation(receipt.InstallationID); !installation.Selected.Isolated || installation.Selected.Digest != receipt.Digest {
+	installation := r.pluginInstallation(receipt.InstallationID)
+	if !installation.Selected.Isolated || installation.Selected.Digest != receipt.Digest {
 		t.Fatalf("reopened release lost its isolation: %+v", installation.Selected)
 	}
 	requireDisconnectedBackend(t, r, receipt.InstallationID)
@@ -70,39 +58,17 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	input, err := json.Marshal(backendfixture.IsolationProbe{Outside: outside, Network: listener.Addr().String()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: receipt.InstallationID, Digest: receipt.Digest, Contribution: "inspect",
-			Contract: contract.Identity().String(), Method: methods.Inspect.Method().Name(),
-			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: receipt.InstallationID},
-		},
-		Input: string(input),
-	}
+	makeRequest := installedCapabilityRequests(t, installation, backendfixture.IsolationExport, contract.Identity().String())
+	request := makeRequest(methods.Inspect.Method().Name(), backendfixture.IsolationProbe{Outside: outside, Network: listener.Addr().String()})
 	if goruntime.GOOS != "darwin" {
-		unavailable := r.pluginInstallation(receipt.InstallationID).Realization.UnavailableBackends
+		unavailable := installation.Realization.UnavailableBackends
 		if len(unavailable) != 1 || unavailable[0] != "inspect" {
 			t.Fatalf("catalog lost the unavailable backend: %v", unavailable)
 		}
-		assertRefusal(delivery.PluginsCall, request, "", protocol.ErrPluginUnavailable)
+		r.mustFail(delivery.PluginsCall, request, "", protocol.ErrPluginUnavailable)
 		return
 	}
-	inspect := func() backendfixture.IsolationResult {
-		t.Helper()
-		result := r.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
-		var observed backendfixture.IsolationResult
-		if result.Failure != nil {
-			t.Fatal(result.Failure)
-		}
-		if err := json.Unmarshal([]byte(result.Output), &observed); err != nil {
-			t.Fatal(err)
-		}
-		return observed
-	}
-	observed := inspect()
+	observed := pluginOutput[backendfixture.IsolationResult](r, request, "")
 	if !observed.ReleaseRead || !observed.ReleaseReadOnly || !observed.PrivateWritable || !observed.OutsideDenied ||
 		!observed.NetworkDenied || !observed.ProcessDenied || !observed.EnvironmentSafe || !observed.NoHostCallback || observed.Revision != 0 {
 		t.Fatalf("kernel isolation observations: %+v", observed)
@@ -110,25 +76,21 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	if body, err := os.ReadFile(outside); err != nil || string(body) != "outside" {
 		t.Fatalf("host file changed: %q, %v", body, err)
 	}
-	write := request
-	write.Route.Method = methods.Write.Method().Name()
-	write.Input = `{"loseReply":true}`
+	write := makeRequest(methods.Write.Method().Name(), backendfixture.IsolationWrite{LoseReply: true})
 	const originalWrite = "isolated-write-lost-reply"
-	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, write, protocol.CallMetadata{
-		RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: originalWrite,
-	})
+	lost := r.invoke(delivery.PluginsCall, write, originalWrite)
 	if reply, ok := lost.Value.(*protocol.CallPluginResponse); lost.Failure == nil && (!ok || reply.Failure == nil) {
 		t.Fatal("the isolated backend returned the deliberately lost acknowledgement")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	if recovered := r.must(delivery.PluginsCall, write, originalWrite).(*protocol.CallPluginResponse); recovered.Failure != nil || recovered.Output != "1" {
+	if recovered := r.mustPluginCall(write, originalWrite); recovered != "1" {
 		t.Fatalf("the original isolated write receipt was lost: %+v", recovered)
 	}
-	if retained := inspect(); retained.Revision != 1 {
+	if retained := pluginOutput[backendfixture.IsolationResult](r, request, ""); retained.Revision != 1 {
 		t.Fatalf("replaying the original write advanced the private revision again: %+v", retained)
 	}
-	write.Input = `{}`
-	if next := r.must(delivery.PluginsCall, write, "isolated-new-write").(*protocol.CallPluginResponse); next.Failure != nil || next.Output != "2" {
+	nextWrite := makeRequest(methods.Write.Method().Name(), backendfixture.IsolationWrite{})
+	if next := r.mustPluginCall(nextWrite, "isolated-new-write"); next != "2" {
 		t.Fatalf("the next isolated command did not advance the private revision: %+v", next)
 	}
 }

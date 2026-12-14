@@ -17,10 +17,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 const piRegistryVersion = "0.0.35"
@@ -49,8 +46,9 @@ type nativeACPSession struct {
 
 type acpHost struct {
 	*poMCPRuntime
-	cfg   assemblyConfig
-	route protocol.PluginCallRoute
+	cfg            assemblyConfig
+	installationID string
+	request        func(string, any) protocol.CallPluginRequest
 }
 
 func installACP(t *testing.T, cwd, setting, value string) *acpHost {
@@ -68,31 +66,26 @@ func installACP(t *testing.T, cwd, setting, value string) *acpHost {
 	}, "configure-acp-registry")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installation.ID, Enabled: true}, "enable-acp-registry")
 	waitCallContributorState(t, r, installation.ID, protocol.MCPServerConnected)
-	contract, err := plugincontract.ParseCapability([]byte(installation.Selected.Contributions[0].Contract))
-	if err != nil {
-		t.Fatal(err)
+	for _, contribution := range installation.Selected.Contributions {
+		if contribution.ID == "native-sessions" {
+			request := installedCapabilityRequests(t, installation, contribution.ID, contribution.Contract)
+			return &acpHost{r, cfg, installation.ID, request}
+		}
 	}
-	return &acpHost{r, cfg, protocol.PluginCallRoute{
-		InstallationID: installation.ID, Digest: installation.Selected.Digest, Contribution: "native-sessions",
-		Contract: contract.Identity().String(), Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
-	}}
+	t.Fatal("ACP has no native-sessions contribution")
+	return nil
 }
 
 func (h *acpHost) restart() {
 	h.t.Helper()
 	h.poMCPRuntime = reopenPluginRuntime(h.t, h.poMCPRuntime, &h.cfg)
-	waitCallContributorState(h.t, h.poMCPRuntime, h.route.InstallationID, protocol.MCPServerConnected)
+	waitCallContributorState(h.t, h.poMCPRuntime, h.installationID, protocol.MCPServerConnected)
 }
 
 func (h *acpHost) invoke(method, key string, input any) *protocol.CallPluginResponse {
 	h.t.Helper()
-	raw, err := json.Marshal(input)
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	route := h.route
-	route.Method = "flame.acp/" + method + ".v1"
-	return h.must(delivery.PluginsCall, protocol.CallPluginRequest{Route: route, Input: string(raw)}, key).(*protocol.CallPluginResponse)
+	request := h.request("flame.acp/"+method+".v1", input)
+	return h.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
 }
 
 func (h *acpHost) call(method, key string, input any) nativeACPSession {
