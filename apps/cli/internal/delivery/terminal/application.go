@@ -76,7 +76,7 @@ type app struct {
 	lifecycle        *sessionLifecycle
 	screens          screens
 	timeline         *timelineDialog
-	palette          *pickerDialog[commandPaletteItem]
+	palette          *pickerDialog[base.Candidate]
 	history          *pickerDialog[authoring.Message]
 	search           *liveSearch
 	queueEditor      *queueEditor
@@ -190,7 +190,12 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		keys:           keyRouter{keyBindings: cfg.keyBindings},
 	}
 	a.operations.onFailure = loop.Quit
-	cfg.keyBindings.setResolver(a.after)
+	cfg.keyBindings.setResolver(func(delay time.Duration, resolve func()) func() {
+		return a.after(delay, func() {
+			resolve()
+			a.prompt.Element().Invalidate()
+		})
+	})
 	a.lifecycle = &sessionLifecycle{state: sessionState{current: cfg.snapshot.Session, context: newSessionContextLease()}}
 	a.runs = &runs{
 		execution: executionState{conversation: conversation.New()},
@@ -234,7 +239,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	}
 	a.configureComposer(appearance, cfg.keyBindings.editor, cfg.initialDraft)
 	a.configureCompletion(appearance)
-	a.buildInterface(appearance, cfg.keyBindings.editor)
+	a.buildInterface(appearance)
 	stopCompletion := a.completion.popup.Bind(a.composer.Controller(), a.completion.lookup)
 	stopDraft := a.composer.Controller().Session().Subscribe(func(base.ChangeMap) {
 		if !a.composer.recalling {
@@ -317,7 +322,7 @@ func (a *app) setProgress(progress term.Progress) {
 func (a *app) configureComposer(appearance terminalAppearance, keys *keymap.Map, initial authoring.Message) {
 	a.composer.Editor = kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
-			MaxRows:     composerMaxRows,
+			Session: newDraftSession(a.message), MaxRows: composerMaxRows,
 			Placeholder: "Ask flame anything, / for commands, @ for files",
 			Keys:        keys,
 			Clipboard:   a.loop.Clipboard(),
@@ -331,7 +336,7 @@ func (a *app) configureComposer(appearance terminalAppearance, keys *keymap.Map,
 
 func (a *app) configureCompletion(appearance terminalAppearance) {
 	a.completion = newPromptCompletion(promptCompletionConfig{
-		editor: &a.composer.composerContent, files: a.composer.localFileCompletion,
+		editor: &a.composer.composerContent, keys: a.keys.application, files: a.composer.localFileCompletion,
 		tasks: a.tasks, commands: &a.commands, theme: appearance.theme, glyphs: appearance.glyphs,
 		notify:       a.message,
 		availability: func(name string) extensions.CommandAvailability { return a.commands.availability(name, a) },
@@ -346,9 +351,9 @@ func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyph
 	})
 }
 
-func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.Map) {
+func (a *app) buildInterface(appearance terminalAppearance) {
 	theme, glyphs := appearance.theme, appearance.glyphs
-	a.prompt = newPromptView(theme, glyphs, editorKeys, a.composer, a.displayOptions())
+	a.prompt = newPromptView(theme, glyphs, &a.keys, a.composer, a.displayOptions())
 	a.completion.prompt = a.prompt
 	a.prompt.completion = a.completion
 	a.prompt.queue = a.queueView
@@ -368,7 +373,7 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 	a.buildTimeline(theme, glyphs)
 	a.history = a.newPromptHistory(func(message authoring.Message) {
 		a.composer.replaceDraft(message)
-		a.shell.FocusPrompt()
+		a.focusPrompt()
 	})
 	a.palette = a.newCommandPalette("Commands", &a.commands, a.chooseCommand)
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
@@ -402,6 +407,7 @@ func (a *app) buildSessionPicker(theme kit.Theme, glyphs kit.Glyphs, replayPolic
 		clipboard: a.loop.Clipboard(), notify: a.message, observing: a.runs.observing, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
 		switchTo: a.lifecycle.switchSession,
 	}
+	a.sessions.agentEdits = newDraftSession(a.sessions.catalogNotice)
 }
 
 func (a *app) Element() scene.Element { return a.stack.Element() }
@@ -522,7 +528,9 @@ func (a *app) presentTranscript(transcript *transcriptView) *transcriptView {
 	previous := a.transcript
 	a.transcript = transcript
 	a.wireTranscript(transcript)
-	a.shell.SetTranscript(transcript)
+	if err := a.shell.SetTranscript(transcript); err != nil {
+		a.message("could not focus the prompt: " + err.Error())
+	}
 	a.search.listen()
 	return previous
 }

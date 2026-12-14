@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -30,12 +29,11 @@ func followsTopic(topics ...protocol.RuntimeTopic) func(changefeed.Event) bool {
 }
 
 type readerSurface struct {
-	pane         *readerPane
-	dialog       *base.Dialog
-	searchDialog *base.Dialog
-	searchField  *base.Text
-	shown        *readerQuery
-	source       *toolBlock
+	pane   *readerPane
+	dialog *base.Dialog
+	search *findDialog
+	shown  *readerQuery
+	source *toolBlock
 
 	tasks   taskRunner
 	status  *statusView
@@ -65,43 +63,12 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 		Glyphs: cfg.glyphs,
 		Where:  layout.Placement{},
 	})
+	r.search = newFindDialog(cfg.stack, cfg.theme, cfg.glyphs, "Search reader", "Find in the reader", r.dialog, r.pane.Find)
 	r.pane.openSearch = func() {
 		if r.dialog.Open() {
-			r.searchField.Reset("")
-			r.searchDialog.Show()
+			r.search.show()
 		}
 	}
-
-	field := base.NewText(base.TextConfig{Label: "Find in the reader", Placeholder: findPlaceholder, Initial: "", Check: requiredText})
-	r.searchField = field
-	form := kit.FormConfig{
-		Behavior: base.FormConfig{
-			Fields: []base.Field{field},
-		},
-		Scope:  cfg.theme.Scope(),
-		Glyphs: cfg.glyphs,
-		Hints:  []keymap.Action{base.Submit, base.Cancel},
-	}
-	form.Behavior.Keys = base.DefaultFormKeys()
-	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
-		if !r.dialog.Open() || !r.searchDialog.Open() {
-			return scene.Unchanged, nil
-		}
-		r.searchDialog.Dismiss()
-		r.pane.Find(field.Text())
-		return scene.Applied, nil
-	}
-
-	dressed := kit.NewForm(form)
-	r.searchDialog = cfg.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   "Search reader",
-			Content: dressed.Element(),
-		},
-		Scope:  cfg.theme.Scope(),
-		Glyphs: cfg.glyphs,
-		Where:  layout.Placement{Width: compactDialogWidth, Height: findDialogHeight},
-	})
 	r.listenForSearch()
 	return r
 }
@@ -234,7 +201,7 @@ func (r *readerSurface) releaseDocument() {
 }
 
 func (r *readerSurface) dismiss() {
-	r.searchDialog.Dismiss()
+	r.search.dialog.Dismiss()
 	r.dialog.Dismiss()
 }
 

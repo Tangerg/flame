@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -288,28 +287,4 @@ func truncateToolDetail(value string) (string, bool) {
 	kept = append(kept, "… "+strconv.Itoa(omitted)+" lines omitted …")
 	kept = append(kept, lines[len(lines)-tail:]...)
 	return strings.Join(kept, "\n"), true
-}
-
-func languageForPath(path string) string {
-	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), ".")
-	switch ext {
-	case "yml":
-		return "yaml"
-	case "md":
-		return "markdown"
-	case "sh", "bash", "zsh":
-		return "shell"
-	case "js", "jsx":
-		return "javascript"
-	case "ts", "tsx":
-		return "typescript"
-	case "py":
-		return "python"
-	case "rs":
-		return "rust"
-	case "go", "json", "yaml", "toml", "xml", "html", "css", "sql":
-		return ext
-	default:
-		return codeLanguagePlain
-	}
 }

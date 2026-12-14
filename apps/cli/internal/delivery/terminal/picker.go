@@ -25,21 +25,22 @@ type picker[T any] struct {
 }
 
 type pickerConfig[T any] struct {
-	placeholder  string
-	queryChanged func(string)
-	label        func(T) string
-	detail       func(T) string
-	same         func(T, T) bool
-	choose       func(T)
+	placeholder string
+	source      func(string, func(string, []T, error)) func()
+	status      func(bool, error)
+	label       func(T) string
+	detail      func(T) string
+	same        func(T, T) bool
+	choose      func(T)
 }
 
 func newPicker[T any](theme kit.Theme, glyphs kit.Glyphs, config pickerConfig[T]) *picker[T] {
 	p := &picker[T]{theme: theme, glyphs: glyphs, label: config.label, detail: config.detail}
 	p.Picker = kit.NewPicker(kit.PickerConfig[T]{
 		Scope: theme.Scope(), Glyphs: glyphs, Placeholder: config.placeholder, Text: p.itemText,
-		Filter:       base.FilterConfig[T]{Row: p.row, Same: config.same, Activate: func(_ int, item T) { config.choose(item) }},
-		QueryChanged: config.queryChanged,
-		Footer:       scene.NewElement(scene.ElementConfig{Paint: p.footer}),
+		Filter: base.FilterConfig[T]{Row: p.row, Same: config.same, Activate: func(_ int, item T) { config.choose(item) }},
+		Source: config.source, Status: config.status,
+		Footer: scene.NewElement(scene.ElementConfig{Paint: p.footer}),
 	})
 	return p
 }

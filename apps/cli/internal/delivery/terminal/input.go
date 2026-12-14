@@ -3,17 +3,13 @@ package terminal
 import (
 	"time"
 
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 )
 
 func (a *app) Handle(event input.Event) bool {
 	a.observeAttention(event)
-	// A single press can change the focused control before its repeats arrive.
-	// Keep focus changes, dismissal and confirmation separate across controls.
-	if key, ok := event.(input.Key); ok && key.Transition == input.Repeat && (key.Code == input.Esc || key.Code == input.Tab || key.Is(input.Enter, 0)) {
-		return true
-	}
 	matched, handled := a.matchConfiguredAction(event)
 	if handled {
 		return true
@@ -49,20 +45,19 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 			}
 		}
 	}
-	matched, handled = a.keys.pending.Handle(keys, key, route.KeyboardLease().Valid, func(action keymap.Action) bool {
+	return a.keys.pending.Handle(keys, key, route.KeyboardLease().Valid, func(action keymap.Action) bool {
 		a.disarmConfirmation(event, action)
 		return a.handleConfiguredAction(action)
 	})
-	if keys == a.keys.application {
-		a.prompt.SetPendingKeySequence(pendingKeySequenceHint(keys, a.keys.pending.Keys()))
-	} else {
-		a.prompt.SetPendingKeySequence("")
-	}
-	return matched, handled
 }
 
 func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	switch action {
+	case base.Dismiss:
+		if a.prompts.parked() != nil || a.shell.PromptFocused() && a.completion.popup.Do(base.Dismiss) {
+			return true
+		}
+		return a.handleEscape()
 	case voiceInput:
 		if a.voice != nil {
 			a.voice.stop()
@@ -151,8 +146,6 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 		return false
 	}
 	switch key.Code {
-	case input.Esc:
-		return a.handleEscape()
 	case input.Up:
 		if a.composer.Controller().Empty() && a.queueEditor.openLatest() {
 			return true
@@ -164,6 +157,14 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 		return a.composer.recallNext()
 	}
 	return false
+}
+
+func (a *app) focusPrompt() bool {
+	if err := a.shell.FocusPrompt(); err != nil {
+		a.message("could not focus the prompt: " + err.Error())
+		return false
+	}
+	return true
 }
 
 func (a *app) handleTranscriptInput(event input.Event) bool {
@@ -178,7 +179,8 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 		return a.handleSessionAction(action)
 	case transcriptPrompt:
 		if parked == nil {
-			return a.shell.FocusPrompt()
+			a.focusPrompt()
+			return true
 		}
 		a.prompts.returnToForm(parked)
 		return true
@@ -212,13 +214,13 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 			}
 			return isPromptTextEvent(event)
 		}
-		if isEscapeEvent(event) {
-			return a.handleEscape()
-		}
 		if a.settings.UI.VimMode {
 			return isPromptTextEvent(event)
 		}
-		if isPromptTextEvent(event) && a.shell.FocusPrompt() {
+		if isPromptTextEvent(event) {
+			if !a.focusPrompt() {
+				return true
+			}
 			return a.composer.Controller().Handle(event)
 		}
 		return false
@@ -234,7 +236,7 @@ func (a *app) disarmConfirmation(event input.Event, action keymap.Action) {
 			return
 		}
 		a.prompt.clearNotice()
-		if (a.confirmation.Armed(confirmClearDraft) || a.confirmation.Armed(confirmTimeline)) && event.Code == input.Esc {
+		if (a.confirmation.Armed(confirmClearDraft) || a.confirmation.Armed(confirmTimeline)) && action == base.Dismiss {
 			return
 		}
 		if a.confirmation.Armed(confirmNewSession) && action == newSession {
@@ -252,11 +254,6 @@ func (a *app) disarmConfirmation(event input.Event, action keymap.Action) {
 		return
 	}
 	a.confirmation.Reset()
-}
-
-func isEscapeEvent(event input.Event) bool {
-	key, ok := event.(input.Key)
-	return ok && key.Down() && key.Code == input.Esc
 }
 
 func (a *app) handleEscape() bool {
@@ -322,13 +319,7 @@ func isPromptTextEvent(event input.Event) bool {
 		return paste.Text != ""
 	}
 	key, ok := event.(input.Key)
-	if !ok || !key.Down() || key.Mods&^input.Shift != 0 {
-		return false
-	}
-	if key.Text != "" {
-		return true
-	}
-	return key.Code == input.Character && key.Rune != 0
+	return ok && key.Typed() != ""
 }
 
 func (a *app) handleCancelGesture() {

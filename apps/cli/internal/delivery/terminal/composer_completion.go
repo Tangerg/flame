@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/kit"
 
@@ -23,6 +24,7 @@ type promptCompletion struct {
 }
 
 type promptCompletionConfig struct {
+	keys         *keymap.Map
 	editor       *composerContent
 	files        func() fileCompletion
 	tasks        taskRunner
@@ -132,7 +134,7 @@ func (c *promptCompletion) currentToken() (base.Token, bool) {
 }
 
 func (c *promptComposer) localFileCompletion() fileCompletion {
-	return c.localFiles("workspace files", "tab attach", func(path string, token base.Token) error {
+	return c.localFiles("workspace files", "attach", func(path string, token base.Token) error {
 		return c.addAttachment(path, &token)
 	})
 }
@@ -178,29 +180,40 @@ func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
 	return (layout.Placement{Anchor: layout.BottomLeft, Height: height}).In(space).Add(available.Min)
 }
 
+func (c *promptCompletion) navigationKeys() string {
+	var keys []string
+	for _, action := range []keymap.Action{base.SelectPrev, base.SelectNext} {
+		if key := firstKey(c.popup.Keys(), action, c.keys); key != "" {
+			keys = append(keys, key)
+		}
+	}
+	return strings.Join(keys, "/")
+}
+
+func (c *promptCompletion) acceptKey() string {
+	if key := firstKey(c.keys, agentSwitch); key != "" {
+		return key
+	}
+	if key := firstKey(c.popup.Keys(), base.Accept, c.keys); key != "" {
+		return key
+	}
+	return firstKey(c.keys, sendPrompt)
+}
+
 func (c *promptCompletion) footer() string {
 	if token, ok := c.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
-		return c.files().hint
+		return c.acceptKey() + " " + c.files().hint
 	}
-	send := firstKey(c.editor.Controller().Keys(), sendPrompt)
+	send := firstKey(c.keys, sendPrompt)
 	if c.readyToRun() {
 		return send + " run"
 	}
 	if selected, ok := c.popup.Current(); ok && c.commands.arguments(selected.Text).TakesInput() {
 		return send + " add arguments"
 	}
-	return "tab complete"
+	return c.acceptKey() + " complete"
 }
 
 func completionCandidate(token base.Token, value, detail string, offsets []int) base.Candidate {
-	prefix := token.Trigger.Prefix
-	return base.Candidate{Text: value, Label: prefix + value, Detail: detail, Matched: prefixedMatches(prefix, offsets)}
-}
-
-func prefixedMatches(prefix string, offsets []int) []int {
-	matched := make([]int, len(offsets))
-	for index, offset := range offsets {
-		matched[index] = len(prefix) + offset
-	}
-	return matched
+	return (base.Candidate{Text: value, Detail: detail, Matched: offsets}).WithPrefix(token.Trigger.Prefix)
 }

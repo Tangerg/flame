@@ -88,15 +88,20 @@ focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
 | Start a new Session | Press `Ctrl+N` twice |
 
-Completions follow the caret. Tab and Enter can accept a suggestion only
-after its selected row is visible. On terminals reporting key transitions,
-holding a shortcut cannot confirm a second action. Terminals sending only
-the same bytes for repeated presses cannot distinguish these gestures.
+Completions follow the caret. Wait for the new selection to appear before
+accepting a suggestion or acting on a search result, queued prompt, run
+or agent. If a shortcut takes over Tab, the completion panel shows the
+available key. On terminals that report key transitions, holding a
+shortcut cannot confirm a second action or carry it into a new control.
+Terminals sending identical bytes for repeated presses cannot distinguish
+these gestures.
 
 Stashes, history and queued drafts retain each inline file position.
 Cutting a line with Ctrl+U and restoring it with Ctrl+Y keeps its files in
-the same editor. Switching targets starts a new edit history. Pasting plain
-text from another program never grants access to a file.
+the same editor. Restoring the same file twice or exceeding the attachment
+limit leaves the previous draft and undo history intact. Switching targets
+starts a new edit history. Pasting plain text from another program never
+grants access to a file.
 
 ### Voice input
 
@@ -129,7 +134,8 @@ unfold tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
 blocks. `Ctrl+O` toggles tool details independently.
 `Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
 `Alt+M` for Markdown source and `Alt+C` to copy the selected entry. `Ctrl+F`
-opens search. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
+opens search. `F3` and `Shift+F3` move between matches and show the current
+position. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 `Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
 
 Toggle Vim navigation with `/vim-mode` or start with `--vim-mode` or

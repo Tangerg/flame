@@ -24,16 +24,14 @@ func (q *queueDrawer) Place(space image.Point) layout.Placement {
 	if space.X <= 0 || space.Y <= 0 {
 		return layout.Placement{}
 	}
+	overhead := q.box().Overhead().Y
 	innerRows := min(max(q.list.Len(), 1), queueDrawerVisibleRows)
 	if q.Editing() {
 		innerRows = 6
-	} else if entry, ok := q.list.Current(); ok {
-		lines := strings.Split(entry.Message.Text, "\n")
-		if len(lines) > 1 {
-			innerRows += min(len(lines), queuePreviewLines) + 1
-		}
+	} else {
+		innerRows += q.previewHeight(space.Y - overhead)
 	}
-	return layout.Placement{Anchor: layout.Bottom, Height: min(innerRows+2, space.Y)}
+	return layout.Placement{Anchor: layout.Bottom, Height: min(innerRows+overhead, space.Y)}
 }
 
 func (q *queueDrawer) box() kit.Box {
@@ -57,7 +55,11 @@ func (q *queueDrawer) Draw(frame scene.Frame) {
 }
 
 func (q *queueDrawer) title() string {
-	return "Queue · " + countedNoun(q.list.Len(), promptNoun)
+	title := "Queue · " + countedNoun(q.list.Len(), promptNoun)
+	if !q.Editing() && q.list.Len() > 1 {
+		title += fmt.Sprintf(" · %d/%d", q.list.Selected()+1, q.list.Len())
+	}
+	return title
 }
 
 func (q *queueDrawer) footer() string {
@@ -185,10 +187,5 @@ func (q *queueDrawer) drawActions(view grid.View, state base.RowState, right int
 }
 
 func cleanQueueText(value string) string {
-	return strings.Map(func(r rune) rune {
-		if r < ' ' || r == 0x7f {
-			return ' '
-		}
-		return r
-	}, value)
+	return text.Printable(text.SingleLine(strings.ReplaceAll(value, "\t", " ")))
 }

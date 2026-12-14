@@ -125,15 +125,14 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 }
 
 func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacement) {
-	var anchor base.ReadingAnchor
-	var anchored bool
+	var state base.ReadingState
 	previous := r.sections
 	r.sections = make(map[readerSectionKey]base.BlockID, len(blocks))
 	if r.content != nil {
 		// At the top a directory refresh must expose newly prepended entries.
 		// An active match, a scrolled viewport or following the end has its own anchor.
 		if placement == readerKeepsPlace && (r.scroll.Offset() != 0 || r.scroll.FollowingEnd() || r.search.Query() != "") {
-			anchor, anchored = r.content.ReadingAnchor()
+			state = r.search.Capture(r.content)
 		}
 		r.content.Close()
 	}
@@ -161,11 +160,8 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 			targets[id] = item.ID()
 		}
 	}
-	if !anchored || !r.content.RestoreReading(anchor, targets[anchor.Point.Content]) {
+	if !r.search.Restore(r.content, state, targets) {
 		r.scroll.ToTop()
-	}
-	if placement == readerKeepsPlace && r.search.Query() != "" {
-		r.search.Restore(r.content, &r.search, targets)
 	}
 	if err := r.group.Set(
 		scene.Item{Size: layout.Fixed(1), Element: scene.NewElement(scene.ElementConfig{Paint: r.drawHeading})},
@@ -214,11 +210,12 @@ func (r *readerPane) footerAt(content base.TranscriptLayout, offset, window, wid
 	if r.search.Query() != "" {
 		search = " · " + matchCount(r.content.MatchCount(content))
 	}
-	full := fmt.Sprintf("rows %d-%d/%d · %d%%%s · ctrl+f search · alt+c copy · esc close", first, last, total, percent, search)
+	find, copyKey := firstKey(r.keys, readerFind), firstKey(r.keys, readerCopy)
+	full := fmt.Sprintf("rows %d-%d/%d · %d%%%s · %s search · %s copy · esc close", first, last, total, percent, search, find, copyKey)
 	if text.Width(full) <= width {
 		return full
 	}
-	return fmt.Sprintf("%d%%%s · esc close · ctrl+f find · alt+c copy", percent, search)
+	return fmt.Sprintf("%d%%%s · esc close · %s find · %s copy", percent, search, find, copyKey)
 }
 
 func (r *readerPane) RefreshFailed(message string) {

@@ -17,7 +17,7 @@ func (d *agentDashboard) targetWorkspace() string {
 
 func (d *agentDashboard) configureCompletion(a *app) {
 	d.completion = newPromptCompletion(promptCompletionConfig{
-		editor: &d.editor, tasks: a.tasks, commands: &d.commands,
+		editor: &d.editor, keys: d.keys, tasks: a.tasks, commands: &d.commands,
 		theme: a.sessions.theme, glyphs: a.sessions.glyphs, notify: d.notice,
 		availability: func(name string) extensions.CommandAvailability { return d.commands.availability(name, a) },
 		files:        func() fileCompletion { return d.fileCompletion(a.runtime) },
@@ -31,7 +31,7 @@ func (d *agentDashboard) observeEditor() {
 func (d *agentDashboard) fileCompletion(runtime Workspaces) fileCompletion {
 	root := d.targetWorkspace()
 	files := fileCompletion{
-		title: "files · " + workspaceName(root), hint: "tab reference", accept: d.insertReference,
+		title: "files · " + workspaceName(root), hint: "reference", accept: d.insertReference,
 		search: func(ctx context.Context, query base.Token) ([]base.Candidate, error) {
 			if root == "" {
 				return nil, nil
@@ -57,9 +57,9 @@ func (d *agentDashboard) fileCompletion(runtime Workspaces) fileCompletion {
 	name, _, _ := parseSlashCommand(message.Text)
 	switch name {
 	case "attach":
-		return d.editor.localFiles("local files", "tab path", d.insertPath)
+		return d.editor.localFiles("local files", "path", d.insertPath)
 	case "read", "preview", "diff":
-		files.hint, files.accept = "tab path", d.insertPath
+		files.hint, files.accept = "path", d.insertPath
 	}
 	return files
 }

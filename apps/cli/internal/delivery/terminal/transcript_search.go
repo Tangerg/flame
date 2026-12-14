@@ -23,9 +23,13 @@ func matchCount(count int) string {
 
 func (t *transcriptView) Find(query string) { t.search.Find(t.content, strings.TrimSpace(query)) }
 
+type findDialog struct {
+	dialog *base.Dialog
+	field  *base.Text
+}
+
 type liveSearch struct {
-	dialog     *base.Dialog
-	field      *base.Text
+	*findDialog
 	transcript func() *transcriptView
 	tasks      taskRunner
 	notify     func(string)
@@ -33,7 +37,13 @@ type liveSearch struct {
 
 func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, tasks taskRunner, transcript func() *transcriptView, notify func(string)) *liveSearch {
 	p := &liveSearch{transcript: transcript, tasks: tasks, notify: notify}
-	field := base.NewText(base.TextConfig{Label: "Find in the live transcript", Placeholder: findPlaceholder, Initial: "", Check: requiredText})
+	p.findDialog = newFindDialog(stack, theme, glyphs, "Search", "Find in the live transcript", nil, p.find)
+	return p
+}
+
+func newFindDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, title, label string, parent *base.Dialog, find func(string)) *findDialog {
+	p := &findDialog{}
+	field := base.NewText(base.TextConfig{Label: label, Placeholder: findPlaceholder, Check: requiredText})
 	p.field = field
 	form := kit.FormConfig{
 		Behavior: base.FormConfig{
@@ -45,18 +55,18 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 	}
 	form.Behavior.Keys = base.DefaultFormKeys()
 	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
-		if !p.dialog.Open() {
+		if !p.dialog.Open() || parent != nil && !parent.Open() {
 			return scene.Unchanged, nil
 		}
 		p.dialog.Dismiss()
-		p.find(field.Text())
+		find(field.Text())
 		return scene.Applied, nil
 	}
 
 	dressed := kit.NewForm(form)
 	p.dialog = stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
-			Title:   "Search",
+			Title:   title,
 			Content: dressed.Element(),
 		},
 		Scope:  theme.Scope(),
@@ -66,7 +76,7 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 	return p
 }
 
-func (p *liveSearch) show() {
+func (p *findDialog) show() {
 	p.field.Reset("")
 	p.dialog.Show()
 }
@@ -80,7 +90,19 @@ func (p *liveSearch) step(delta int) {
 	view := p.transcript()
 	if !view.search.Step(view.content, delta) {
 		p.notify("no active search matches")
+		return
 	}
+	p.reportMatches(view)
+}
+
+func (p *liveSearch) reportMatches(view *transcriptView) {
+	projection := view.content.Layout()
+	total := view.content.MatchCount(projection)
+	label := fmt.Sprintf("%s for %q", matchCount(total), view.search.Query())
+	if index := view.content.CurrentMatch(projection); index >= 0 {
+		label += fmt.Sprintf(" · match %d/%d", index+1, total)
+	}
+	p.notify(label)
 }
 
 func (p *liveSearch) listen() {
@@ -93,7 +115,7 @@ func (p *liveSearch) listen() {
 		}
 		if update.Initial || firstResult {
 			firstResult = false
-			p.notify(fmt.Sprintf("%s for %q", matchCount(update.Count), update.Query))
+			p.reportMatches(view)
 		}
 	})
 }

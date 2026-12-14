@@ -134,7 +134,9 @@ func (p *interruptPrompts) parked() *base.Dialog {
 
 func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
 	// The modal restores the element focused at Show when the review ends.
-	p.shell.FocusPrompt()
+	if err := p.shell.FocusPrompt(); err != nil {
+		p.run.message("could not restore prompt focus: " + err.Error())
+	}
 	dialog.Show()
 }
 

@@ -38,7 +38,7 @@ type sessionBrowser struct {
 	catalogRefreshPending bool
 	deliveries            map[string]*agentDelivery
 	agentDrafts           map[agentTarget]base.EditorSnapshot
-	agentEdits            base.EditSession
+	agentEdits            *base.EditSession
 
 	runtime      Runtime
 	workbench    *workbench.Store
@@ -206,8 +206,7 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 		return
 	}
 	confirmed := false
-	choice := base.NewSelect(base.SelectConfig[bool]{Same: base.Equal[bool], Label: "Delete " + displayTitle(session) + "?", Initial: confirmed, Rows: 2})
-	choice.SetOptions([]base.Option[bool]{{Label: cancelLabel, Value: false}, {Label: "Delete permanently", Value: true}})
+	choice := base.NewSelect(base.SelectConfig[bool]{Same: base.Equal[bool], Label: "Delete " + displayTitle(session) + "?", Initial: confirmed, Rows: 2, Options: []base.Option[bool]{{Label: cancelLabel, Value: false}, {Label: "Delete permanently", Value: true}}})
 	form := kit.FormConfig{
 		Behavior: base.FormConfig{
 			Fields: []base.Field{choice},

@@ -23,15 +23,17 @@ type promptView struct {
 	transcript *transcriptView
 	rows       *scene.Group
 	keys       *keymap.Map
+	pending    *keymap.Matcher
+	focus      *keymap.Map
 	busy       bool
 	queue      *queueView
 	notice     string
 	stopNotice func()
 }
 
-func newPromptView(theme kit.Theme, glyphs kit.Glyphs, keys *keymap.Map, composer *promptComposer, options authoring.RunOptions) *promptView {
+func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, composer *promptComposer, options authoring.RunOptions) *promptView {
 	p := &promptView{
-		theme: theme, composer: composer, keys: keys,
+		theme: theme, composer: composer, keys: router.application, pending: &router.pending, focus: base.DefaultFocusKeys(),
 		box: kit.Box{Theme: theme, Glyphs: glyphs, Padding: layout.Symmetric(0, 1), FooterAlign: layout.End},
 	}
 	help := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { p.drawHints(frame.View) }})
@@ -72,7 +74,6 @@ func (p *promptView) HeightForWidth(width int) int {
 }
 
 func (p *promptView) SetOptions(options authoring.RunOptions) { p.box.Footer = modelLabel(options) }
-func (p *promptView) SetPendingKeySequence(hint string)       { p.box.Title = hint }
 func (p *promptView) SetBusy(busy bool)                       { p.busy = busy }
 
 func (p *promptView) flash(label string, duration time.Duration) {
@@ -100,6 +101,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	}
 	box := p.box
 	if p.Element().FocusedWithin() {
+		box.Title = pendingKeySequenceHint(p.keys, p.pending.Keys())
 		box.Theme.Border = p.theme.Accent
 	}
 	parked := p.interrupts.parked()
@@ -132,8 +134,8 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	}
 }
 
-func firstKey(keys *keymap.Map, action keymap.Action) string {
-	if bindings := keys.Keys(action); len(bindings) > 0 {
+func firstKey(keys *keymap.Map, action keymap.Action, earlier ...*keymap.Map) string {
+	if bindings := keys.KeysAfter(action, earlier...); len(bindings) > 0 {
 		return bindings[0].String()
 	}
 	return ""
@@ -185,9 +187,9 @@ func (p *promptView) drawHints(view grid.View) {
 		return
 	}
 	if p.completion.popup.Open() {
-		hint("up/down", "select")
-		hint("tab", "complete")
-		hint("esc", "dismiss")
+		hint(p.completion.navigationKeys(), "select")
+		hint(p.completion.acceptKey(), "complete")
+		action(base.Dismiss, "dismiss")
 		return
 	}
 	empty := p.composer.Controller().Empty()
@@ -203,7 +205,7 @@ func (p *promptView) drawHints(view grid.View) {
 	}
 	if p.composer.recall != nil {
 		hint("up/down", "history")
-		hint("esc", "restore")
+		action(base.Dismiss, "restore")
 		return
 	}
 	if p.busy {
@@ -220,7 +222,7 @@ func (p *promptView) drawHints(view grid.View) {
 	} else if queued > 0 {
 		hint("up", "queue")
 	} else if t.content.Len() > 0 {
-		hint("tab", "read")
+		hint(firstKey(p.focus, base.FocusNext, p.keys), "read")
 		hint("up", "history")
 	}
 	if queued > 0 {

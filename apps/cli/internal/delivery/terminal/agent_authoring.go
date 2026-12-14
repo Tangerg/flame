@@ -60,37 +60,29 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 		return errors.New("attachments are unavailable in this session")
 	}
 	current := a.agentDraftCurrent(d)
-	var cancel func()
 	const title = "Attach local file"
 	var chooser *pickerDialog[attachment.PathMatch]
-	search := func(query string) {
-		if cancel != nil {
-			cancel()
-		}
-		chooser.picker.SetItems(nil)
-		chooser.dialog.SetTitle(title + " · searching")
-		cancel = a.tasks.lookup(func(ctx context.Context) ([]attachment.PathMatch, error) {
-			return resolver.Complete(ctx, query)
-		}, func(matches []attachment.PathMatch, err error) {
-			if err != nil {
-				chooser.dialog.SetTitle(title + " · " + statusLineText(err.Error()))
-				return
-			}
-			chooser.dialog.SetTitle(title)
-			chooser.picker.SetItems(matches)
-		})
-	}
 	chooser = newPickerDialog(pickerDialogConfig[attachment.PathMatch]{
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
-		title: title, search: "search local files", queryChanged: search,
+		title: title, search: "search local files",
+		source: func(query string, deliver func(string, []attachment.PathMatch, error)) func() {
+			return a.tasks.lookup(func(ctx context.Context) ([]attachment.PathMatch, error) {
+				return resolver.Complete(ctx, query)
+			}, func(matches []attachment.PathMatch, err error) { deliver("", matches, err) })
+		},
+		status: func(pending bool, err error) {
+			switch {
+			case pending:
+				chooser.dialog.SetTitle(title + " · searching")
+			case err != nil:
+				chooser.dialog.SetTitle(title + " · " + statusLineText(err.Error()))
+			default:
+				chooser.dialog.SetTitle(title)
+			}
+		},
 		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		label:  func(match attachment.PathMatch) string { return match.Path },
 		detail: func(match attachment.PathMatch) string { return match.Detail },
-		dismissed: func() {
-			if cancel != nil {
-				cancel()
-			}
-		},
 		choose: func(match attachment.PathMatch) {
 			if !current() {
 				d.notice("agent selection changed · choose the file again")
@@ -107,6 +99,5 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 	chooser.picker.matched = func(match attachment.PathMatch) []int { return match.Matched }
 	d.inputDialog = chooser.dialog
 	chooser.show(nil)
-	search("")
 	return nil
 }

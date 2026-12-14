@@ -64,7 +64,7 @@ func (a *app) showDashboard() {
 		queue:         a.queue, send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notice: b.catalogNotice,
 		editor: composerContent{ctx: a.ctx, attachments: a.composer.attachments, validate: a.validateMessageCapabilities, Editor: kit.NewEditor(kit.EditorConfig{
-			Behavior: base.EditorConfig{Session: &b.agentEdits, MaxRows: 5, Clipboard: b.clipboard, Keys: a.composer.Controller().Keys()},
+			Behavior: base.EditorConfig{Session: b.agentEdits, MaxRows: 5, Clipboard: b.clipboard, Keys: a.keys.editor},
 			Scope:    b.theme.Scope(), Glyphs: b.glyphs, Prompt: b.glyphs.Marker + " ",
 		})},
 	}
@@ -292,7 +292,7 @@ func (s *sessionCenterPane) drawAgentPreview(view grid.View, session conversatio
 			break
 		}
 		if i == len(rows)-1 && i >= 3 {
-			for offset, wrapped := range row.Truncate((h-i)*w, s.glyphs.Ellipsis).Wrap(w) {
+			for offset, wrapped := range row.Preview(w, h-i, s.glyphs.Ellipsis) {
 				wrapped.Draw(view, 0, i+offset)
 			}
 		} else {

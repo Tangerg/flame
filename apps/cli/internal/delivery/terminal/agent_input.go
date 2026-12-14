@@ -116,7 +116,9 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			return
 		}
 		if message.IsEmpty() {
-			s.picker.Filter().Do(base.Activate)
+			if _, visible := s.picker.Filter().PresentedCurrent(); visible {
+				s.picker.Filter().Do(base.Activate)
+			}
 			return
 		}
 		if !command && session.Status == protocol.SessionStatusWaiting {
@@ -158,7 +160,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 		d.runCommand("voice", "", func() {})
 	case editing && action == insertNewline:
 		return d.editor.Controller().Do(action)
-	case editing && action == sendPrompt || action == agentOpenAfterSend:
+	case editing && (action == sendPrompt || action == agentOpenAfterSend):
 		if !editing || !d.completion.popup.Submit(d.completion.readyToRun()) {
 			s.submitAgentInput(action == agentOpenAfterSend)
 		}
@@ -166,10 +168,12 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 		if editing && d.completion.popup.Submit(false) {
 			return true
 		}
-		selected, ok := s.picker.Current()
+		selected, ok := s.picker.Filter().PresentedCurrent()
 		switch {
 		case editing:
 			s.focusOverview()
+		case !ok && s.picker.Filter().Matched() != 0:
+			return true
 		case !ok:
 			d.dispatchIn(d.workspace)
 		case selected.Status == protocol.SessionStatusWaiting:
@@ -214,7 +218,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 
 func (s *sessionCenterPane) agentListAction(action keymap.Action) bool {
 	d := s.dashboard
-	session, selected := s.picker.Current()
+	session, selected := s.picker.Filter().PresentedCurrent()
 	switch action {
 	case agentGroup:
 		s.toggleGrouping()
@@ -245,9 +249,6 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	editing := d.editor.Element().FocusedWithin()
 	if editing && d.completion.popup.Handle(key) {
 		return true
-	}
-	if key.Mods == input.Ctrl && (key.Rune == '/' || !editing && key.Rune == '_') {
-		return key.Transition == input.Repeat || s.handleDashboardAction(searchTranscript)
 	}
 	if editing {
 		if d.editor.Controller().Empty() && (key.Is(input.Up, 0) || key.Is(input.Down, 0)) {
@@ -300,6 +301,9 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		return s.picker.Filter().Do(base.SelectPrev)
 	case 'i':
 		if key.Transition == input.Press {
+			if _, visible := s.picker.Filter().PresentedCurrent(); !visible {
+				return true
+			}
 			if len(d.waiting) != 0 {
 				d.review()
 			} else {
@@ -316,19 +320,23 @@ func (s *sessionCenterPane) toggleGrouping() {
 	s.SetCatalog(s.catalog)
 }
 
+func (s *sessionCenterPane) inputBox() kit.Box {
+	return kit.Box{Theme: s.theme, Glyphs: s.glyphs, Padding: layout.Symmetric(0, 1), FooterAlign: layout.End}
+}
+
 func (s *sessionCenterPane) agentInput() scene.Element {
 	d := s.dashboard
-	box := kit.Box{Theme: s.theme, Glyphs: s.glyphs, Padding: layout.Symmetric(0, 1), FooterAlign: layout.End}
+	box := s.inputBox()
 	group := scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: d.editor.Element()}},
 		Layout: func(size image.Point, _ []scene.Item) []image.Rectangle {
-			if size.Y < 3 {
+			if size.Y <= box.Overhead().Y {
 				return []image.Rectangle{{Max: size}}
 			}
 			return []image.Rectangle{box.InnerRect(size)}
 		},
 		Element: scene.ElementConfig{Paint: func(frame scene.Frame) {
-			if _, h := frame.Size(); h < 3 {
+			if _, h := frame.Size(); h <= box.Overhead().Y {
 				return
 			}
 			panel := box
@@ -349,7 +357,7 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 					panel.Title += " · " + shortIdentity(session.ID)
 				}
 				if session.Status == protocol.SessionStatusWaiting {
-					panel.Title = "Decision pending · tab review · enter open"
+					panel.Title = "Decision pending · " + firstKey(d.keys, agentSwitch) + " review · enter open"
 				}
 				if n := d.queue.WaitingCount(session.ID); n > 0 {
 					panel.Footer = fmt.Sprintf("%d queued", n)
@@ -387,7 +395,7 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 			default:
 				hint(sendPrompt, "complete command")
 			}
-			secondary.Add("up/down", "choose")
+			secondary.Add(d.completion.navigationKeys(), "choose")
 			more(agentSwitch, "complete")
 			more(agentBack, "dismiss")
 		} else {
@@ -402,6 +410,12 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 			more(insertNewline, "newline")
 		}
 	} else {
+		if d.help {
+			primary.Add("?", "hide help")
+			hint(agentBack, "back")
+			primary.Draw(view.Sub(grid.Area(0, height-1, width, 1)))
+			return
+		}
 		hint(newSession, "new")
 		if len(d.waiting) > 0 {
 			hint(agentSwitch, "review")

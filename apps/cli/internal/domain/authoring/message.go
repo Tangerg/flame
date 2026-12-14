@@ -33,15 +33,15 @@ func (m Message) ValidateForSend() error {
 	if len(m.Text) > MaxMessageTextBytes {
 		return fmt.Errorf("message text has %d bytes; limit is %d", len(m.Text), MaxMessageTextBytes)
 	}
-	if len(m.Attachments) > MaxMessageAttachments {
-		return fmt.Errorf("message has %d attachments; limit is %d", len(m.Attachments), MaxMessageAttachments)
-	}
 	return m.ValidateDraft()
 }
 
 func (m Message) ValidateDraft() error {
 	if m.IsEmpty() {
 		return errors.New("message is empty")
+	}
+	if len(m.Attachments) > MaxMessageAttachments {
+		return fmt.Errorf("message has %d attachments; limit is %d", len(m.Attachments), MaxMessageAttachments)
 	}
 	ids := make(map[string]struct{}, len(m.Attachments))
 	paths := make(map[string]struct{}, len(m.Attachments))
@@ -57,11 +57,11 @@ func (m Message) ValidateDraft() error {
 		if strings.TrimSpace(attachment.Path) == "" {
 			return fmt.Errorf("message attachment %d: local path is empty", i+1)
 		}
+		if _, duplicate := paths[attachment.Path]; duplicate {
+			return fmt.Errorf("%s is already attached", attachment.Name)
+		}
 		if _, duplicate := ids[attachment.ID]; duplicate {
 			return fmt.Errorf("message repeats attachment id %q", attachment.ID)
-		}
-		if _, duplicate := paths[attachment.Path]; duplicate {
-			return fmt.Errorf("message repeats attachment path %q", attachment.Path)
 		}
 		ids[attachment.ID] = struct{}{}
 		paths[attachment.Path] = struct{}{}

@@ -122,7 +122,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 		if !b.dashboardOpen() || b.pane.dashboard != d || d.target.sessionID == "" {
 			return conversation.Session{}, false
 		}
-		session, ok := b.pane.picker.Current()
+		session, ok := b.pane.picker.Filter().PresentedCurrent()
 		return session, ok && session.ID == d.target.sessionID
 	}
 	actions := []struct {
@@ -199,14 +199,14 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 		d.dispatchIn(d.workspace)
 	}
 	current := a.agentDraftCurrent(d)
-	palette := a.newCommandPalette("Agent commands", &d.commands, func(item commandPaletteItem) {
+	palette := a.newCommandPalette("Agent commands", &d.commands, func(item base.Candidate) {
 		if !current() {
 			d.notice("agent selection changed · reopen commands")
 			return
 		}
-		name := item.command.Name
-		if !item.availability.Enabled() {
-			d.notice("/" + name + " unavailable: " + item.availability.Reason())
+		name := item.Text
+		if availability := d.commands.availability(name, a); !availability.Enabled() {
+			d.notice("/" + name + " unavailable: " + availability.Reason())
 			return
 		}
 		if !d.commands.arguments(name).TakesInput() || name == "attach" {
@@ -228,5 +228,5 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 		d.editor.Controller().Insert("/" + name + " ")
 	})
 	d.inputDialog = palette.dialog
-	palette.show(d.commands.paletteItems(a, ""))
+	palette.show(nil)
 }

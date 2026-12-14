@@ -261,9 +261,7 @@ func (s *mcpFieldSet) secret(label, placeholder string, value *string, check fun
 }
 
 func choiceField[T comparable](s *mcpFieldSet, label string, options []base.Option[T], value *T) *base.Select[T] {
-	choice := base.NewSelect(base.SelectConfig[T]{Same: base.Equal[T], Label: label, Initial: *value, Rows: len(options)})
-	choice.SetOptions(options)
-	choice.Choose(*value)
+	choice := base.NewSelect(base.SelectConfig[T]{Same: base.Equal[T], Label: label, Initial: *value, Rows: len(options), Options: options})
 	s.capture = append(s.capture, func() {
 		if selected, ok := choice.Chosen(); ok {
 			*value = selected.Value

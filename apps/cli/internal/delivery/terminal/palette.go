@@ -3,88 +3,57 @@ package terminal
 import (
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/fuzzy"
 	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
-type commandPaletteItem struct {
-	command      base.Command
-	category     string
-	matched      []int
-	availability extensions.CommandAvailability
-}
-
-func (a *app) chooseCommand(item commandPaletteItem) {
-	command := item.command
-	if !item.availability.Enabled() {
-		a.message("/" + command.Name + " unavailable: " + item.availability.Reason())
+func (a *app) chooseCommand(item base.Candidate) {
+	name := item.Text
+	if availability := a.commands.availability(name, a); !availability.Enabled() {
+		a.message("/" + name + " unavailable: " + availability.Reason())
 		return
 	}
-	if a.commands.arguments(command.Name).TakesInput() {
+	if a.commands.arguments(name).TakesInput() {
 		if !a.composer.Controller().Empty() {
-			a.message("stash the current draft before entering /" + command.Name + " arguments")
+			a.message("stash the current draft before entering /" + name + " arguments")
 			return
 		}
-		a.composer.Controller().SetText("/" + command.Name + " ")
-		a.shell.FocusPrompt()
+		a.composer.Controller().SetText("/" + name + " ")
+		a.focusPrompt()
 		return
 	}
-	a.runCommand(command.Name, "", func() {})
+	a.runCommand(name, "", func() {})
 }
 
 func (a *app) showCommandPalette() {
-	a.palette.show(a.commands.paletteItems(a, ""))
+	a.palette.show(nil)
 }
 
-func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose func(commandPaletteItem)) *pickerDialog[commandPaletteItem] {
-	var palette *pickerDialog[commandPaletteItem]
-	palette = newPickerDialog(pickerDialogConfig[commandPaletteItem]{
-		queryChanged: func(query string) { palette.picker.SetItems(catalog.paletteItems(a, query)) },
-		stack:        &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: title, search: "search commands",
-		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label: func(item commandPaletteItem) string { return commandPrefix + item.command.Name },
-		detail: func(item commandPaletteItem) string {
-			if !item.availability.Enabled() {
-				return item.category + " · unavailable: " + item.availability.Reason()
+func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose func(base.Candidate)) *pickerDialog[base.Candidate] {
+	palette := newPickerDialog(pickerDialogConfig[base.Candidate]{
+		source: func(query string, deliver func(string, []base.Candidate, error)) func() {
+			query = strings.TrimPrefix(strings.TrimSpace(query), commandPrefix)
+			items := catalog.index.Candidates(query, func(cmd base.Command) string {
+				category := catalog.category(cmd.Name)
+				if availability := catalog.availability(cmd.Name, a); !availability.Enabled() {
+					return category + " · unavailable: " + availability.Reason()
+				}
+				return category + format.Separator + cmd.Title
+			})
+			for i := range items {
+				items[i] = items[i].WithPrefix(commandPrefix)
 			}
-			return item.category + format.Separator + item.command.Title
+			deliver("", items, nil)
+			return nil
 		},
+		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: title, search: "search commands",
+		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
+		label:  func(item base.Candidate) string { return item.Label },
+		detail: func(item base.Candidate) string { return item.Detail },
 		choose: choose,
 	})
 	palette.picker.total = catalog.index.Len
-	palette.picker.matched = func(item commandPaletteItem) []int { return item.matched }
+	palette.picker.matched = func(item base.Candidate) []int { return item.Matched }
 	return palette
-}
-
-func (c *commandCatalog) paletteItems(a *app, query string) []commandPaletteItem {
-	query = strings.TrimPrefix(strings.TrimSpace(query), commandPrefix)
-	found := c.index.Find(query)
-	if query != "" {
-		// Descriptions and categories are discoverable in the palette after
-		// matching the same command spellings as inline completion.
-		seen := make(map[string]bool, len(found))
-		for _, match := range found {
-			seen[match.Command.Name] = true
-		}
-		for _, entry := range c.index.Find("") {
-			cmd := entry.Command
-			if seen[cmd.Name] {
-				continue
-			}
-			if _, ok := fuzzy.Score(query, c.category(cmd.Name)+" "+cmd.Title); ok {
-				found = append(found, entry)
-			}
-		}
-	}
-	commands := make([]commandPaletteItem, 0, len(found))
-	for _, match := range found {
-		commands = append(commands, commandPaletteItem{
-			command: match.Command, category: c.category(match.Command.Name), matched: prefixedMatches(commandPrefix, match.At),
-			availability: c.availability(match.Command.Name, a),
-		})
-	}
-	return commands
 }

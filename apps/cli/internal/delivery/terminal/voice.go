@@ -39,8 +39,10 @@ func (a *app) startVoice() error {
 	if a.stack.hasModal() || a.prompts.parked() != nil || a.operations.Active(sessionChangeOperation) {
 		return errors.New("return to the prompt before dictating")
 	}
-	if !a.shell.PromptFocused() && !a.shell.FocusPrompt() {
-		return errors.New("could not focus the prompt")
+	if !a.shell.PromptFocused() {
+		if err := a.shell.FocusPrompt(); err != nil {
+			return fmt.Errorf("could not focus the prompt: %w", err)
+		}
 	}
 	sessionID := a.lifecycle.state.current.ID
 	return a.captureVoice(a.composer.Controller(), func() bool { return a.lifecycle.state.current.ID == sessionID }, a.message)

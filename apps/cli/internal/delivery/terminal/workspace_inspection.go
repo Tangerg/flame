@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -235,7 +236,7 @@ func paragraphDocument(title, detail string, lines []string) readerDocument {
 
 func fileDocument(title, detail, content, path string) readerDocument {
 	return readerDocument{Title: title, Detail: detail, Sections: []toolSection{{
-		Title: contentSectionTitle, Style: toolSectionCode, Language: languageForPath(path), Text: content, FirstLine: 1,
+		Title: contentSectionTitle, Style: toolSectionCode, Language: filepath.Base(path), Text: content, FirstLine: 1,
 	}}}
 }
 

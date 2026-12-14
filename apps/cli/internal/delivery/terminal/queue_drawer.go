@@ -134,7 +134,7 @@ func (q *queueDrawer) handleAction(action keymap.Action) bool {
 	case queueEarlier:
 		q.moveSelected(-1)
 	case queueEdit, queueSend, queueRemove:
-		if entry, ok := q.list.Current(); ok {
+		if entry, ok := q.list.PresentedCurrent(); ok {
 			q.perform(entry, action)
 		}
 	default:
@@ -170,8 +170,8 @@ func (q *queueDrawer) beginEdit(entry authoring.QueueEntry) {
 	q.editingEntry = new(entry)
 	q.editor = kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
-			MaxRows: queueEditorMaxRows,
-			Keys:    q.keys.editor, Clipboard: q.clipboard, Placeholder: "Edit queued prompt",
+			Session: newDraftSession(func(message string) { q.notice = message }), MaxRows: queueEditorMaxRows,
+			Keys: q.keys.text, Clipboard: q.clipboard, Placeholder: "Edit queued prompt",
 		},
 		Scope: q.theme.Scope(), Glyphs: q.glyphs, Prompt: q.glyphs.Marker + " ",
 	})
@@ -222,7 +222,7 @@ func (q *queueDrawer) saveEdit(disposition queuedEditDisposition) {
 		return
 	}
 	entry := *q.editingEntry
-	message, err := editorMessage(q.editor.Controller())
+	message, err := contentMessage(q.editor.Controller().Snapshot().Content)
 	if err != nil {
 		q.notice = err.Error()
 		return
@@ -235,7 +235,7 @@ func (q *queueDrawer) saveEdit(disposition queuedEditDisposition) {
 }
 
 func (q *queueDrawer) moveSelected(offset int) {
-	entry, ok := q.list.Current()
+	entry, ok := q.list.PresentedCurrent()
 	if !ok {
 		return
 	}

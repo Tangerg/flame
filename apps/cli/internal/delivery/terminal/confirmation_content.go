@@ -27,10 +27,10 @@ func (p *confirmationContentPane) Element() scene.Element {
 				if !ok || !key.Down() {
 					return scene.EventResult{}
 				}
-				switch key.Code {
-				case input.PageUp:
+				switch {
+				case key.Is(input.PageUp, 0):
 					return scene.EventResult{Consumed: p.viewport.Do(base.ScrollPageUp)}
-				case input.PageDown:
+				case key.Is(input.PageDown, 0):
 					return scene.EventResult{Consumed: p.viewport.Do(base.ScrollPageDown)}
 				}
 				return scene.EventResult{}

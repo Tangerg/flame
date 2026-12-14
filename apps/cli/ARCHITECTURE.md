@@ -133,20 +133,33 @@ gestures, layered dialogs, focus restoration and picker navigation. Flame
 chooses key bindings, actions, dialog content, attention signals and the
 conditions for leaving or resuming a decision. The Dashboard and queue
 resolve configured bindings in their own scopes. Their help reads the
-effective bindings after any conflicts have been resolved. Navigation
-can repeat. Dispatch, cancellation and confirmation require press events.
+effective bindings after any conflicts have been resolved. Only editing
+actions reach the shared editor map. A binding for the main composer
+cannot consume ordinary text in a Dashboard editor. Navigation and
+newlines can repeat. Dispatch, cancellation and confirmation require
+press events. The pending sequence belongs to Oolong's matcher.
 
-Oolong binds completion to the editing position and checks the selected
-row against the written frame. The shell and Dashboard position its panel
-using the space above the allocated editor. Flame supplies candidates,
-determines whether a complete command can run and captures the file root
-when starting a lookup. Oolong scopes own single-result task delivery.
+Oolong binds completion to the editing position and checks list selections
+against the written frame. Flame uses the same check for shortcuts that
+target a row. Programmatic selection and explicit replies retain their own
+identities. Oolong ranks command spellings and visible details, revokes
+superseded picker requests and drops results after dismissal. The shell and
+Dashboard position the completion panel above the allocated editor.
+Flame supplies candidates, determines whether a complete command can run
+and captures the file root when starting a lookup. Oolong scopes own
+single-result task delivery.
 Flame owns Run admission, Session changes, plugin revocation, stream
 lifetimes and the settlement of acknowledged operations.
 
 The terminal entry point acquires its Oolong host before asking process
 composition for a Runtime binding. The same host supplies the screen and
 stays open through application cleanup.
+
+A structured edit presents its proposed content to the draft session before
+publication. Flame projects a Message and verifies file identity, position
+and count in the authoring domain. A refusal preserves text, attachments,
+selection and undo history together. The editor assigns each occurrence
+its own identity even when two occurrences carry the same value.
 
 The queue drawer identifies rows by Session and queue entry. Oolong follows
 that identity between snapshots, keeps it visible on resize and dispatches
@@ -158,14 +171,16 @@ completed message keeps its source while diagrams are prepared. Oolong's
 image batch shares uploads for repeated keys and gives each occurrence a
 placement. Flame replaces the matching embedded drawables in a new Markdown
 snapshot. Retirement releases the batch and revokes late delivery. The
-terminal transport stays open through cleanup.
+terminal transport stays open through cleanup. For inline files Flame sets a
+limit of 33,554,432 pixels before Oolong decodes or transcodes the image.
 
 When a snapshot replaces the transcript in the same Session and workspace,
 the Run ID and block ID identify retained entries. A block's inline images
 use their position within that block. The replacement inherits local
-folding, reading position and the current search occurrence for retained
-content. The reader associates sections by title, presentation kind and
-occurrence within that group. The top of a directory stays at the top
+folding for retained content. Flame maps the old blocks to their replacements.
+Oolong restores the reading position and search occurrence from one snapshot.
+The reader associates sections by title, presentation kind and occurrence
+within that group. The top of a directory stays at the top
 when entries appear before the first one. Scrolling or selecting a search
 result anchors the reader to the corresponding content. While following the end
 from the composer, entering the transcript selects the latest reply. The

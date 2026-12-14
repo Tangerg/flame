@@ -17,9 +17,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/timezone"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -265,15 +267,17 @@ func pluginViewDocument(view pluginview.View, page pluginview.Page) readerDocume
 		return paragraphDocument(view.Title, detail, []string{"Nothing to show."})
 	}
 	width := 0
-	for _, column := range view.List.Columns {
-		width = max(width, len(column.Title))
+	labels := make([]text.Line, len(view.List.Columns))
+	for i, column := range view.List.Columns {
+		labels[i] = text.Of(column.Title, grid.Style{}).Field()
+		width = max(width, labels[i].Width())
 	}
 	sections := make([]toolSection, 0, len(page.Rows))
 	for _, row := range page.Rows {
 		lines := make([]string, 0, len(view.List.Columns))
-		for _, column := range view.List.Columns {
+		for i, column := range view.List.Columns {
 			if value := row.Text(column.Field); value != "" {
-				lines = append(lines, fmt.Sprintf("%-*s  %s", width, column.Title, value))
+				lines = append(lines, labels[i].Pad(width, layout.Start).String()+"  "+value)
 			}
 		}
 		sections = append(sections, toolSection{Title: row.Text(view.List.Key), Style: toolSectionCode, Text: strings.Join(lines, "\n")})
@@ -441,13 +445,11 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 			if field.Kind == extension.TerminalFormBoolean {
 				options = []string{"true", "false"}
 			}
-			choice := base.NewSelect(base.SelectConfig[string]{Same: base.Equal[string], Label: field.Title, Initial: field.Initial, Rows: min(len(options), pluginChoiceRows)})
 			entries := make([]base.Option[string], 0, len(options))
 			for _, option := range options {
 				entries = append(entries, base.Option[string]{Label: option, Value: option})
 			}
-			choice.SetOptions(entries)
-			choice.Choose(field.Initial)
+			choice := base.NewSelect(base.SelectConfig[string]{Same: base.Equal[string], Label: field.Title, Initial: field.Initial, Rows: min(len(options), pluginChoiceRows), Options: entries})
 			values[field.Path] = func() string {
 				option, ok := choice.Chosen()
 				if !ok {

@@ -7,6 +7,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -14,7 +15,10 @@ import (
 
 const sessionPreviewRows = 4
 
+const sessionDelete keymap.Action = "delete-session"
+
 type sessionCenterPane struct {
+	keys           keymap.Map
 	dismiss        func()
 	group          *scene.Group
 	theme          kit.Theme
@@ -30,6 +34,15 @@ type sessionCenterPane struct {
 
 func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDashboard, open func(conversation.Session)) *sessionCenterPane {
 	center := &sessionCenterPane{theme: theme, glyphs: glyphs, dashboard: dashboard}
+	center.keys.Bind(agentFavorite, input.Alt.Rune('f'))
+	center.keys.Bind(agentRename, input.Alt.Rune('r'))
+	center.keys.Bind(sessionDelete, input.Alt.Rune('d'))
+	if dashboard == nil {
+		center.keys.Bind(agentMore, input.Alt.Rune('l'))
+	}
+	for _, binding := range center.keys.Bindings() {
+		center.keys.SetPressOnly(binding.Action, true)
+	}
 	config := pickerConfig[conversation.Session]{
 		placeholder: "search loaded sessions",
 		label: func(session conversation.Session) string {
@@ -53,9 +66,10 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		choose: open,
 	}
 	if dashboard != nil {
-		config.queryChanged = func(query string) {
+		config.source = func(query string, deliver func(string, []conversation.Session, error)) func() {
 			rows, pattern := dashboard.matches(center.catalog.items, query)
-			center.picker.Filter().Reset(pattern, rows, center.picker.itemText)
+			deliver(pattern, rows, nil)
+			return nil
 		}
 	}
 	center.picker = newPicker(theme, glyphs, config)
@@ -92,9 +106,9 @@ func (s *sessionCenterPane) Element() scene.Element {
 			}
 			more := "all sessions loaded"
 			if s.catalog.traversal.Cursor() != "" {
-				more = "alt+l load more"
+				more = firstKey(&s.keys, agentMore) + " load more"
 			}
-			kit.Label{Text: "alt+f favorite · alt+r rename · alt+d delete · " + more, Style: s.theme.Subtle, Ellipsis: s.glyphs.Ellipsis}.Draw(frame.View)
+			kit.Label{Text: firstKey(&s.keys, agentFavorite) + " favorite · " + firstKey(&s.keys, agentRename) + " rename · " + firstKey(&s.keys, sessionDelete) + " delete · " + more, Style: s.theme.Subtle, Ellipsis: s.glyphs.Ellipsis}.Draw(frame.View)
 		}})
 		items := []scene.Item{{Element: header}, {Element: s.picker.Element()}, {Element: preview}, {Element: help}}
 		if s.dashboard != nil {
@@ -120,7 +134,8 @@ func (s *sessionCenterPane) layout(space image.Point, _ []scene.Item) []image.Re
 		if h >= 14 {
 			help = 2
 		}
-		panel = min(2+d.editor.HeightForWidth(max(0, w-4)), max(1, h-header-help-3), h)
+		overhead := s.inputBox().Overhead()
+		panel = min(overhead.Y+d.editor.HeightForWidth(max(0, w-overhead.X)), max(1, h-header-help-3), h)
 		preview = min(10, max(0, (h-header-help-panel-1)/2))
 	}
 	available := max(0, h-header-help-panel)
@@ -189,37 +204,26 @@ func (s *sessionCenterPane) Handle(event input.Event) bool {
 			return false
 		}
 	}
-	if key.Mods != input.Alt {
-		return false
-	}
-	if key.Transition == input.Repeat {
-		return true
-	}
-	if key.Rune == 'l' && s.dashboard == nil {
-		if s.loadMore != nil {
-			s.loadMore()
+	var matcher keymap.Matcher
+	_, handled := matcher.Handle(&s.keys, key, nil, func(action keymap.Action) bool {
+		if action == agentMore {
+			if s.loadMore != nil {
+				s.loadMore()
+			}
+			return true
+		}
+		session, visible := s.picker.Filter().PresentedCurrent()
+		if visible {
+			switch action {
+			case agentFavorite:
+				s.toggleFavorite(session)
+			case agentRename:
+				s.rename(session)
+			case sessionDelete:
+				s.delete(session)
+			}
 		}
 		return true
-	}
-	act, known := s.sessionShortcut(key.Rune)
-	if !known {
-		return false
-	}
-	if session, selected := s.picker.Current(); selected && act != nil {
-		act(session)
-	}
-	return true
-}
-
-func (s *sessionCenterPane) sessionShortcut(key rune) (func(conversation.Session), bool) {
-	switch key {
-	case 'f':
-		return s.toggleFavorite, true
-	case 'r':
-		return s.rename, true
-	case 'd':
-		return s.delete, true
-	default:
-		return nil, false
-	}
+	})
+	return handled
 }

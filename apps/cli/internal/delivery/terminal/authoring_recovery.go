@@ -89,53 +89,41 @@ func (r *runs) restorePendingResume() {
 }
 
 func (r *runs) reconcilePendingResume(pending workbench.PendingResume) {
-	r.tasks.operations.GoSession(resumeRecoveryOperation, func(ctx context.Context, lease *operationLease) {
-		_, err := runworkflow.RecoverPendingResume(ctx, r.runtime, pending, r.replayPolicy)
-		if context.Cause(ctx) != nil {
+	r.tasks.session(resumeRecoveryOperation, func(ctx context.Context) (runworkflow.Opening, error) {
+		return runworkflow.RecoverPendingResume(ctx, r.runtime, pending, r.replayPolicy)
+	}, func(_ runworkflow.Opening, err error) {
+		if err == nil || errors.Is(err, conversation.ErrOpeningRetired) {
+			r.settleAcknowledgedResume(pending.CommandID)
 			return
 		}
-		_ = r.tasks.deliver(ctx, func() {
-			if !r.tasks.operations.Release(lease) {
-				return
-			}
-			if err == nil || errors.Is(err, conversation.ErrOpeningRetired) {
-				r.settleAcknowledgedResume(pending.CommandID)
-				return
-			}
-			if mutation.OutcomeUnknown(err) {
-				r.report(workbenchResumeOutbox, pendingInputIssue(pending.CommandID, err))
-				return
-			}
-			err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, pending.CommandID))
-			r.link.message("reconcile earlier interrupt delivery: " + err.Error())
-		})
+		if mutation.OutcomeUnknown(err) {
+			r.report(workbenchResumeOutbox, pendingInputIssue(pending.CommandID, err))
+			return
+		}
+		err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, pending.CommandID))
+		r.link.message("reconcile earlier interrupt delivery: " + err.Error())
 	})
 }
 
 func (r *runs) reconcilePendingRun(pending workbench.PendingRun) {
 	command := pending.Command
-	r.tasks.operations.GoSession(pendingRunRecoveryOperation, func(ctx context.Context, lease *operationLease) {
-		_, err := runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
-		if context.Cause(ctx) != nil {
+	r.tasks.session(pendingRunRecoveryOperation, func(ctx context.Context) (runworkflow.Opening, error) {
+		return runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
+	}, func(_ runworkflow.Opening, err error) {
+		if r.link.terminalClosed() || r.session.current.ID != command.SessionID {
 			return
 		}
-		_ = r.tasks.deliver(ctx, func() {
-			if r.link.terminalClosed() || r.session.current.ID != command.SessionID ||
-				!r.tasks.operations.Release(lease) {
-				return
-			}
-			switch {
-			case err == nil || errors.Is(err, conversation.ErrOpeningRetired):
-				err = r.retireQueuedCommand(command.SessionID, command.CommandID)
-			case mutation.OutcomeUnknown(err):
-				r.report(workbenchRunOutbox, pendingInputIssue(command.CommandID, err))
-				return
-			default:
-				err = fmt.Errorf("reconcile pending run: %w", err)
-			}
-			if err != nil {
-				r.link.message(err.Error())
-			}
-		})
+		switch {
+		case err == nil || errors.Is(err, conversation.ErrOpeningRetired):
+			err = r.retireQueuedCommand(command.SessionID, command.CommandID)
+		case mutation.OutcomeUnknown(err):
+			r.report(workbenchRunOutbox, pendingInputIssue(command.CommandID, err))
+			return
+		default:
+			err = fmt.Errorf("reconcile pending run: %w", err)
+		}
+		if err != nil {
+			r.link.message(err.Error())
+		}
 	})
 }

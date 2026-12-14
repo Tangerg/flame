@@ -50,12 +50,11 @@ func (p *interruptPrompts) openInterruptSummary() {
 	choice := base.NewSelect(base.SelectConfig[interruptReviewDecision]{
 		Same:  base.Equal[interruptReviewDecision],
 		Label: "Review complete", Initial: interruptReviewSubmit, Rows: reviewChoiceRows,
-	})
-	choice.SetOptions([]base.Option[interruptReviewDecision]{
-		{Label: "Submit all decisions", Value: interruptReviewSubmit},
-		{Label: "Go back and edit", Value: interruptReviewBack},
-		{Label: "Cancel the run", Value: interruptReviewCancel},
-	})
+		Options: []base.Option[interruptReviewDecision]{
+			{Label: "Submit all decisions", Value: interruptReviewSubmit},
+			{Label: "Go back and edit", Value: interruptReviewBack},
+			{Label: "Cancel the run", Value: interruptReviewCancel},
+		}})
 	summary := &interruptSummaryDialog{prompts: p, review: review, choice: choice}
 	form := kit.FormConfig{
 		Behavior: base.FormConfig{

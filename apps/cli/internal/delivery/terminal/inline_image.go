@@ -4,10 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"image"
 	_ "image/gif"
 	_ "image/jpeg"
-	"image/png"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
@@ -15,6 +13,8 @@ import (
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
 )
+
+const maxInlineImagePixels = 32 << 20
 
 type inlineImage struct {
 	kit.Image
@@ -44,7 +44,7 @@ func (t *transcriptView) prepareImage(id base.BlockID, pending *inlineImage) {
 	}
 	set, err := t.media.runtime.PrepareImages(program.ImageBatch{
 		Keys: []string{label},
-		PNG:  func(context.Context, string) ([]byte, error) { return normalizePNG(data) },
+		PNG:  func(context.Context, string) ([]byte, error) { return program.ImagePNG(data, maxInlineImagePixels) },
 		Ready: func(images []program.PreparedImage, err error) {
 			if err != nil {
 				finish(err)
@@ -64,19 +64,4 @@ func (t *transcriptView) prepareImage(id base.BlockID, pending *inlineImage) {
 
 func inlineImageLabel(image conversation.InlineImage) string {
 	return fmt.Sprintf("@ %s (%s, %d bytes)", image.Name, image.MIMEType, len(image.Data))
-}
-
-func normalizePNG(data []byte) ([]byte, error) {
-	if _, err := png.DecodeConfig(bytes.NewReader(data)); err == nil {
-		return data, nil
-	}
-	decoded, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, fmt.Errorf("decode inline image: %w", err)
-	}
-	var encoded bytes.Buffer
-	if err := png.Encode(&encoded, decoded); err != nil {
-		return nil, fmt.Errorf("encode inline image as PNG: %w", err)
-	}
-	return encoded.Bytes(), nil
 }

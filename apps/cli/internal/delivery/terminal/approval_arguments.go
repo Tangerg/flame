@@ -29,7 +29,9 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 				p.setApprovalPreview(p.approvalPreviewSections())
 				p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove})
 				if p.approvalPane.form != nil {
-					_ = p.approvalPane.form.Element().RequestFocusFirst()
+					if err := p.approvalPane.form.Element().RequestFocusFirst(); err != nil {
+						p.run.message("could not focus the updated decision: " + err.Error())
+					}
 				}
 				p.approvalDialog.SetDescription("Arguments edited · choose how to proceed")
 			}

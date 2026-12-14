@@ -80,37 +80,32 @@ func (r *runs) stageOpeningCancellation() (workbench.PendingRun, bool, error) {
 }
 
 func (r *runs) reconcileCanceledStart(pending workbench.PendingRun) {
-	r.tasks.operations.GoSession(pendingRunRecoveryOperation, func(ctx context.Context, lease *operationLease) {
-		opened, err := runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
-		if context.Cause(ctx) != nil {
+	r.tasks.session(pendingRunRecoveryOperation, func(ctx context.Context) (runworkflow.Opening, error) {
+		return runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
+	}, func(opened runworkflow.Opening, err error) {
+		if r.link.terminalClosed() || r.session.current.ID != pending.Command.SessionID {
 			return
 		}
-		_ = r.tasks.deliver(ctx, func() {
-			if r.link.terminalClosed() || r.session.current.ID != pending.Command.SessionID ||
-				!r.tasks.operations.Release(lease) {
+		if errors.Is(err, conversation.ErrOpeningRetired) {
+			if err := r.retireCanceledStart(pending); err != nil {
+				r.fail(err)
+			}
+			return
+		}
+		if err != nil {
+			if mutation.OutcomeUnknown(err) {
+				r.fail(fmt.Errorf("reconcile canceled start: %w", err))
 				return
 			}
-			if errors.Is(err, conversation.ErrOpeningRetired) {
-				if err := r.retireCanceledStart(pending); err != nil {
-					r.fail(err)
-				}
-				return
+			if retireErr := r.retireCanceledStart(pending); retireErr != nil {
+				r.fail(errors.Join(err, retireErr))
 			}
-			if err != nil {
-				if mutation.OutcomeUnknown(err) {
-					r.fail(fmt.Errorf("reconcile canceled start: %w", err))
-					return
-				}
-				if retireErr := r.retireCanceledStart(pending); retireErr != nil {
-					r.fail(errors.Join(err, retireErr))
-				}
-				return
-			}
-			r.cancelRuntime(conversation.CancelRun{
-				CommandID: pending.Cancellation().CommandID,
-				RunID:     opened.RunID(),
-				Reason:    unconfirmedStartCancellationReason,
-			})
+			return
+		}
+		r.cancelRuntime(conversation.CancelRun{
+			CommandID: pending.Cancellation().CommandID,
+			RunID:     opened.RunID(),
+			Reason:    unconfirmedStartCancellationReason,
 		})
 	})
 }
@@ -159,12 +154,9 @@ func (r *runs) cancelRuntime(target conversation.CancelRun) {
 	}
 
 	r.execution.pendingCancel = &pending
-	r.tasks.operations.Go(cancelRunOperation, func(ownerCtx context.Context, lease *operationLease) {
-		err := r.submitCancellation(ownerCtx, target, pending.replay)
-		_ = r.tasks.deliver(ownerCtx, func() {
-			r.handleRuntimeCancellation(lease, pending, err)
-		})
-	})
+	r.tasks.application(cancelRunOperation, func(ctx context.Context) (pendingCancellation, error) {
+		return pending, r.submitCancellation(ctx, target, pending.replay)
+	}, r.handleRuntimeCancellation)
 }
 
 func (r *runs) submitCancellation(
@@ -193,11 +185,10 @@ func (r *runs) submitCancellation(
 }
 
 func (r *runs) handleRuntimeCancellation(
-	lease *operationLease,
 	pending pendingCancellation,
 	err error,
 ) {
-	if !r.tasks.operations.Current(lease) || r.link.terminalClosed() {
+	if r.link.terminalClosed() {
 		return
 	}
 	status := canceledActivity

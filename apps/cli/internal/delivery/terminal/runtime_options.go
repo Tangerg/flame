@@ -47,6 +47,7 @@ func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) 
 			return label
 		},
 		detail:    func(model protocol.Model) string { return model.Provider + "/" + model.ID },
+		same:      func(a, b protocol.Model) bool { return a.Provider == b.Provider && a.ID == b.ID },
 		choose:    o.selectSessionModel,
 		dismissed: func() { o.tasks.operations.Cancel(pickerCatalogOperation) },
 	})

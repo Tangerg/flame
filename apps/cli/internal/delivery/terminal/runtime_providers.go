@@ -156,13 +156,11 @@ func providerEndpointFields(provider models.Provider) (*base.Select[formChange],
 	if provider.RequiresBaseURL() && !endpointConfigured {
 		baseMode = formChangeSet
 	}
-	baseChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "Endpoint change", Initial: baseMode, Rows: providerChangeRows})
-	baseChoice.SetOptions([]base.Option[formChange]{
+	baseChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "Endpoint change", Initial: baseMode, Rows: providerChangeRows, Options: []base.Option[formChange]{
 		{Label: "Keep current endpoint", Value: formChangeKeep},
 		{Label: "Set endpoint", Value: formChangeSet},
 		{Label: "Clear endpoint", Value: formChangeClear},
-	})
-	baseChoice.Choose(baseMode)
+	}})
 	policy := provider.Endpoint()
 	baseField := base.NewText(base.TextConfig{
 		Label: providerEndpointLabel(policy, baseURL), Placeholder: policy.Example, Initial: baseURL,
@@ -180,7 +178,6 @@ func providerEndpointFields(provider models.Provider) (*base.Select[formChange],
 }
 
 func providerKeyFields(provider models.Provider) (*base.Select[formChange], *base.Text) {
-	keyChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "API key change", Initial: formChangeKeep, Rows: providerChangeRows})
 	keyOptions := []base.Option[formChange]{
 		{Label: "Keep current key", Value: formChangeKeep},
 		{Label: "Set a stored key", Value: formChangeSet},
@@ -189,8 +186,7 @@ func providerKeyFields(provider models.Provider) (*base.Select[formChange], *bas
 	if hasCredential && credential.Stored() {
 		keyOptions = append(keyOptions, base.Option[formChange]{Label: "Clear stored key", Value: formChangeClear})
 	}
-	keyChoice.SetOptions(keyOptions)
-	keyChoice.Choose(formChangeKeep)
+	keyChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "API key change", Initial: formChangeKeep, Rows: providerChangeRows, Options: keyOptions})
 	keyPlaceholder := ""
 	if hasCredential {
 		keyPlaceholder = credential.Masked()

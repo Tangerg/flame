@@ -49,7 +49,7 @@ func dashboardKeys() *keymap.Map {
 }
 
 type queueKeys struct {
-	list, editor *keymap.Map
+	list, editor, text *keymap.Map
 }
 
 func queueBindings() queueKeys {
@@ -70,7 +70,7 @@ func queueBindings() queueKeys {
 	for _, action := range []keymap.Action{queueEarlier, queueLater, queueEdit, queueRemove, queueSend, base.Close} {
 		list.SetPressOnly(action, true)
 	}
-	editor := base.DefaultEditorKeys()
+	editor := &keymap.Map{}
 	editor.Bind(queueSend, input.Ctrl.With(input.Enter))
 	editor.SetPressOnly(queueSend, true)
 	editor.Bind(base.Cancel, input.Chord{Code: input.Esc})
@@ -94,6 +94,10 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		dashboard:   dashboardKeys(),
 		queue:       queueBindings(),
 	}
+	bindings.application.Bind(base.Dismiss, input.Chord{Code: input.Esc})
+	bindings.application.SetPressOnly(base.Dismiss, true)
+	bindings.editor.Rebind(base.InsertNewline)
+	bindings.queue.text = bindings.editor
 	parsed, err := keybinding.Parse(configured.Keys)
 	if err != nil {
 		return keyBindings{}, err
@@ -105,7 +109,6 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 			keys.Rebind(action, binding.Sequences...)
 			keys.SetPressOnly(action, !repeat)
 		}
-		bind(bindings.editor)
 		bind(bindings.application)
 		switch action {
 		case cancelRun, quitApp, voiceInput:
@@ -124,7 +127,7 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 }
 
 func (k keyBindings) setResolver(resolve keymap.Resolver) {
-	for _, keys := range []*keymap.Map{k.editor, k.application, k.global, k.dashboard, k.queue.list, k.queue.editor} {
+	for _, keys := range []*keymap.Map{k.application, k.global, k.dashboard, k.queue.list, k.queue.editor} {
 		if keys != nil {
 			keys.SetResolver(resolve)
 		}

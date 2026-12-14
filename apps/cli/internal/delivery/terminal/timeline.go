@@ -10,10 +10,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
+
+const forkRun keymap.Action = "fork-run"
 
 const timelineDialogHeight = 20
 
@@ -29,12 +32,15 @@ type timelinePane struct {
 	theme  kit.Theme
 	glyphs kit.Glyphs
 	picker *picker[timelineEntry]
+	keys   keymap.Map
 	fork   func(timelineEntry)
 	live   bool
 }
 
 func newTimelinePane(theme kit.Theme, glyphs kit.Glyphs, jump func(timelineEntry), fork func(timelineEntry)) *timelinePane {
 	pane := &timelinePane{theme: theme, glyphs: glyphs, fork: fork}
+	pane.keys.Bind(forkRun, input.Alt.Rune('f'))
+	pane.keys.SetPressOnly(forkRun, true)
 	pane.picker = newPicker(theme, glyphs, pickerConfig[timelineEntry]{
 		placeholder: "search runs",
 		label: func(entry timelineEntry) string {
@@ -53,6 +59,7 @@ func newTimelinePane(theme kit.Theme, glyphs kit.Glyphs, jump func(timelineEntry
 			}
 			return detail
 		},
+		same:   func(a, b timelineEntry) bool { return a.Run.ID == b.Run.ID },
 		choose: jump,
 	})
 	return pane
@@ -111,7 +118,7 @@ func (t *timelinePane) Element() scene.Element {
 			if t.live {
 				hint = "live run tree · " + hint
 			} else {
-				hint += " · alt+f fork from run"
+				hint += " · " + firstKey(&t.keys, forkRun) + " fork from run"
 			}
 			kit.Label{Text: hint + " · esc close", Style: t.theme.Subtle, Ellipsis: t.glyphs.Ellipsis}.Draw(frame.View)
 		}})
@@ -121,16 +128,18 @@ func (t *timelinePane) Element() scene.Element {
 }
 
 func (t *timelinePane) Handle(event input.Event) bool {
-	if key, ok := event.(input.Key); ok && key.Down() && key.Mods == input.Alt && key.Rune == 'f' {
-		if t.live {
-			return true
-		}
-		if entry, selected := t.picker.Current(); selected {
+	key, ok := event.(input.Key)
+	if !ok {
+		return false
+	}
+	var matcher keymap.Matcher
+	_, handled := matcher.Handle(&t.keys, key, nil, func(keymap.Action) bool {
+		if entry, visible := t.picker.Filter().PresentedCurrent(); visible && !t.live {
 			t.fork(entry)
 		}
 		return true
-	}
-	return false
+	})
+	return handled
 }
 
 type timelineDialog struct {

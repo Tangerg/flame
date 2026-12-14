@@ -14,7 +14,7 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBl
 			retained[origin] = id
 		}
 	}
-	anchor, anchored := previous.content.ReadingAnchor()
+	state := previous.search.Capture(previous.content)
 	targets := make(map[base.BlockID]base.BlockID, len(retained))
 	for _, id := range t.content.BlockIDs() {
 		current := t.entries[id]
@@ -34,12 +34,7 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBl
 			t.projectEntry(id)
 		}
 	}
-	if anchored {
-		t.content.RestoreReading(anchor, targets[anchor.Point.Content])
-	}
-	if previous.search.Query() != "" {
-		t.search.Restore(t.content, &previous.search, targets)
-	}
+	t.search.Restore(t.content, state, targets)
 	return replacement
 }
 

@@ -3,6 +3,7 @@ package terminal
 import (
 	"image"
 
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -81,13 +82,16 @@ func newShellView(header *sessionHeader, transcript *transcriptView, activity *a
 		Element: scene.ElementConfig{
 			Preview: preview, Handle: func(event scene.Event) scene.EventResult {
 				key, ok := event.Input().(input.Key)
-				if !ok || !key.Down() || key.Code != input.Tab {
-					return scene.EventResult{}
+				if ok {
+					action, _ := authoredPrompt.focus.ActionFor(key)
+					switch action {
+					case base.FocusPrev:
+						return event.Result(event.FocusPrev())
+					case base.FocusNext:
+						return event.Result(event.FocusNext())
+					}
 				}
-				if key.Mods&input.Shift != 0 {
-					return scene.EventResult{Consumed: event.FocusPrev()}
-				}
-				return scene.EventResult{Consumed: event.FocusNext()}
+				return scene.EventResult{}
 			},
 		},
 		Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
@@ -114,14 +118,15 @@ func newShellView(header *sessionHeader, transcript *transcriptView, activity *a
 func (s *shellView) Element() scene.Element  { return s.rows.Element() }
 func (s *shellView) PromptFocused() bool     { return s.prompt.Element().FocusedWithin() }
 func (s *shellView) TranscriptFocused() bool { return s.transcript.Focused() }
-func (s *shellView) FocusPrompt() bool       { return s.prompt.Element().RequestFocusFirst() == nil }
+func (s *shellView) FocusPrompt() error      { return s.prompt.Element().RequestFocusFirst() }
 func (s *shellView) FocusTranscript() error  { return s.pane.Element().RequestFocusFirst() }
 
-func (s *shellView) SetTranscript(transcript *transcriptView) {
+func (s *shellView) SetTranscript(transcript *transcriptView) error {
 	s.transcript.pane = nil
 	s.transcript = transcript
 	transcript.mount(s.pane)
 	if s.TranscriptFocused() && transcript.selectedID() == 0 {
-		s.FocusPrompt()
+		return s.FocusPrompt()
 	}
+	return nil
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -93,7 +94,7 @@ func toolOutputSection(call conversation.ToolCall) toolSection {
 	switch call.Builtin().Category() {
 	case builtin.CategoryRead:
 		return toolSection{
-			Title: contentSectionTitle, Style: toolSectionCode, Language: languageForPath(call.Path), Text: call.Output, FirstLine: call.FirstLine,
+			Title: contentSectionTitle, Style: toolSectionCode, Language: filepath.Base(call.Path), Text: call.Output, FirstLine: call.FirstLine,
 		}
 	case builtin.CategorySearch:
 		return toolSection{Title: "Matches", Style: toolSectionParagraph, Text: call.Output}

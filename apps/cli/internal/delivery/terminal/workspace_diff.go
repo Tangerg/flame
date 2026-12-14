@@ -1,13 +1,12 @@
 package terminal
 
 import (
-	"fmt"
 	"strconv"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/core/diff"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -49,39 +48,27 @@ func workspaceDiffDocument(request workspace.DiffRequest, diff workspace.Diff) r
 }
 
 func renderDiffRows(theme kit.Theme, rows []protocol.DiffRow) *kit.Code {
-	width := 1
-	for _, row := range rows {
-		width = max(width, len(strconv.Itoa(row.LeftLine)), len(strconv.Itoa(row.RightLine)))
-	}
-	lineNumber := func(number int) string {
-		if number == 0 {
-			return ""
-		}
-		return strconv.Itoa(number)
-	}
-	lines := make([]text.Line, 0, len(rows))
+	lines := make([]kit.DiffRow, 0, len(rows))
 	for _, row := range rows {
 		if row.Type == protocol.DiffRowHunk {
-			lines = append(lines, text.Line{{Text: row.Text, Style: theme.Subtle}})
+			lines = append(lines, kit.DiffRow{Note: row.Text})
 			continue
 		}
-		marker, style := " ", theme.Text
+		line := &diff.Line{Text: *row.Code, Old: row.LeftLine, New: row.RightLine}
 		switch row.Type {
 		case protocol.DiffRowAdded:
-			marker, style = "+", theme.Added
+			line.Kind = diff.Added
 		case protocol.DiffRowDeleted:
-			marker, style = "-", theme.Removed
-		case protocol.DiffRowHunk, protocol.DiffRowContext:
+			line.Kind = diff.Removed
+		case protocol.DiffRowContext:
+			line.Kind = diff.Context
 		}
-		lines = append(lines, text.Line{
-			{Text: fmt.Sprintf("%*s %*s ", width, lineNumber(row.LeftLine), width, lineNumber(row.RightLine)), Style: theme.Subtle},
-			{Text: marker + *row.Code, Style: style},
-		})
+		lines = append(lines, kit.DiffRow{Line: line})
 		if row.NoNewline {
-			lines = append(lines, text.Line{{Text: `\ No newline at end of file`, Style: theme.Subtle}})
+			lines = append(lines, kit.DiffRow{Note: "\\ No newline at end of file"})
 		}
 	}
-	return kit.NewCode(lines)
+	return kit.DiffCode(theme, lines)
 }
 
 func fileDiffSection(file workspace.FileDiff) toolSection {

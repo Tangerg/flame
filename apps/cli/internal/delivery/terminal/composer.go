@@ -68,15 +68,11 @@ func (c *composerContent) resolveAttachment(path string) (attachmentInsertion, e
 	if err := c.validate(authoring.Message{Attachments: []authoring.PlacedAttachment{{Attachment: item, SpaceAfter: true}}}); err != nil {
 		return attachmentInsertion{}, err
 	}
-	for _, attached := range current.Attachments {
-		if attached.Path == item.Path {
-			return attachmentInsertion{}, fmt.Errorf("%s is already attached", item.Name)
-		}
+	current.Attachments = append(current.Attachments, authoring.PlacedAttachment{Attachment: item, Offset: len(current.Text), SpaceAfter: true})
+	if err := current.ValidateDraft(); err != nil {
+		return attachmentInsertion{}, err
 	}
-	if len(current.Attachments) >= authoring.MaxMessageAttachments {
-		return attachmentInsertion{}, fmt.Errorf("a prompt accepts at most %d attachments", authoring.MaxMessageAttachments)
-	}
-	return attachmentInsertion{item: item, count: len(current.Attachments) + 1}, nil
+	return attachmentInsertion{item: item, count: len(current.Attachments)}, nil
 }
 
 func (i attachmentInsertion) notice() string {
@@ -225,11 +221,21 @@ func attachmentLines(message authoring.Message) []string {
 }
 
 func (c *composerContent) message() (authoring.Message, error) {
-	return editorMessage(c.Controller())
+	return contentMessage(c.Controller().Snapshot().Content)
 }
 
-func editorMessage(editor *base.Editor) (authoring.Message, error) {
-	value, items := editor.Snapshot().Content.Split()
+func newDraftSession(notify func(string)) *base.EditSession {
+	return base.NewEditSession(base.EditSessionConfig{AcceptElements: func(content base.EditContent) bool {
+		if _, err := contentMessage(content); err != nil {
+			notify(err.Error())
+			return false
+		}
+		return true
+	}})
+}
+
+func contentMessage(content base.EditContent) (authoring.Message, error) {
+	value, items := content.Split()
 	message := authoring.Message{Text: value}
 	for _, element := range items {
 		item, ok := element.Spec.Value.(authoring.Attachment)
