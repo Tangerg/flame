@@ -65,7 +65,7 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 }
 
 func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
-	source, evidence := managedMessageLossPackage(t, "schedules", testsupport.SchedulesDeleteV3Method, "response")
+	source, evidence := probeFirstParty(t, "schedules", messageFault{method: testsupport.SchedulesDeleteV3Method, mode: "response"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)

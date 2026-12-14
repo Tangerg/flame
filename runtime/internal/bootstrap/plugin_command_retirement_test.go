@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -53,13 +52,7 @@ func TestUnboundInstalledCommandRetiresBeforeLateDelivery(t *testing.T) {
 func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *testing.T) {
 	source := reviewExamplePackage(t)
 	method := "io.github.tangerg.flame.examples/reviews.update"
-	evidence := filepath.Join(t.TempDir(), "dispatched.json")
-	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(source, "bin", "request-probe"), "./testdata/managed-message-loss")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build request probe: %s, %v", output, err)
-	}
-	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "runtime": "native", "entry": "bin/request-probe", "args": []string{evidence, "./bin/reviews", method, "", "request"}})
-	authorPluginPackage(t, source)
+	evidence := probeBackend(t, source, messageFault{method: method, mode: "request"})
 	cfg := testRuntimeConfig(t)
 	var closeConnections func(context.Context) error
 	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {

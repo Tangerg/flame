@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -255,22 +254,6 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 	}
 }
 
-func modelProviderProbe(t *testing.T, evidence, method, mode string) string {
-	t.Helper()
-	source := filepath.Join(t.TempDir(), "providers")
-	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, "providers"))); err != nil {
-		t.Fatal(err)
-	}
-	const probe = "bin/response-probe"
-	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-o", filepath.Join(source, probe), "./testdata/managed-message-loss")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build provider response probe: %v: %s", err, output)
-	}
-	replaceManagedBackend(t, source, map[string]any{"id": "providers", "runtime": "native", "entry": probe, "args": []string{evidence, "./bin/providers", method, "", mode}})
-	authorPluginPackage(t, source)
-	return source
-}
-
 func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	const providerID = "openai-compatible"
 	stream, err := modelprovider.StreamMethod()
@@ -285,11 +268,10 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replyFile := filepath.Join(t.TempDir(), "replacement.json")
+	source, replyFile := probeFirstParty(t, "providers", messageFault{method: stream.Method().Name(), mode: "replace-response"})
 	if err := os.WriteFile(replyFile, replacement, 0600); err != nil {
 		t.Fatal(err)
 	}
-	source := modelProviderProbe(t, replyFile, stream.Method().Name(), "replace-response")
 	var dispatched atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		dispatched.Add(1)
@@ -352,8 +334,7 @@ func TestRejectedModelConstructionReleasesItsInstalledHandle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evidence := filepath.Join(t.TempDir(), "model-handle")
-	source := modelProviderProbe(t, evidence, open.Method().Name(), "mismatch-chat-original")
+	source, evidence := probeFirstParty(t, "providers", messageFault{method: open.Method().Name(), mode: "mismatch-chat-original"})
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		t.Error("a rejected model construction reached the upstream API")
 		w.WriteHeader(http.StatusInternalServerError)

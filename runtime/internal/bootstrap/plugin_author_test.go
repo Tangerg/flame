@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"io"
@@ -12,8 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
-	"slices"
-	"strings"
 	"sync"
 	"testing"
 
@@ -27,12 +26,13 @@ import (
 
 const (
 	fixturePluginName  = "backend-fixture"
+	probeName          = "managed-message-loss"
 	fixturePluginEntry = "bin/" + fixturePluginName
 )
 
-func preparePluginFixture(ctx context.Context, destination string) error {
+func preparePluginFixtures(ctx context.Context, directory string) error {
 	_, file, _, _ := goruntime.Caller(0)
-	command := exec.CommandContext(ctx, "go", "build", "-trimpath", "-ldflags=-s -w", "-o", destination, "./testdata/"+fixturePluginName)
+	command := exec.CommandContext(ctx, "go", "build", "-trimpath", "-ldflags=-s -w", "-o", directory, "./testdata/"+fixturePluginName, "./internal/bootstrap/testdata/"+probeName)
 	command.Dir = filepath.Join(filepath.Dir(file), "../..")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()
@@ -127,48 +127,105 @@ func testPackage(t *testing.T, name string, fields map[string]any) map[string]st
 	return map[string]string{testManifestPath: string(manifest), testDeclarationPath: string(encoded)}
 }
 
-// replaceManagedBackend replaces the startup of the package's backend that
-// carries the same id.
-func replaceManagedBackend(t *testing.T, source string, replacement map[string]any) {
+type fixtureBackend struct {
+	ID      string   `json:"id"`
+	Runtime string   `json:"runtime"`
+	Entry   string   `json:"entry"`
+	Args    []string `json:"args"`
+}
+
+func fixtureBackends(t *testing.T, declaration map[string]jsontext.Value) []fixtureBackend {
+	t.Helper()
+	var backends []fixtureBackend
+	if data, ok := declaration["managedBackends"]; ok {
+		if err := json.Unmarshal(data, &backends); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return backends
+}
+
+// These packages expose one native process. Keep its declared identity and
+// route the transport through a fixture in the test distribution.
+func instrumentBackend(t *testing.T, source string, configure func(id, entry string) map[string]any) {
 	t.Helper()
 	path := filepath.Join(source, testDeclarationPath)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var declaration map[string]any
+	var declaration map[string]jsontext.Value
 	if err := json.Unmarshal(data, &declaration); err != nil {
 		t.Fatal(err)
 	}
-	backends, _ := declaration["managedBackends"].([]any)
-	index := slices.IndexFunc(backends, func(entry any) bool { return entry.(map[string]any)["id"] == replacement["id"] })
-	if index < 0 {
-		t.Fatalf("package declares no backend %v", replacement["id"])
+	backends := fixtureBackends(t, declaration)
+	if len(backends) != 1 || backends[0].Runtime != "native" || len(backends[0].Args) != 0 {
+		t.Fatalf("expected one native backend without arguments in %s", path)
 	}
-	backends[index] = replacement
-	if data, err = json.Marshal(declaration); err != nil {
+	original := backends[0]
+	declaration["managedBackends"], err = json.Marshal([]any{configure(original.ID, original.Entry)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err = json.Marshal(declaration)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
+	authorPluginPackage(t, source)
+}
+
+type messageFault struct {
+	method, tool, mode string
+}
+
+func probeBackend(t *testing.T, source string, fault messageFault) string {
+	t.Helper()
+	evidence := filepath.Join(t.TempDir(), "message")
+	instrumentBackend(t, source, func(id, entry string) map[string]any {
+		return map[string]any{
+			"id": id, "runtime": "native", "entry": "bin/" + probeName,
+			"args": []string{evidence, "./" + entry, fault.method, fault.tool, fault.mode},
+		}
+	})
+	return evidence
+}
+
+func probeFirstParty(t *testing.T, name string, fault messageFault) (string, string) {
+	t.Helper()
+	source := filepath.Join(t.TempDir(), name)
+	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, name))); err != nil {
+		t.Fatal(err)
+	}
+	return source, probeBackend(t, source, fault)
 }
 
 func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 	t.Helper()
-	declaration, err := os.ReadFile(filepath.Join(source, testDeclarationPath))
-	if err != nil && !os.IsNotExist(err) {
+	data, err := os.ReadFile(filepath.Join(source, testDeclarationPath))
+	var declaration map[string]jsontext.Value
+	if err == nil {
+		if err := json.Unmarshal(data, &declaration); err != nil {
+			t.Fatal(err)
+		}
+	} else if !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(declaration), fixturePluginEntry) {
-		binary, err := os.ReadFile(filepath.Join(filepath.Dir(firstPartyPackages), fixturePluginName))
+	for _, backend := range fixtureBackends(t, declaration) {
+		if backend.Entry != fixturePluginEntry && backend.Entry != "bin/"+probeName {
+			continue
+		}
+		name := filepath.Base(backend.Entry)
+		binary, err := os.ReadFile(filepath.Join(filepath.Dir(firstPartyPackages), name))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := os.MkdirAll(filepath.Join(source, "bin"), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(source, "bin", fixturePluginName), binary, 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, "bin", name), binary, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"sync/atomic"
 	"testing"
 
@@ -26,8 +25,7 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evidence := filepath.Join(t.TempDir(), "provider-release")
-	source := modelProviderProbe(t, evidence, closeMethod.Method().Name(), "lose-provider-release")
+	source, evidence := probeFirstParty(t, "providers", messageFault{method: closeMethod.Method().Name(), mode: "lose-provider-release"})
 	var calls atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)

@@ -12,7 +12,7 @@ import (
 )
 
 func TestMissingOwnerReceiptNeverResubmitsAnUnconfirmedCommand(t *testing.T) {
-	source, _ := managedMessageLossPackage(t, "memory", "flame.memory/add.v3", "request")
+	source, _ := probeFirstParty(t, "memory", messageFault{method: "flame.memory/add.v3", mode: "request"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)

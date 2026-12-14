@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"testing"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
@@ -20,7 +19,7 @@ func TestMain(tests *testing.M) {
 	}
 	firstPartyPackages = deployment.PluginDirectory()
 	os.Exit(disttest.Run(tests, func(ctx context.Context, deployment localruntime.Distribution) error {
-		if err := preparePluginFixture(ctx, filepath.Join(deployment.Directory(), fixturePluginName)); err != nil {
+		if err := preparePluginFixtures(ctx, deployment.Directory()); err != nil {
 			return err
 		}
 		return testsupport.PrepareFirstPartyPackages(ctx, deployment)

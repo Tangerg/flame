@@ -26,7 +26,7 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func reviewRuntimeBackend(t *testing.T, fixture string) (string, func()) {
+func reviewRuntimePackage(t *testing.T, fixture string) (string, func()) {
 	t.Helper()
 	directory := t.TempDir()
 	executable := filepath.Join(directory, "reviews.test")
@@ -89,7 +89,11 @@ func reviewRuntimeBackend(t *testing.T, fixture string) (string, func()) {
 		if status.err != nil || !strings.HasPrefix(status.address, "127.0.0.1:") {
 			t.Fatalf("review backend did not publish its address: %s, %v", status.address, status.err)
 		}
-		return status.address, closeBackend
+		source := reviewExamplePackage(t)
+		instrumentBackend(t, source, func(id, _ string) map[string]any {
+			return relayBackend(id, status.address)
+		})
+		return source, closeBackend
 	case <-t.Context().Done():
 		t.Fatal(t.Context().Err())
 		return "", closeBackend
@@ -111,11 +115,8 @@ func TestReviewReceiptHistoryMatchesModelToolAndExecutableCLI(t *testing.T) {
 
 func testReviewReceiptHistoryEntrances(t *testing.T, updateInput, toolInput, expected string) {
 	t.Helper()
-	address, closeBackend := reviewRuntimeBackend(t, "TestReceiptHistoryRuntimeFixture")
+	source, closeBackend := reviewRuntimePackage(t, "TestReceiptHistoryRuntimeFixture")
 	defer closeBackend()
-	source := reviewExamplePackage(t)
-	replaceManagedBackend(t, source, relayBackend("reviews", address))
-	authorPluginPackage(t, source)
 	client := reviewRefusalChat(t, toolInput)
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo

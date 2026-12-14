@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sync/atomic"
@@ -29,13 +28,7 @@ import (
 func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRestart(t *testing.T) {
 	source := reviewExamplePackage(t)
 	method := "io.github.tangerg.flame.examples/reviews.update"
-	evidence := filepath.Join(t.TempDir(), "committed.json")
-	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(source, "bin", "response-loss"), "./testdata/managed-message-loss")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build response-loss fixture: %s, %v", output, err)
-	}
-	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "runtime": "native", "entry": "bin/response-loss", "args": []string{evidence, "./bin/reviews", method, "", "response"}})
-	authorPluginPackage(t, source)
+	evidence := probeBackend(t, source, messageFault{method: method, mode: "response"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
@@ -164,13 +157,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 
 func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *testing.T) {
 	source := reviewExamplePackage(t)
-	evidencePath := filepath.Join(t.TempDir(), "lost-response.json")
-	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(source, "bin", "response-loss"), "./testdata/managed-message-loss")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build transport probe: %s, %v", output, err)
-	}
-	replaceManagedBackend(t, source, map[string]any{"id": "reviews", "runtime": "native", "entry": "bin/response-loss", "args": []string{evidencePath, "./bin/reviews", "call", "update_review", "response"}})
-	authorPluginPackage(t, source)
+	evidencePath := probeBackend(t, source, messageFault{method: "call", tool: "update_review", mode: "response"})
 	var modelCalls atomic.Int32
 	var observed atomic.Value
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {

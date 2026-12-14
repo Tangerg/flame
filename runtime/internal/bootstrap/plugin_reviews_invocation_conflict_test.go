@@ -18,11 +18,8 @@ import (
 )
 
 func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *testing.T) {
-	address, closeBackend := reviewRuntimeBackend(t, "TestInvocationConflictRuntimeFixture")
+	source, closeBackend := reviewRuntimePackage(t, "TestInvocationConflictRuntimeFixture")
 	defer closeBackend()
-	source := reviewExamplePackage(t)
-	replaceManagedBackend(t, source, relayBackend("reviews", address))
-	authorPluginPackage(t, source)
 	const input = `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo

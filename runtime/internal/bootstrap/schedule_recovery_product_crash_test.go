@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package execution_test
+package bootstrap
 
 import (
 	"bufio"
@@ -8,11 +8,9 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	goruntime "runtime"
 	"slices"
 	"syscall"
 	"testing"
@@ -20,16 +18,12 @@ import (
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -37,81 +31,22 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-const scheduleCrashKey = "schedule-crash-start"
-
-// scheduleCut is one SIGKILL placement around the original create and the
-// recovery outcome it must produce. Phases name the message-loss probe's stages.
-type scheduleCut struct {
-	name string
-	// edited approves the create with an edited title before the first cut.
-	edited bool
-	// recutAt kills the recovering Runtime once more at that phase.
-	recutAt testsupport.ScheduleCrashPhase
-	// settled marks a recut that lands after Scope committed the resolution,
-	// so recovery must not query the receipt again.
-	settled bool
-	// disables withdraws the schedules installation before recovery.
-	disables bool
-	// final is the phase recovery finishes under; an inconclusive one keeps
-	// faulting the receipt it recovers through.
-	final testsupport.ScheduleCrashPhase
-}
-
-var scheduleCuts = []scheduleCut{
-	{name: "commit", final: testsupport.ScheduleCrashFinish},
-	{name: "query", recutAt: testsupport.ScheduleCrashQuery, final: testsupport.ScheduleCrashFinish},
-	{name: "resolution", recutAt: testsupport.ScheduleCrashResolution, settled: true, final: testsupport.ScheduleCrashFinish},
-	{name: "edited", edited: true, final: testsupport.ScheduleCrashFinish},
-	{name: "absent", final: testsupport.ScheduleCrashAbsent},
-	{name: "conflict", final: testsupport.ScheduleCrashConflict},
-	{name: "malformed", final: testsupport.ScheduleCrashMalformed},
-	{name: "disabled", disables: true, final: testsupport.ScheduleCrashDisabled},
-}
-
-func (c scheduleCut) initialPhase() testsupport.ScheduleCrashPhase {
-	if c.edited {
-		return testsupport.ScheduleCrashEdited
-	}
-	return testsupport.ScheduleCrashCommit
-}
-
-func (c scheduleCut) inconclusive() bool {
-	return c.final.Inconclusive()
-}
-
-func (c scheduleCut) title() string {
-	if c.edited {
-		return "edited title"
-	}
-	return "original title"
-}
-
 func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
-	module, err := filepath.Abs("../../../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	distribution := disttest.TempDirectory(t)
-	binary := filepath.Join(distribution, "bootstrap.test")
-	build := exec.CommandContext(t.Context(), "go", "test", "-c", "-o", binary, "./internal/bootstrap")
-	build.Dir = module
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build Runtime fixture: %v\n%s", err, output)
-	}
-	deployment, err := localruntime.DistributionAt(distribution)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := testsupport.PrepareFirstPartyPackages(t.Context(), deployment); err != nil {
-		t.Fatalf("prepare Runtime distribution: %v", err)
-	}
-	packages := deployment.PluginDirectory()
-
-	for _, cut := range scheduleCuts {
-		t.Run(cut.name, func(t *testing.T) {
+	deployment := testsupport.CurrentDistribution(t)
+	for _, cut := range []testsupport.ScheduleCrashPhase{
+		testsupport.ScheduleCrashCommit,
+		testsupport.ScheduleCrashQuery,
+		testsupport.ScheduleCrashResolution,
+		testsupport.ScheduleCrashEdited,
+		testsupport.ScheduleCrashAbsent,
+		testsupport.ScheduleCrashConflict,
+		testsupport.ScheduleCrashMalformed,
+		testsupport.ScheduleCrashDisabled,
+	} {
+		t.Run(string(cut), func(t *testing.T) {
 			home := disttest.TempDirectory(t)
 			testsupport.StartRecoveryRunner(t, deployment, filepath.Join(home, "runner"))
-			source, evidence := scheduleLossPackage(t, module, packages)
+			source, evidence := probeFirstParty(t, "schedules", messageFault{mode: "durable"})
 			if err := syscall.Mkfifo(evidence+".ready", 0600); err != nil {
 				t.Fatal(err)
 			}
@@ -119,18 +54,23 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer ready.Close()
+			t.Cleanup(func() {
+				if err := ready.Close(); err != nil {
+					t.Error(err)
+				}
+			})
 
-			helper := scheduleCrashHelper{
-				binary: binary, home: home, source: source, evidence: evidence,
-				edited: cut.edited, ready: ready,
+			t.Setenv(localruntime.ProductRootVariable, home)
+			t.Setenv("FLAME_TEST_SCHEDULE_SOURCE", source)
+			t.Setenv("FLAME_TEST_SCHEDULE_EVIDENCE", evidence)
+			helper := scheduleCrashHelper{evidence: evidence, ready: ready}
+			initial, title := testsupport.ScheduleCrashCommit, "original title"
+			if cut == testsupport.ScheduleCrashEdited {
+				t.Setenv("FLAME_TEST_SCHEDULE_EDITED", "1")
+				initial, title = cut, "edited title"
 			}
-			initial := cut.initialPhase()
-			helper.run(t, initial, true)
-			stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
-			if err != nil {
-				t.Fatal(err)
-			}
+			helper.run(t, initial)
+			stores := scheduleStores(t)
 			receipt, err := stores.CommandAcceptances.Lookup(t.Context(), scheduleCrashKey)
 			acceptance, recorded := receipt.Accepted()
 			if err != nil || !recorded {
@@ -144,21 +84,11 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var originalTool identity.ItemID
-			var originalSource tool.Ref
-			for _, created := range createToolItems(items) {
-				originalTool, originalSource = created.item.ID(), created.invocation.Source
-				server, remote, ok := originalSource.MCP()
-				_, installed := server.Origin().Installation()
-				if !ok || !installed || remote.String() != "create" {
-					t.Fatalf("original Tool lost its installed source: %v", originalSource)
-				}
-				if created.item.Status() != transcript.ItemRunning {
-					t.Fatalf("original Tool was already terminal: %+v", created.item)
-				}
-			}
-			if originalTool.IsZero() {
-				t.Fatal("original Tool Item was not committed")
+			original, originalSource := requireScheduleCreate(t, items, transcript.ItemRunning)
+			server, remote, ok := originalSource.MCP()
+			_, installed := server.Origin().Installation()
+			if !ok || !installed || remote.String() != "create" {
+				t.Fatalf("original Tool lost its installed source: %v", originalSource)
 			}
 			scopeRoot := (scoperun.StartID{Scope: acceptance.SessionID.String(), Key: acceptance.RunID.String()}).Root()
 			checkpoint, err := stores.ExecutorCheckpoints.LoadCheckpoint(t.Context(), scopeRoot.String())
@@ -188,21 +118,21 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			if err := stores.Close(); err != nil {
 				t.Fatal(err)
 			}
-			if cut.disables {
-				helper.run(t, testsupport.ScheduleCrashDisable, false)
+			switch cut {
+			case testsupport.ScheduleCrashDisabled:
+				helper.run(t, testsupport.ScheduleCrashDisable)
+			case testsupport.ScheduleCrashQuery, testsupport.ScheduleCrashResolution:
+				helper.run(t, cut)
 			}
-			if cut.recutAt != "" {
-				helper.run(t, cut.recutAt, true)
+			if cut == testsupport.ScheduleCrashResolution {
+				assertScheduleResolutionCommitted(t, checkpoint.SessionID.String(), checkpoint.RootMemberID, originalEffect)
 			}
-			if cut.settled {
-				assertScheduleResolutionCommitted(t, home, checkpoint.SessionID.String(), checkpoint.RootMemberID, originalEffect)
+			final := testsupport.ScheduleCrashFinish
+			if cut.Inconclusive() {
+				final = cut
 			}
-			helper.run(t, cut.final, false)
-			stores, err = persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer stores.Close()
+			helper.run(t, final)
+			stores = scheduleStores(t)
 			current, err := stores.CommandAcceptances.Lookup(t.Context(), scheduleCrashKey)
 			confirmed, recorded := current.Accepted()
 			if err != nil || !recorded || !confirmed.Equal(acceptance) {
@@ -213,17 +143,17 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				t.Fatalf("recovered Run is missing: %v", err)
 			}
 			steps := 3
-			if cut.inconclusive() {
+			if cut.Inconclusive() {
 				steps = 2
 			}
 			if recoveredRun.Metrics().Steps() != steps {
-				t.Fatalf("model steps=%d, want the original two calls and one continuation", recoveredRun.Metrics().Steps())
+				t.Fatalf("model steps=%d, want %d", recoveredRun.Metrics().Steps(), steps)
 			}
 			finalHead, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(t.Context(), originalHead.SessionID, originalHead.RootID)
 			if err != nil {
 				t.Fatalf("final head: %t,%v", found, err)
 			}
-			if cut.disables {
+			if cut == testsupport.ScheduleCrashDisabled {
 				_, contextErr := stores.ExecutorCheckpoints.LoadCheckpoint(t.Context(), scopeRoot.String())
 				if found || !errors.Is(contextErr, runs.ErrExecutorCheckpointNotFound) {
 					t.Fatalf("unrecoverable execution retained a continuation: head=%t error=%v", found, contextErr)
@@ -252,20 +182,12 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				t.Fatal(err)
 			}
 			wantStatus := transcript.ItemCompleted
-			if cut.inconclusive() {
+			if cut.Inconclusive() {
 				wantStatus = transcript.ItemIncomplete
 			}
-			recovered := createToolItems(items)
-			for _, created := range recovered {
-				if created.invocation.Source != originalSource {
-					t.Fatalf("recovery replaced Tool source %v with %v", originalSource, created.invocation.Source)
-				}
-				if created.item.ID() != originalTool || created.item.Status() != wantStatus {
-					t.Fatalf("recovery replaced the original Tool Item: %+v", created.item)
-				}
-			}
-			if len(recovered) != 1 {
-				t.Fatalf("canonical create Items=%d", len(recovered))
+			recovered, recoveredSource := requireScheduleCreate(t, items, wantStatus)
+			if recoveredSource != originalSource || recovered.ID() != original.ID() {
+				t.Fatalf("recovery replaced Tool %v from %v with %v from %v", original.ID(), originalSource, recovered.ID(), recoveredSource)
 			}
 			raw, err := os.ReadFile(evidence + "." + string(initial))
 			if err != nil {
@@ -285,11 +207,11 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			}
 			created := wireSchedule(t, witness.Response.Result.Output.Details)
 			var snapshot testsupport.SchedulesSnapshot
-			if err := json.Unmarshal(created.Bytes(), &snapshot); err != nil || snapshot.Title != cut.title() {
+			if err := json.Unmarshal(created.Bytes(), &snapshot); err != nil || snapshot.Title != title {
 				t.Fatalf("the backend did not commit the original create: %s, %v", created, err)
 			}
-			if cut.inconclusive() {
-				if !cut.disables && len(recoveredRun.UnresolvedEffects()) != 1 {
+			if cut.Inconclusive() {
+				if cut != testsupport.ScheduleCrashDisabled && len(recoveredRun.UnresolvedEffects()) != 1 {
 					t.Fatalf("inconclusive proof lost its Unknown Effect: %+v", recoveredRun.UnresolvedEffects())
 				}
 				if _, err := os.Stat(filepath.Join(home, "recovered-model-result.json")); !errors.Is(err, os.ErrNotExist) {
@@ -308,7 +230,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			if restored := wireSchedule(t, restored); restored != created {
 				t.Fatalf("recovered model result differs from the committed result: recovered=%s committed=%s", restored, created)
 			}
-			if cut.settled {
+			if cut == testsupport.ScheduleCrashResolution {
 				if _, err := os.Stat(evidence + "." + string(testsupport.ScheduleCrashFinish)); !errors.Is(err, os.ErrNotExist) {
 					t.Fatalf("a committed Scope settlement was queried again: %v", err)
 				}
@@ -321,23 +243,19 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 // killing run waits for the helper to report its durable cut on the ready
 // FIFO and then SIGKILLs it; any other run must exit cleanly.
 type scheduleCrashHelper struct {
-	binary, home, source, evidence string
-	edited                         bool
-	ready                          *os.File
+	evidence string
+	ready    *os.File
 }
 
-func (h scheduleCrashHelper) run(t *testing.T, phase testsupport.ScheduleCrashPhase, kill bool) {
+func (h scheduleCrashHelper) run(t *testing.T, phase testsupport.ScheduleCrashPhase) {
 	t.Helper()
 	if err := os.WriteFile(h.evidence+".phase", []byte(string(phase)), 0600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, h.binary, "-test.run=^TestScheduleRecoveryCrashHelper$", "-test.timeout=35s")
-	command.Env = testsupport.CrashHelperEnvironment(t, localruntime.ProductRootVariable+"="+h.home, "FLAME_TEST_SCHEDULE_CRASH="+string(phase), "FLAME_TEST_SCHEDULE_SOURCE="+h.source, "FLAME_TEST_SCHEDULE_EVIDENCE="+h.evidence, disttest.DirectoryVariable+"="+filepath.Dir(h.binary))
-	if h.edited {
-		command.Env = append(command.Env, "FLAME_TEST_SCHEDULE_EDITED=1")
-	}
+	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestScheduleRecoveryCrashHelper$", "-test.timeout=35s")
+	command.Env = testsupport.CrashHelperEnvironment(t, "FLAME_TEST_SCHEDULE_CRASH="+string(phase))
 	var output bytes.Buffer
 	command.Stdout, command.Stderr = &output, &output
 	if err := command.Start(); err != nil {
@@ -345,19 +263,20 @@ func (h scheduleCrashHelper) run(t *testing.T, phase testsupport.ScheduleCrashPh
 	}
 	done := make(chan error, 1)
 	go func() { done <- command.Wait() }()
-	if !kill {
+	switch phase {
+	case testsupport.ScheduleCrashCommit, testsupport.ScheduleCrashEdited, testsupport.ScheduleCrashQuery, testsupport.ScheduleCrashResolution:
+		h.awaitCut(t, ctx, phase, command, done, &output)
+		if err := command.Process.Kill(); err != nil {
+			t.Fatal(err)
+		}
+		var exit *exec.ExitError
+		if err := <-done; !errors.As(err, &exit) || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
+			t.Fatalf("%s was not killed: %v", phase, err)
+		}
+	default:
 		if err := <-done; err != nil {
 			t.Fatalf("fresh Runtime: %v\n%s", err, output.String())
 		}
-		return
-	}
-	h.awaitCut(t, ctx, phase, command, done, &output)
-	if err := command.Process.Kill(); err != nil {
-		t.Fatal(err)
-	}
-	var exit *exec.ExitError
-	if err := <-done; !errors.As(err, &exit) || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
-		t.Fatalf("%s was not killed: %v", phase, err)
 	}
 }
 
@@ -383,12 +302,20 @@ func (h scheduleCrashHelper) awaitCut(t *testing.T, ctx context.Context, phase t
 	}
 }
 
-func assertScheduleResolutionCommitted(t *testing.T, home, sessionID, rootID string, original scoperun.EffectID) {
+func scheduleStores(t *testing.T) *persistence.Bundle {
 	t.Helper()
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
+	stores := openProtocolStores(t)
+	t.Cleanup(func() {
+		if err := stores.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return stores
+}
+
+func assertScheduleResolutionCommitted(t *testing.T, sessionID, rootID string, original scoperun.EffectID) {
+	t.Helper()
+	stores := openProtocolStores(t)
 	defer func() {
 		if err := stores.Close(); err != nil {
 			t.Error(err)
@@ -411,40 +338,6 @@ func assertScheduleResolutionCommitted(t *testing.T, home, sessionID, rootID str
 	t.Fatal("SIGKILL preceded the original create Effect's committed resolution")
 }
 
-func scheduleLossPackage(t *testing.T, module, packages string) (string, string) {
-	t.Helper()
-	source := filepath.Join(t.TempDir(), "schedules")
-	if err := os.CopyFS(source, os.DirFS(filepath.Join(packages, "schedules"))); err != nil {
-		t.Fatal(err)
-	}
-	evidence := filepath.Join(t.TempDir(), "cut")
-	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(source, "bin/message-loss"), "./testdata/managed-message-loss")
-	build.Dir = filepath.Join(module, "internal/bootstrap")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build cut proxy: %v\n%s", err, output)
-	}
-	path := filepath.Join(source, "io.github.tangerg.flame", "declaration.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var declaration map[string]any
-	if err := json.Unmarshal(data, &declaration); err != nil {
-		t.Fatal(err)
-	}
-	declaration["managedBackends"] = []any{map[string]any{"id": "schedules", "runtime": "native", "entry": "bin/message-loss", "args": []string{evidence, "./bin/schedules", "", "", "durable"}}}
-	if data, err = json.Marshal(declaration); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, data, 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pluginpackage.BuildRelease(t.Context(), source, pluginpackage.BuildTarget{OS: goruntime.GOOS, Arch: goruntime.GOARCH}, io.Discard, delivery.Contract().HasUnaryQuery); err != nil {
-		t.Fatalf("build the actual message-loss release: %v", err)
-	}
-	return source, evidence
-}
-
 // wireSchedule reads a schedule the model saw, in snake_case, with the owner's
 // published spelling.
 func wireSchedule(t *testing.T, model framevalue.JSON) framevalue.JSON {
@@ -456,20 +349,24 @@ func wireSchedule(t *testing.T, model framevalue.JSON) framevalue.JSON {
 	return wire
 }
 
-type createToolItem struct {
-	item       transcript.Item
-	invocation transcript.ToolInvocation
-}
-
-// createToolItems lists the transcript's schedules_create Tool Items in order.
-func createToolItems(items []transcript.Item) []createToolItem {
-	var created []createToolItem
+func requireScheduleCreate(t *testing.T, items []transcript.Item, status transcript.ItemStatus) (transcript.Item, tool.Ref) {
+	t.Helper()
+	var created transcript.Item
+	var source tool.Ref
+	count := 0
 	for _, item := range items {
 		if call, ok := item.ToolCall(); ok && call.Invocation.Name == "schedules_create" {
-			created = append(created, createToolItem{item: item, invocation: call.Invocation})
+			count++
+			created, source = item, call.Invocation.Source
 		}
 	}
-	return created
+	if count != 1 {
+		t.Fatalf("schedules_create Items=%d, want 1", count)
+	}
+	if created.ID().IsZero() || created.Status() != status {
+		t.Fatalf("schedules_create Item=%+v, want status %v", created, status)
+	}
+	return created, source
 }
 
 type createIntent struct {

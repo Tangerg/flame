@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -46,16 +45,5 @@ func connectorWithLostFinish(t *testing.T) (source, evidence string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source = filepath.Join(t.TempDir(), "mcp")
-	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, "mcp"))); err != nil {
-		t.Fatal(err)
-	}
-	evidence = filepath.Join(t.TempDir(), "finish-request.json")
-	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(source, "bin", "message-loss"), "./testdata/managed-message-loss")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build message-loss fixture: %v\n%s", err, output)
-	}
-	replaceManagedBackend(t, source, map[string]any{"id": "connector", "runtime": "native", "entry": "bin/message-loss", "args": []string{evidence, "./bin/connector", methods.Finish.Method().Name(), "", "request"}})
-	authorPluginPackage(t, source)
-	return source, evidence
+	return probeFirstParty(t, "mcp", messageFault{method: methods.Finish.Method().Name(), mode: "request"})
 }

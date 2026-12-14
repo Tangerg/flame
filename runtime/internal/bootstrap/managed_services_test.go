@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -170,7 +169,7 @@ func TestScheduleManualCommandReplaysAcceptedRunAcrossDisableAndRestart(t *testi
 }
 
 func TestMemoryCommittedReplyLossReplaysFromItsSingleOwner(t *testing.T) {
-	source, evidence := managedMessageLossPackage(t, "memory", "flame.memory/add.v3", "response")
+	source, evidence := probeFirstParty(t, "memory", messageFault{method: "flame.memory/add.v3", mode: "response"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
@@ -274,22 +273,6 @@ func assertUnresolvedInstallationIsHeld(t *testing.T, r *poMCPRuntime, installed
 	}
 }
 
-func managedMessageLossPackage(t *testing.T, name, method, stage string) (string, string) {
-	t.Helper()
-	source := filepath.Join(t.TempDir(), name)
-	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, name))); err != nil {
-		t.Fatal(err)
-	}
-	evidence := filepath.Join(t.TempDir(), "lost-message.json")
-	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(source, "bin", "message-loss"), "./testdata/managed-message-loss")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build message-loss fixture: %s %v", output, err)
-	}
-	replaceManagedBackend(t, source, map[string]any{"id": name, "runtime": "native", "entry": "bin/message-loss", "args": []string{evidence, "./bin/" + name, method, "", stage}})
-	authorPluginPackage(t, source)
-	return source, evidence
-}
-
 func managedServiceChange(t *testing.T, r *poMCPRuntime, topic protocol.RuntimeTopic) <-chan error {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -329,7 +312,7 @@ func requireManagedServiceChange(t *testing.T, changed <-chan error) {
 }
 
 func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
-	source, evidence := managedMessageLossPackage(t, "schedules", testsupport.SchedulesCreateV2Method, "response")
+	source, evidence := probeFirstParty(t, "schedules", messageFault{method: testsupport.SchedulesCreateV2Method, mode: "response"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
@@ -372,7 +355,7 @@ func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
 }
 
 func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(t *testing.T) {
-	source, evidence := managedMessageLossPackage(t, "schedules", testsupport.SchedulesRunNowV2Method, "response")
+	source, evidence := probeFirstParty(t, "schedules", messageFault{method: testsupport.SchedulesRunNowV2Method, mode: "response"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
@@ -426,7 +409,7 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 }
 
 func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
-	source, evidence := managedMessageLossPackage(t, "schedules", testsupport.SchedulesRunNowV2Method, "response")
+	source, evidence := probeFirstParty(t, "schedules", messageFault{method: testsupport.SchedulesRunNowV2Method, mode: "response"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
@@ -505,7 +488,7 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 }
 
 func TestScheduleRunNowMissingReceiptRetainsUncertaintyWithoutCreatingRun(t *testing.T) {
-	source, _ := managedMessageLossPackage(t, "schedules", testsupport.SchedulesRunNowV2Method, "request")
+	source, _ := probeFirstParty(t, "schedules", messageFault{method: testsupport.SchedulesRunNowV2Method, mode: "request"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
