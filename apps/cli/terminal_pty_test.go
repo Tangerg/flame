@@ -35,10 +35,7 @@ type terminalModeCase struct {
 }
 
 func TestInteractiveBinaryReturnsTheTerminalIntact(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	binary := standaloneBinary(t)
+	requirePTY(t)
 	hosted := startTestRuntime(t, "http://127.0.0.1:1")
 
 	for _, test := range []terminalModeCase{
@@ -62,21 +59,17 @@ func TestInteractiveBinaryReturnsTheTerminalIntact(t *testing.T) {
 			mouse: true, keyboardMode: false,
 		},
 	} {
-		t.Run(test.name, func(t *testing.T) { requireTerminalModeLifecycle(t, binary, hosted, test) })
+		t.Run(test.name, func(t *testing.T) { requireTerminalModeLifecycle(t, hosted, test) })
 	}
 }
 
-func requireTerminalModeLifecycle(t *testing.T, binary string, hosted hostedTestRuntime, test terminalModeCase) {
+func requireTerminalModeLifecycle(t *testing.T, hosted hostedTestRuntime, test terminalModeCase) {
 	t.Helper()
-	session := startTerminalPTY(t, binary, hosted, ptytest.Size{Cols: 80, Rows: 24}, test.environment, test.args...)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 80, Rows: 24}, test.environment, test.args...)
 	waitForVisibleTerminalText(t, session, "Ask flame")
-	if _, err := io.WriteString(session, "\x11"); err != nil {
-		t.Fatal(err)
-	}
+	writeTerminalInput(t, session, "\x11")
 	waitForVisibleTerminalText(t, session, "repeat ctrl+q or ctrl+d to quit")
-	if _, err := io.WriteString(session, "\x11"); err != nil {
-		t.Fatal(err)
-	}
+	writeTerminalInput(t, session, "\x11")
 	waitForInteractiveExit(t, session)
 
 	transcript := session.Transcript().Bytes()
@@ -101,11 +94,7 @@ type submittedInputCase struct {
 }
 
 func TestInteractiveBinaryPreservesSubmittedInputSequences(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	binary := standaloneBinary(t)
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	size := ptytest.Size{Cols: 100, Rows: 30}
 
 	for _, test := range []submittedInputCase{
@@ -155,14 +144,12 @@ func TestInteractiveBinaryPreservesSubmittedInputSequences(t *testing.T) {
 			want:  []string{"paste-body末"},
 		},
 	} {
-		t.Run(test.name, func(t *testing.T) { requireSubmittedInputSequence(t, binary, hosted, size, test) })
+		t.Run(test.name, func(t *testing.T) { requireSubmittedInputSequence(t, hosted, size, test) })
 	}
 }
 
 func TestProductionTerminalPreservesTrailingLinesThroughExternalEditor(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
+	requirePTY(t)
 	capture := filepath.Join(t.TempDir(), "editor-input.md")
 	environment := terminalTestEnvironment(t, map[string]string{
 		"TERM": "xterm-256color", "XDG_CONFIG_HOME": t.TempDir(),
@@ -174,20 +161,12 @@ func TestProductionTerminalPreservesTrailingLinesThroughExternalEditor(t *testin
 	workspace := t.TempDir()
 	endpoint := runtimefixture.StartService(t, workspace, environment)
 	const original = "  First paragraph.\n\n"
-	session, err := ptytest.Start(t.Context(), ptytest.Config{
-		Size: ptytest.Size{Cols: 96, Rows: 28}, Env: append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint),
-	}, standaloneBinary(t), "--workspace", workspace, "--mouse=false", "--notifications=false", original)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = session.Close() })
+	session := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint), "--workspace", workspace, "--mouse=false", "--notifications=false", original)
 	waitForVisibleTerminalText(t, session, "First paragraph.")
 	writeTerminalInput(t, session, "\x05")
 	waitForVisibleTerminalText(t, session, "updated prompt from external editor")
 	const tail = "Second paragraph."
-	if _, err := io.WriteString(session, tail+"\x05"); err != nil {
-		t.Fatal(err)
-	}
+	writeTerminalInput(t, session, tail+"\x05")
 	quitInteractiveSession(t, session)
 	got, err := os.ReadFile(capture)
 	if err != nil {
@@ -199,9 +178,7 @@ func TestProductionTerminalPreservesTrailingLinesThroughExternalEditor(t *testin
 }
 
 func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
+	requirePTY(t)
 	binary := standaloneBinary(t)
 	capture := filepath.Join(t.TempDir(), "editor-input.md")
 	environment := terminalTestEnvironment(t, map[string]string{
@@ -216,7 +193,7 @@ func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
 	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
 	open := func(flags ...string) *ptytest.Session {
 		t.Helper()
-		session := launchTerminalPTY(t, binary, ptytest.Size{Cols: 96, Rows: 28}, environment, append(flags, "--mouse=false", "--notifications=false")...)
+		session := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, environment, append(flags, "--mouse=false", "--notifications=false")...)
 		waitForVisibleTerminalText(t, session, "Flame CLI")
 		return session
 	}
@@ -251,13 +228,11 @@ func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
 	}
 }
 
-func requireSubmittedInputSequence(t *testing.T, binary string, hosted hostedTestRuntime, size ptytest.Size, test submittedInputCase) {
+func requireSubmittedInputSequence(t *testing.T, hosted hostedTestRuntime, size ptytest.Size, test submittedInputCase) {
 	t.Helper()
-	session := startTerminalPTY(t, binary, hosted, size, nil, "--mouse=false", "--notifications=false")
+	session := startTerminalPTY(t, hosted, size, nil, "--mouse=false", "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
-	if written, writeStringErr := io.WriteString(session, test.input); writeStringErr != nil || written != len(test.input) {
-		t.Fatalf("write input = (%d, %v), want %d bytes", written, writeStringErr, len(test.input))
-	}
+	writeTerminalInput(t, session, test.input)
 	waitForVisibleTerminalText(t, session, "input received")
 	quitInteractiveSession(t, session)
 	screen, err := session.Transcript().Screen()
@@ -273,25 +248,17 @@ func requireSubmittedInputSequence(t *testing.T, binary string, hosted hostedTes
 }
 
 func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	binary := standaloneBinary(t)
-	hosted := startModelRuntime(t, runtimefixture.ServeDelegatedApproval)
-	session := startTerminalPTY(t, binary, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--mouse=false", "--notifications=false")
+	hosted := startPTYRuntime(t, runtimefixture.ServeDelegatedApproval)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--mouse=false", "--notifications=false")
 
 	waitForVisibleTerminalText(t, session, "Ask flame")
-	if _, err := io.WriteString(session, runtimefixture.ChildApprovalProbe+"\r"); err != nil {
-		t.Fatal(err)
-	}
+	writeTerminalInput(t, session, runtimefixture.ChildApprovalProbe+"\r")
 	waitForVisibleTerminalText(t, session, "Tool approval")
 	narrowSize := ptytest.Size{Cols: 70, Rows: 18}
 	if err := session.Resize(narrowSize); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := io.WriteString(session, "\tNARROW_APPROVAL_MARKER"); err != nil {
-		t.Fatal(err)
-	}
+	writeTerminalInput(t, session, "\tNARROW_APPROVAL_MARKER")
 	narrow := waitForVisibleTerminalText(t, session, "Tool approval", "NARROW_APPROVAL_MARKER")
 	requireFullViewportDialog(t, narrow, "Tool approval")
 	writeTerminalInput(t, session, "\x1b")
@@ -305,13 +272,9 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	if err := session.Resize(wideSize); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := io.WriteString(session, "_WIDE_MARKER"); err != nil {
-		t.Fatal(err)
-	}
+	writeTerminalInput(t, session, "_WIDE_MARKER")
 	waitForVisibleTerminalText(t, session, "Tool approval", "NARROW_APPROVAL_MARKER_WIDE_MARKER")
-	if _, err := io.WriteString(session, "\r"); err != nil {
-		t.Fatal(err)
-	}
+	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "child complete", "enter send", "↑800", "↓400")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint))
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Usage.CostUSD == nil || *snapshot.Runs[0].Usage.CostUSD <= 0 {
@@ -333,13 +296,11 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 }
 
 func TestInteractiveEscapeKeepsTheRunAndFollowUp(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
+	requirePTY(t)
 	provider, dispatched := runtimefixture.HoldModelCall(t)
 	hosted := startTestRuntime(t, provider)
 	connection := observePTYRuntime(t, hosted.endpoint)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 88, Rows: 22}, nil)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 88, Rows: 22}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
 	writeTerminalInput(t, session, "start a long run\r")
 	select {
@@ -362,9 +323,7 @@ func TestInteractiveEscapeKeepsTheRunAndFollowUp(t *testing.T) {
 }
 
 func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
+	requirePTY(t)
 	provider, dispatched := runtimefixture.HoldModelCall(t)
 	hosted := startTestRuntime(t, provider)
 	connection := observePTYRuntime(t, hosted.endpoint)
@@ -372,7 +331,7 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 	if err := os.WriteFile(config, []byte("keys:\n  newline: ['f4']\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 26}, nil, "--cwd", t.TempDir(), "--notifications=false", "--config", config)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 26}, nil, "--cwd", t.TempDir(), "--notifications=false", "--config", config)
 	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
 	writeTerminalInput(t, session, "start a long run\r")
 	select {
@@ -432,15 +391,12 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 }
 
 func TestInteractiveAttachmentLabelDoesNotReopenCompletion(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	local := t.TempDir()
 	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte("document"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 98, Rows: 24}, nil, "--cwd", local)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 24}, nil, "--cwd", local)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "see @br")
 	waitForVisibleTerminalText(t, session, "tab attach", "@brief.md")
@@ -452,11 +408,8 @@ func TestInteractiveAttachmentLabelDoesNotReopenCompletion(t *testing.T) {
 }
 
 func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 84, Rows: 20}, nil)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 84, Rows: 20}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
 	writeTerminalInput(t, session, "first request\r")
 	waitForVisibleTerminalText(t, session, "input received", "enter send")
@@ -498,11 +451,8 @@ func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 }
 
 func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the question branch\r")
 	waitForVisibleTerminalText(t, session, "Describe intent", "esc read chat")
@@ -522,12 +472,9 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 }
 
 func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	resume := make(chan struct{})
-	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 92, Rows: 24}, nil)
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 92, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "review this change\r")
 	waitForVisibleTerminalText(t, session, "Inspecting")
@@ -559,12 +506,9 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 }
 
 func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	resume := make(chan struct{})
-	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--vim-mode")
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--vim-mode")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "inspect first\r")
 	waitForVisibleTerminalText(t, session, "Inspecting")
@@ -590,12 +534,9 @@ func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
 }
 
 func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	resume := make(chan struct{})
-	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 25}, nil, "--vim-mode")
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 25}, nil, "--vim-mode")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "/rename Code review\r")
 	waitForVisibleTerminalText(t, session, "renamed session to Code review")
@@ -646,20 +587,17 @@ func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T
 }
 
 func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	resume := make(chan struct{})
 	model := runtimefixture.StreamReasoning(t, resume)
 	entered := make(chan struct{}, 2)
-	hosted := startModelRuntime(t, func(w http.ResponseWriter, r *http.Request) {
+	hosted := startPTYRuntime(t, func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case entered <- struct{}{}:
 		default:
 		}
 		model(w, r)
 	})
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 26}, nil)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 26}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	connection := observePTYRuntime(t, hosted.endpoint)
 	source := readPTYSession(t, connection).Session
@@ -748,11 +686,8 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 }
 
 func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 85, Rows: 23}, nil)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 85, Rows: 23}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "/rename Design\r")
 	waitForVisibleTerminalText(t, session, "renamed session to Design")
@@ -790,11 +725,8 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 }
 
 func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	resume := make(chan struct{})
-	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
 	local := t.TempDir()
 	for file, content := range map[string]string{
 		filepath.Join(local, "brief.txt"):            "LOCAL_BRIEF",
@@ -806,7 +738,7 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 		}
 	}
 	connection := observePTYRuntime(t, hosted.endpoint)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 105, Rows: 27}, nil, "--cwd", local, "dashboard")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 105, Rows: 27}, nil, "--cwd", local, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	source := readPTYSession(t, connection).Session
 	writeTerminalInput(t, session, "\x0e/att")
@@ -889,10 +821,7 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 }
 
 func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	local := t.TempDir()
 	project := filepath.Join(hosted.workspace, "mobile")
 	if err := os.MkdirAll(filepath.Join(project, "文档"), 0700); err != nil {
@@ -917,7 +846,7 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 	}); err != nil {
 		t.Fatal(err)
 	}
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 104, Rows: 27}, nil, "--cwd", local, "dashboard")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 27}, nil, "--cwd", local, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "Mobile QA")
 	writeTerminalInput(t, session, "\x0c")
 	waitForVisibleTerminalText(t, session, "Workspaces", "mobile")
@@ -971,10 +900,7 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 }
 
 func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	project := filepath.Join(hosted.workspace, "mobile")
 	if err := os.Mkdir(project, 0700); err != nil {
 		t.Fatal(err)
@@ -985,7 +911,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 		}
 	}
 	connection := observePTYRuntime(t, hosted.endpoint)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 111, Rows: 29}, nil, "dashboard")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	source := readPTYSession(t, connection).Session
 	writeTerminalInput(t, session, "\x0e/cd missing\r")
@@ -1053,9 +979,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 }
 
 func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
+	requirePTY(t)
 	provider := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(provider.Close)
 	dir := t.TempDir()
@@ -1072,7 +996,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 		t.Fatal(err)
 	}
 	connection := observePTYRuntime(t, hosted.endpoint)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 27}, nil, "--cwd", dir, "dashboard")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 27}, nil, "--cwd", dir, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
 	source := readPTYSession(t, connection).Session
 	writeTerminalInput(t, session, "\x0e/attach diagram.png\r")
@@ -1116,10 +1040,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 }
 
 func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraft(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.endpoint)
 	project := filepath.Join(hosted.workspace, "mobile")
 	if err := os.Mkdir(project, 0700); err != nil {
@@ -1129,7 +1050,7 @@ func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraf
 	if err != nil {
 		t.Fatal(err)
 	}
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 104, Rows: 27}, nil, "dashboard")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 27}, nil, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "2 idle")
 	writeTerminalInput(t, session, "\x0c")
 	waitForVisibleTerminalText(t, session, "Workspaces", "mobile")
@@ -1159,10 +1080,7 @@ func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraf
 }
 
 func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	for _, args := range [][]string{
 		{"init", "--quiet", "--template=", "--initial-branch=main"},
 		{"commit", "--quiet", "--allow-empty", "-m", "initial"},
@@ -1178,7 +1096,7 @@ func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing
 		}
 	}
 	connection := observePTYRuntime(t, hosted.endpoint)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 104, Rows: 26}, nil, "dashboard")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 26}, nil, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	writeTerminalInput(t, session, "\x17")
 	waitForVisibleTerminalText(t, session, "Task worktrees", "New worktree from HEAD")
@@ -1212,11 +1130,8 @@ func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing
 }
 
 func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 108, Rows: 29}, nil)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 29}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	connection := observePTYRuntime(t, hosted.endpoint)
 	source := readPTYSession(t, connection).Session
@@ -1278,12 +1193,9 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 }
 
 func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	resume := make(chan struct{})
-	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 97, Rows: 24}, nil)
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 97, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "check the release\r")
 	waitForVisibleTerminalText(t, session, "Inspecting")
@@ -1336,15 +1248,12 @@ func clickTerminalLabel(t *testing.T, session *ptytest.Session, screen *ptytest.
 }
 
 func TestInteractiveAttachmentCompletionUndoesToTheOriginalQuery(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	local := t.TempDir()
 	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte("document"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 98, Rows: 24}, nil, "--cwd", local)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 24}, nil, "--cwd", local)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "see @br")
 	candidates := waitForVisibleTerminalText(t, session, "tab attach", "@brief.md")
@@ -1356,10 +1265,7 @@ func TestInteractiveAttachmentCompletionUndoesToTheOriginalQuery(t *testing.T) {
 }
 
 func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	local := t.TempDir()
 	for _, filename := range []string{"brief notes.md", "extra.txt"} {
 		if err := os.WriteFile(filepath.Join(local, filename), []byte("attachment contents"), 0600); err != nil {
@@ -1371,7 +1277,7 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	if err := os.WriteFile(config, []byte("keys:\n  new-session: ['f2 f3', 'ctrl+n']\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 101, Rows: 25}, dictationEnvironment(t), "--config", config, "--cwd", local, "dashboard")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 101, Rows: 25}, dictationEnvironment(t), "--config", config, "--cwd", local, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	writeTerminalInput(t, session, "/att")
 	waitForVisibleTerminalText(t, session, "/attach", "complete command")
@@ -1422,11 +1328,8 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 }
 
 func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 99, Rows: 22}, dictationEnvironment(t))
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 99, Rows: 22}, dictationEnvironment(t))
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	const f8 = "\x1b[19~"
 	writeTerminalInput(t, session, "before !\x1b[D"+f8)
@@ -1456,16 +1359,13 @@ func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 }
 
 func TestInteractiveVoiceFailurePreservesDraftDuringRun(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	resume := make(chan struct{})
-	hosted := startModelRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
 	path := filepath.Join(t.TempDir(), "speech")
 	if err := os.WriteFile(path, []byte("#!/bin/sh\nprintf 'partial answer'\nexit 7\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 93, Rows: 22}, map[string]string{
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 93, Rows: 22}, map[string]string{
 		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_VOICE_COMMAND": path,
 	})
 	waitForVisibleTerminalText(t, session, "Ask flame")
@@ -1481,11 +1381,8 @@ func TestInteractiveVoiceFailurePreservesDraftDuringRun(t *testing.T) {
 }
 
 func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "saved draft\x10")
 	waitForVisibleTerminalText(t, session, "Commands", "search commands")
@@ -1513,16 +1410,13 @@ func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 }
 
 func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	resume := make(chan struct{})
-	hosted := startModelRuntime(t, runtimefixture.ReadWindows(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.ReadWindows(t, resume))
 	const source = "UNREQUESTED_START\nFIRST_WINDOW\nUNREQUESTED_GAP\nLAST_WINDOW\n"
 	if err := os.WriteFile(filepath.Join(hosted.workspace, "notes.txt"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 108, Rows: 48}, nil, "--mouse=false", "--notifications=false")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 48}, nil, "--mouse=false", "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "read separate windows\r")
 	waitForVisibleTerminalText(t, session, "2 resource operations", "2 done")
@@ -1555,13 +1449,10 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 }
 
 func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	size := ptytest.Size{Cols: 96, Rows: 28}
 	binary := standaloneBinary(t)
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, binary, hosted, size, nil)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, size, nil)
 
 	connection := observePTYRuntime(t, hosted.endpoint)
 	pending := stagePTYReview(t, session, connection, "exercise interrupt review", true)
@@ -1626,14 +1517,10 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 }
 
 func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	binary := standaloneBinary(t)
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	title := "Reviewed elsewhere"
 	size := ptytest.Size{Cols: len(hosted.workspace) + max(len(title), len(runtimefixture.MaintenanceReply)) + 48, Rows: 28}
-	session := startTerminalPTY(t, binary, hosted, size, nil)
+	session := startTerminalPTY(t, hosted, size, nil)
 
 	connection := observePTYRuntime(t, hosted.endpoint)
 	pending := stagePTYReview(t, session, connection, "cancel interrupt review", false)
@@ -1721,29 +1608,41 @@ func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversat
 	waitForVisibleTerminalText(t, session, "╭─Review interrupts", "Submit all decisions")
 }
 
-func startModelRuntime(t *testing.T, handler http.HandlerFunc) hostedTestRuntime {
+func requirePTY(t *testing.T) {
 	t.Helper()
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+}
+
+func startPTYRuntime(t *testing.T, handler http.HandlerFunc) hostedTestRuntime {
+	t.Helper()
+	requirePTY(t)
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	return startTestRuntime(t, server.URL)
 }
 
-func startTerminalPTY(t *testing.T, binary string, hosted hostedTestRuntime, size ptytest.Size, environment map[string]string, flags ...string) *ptytest.Session {
+func startTerminalPTY(t *testing.T, hosted hostedTestRuntime, size ptytest.Size, environment map[string]string, flags ...string) *ptytest.Session {
 	t.Helper()
 	if environment == nil {
 		environment = map[string]string{"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8"}
 	}
 	env := append(terminalTestEnvironment(t, environment), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.endpoint)
-	return launchTerminalPTY(t, binary, size, env, append([]string{"--workspace", hosted.workspace}, flags...)...)
+	return launchTerminalPTY(t, size, env, append([]string{"--workspace", hosted.workspace}, flags...)...)
 }
 
-func launchTerminalPTY(t *testing.T, binary string, size ptytest.Size, env []string, flags ...string) *ptytest.Session {
+func launchTerminalPTY(t *testing.T, size ptytest.Size, env []string, flags ...string) *ptytest.Session {
 	t.Helper()
-	session, err := ptytest.Start(t.Context(), ptytest.Config{Size: size, Env: env}, binary, flags...)
+	session, err := ptytest.Start(t.Context(), ptytest.Config{Size: size, Env: env}, standaloneBinary(t), flags...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = session.Close() })
+	t.Cleanup(func() {
+		if err := session.Close(); err != nil {
+			t.Errorf("close CLI terminal: %v", err)
+		}
+	})
 	return session
 }
 
@@ -1813,9 +1712,7 @@ func waitForVisibleTerminalText(t *testing.T, session *ptytest.Session, tokens .
 
 func quitInteractiveSession(t *testing.T, session *ptytest.Session) {
 	t.Helper()
-	if _, err := io.WriteString(session, "\x11\x11"); err != nil {
-		t.Fatal(err)
-	}
+	writeTerminalInput(t, session, "\x11\x11")
 	waitForInteractiveExit(t, session)
 }
 

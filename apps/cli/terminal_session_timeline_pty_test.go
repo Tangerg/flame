@@ -20,11 +20,8 @@ import (
 const transparentPixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 
 func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
+	requirePTY(t)
 	const provider, model = "anthropic", "claude-opus-5"
-	binary := standaloneBinary(t)
 	environment := terminalTestEnvironment(t, map[string]string{
 		"TERM": "xterm-256color", "FLAME_PROVIDER": provider, "FLAME_MODEL": model,
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": "http://127.0.0.1:1", "OTEL_SDK_DISABLED": "true",
@@ -145,13 +142,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	}
 
 	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
-	terminal, err := ptytest.Start(t.Context(), ptytest.Config{
-		Size: ptytest.Size{Cols: 96, Rows: 28}, Env: environment,
-	}, binary, "--mouse=false", "--notifications=false", "--session", sessionID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = terminal.Close() })
+	terminal := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, environment, "--mouse=false", "--notifications=false", "--session", sessionID)
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	writeTerminalInput(t, terminal, "/timeline\r")
 	waitForVisibleTerminalText(t, terminal, "Current session timeline", "Run 1 of 3", "Run 3 of 3")

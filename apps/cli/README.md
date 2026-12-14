@@ -36,10 +36,6 @@ Runtime's default workspace when that flag is omitted. `-C` selects the CLI's
 local configuration and file root for attachments, imports, and exports.
 An unavailable endpoint is a connection failure.
 
-An approval in NDJSON carries `cause` and `risk`. Text, Workbench and ACP
-display the explanation for that cause. A saved Workbench review keeps the
-original cause and risk with the pending decision across restarts.
-
 ## Configuration
 
 The CLI loads one preference file. An explicit `--config` takes precedence over
@@ -69,6 +65,10 @@ An interrupt in a one-shot invocation requests Run cancellation. The process
 reports 130 for SIGINT and 143 for SIGTERM. A second interrupt exits immediately.
 Closing the Workbench detaches its observation and saves local authoring state.
 Accepted execution continues in Runtime.
+
+An approval in NDJSON carries `cause` and `risk`. Text, Workbench and ACP
+display the explanation for that cause. A saved Workbench review keeps the
+original cause and risk with the pending decision across restarts.
 
 ## Terminal interaction
 
@@ -221,8 +221,7 @@ Queued prompts keep their paths until dispatch. If a new agent cannot read
 a file, restore it and use `Ctrl+Y` in the list to review and retry the
 original prompt. A submitted command reuses its captured files on replay.
 
-The Workbench keeps draining background
-replies after you close the dashboard. If you quit the terminal, accepted Runs
+The Workbench delivers queued replies after you close the dashboard. If you quit the terminal, accepted Runs
 continue in Runtime. Reopen a session to recover its pending queue. Resolve
 pending decisions and local queued work before leaving the attached session.
 
@@ -231,9 +230,8 @@ pending decisions and local queued work before leaving the attached session.
 - The Workbench owns drafts, stashes, prompt history, and pending commands for
   the exact endpoint and Runtime store. History retains up to 1,000 prompts and
   16 MiB. Entering another Session loads its own draft.
-  This release changes the stored attachment shape. Finish pending work
-  before upgrading and keep the previous Workbench separately. A record
-  with the old attachment shape requires a fresh local Workbench.
+  Settle pending commands before replacing an incompatible Workbench.
+  Keep its files separately and start with a fresh local store.
 - `/retry-input <original-key>` redelivers saved input. `/rollback retry` recovers
   the original rollback, including opening input returned for draft recovery.
   Repeat the exact `/fork` or `/mcp-auth <server>` request to recover its receipt.

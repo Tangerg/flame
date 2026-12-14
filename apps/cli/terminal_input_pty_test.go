@@ -13,22 +13,18 @@ import (
 )
 
 func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	local := t.TempDir()
 	const contents = "structured attachment evidence"
 	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte(contents), 0600); err != nil {
 		t.Fatal(err)
 	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.endpoint)
 	large := ptytest.Size{Cols: 96, Rows: 24}
-	binary := standaloneBinary(t)
 	env := append(terminalTestEnvironment(t, map[string]string{"TERM": "xterm-256color", "LANG": "en_US.UTF-8"}), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.endpoint)
 	open := func(flag, value string) *ptytest.Session {
 		t.Helper()
-		return launchTerminalPTY(t, binary, large, env, flag, value, "--cwd", local, "--notifications=false")
+		return launchTerminalPTY(t, large, env, flag, value, "--cwd", local, "--notifications=false")
 	}
 	session := open("--workspace", hosted.workspace)
 	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
@@ -80,13 +76,11 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 }
 
 func TestInteractiveRepeatCannotConfirmQuitOrCancelRun(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
+	requirePTY(t)
 	provider, dispatched := runtimefixture.HoldModelCall(t)
 	hosted := startTestRuntime(t, provider)
 	connection := observePTYRuntime(t, hosted.endpoint)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "draft\x1b[27;1:1u")
 	waitForVisibleTerminalText(t, session, "press Esc again to stash", "❯ draft")
@@ -118,13 +112,10 @@ func TestInteractiveRepeatCannotConfirmQuitOrCancelRun(t *testing.T) {
 }
 
 func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.endpoint)
 	binary := standaloneBinary(t)
-	session := startTerminalPTY(t, binary, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "\x1b[200~ANCHOR first\n"+strings.Repeat("padding row\n", 44)+"ANCHOR second\x1b[201~")
 	waitForVisibleTerminalText(t, session, "ANCHOR second")
@@ -154,15 +145,12 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 }
 
 func TestInteractiveCommandAliasesAndDashboardEditingScopes(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	config := filepath.Join(t.TempDir(), "keys.yaml")
 	if err := os.WriteFile(config, []byte("keys:\n  new-session: ['ctrl+l']\n  stash-prompt: ['q']\n  search: ['f4']\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 120, Rows: 32}, nil, "--config", config)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 32}, nil, "--config", config)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "/permissions")
 	waitForVisibleTerminalText(t, session, "/approval", "enter run")
@@ -200,13 +188,10 @@ func TestInteractiveCommandAliasesAndDashboardEditingScopes(t *testing.T) {
 }
 
 func TestInteractiveTypingAndActionsFollowTheVisibleTarget(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.endpoint)
 	full := ptytest.Size{Cols: 112, Rows: 28}
-	s := startTerminalPTY(t, standaloneBinary(t), hosted, full, nil, "--notifications=false")
+	s := startTerminalPTY(t, hosted, full, nil, "--notifications=false")
 	resize := func(size ptytest.Size) {
 		t.Helper()
 		if err := s.Resize(size); err != nil {
@@ -267,9 +252,6 @@ func TestInteractiveTypingAndActionsFollowTheVisibleTarget(t *testing.T) {
 }
 
 func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
 	root := t.TempDir()
 	config := filepath.Join(root, "keys.yaml")
 	captured := filepath.Join(root, "captured.txt")
@@ -279,8 +261,8 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 120, Rows: 31}, map[string]string{
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 31}, map[string]string{
 		"TERM": "xterm-256color", "LANG": "en_US.UTF-8",
 		"FLAME_EDITOR": "sh -c 'cp \"$1\" \"$FLAME_TEST_EDITOR_INPUT\"' sh", "FLAME_TEST_EDITOR_INPUT": captured,
 	}, "--cwd", root, "--config", config, "--notifications=false")

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"path/filepath"
 	"testing"
 	"time"
@@ -10,14 +9,13 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
 func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T) {
-	if !ptytest.Supported() {
-		t.Skip("no pty on this platform")
-	}
+	requirePTY(t)
 	binary := standaloneBinary(t)
 	environment := terminalTestEnvironment(t, map[string]string{
 		"TERM": "xterm-256color", "FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5",
@@ -31,13 +29,7 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 	openTerminal := func(arguments ...string) *ptytest.Session {
 		t.Helper()
 		flags := append([]string{"--mouse=false", "--notifications=false"}, arguments...)
-		session, err := ptytest.Start(t.Context(), ptytest.Config{
-			Size: ptytest.Size{Cols: 96, Rows: 28}, Env: environment,
-		}, binary, flags...)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = session.Close() })
+		session := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, environment, flags...)
 		waitForVisibleTerminalText(t, session, "Ask flame")
 		return session
 	}
