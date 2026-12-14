@@ -42,12 +42,7 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 		}
 		return completedTextResponse("finish"), nil
 	})
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, model)
 	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "plans"))
 	requireDisconnectedBackend(t, r, installed.ID)
@@ -96,12 +91,7 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 	}
 	script := &preparationFailureScript{}
 	model := delegateRestartModel{chat.ModelFunc(script.Call)}
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, model)
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{ProtocolVersion: new(protocol.Version)})
 	activateHookProvider(t, api)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
@@ -149,12 +139,7 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	restarted, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := restarted.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, _ = openProtocolRuntime(t, model)
 	afterRestart, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
 	if err != nil || !reflect.DeepEqual(snapshot, afterRestart) {
 		t.Fatalf("preparation failure Items changed across restart: %+v, %v", afterRestart, err)

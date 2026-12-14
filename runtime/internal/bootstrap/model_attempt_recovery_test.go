@@ -60,8 +60,7 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 		}
 		return nil, errors.New("the endpoint was reached before the crash")
 	})}
-	host, api := openProtocolRuntime(t, model)
-	defer host.Close()
+	_, api, _ := openProtocolRuntime(t, model)
 	switch point {
 	case beforeModelEndpoint:
 		questionCrashDatabase(t, home, `CREATE TRIGGER crash_model_attempt BEFORE INSERT ON model_invocations
@@ -140,12 +139,7 @@ func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoin
 		modelCalls.Add(1)
 		return reply.Call(ctx, request)
 	})
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, _ := openProtocolRuntime(t, model)
 	recovered, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: sessionID})
 	if err != nil || len(recovered.Data) != 1 {
 		t.Fatalf("recovery changed the original Run set: %+v, %v", recovered, err)
@@ -210,8 +204,7 @@ func TestModelAttemptRecoversCapturedResponseAndUsageOnce(t *testing.T) {
 	})
 	ctx := protocolLifecycleContext(t.Context())
 	for range 2 {
-		host, api := openProtocolRuntime(t, model)
-		t.Cleanup(func() { _ = host.Close() })
+		host, api, _ := openProtocolRuntime(t, model)
 		calls, err := api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: attempt.RunID.String()})
 		if err != nil || len(calls.Data) != 1 {
 			t.Fatalf("recovered logical calls = %+v, %v", calls, err)

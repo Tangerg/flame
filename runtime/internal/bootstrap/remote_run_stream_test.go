@@ -28,12 +28,7 @@ func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
 	model := newLifecycleModel()
 	close(model.releaseFirstCall)
 	close(model.releaseResumedCall)
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, model)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	discovery, err := api.Discover(ctx)
@@ -111,12 +106,7 @@ func TestRemoteRunStreamRejectsAChildUsingTheRootSegment(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	var calls atomic.Int32
 	model := delegateRestartModel{chat.ModelFunc(completeAllDelegatesScript{calls: &calls}.Call)}
-	host, api, _ := openProtocolRuntimeWithStores(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, model)
 
 	discovery, err := api.Discover(t.Context())
 	if err != nil {
@@ -169,12 +159,7 @@ func TestRemoteRunStreamRejectsAChildUsingTheRootSegment(t *testing.T) {
 
 func TestRemoteRunStreamDropsBufferedEventsWhenObservationStops(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
-	host, api := openProtocolRuntime(t, newReplyStub("completed before observation"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, newReplyStub("completed before observation"))
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	discovery, err := api.Discover(ctx)
@@ -234,12 +219,7 @@ func TestRemoteRunStreamDropsBufferedEventsWhenObservationStops(t *testing.T) {
 
 func TestRemoteRunRejectsACursorInheritedFromAControlBlock(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
-	host, api := openProtocolRuntime(t, newReplyStub("completed"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	discovery, err := api.Discover(ctx)
@@ -280,12 +260,7 @@ func TestRemoteRunRejectsACursorInheritedFromAControlBlock(t *testing.T) {
 
 func TestRemoteRunMessageLimitAppliesToTheJSONEnvelope(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
-	host, api := openProtocolRuntime(t, newReplyStub("completed"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	discovery, err := api.Discover(ctx)

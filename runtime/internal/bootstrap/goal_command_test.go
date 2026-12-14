@@ -16,9 +16,8 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	workspace := t.TempDir()
 	model := newLifecycleModel()
-	host, api := openProtocolRuntime(t, model)
+	host, api, _ := openProtocolRuntime(t, model)
 	runtime := &poMCPRuntime{t: t, Instance: host, api: api}
-	t.Cleanup(runtime.close)
 	author := poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
 	requireDisconnectedBackend(t, runtime, author.ID)
 	ctx := protocolLifecycleContext(t.Context())

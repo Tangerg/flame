@@ -46,8 +46,7 @@ func TestScopeRootCancellationTransactionCrashHelper(t *testing.T) {
 	}
 	home := os.Getenv("FLAME_HOME")
 	model := newLifecycleModel()
-	host, api := openProtocolRuntime(t, model)
-	defer host.Close()
+	host, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
 	encoded, err := json.Marshal(request)
@@ -110,8 +109,7 @@ func TestScopeRootCancellationSettlesItsOriginalKeyAfterProcessExit(t *testing.T
 		return reply.Call(ctx, request)
 	})}
 	assertAbandonedCancellationRollsBackOnReceiptRefusal(t, home, request, model)
-	host, api := openProtocolRuntime(t, model)
-	defer host.Close()
+	host, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	value, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: request.RunID})
 	if err != nil || value.Outcome == nil || value.Outcome.Type != runoutcome.Lost {

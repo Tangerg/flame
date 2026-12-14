@@ -13,12 +13,7 @@ import (
 
 func TestNativeRunObservationPreservesCancellationCause(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
-	host, api := openProtocolRuntime(t, newLifecycleModel())
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, newLifecycleModel())
 	deadline, stop := context.WithTimeout(t.Context(), 20*time.Second)
 	defer stop()
 	ctx, cancel := context.WithCancelCause(deadline)

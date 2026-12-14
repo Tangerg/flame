@@ -51,7 +51,6 @@ func TestStartAcceptanceCrashHelper(t *testing.T) {
 		return nil, errors.New("start crash fixture must not dispatch a model")
 	})}
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
-	defer host.Close()
 	endpoint := host.Endpoint()
 	if phase == "commit" {
 		session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})

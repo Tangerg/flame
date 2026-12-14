@@ -97,11 +97,6 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	cfg := protocolRuntimeConfig(t, stores, model)
 	cfg.toolResultOffloadThreshold = new(512)
 	host, api := buildProtocolRuntime(t, cfg, home)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: source}, Title: "Offloaded Tool result",

@@ -175,8 +175,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 		t.Fatal(err)
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER gate_natural_exit_before_cancel")
-	restarted, cold := openProtocolRuntime(t, newReplyStub("the original Run is already completed"))
-	defer restarted.Close()
+	restarted, cold, _ := openProtocolRuntime(t, newReplyStub("the original Run is already completed"))
 	if err := cold.DeleteSession(ctx, session.ID); err != nil {
 		t.Fatal(err)
 	}

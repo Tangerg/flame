@@ -26,12 +26,7 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	model := &materialWindowModel{
 		reply: newReplyStub(strings.Repeat("history ", 512)), holding: make(chan struct{}), release: gate.Done(),
 	}
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "Long session",

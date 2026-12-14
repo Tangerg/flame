@@ -67,12 +67,7 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
 		},
 	})
-	first, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := first.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	first, api, _ := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "sibling restart",
 	})
@@ -112,12 +107,7 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
-	restarted, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := restarted.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, _ = openProtocolRuntime(t, model)
 	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
@@ -351,12 +341,7 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
 		},
 	})
-	runtime, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := runtime.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, _ := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "waiting siblings",
 	})

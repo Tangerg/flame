@@ -16,14 +16,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 func TestProtocolLifecycleSurvivesColdRestart(t *testing.T) {
 	fixture := newProtocolLifecycleFixture(t)
-	defer fixture.closeFirstRuntime()
 	digest := strings.Repeat("1", 64)
 	actor, err := operation.NewActor("00000000-0000-0000-0000-000000000001", digest, digest, "steer")
 	if err != nil {
@@ -31,6 +29,9 @@ func TestProtocolLifecycleSurvivesColdRestart(t *testing.T) {
 	}
 	question := fixture.startAndPark(operation.WithActor(fixture.ctx, actor))
 	fixture.resumeAndCancel(question)
+	if err := fixture.host.Close(); err != nil {
+		t.Fatalf("close before restart: %v", err)
+	}
 	fixture.assertColdState()
 }
 
@@ -39,20 +40,14 @@ func TestAssemblyPreservesParkedQuestionAcrossCrashLikeRestart(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	parked := crashParkedProtocolRuntime(t)
 
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatalf("open persistence: %v", err)
-	}
 	model := newLifecycleModel()
 	model.calls.Store(1)
-	cfg := protocolRuntimeConfig(t, stores, model)
-	restartedHost, restartedAPI := buildProtocolRuntime(t, cfg, stores.DataDirectory)
+	restartedHost, restartedAPI, stores := openProtocolRuntime(t, model)
 	fixture := &protocolLifecycleFixture{
 		t: t, home: home, ctx: protocolLifecycleContext(t.Context()), model: model,
 		host: restartedHost, api: restartedAPI, stores: stores,
 		started: parked.Started, sessionID: parked.SessionID,
 	}
-	defer fixture.closeFirstRuntime()
 	restarted, err := restartedAPI.GetRun(fixture.ctx, protocol.GetRunRequest{RunID: fixture.started.RunID})
 	if err != nil {
 		t.Fatalf("runs.get after crash-like restart: %v", err)
@@ -67,7 +62,7 @@ func TestAssemblyPreservesParkedQuestionAcrossCrashLikeRestart(t *testing.T) {
 		len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
 		t.Fatalf("restarted waiting boundary = run %+v, interrupts %+v", restarted, pending.Data)
 	}
-	fixture.resumeAndCancelWith(restartedAPI, pending.Data[0].Interrupts[0], false)
+	fixture.resumeAndCancel(pending.Data[0].Interrupts[0])
 }
 
 type parkedProtocolMarker struct {
@@ -82,17 +77,12 @@ func TestParkedProtocolCrashProcess(t *testing.T) {
 		return
 	}
 	home := os.Getenv("FLAME_HOME")
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
 	model := newLifecycleModel()
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), stores.DataDirectory)
+	host, api, stores := openProtocolRuntime(t, model)
 	fixture := &protocolLifecycleFixture{
 		t: t, home: home, ctx: protocolLifecycleContext(t.Context()), model: model,
 		host: host, api: api, stores: stores,
 	}
-	t.Cleanup(fixture.closeFirstRuntime)
 	fixture.startAndPark(fixture.ctx)
 	marker, err := json.Marshal(parkedProtocolMarker{SessionID: fixture.sessionID, Started: fixture.started})
 	if err != nil {
@@ -184,7 +174,6 @@ type protocolLifecycleFixture struct {
 	sessionID   string
 	steerItemID string
 	started     *protocol.StartRunResponse
-	closed      bool
 }
 
 func newProtocolLifecycleFixture(t *testing.T) *protocolLifecycleFixture {
@@ -192,12 +181,7 @@ func newProtocolLifecycleFixture(t *testing.T) *protocolLifecycleFixture {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatalf("open persistence: %v", err)
-	}
-	cfg := protocolRuntimeConfig(t, stores, model)
-	host, api := buildProtocolRuntime(t, cfg, stores.DataDirectory)
+	host, api, stores := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	return &protocolLifecycleFixture{
 		t: t, home: home, ctx: ctx, model: model, host: host, api: api, stores: stores,
@@ -328,15 +312,8 @@ func (p *protocolLifecycleFixture) domainFailureDiagnostic(runID string) string 
 }
 
 func (p *protocolLifecycleFixture) resumeAndCancel(question protocol.Interrupt) {
-	p.resumeAndCancelWith(p.api, question, true)
-}
-
-func (p *protocolLifecycleFixture) resumeAndCancelWith(
-	api *delivery.Handler,
-	question protocol.Interrupt,
-	closeFirst bool,
-) {
 	p.t.Helper()
+	api := p.api
 	resumed, resumeEvents, err := api.ResumeRun(p.ctx, protocol.ResumeRunRequest{
 		RunID: p.started.RunID,
 		Responses: []protocol.InterruptResponse{{
@@ -410,20 +387,11 @@ func (p *protocolLifecycleFixture) resumeAndCancelWith(
 	}
 	waitForRunEvents(p.t, resumeEventsDone, "canceled segment")
 	p.requireCatalogStatus(api, protocol.SessionStatusIdle)
-	if closeFirst {
-		p.closeFirstRuntime()
-	}
 }
 
 func (p *protocolLifecycleFixture) assertColdState() {
 	p.t.Helper()
-	restartedHost, restartedAPI := openProtocolRuntime(p.t, newReplyStub("unused"))
-	defer func() {
-		if err := restartedHost.Close(); err != nil {
-			p.t.Errorf("close restarted runtime: %v", err)
-		}
-	}()
-
+	_, restartedAPI, _ := openProtocolRuntime(p.t, newReplyStub("unused"))
 	recovered, err := restartedAPI.GetRun(p.ctx, protocol.GetRunRequest{RunID: p.started.RunID})
 	if err != nil {
 		p.t.Fatalf("runs.get after restart: %v", err)
@@ -470,17 +438,6 @@ func (p *protocolLifecycleFixture) assertColdState() {
 	if !applied {
 		p.t.Fatal("cold Steer origin lost its exact committed User Item")
 	}
-}
-
-func (p *protocolLifecycleFixture) closeFirstRuntime() {
-	p.t.Helper()
-	if p.closed {
-		return
-	}
-	if err := p.host.Close(); err != nil {
-		p.t.Fatalf("close first runtime: %v", err)
-	}
-	p.closed = true
 }
 
 const protocolLifecycleSteeringText = "Keep the resumed answer concise."

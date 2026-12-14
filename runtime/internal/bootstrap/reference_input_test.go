@@ -40,7 +40,7 @@ func TestReferencedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 		{Type: protocol.ContentBlockReference, Label: `Slide 4 · "Revenue" chart`, Text: "Deck d1 revision r12, slide s4, element 7."},
 	}
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{ProtocolVersion: new(protocol.Version)})
-	first, api := openProtocolRuntime(t, model)
+	first, api, _ := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}, Title: "reference"})
 	if err != nil {
 		t.Fatal(err)
@@ -62,12 +62,7 @@ func TestReferencedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 		t.Fatalf("model received %q, want %q", received, want)
 	}
 
-	restarted, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := restarted.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, _ = openProtocolRuntime(t, model)
 	items, err := api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID}})
 	if err != nil {
 		t.Fatal(err)

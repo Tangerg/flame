@@ -363,12 +363,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 		ProtocolVersion:    new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
 	})
-	first, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := first.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	first, api, _ := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
 	if err != nil {
 		t.Fatal(err)
@@ -383,12 +378,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
-	restarted, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := restarted.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, _ = openProtocolRuntime(t, model)
 	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
 		t.Fatalf("restored approval = %+v, %v", pending, err)

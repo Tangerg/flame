@@ -13,12 +13,7 @@ import (
 func TestRunReadRefusesMismatchedEndingEvidence(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	host, api := openProtocolRuntime(t, newReplyStub("completed"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
 	if err != nil {

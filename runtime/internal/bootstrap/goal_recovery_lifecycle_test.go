@@ -61,9 +61,8 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
-	host, api := openProtocolRuntime(t, model)
+	host, api, _ := openProtocolRuntime(t, model)
 	original := &poMCPRuntime{t: t, Instance: host, api: api}
-	t.Cleanup(original.close)
 	poMCPActivate(original, filepath.Join(firstPartyPackages, "goals"))
 	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_goal_pause BEFORE UPDATE OF status ON goals
 		BEGIN
@@ -102,12 +101,7 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	original.close()
 	questionCrashDatabase(t, home, `DROP TRIGGER refuse_goal_pause`)
 
-	restarted, recovered := openProtocolRuntime(t, newReplyStub("resume the original question"))
-	t.Cleanup(func() {
-		if err := restarted.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, recovered, _ := openProtocolRuntime(t, newReplyStub("resume the original question"))
 	after, err := recovered.GetSessionSnapshot(ctx, request)
 	if err != nil || after.Goal == nil || after.Goal.Status != protocol.GoalPaused || after.Goal.Reason == nil ||
 		len(after.Runs) != 1 || after.Runs[0].ID != before.Runs[0].ID {

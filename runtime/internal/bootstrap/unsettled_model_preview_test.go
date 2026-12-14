@@ -22,11 +22,6 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 	cfg := protocolRuntimeConfig(t, stores, incompleteObservationModel{})
 	cfg.modelProviders = observationResolver{modelProviderAdapters: cfg.modelProviders}
 	host, api := buildProtocolRuntime(t, cfg, home)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_failed_model_publication BEFORE UPDATE OF state ON model_invocations
 		WHEN NEW.state = 'failed' AND OLD.endpoint_json IS NULL
 		BEGIN SELECT RAISE(ABORT, 'failed model publication refused'); END`)
@@ -73,12 +68,7 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER refuse_failed_model_publication")
-	reopened, reader := openProtocolRuntime(t, newReplyStub("unused"))
-	t.Cleanup(func() {
-		if err := reopened.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	finished, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
 	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Lost {
 		t.Fatalf("run got %+v, error %v, want Lost with the refused model settlement", finished, err)

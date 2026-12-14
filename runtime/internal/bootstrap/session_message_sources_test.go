@@ -38,12 +38,7 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 		chat.NewCitationDelta(citations[0]), chat.NewCitationDelta(citations[1]),
 		indexed(2, chat.NewMediaDelta(inline)), indexed(3, chat.NewMediaDelta(referenced)),
 	}
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: dir}})
 	if err != nil {
@@ -61,12 +56,7 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened, reader := openProtocolRuntime(t, newReplyStub("unused"))
-	defer func() {
-		if err := reopened.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	run, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
 	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("reopened run outcome = %+v, %v", run.Outcome, err)

@@ -21,16 +21,13 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestRuntimeCompactionKeepsOnlyTheCurrentSessionPlan(t *testing.T) {
@@ -179,33 +176,8 @@ func newSessionStateE2ERuntime(
 	t.Helper()
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg := composeConfig(
-		config.Settings{DefaultSelection: testsupport.MustModelSelection("anthropic", "claude-test")},
-		stores,
-		"sha256:0000000000000000000000000000000000000000000000000000000000000000",
-		testsupport.CurrentDistribution(t),
-		testDistributionPreset(t),
-	)
-	cfg.modelProviders = longContextResolver(client)
-	cfg.userHome = home
-	cfg.defaultWorkspacePath = home
-	cfg.maintenance = noMaintenance{}
-	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, disttest.TempDirectory(t))
-	host, api := buildProtocolRuntime(t, cfg, home)
+	host, api, stores := openLongContextRuntime(t, model)
 	fixture := &poMCPRuntime{t: t, Instance: host, api: api}
-	t.Cleanup(func() {
-		if closeErr := host.Close(); closeErr != nil {
-			t.Errorf("close runtime: %v", closeErr)
-		}
-	})
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
 		ProtocolVersion: new(protocol.Version),
 	})

@@ -26,12 +26,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 			Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 		},
 	}}
-	host, _, _ := openProtocolRuntimeWithStores(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, _, _ := openProtocolRuntime(t, model)
 	endpoint := host.Endpoint()
 	created := endpoint.Invoke(ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "independent child completion",

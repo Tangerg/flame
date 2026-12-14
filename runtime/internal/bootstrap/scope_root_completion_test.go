@@ -238,7 +238,6 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			}
 			cfg := rootCompletionConfig(t, stores, model, cut)
 			host, api := buildProtocolRuntime(t, cfg, home)
-			defer host.Close()
 			ctx := protocolLifecycleContext(t.Context())
 			run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: original.RunID})
 			if err != nil {

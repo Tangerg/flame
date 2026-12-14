@@ -44,8 +44,7 @@ func TestParkedCancellationAcknowledgementCrashHelper(t *testing.T) {
 	home := os.Getenv("FLAME_HOME")
 	ctx := protocolLifecycleContext(t.Context())
 	model := newLifecycleModel()
-	host, api, stores := openProtocolRuntimeWithStores(t, model)
-	defer host.Close()
+	host, api, stores := openProtocolRuntime(t, model)
 	fixture := &protocolLifecycleFixture{t: t, home: home, ctx: ctx, model: model, host: host, api: api, stores: stores}
 	fixture.startAndPark(ctx)
 	marker, err := json.Marshal(parkedProtocolMarker{SessionID: fixture.sessionID, Started: fixture.started})
@@ -113,12 +112,7 @@ func testParkedCancellationAcknowledgementCrash(t *testing.T, cut string) {
 
 	model := newLifecycleModel()
 	model.calls.Store(1)
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	request := protocol.CancelRunRequest{RunID: parked.Started.RunID, Reason: cancelReceiptReason}
 	meta := protocol.CallMetadata{IdempotencyKey: cancelReceiptKey}
@@ -182,7 +176,6 @@ func TestParkedCancellationAcknowledgementSurvivesSQLiteRefusal(t *testing.T) {
 	for _, cut := range []string{cancelTerminalWrite, cancelReceiptWrite} {
 		t.Run(cut, func(t *testing.T) {
 			fixture := newProtocolLifecycleFixture(t)
-			t.Cleanup(fixture.closeFirstRuntime)
 			fixture.startAndPark(fixture.ctx)
 			if cut == cancelTerminalWrite {
 				questionCrashDatabase(t, fixture.home, `CREATE TRIGGER cancel_ack_refusal BEFORE UPDATE OF payload ON idempotency_records

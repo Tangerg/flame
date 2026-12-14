@@ -39,11 +39,6 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 	host, _, storage := openLongContextRuntime(t, model)
 	stores = storage
 	activateContinuityCompaction(t, host)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Errorf("close runtime: %v", err)
-		}
-	})
 	ctx := t.Context()
 	endpoint := host.Endpoint()
 	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}

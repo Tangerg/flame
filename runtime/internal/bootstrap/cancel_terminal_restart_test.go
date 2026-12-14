@@ -42,7 +42,6 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 				}
 			})}
 			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
-			t.Cleanup(func() { _ = host.Close() })
 			ctx := protocolLifecycleContext(t.Context())
 			session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
 			if err != nil {
@@ -114,8 +113,7 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 			if err := host.Close(); err != nil {
 				t.Fatal(err)
 			}
-			restarted, cold := openProtocolRuntime(t, newReplyStub("must not run"))
-			t.Cleanup(func() { _ = restarted.Close() })
+			_, cold, _ := openProtocolRuntime(t, newReplyStub("must not run"))
 			snapshot, err := cold.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
 			if err != nil || len(snapshot.Runs) != 1 || !reflect.DeepEqual(snapshot.Runs[0], *before) {
 				t.Fatalf("cold terminal changed: %+v,%v; original=%+v", snapshot, err, before)

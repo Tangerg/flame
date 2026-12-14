@@ -43,12 +43,7 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 		}
 		return completedTextResponse("done"), nil
 	})
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, model)
 	author := poMCPActivate(&poMCPRuntime{t: t, Instance: host, api: api}, filepath.Join(firstPartyPackages, "plans"))
 	ctx := protocolLifecycleContext(t.Context())
 	parent, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
@@ -127,12 +122,7 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	restarted, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := restarted.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	restarted, api, _ := openProtocolRuntime(t, model)
 	endpoint := restarted.Endpoint()
 	replayed, err := endpoint.Call[protocol.ForkSessionRequest, *protocol.Session](ctx, forkMethod, request, meta)
 	if err != nil || replayed == nil || replayed.ID != fork.ID {

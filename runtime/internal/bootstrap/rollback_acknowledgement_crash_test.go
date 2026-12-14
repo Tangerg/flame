@@ -58,7 +58,6 @@ func TestRollbackAcknowledgementCrashHelper(t *testing.T) {
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(rollbackCrashProvider, completedResponsesModel)
 	host, api := buildProtocolRuntime(t, cfg, home)
-	defer host.Close()
 	endpoint := host.Endpoint()
 	switch cut {
 	case rollbackReceiptWrite:

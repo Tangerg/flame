@@ -7,12 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
@@ -28,12 +23,7 @@ func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
 	if err := os.WriteFile(material, []byte(checkpoint), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host, api, stores := openProtocolRuntimeWithStores(t, newReplyStub("ok"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, stores := openProtocolRuntime(t, newReplyStub("ok"))
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "file rollback receipt",
@@ -170,15 +160,7 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 	model := newReplyStub("ok")
 	ctx := protocolLifecycleContext(t.Context())
 
-	first, api, stores := openProtocolRuntimeWithStores(t, model)
-	closed := false
-	t.Cleanup(func() {
-		if !closed {
-			if err := first.Close(); err != nil {
-				t.Error(err)
-			}
-		}
-	})
+	first, api, stores := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "rollback recovery",
 	})
@@ -232,16 +214,10 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 		t.Fatalf("pending = (%+v, %v), want the unfinished operation intact", pending, err)
 	}
 
-	closed = true
 	if err := first.Close(); err != nil {
 		t.Fatalf("close Runtime: %v", err)
 	}
-	restarted, api, stores := openProtocolRuntimeWithStores(t, model)
-	t.Cleanup(func() {
-		if err := restarted.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	restarted, api, stores := openProtocolRuntime(t, model)
 	if pending, err := stores.WorkspaceMutations.ListPending(ctx); err != nil || len(pending) != 0 {
 		t.Fatalf("pending after recovery = (%+v, %v), want none", pending, err)
 	}
@@ -260,19 +236,4 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 	}
 	waitForRunEvents(t, collectRunEvents(events), "turn after recovery")
 	waitForProtocolRunTerminal(t, ctx, api, resumedRun.RunID)
-}
-
-func openProtocolRuntimeWithStores(
-	t *testing.T,
-	model chat.Model,
-) (*Instance, *delivery.Handler, *persistence.Bundle) {
-	t.Helper()
-	dataDirectory := os.Getenv("FLAME_HOME")
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: dataDirectory, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatalf("open persistence: %v", err)
-	}
-	cfg := protocolRuntimeConfig(t, stores, model)
-	host, api := buildProtocolRuntime(t, cfg, stores.DataDirectory)
-	return host, api, stores
 }

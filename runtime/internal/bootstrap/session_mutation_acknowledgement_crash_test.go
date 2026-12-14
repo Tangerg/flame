@@ -49,8 +49,7 @@ func TestSessionMutationAcknowledgementCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := decodeSessionMutationCrashInput(t, input)
-	host, api, stores := openProtocolRuntimeWithStores(t, newReplyStub("unused"))
-	defer host.Close()
+	host, api, stores := openProtocolRuntime(t, newReplyStub("unused"))
 	endpoint := host.Endpoint()
 	switch cut {
 	case sessionAckWrite:
@@ -110,12 +109,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	first, api := openProtocolRuntime(t, newReplyStub("unused"))
-	t.Cleanup(func() {
-		if err := first.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	first, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	ctx := protocolLifecycleContext(t.Context())
 	original, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Before command"})
 	if err != nil {
@@ -147,12 +141,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 		questionCrashDatabase(t, home, "DROP TRIGGER session_mutation_ack_crash")
 	}
 
-	restarted, api := openProtocolRuntime(t, newReplyStub("unused"))
-	t.Cleanup(func() {
-		if err := restarted.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	restarted, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	endpoint := restarted.Endpoint()
 	meta := protocol.CallMetadata{IdempotencyKey: sessionMutationKey}
 	if cut == sessionAckWrite {

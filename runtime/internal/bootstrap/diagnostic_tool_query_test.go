@@ -18,12 +18,7 @@ func TestDiagnosticReadObservesCurrentBytesWithoutCommandIdentity(t *testing.T) 
 	const filename = "diagnostic-notes.txt"
 	t.Setenv("FLAME_HOME", disttest.TempDirectory(t))
 	workspace := t.TempDir()
-	host, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, _, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	request := protocol.InvokeToolRequest{
 		Name: string(builtin.Read), Arguments: map[string]any{"path": filename},
 		Workspace: &protocol.WorkspaceRef{Path: workspace},

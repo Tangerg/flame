@@ -132,12 +132,7 @@ func TestEmbeddingRoleAndItsReceiptSurviveAbruptProcessExit(t *testing.T) {
 			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
 			requireCrash(t, "TestEmbeddingRoleCrashHelper", embeddingRoleCrashVariable+"="+string(phase))
-			host, api := openProtocolRuntime(t, newReplyStub("unused"))
-			t.Cleanup(func() {
-				if err := host.Close(); err != nil {
-					t.Error(err)
-				}
-			})
+			host, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 			want := originalEmbeddingRole
 			if phase == crashAfterCommit {
 				want = protocol.EmbeddingRole{}
@@ -164,12 +159,7 @@ func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 	const setRole delivery.Name = "models.setUtilityRole"
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
-	host, api := openProtocolRuntime(t, newReplyStub("unused"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	ctx := t.Context()
 	original := protocol.UtilityRole{Provider: "anthropic", Model: "claude-opus-5"}
 	if _, err := api.SetUtilityRole(ctx, original); err != nil {

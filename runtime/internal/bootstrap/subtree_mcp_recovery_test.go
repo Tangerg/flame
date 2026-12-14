@@ -30,7 +30,7 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *d
 	t.Helper()
 	address := os.Getenv(waitingChildBackendEnv)
 	if address == "" {
-		return openProtocolRuntimeWithStores(t, model)
+		return openProtocolRuntime(t, model)
 	}
 	home := os.Getenv("FLAME_HOME")
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
@@ -77,11 +77,6 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	}
 	cfg := protocolRuntimeConfigWithRunner(t, stores, singleWaitingChildModel(nil, nil), runner)
 	host, api := buildProtocolRuntime(t, cfg, home)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	parent, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: marker.RootID})
 	if err != nil || parent.Outcome == nil || parent.Outcome.Type != runoutcome.Lost {

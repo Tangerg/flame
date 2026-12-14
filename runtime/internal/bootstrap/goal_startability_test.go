@@ -17,13 +17,8 @@ import (
 func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 	t.Setenv("FLAME_HOME", disttest.TempDirectory(t))
 	model := newLifecycleModel()
-	host, api := openProtocolRuntime(t, model)
+	host, api, _ := openProtocolRuntime(t, model)
 	poMCPActivate(&poMCPRuntime{t: t, Instance: host, api: api}, filepath.Join(firstPartyPackages, "goals"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: t.TempDir()}, Title: "manual question before Goal",

@@ -55,12 +55,7 @@ func TestRememberedApprovalsFollowTheirInterruptsAcrossDuplicateToolCallIDs(t *t
 	})}
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, _ := openProtocolRuntime(t, model)
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
 		ClientCapabilities: &protocol.ClientCapabilities{
 			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
@@ -129,12 +124,7 @@ func TestRemoteResumeRejectsDenialWithEditedArguments(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
 	const reason = "inspect the existing file before attempting a write"
 	script := &approvalResultScript{reason: reason}
-	host, api := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
 	ctx := t.Context()
 	discovery, err := api.Discover(ctx)
 	if err != nil {
@@ -240,11 +230,6 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			cfg := protocolRuntimeConfig(t, stores, model)
 			cfg.approvalMode = approval.ModeSafe
 			host, api := buildProtocolRuntime(t, cfg, home)
-			t.Cleanup(func() {
-				if err := host.Close(); err != nil {
-					t.Error(err)
-				}
-			})
 			ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
 				ProtocolVersion:    new(protocol.Version),
 				ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
@@ -340,12 +325,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			if err := host.Close(); err != nil {
 				t.Fatal(err)
 			}
-			restarted, api := openProtocolRuntime(t, model)
-			t.Cleanup(func() {
-				if err := restarted.Close(); err != nil {
-					t.Error(err)
-				}
-			})
+			_, api, _ = openProtocolRuntime(t, model)
 			afterRestart, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
 			if err != nil || !reflect.DeepEqual(snapshot, afterRestart) {
 				t.Fatalf("settled approval changed across restart: %+v, %v", afterRestart, err)
@@ -391,12 +371,7 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 		ProtocolVersion:    new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
 	})
-	first, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := first.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	first, api, _ := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "remember edited approval",
 	})
@@ -413,12 +388,7 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
-	restarted, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := restarted.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	restarted, api, _ := openProtocolRuntime(t, model)
 	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
 		t.Fatalf("restored approval = %+v, %v", pending, err)
@@ -453,12 +423,7 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 	if err := restarted.Close(); err != nil {
 		t.Fatal(err)
 	}
-	cold, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() {
-		if err := cold.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, _ = openProtocolRuntime(t, model)
 	rules, err := api.ListApprovalRules(ctx, protocol.ListApprovalRulesRequest{SessionID: session.ID})
 	if err != nil || len(rules.Rules) != 1 {
 		t.Fatalf("durable rules = %+v, %v", rules, err)

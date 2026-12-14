@@ -14,12 +14,7 @@ func TestApprovalModeAndItsReceiptCommitTogether(t *testing.T) {
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	ctx := protocolLifecycleContext(t.Context())
-	original, api := openProtocolRuntime(t, newReplyStub("unused"))
-	t.Cleanup(func() {
-		if err := original.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	original, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	initial := protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeBalanced}
 	if _, err := api.SetApprovalMode(ctx, initial); err != nil {
 		t.Fatal(err)
@@ -38,12 +33,7 @@ func TestApprovalModeAndItsReceiptCommitTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	restarted, api := openProtocolRuntime(t, newReplyStub("unused"))
-	t.Cleanup(func() {
-		if err := restarted.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	restarted, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	setOriginal := func() {
 		t.Helper()
 		result, err := restarted.Endpoint().Call[protocol.SetApprovalModeRequest, *protocol.ApprovalModeResult](ctx, setMode, request, meta)
@@ -69,12 +59,7 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	ctx := protocolLifecycleContext(t.Context())
-	host, api := openProtocolRuntime(t, newReplyStub("unused"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	rule := protocol.SetApprovalRuleRequest{
 		Scope:    protocol.ApprovalRuleScopeGlobal,
 		Tool:     protocol.ToolRef{Type: protocol.ToolRefBuiltIn, Name: string(builtin.Read)},

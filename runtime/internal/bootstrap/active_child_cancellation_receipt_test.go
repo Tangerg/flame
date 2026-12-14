@@ -90,8 +90,7 @@ func TestActiveChildCancelReceiptCrashHelper(t *testing.T) {
 	}
 	home := os.Getenv("FLAME_HOME")
 	entered := make(chan struct{})
-	host, api, stores := openProtocolRuntimeWithStores(t, cancelableActiveChildModel(entered))
-	defer host.Close()
+	_, api, stores := openProtocolRuntime(t, cancelableActiveChildModel(entered))
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	child := startCancelableActiveChild(t, ctx, api, entered, home)
@@ -166,12 +165,7 @@ func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	if controls := childHostCancelControls(readWaitingChildScopeLog(t, home)); controls != 1 {
 		t.Fatalf("the canceled child has %d host controls, want one", controls)
 	}
-	host, api := openProtocolRuntime(t, newReplyStub("never re-run the old child"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, newReplyStub("never re-run the old child"))
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	terminal, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: want.Run.ID})
@@ -209,12 +203,7 @@ func TestActiveChildCancellationKeepsReceiptWithItsSpawningItem(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	entered := make(chan struct{})
-	host, api, stores := openProtocolRuntimeWithStores(t, cancelableActiveChildModel(entered))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, stores := openProtocolRuntime(t, cancelableActiveChildModel(entered))
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	child := startCancelableActiveChild(t, ctx, api, entered, home)

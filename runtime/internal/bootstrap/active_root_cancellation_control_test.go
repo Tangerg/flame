@@ -38,13 +38,10 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 		<-modelReturn
 		return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
 	})}
-	host, api := openProtocolRuntime(t, model)
+	host, api, _ := openProtocolRuntime(t, model)
 	defer func() {
 		gate.release()
 		releaseModel()
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
 	}()
 	gate.install(t, home)
 	ctx := protocolLifecycleContext(t.Context())
@@ -106,8 +103,7 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 		t.Errorf("the original Run has %d durable cancellation controls, want one", controls)
 	}
 	gate.drop(t, home)
-	restarted, _ := openProtocolRuntime(t, newReplyStub("the canceled Run must remain settled"))
-	defer restarted.Close()
+	restarted, _, _ := openProtocolRuntime(t, newReplyStub("the canceled Run must remain settled"))
 	reply, err := restarted.Endpoint().Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, originalKey)
 	if err != nil {
 		t.Fatalf("the original cancellation receipt did not survive restart: %v", err)
@@ -126,7 +122,7 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
-	host, api, stores := openProtocolRuntimeWithStores(t, model)
+	host, api, stores := openProtocolRuntime(t, model)
 	reserved, continueCancellation := make(chan struct{}), make(chan struct{})
 	competingReserved, continueCompeting := make(chan struct{}), make(chan struct{})
 	releaseCompeting := sync.OnceFunc(func() { close(continueCompeting) })
@@ -135,9 +131,6 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 		releaseCancellation()
 		releaseCompeting()
 		releasePark()
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
 	}()
 	ctx := protocolLifecycleContext(t.Context())
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
@@ -192,16 +185,13 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
-	host, api, stores := openProtocolRuntimeWithStores(t, model)
+	host, api, stores := openProtocolRuntime(t, model)
 	reserved, continueCancellation := make(chan struct{}), make(chan struct{})
 	releaseCancellation := sync.OnceFunc(func() { close(continueCancellation) })
 	releaseModel := sync.OnceFunc(func() { close(model.releaseFirstCall) })
 	t.Cleanup(func() {
 		releaseCancellation()
 		releaseModel()
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
 	})
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{

@@ -65,11 +65,6 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	}
 	cfg.modelProviders = testChatResolver(client)
 	host, api := buildProtocolRuntime(t, cfg, cfg.stores.DataDirectory)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	if err := cfg.stores.ApprovalModes.SetDefaultMode(t.Context(), approval.ModeYolo); err != nil {
 		t.Fatal(err)
 	}

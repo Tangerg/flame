@@ -30,11 +30,6 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 		return accounting.NewCost(.25)
 	}}
 	host, api := buildProtocolRuntime(t, cfg, home)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "known then unknown consumption"})
 	if err != nil {
@@ -85,8 +80,7 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE runs SET usage = json_set(usage,'$.total',json_object()) WHERE run_id = ?`, started.RunID); err == nil {
 		t.Fatal("SQLite accepted a second total for an attributed Run")
 	}
-	reopened, reader := openProtocolRuntime(t, newReplyStub("unused"))
-	defer reopened.Close()
+	reopened, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	restored, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
 	if err != nil || restored.Metrics.Usage == nil || restored.Metrics.Usage.CostUSD != nil || restored.Metrics.Usage.InputTokens != 7 || restored.Metrics.Steps != 2 {
 		t.Fatalf("restart changed committed consumption: %+v %v", restored.Metrics, err)

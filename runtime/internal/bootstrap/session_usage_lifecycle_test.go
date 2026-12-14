@@ -21,12 +21,7 @@ import (
 
 func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
-	host, api, stores := openProtocolRuntimeWithStores(t, newReplyStub("unused"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, stores := openProtocolRuntime(t, newReplyStub("unused"))
 	endpoint := host.Endpoint()
 	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
 	created := endpoint.Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{}, options)

@@ -18,12 +18,7 @@ func TestUsageOnlyResponsePersistsCompletedCallAndRejectedRun(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := &usageOnlyProviderModel{}
-	host, api := openProtocolRuntime(t, model)
-	defer func() {
-		if err := host.Close(); err != nil {
-			t.Errorf("close Runtime: %v", err)
-		}
-	}()
+	_, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "usage without content",
@@ -94,12 +89,7 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := &providerFailureThenReplyModel{}
-	host, api := openProtocolRuntime(t, model)
-	defer func() {
-		if err := host.Close(); err != nil {
-			t.Errorf("close Runtime: %v", err)
-		}
-	}()
+	_, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "provider failure recovery",

@@ -82,7 +82,6 @@ func TestScheduleRecoveryCrashHelper(t *testing.T) {
 		return
 	}
 	host, api := buildProtocolRuntime(t, cfg, home)
-	defer host.Close()
 	if phase == testsupport.ScheduleCrashCommit || phase == testsupport.ScheduleCrashEdited {
 		startOriginalScheduleCreate(t, host, api, home, phase)
 		t.Fatal("original result was not withheld")

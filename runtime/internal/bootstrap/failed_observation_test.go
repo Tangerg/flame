@@ -29,11 +29,6 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 	cfg := protocolRuntimeConfig(t, stores, incompleteObservationModel{})
 	cfg.modelProviders = observationResolver{modelProviderAdapters: cfg.modelProviders}
 	host, api := buildProtocolRuntime(t, cfg, home)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
 	if err != nil {
@@ -54,12 +49,7 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened, reader := openProtocolRuntime(t, newReplyStub("unused"))
-	defer func() {
-		if err := reopened.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	current, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
 	if err != nil || current.Outcome == nil || current.Outcome.Type != runoutcome.Failed {
 		t.Fatalf("reopened run=%+v error=%v", current, err)

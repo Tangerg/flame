@@ -28,13 +28,8 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 		childEntered: make(chan string, 2), confirmed: true,
 	}.Call)}
 	stores, reserving, releaseReservation := holdChildCommitReply(t, home, "AFTER INSERT ON child_run_start_reservations")
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
-	defer func() {
-		releaseReservation()
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	_, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	defer releaseReservation()
 	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "cancel the root during child reservation",
@@ -74,13 +69,8 @@ func TestListedChildAcceptsCancellationBeforeItsStartReply(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	stores, committed, release := holdChildCommitReply(t, home, "AFTER INSERT ON runs WHEN NEW.parent_run_id != ''")
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, cancelableActiveChildModel(make(chan struct{}))), home)
-	defer func() {
-		release()
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	_, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, cancelableActiveChildModel(make(chan struct{}))), home)
+	defer release()
 	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	child := startCancelableActiveChild(t, ctx, api, committed, home)
 	const reason = "cancel the delegate just listed"

@@ -124,13 +124,8 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 					return nil, ctx.Err()
 				}
 			})}
-			host, api := openProtocolRuntime(t, model)
+			host, api, _ := openProtocolRuntime(t, model)
 			activateSessionTitles(&poMCPRuntime{t: t, Instance: host, api: api})
-			t.Cleanup(func() {
-				if err := host.Close(); err != nil {
-					t.Error(err)
-				}
-			})
 			ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 			defer cancel()
 			if _, err := api.SetUtilityRole(ctx, protocol.UtilityRole{Provider: "anthropic", Model: "claude-opus-5"}); err != nil {

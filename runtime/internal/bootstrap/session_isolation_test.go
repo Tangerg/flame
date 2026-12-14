@@ -11,12 +11,7 @@ func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	ctx := protocolLifecycleContext(t.Context())
 
-	instance, api := openProtocolRuntime(t, newReplyStub("ok"))
-	t.Cleanup(func() {
-		if err := instance.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, _ := openProtocolRuntime(t, newReplyStub("ok"))
 
 	created, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "isolation",

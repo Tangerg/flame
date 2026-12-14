@@ -83,7 +83,6 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	cfg := protocolRuntimeConfigWithRunner(t, stores, model, runner)
 	cfg.approvalMode = approval.ModeSafe
 	host, api := buildProtocolRuntime(t, cfg, home)
-	defer host.Close()
 	if probe != "" {
 		startUnrelatedRecoveryProbe(t, api, home, probe, probeStarted)
 	}
@@ -124,7 +123,6 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 		cfg = protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
 		cfg.approvalMode = approval.ModeSafe
 		restarted, _ := buildProtocolRuntime(t, cfg, home)
-		defer restarted.Close()
 		endpoint = restarted.Endpoint()
 		stored, found, err := stores.Interrupts.Get(ctx, testsupport.MustRunID(started.RunID))
 		if err != nil || !found {
@@ -226,12 +224,7 @@ func TestAcceptedContinuationDoesNotRepeatAnUnacknowledgedTool(t *testing.T) {
 
 	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
 	cfg.approvalMode = approval.ModeSafe
-	host, api := buildProtocolRuntime(t, cfg, home)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api := buildProtocolRuntime(t, cfg, home)
 	runID := bindings[0].RootRunID()
 	waitForProtocolRunTerminal(t, acceptedCrashContext(t), api, runID.String())
 	result, err := api.GetRun(t.Context(), protocol.GetRunRequest{RunID: runID.String()})
@@ -269,11 +262,6 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
 	cfg.approvalMode = approval.ModeSafe
 	host, api := buildProtocolRuntime(t, cfg, home)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	waitForProtocolRunTerminal(t, acceptedCrashContext(t), api, accepted.RootRunID().String())
 	endpoint := host.Endpoint()
 	lookup := protocol.GetRunAcceptanceRequest{Namespace: endpoint.StoreNamespace(), Key: acceptedCommandKey, Operation: protocol.RunCommandResume}
@@ -318,8 +306,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	cold, api := openProtocolRuntime(t, acceptedCrashModel(t, home))
-	t.Cleanup(func() { _ = cold.Close() })
+	_, api, _ = openProtocolRuntime(t, acceptedCrashModel(t, home))
 	after, err := api.GetRun(t.Context(), protocol.GetRunRequest{RunID: accepted.RootRunID().String()})
 	if err != nil || !reflect.DeepEqual(after, value) {
 		t.Fatalf("terminal changed: %+v, %v", after, err)
@@ -366,8 +353,7 @@ func TestResumeAcceptanceRollbackSurvivesAbruptRestart(t *testing.T) {
 	}
 	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
 	cfg.approvalMode = approval.ModeSafe
-	host, api := buildProtocolRuntime(t, cfg, home)
-	t.Cleanup(func() { _ = host.Close() })
+	_, api := buildProtocolRuntime(t, cfg, home)
 	pending, err := api.ListInterrupts(acceptedCrashContext(t), protocol.ListInterruptsRequest{})
 	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
 		t.Fatalf("rolled back prompt=%+v,%v", pending, err)

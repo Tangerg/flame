@@ -43,8 +43,7 @@ func TestSkillMoveCrashHelper(t *testing.T) {
 		}); err != nil {
 		t.Fatal(err)
 	}
-	host, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	defer host.Close()
+	host, _, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	cut := "BEFORE UPDATE OF payload ON idempotency_records"
 	if point == skillMoveBeforeRename {
 		cut = "AFTER INSERT ON pending_skill_move"
@@ -206,12 +205,7 @@ func crashSkillMove(t *testing.T, method delivery.Name, point string) (source, d
 
 func restartAfterSkillMove(t *testing.T) *delivery.Endpoint {
 	t.Helper()
-	host, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, _, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	return host.Endpoint()
 }
 

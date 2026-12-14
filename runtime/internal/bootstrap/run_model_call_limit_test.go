@@ -25,8 +25,7 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 		delegations: []chat.Part{chat.NewToolCallPart(child)}, expectedResults: []string{child.ID},
 		releaseA: proceed, calls: &calls,
 	}.Call)}
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() { _ = host.Close() })
+	host, api, _ := openProtocolRuntime(t, model)
 	meta := protocol.RequestMeta{
 		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{
@@ -61,7 +60,7 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	host, api = openProtocolRuntime(t, model)
+	host, api, _ = openProtocolRuntime(t, model)
 	replay, err := start(startInput(limit)).Response[*protocol.StartRunResponse](string(delivery.RunsStart))
 	if err != nil || *replay != *ack {
 		t.Fatalf("retried start changed the accepted Run: %+v, %v", replay, err)
@@ -143,8 +142,7 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 		delegations:     []chat.Part{chat.NewToolCallPart(delegate)},
 		expectedResults: []string{delegate.ID}, releaseA: done, calls: &calls,
 	}.Call)}
-	host, api := openProtocolRuntime(t, model)
-	t.Cleanup(func() { _ = host.Close() })
+	host, api, _ := openProtocolRuntime(t, model)
 	meta := protocol.RequestMeta{
 		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{

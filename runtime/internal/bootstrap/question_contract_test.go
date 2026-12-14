@@ -26,11 +26,6 @@ func TestQuestionContractRejectsTheSameFieldAndPersistsExplicitSkips(t *testing.
 		t.Fatal(err)
 	}
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	options := runCommandOptions(host.Endpoint(), acceptedCommandKey, protocol.InterruptQuestion)
 
 	ctx := delivery.WithRequestMeta(t.Context(), options.RequestMeta)
@@ -131,11 +126,6 @@ func TestQuestionContractRejectsTheSameFieldAndPersistsExplicitSkips(t *testing.
 		t.Fatal(err)
 	}
 	second, cold := buildProtocolRuntime(t, protocolRuntimeConfig(t, reopened, model), home)
-	t.Cleanup(func() {
-		if err := second.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	assertItems := func(api *delivery.Handler, scope protocol.ItemListScope) {
 		t.Helper()
 		items, err := api.ListItems(ctx, protocol.ListItemsRequest{Scope: scope})

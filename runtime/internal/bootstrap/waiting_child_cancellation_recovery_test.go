@@ -125,7 +125,6 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 		continued, finish = make(chan struct{}), make(chan struct{})
 	}
 	host, api, stores := openWaitingChildCrashRuntime(t, singleWaitingChildModel(continued, finish))
-	defer host.Close()
 	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "cancel the last waiting child",
@@ -221,12 +220,7 @@ func testReleasedChildCancellation(t *testing.T, cut string) {
 	if cut == waitingChildRetirementRefused {
 		questionCrashDatabase(t, home, "DROP TRIGGER waiting_child_cancel_retirement")
 	}
-	host, api, stores := openProtocolRuntimeWithStores(t, singleWaitingChildModel(nil, nil))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, stores := openProtocolRuntime(t, singleWaitingChildModel(nil, nil))
 	runtimeCtx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	parent, err := api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.RootID})
 	if err != nil || parent.Outcome == nil || parent.Outcome.Type != runoutcome.Lost {
@@ -267,12 +261,7 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 		t.Fatal("the cancellation did not commit the original continuation Segment")
 	}
 	continued, finish := make(chan struct{}), make(chan struct{})
-	host, api := openProtocolRuntime(t, singleWaitingChildModel(continued, finish))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, _ := openProtocolRuntime(t, singleWaitingChildModel(continued, finish))
 	runtimeCtx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	waitForSignal(t, continued, "surviving parent's model turn")
 	parent, err := api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.RootID})

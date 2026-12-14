@@ -30,15 +30,21 @@ func (noMaintenance) Maintain(
 	return nil
 }
 
-func openProtocolRuntime(t *testing.T, model chat.Model) (*Instance, *delivery.Handler) {
+func openProtocolRuntime(t *testing.T, model chat.Model) (*Instance, *delivery.Handler, *persistence.Bundle) {
 	t.Helper()
-	dataDirectory := os.Getenv("FLAME_HOME")
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: dataDirectory, ValidateDirectory: persistencefixture.UnleasedDirectory})
+	stores := openProtocolStores(t)
+	cfg := protocolRuntimeConfig(t, stores, model)
+	host, api := buildProtocolRuntime(t, cfg, stores.DataDirectory)
+	return host, api, stores
+}
+
+func openProtocolStores(t *testing.T) *persistence.Bundle {
+	t.Helper()
+	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: os.Getenv("FLAME_HOME"), ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
 		t.Fatalf("open persistence: %v", err)
 	}
-	cfg := protocolRuntimeConfig(t, stores, model)
-	return buildProtocolRuntime(t, cfg, stores.DataDirectory)
+	return stores
 }
 
 func testDistributionPreset(t *testing.T) distributionPreset {
@@ -60,9 +66,13 @@ func protocolRuntimeConfigWithRunner(t *testing.T, stores *persistence.Bundle, m
 	t.Helper()
 	client, err := chatclient.New(model)
 	if err != nil {
-		_ = stores.Close()
-		t.Fatalf("build chat client: %v", err)
+		t.Fatalf("build chat client: %v; close: %v", err, stores.Close())
 	}
+	return protocolHostConfig(t, stores, testChatResolver(client), runner)
+}
+
+func protocolHostConfig(t *testing.T, stores *persistence.Bundle, providers modelProviderAdapters, runner *managed.Supervisor) assemblyConfig {
+	t.Helper()
 	cfg := composeConfig(
 		config.Settings{DefaultSelection: testsupport.MustModelSelection("anthropic", "claude-test")},
 		stores,
@@ -70,7 +80,7 @@ func protocolRuntimeConfigWithRunner(t *testing.T, stores *persistence.Bundle, m
 		testsupport.CurrentDistribution(t),
 		testDistributionPreset(t),
 	)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = providers
 	cfg.userHome = stores.DataDirectory
 	cfg.defaultWorkspacePath = stores.DataDirectory
 	cfg.maintenance = noMaintenance{}
@@ -83,10 +93,14 @@ func buildProtocolRuntime(t *testing.T, cfg assemblyConfig, cwd string) (*Instan
 	host := assembleTestRuntime(t, cfg)
 	api, err := protocolHandler(host, cwd)
 	if err != nil {
-		_ = host.Close()
-		t.Fatalf("build protocol server: %v", err)
+		t.Fatalf("build protocol server: %v; close: %v", err, host.Close())
 	}
 	startTestRuntime(t, host, api, cfg.stores)
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Errorf("close protocol runtime: %v", err)
+		}
+	})
 	return host, api
 }
 
@@ -125,8 +139,7 @@ func assembleTestRuntimeWithFramework(t *testing.T, cfg assemblyConfig) (*Instan
 		t.Fatalf("build runtime: %v", err)
 	}
 	if recoverStartupErr := host.application.recoverStartup(t.Context()); recoverStartupErr != nil {
-		_ = host.Close()
-		t.Fatalf("recover runtime: %v", recoverStartupErr)
+		t.Fatalf("recover runtime: %v; close: %v", recoverStartupErr, host.Close())
 	}
 	return host, framework
 }

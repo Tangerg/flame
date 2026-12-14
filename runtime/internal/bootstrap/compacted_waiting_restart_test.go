@@ -40,11 +40,6 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	})}
 	first, api, _ := openLongContextRuntime(t, opening)
 	activateContinuityCompaction(t, first)
-	t.Cleanup(func() {
-		if err := first.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "waiting after compaction",
@@ -106,12 +101,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 		}
 		return nil, errors.New("resumed request lost the original question result")
 	})}
-	second, restored, _ := openLongContextRuntime(t, resuming)
-	t.Cleanup(func() {
-		if err := second.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, restored, _ := openLongContextRuntime(t, resuming)
 	parked, err := restored.GetRun(ctx, readRun)
 	if err != nil || !reflect.DeepEqual(parked, waiting) {
 		t.Fatalf("after restart: Run = %+v, want original waiting Run %+v, error = %v", parked, waiting, err)

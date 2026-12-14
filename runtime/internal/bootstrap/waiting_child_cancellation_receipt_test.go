@@ -68,8 +68,7 @@ func TestWaitingChildCancellationReceiptCrashHelper(t *testing.T) {
 	if path == "" {
 		return
 	}
-	host, api, stores := openProtocolRuntimeWithStores(t, waitingSiblingModel())
-	defer host.Close()
+	_, api, stores := openProtocolRuntime(t, waitingSiblingModel())
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
@@ -169,12 +168,7 @@ func TestWaitingChildCancellationRecoversOriginalAcknowledgement(t *testing.T) {
 		t.Fatalf("the original operation did not produce child cancellation: %s", data)
 	}
 
-	host, api := openProtocolRuntime(t, waitingSiblingModel())
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, waitingSiblingModel())
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	answerWaitingSibling(t, ctx, api, want.RootRun.ID, cut)

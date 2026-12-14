@@ -73,7 +73,6 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 		}
 	}
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
-	defer host.Close()
 	endpoint := host.Endpoint()
 	options := runCommandOptions(endpoint, steerCrashKey, protocol.InterruptApproval)
 	input := []protocol.InputBlock{

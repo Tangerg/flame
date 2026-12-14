@@ -81,8 +81,7 @@ func TestActiveRootCancelReceiptCrashHelper(t *testing.T) {
 	}
 	home := os.Getenv("FLAME_HOME")
 	model := newLifecycleModel()
-	host, api, stores := openProtocolRuntimeWithStores(t, model)
-	defer host.Close()
+	_, api, stores := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
 	reserved, proceed := make(chan struct{}), make(chan struct{})
@@ -130,12 +129,7 @@ func TestActiveRootCancellationRecoversItsOriginalReceipt(t *testing.T) {
 		t.Fatalf("the canceled root has %d host controls, want one", controls)
 	}
 
-	host, api := openProtocolRuntime(t, newReplyStub("the original Run already finished"))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	host, api, _ := openProtocolRuntime(t, newReplyStub("the original Run already finished"))
 	ctx := protocolLifecycleContext(t.Context())
 	terminal, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: original.Run.ID})
 	if err != nil || terminal.Outcome == nil || terminal.Outcome.Type != runoutcome.Canceled ||
@@ -189,12 +183,7 @@ func testActiveRootCancellationReceiptRefusal(t *testing.T, waitForTimeout bool)
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
-	host, api, stores := openProtocolRuntimeWithStores(t, model)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	_, api, stores := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
 	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_live_cancel_receipt BEFORE UPDATE OF payload ON idempotency_records

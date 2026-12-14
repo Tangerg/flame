@@ -33,13 +33,10 @@ func TestActiveChildCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 		<-modelReturn
 		return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
 	})
-	host, api := openProtocolRuntime(t, model)
+	host, api, _ := openProtocolRuntime(t, model)
 	defer func() {
 		gate.release()
 		releaseModel()
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
 	}()
 	gate.install(t, home)
 	meta := waitingChildCancellationMeta()
@@ -86,8 +83,7 @@ func TestActiveChildCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 		t.Errorf("the child has %d durable cancellation controls, want one", controls)
 	}
 	gate.drop(t, home)
-	restarted, cold := openProtocolRuntime(t, newReplyStub("the canceled child is already terminal"))
-	defer restarted.Close()
+	restarted, cold, _ := openProtocolRuntime(t, newReplyStub("the canceled child is already terminal"))
 	reply, err := restarted.Endpoint().Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, originalKey)
 	if err != nil {
 		t.Errorf("the original child receipt did not survive restart: %v", err)
@@ -136,7 +132,7 @@ func TestLiveChildCancellationJoinsAnInFlightPark(t *testing.T) {
 			return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
 		}
 	})
-	host, api, stores := openProtocolRuntimeWithStores(t, model)
+	host, api, stores := openProtocolRuntime(t, model)
 	competingReserved, continueCompeting := make(chan struct{}), make(chan struct{})
 	releaseCompeting := sync.OnceFunc(func() { close(continueCompeting) })
 	defer func() {
@@ -144,9 +140,6 @@ func TestLiveChildCancellationJoinsAnInFlightPark(t *testing.T) {
 		releaseCompeting()
 		releasePark()
 		releaseQuestion()
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
 	}()
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)

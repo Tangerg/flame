@@ -92,7 +92,6 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()), home)
-	defer host.Close()
 	options := runCommandOptions(host.Endpoint(), acceptedCommandKey, protocol.InterruptQuestion)
 
 	options.RequestMeta.ClientCapabilities.Features = map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}
@@ -171,8 +170,7 @@ func TestParallelQuestionsSurvivePartialAndCompleteAnswerDeliveryCrash(t *testin
 				t.Fatalf("accepted continuation = %+v, %v", bindings, err)
 			}
 			accepted := bindings[0]
-			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()), home)
-			t.Cleanup(func() { _ = host.Close() })
+			_, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()), home)
 			waitForProtocolRunTerminal(t, t.Context(), api, accepted.RootRunID().String())
 			snapshot, err := api.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: accepted.SessionID.String(), IncludeDescendants: true})
 			if err != nil {
