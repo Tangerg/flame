@@ -158,9 +158,9 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	if refused.Failure == nil && refused.Value.(*protocol.CallPluginResponse).Failure == nil {
 		t.Fatal("a new event exceeded the Project's daily admission limit")
 	}
-	page := readSchedulePage(r, protocol.PageQuery{})
-	if len(page.Data) != 1 || generatedInteger(t, page.Data[0].Revision) != generatedInteger(t, saved.Revision)+1 {
-		t.Fatalf("private acknowledgement did not advance exactly once: %+v", page.Data)
+	page := readSchedulePage(r)
+	if len(page.Rows) != 1 || generatedInteger(t, page.Rows[0].Revision) != generatedInteger(t, saved.Revision)+1 {
+		t.Fatalf("private acknowledgement did not advance exactly once: %+v", page.Rows)
 	}
 	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.Session])
 	if len(sessions.Data) != 0 {

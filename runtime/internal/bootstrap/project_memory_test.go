@@ -51,16 +51,10 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	pinned := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{
 		Scope: memorycontract.AddV3InputScopeProject, Project: &payments.ID, Content: pinnedFact,
 	}), "payments-note")
-	update := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeProject, Project: &payments.ID})
-	pinInput, err := json.Marshal(memorycontract.UpdateV3Input{Id: string(pinned.Id), ExpectedRevision: pinned.Revision, Pinned: new(true)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	update.Route.Method, update.Input = memorycontract.UpdateV3Method, string(pinInput)
-	pinReply := r.must(delivery.PluginsCall, update, "pin-payments-note").(*protocol.CallPluginResponse)
-	if pinReply.Failure != nil {
-		t.Fatal(pinReply.Failure)
-	}
+	update := r.selectedRequest("memory", memorycontract.CapabilityJSON, memorycontract.UpdateV3Method, memorycontract.UpdateV3Input{
+		Id: string(pinned.Id), ExpectedRevision: pinned.Revision, Pinned: new(true),
+	})
+	pluginOutput[memorycontract.UpdateV3Output](r, update, "pin-payments-note")
 
 	run := func(project *protocol.Project, key, task string) {
 		t.Helper()
@@ -90,7 +84,7 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	listed := func(input memorycontract.ListV3Input) []string {
 		t.Helper()
 		var contents []string
-		for _, item := range readMemoryPage(r, input).Data {
+		for _, item := range readMemoryPage(r, input).Rows {
 			contents = append(contents, item.Content)
 		}
 		return contents

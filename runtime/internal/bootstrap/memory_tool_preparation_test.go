@@ -76,8 +76,8 @@ func TestManagedMemoryToolUsesCapturedWorkspaceWithoutAnEmbeddingRole(t *testing
 				t.Fatal("actual Memory backend tool did not return its original workspace fact")
 			}
 			page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath})
-			if len(page.Data) != 1 || page.Data[0].Content != fact {
-				t.Fatalf("human read did not observe the model's memory owner: %+v", page.Data)
+			if len(page.Rows) != 1 || page.Rows[0].Content != fact {
+				t.Fatalf("human read did not observe the model's memory owner: %+v", page.Rows)
 			}
 		})
 	}

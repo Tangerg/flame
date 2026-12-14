@@ -17,41 +17,16 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func knowledgebaseRequests(t *testing.T, installation *protocol.PluginInstallation) func(string, any) protocol.CallPluginRequest {
 	t.Helper()
 	return installedCapabilityRequests(t, installation, "knowledgebase-operations", testsupport.KnowledgebaseCapabilityJSON)
-}
-
-func installedCapabilityRequests(t *testing.T, installation *protocol.PluginInstallation, contribution, descriptor string) func(string, any) protocol.CallPluginRequest {
-	t.Helper()
-	contract, err := plugincontract.ParseCapability([]byte(descriptor))
-	if err != nil {
-		t.Fatal(err)
-	}
-	route := protocol.PluginCallRoute{
-		InstallationID: installation.ID, Digest: installation.Selected.Digest, Contribution: contribution,
-		Contract: contract.Identity().String(), Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
-	}
-	return func(method string, input any) protocol.CallPluginRequest {
-		t.Helper()
-		encoded, err := framevalue.EncodeJSON(input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		request := protocol.CallPluginRequest{Route: route, Input: encoded.String()}
-		request.Route.Method = method
-		return request
-	}
 }
 
 func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {

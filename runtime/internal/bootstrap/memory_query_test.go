@@ -1,107 +1,29 @@
 package bootstrap
 
 import (
-	json "encoding/json/v2"
 	"slices"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func memoryQuery(r *poMCPRuntime, input memorycontract.ListV3Input) (protocol.CallPluginRequest, error) {
-	providers := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
-	installations := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
-	contracts, err := plugincontract.ParseCapability([]byte(memorycontract.CapabilityJSON))
-	if err != nil {
-		return protocol.CallPluginRequest{}, err
-	}
-	encoded, err := json.Marshal(input)
-	if err != nil {
-		return protocol.CallPluginRequest{}, err
-	}
-	for _, provider := range providers.Data {
-		if provider.Role != "memory" {
-			continue
-		}
-		for _, installation := range installations.Data {
-			if installation.ID != provider.InstallationID {
-				continue
-			}
-			if !installation.Enabled {
-				return protocol.CallPluginRequest{}, protocol.ErrPluginUnavailable
-			}
-			return protocol.CallPluginRequest{
-				Route: protocol.PluginCallRoute{
-					InstallationID: installation.ID,
-					Digest:         installation.Selected.Digest,
-					Contribution:   provider.Contribution,
-					Contract:       string(contracts.Identity().Bytes()),
-					Method:         memorycontract.ListV3Method,
-					Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
-				},
-				Input: string(encoded),
-			}, nil
-		}
-	}
-	return protocol.CallPluginRequest{}, protocol.ErrPluginUnavailable
-}
-
-func memoryQueryResult(r *poMCPRuntime, input memorycontract.ListV3Input) protocol.OperationResult {
-	request, err := memoryQuery(r, input)
-	if err != nil {
-		return protocol.OperationResult{Failure: protocol.ProjectError(err)}
-	}
-	return r.Endpoint().Invoke(r.t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-}
-
-func readMemoryPage(r *poMCPRuntime, input memorycontract.ListV3Input) *protocol.Page[*memorycontract.ListV3OutputItem] {
+func readMemoryPage(r *poMCPRuntime, input memorycontract.ListV3Input) *memorycontract.ListV3Output {
 	r.t.Helper()
-	result := memoryQueryResult(r, input)
-	if result.Failure != nil {
-		r.t.Fatal(result.Failure)
-	}
-	reply := result.Value.(*protocol.CallPluginResponse)
-	if reply.Failure != nil {
-		r.t.Fatal(reply.Failure)
-	}
-	var page memorycontract.ListV3Output
-	if err := json.Unmarshal([]byte(reply.Output), &page); err != nil {
-		r.t.Fatal(err)
-	}
-	return protocol.NewPageWithCursor(page.Rows, page.NextCursor)
+	request := r.selectedRequest("memory", memorycontract.CapabilityJSON, memorycontract.ListV3Method, input)
+	return pluginOutput[memorycontract.ListV3Output](r, request, "")
 }
 
 func memoryAddRequest(r *poMCPRuntime, input memorycontract.AddV3Input) protocol.CallPluginRequest {
 	r.t.Helper()
-	request, err := memoryQuery(r, memorycontract.ListV3Input{})
-	if err != nil {
-		r.t.Fatal(err)
-	}
-	encoded, err := json.Marshal(input)
-	if err != nil {
-		r.t.Fatal(err)
-	}
-	request.Route.Method, request.Input = memorycontract.AddV3Method, string(encoded)
-	return request
+	return r.selectedRequest("memory", memorycontract.CapabilityJSON, memorycontract.AddV3Method, input)
 }
 
 func mustMemoryAdd(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *memorycontract.AddV3OutputItem {
 	r.t.Helper()
-	reply := r.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
-	if reply.Failure != nil {
-		r.t.Fatal(reply.Failure)
-	}
-	var result memorycontract.AddV3Output
-	if err := json.Unmarshal([]byte(reply.Output), &result); err != nil {
-		r.t.Fatal(err)
-	}
+	result := pluginOutput[memorycontract.AddV3Output](r, request, key)
 	if result.Item == nil {
 		r.t.Fatal("memory add returned no created item")
 	}

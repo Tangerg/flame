@@ -31,8 +31,8 @@ func TestMissingOwnerReceiptNeverResubmitsAnUnconfirmedCommand(t *testing.T) {
 		t.Fatalf("missing receipt was settled or resubmitted: %v", failure)
 	}
 	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
-	if len(page.Data) != 0 {
-		t.Fatalf("receipt lookup executed the original mutation: %+v", page.Data)
+	if len(page.Rows) != 0 {
+		t.Fatalf("receipt lookup executed the original mutation: %+v", page.Rows)
 	}
 	assertUnresolvedInstallationIsHeld(t, r, installed)
 }
@@ -82,12 +82,12 @@ func TestObservedCommandNeverRetargetsToReplacementProvider(t *testing.T) {
 		t.Fatalf("old identity adopted replacement provider: %v", replay.Failure)
 	}
 	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
-	if len(page.Data) != 0 {
-		t.Fatalf("old command mutated replacement owner: %+v", page.Data)
+	if len(page.Rows) != 0 {
+		t.Fatalf("old command mutated replacement owner: %+v", page.Rows)
 	}
 	created := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "original provider's fact"}), "new-command")
 	page = readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
-	if len(page.Data) != 1 || generatedJSON(t, page.Data[0]) != generatedJSON(t, created) {
-		t.Fatalf("new command did not use replacement owner: %+v", page.Data)
+	if len(page.Rows) != 1 || generatedJSON(t, page.Rows[0]) != generatedJSON(t, created) {
+		t.Fatalf("new command did not use replacement owner: %+v", page.Rows)
 	}
 }

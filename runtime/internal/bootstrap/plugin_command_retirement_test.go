@@ -40,11 +40,11 @@ func TestUnboundInstalledCommandRetiresBeforeLateDelivery(t *testing.T) {
 	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
 		t.Fatalf("late command crossed its retirement: %+v", result)
 	}
-	if page := readSchedulePage(r, protocol.PageQuery{}); len(page.Data) != 0 {
+	if page := readSchedulePage(r); len(page.Rows) != 0 {
 		t.Fatalf("retired command reached the Schedule: %+v", page)
 	}
 	created := readScheduleCreate(r, request, "deliberate-schedule-create")
-	if page := readSchedulePage(r, protocol.PageQuery{}); len(page.Data) != 1 || page.Data[0].Id != created.Id {
+	if page := readSchedulePage(r); len(page.Rows) != 1 || page.Rows[0].Id != created.Id {
 		t.Fatalf("fresh command did not create exactly its Schedule: %+v", page)
 	}
 }

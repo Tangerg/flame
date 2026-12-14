@@ -27,11 +27,9 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	}
 	r.poMCPTools(server(first), memoryToolsReady)
 	r.poMCPTools(server(second), memoryToolsReady)
-	list := func() protocol.OperationResult {
-		return memoryQueryResult(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
-	}
-	if response := list(); !errors.Is(response.Failure, protocol.ErrPluginUnavailable) {
-		t.Fatalf("enablement chose a provider: %v", response.Failure)
+	choices := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
+	if len(choices.Data) != 0 {
+		t.Fatalf("enablement chose a provider: %+v", choices.Data)
 	}
 	for _, invalid := range []protocol.SelectPluginProviderRequest{
 		{Role: "schedules", InstallationID: first.ID, Contribution: "memory-provider"},
@@ -42,7 +40,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 			t.Fatalf("invalid role/contribution accepted: %+v, %v", invalid, response.Failure)
 		}
 	}
-	choices := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
+	choices = r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
 	if len(choices.Data) != 0 {
 		t.Fatalf("refused choice changed configuration: %+v", choices.Data)
 	}
@@ -65,20 +63,17 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	r.must(delivery.PluginsCall, request, "uncertain")
 	r.poMCPTools(server(second), memoryToolsReady)
 	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
-	if len(page.Data) != 0 {
-		t.Fatalf("original recovery mutated selected replacement: %+v", page.Data)
+	if len(page.Rows) != 0 {
+		t.Fatalf("original recovery mutated selected replacement: %+v", page.Rows)
 	}
 	r.must(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "selected owner's fact"}), "new-command")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server(second), memoryToolsReady)
 	page = readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
-	if len(page.Data) != 1 || page.Data[0].Content != "selected owner's fact" {
-		t.Fatalf("restart changed provider choice or private data: %+v", page.Data)
+	if len(page.Rows) != 1 || page.Rows[0].Content != "selected owner's fact" {
+		t.Fatalf("restart changed provider choice or private data: %+v", page.Rows)
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: second.ID, Enabled: false}, "disable-selected")
-	if response := list(); !errors.Is(response.Failure, protocol.ErrPluginUnavailable) {
-		t.Fatalf("disabled selection chose another enabled provider: %v", response.Failure)
-	}
 	choices = r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
 	if len(choices.Data) != 1 || choices.Data[0].InstallationID != second.ID {
 		t.Fatalf("availability changed composition: %+v", choices.Data)

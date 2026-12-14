@@ -97,7 +97,7 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 		t.Fatalf("original refusal evidence = %q, %v", reason, err)
 	}
 	updated := r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
-		Id: saved.Id, ExpectedRevision: readSchedulePage(r, protocol.PageQuery{}).Data[0].Revision, Cwd: &newWorkspace,
+		Id: saved.Id, ExpectedRevision: readSchedulePage(r).Rows[0].Revision, Cwd: &newWorkspace,
 	}), "repair-schedule-workspace").(*protocol.CallPluginResponse)
 	if updated.Failure != nil {
 		t.Fatal(updated.Failure)
@@ -196,15 +196,15 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("captured scheduled Run did not complete: %+v, %v", finished, err)
 	}
-	page := readSchedulePage(r, protocol.PageQuery{})
-	if len(page.Data) != 1 || page.Data[0].Id != saved.Id || page.Data[0].LatestRun == nil || page.Data[0].NextRunAt == nil {
+	page := readSchedulePage(r)
+	if len(page.Rows) != 1 || page.Rows[0].Id != saved.Id || page.Rows[0].LatestRun == nil || page.Rows[0].NextRunAt == nil {
 		t.Fatalf("schedule did not retain its firing acceptance: %+v", page)
 	}
-	result := page.Data[0].LatestRun
+	result := page.Rows[0].LatestRun
 	if result == nil || result.RunId != runID || result.SessionId != sessionID {
 		t.Fatalf("catalog result does not identify the accepted cron occurrence: %+v", result)
 	}
-	if next, err := time.Parse(time.RFC3339Nano, string(*page.Data[0].NextRunAt)); err != nil || !next.After(due) {
+	if next, err := time.Parse(time.RFC3339Nano, string(*page.Rows[0].NextRunAt)); err != nil || !next.After(due) {
 		t.Fatalf("schedule did not advance past its accepted occurrence: %v, %v", next, err)
 	}
 }

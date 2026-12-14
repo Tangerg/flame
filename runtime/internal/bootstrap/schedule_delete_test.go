@@ -29,6 +29,12 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Title: "Reviewed schedule", Instructions: "Inspect reviewed work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), "create-schedule")
+	requireReplayablePluginRefusal(t, r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
+		Instructions: "Inspect progress", TimeZone: "UTC",
+	}), "invalid_cron")
+	requireReplayablePluginRefusal(t, r, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
+		Id: saved.Id, ExpectedRevision: saved.Revision, ProjectId: new("two words"),
+	}), "invalid_project")
 	const updatedTitle = "Edited after delete confirmation opened"
 	update := scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
 		Id: saved.Id, ExpectedRevision: saved.Revision, Title: new(updatedTitle),
@@ -47,16 +53,16 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 	if refused.Failure == nil || refused.Failure.Code != "revision" {
 		t.Fatalf("stale confirmation deleted the newer schedule: %+v", refused)
 	}
-	page := readSchedulePage(r, protocol.PageQuery{})
-	if len(page.Data) != 1 || page.Data[0].Title != updatedTitle {
+	page := readSchedulePage(r)
+	if len(page.Rows) != 1 || page.Rows[0].Title != updatedTitle {
 		t.Fatalf("updated definition was lost: %+v", page)
 	}
-	current := page.Data[0]
+	current := page.Rows[0]
 	accepted := readScheduleDeletion(r, scheduleDeleteRequest(r, current.Id, current.Revision), "delete-current-schedule")
 	if accepted.Id != current.Id || generatedInteger(t, accepted.Revision) != generatedInteger(t, current.Revision) {
 		t.Fatalf("deletion acknowledgement = %+v, reviewed definition = %+v", accepted, current)
 	}
-	if page := readSchedulePage(r, protocol.PageQuery{}); len(page.Data) != 0 {
+	if page := readSchedulePage(r); len(page.Rows) != 0 {
 		t.Fatalf("confirmed deletion retained schedule: %+v", page)
 	}
 	if reply := r.must(delivery.PluginsCall, update, "edit-deleted-definition").(*protocol.CallPluginResponse); reply.Failure == nil || reply.Failure.Code != "revision" {
@@ -94,7 +100,7 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 	if accepted.Id != saved.Id || generatedInteger(t, accepted.Revision) != generatedInteger(t, saved.Revision) {
 		t.Fatalf("recovered deletion = %+v, original = %+v", accepted, saved)
 	}
-	if page := readSchedulePage(r, protocol.PageQuery{}); len(page.Data) != 0 {
+	if page := readSchedulePage(r); len(page.Rows) != 0 {
 		t.Fatalf("replayed deletion recreated schedule: %+v", page)
 	}
 	fresh := r.must(delivery.PluginsCall, deletion, "another-deletion").(*protocol.CallPluginResponse)
@@ -171,31 +177,17 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	default:
 		t.Fatal("model did not receive the deletion receipt")
 	}
-	if page := readSchedulePage(r, protocol.PageQuery{}); len(page.Data) != 0 {
+	if page := readSchedulePage(r); len(page.Rows) != 0 {
 		t.Fatalf("model tool left confirmed deletion visible: %+v", page)
 	}
 }
 
 func scheduleDeleteRequest(r *poMCPRuntime, id string, revision framevalue.Number) protocol.CallPluginRequest {
 	r.t.Helper()
-	request := scheduleQuery(r, protocol.PageQuery{})
-	input, err := json.Marshal(testsupport.SchedulesDeleteV3Input{Id: id, ExpectedRevision: revision})
-	if err != nil {
-		r.t.Fatal(err)
-	}
-	request.Route.Method, request.Input = testsupport.SchedulesDeleteV3Method, string(input)
-	return request
+	return r.selectedRequest("schedules", testsupport.SchedulesCapabilityJSON, testsupport.SchedulesDeleteV3Method, testsupport.SchedulesDeleteV3Input{Id: id, ExpectedRevision: revision})
 }
 
 func readScheduleDeletion(r *poMCPRuntime, request protocol.CallPluginRequest, key string) testsupport.SchedulesDeleteV3Output {
 	r.t.Helper()
-	reply := r.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
-	if reply.Failure != nil {
-		r.t.Fatal(reply.Failure)
-	}
-	var deleted testsupport.SchedulesDeleteV3Output
-	if err := json.Unmarshal([]byte(reply.Output), &deleted, json.RejectUnknownMembers(true)); err != nil {
-		r.t.Fatal(err)
-	}
-	return deleted
+	return *pluginOutput[testsupport.SchedulesDeleteV3Output](r, request, key)
 }

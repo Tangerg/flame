@@ -1,11 +1,9 @@
 package bootstrap
 
 import (
-	json "encoding/json/v2"
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -19,20 +17,10 @@ func TestMemoryEditSurvivesBackendAndRuntimeRestart(t *testing.T) {
 	item := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeProject, Cwd: cfg.defaultWorkspacePath, Content: "original fact"}), "add-memory")
 	content := "user correction"
 	pinned := true
-	request, err := memoryQuery(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath})
-	if err != nil {
-		t.Fatal(err)
-	}
-	input, err := json.Marshal(memorycontract.UpdateV3Input{Id: string(item.Id), ExpectedRevision: item.Revision, Content: &content, Pinned: &pinned})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Route.Method, request.Input = memorycontract.UpdateV3Method, string(input)
-	reply := r.must(delivery.PluginsCall, request, "edit-memory").(*protocol.CallPluginResponse)
-	var edited memorycontract.UpdateV3Output
-	if err := json.Unmarshal([]byte(reply.Output), &edited); err != nil {
-		t.Fatal(err)
-	}
+	request := r.selectedRequest("memory", memorycontract.CapabilityJSON, memorycontract.UpdateV3Method, memorycontract.UpdateV3Input{
+		Id: string(item.Id), ExpectedRevision: item.Revision, Content: &content, Pinned: &pinned,
+	})
+	edited := pluginOutput[memorycontract.UpdateV3Output](r, request, "edit-memory")
 	if string(edited.Id) != string(item.Id) || edited.Content != content || !edited.Pinned || edited.Origin != memorycontract.UpdateV3OutputOriginUser || edited.Status != memorycontract.UpdateV3OutputStatusActive || string(edited.CreatedAt) != string(item.CreatedAt) {
 		t.Fatalf("edited memory=%+v", edited)
 	}
@@ -40,8 +28,8 @@ func TestMemoryEditSurvivesBackendAndRuntimeRestart(t *testing.T) {
 	r.poMCPTools(&source, memoryToolsReady)
 	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath})
 
-	if len(page.Data) != 1 || generatedJSON(t, page.Data[0]) != generatedJSON(t, edited) {
-		t.Fatalf("restart lost user correction=%+v", page.Data)
+	if len(page.Rows) != 1 || generatedJSON(t, page.Rows[0]) != generatedJSON(t, edited) {
+		t.Fatalf("restart lost user correction=%+v", page.Rows)
 	}
 	replay := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeProject, Cwd: cfg.defaultWorkspacePath, Content: "original fact"}), "add-memory")
 	if replay.Id != item.Id {
