@@ -42,7 +42,7 @@ field names. Use `Command` for an admitted wire document that has no typed
 handler. It decodes the document after the replay check. A completed
 same-key redelivery returns the original reply without preparing or applying
 again. Reusing an identity with a changed method or original input is
-`frame/call.ErrConflict`. A pending receipt remains unconfirmed;
+`frame.ErrConflict`. A pending receipt remains unconfirmed;
 its absence never authorizes an external retry.
 
 `ReadReceipt` and `Receipts` project the original method/input binding

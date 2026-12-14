@@ -47,7 +47,4 @@ or add an analyzer branch to the generic package loader.
 Runtime bootstrap builds both installed executables and exercises their actual
 Core callback route. It verifies original review identity/revision, optional absence
 on disable, reenable, frozen setup authority and explicit collection refresh.
-The root check validates the Reviews module with `GOWORK=off` against the frozen
-module artifacts prepared by `make setup`. Published consumers must select a
-release containing the public SDK; the candidate file proxy is not publication.
-Native component qualification belongs to `make check-native`.
+See [Reviews verification](../README.md#verification) for the installed checks.

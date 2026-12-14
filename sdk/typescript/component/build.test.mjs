@@ -1,10 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  mkdtemp,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -14,234 +9,133 @@ import { parseSync } from "rolldown/utils";
 import { buildComponent } from "./build.mjs";
 import profile from "./runtime-profile.generated.json" with { type: "json" };
 
-test("captures private raw text without evaluating its imports or fetching another module", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "flame-component-text-"));
-  try {
-    const source =
-      '\uFEFFthrow new Error("not executable text: 中文🙂");\r\nimport("unavailable");\n';
-    await writeFile(join(directory, "private.js"), source);
-    const input = join(directory, "entry.js");
-    await writeFile(
-      input,
-      'export { default as source } from "./private.js?raw";',
-    );
-    const output = join(directory, "output");
-    await buildComponent({
-      input,
-      output: join(output, "component.js"),
-      compiler: rolldown,
-    });
-    const bytes = await readFile(join(output, "component.js"));
-    const component = await import(
-      `data:text/javascript;base64,${bytes.toString("base64")}`
-    );
-    assert.equal(component.source, source);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
+async function build(t, entry, files, compiler = rolldown) {
+  const directory = await mkdtemp(join(tmpdir(), "flame-component-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(join(directory, "package.json"), '{"type":"module"}');
+  for (const [name, content] of Object.entries(files)) {
+    await writeFile(join(directory, name), content);
   }
+  const output = join(directory, "output", "component.js");
+  const emitted = await buildComponent({
+    input: join(directory, entry),
+    output,
+    compiler,
+  });
+  const graph = JSON.parse(
+    await readFile(
+      join(directory, "output", profile.moduleGraph.filename),
+      "utf8",
+    ),
+  );
+  assert.deepEqual(graph, emitted.graph);
+  assert.equal(graph.schemaVersion, profile.moduleGraph.schemaVersion);
+  assert.equal(graph.runtimeProfile, profile.profile);
+  assert.equal(graph.entry, "component.js");
+  assert.deepEqual(graph.sharedSpecifiers, []);
+  assert.equal(graph.modules.length, 1);
+  const [root] = graph.modules;
+  assert.equal(root.path, graph.entry);
+  assert.deepEqual(root.imports, []);
+  assert.deepEqual(root.dynamicImports, []);
+  return {
+    output,
+    code: await readFile(output, "utf8"),
+    exports: emitted.exports,
+  };
+}
+
+test("embeds exact PNG, literal and raw text bytes without executing the raw source", async (t) => {
+  const raw =
+    '\uFEFFthrow new Error("not executable text: 中文🙂");\r\nimport("unavailable");\n';
+  const literal = "[ \t\n\r\n中文🙂]";
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lDQAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const { code } = await build(t, "entry.js", {
+    "entry.js": [
+      'export { default as image } from "./pixel.png";',
+      'export { default as raw } from "./private.js?raw";',
+      "export const literal = " + JSON.stringify(literal) + ";",
+    ].join("\n"),
+    "private.js": raw,
+    "pixel.png": png,
+  });
+  assert.doesNotMatch(code, /[ \t]+\r?\n/);
+  const component = await import(
+    "data:text/javascript;base64," + Buffer.from(code).toString("base64")
+  );
+  assert.equal(component.raw, raw);
+  assert.equal(component.literal, literal);
+  assert.match(component.image, /^data:image\/png;base64,/);
+  assert.deepEqual(
+    Buffer.from(await (await fetch(component.image)).arrayBuffer()),
+    png,
+  );
 });
 
-test("refuses invalid UTF-8 text instead of changing its captured contents", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "flame-component-text-"));
-  try {
-    await writeFile(join(directory, "private.js"), Buffer.from([0xff]));
-    const input = join(directory, "entry.js");
-    await writeFile(
-      input,
-      'export { default as source } from "./private.js?raw";',
-    );
-    await assert.rejects(
-      buildComponent({
-        input,
-        output: join(directory, "output/component.js"),
-        compiler: rolldown,
-      }),
-      /encoded data was not valid|encoding utf-8/i,
-    );
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+test("bundles private imports for the Host target and preserves resource disposal", async (t) => {
+  const targets = [];
+  const { code, output, exports } = await build(
+    t,
+    "entry.ts",
+    {
+      "entry.ts":
+        'export { value } from "./value.ts"; export const lazy = () => import("./lazy.ts");',
+      "value.ts": "export const value = 7;",
+      "lazy.ts": `export const value = 9;
+        export function inspect() {
+          const events = [];
+          {
+            using resource = { [Symbol.dispose]() { events.push("released"); } };
+            events.push("used");
+          }
+          return events;
+        }`,
+    },
+    (options) => {
+      targets.push(options.transform.target);
+      return rolldown(options);
+    },
+  );
+  assert.deepEqual(targets, [profile.browserTargets]);
+  assert.deepEqual([...exports].sort(), ["lazy", "value"]);
+  assert.doesNotMatch(code, /value\.ts|lazy\.ts/);
+  assert.deepEqual(parseSync(output, code, { lang: "js" }).errors, []);
+  const component = await import(pathToFileURL(output));
+  assert.equal(component.value, 7);
+  const lazy = await component.lazy();
+  assert.equal(lazy.value, 9);
+  assert.deepEqual(lazy.inspect(), ["used", "released"]);
 });
 
-test("builds private resources for the shared Host target and preserves disposal", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "flame-component-target-"));
-  try {
-    await writeFile(join(directory, "package.json"), '{"type":"module"}');
-    await writeFile(
-      join(directory, "resource.ts"),
-      `export function inspect() {
-        const events = [];
-        {
-          using resource = { [Symbol.dispose]() { events.push("released"); } };
-          events.push("used");
-        }
-        return events;
-      }`,
-    );
-    const input = join(directory, "entry.ts");
-    await writeFile(
-      input,
-      'export const inspect = () => import("./resource.ts").then(module => module.inspect());',
-    );
-    const output = join(directory, "output");
-    const targets = [];
-    await buildComponent({
-      input,
-      output: join(output, "component.js"),
-      compiler(options) {
-        targets.push(options.transform.target);
-        return rolldown(options);
-      },
-    });
-    assert.deepEqual(targets, [profile.browserTargets]);
-    const emitted = join(output, "component.js");
-    const source = await readFile(emitted, "utf8");
-    const parsed = parseSync(emitted, source, { lang: "js" });
-    assert.deepEqual(parsed.errors, []);
-    const component = await import(pathToFileURL(emitted));
-    assert.deepEqual(await component.inspect(), ["used", "released"]);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+test("refuses invalid UTF-8 in captured text", async (t) => {
+  await assert.rejects(
+    build(t, "entry.js", {
+      "entry.js": 'export { default as source } from "./private.js?raw";',
+      "private.js": Buffer.from([0xff]),
+    }),
+    /encoded data was not valid|encoding utf-8/i,
+  );
 });
 
-test("bundles private static and dynamic modules into one captured executable module", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "flame-component-graph-"));
-  try {
-    const input = join(directory, "entry.ts");
-    await writeFile(join(directory, "package.json"), '{"type":"module"}');
-    await writeFile(join(directory, "value.ts"), "export const value = 7;");
-    await writeFile(join(directory, "lazy.ts"), "export const value = 9;");
-    await writeFile(
-      input,
-      'export { value } from "./value.ts"; export const lazy = () => import("./lazy.ts");',
-    );
-    const output = join(directory, "output");
-    const emitted = await buildComponent({
-      input,
-      output: join(output, "component.js"),
-      compiler: rolldown,
-    });
-    assert.deepEqual([...emitted.exports].sort(), ["lazy", "value"]);
-    const graph = JSON.parse(
-      await readFile(join(output, profile.moduleGraph.filename), "utf8"),
-    );
-    assert.deepEqual(graph, emitted.graph);
-    assert.equal(graph.schemaVersion, profile.moduleGraph.schemaVersion);
-    assert.equal(graph.runtimeProfile, profile.profile);
-    assert.equal(graph.entry, "component.js");
-    assert.deepEqual(graph.sharedSpecifiers, []);
-    assert.equal(graph.modules.length, 1);
-    const root = graph.modules.find((module) => module.path === graph.entry);
-    assert.deepEqual(root.imports, []);
-    assert.deepEqual(root.dynamicImports, []);
-    const source = await readFile(join(output, "component.js"));
-    const component = await import(
-      `data:text/javascript;base64,${source.toString("base64")}`
-    );
-    assert.equal(component.value, 7);
-    assert.equal((await component.lazy()).value, 9);
-    assert.doesNotMatch(
-      await readFile(join(output, "component.js"), "utf8"),
-      /value\.ts|lazy\.ts/,
-    );
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("embeds a PNG as exact bytes without a separate unleased asset request", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "flame-component-image-"));
-  try {
-    const png = Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lDQAAAAASUVORK5CYII=",
-      "base64",
-    );
-    await writeFile(join(directory, "pixel.png"), png);
-    await writeFile(join(directory, "package.json"), '{"type":"module"}');
-    const input = join(directory, "entry.js");
-    await writeFile(input, 'export { default as image } from "./pixel.png";');
-    const output = join(directory, "output");
-    const result = await buildComponent({
-      input,
-      output: join(output, "component.js"),
-      compiler: rolldown,
-    });
-    const component = await import(pathToFileURL(join(output, "component.js")));
-    assert.match(component.image, /^data:image\/png;base64,/);
-    assert.deepEqual(
-      Buffer.from(await (await fetch(component.image)).arrayBuffer()),
-      png,
-    );
-    assert.equal(result.graph.modules.length, 1);
-    assert.deepEqual(result.graph.sharedSpecifiers, []);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("refuses a computed dynamic import before publishing an incomplete module graph", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "flame-computed-import-"));
-  try {
-    const input = join(directory, "entry.ts");
-    await writeFile(input, "export const load = (name) => import(name);");
-    await assert.rejects(
-      buildComponent({
-        input,
-        output: join(directory, "output/component.js"),
-        compiler: rolldown,
-      }),
-      /component dynamic imports must name a build-time module/,
-    );
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+test("refuses a computed dynamic import", async (t) => {
+  await assert.rejects(
+    build(t, "entry.ts", {
+      "entry.ts": "export const load = (name) => import(name);",
+    }),
+    /component dynamic imports must name a build-time module/,
+  );
 });
 
 for (const dependency of ["node:fs", "fs", "missing-author-dependency"]) {
-  test(`refuses the unpackaged browser dependency ${dependency}`, async () => {
-    const directory = await mkdtemp(join(tmpdir(), "flame-component-refusal-"));
-    try {
-      const input = join(directory, "entry.ts");
-      await writeFile(
-        input,
-        `import dependency from ${JSON.stringify(dependency)}; export default dependency;`,
-      );
-      await assert.rejects(
-        buildComponent({
-          input,
-          output: join(directory, "output/component.js"),
-          compiler: rolldown,
-        }),
-        /could not resolve/i,
-      );
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
+  test(`refuses the unpackaged browser dependency ${dependency}`, async (t) => {
+    await assert.rejects(
+      build(t, "entry.ts", {
+        "entry.ts": `import dependency from ${JSON.stringify(dependency)}; export default dependency;`,
+      }),
+      /could not resolve/i,
+    );
   });
 }
-
-test("escapes meaningful literal whitespace in distributed modules without trimming data", async () => {
-  const directory = await mkdtemp(
-    join(tmpdir(), "flame-component-whitespace-"),
-  );
-  try {
-    const source = "[ \t\n\r\n中文🙂]";
-    const input = join(directory, "entry.js");
-    await writeFile(input, `export const source = ${JSON.stringify(source)};`);
-    const output = join(directory, "output");
-    await buildComponent({
-      input,
-      output: join(output, "component.js"),
-      compiler: rolldown,
-    });
-    const bytes = await readFile(join(output, "component.js"), "utf8");
-    assert.doesNotMatch(bytes, /[ \t]+\r?\n/);
-    const component = await import(
-      `data:text/javascript;base64,${Buffer.from(bytes).toString("base64")}`
-    );
-    assert.equal(component.source, source);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
