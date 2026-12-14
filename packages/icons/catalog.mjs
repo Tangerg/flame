@@ -491,6 +491,7 @@ export const families = [
     label: "Chart Column",
     group: "Layout",
     tags: ["statistics", "bars"],
+    base: "chart-axes",
   },
   {
     name: "blocks",
@@ -2698,6 +2699,7 @@ export const families = [
     label: "chart line",
     group: "Data",
     tags: ["trend", "analytics"],
+    base: "chart-axes",
   },
   {
     name: "chart-area",
@@ -2705,6 +2707,7 @@ export const families = [
     label: "chart area",
     group: "Data",
     tags: ["analytics", "area"],
+    base: "chart-axes",
   },
   {
     name: "chart-pie",
@@ -2719,6 +2722,7 @@ export const families = [
     label: "chart scatter",
     group: "Data",
     tags: ["analytics", "points"],
+    base: "chart-axes",
   },
   {
     name: "chart-bar",
@@ -2726,6 +2730,7 @@ export const families = [
     label: "chart bar",
     group: "Data",
     tags: ["analytics", "horizontal"],
+    base: "chart-axes",
   },
   {
     name: "trending-up",
@@ -3027,6 +3032,7 @@ export const families = [
     label: "heading 1",
     group: "Typography",
     tags: ["text", "title", "1"],
+    base: "heading-level",
   },
   {
     name: "heading-2",
@@ -3034,6 +3040,7 @@ export const families = [
     label: "heading 2",
     group: "Typography",
     tags: ["text", "title", "2"],
+    base: "heading-level",
   },
   {
     name: "heading-3",
@@ -3041,6 +3048,7 @@ export const families = [
     label: "heading 3",
     group: "Typography",
     tags: ["text", "title", "3"],
+    base: "heading-level",
   },
   {
     name: "heading-4",
@@ -3048,6 +3056,7 @@ export const families = [
     label: "heading 4",
     group: "Typography",
     tags: ["text", "title", "4"],
+    base: "heading-level",
   },
   {
     name: "heading-5",
@@ -3055,6 +3064,7 @@ export const families = [
     label: "heading 5",
     group: "Typography",
     tags: ["text", "title", "5"],
+    base: "heading-level",
   },
   {
     name: "heading-6",
@@ -3062,6 +3072,7 @@ export const families = [
     label: "heading 6",
     group: "Typography",
     tags: ["text", "title", "6"],
+    base: "heading-level",
   },
   {
     name: "align-left",
@@ -3097,6 +3108,7 @@ export const families = [
     label: "indent",
     group: "Typography",
     tags: ["text", "list"],
+    base: "indent-lines",
   },
   {
     name: "outdent",
@@ -3104,6 +3116,7 @@ export const families = [
     label: "outdent",
     group: "Typography",
     tags: ["text", "list"],
+    base: "indent-lines",
   },
   {
     name: "list-ordered",
@@ -3125,6 +3138,7 @@ export const families = [
     label: "list plus",
     group: "Typography",
     tags: ["list", "plus"],
+    base: "list-lines",
   },
   {
     name: "list-minus",
@@ -3132,6 +3146,7 @@ export const families = [
     label: "list minus",
     group: "Typography",
     tags: ["list", "minus"],
+    base: "list-lines",
   },
   {
     name: "list-x",
@@ -3139,6 +3154,7 @@ export const families = [
     label: "list x",
     group: "Typography",
     tags: ["list", "x"],
+    base: "list-lines",
   },
   {
     name: "list-tree",
@@ -3146,6 +3162,7 @@ export const families = [
     label: "list tree",
     group: "Typography",
     tags: ["list", "tree"],
+    base: "list-lines",
   },
   {
     name: "list-todo",
@@ -4129,6 +4146,7 @@ export const families = [
     label: "heart pulse",
     group: "Health",
     tags: ["health", "heartbeat"],
+    base: "heart",
   },
   {
     name: "stethoscope",

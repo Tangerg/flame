@@ -73,6 +73,17 @@ The alert uses Triangle and both zoom actions use Search. Keep the handle,
 corners and outer contour stationary when the action changes. A stroke ending
 at an arrowhead stops just inside its tip to avoid darkening the joint.
 
+Keep the part that identifies an object steady across its states. Image and
+user actions reserve the upper right for the mark. Wireless signal levels
+start at the same dot, audio levels at the same speaker and battery levels
+at the same first cell. Check the whole sequence at 14px as well as at the
+two master sizes. A change in level should be visible in a single color.
+
+Heading levels share the H and baseline. Ordered lists pair a numeral with
+each row. Align chart axes across related views and use the same series for
+the line and area drawings. The smaller column chart keeps two columns to
+leave room for the space between them.
+
 ## Applying the reference examples
 
 The vocabulary includes the standalone object concepts from the closed-contour and natural-proportion figures, the optical-junction studies (`At`, `Globe`, `Flame`, `Send`, `GitMerge`, `Braces`), and the density studies (`Asterisk`, `CubeTransparent`, `FlaskDisabled`, `RadioTower`, `Sparkles`). The rebus and sharp-detail figures inform additional everyday symbols such as `Microphone`, `Database`, `Camera`, `Pointer`, and `FilePdf`. Inspect both Before and After states of the article's interactive studies; the thumbnails show the uncorrected versions. Cursor's logo illustrates the density principle in the original article only.
