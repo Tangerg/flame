@@ -5,19 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestRuntimeHookTrustAndRevocationSurviveRestart(t *testing.T) {
-	t.Setenv("FLAME_PROVIDER", "anthropic")
-	t.Setenv("FLAME_MODEL", "claude-opus-5")
-	t.Setenv("ANTHROPIC_API_KEY", "")
-
-	config := Config{
-		DataDirectory: disttest.TempDirectory(t), DefaultWorkspacePath: disttest.TempDirectory(t),
-		UserHomePath: disttest.TempDirectory(t), ConfigDirectories: []string{disttest.TempDirectory(t)},
-	}
+	config := isolatedConfig(t)
 	if err := os.Mkdir(filepath.Join(config.DefaultWorkspacePath, ".git"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -29,15 +21,7 @@ func TestRuntimeHookTrustAndRevocationSurviveRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	current, err := Open(t.Context(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := current.Close(); err != nil {
-			t.Errorf("close runtime: %v", err)
-		}
-	})
+	current := openTestRuntime(t, config)
 	inspect := func(trusted bool) string {
 		t.Helper()
 		result, err := current.ListHooks(t.Context(), protocol.ListHooksRequest{
@@ -70,13 +54,7 @@ func TestRuntimeHookTrustAndRevocationSurviveRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 		inspect(change.trusted)
-		if err := current.Close(); err != nil {
-			t.Fatal(err)
-		}
-		current, err = Open(t.Context(), config)
-		if err != nil {
-			t.Fatal(err)
-		}
+		current = restartRuntime(t, current, config)
 		inspect(change.trusted)
 	}
 }

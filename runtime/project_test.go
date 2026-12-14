@@ -4,40 +4,26 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 // A Project is how a user finds the same work again: membership must survive a
 // restart, and neither archiving nor leaving may remove or move anything else.
 func TestProjectKeepsItsSessionsAcrossRestartWithoutCascading(t *testing.T) {
-	t.Setenv("FLAME_PROVIDER", "anthropic")
-	t.Setenv("FLAME_MODEL", "claude-opus-5")
-	config := Config{
-		DataDirectory:        disttest.TempDirectory(t),
-		DefaultWorkspacePath: disttest.TempDirectory(t),
-		UserHomePath:         disttest.TempDirectory(t),
-		ConfigDirectories:    []string{disttest.TempDirectory(t)},
-	}
-	rt, err := Open(t.Context(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
+	config := isolatedConfig(t)
+	rt := openTestRuntime(t, config)
 	command := func(key string) protocol.CommandOptions { return protocol.CommandOptions{IdempotencyKey: key} }
 
 	research, err := rt.CreateProject(t.Context(), protocol.CreateProjectRequest{Name: "Payments API"}, command("create-research"))
 	if err != nil {
-		_ = rt.Close()
 		t.Fatal(err)
 	}
 	review, err := rt.CreateProject(t.Context(), protocol.CreateProjectRequest{Name: "Compliance review"}, command("create-review"))
 	if err != nil {
-		_ = rt.Close()
 		t.Fatal(err)
 	}
 	member, err := rt.CreateSession(t.Context(), protocol.CreateSessionRequest{Title: "Compare vendors", ProjectID: research.ID}, command("create-member"))
 	if err != nil {
-		_ = rt.Close()
 		t.Fatal(err)
 	}
 	moved, err := rt.CreateSession(t.Context(), protocol.CreateSessionRequest{Title: "Draft checklist"}, command("create-moved"))
@@ -48,29 +34,18 @@ func TestProjectKeepsItsSessionsAcrossRestartWithoutCascading(t *testing.T) {
 		}, command("join-review"))
 	}
 	if err != nil {
-		_ = rt.Close()
 		t.Fatal(err)
 	}
 	_, err = rt.CreateSession(t.Context(), protocol.CreateSessionRequest{ProjectID: "prj_missing"}, command("create-orphan"))
 	if !errors.Is(err, protocol.ErrProjectNotFound) {
-		_ = rt.Close()
 		t.Fatalf("joining an unknown Project = %v, want project_not_found", err)
 	}
 	if _, err := rt.UpdateProject(t.Context(), protocol.UpdateProjectRequest{
 		ProjectID: research.ID, ExpectedRevision: research.Revision, Archived: new(true),
 	}, command("archive-research")); err != nil {
-		_ = rt.Close()
 		t.Fatal(err)
 	}
-	if err := rt.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	reopened, err := Open(t.Context(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = reopened.Close() })
+	reopened := restartRuntime(t, rt, config)
 	members := func(projectID string) []string {
 		t.Helper()
 		page, err := reopened.ListSessions(t.Context(), protocol.ListSessionsRequest{ProjectID: projectID}, protocol.CallOptions{})

@@ -7,27 +7,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestBundledUsageKeepsItsContractAtAnIndependentInstallationSource(t *testing.T) {
-	t.Setenv("FLAME_PROVIDER", "anthropic")
-	t.Setenv("FLAME_MODEL", "claude-opus-5")
-
-	cfg := Config{
-		DataDirectory: disttest.TempDirectory(t), UserHomePath: disttest.TempDirectory(t),
-		ConfigDirectories: []string{disttest.TempDirectory(t)},
-	}
-	current, err := Open(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := current.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	cfg := isolatedConfig(t)
+	current := openTestRuntime(t, cfg)
 	installed, err := current.ListPlugins(t.Context(), protocol.CallOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -95,14 +80,7 @@ func TestBundledUsageKeepsItsContractAtAnIndependentInstallationSource(t *testin
 	if actual := read(*ordinary); !reflect.DeepEqual(actual, expected) {
 		t.Fatal("withdrawing the bundled installation retargeted the independent resource")
 	}
-	if err := current.Close(); err != nil {
-		t.Fatal(err)
-	}
-	reopened, err := Open(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	current = reopened
+	current = restartRuntime(t, current, cfg)
 	if actual := read(*ordinary); !reflect.DeepEqual(actual, expected) {
 		t.Fatal("restart replaced the independent installation's admitted resource")
 	}

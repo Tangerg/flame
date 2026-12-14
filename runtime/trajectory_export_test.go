@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -26,18 +25,8 @@ import (
 )
 
 func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
-	for _, name := range []string{
-		"FLAME_APIKEY", "FLAME_BASEURL", "ANTHROPIC_API_KEY",
-	} {
-		t.Setenv(name, "")
-	}
+	cfg := isolatedConfig(t)
 	selection := testsupport.Must(flamemodel.New("anthropic", "claude-opus-5"))
-	t.Setenv("FLAME_PROVIDER", selection.Provider())
-	t.Setenv("FLAME_MODEL", selection.Model())
-	cfg := Config{
-		DataDirectory: disttest.TempDirectory(t), UserHomePath: disttest.TempDirectory(t), DefaultWorkspacePath: disttest.TempDirectory(t),
-		ConfigDirectories: []string{disttest.TempDirectory(t)},
-	}
 	// Once a catalog has been installed, only Runtime can restore it and
 	// resume writes. Seed historical evidence before the first activation.
 	db, err := persistencefixture.Open(t, t.Context(), cfg.DataDirectory)
@@ -132,23 +121,13 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	rt, err := Open(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = rt.Close() })
+	rt := openTestRuntime(t, cfg)
 	if err := rt.CreateFeedback(t.Context(), protocol.FeedbackRequest{
 		SessionID: sessionID.String(), Payload: `{"rating":"negative","text":"  misses the requested behavior  "}`,
 	}, protocol.CommandOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := rt.Close(); err != nil {
-		t.Fatal(err)
-	}
-	rt, err = Open(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rt = restartRuntime(t, rt, cfg)
 	request := protocol.ExportTrajectoryRequest{SessionID: sessionID.String()}
 	if response, err := rt.ExportTrajectory(t.Context(), request, protocol.CallOptions{}); !errors.Is(err, protocol.ErrCapabilityNotNeg) || response != nil {
 		t.Fatalf("child evidence without capability = %v, %v", response, err)

@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -10,7 +9,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -114,26 +112,8 @@ func TestRejectedPluginCandidatesReleaseTheirContent(t *testing.T) {
 
 func openPluginReclamationRuntime(t *testing.T) (*Runtime, string) {
 	t.Helper()
-	t.Setenv("FLAME_PROVIDER", "anthropic")
-	t.Setenv("FLAME_MODEL", "claude-opus-5")
-	for _, name := range []string{"FLAME_APIKEY", "FLAME_BASEURL", "ANTHROPIC_API_KEY", "FLAME_MCP_SERVERS"} {
-		t.Setenv(name, "")
-	}
-	cfg := Config{
-		DataDirectory:        disttest.TempDirectory(t),
-		UserHomePath:         disttest.TempDirectory(t),
-		DefaultWorkspacePath: disttest.TempDirectory(t),
-		ConfigDirectories:    []string{disttest.TempDirectory(t)},
-	}
-	binding, err := Open(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := binding.Shutdown(context.Background()); err != nil {
-			t.Error(err)
-		}
-	})
+	cfg := isolatedConfig(t)
+	binding := openTestRuntime(t, cfg)
 	return binding, filepath.Join(cfg.DataDirectory, "plugins", "frame")
 }
 
