@@ -8,7 +8,6 @@ import (
 	"errors"
 	"iter"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -149,10 +148,7 @@ func awaitSurvivingSibling(t *testing.T, ctx context.Context, api *delivery.Hand
 func TestWaitingChildCancellationRecoversOriginalAcknowledgement(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
 	path := filepath.Join(t.TempDir(), "original-child-cancel-outcome.json")
-	output, err := runCrashHelper(t, "TestWaitingChildCancellationReceiptCrashHelper", waitingChildReceiptEnv+"="+path)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("waiting child cancellation did not reach its receipt cut: %v\n%s", err, output)
-	}
+	requireCrash(t, "TestWaitingChildCancellationReceiptCrashHelper", waitingChildReceiptEnv+"="+path)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

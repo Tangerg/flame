@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -336,11 +335,7 @@ func acceptedCrashStores(t *testing.T, phase acceptedCrashPoint, environment ...
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	env := append([]string{"FLAME_TEST_ACCEPTED_CRASH=" + string(phase)}, environment...)
-	output, err := runCrashHelper(t, "TestAcceptedContinuationCrashHelper", env...)
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("crash: %v\n%s", err, output)
-	}
+	requireCrash(t, "TestAcceptedContinuationCrashHelper", env...)
 	if phase.treePredicate() != "" {
 		db, err := persistencefixture.OpenRawSQL(home)
 		if err != nil {

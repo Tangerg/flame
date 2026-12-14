@@ -3,10 +3,8 @@ package bootstrap
 import (
 	"database/sql/driver"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -67,10 +65,7 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
 	home, runnerDir := disttest.TempDirectory(t), disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
-	output, err := runCrashHelper(t, "TestMCPConnectorSelectionAcknowledgementChild", selectionAckHome+"="+home, selectionAckRunner+"="+runnerDir)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("selection child did not exit at the receipt: %v\n%s", err, output)
-	}
+	requireCrash(t, "TestMCPConnectorSelectionAcknowledgementChild", selectionAckHome+"="+home, selectionAckRunner+"="+runnerDir)
 	questionCrashDatabase(t, home, "DROP TRIGGER crash_before_connector_selection_acknowledgement")
 	payload, err := os.ReadFile(filepath.Join(home, selectionAckPayload))
 	if err != nil {

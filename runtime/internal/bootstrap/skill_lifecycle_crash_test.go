@@ -5,7 +5,6 @@ import (
 	"database/sql/driver"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -192,10 +191,7 @@ func crashSkillMove(t *testing.T, method delivery.Name, point string) (source, d
 		source, destination = destination, source
 	}
 	writeSkillMoveFixture(t, source, skillMoveCrashResource)
-	output, err := runCrashHelper(t, "TestSkillMoveCrashHelper", skillMoveCrashVariable+"="+method.String(), skillMoveCutVariable+"="+point)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("abrupt exit: %v\n%s", err, output)
-	}
+	requireCrash(t, "TestSkillMoveCrashHelper", skillMoveCrashVariable+"="+method.String(), skillMoveCutVariable+"="+point)
 	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_skill_move_settlement")
 	if point == skillMoveBeforeRename {
 		if err := os.Remove(filepath.Dir(destination)); err != nil {

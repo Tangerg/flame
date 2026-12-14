@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -99,10 +98,7 @@ func testParkedCancellationAcknowledgementCrash(t *testing.T, cut string) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	path := filepath.Join(t.TempDir(), "parked-cancellation.json")
-	out, err := runCrashHelper(t, "TestParkedCancellationAcknowledgementCrashHelper", cancelCrashCutEnv+"="+cut, cancelCrashMarkerEnv+"="+path)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("cancellation did not reach the %s cut: %v\n%s", cut, err, out)
-	}
+	requireCrash(t, "TestParkedCancellationAcknowledgementCrashHelper", cancelCrashCutEnv+"="+cut, cancelCrashMarkerEnv+"="+path)
 	if cut == cancelTerminalWrite || cut == cancelReceiptWrite {
 		questionCrashDatabase(t, home, "DROP TRIGGER cancel_ack_crash")
 	}

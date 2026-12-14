@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -85,18 +84,7 @@ func TestStartAcceptanceCrashHelper(t *testing.T) {
 func TestStartAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	invoke := func(phase string) error {
-		t.Helper()
-		output, err := runCrashHelper(t, "TestStartAcceptanceCrashHelper", "FLAME_TEST_START_CRASH="+phase)
-		if phase == "query" && err != nil {
-			t.Fatalf("fresh Runtime query: %v\n%s", err, output)
-		}
-		return err
-	}
-	var exit *exec.ExitError
-	if err := invoke("commit"); !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("start crash: %v", err)
-	}
+	requireCrash(t, "TestStartAcceptanceCrashHelper", "FLAME_TEST_START_CRASH=commit")
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +97,9 @@ func TestStartAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 	if err := stores.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_ = invoke("query")
+	if output, err := runCrashHelper(t, "TestStartAcceptanceCrashHelper", "FLAME_TEST_START_CRASH=query"); err != nil {
+		t.Fatalf("fresh Runtime query: %v\n%s", err, output)
+	}
 	encoded, err := os.ReadFile(filepath.Join(home, "start-acceptance.json"))
 	if err != nil {
 		t.Fatal(err)

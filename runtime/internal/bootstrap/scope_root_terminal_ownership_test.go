@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -72,10 +71,7 @@ func TestScopeRootCancellationSettlesItsOriginalKeyAfterProcessExit(t *testing.T
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	path := filepath.Join(t.TempDir(), "original-cancel-request.json")
-	out, err := runCrashHelper(t, "TestScopeRootCancellationTransactionCrashHelper", activeRootScopeExitEnv+"="+path)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("the original Run did not reach the joint Scope Exit and Run transaction: %v\n%s", err, out)
-	}
+	requireCrash(t, "TestScopeRootCancellationTransactionCrashHelper", activeRootScopeExitEnv+"="+path)
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

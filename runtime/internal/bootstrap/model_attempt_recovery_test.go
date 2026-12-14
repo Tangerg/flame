@@ -5,7 +5,6 @@ import (
 	"database/sql/driver"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -110,10 +109,7 @@ func crashModelAttempt(t *testing.T, point modelCrashPoint) (string, runs.OpenMo
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	cutPath := filepath.Join(t.TempDir(), "session")
-	out, err := runCrashHelper(t, "TestOpenModelAttemptCrashHelper", modelAttemptCrashPathEnv+"="+cutPath, modelAttemptCrashPointEnv+"="+string(point))
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("the model did not reach the intended hard exit: %v\n%s", err, out)
-	}
+	requireCrash(t, "TestOpenModelAttemptCrashHelper", modelAttemptCrashPathEnv+"="+cutPath, modelAttemptCrashPointEnv+"="+string(point))
 	recordedSession, err := os.ReadFile(cutPath)
 	if err != nil {
 		t.Fatal(err)

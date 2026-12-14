@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -107,10 +106,7 @@ func TestActiveRootCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	path := filepath.Join(t.TempDir(), "active-root-cancel-receipt.json")
-	out, err := runCrashHelper(t, "TestActiveRootCancelReceiptCrashHelper", activeRootCancelCutEnv+"="+path)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("the original root didn't reach its receipt cut: %v\n%s", err, out)
-	}
+	requireCrash(t, "TestActiveRootCancelReceiptCrashHelper", activeRootCancelCutEnv+"="+path)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

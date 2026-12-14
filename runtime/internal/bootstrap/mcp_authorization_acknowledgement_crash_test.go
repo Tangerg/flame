@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -229,10 +228,7 @@ func crashMCPAuthorization(t *testing.T, childTest string) (home, runnerDir stri
 	home, runnerDir = disttest.TempDirectory(t), disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	remote := poMCPRemote(t, "record")
-	output, err := runCrashHelper(t, childTest, authorizationAckCrashHome+"="+home,
+	requireCrash(t, childTest, authorizationAckCrashHome+"="+home,
 		authorizationAckCrashRunner+"="+runnerDir, authorizationAckCrashRemote+"="+remote)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("authorization child did not exit at its failure point: %v\n%s", err, output)
-	}
 	return home, runnerDir
 }

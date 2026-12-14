@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"testing"
@@ -160,11 +159,7 @@ func TestParallelQuestionsSurvivePartialAndCompleteAnswerDeliveryCrash(t *testin
 		t.Run(strconv.Itoa(count), func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("FLAME_HOME", home)
-			output, err := runCrashHelper(t, "TestAcceptedQuestionReceiptCrashHelper", "FLAME_TEST_ACCEPTED_QUESTION_RECEIPTS="+strconv.Itoa(count))
-			var exit *exec.ExitError
-			if !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {
-				t.Fatalf("question receipt crash = %v\n%s", err, output)
-			}
+			requireCrash(t, "TestAcceptedQuestionReceiptCrashHelper", "FLAME_TEST_ACCEPTED_QUESTION_RECEIPTS="+strconv.Itoa(count))
 			questionCrashDatabase(t, home, `DROP TRIGGER question_receipt_crash`)
 			stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 			if err != nil {

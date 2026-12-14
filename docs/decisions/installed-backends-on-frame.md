@@ -63,16 +63,3 @@ Every backend serves two fixed exports besides its contributions:
   its `ToolContext` in the input and returns Scope's result or classified
   failure. Runtime adapts these into Scope Tools under the installation's
   identity.
-
-## Removed
-
-The MCP plugin binding (`sdk/go/plugin/mcp`, `@flame/backend-sdk/mcp`), callback
-HTTP endpoints and credentials, `ProtocolJSON`, setup and activation methods
-over MCP, the MCP session pool for installed backends, and Runtime-mediated calls
-between installed backends.
-
-## Vocabulary
-
-Installed backends stop being MCP servers in the domain, protocol, storage, web
-and CLI in a separate batch. That batch replaces the data directory under the
-storage policy in `DEVELOPMENT.md`.

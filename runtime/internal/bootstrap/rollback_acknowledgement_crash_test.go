@@ -158,12 +158,9 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	if err := cfg.stores.Close(); err != nil {
 		t.Fatal(err)
 	}
-	output, err := runCrashHelper(t, "TestRollbackAcknowledgementCrashHelper", "FLAME_HOME="+home, "FLAME_TEST_ROLLBACK_CRASH_CUT="+cut,
+	requireCrash(t, "TestRollbackAcknowledgementCrashHelper", "FLAME_HOME="+home, "FLAME_TEST_ROLLBACK_CRASH_CUT="+cut,
 		"FLAME_TEST_ROLLBACK_CRASH_SESSION="+session.ID, "FLAME_TEST_ROLLBACK_CRASH_KEEP="+runIDs[0], "FLAME_TEST_ROLLBACK_CRASH_SCOPE="+string(scope),
 		"FLAME_TEST_ROLLBACK_CRASH_LAST="+runIDs[1], "FLAME_TEST_ROLLBACK_CRASH_WORKSPACE="+session.Workspace.Ref.Path)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("rollback process did not reach the receipt cut: %v\n%s", err, output)
-	}
 	wantRuns := runsAfterRollbackCut(cut, scope)
 	if cut == rollbackReceiptWrite {
 		questionCrashDatabase(t, home, "DROP TRIGGER rollback_ack_crash")

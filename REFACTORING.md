@@ -42,12 +42,12 @@ Prefer responsibility-named files inside a cohesive package. Use a context names
 
 ## Verify by risk
 
-- Domain changes require owner tests and caller-visible rejection.
+- Exercise Domain transitions and rejections through the public operation that owns them.
 - Application changes require exact success and failure ordering.
 - Persistence changes require strict round trips and malformed-state rejection.
 - Protocol changes require generation, validation, and binding parity.
 - CLI changes require fresh-root command tests, captured streams, and a real Runtime lifecycle where the boundary changed.
-- Terminal changes require deterministic state/render snapshots at representative dimensions; use a PTY only for terminal behavior.
+- Use a real PTY for input, resize, focus and restoration. Inspect appearance interactively at representative dimensions. Follow the [project test rules](PROJECT_RULES.md#tests).
 - Graphical client changes require the frontend check pipeline, plugin disposal, connection replacement, and surviving feature-consumer tests. Native host behavior requires verification on its supported platform.
 - Lifecycle changes require deterministic cancellation and shutdown tests.
 - Goal, Plan, steer, compaction, long-context, long-execution, restart, and recovery changes require focused end-to-end lifecycle coverage.

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -213,10 +212,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				t.Setenv(rootCompletionTrace, sink.URL)
 			}
 			path := filepath.Join(t.TempDir(), "original-run.json")
-			out, err := runCrashHelper(t, "TestScopeRootCompletionCrashHelper", rootCompletionCrashPath+"="+path, rootCompletionCrashCut+"="+cut)
-			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-				t.Fatalf("the original Run did not reach its completion cut: %v\n%s", err, out)
-			}
+			requireCrash(t, "TestScopeRootCompletionCrashHelper", rootCompletionCrashPath+"="+path, rootCompletionCrashCut+"="+cut)
 			raw, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)

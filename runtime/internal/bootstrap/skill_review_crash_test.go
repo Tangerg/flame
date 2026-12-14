@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -110,10 +109,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 			if test.beforeConfirmation {
 				env = append(env, skillReviewConfirmCut+"=1")
 			}
-			output, err := runCrashHelper(t, "TestSkillReviewCrashChild", env...)
-			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-				t.Fatalf("review process did not stop before its acknowledgement: %v\n%s", err, output)
-			}
+			requireCrash(t, "TestSkillReviewCrashChild", env...)
 			questionCrashDatabase(t, home, "DROP TRIGGER interrupt_skill_review_acknowledgement")
 			encoded, err := os.ReadFile(filepath.Join(home, skillReviewFixtureFile))
 			if err != nil {

@@ -2,9 +2,7 @@ package bootstrap
 
 import (
 	"database/sql/driver"
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -51,10 +49,7 @@ func TestPluginEnablementAcknowledgementCrashChild(t *testing.T) {
 func TestPluginEnablementCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	home, runnerDir := disttest.TempDirectory(t), disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
-	output, err := runCrashHelper(t, "TestPluginEnablementAcknowledgementCrashChild", pluginEnablementCrashHome+"="+home, pluginEnablementCrashRunner+"="+runnerDir)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("enablement child did not exit while writing the receipt: %v\n%s", err, output)
-	}
+	requireCrash(t, "TestPluginEnablementAcknowledgementCrashChild", pluginEnablementCrashHome+"="+home, pluginEnablementCrashRunner+"="+runnerDir)
 	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_plugin_enablement_acknowledgement")
 	savedID, err := os.ReadFile(filepath.Join(home, pluginEnablementFixture))
 	if err != nil {

@@ -2,9 +2,7 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"os"
-	"os/exec"
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
@@ -15,8 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
-
-const commandCrashExit = 73
 
 type commandCrashPoint string
 
@@ -135,10 +131,7 @@ func TestEmbeddingRoleAndItsReceiptSurviveAbruptProcessExit(t *testing.T) {
 		t.Run(string(phase), func(t *testing.T) {
 			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
-			output, err := runCrashHelper(t, "TestEmbeddingRoleCrashHelper", embeddingRoleCrashVariable+"="+string(phase))
-			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-				t.Fatalf("abrupt exit: %v\n%s", err, output)
-			}
+			requireCrash(t, "TestEmbeddingRoleCrashHelper", embeddingRoleCrashVariable+"="+string(phase))
 			host, api := openProtocolRuntime(t, newReplyStub("unused"))
 			t.Cleanup(func() {
 				if err := host.Close(); err != nil {

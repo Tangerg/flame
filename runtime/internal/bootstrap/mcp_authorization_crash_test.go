@@ -1,11 +1,9 @@
 package bootstrap
 
 import (
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -89,11 +87,7 @@ func TestCrashDuringExternalAuthorizationRestoresUnconfirmedReceipt(t *testing.T
 		}
 	}))
 	defer func() { close(release); remote.Close() }()
-	log, err := runCrashHelper(t, "TestExternalAuthorizationCrashChild", externalAuthorizationCrashHome+"="+data, externalAuthorizationCrashEndpoint+"="+remote.URL, externalAuthorizationCrashRunner+"="+runnerDir)
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("child did not stop after durable admission: %v: %s", err, log)
-	}
+	requireCrash(t, "TestExternalAuthorizationCrashChild", externalAuthorizationCrashHome+"="+data, externalAuthorizationCrashEndpoint+"="+remote.URL, externalAuthorizationCrashRunner+"="+runnerDir)
 	id, err := os.ReadFile(filepath.Join(data, "attempt-id"))
 	if err != nil {
 		t.Fatal(err)

@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -143,10 +142,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	if err := os.WriteFile(path, input, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	output, err := runCrashHelper(t, "TestSessionMutationAcknowledgementCrashHelper", "FLAME_TEST_SESSION_MUTATION_ACK_CUT="+cut, "FLAME_TEST_SESSION_MUTATION_ACK_INPUT="+path)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("session mutation did not reach the receipt cut: %v\n%s", err, output)
-	}
+	requireCrash(t, "TestSessionMutationAcknowledgementCrashHelper", "FLAME_TEST_SESSION_MUTATION_ACK_CUT="+cut, "FLAME_TEST_SESSION_MUTATION_ACK_INPUT="+path)
 	if cut == sessionAckWrite {
 		questionCrashDatabase(t, home, "DROP TRIGGER session_mutation_ack_crash")
 	}

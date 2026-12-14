@@ -27,9 +27,9 @@ default origin is `http://127.0.0.1:17171`. Follow the
 Runtime state lives beneath its `runtime/` directory. One serving Runtime owns
 that physical directory until shutdown completes. Use a fresh absolute
 `FLAME_HOME` for an isolated instance or when upgrading an incompatible store.
-Frame v0.11 changes the format of `flame-frame.db`. Before upgrading, settle
-pending work with the previous Runtime and retain its data directory and
-matching distribution. See the [pre-release data policy](../DEVELOPMENT.md#pre-release-data-policy).
+Settle waiting work with the original build before replacing it. Keep the
+matching distribution and data together. See the
+[pre-release data policy](../DEVELOPMENT.md#pre-release-data-policy).
 
 The standalone process accepts no positional arguments. Its first interrupt
 starts graceful shutdown. A second interrupt exits immediately. Wait for graceful
@@ -65,26 +65,6 @@ and routing. Browser and Desktop share the [Web product](../apps/web/README.md).
 | TypeScript caller | [`@flame/runtime-client`](../sdk/typescript/client/README.md) |
 | Direct protocol caller | [Operation index](contract/API_REFERENCE.md), [OpenRPC](contract/openrpc.json), [wire schema](contract/schema.json) |
 | Plugin author | [Go plugin SDK](../sdk/go/plugin/README.md), [first-party and independent authoring](../plugins/README.md) |
-
-Directory pages put folders first and order each group by case-insensitive
-name, using the exact name to resolve ties. A continuation is bound to the
-opened directory and its revision and resumes after the last inspected entry.
-Workspace file catalog pages order recursive and glob matches by relative path.
-Name queries rank matching regular files and support an empty query for file
-suggestions. A page's coverage counts the entries inspected for that page. The
-cursor resumes from the consumed path, including when that path has been deleted.
-Every successful file read returns a `version` containing the resolved `path`
-and the `sha256` of the full source. Line ranges limit only the returned text.
-
-The Session read model reports `lastRootOutcome` when its latest root Run has
-settled. The reference includes the Run identity and finish time. The Session
-status reports activity across the Run tree. `lastActivityAt` includes the
-latest root Run's committed update time and Session metadata changes.
-The same read model lists failed child Runs from the latest tree with their
-delegation labels. The bounded Session snapshot retains those receipts so a link
-can open the failure when its messages precede the loaded transcript. Fork and
-import acknowledgements read the resulting history in the write transaction.
-Trajectory exports capture the same Session summary with the exported evidence.
 
 ### Open an in-process Runtime
 
@@ -167,6 +147,11 @@ Sessions and then descending Session IDs. Its cursor continues that order
 within the original filters. Search matches literal text in the Session title
 or stored workspace path, ignoring case. Activity follows committed Run state.
 
+A Session reports `lastRootOutcome` when its latest root Run has settled.
+Status reflects activity across the tree. Failed child references
+retain delegation labels even when the transcript window omits their Items.
+`lastActivityAt` includes root Run updates and Session metadata changes.
+
 `sessions.snapshot` returns a coherent recent history window and open
 interrupts. Continue older Items using `beforeItems` with a Session-scoped
 `items.list` in descending order. Merge by Item ID. `runs.list` reads the
@@ -200,16 +185,6 @@ renderer supplies a readable projection through
 Archived tool calls carry the recorded invocation. Runtime derives the tool
 category and result shape when it presents live items and approvals.
 
-An approval interrupt carries the original tool invocation, a required `cause`
-and its derived `risk`. Clients localize the cause. Every approval accepts an
-optional remember scope. Only a denial response can include the user's `reason`.
-A decision settles the original tool Item. The pending prompt ends with the
-interrupt and the Item retains the verdict.
-
-A Tool Item reports `tool_rejected` when Scope refused the call and `tool_failed`
-when Scope recorded a definite unsuccessful outcome. Only `approvalDecision: "deny"` attributes a refusal to the user. A denial without a reason leaves the
-error detail empty, even when the model receives explanatory feedback.
-
 `sessions.exportTrajectory` reads all retained evidence from one idle
 Session snapshot. An active or waiting Run returns `session_busy`. Child
 evidence requires the negotiated capability. The export admits at most
@@ -218,6 +193,21 @@ encoded document to 64 MiB. `export_too_large` produces no partial document.
 This evidence export has its own format and is for inspection or evaluation.
 
 ## Workspace and installed Tools
+
+### Approvals
+
+An approval interrupt carries the original tool invocation, a required `cause`
+and its derived `risk`. Clients localize the cause. Every approval accepts an
+optional remember scope. Only a denial response can include the user's `reason`.
+A decision settles the original tool Item. The pending prompt ends with the
+interrupt and the Item retains the verdict.
+
+A Tool Item reports `tool_rejected` when Scope refused the call and `tool_failed`
+when Scope recorded a definite unsuccessful outcome. Only a recorded
+`approvalDecision: "deny"` attributes a refusal to the user. A denial without
+a reason leaves the error detail empty, even when the model receives feedback.
+
+### Tool discovery
 
 Use a Tool directly when the current request already offers it. For a deferred
 Tool, call `search_tools` with either `{"names":["web_search","web_fetch"]}`
@@ -229,6 +219,15 @@ line. Usage notes can refine the order of matches. When only one word in a
 longer query matches across multiple sources, narrow the query or prefix a
 required word with `+`, as in `+journal entry`. Only the returned names
 become callable on the next step.
+
+### Files and Git
+
+Directory pages list folders first and sort names case-insensitively, breaking
+ties by exact name. Continue against the same directory revision. Recursive and
+glob matches use relative path order. Name queries rank regular files and an
+empty query returns suggestions. A catalog cursor resumes after the last
+inspected path even if it was deleted. A file read's `version` identifies the
+resolved path and SHA-256 of the entire source, including for range reads.
 
 Workspace observations use the Session's stored reference.
 `workspaces.list` counts current Session bindings by their stored path and
@@ -248,6 +247,8 @@ also retains a file intent until its receipt commits. Startup settles original
 intents before admitting affected writes. Keyed retries read their original
 results, including after a later history change.
 
+### Background shells
+
 Use `sessions.shells.list`, `sessions.shells.read`, `sessions.shells.stop` and
 `sessions.shells.release` to manage a background shell in its owning Session.
 Read offsets address the original log, including after process exit. A page
@@ -255,6 +256,8 @@ contains at most 256 KiB. Release requires process settlement and successful
 cleanup. Stop and release address the captured Session and shell ID directly.
 Read the retained handle to confirm exit or release. Shell handles end with the
 serving Runtime. Recorded Tool Items remain in history.
+
+### Instructions and installed packages
 
 Agent guidance includes the complete admitted `AGENTS.md` cascade under its
 repository or configured home. A rendered cascade over 32 KiB fails preparation
@@ -272,22 +275,11 @@ operation ID. Seal a realm using its issued credential, including after loss of
 the seal reply. Plugin-command retirement uses the captured namespace and key
 in the request. These operations and Shell control accept ordinary call options.
 
-## Develop
-
-Use [the workspace verification targets](../DEVELOPMENT.md#verification-and-toolchains).
-The [architecture guide](docs/ARCHITECTURE.md) defines execution, storage, integration,
-and transport boundaries. Build and test independent modules from their immutable
-pins. Use a disposable data root when validating a running distribution.
-Finish or cancel waiting executions with their original build before replacing it.
-Waiting checkpoints require their captured BuildID.
-A parked tree retains each input request with its transcript Item, executor member
-and approval details. Resume and subtree cancellation use the same captured requests
-after restart. The last continuation in tree postorder identifies the root.
-
 ## Module instructions
 
 Read the [repository rules](../AGENTS.md), [development workflow](../DEVELOPMENT.md),
-and [Runtime reference index](docs/README.md).
+and [Runtime architecture](docs/ARCHITECTURE.md). Build and test independent
+modules from their immutable pins. Validate with a disposable data root.
 
 - Route in-process and HTTP operations through the same Delivery endpoint. Extend
   the operation registry and regenerate typed clients and protocol references.

@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -147,10 +146,7 @@ func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	path := filepath.Join(t.TempDir(), "original-active-child-cancel.json")
-	out, err := runCrashHelper(t, "TestActiveChildCancelReceiptCrashHelper", activeChildCancelCutEnv+"="+path)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("the original child didn't reach its receipt boundary: %v\n%s", err, out)
-	}
+	requireCrash(t, "TestActiveChildCancelReceiptCrashHelper", activeChildCancelCutEnv+"="+path)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"slices"
 	"testing"
 	"time"
@@ -148,15 +147,8 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 
 func TestSteerAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
-	for _, phase := range []steerCrashStep{steerCommitCrash, steerColdQuery} {
-		output, err := runCrashHelper(t, "TestSteerAcceptanceCrashHelper", "FLAME_TEST_STEER_CRASH="+string(phase))
-		if phase == steerCommitCrash {
-			var exit *exec.ExitError
-			if !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {
-				t.Fatalf("crash: %v\n%s", err, output)
-			}
-		} else if err != nil {
-			t.Fatalf("cold query: %v\n%s", err, output)
-		}
+	requireCrash(t, "TestSteerAcceptanceCrashHelper", "FLAME_TEST_STEER_CRASH="+string(steerCommitCrash))
+	if output, err := runCrashHelper(t, "TestSteerAcceptanceCrashHelper", "FLAME_TEST_STEER_CRASH="+string(steerColdQuery)); err != nil {
+		t.Fatalf("cold query: %v\n%s", err, output)
 	}
 }

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -210,10 +209,7 @@ func testReleasedChildCancellation(t *testing.T, cut string) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	path := filepath.Join(t.TempDir(), "released-child-cancellation.json")
-	out, err := runCrashHelper(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("cancellation did not release the parent: %v\n%s", err, out)
-	}
+	requireCrash(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -257,10 +253,7 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	path := filepath.Join(t.TempDir(), "waiting-child-cancellation.json")
-	out, err := runCrashHelper(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("cancellation did not reach the %s cut: %v\n%s", cut, err, out)
-	}
+	requireCrash(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
 	questionCrashDatabase(t, home, "DROP TRIGGER waiting_child_cancel_crash")
 	data, err := os.ReadFile(path)
 	if err != nil {

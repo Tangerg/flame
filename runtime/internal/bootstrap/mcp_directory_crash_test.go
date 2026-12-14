@@ -4,7 +4,6 @@ import (
 	"database/sql/driver"
 	"errors"
 	"os"
-	"os/exec"
 	"slices"
 	"testing"
 
@@ -52,11 +51,8 @@ func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testi
 	runnerDir := disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	remote := poMCPRemote(t, "record")
-	output, err := runCrashHelper(t, "TestExternalDirectoryCrashChild", directoryCrashHome+"="+home,
+	requireCrash(t, "TestExternalDirectoryCrashChild", directoryCrashHome+"="+home,
 		directoryCrashRunner+"="+runnerDir, directoryCrashEndpoint+"="+remote)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("child did not stop after connector acceptance: %v\n%s", err, output)
-	}
 	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_mcp_grant_confirmation")
 
 	cfg := testRuntimeConfigAt(t, home, runnerDir)

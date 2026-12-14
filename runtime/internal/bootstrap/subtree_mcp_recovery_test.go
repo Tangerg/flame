@@ -3,10 +3,8 @@ package bootstrap
 import (
 	"context"
 	json "encoding/json/v2"
-	"errors"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -60,11 +58,8 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	runner := testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 
 	path := filepath.Join(t.TempDir(), "original-cancellation.json")
-	output, err := runCrashHelper(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+waitingChildBeforeControl, waitingChildMarkerEnv+"="+path,
+	requireCrash(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+waitingChildBeforeControl, waitingChildMarkerEnv+"="+path,
 		waitingChildBackendEnv+"="+upstream.address, acceptedCrashMCPRunnerEnv+"="+runnerDir)
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
-		t.Fatalf("cancellation did not commit before the native control: %v\n%s", err, output)
-	}
 	questionCrashDatabase(t, home, "DROP TRIGGER waiting_child_cancel_crash")
 	raw, err := os.ReadFile(path)
 	if err != nil {
