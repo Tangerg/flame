@@ -108,17 +108,7 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 	}
 	configure(original.URL, "original-key", "configure-original")
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "original provider"}, "create-original").(*protocol.Session)
-	options := protocol.CallMetadata{IdempotencyKey: "start-original", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion}}}}
-	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "ask before continuing"}}}, options)
-	if started.Failure != nil {
-		t.Fatal(started.Failure)
-	}
-	for _, err := range started.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	runID := started.Value.(*protocol.StartRunResponse).RunID
+	runID := r.runText(session.ID, "ask before continuing", "start-original", protocol.InterruptQuestion)
 	waiting := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 	if waiting.Status != protocol.RunStatusWaiting || calls.Load() != 1 {
 		t.Fatalf("run did not retain its original wait: %+v calls=%d", waiting, calls.Load())
@@ -132,25 +122,14 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 	if _, err := r.application.delivery.Models.ListProviders(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	options.IdempotencyKey = ""
-	pendingResult := r.Endpoint().Invoke(t.Context(), delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: runID}, options)
-	if pendingResult.Failure != nil {
-		t.Fatal(pendingResult.Failure)
-	}
-	pending := pendingResult.Value.(*protocol.Page[protocol.PendingInterruptSet])
-	if len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
-		t.Fatalf("restored wait: %+v", pending)
-	}
-	options.IdempotencyKey = "resume-original"
-	resumed := r.Endpoint().Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}}}}}, options)
-	if resumed.Failure != nil {
-		t.Fatal(resumed.Failure)
-	}
-	for _, err := range resumed.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	pending := r.pendingInterrupt(runID, protocol.InterruptQuestion)
+	r.resumeRun(protocol.ResumeRunRequest{
+		RunID: runID,
+		Responses: []protocol.InterruptResponse{{
+			ItemID:   pending.ItemID,
+			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}},
+		}},
+	}, "resume-original", protocol.InterruptQuestion)
 	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || calls.Load() != 2 || replacementCalls.Load() != 0 {
 		t.Fatalf("original provider was replaced or repeated: %+v original=%d replacement=%d", finished, calls.Load(), replacementCalls.Load())

@@ -5,7 +5,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"fmt"
-	"iter"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -184,6 +183,15 @@ func assertReviewCLIEntrances(t *testing.T, runtime *poMCPRuntime, installed *pr
 	call("", expected)
 }
 
+func (r *poMCPRuntime) reviewApproval(runID string) protocol.ResumeRunRequest {
+	r.t.Helper()
+	pending := r.pendingInterrupt(runID, protocol.InterruptApproval)
+	if prompt := pending.Payload; prompt == nil || prompt.Cause != protocol.ApprovalCauseExternalTool || prompt.Risk != protocol.ApprovalRiskHigh {
+		r.t.Fatalf("MCP approval = %+v", prompt)
+	}
+	return approveInterrupt(runID, pending.ItemID)
+}
+
 func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	var phase atomic.Int32
@@ -225,48 +233,10 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Review example"}, "session").(*protocol.Session)
-	options := func(key string) protocol.CallMetadata {
-		return protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}}}}
-	}
-	invoke := func(method delivery.Name, request any, key string) protocol.OperationResult {
-		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), method, request, options(key))
-		if result.Failure != nil {
-			t.Fatalf("%s: %v", method, result.Failure)
-		}
-		return result
-	}
-	drain := func(result protocol.OperationResult) {
-		t.Helper()
-		events := iter.Seq2[protocol.RunEvent, error](func(yield func(protocol.RunEvent, error) bool) {
-			for event, err := range result.Events {
-				if err != nil {
-					t.Errorf("event stream: %v", err)
-					return
-				}
-				if !yield(event.(protocol.RunEvent), nil) {
-					return
-				}
-			}
-		})
-		waitForRunEvents(t, collectRunEvents(events), "review phase")
-	}
 	start := func() string {
 		t.Helper()
-		result := invoke(delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: fmt.Sprintf("Review phase %d", phase.Load())}}}, fmt.Sprintf("start-%d", phase.Load()))
-		drain(result)
-		return result.Value.(*protocol.StartRunResponse).RunID
-	}
-	approval := func(runID string) protocol.ResumeRunRequest {
-		t.Helper()
-		pending := invoke(delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: runID}, "").Value.(*protocol.Page[protocol.PendingInterruptSet])
-		if len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 || pending.Data[0].Interrupts[0].Type != protocol.InterruptApproval {
-			t.Fatalf("approval = %+v", pending.Data)
-		}
-		if prompt := pending.Data[0].Interrupts[0].Payload; prompt == nil || prompt.Cause != protocol.ApprovalCauseExternalTool || prompt.Risk != protocol.ApprovalRiskHigh {
-			t.Fatalf("MCP approval = %+v", prompt)
-		}
-		return protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove}}}}
+		step := phase.Load()
+		return r.runText(session.ID, fmt.Sprintf("Review phase %d", step), fmt.Sprintf("start-%d", step), protocol.InterruptApproval)
 	}
 	toolResult := func(runID, name string) protocol.Item {
 		t.Helper()
@@ -301,15 +271,14 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	}
 
 	read := start()
-	drain(invoke(delivery.RunsResume, approval(read), "read-approved"))
+	r.resumeRun(r.reviewApproval(read), "read-approved", protocol.InterruptApproval)
 	assertList(read, 1, "open")
 	phase.Store(2)
 	update := start()
-	request := approval(update)
+	request := r.reviewApproval(update)
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	accepted := invoke(delivery.RunsResume, request, "update-approved")
-	drain(accepted)
+	accepted := r.resumeRun(request, "update-approved", protocol.InterruptApproval)
 	item := toolResult(update, "reviews_update_review")
 	if item.Status != protocol.ItemStatusCompleted {
 		t.Fatalf("update = %+v", item)
@@ -319,17 +288,17 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	if err != nil || !strings.Contains(string(encoded), `"revision":2`) || !strings.Contains(string(encoded), `"type":"updated"`) {
 		t.Fatalf("canonical update = %s, %v", encoded, err)
 	}
-	replayed := invoke(delivery.RunsResume, request, "update-approved")
-	if !reflect.DeepEqual(accepted.Value, replayed.Value) {
+	replayed := r.invoke(delivery.RunsResume, request, "update-approved", protocol.InterruptApproval)
+	if replayed.Failure != nil || replayed.Events != nil || !reflect.DeepEqual(accepted, replayed.Value) {
 		t.Fatal("lost acknowledgement replaced the accepted Run")
 	}
 	phase.Store(3)
 	read = start()
-	drain(invoke(delivery.RunsResume, approval(read), "read-after-update"))
+	r.resumeRun(r.reviewApproval(read), "read-after-update", protocol.InterruptApproval)
 	assertList(read, 2, "resolved")
 	phase.Store(4)
 	stale := start()
-	drain(invoke(delivery.RunsResume, approval(stale), "stale-approved"))
+	r.resumeRun(r.reviewApproval(stale), "stale-approved", protocol.InterruptApproval)
 	item = toolResult(stale, "reviews_update_review")
 	encoded, err = json.Marshal(item.Tool.Result)
 	if err != nil || item.Status != protocol.ItemStatusIncomplete || !strings.Contains(string(encoded), `"type":"revisionConflict"`) {

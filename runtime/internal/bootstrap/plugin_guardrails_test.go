@@ -77,16 +77,7 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	for index, text := range []string{"Public fixture input.", protected} {
 		key := strconv.Itoa(index)
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Guarded work"}, "session-"+key).(*protocol.Session)
-		started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: text}}}, protocol.CallMetadata{IdempotencyKey: "start-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if started.Failure != nil {
-			t.Fatal(started.Failure)
-		}
-		for _, err := range started.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		runID := started.Value.(*protocol.StartRunResponse).RunID
+		runID := r.runText(session.ID, text, "start-"+key)
 		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 		want := runoutcome.Completed
 		if text == protected {

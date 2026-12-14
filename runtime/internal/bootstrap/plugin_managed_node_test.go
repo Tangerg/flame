@@ -108,17 +108,8 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 		t.Fatalf("managed operation did not reach Core: %+v", response)
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Managed Tool"}, "session").(*protocol.Session)
-	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read accounting with the managed tool."}}}, protocol.CallMetadata{IdempotencyKey: "run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if started.Failure != nil {
-		t.Fatal(started.Failure)
-	}
-	for _, err := range started.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	run := started.Value.(*protocol.StartRunResponse)
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: run.RunID}}, "").(*protocol.ListItemsResponse)
+	runID := r.runText(session.ID, "Read accounting with the managed tool.", "run")
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
 	data, err := json.Marshal(items)
 	if err != nil || !strings.Contains(string(data), "captured-tool-owner:") {
 		t.Fatalf("ordinary managed Tool did not retain its call-scoped grant: %s: %v", data, err)

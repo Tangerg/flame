@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
-	"iter"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -82,18 +81,7 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 		changed <- errors.New("schedule subscription ended before invalidation")
 	}()
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Schedule from model"}, "session").(*protocol.Session)
-	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Create a recurring progress inspection."}}}, protocol.CallMetadata{IdempotencyKey: "schedule-tool-start", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if started.Failure != nil {
-		t.Fatal(started.Failure)
-	}
-	events := iter.Seq2[protocol.RunEvent, error](func(yield func(protocol.RunEvent, error) bool) {
-		for event, err := range started.Events {
-			if !yield(event.(protocol.RunEvent), err) {
-				return
-			}
-		}
-	})
-	waitForRunEvents(t, collectRunEvents(events), "backend Schedule tool")
+	r.runText(session.ID, "Create a recurring progress inspection.", "schedule-tool-start")
 	page := readSchedulePage(r, protocol.PageQuery{})
 	if len(page.Data) != 1 || page.Data[0].Title != "model-owned schedule" {
 		t.Fatalf("model Tool did not reach the human fact owner: %+v", page.Data)

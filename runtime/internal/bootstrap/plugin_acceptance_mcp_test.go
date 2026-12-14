@@ -106,18 +106,65 @@ func (r *poMCPRuntime) close() {
 	}
 }
 
-func (r *poMCPRuntime) invoke(method delivery.Name, input any, key string) protocol.OperationResult {
+func (r *poMCPRuntime) invoke(method delivery.Name, input any, key string, interrupts ...protocol.InterruptType) protocol.OperationResult {
 	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key}
+	if len(interrupts) > 0 {
+		options.RequestMeta.ClientCapabilities = &protocol.ClientCapabilities{InterruptTypes: interrupts}
+	}
 	return r.Endpoint().Invoke(r.t.Context(), method, input, options)
 }
 
-func (r *poMCPRuntime) must(method delivery.Name, input any, key string) any {
+func (r *poMCPRuntime) must(method delivery.Name, input any, key string, interrupts ...protocol.InterruptType) any {
 	r.t.Helper()
-	result := r.invoke(method, input, key)
+	result := r.invoke(method, input, key, interrupts...)
 	if result.Failure != nil {
 		r.t.Fatalf("%s: %v (%v)", method, result.Failure, errors.Unwrap(result.Failure))
 	}
 	return result.Value
+}
+
+func (r *poMCPRuntime) runText(sessionID, text, key string, interrupts ...protocol.InterruptType) string {
+	r.t.Helper()
+	result := r.invoke(delivery.RunsStart, protocol.StartRunRequest{
+		SessionID: sessionID,
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: text}},
+	}, key, interrupts...)
+	started, events, err := result.Stream[*protocol.StartRunResponse, protocol.RunEvent](delivery.RunsStart.String())
+	if err != nil || events == nil {
+		r.t.Fatalf("start %s: expected a new Run stream, got %+v, %v", key, started, err)
+	}
+	waitForRunEvents(r.t, collectRunEvents(events), key)
+	return started.RunID
+}
+
+func (r *poMCPRuntime) pendingInterrupt(runID string, kind protocol.InterruptType) protocol.Interrupt {
+	r.t.Helper()
+	page := r.must(delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: runID}, "", kind).(*protocol.Page[protocol.PendingInterruptSet])
+	if len(page.Data) != 1 || len(page.Data[0].Interrupts) != 1 || page.Data[0].Interrupts[0].Type != kind {
+		r.t.Fatalf("expected one %s interrupt for %s, got %+v", kind, runID, page.Data)
+	}
+	return page.Data[0].Interrupts[0]
+}
+
+func (r *poMCPRuntime) resumeRun(input protocol.ResumeRunRequest, key string, kind protocol.InterruptType) *protocol.ResumeRunResponse {
+	r.t.Helper()
+	result := r.invoke(delivery.RunsResume, input, key, kind)
+	resumed, events, err := result.Stream[*protocol.ResumeRunResponse, protocol.RunEvent](delivery.RunsResume.String())
+	if err != nil || events == nil {
+		r.t.Fatalf("resume %s: expected a new Run stream, got %+v, %v", key, resumed, err)
+	}
+	waitForRunEvents(r.t, collectRunEvents(events), key)
+	return resumed
+}
+
+func approveInterrupt(runID, itemID string) protocol.ResumeRunRequest {
+	return protocol.ResumeRunRequest{
+		RunID: runID,
+		Responses: []protocol.InterruptResponse{{
+			ItemID:   itemID,
+			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove},
+		}},
+	}
 }
 
 func requireReplayablePluginRefusal(t *testing.T, r *poMCPRuntime, request protocol.CallPluginRequest, code string) {

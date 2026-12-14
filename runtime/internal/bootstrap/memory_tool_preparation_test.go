@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"fmt"
-	"iter"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -72,18 +71,7 @@ func TestManagedMemoryToolUsesCapturedWorkspaceWithoutAnEmbeddingRole(t *testing
 				}
 			}
 			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Recall prepared Memory", Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "memory-session").(*protocol.Session)
-			started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Use memory to " + operation + " the prepared workspace fact."}}}, protocol.CallMetadata{IdempotencyKey: "memory-recall-start", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-			if started.Failure != nil {
-				t.Fatal(started.Failure)
-			}
-			events := iter.Seq2[protocol.RunEvent, error](func(yield func(protocol.RunEvent, error) bool) {
-				for event, err := range started.Events {
-					if !yield(event.(protocol.RunEvent), err) {
-						return
-					}
-				}
-			})
-			waitForRunEvents(t, collectRunEvents(events), "prepared Memory tool")
+			r.runText(session.ID, "Use memory to "+operation+" the prepared workspace fact.", "memory-recall-start")
 			if !observed.Load() {
 				t.Fatal("actual Memory backend tool did not return its original workspace fact")
 			}

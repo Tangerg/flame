@@ -189,34 +189,14 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	}
 	declared.Store([2]string{names["get_issue"], names["create_issue"]})
 
-	meta := protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}}}
-	drain := func(result protocol.OperationResult) {
-		t.Helper()
-		if result.Failure != nil {
-			t.Fatal(result.Failure)
-		}
-		for _, err := range result.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "installed script"}, "script-session").(*protocol.Session)
-	run := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "inspect"}}}, protocol.CallMetadata{IdempotencyKey: "script-run", RequestMeta: meta})
-	drain(run)
-	started := run.Value.(*protocol.StartRunResponse)
-	pending, err := r.api.ListInterrupts(delivery.WithRequestMeta(t.Context(), meta), protocol.ListInterruptsRequest{RootRunID: started.RunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
-		t.Fatalf("pending approvals = %+v, %v", pending, err)
-	}
-	prompt := pending.Data[0].Interrupts[0]
+	runID := r.runText(session.ID, "inspect", "script-run", protocol.InterruptApproval)
+	prompt := r.pendingInterrupt(runID, protocol.InterruptApproval)
 	if prompt.Payload == nil || prompt.Payload.Tool == nil || prompt.Payload.Tool.Name != string(builtin.RunScript) ||
 		prompt.Payload.Cause != protocol.ApprovalCauseScriptTools || prompt.Payload.Risk != protocol.ApprovalRiskHigh {
 		t.Fatalf("approval prompt = %+v", prompt.Payload)
 	}
-	drain(r.Endpoint().Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: started.RunID, Responses: []protocol.InterruptResponse{{
-		ItemID: prompt.ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove},
-	}}}, protocol.CallMetadata{IdempotencyKey: "script-approve", RequestMeta: meta}))
+	r.resumeRun(approveInterrupt(runID, prompt.ItemID), "script-approve", protocol.InterruptApproval)
 
 	write, _ := observed.Load("write")
 	if want := fmt.Sprintf("true invalid effective arguments: tool: invalid arguments: %q is not a read-only tool a script can call", names["create_issue"]); write != want {

@@ -62,16 +62,8 @@ func TestInstalledCodeIntelligenceFormatsThroughTheRuntimeFileOwner(t *testing.T
 			t.Fatal(err)
 		}
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: name}, "session-"+name).(*protocol.Session)
-		started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Change the value."}}}, protocol.CallMetadata{IdempotencyKey: "run-" + name, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if started.Failure != nil {
-			t.Fatal(started.Failure)
-		}
-		for _, err := range started.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.Value.(*protocol.StartRunResponse).RunID}, "").(*protocol.RunRef)
+		runID := r.runText(session.ID, "Change the value.", "run-"+name)
+		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 		if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("edit outcome: %+v", run)
 		}

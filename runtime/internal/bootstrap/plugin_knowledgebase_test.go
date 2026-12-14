@@ -148,17 +148,8 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	runTask := func(project, key, task string) *protocol.Session {
 		t.Helper()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: task, ProjectID: project}, "session-"+key).(*protocol.Session)
-		run := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: task}}}, protocol.CallMetadata{IdempotencyKey: "run-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if run.Failure != nil {
-			t.Fatal(run.Failure)
-		}
-		for _, err := range run.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		started := run.Value.(*protocol.StartRunResponse)
-		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
+		runID := r.runText(session.ID, task, "run-"+key)
+		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("knowledge Run did not complete: %+v", finished.Outcome)
 		}

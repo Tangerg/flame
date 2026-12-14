@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"fmt"
-	"iter"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -68,20 +67,7 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
 			Title: task, Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, ProjectID: project.ID,
 		}, "session-"+key).(*protocol.Session)
-		started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: task}},
-		}, protocol.CallMetadata{IdempotencyKey: "start-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if started.Failure != nil {
-			t.Fatal(started.Failure)
-		}
-		events := iter.Seq2[protocol.RunEvent, error](func(yield func(protocol.RunEvent, error) bool) {
-			for event, err := range started.Events {
-				if !yield(event.(protocol.RunEvent), err) {
-					return
-				}
-			}
-		})
-		waitForRunEvents(t, collectRunEvents(events), task)
+		r.runText(session.ID, task, "start-"+key)
 	}
 	run(payments, "remember", workTask)
 	run(compliance, "isolated", otherTask)

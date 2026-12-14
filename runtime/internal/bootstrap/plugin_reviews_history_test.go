@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"io"
-	"iter"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -223,23 +222,7 @@ func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, expected strin
 	t.Helper()
 	const toolName = "reviews_update_review"
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Receipt history"}, "session").(*protocol.Session)
-	started := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Resolve the inspected review"}}}, protocol.CallMetadata{IdempotencyKey: "history-start", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if started.Failure != nil {
-		t.Fatal(started.Failure)
-	}
-	events := iter.Seq2[protocol.RunEvent, error](func(yield func(protocol.RunEvent, error) bool) {
-		for event, err := range started.Events {
-			if err != nil {
-				t.Errorf("history Run event: %v", err)
-				return
-			}
-			if !yield(event.(protocol.RunEvent), nil) {
-				return
-			}
-		}
-	})
-	waitForRunEvents(t, collectRunEvents(events), "review history")
-	runID := started.Value.(*protocol.StartRunResponse).RunID
+	runID := runtime.runText(session.ID, "Resolve the inspected review", "history-start")
 	finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("known history refusal became uncertain execution: %+v", finished)

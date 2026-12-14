@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"fmt"
-	"iter"
 	"os"
 	"path/filepath"
 	"testing"
@@ -163,20 +162,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	arguments <- fmt.Sprintf(`{"id":%q,"expected_revision":%d}`, saved.Id, revision)
 	close(arguments)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "session").(*protocol.Session)
-	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Remove the inspected schedule."}},
-	}, protocol.CallMetadata{IdempotencyKey: "delete-schedule-with-tool", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if started.Failure != nil {
-		t.Fatal(started.Failure)
-	}
-	events := iter.Seq2[protocol.RunEvent, error](func(yield func(protocol.RunEvent, error) bool) {
-		for event, err := range started.Events {
-			if !yield(event.(protocol.RunEvent), err) {
-				return
-			}
-		}
-	})
-	waitForRunEvents(t, collectRunEvents(events), "schedule deletion tool")
+	r.runText(session.ID, "Remove the inspected schedule.", "delete-schedule-with-tool")
 	select {
 	case result := <-observed:
 		if result.Id != saved.Id || result.Revision != saved.Revision {

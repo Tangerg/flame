@@ -254,15 +254,7 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	run := func(key string) {
 		t.Helper()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Accounting evidence"}, key+"-session").(*protocol.Session)
-		started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Produce one retained model attempt."}}}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if started.Failure != nil {
-			t.Fatal(started.Failure)
-		}
-		for _, err := range started.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
+		r.runText(session.ID, "Produce one retained model attempt.", key)
 	}
 	run("before-capture")
 	input := testsupport.UsageReportsCaptureV1Input{Period: "daily"}

@@ -126,17 +126,8 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 			}
 		}
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "GitHub " + test.name}, "github-session-"+test.name).(*protocol.Session)
-		run := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: test.prompt}}}, protocol.CallMetadata{IdempotencyKey: "github-run-" + test.name, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if run.Failure != nil {
-			t.Fatal(run.Failure)
-		}
-		for _, err := range run.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		started := run.Value.(*protocol.StartRunResponse)
-		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
+		runID := r.runText(session.ID, test.prompt, "github-run-"+test.name)
+		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || script.refusalText.Load().(string) != typed.Failure.Message {
 			t.Fatalf("installed typed/Tool %s refusal diverged: outcome=%+v typed=%+v model=%s", test.name, finished.Outcome, typed.Failure, script.refusalText.Load())
 		}

@@ -1,110 +1,51 @@
 # Saved usage reports
 
-`flame.usagereports` owns a private, immutable archive of daily and weekly core
-accounting responses. Its workspace component saves, lists, reads and removes
-reports through the same declared typed contribution. It exposes no model Tool.
+`flame.usagereports` saves immutable accounting snapshots. Use its workspace
+or terminal view to capture a daily or weekly report, inspect a saved report
+or confirm deletion. Both views use the same report IDs. The package exposes
+no model Tool.
 
-Core owns endpoint evidence, pricing, coverage and every total. A newly admitted
-capture calls the public `GetUsageSummary` callback with a one-day or seven-day
-relative period. Core returns the actual UTC observation time and lower bound
-from its one clock reading. The archive copies that response without deriving
-totals, filling missing values or changing unknown prices into zero. These are
-rolling periods over retained evidence, not calendar-day settlement. Observation
-time describes the core query; it is not a transaction cutoff for later writes.
+## Interpret a report
 
-The backend stores reports and original command receipts in `PLUGIN_DATA/reports.db`.
-A capture command admits its original identity before the callback. Publication
-and settlement share one private transaction. A failed accounting read settles
-the original command as `accounting_unavailable`. Cancellation before
-publication records an `interrupted` receipt. On exclusive reopening, the
-archive records the same receipt for captures still awaiting settlement.
-Another observation requires a new command. Capture receipts
-retain report headers. Reports remain saved until explicitly removed, and
-removal deletes their saved accounting payload.
+The period is a rolling one or seven days over retained evidence. Runtime
+supplies the UTC observation time, lower bound, prices, coverage and totals
+in one `GetUsageSummary` response. Later writes do not revise a saved report.
+Use the original ID and UTC bounds to distinguish similar captures.
 
-Each accepted command has its own immutable report ID. Replaying a capture after
-removal cannot recreate that report, and an old removal cannot target a later
-capture. A deletion receipt contains the exact removed report ID. Recovery
-closes that report if it is open before refreshing the catalog. [Archive policy](contracts/limits.ts) owns the report count and canonical
-accounting byte limits; admission and component feedback consume that same policy.
-Full archives refuse new captures until a report is explicitly removed. Stored
-data that fails identity or summary validation is an error, never an empty
-archive or a newly calculated replacement.
+The archive preserves exact numbers, unavailable prices and missing
+observations. An unobserved total differs from zero. A failed read keeps the
+last accepted report visible and reports the error.
 
-The component uses public SDK queries and original-command recovery. It cancels
-retired reads, retains the last accepted report after a read failure, and displays
-wide integers and exact JSON numbers without rounding them through JavaScript
-`number`. Usage coverage distinguishes an omitted zero from an unobserved
-token total. Optional prices preserve the recorded value or its absence. Numeric
-amounts keep up to six unpadded decimal places, except that a nonzero amount
-below 0.000001 shows up to six significant digits; exact literals keep their text.
-Daily attempt copy selects its locale plural form from the saved count, which is
-still displayed exactly. The daily breakdown is offered only when the saved
-report has daily rows.
-The report overview uses the accepted snapshot for both scope and totals. It
-leads with cost and input and output tokens, then identifies usage and pricing
-coverage. Accounting details show the capture bounds and source counts.
+## Save, recover and delete
 
-A display-locale change preserves the mounted component's pending reads and
-action observations. Back and a replacement read retire the previous report
-read; unmounting or retirement of the captured component signal ends local
-observation. Accepted commands keep their original Runtime identity and recovery
-path.
+- A capture reserves its original command before requesting accounting.
+  The backend commits the immutable report and receipt together in
+  `PLUGIN_DATA/reports.db`. A failed query settles as `accounting_unavailable`.
+  Cancellation before publication and captures still pending on exclusive
+  reopen settle as `interrupted`.
+- Reconcile an uncertain command before starting another. A new observation
+  requires a new command. The [archive limits](contracts/limits.ts) apply
+  to report count and canonical accounting bytes. A full archive refuses
+  new captures until a report is removed.
+- Deletion removes the saved payload and records its exact ID. Replaying
+  the original capture cannot recreate it. A previous deletion cannot
+  remove a later capture. Keep the original deployment for historical
+  receipts under the [development data policy](../../DEVELOPMENT.md#pre-release-data-policy).
 
-Escape inside an open report follows Back to archive, including the saved
-scroll position and the original row's focus. The deletion dialog and focused
-tooltips handle their own Escape first. The archive list follows the workspace
-return path.
+## Build
 
-Action feedback uses the current display locale, including after settlement.
-Archive rows display the period and localized interval from the accepted
-header's lower bound and capture time. The reader, deletion confirmation and
-saved feedback still use the capture time. All share the same precision rule:
-reports of the same period with matching displayed minutes include seconds;
-reports also matching at that precision include the distinguishing ID suffix
-or the full ID if the suffix matches. The archive does not open each report
-to obtain usage totals. Exact report identity shows the original ID and UTC
-bounds. Original error text appears as supplied.
+Edit [the capability](contracts/capability.json) and run `make generate`
+to update consumers. The backend uses `@flame/backend-sdk`, `node:sqlite`
+and the distribution's Node companion.
 
-The archive admits one action before issuing any command. The initiating
-control names the waiting action, keeps keyboard focus and refuses repeated
-activation. Save stays unavailable while any original command outcome is
-unresolved; a known refusal restores it. An accepted capture or original check
-opens the saved report; otherwise a confirmed check or retirement that removes
-its recovery control returns focus to Save or the open report's actions. Both
-happen only while the initiating control still owns focus.
-
-The installed terminal view lists saved report headers, opens an exact report, captures a daily or weekly report and confirms deletion before changing the archive. The GUI and terminal consume the same list method and report identity.
-
-Regenerate the typed contribution after changing its methods:
-
-```sh
-make generate
-```
-
-The published source is `contracts/capability.json`. Go consumer codecs and the
-TypeScript implementation bind that exact descriptor; old schema definition
-names remain opaque contract data. The backend uses `@flame/backend-sdk` and
-the distribution's selected Node companion, with `node:sqlite` as the private
-archive owner. Exclusive SQLite ownership spans the process lifetime;
-transactions never span host I/O. There is no replacement Go executable.
-The backend SDK owns transaction admission and fences the connection after an
-unconfirmed rollback, including reads and receipt lookup until reopening.
-
-Build a portable package with the ordinary first-party builder:
+From the repository root, choose fresh absolute output directories.
 
 ```sh
 node tooling/plugins/build-packages.mjs --plugin usagereports --output /absolute/new/packages
 node tooling/plugins/build-author-kit.mjs --plugin usagereports --output /absolute/new/author --offline
 ```
 
-The exported full-stack project has its own lock, packed SDKs and prebuilt
-development tools. Its generate/typecheck/test/package commands require
-no Go source or compiler. Runtime installation executes no build or npm install.
-
-Use the [pre-release data policy](../../DEVELOPMENT.md#pre-release-data-policy)
-for incompatible private archives. Read historical receipts with their owning
-deployment.
-
-Build and install the complete package. Reinstall and
-select the new package digest when its declaration or component changes.
+The author export uses committed source, packed public SDKs and prebuilt
+tools. In the exported directory run `npm run generate`, `npm run typecheck`
+and `npm run package -- --output /absolute/new/release --archives /absolute/new/archives`.
+Install the complete release and select its digest.

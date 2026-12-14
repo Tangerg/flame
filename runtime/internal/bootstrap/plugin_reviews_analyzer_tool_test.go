@@ -3,9 +3,7 @@ package bootstrap
 import (
 	"context"
 	json "encoding/json/v2"
-	"iter"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -29,68 +27,15 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-"+key)
 		return r.pluginInstallation(installed.ID)
 	}
-	waitConnected := func(installed *protocol.PluginInstallation, name string) {
-		t.Helper()
-		id := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: name}
-		deadline := time.Now().Add(10 * time.Second)
-		for {
-			page := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
-			for _, server := range page.Data {
-				if server.ID == id && server.Status.Type == protocol.MCPServerConnected {
-					return
-				}
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("installed author never connected: %s", name)
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-	}
-
 	analyzer := activate(reviewAuthorPackage(t, "analyzer", "review-analyzer"), "analyzer")
-	waitConnected(analyzer, "analyzer")
+	r.waitServerState(t.Context(), protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: analyzer.ID}, "analyzer", protocol.MCPServerConnected)
 	reviews := activate(reviewExamplePackage(t), "reviews")
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: reviews.ID}, Name: "reviews"}
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Analyzer tool entry"}, "session").(*protocol.Session)
-	options := func(key string) protocol.CallMetadata {
-		return protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}}}}
-	}
-	invoke := func(method delivery.Name, request any, key string) protocol.OperationResult {
-		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), method, request, options(key))
-		if result.Failure != nil {
-			t.Fatalf("%s: %v", method, result.Failure)
-		}
-		return result
-	}
-	drain := func(result protocol.OperationResult) {
-		t.Helper()
-		events := iter.Seq2[protocol.RunEvent, error](func(yield func(protocol.RunEvent, error) bool) {
-			for event, err := range result.Events {
-				if err != nil {
-					t.Errorf("event stream: %v", err)
-					return
-				}
-				if !yield(event.(protocol.RunEvent), nil) {
-					return
-				}
-			}
-		})
-		waitForRunEvents(t, collectRunEvents(events), "analyze")
-	}
-
-	started := invoke(delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Analyze the open review"}}}, "analyze-start")
-	drain(started)
-	runID := started.Value.(*protocol.StartRunResponse).RunID
-
-	pending := invoke(delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: runID}, "").Value.(*protocol.Page[protocol.PendingInterruptSet])
-	if len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 || pending.Data[0].Interrupts[0].Type != protocol.InterruptApproval {
-		t.Fatalf("approval = %+v", pending.Data)
-	}
-	resume := protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove}}}}
-	drain(invoke(delivery.RunsResume, resume, "analyze-approved"))
+	runID := r.runText(session.ID, "Analyze the open review", "analyze-start", protocol.InterruptApproval)
+	r.resumeRun(r.reviewApproval(runID), "analyze-approved", protocol.InterruptApproval)
 
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
 	var analysis protocol.Item

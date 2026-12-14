@@ -104,16 +104,8 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 		t.Fatalf("installed native callback failed: %+v %+v %v", typed, result, err)
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Native scratch work"}, "sandbox-session").(*protocol.Session)
-	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Execute the native sandbox fixture."}}}, protocol.CallMetadata{IdempotencyKey: "sandbox-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if started.Failure != nil {
-		t.Fatal(started.Failure)
-	}
-	for _, err := range started.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.Value.(*protocol.StartRunResponse).RunID}, "").(*protocol.RunRef)
+	runID := r.runText(session.ID, "Execute the native sandbox fixture.", "sandbox-run")
+	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 	if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed || !observed.Load() {
 		t.Fatalf("core did not own the completed Tool Run: outcome=%+v observed=%v result=%s", run.Outcome, observed.Load(), toolResult.Load())
 	}

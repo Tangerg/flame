@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
-	"iter"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -210,44 +209,9 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Lost review response"}, "session").(*protocol.Session)
-	invoke := func(method delivery.Name, request any, key string) protocol.OperationResult {
-		t.Helper()
-		result := runtime.Endpoint().Invoke(t.Context(), method, request, protocol.CallMetadata{
-			IdempotencyKey: key,
-			RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{
-				InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval},
-			}},
-		})
-		if result.Failure != nil {
-			t.Fatalf("%s: %v", method, result.Failure)
-		}
-		return result
-	}
-	drain := func(result protocol.OperationResult) {
-		t.Helper()
-		events := iter.Seq2[protocol.RunEvent, error](func(yield func(protocol.RunEvent, error) bool) {
-			for event, err := range result.Events {
-				if err != nil {
-					t.Errorf("event stream: %v", err)
-					return
-				}
-				if !yield(event.(protocol.RunEvent), nil) {
-					return
-				}
-			}
-		})
-		waitForRunEvents(t, collectRunEvents(events), "lost review response")
-	}
-	started := invoke(delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Resolve the inspected review"}}}, "start")
-	drain(started)
-	runID := started.Value.(*protocol.StartRunResponse).RunID
-	pending := invoke(delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: runID}, "").Value.(*protocol.Page[protocol.PendingInterruptSet])
-	if len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 || pending.Data[0].Interrupts[0].Type != protocol.InterruptApproval {
-		t.Fatalf("approval = %+v", pending.Data)
-	}
-	request := protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove}}}}
-	accepted := invoke(delivery.RunsResume, request, "approved")
-	drain(accepted)
+	runID := runtime.runText(session.ID, "Resolve the inspected review", "start", protocol.InterruptApproval)
+	request := runtime.reviewApproval(runID)
+	accepted := runtime.resumeRun(request, "approved", protocol.InterruptApproval)
 	finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || len(finished.Outcome.UnresolvedEffects) != 0 {
 		t.Fatalf("committed review was not recovered: %+v", finished)
@@ -265,8 +229,8 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	if updateCalls != 1 || modelCalls.Load() != 3 {
 		t.Fatalf("review recovery duplicated or lost work: update calls=%d, model calls=%d", updateCalls, modelCalls.Load())
 	}
-	replayed := invoke(delivery.RunsResume, request, "approved")
-	if !reflect.DeepEqual(accepted.Value, replayed.Value) || modelCalls.Load() != 3 {
+	replayed := runtime.invoke(delivery.RunsResume, request, "approved", protocol.InterruptApproval)
+	if replayed.Failure != nil || replayed.Events != nil || !reflect.DeepEqual(accepted, replayed.Value) || modelCalls.Load() != 3 {
 		t.Fatal("command replay replaced the recovered execution")
 	}
 	runtime.close()

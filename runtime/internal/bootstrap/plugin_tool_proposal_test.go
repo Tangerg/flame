@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	json "encoding/json/v2"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -142,26 +141,8 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			contributor := installCallContributor(t, r, binary, test.contributor, trace.URL, contract)
 			r.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{Contract: contract.Identity().String(), Members: []protocol.PluginCompositionMember{{InstallationID: contributor.ID, Contribution: "contributor"}}}, "select-proposals")
 			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "public proposal"}, "session").(*protocol.Session)
-			meta := protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}}}
-			result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "update review"}}}, protocol.CallMetadata{IdempotencyKey: "start", RequestMeta: meta})
-			if result.Failure != nil {
-				t.Fatal(result.Failure)
-			}
-			started := result.Value.(*protocol.StartRunResponse)
-			drainRun := func(result protocol.OperationResult) {
-				t.Helper()
-				for _, err := range result.Events {
-					if err != nil {
-						t.Fatal(err)
-					}
-				}
-			}
-			drainRun(result)
-			interrupts := r.Endpoint().Invoke(t.Context(), delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: started.RunID}, protocol.CallMetadata{RequestMeta: meta})
-			if interrupts.Failure != nil {
-				t.Fatal(interrupts.Failure)
-			}
-			pending := interrupts.Value.(*protocol.Page[protocol.PendingInterruptSet])
+			runID := r.runText(session.ID, "update review", "start", protocol.InterruptApproval)
+			pending := r.must(delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: runID}, "", protocol.InterruptApproval).(*protocol.Page[protocol.PendingInterruptSet])
 			var approvedArguments map[string]any
 			if test.approvable {
 				encoded, err := json.Marshal(pending)
@@ -185,31 +166,27 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				r = reopenPluginRuntime(t, r, &cfg)
 				r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 				if test.loss != keptContributor {
-					lost := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
+					lost := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 					if lost.Status != protocol.RunStatusFinished {
 						// A contributor still connecting at startup fails later; recovery learns it from the source change.
-						waitForRunOutcomeAfter(t, t.Context(), r.api, started.RunID, runoutcome.Lost, func() {
+						waitForRunOutcomeAfter(t, t.Context(), r.api, runID, runoutcome.Lost, func() {
 							workerCtx, cancel := context.WithCancel(t.Context())
 							joins := r.application.startWorkers(workerCtx)
 							t.Cleanup(func() { cancel(); <-joins })
 						})
-						lost = r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
+						lost = r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 					}
 					if lost.Outcome == nil || lost.Outcome.Type != runoutcome.Lost {
 						t.Fatalf("unavailable captured contributor blocked or silently changed waiting recovery: %+v", lost)
 					}
 				} else {
 					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerConnected)
-					result := r.Endpoint().Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: started.RunID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove}}}}, protocol.CallMetadata{IdempotencyKey: "approve", RequestMeta: meta})
-					if result.Failure != nil {
-						t.Fatalf("resume captured proposal: %v; cause: %v", result.Failure, errors.Unwrap(result.Failure))
-					}
-					drainRun(result)
+					r.resumeRun(approveInterrupt(runID, pending.Data[0].Interrupts[0].ItemID), "approve", protocol.InterruptApproval)
 				}
 			} else if len(pending.Data) != 0 {
 				t.Fatalf("invalid transformed arguments reached approval: %+v", pending.Data)
 			}
-			items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID}}, "").(*protocol.ListItemsResponse)
+			items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
 			found := false
 			for _, item := range items.Data {
 				if item.Tool == nil || item.Tool.Name != "reviews_update_review" {

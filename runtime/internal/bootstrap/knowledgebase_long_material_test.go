@@ -173,20 +173,8 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	}
 	takeBatches()
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify the final clause"}, "session-long-material").(*protocol.Session)
-	run := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Inspect the final clause in the original."}},
-	}, protocol.CallMetadata{IdempotencyKey: "run-long-material", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if run.Failure != nil {
-		t.Fatal(run.Failure)
-	}
-	for _, err := range run.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	started := run.Value.(*protocol.StartRunResponse)
-	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
+	runID := r.runText(session.ID, "Inspect the final clause in the original.", "run-long-material")
+	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("the source inspection Run did not complete: %+v", finished.Outcome)
 	}

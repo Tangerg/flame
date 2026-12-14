@@ -102,19 +102,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		provider.mu.Unlock()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Compare sources", Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "compare-session-"+key).(*protocol.Session)
 		startedAt := time.Now()
-		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-			SessionID: session.ID,
-			Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read records.csv and page 1 of the archived events. Count unique P1 IDs and return coverage and the greatest exact ID."}},
-		}, protocol.CallMetadata{IdempotencyKey: "compare-run-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if result.Failure != nil {
-			t.Fatal(result.Failure)
-		}
-		for _, err := range result.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		runID := result.Value.(*protocol.StartRunResponse).RunID
+		runID := r.runText(session.ID, "Read records.csv and page 1 of the archived events. Count unique P1 IDs and return coverage and the greatest exact ID.", "compare-run-"+key)
 		durations = append(durations, time.Since(startedAt))
 		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 		if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {

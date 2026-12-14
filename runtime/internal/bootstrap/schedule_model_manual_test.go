@@ -64,15 +64,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Instructions: "Run the captured fixture once", Cron: "0 * * * *", TimeZone: "UTC", Enabled: false}), "manual-definition")
 	script.scheduleID = definition.Id
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Manual schedule caller"}, "manual-session").(*protocol.Session)
-	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Run this schedule once now."}}}, protocol.CallMetadata{IdempotencyKey: "manual-from-model", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if started.Failure != nil {
-		t.Fatal(started.Failure)
-	}
-	for _, err := range started.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	runID := r.runText(session.ID, "Run this schedule once now.", "manual-from-model")
 	var accepted testsupport.SchedulesRunNowV2Output
 	if lost {
 		select {
@@ -104,7 +96,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 		err := json.Unmarshal([]byte(script.receipt.Load().(string)), &received, json.RejectUnknownMembers(true))
 		accepted.RunId, accepted.SessionId = received.RunID, received.SessionID
 		if err != nil || accepted.RunId == "" || accepted.SessionId == "" {
-			root := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.Value.(*protocol.StartRunResponse).RunID}, "").(*protocol.RunRef)
+			root := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 			encoded, _ := json.Marshal(root)
 			t.Fatalf("model did not receive original Run acceptance: %+v, %v; issued=%t exchanges=%d run=%s", accepted, err, script.issued.Load(), script.exchanges.Load(), encoded)
 		}
