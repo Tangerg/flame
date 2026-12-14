@@ -36,7 +36,7 @@ func builtinCommands() []localCommand {
 		),
 		commandGroup(commandCategoryTranscript,
 			localCommand{Shortcut: jumpTurn, Descriptor: extensions.CommandDescriptor{Name: "jump", Title: "find and jump to a recent user turn"}, Run: func(a *app, _ string) error { a.showTurns(); return nil }},
-			localCommand{Shortcut: showPlan, Descriptor: extensions.CommandDescriptor{Name: "plan", Title: "read the complete session plan"}, Run: func(a *app, _ string) error { a.showPlan(); return nil }},
+			localCommand{Shortcut: showPlan, Descriptor: extensions.CommandDescriptor{Name: "view-plan", Title: "read the complete session plan", Aliases: []string{"show-plan", "plan-view"}}, Run: func(a *app, _ string) error { a.showPlan(); return nil }},
 			localCommand{Shortcut: toggleSidebar, Descriptor: extensions.CommandDescriptor{Name: "sidebar", Title: "toggle recent turns and workspace changes on wide terminals"}, Run: func(a *app, _ string) error { a.toggleSidebar(); return nil }},
 			localCommand{Shortcut: commandPalette, Descriptor: extensions.CommandDescriptor{Name: "help", Title: "show commands available in this session"}, Run: func(a *app, _ string) error { a.showCommandPalette(); return nil }},
 			localCommand{Shortcut: showShortcuts, Descriptor: extensions.CommandDescriptor{Name: "shortcuts", Title: "show all keyboard shortcuts"}, Run: func(a *app, _ string) error { a.ShowShortcuts(); return nil }},
@@ -79,9 +79,13 @@ func builtinCommands() []localCommand {
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "provider-test", Title: "test a configured provider", Arguments: extensions.RequiredArguments}, Run: func(a *app, provider string) error { return a.screens.modelConfig.TestConfiguredProvider(provider) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "provider-config", Title: "configure provider endpoint and credentials", Arguments: extensions.RequiredArguments}, Run: func(a *app, provider string) error { return a.screens.modelConfig.ConfigureProvider(provider) }},
-			localCommand{Shortcut: approvalMode, Descriptor: extensions.CommandDescriptor{Name: "approval", Title: "review or change the Runtime approval mode", Aliases: []string{"mode", "permissions", "permission"}, Arguments: extensions.OptionalArguments}, Run: func(a *app, name string) error { return a.screens.approvals.ChooseApprovalMode(name) }},
+			localCommand{Shortcut: approvalMode, Descriptor: extensions.CommandDescriptor{Name: "approval", Title: "change the Runtime default or switch session Plan mode", Aliases: []string{"mode", "permissions", "permission"}, Arguments: extensions.OptionalArguments}, Run: func(a *app, name string) error { return a.screens.approvals.ChooseApprovalMode(name) }},
+			localCommand{StagesDraft: true, Descriptor: extensions.CommandDescriptor{Name: "plan", Title: "enter read-only Plan for this session and optionally send a task", Arguments: extensions.OptionalArguments}, Available: requiresRuntimeFeature(protocol.FeaturePlan), Run: (*app).enterPlan},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "auto", Title: "switch the Runtime default to Auto-review or back to Safe"}, Run: func(a *app, _ string) error {
+				return a.screens.approvals.toggleApprovalMode(protocol.ApprovalModeAuto)
+			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: string(alwaysApprove), Title: "switch the Runtime default to YOLO or back to Safe"}, Run: func(a *app, _ string) error {
-				return a.screens.approvals.toggleAlwaysApprove()
+				return a.screens.approvals.toggleApprovalMode(protocol.ApprovalModeYolo)
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "status", Title: "show runtime and run policy"}, Run: func(a *app, _ string) error { a.screens.options.ShowRuntimeStatus(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rules", Title: "show remembered approval rules"}, Run: func(a *app, _ string) error { a.screens.approvals.ShowApprovalRules(); return nil }},

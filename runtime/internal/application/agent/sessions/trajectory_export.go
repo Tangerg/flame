@@ -57,7 +57,7 @@ func NewTrajectoryExporter(coordinator *Coordinator, reader trajectoryExportRead
 }
 
 func (e *TrajectoryExporter) Export(ctx context.Context, sessionID identity.SessionID) (TrajectoryExport, error) {
-	releaseSession, err := e.coordinator.claimIdleSession(ctx, sessionID)
+	releaseSession, err := e.coordinator.ClaimIdleSession(ctx, sessionID)
 	if err != nil {
 		return TrajectoryExport{}, err
 	}

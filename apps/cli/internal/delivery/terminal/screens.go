@@ -53,7 +53,7 @@ func (a *app) buildScreens(cfg appConfig) {
 		appendNote: a.appendNote,
 	}
 	a.screens.options.buildModelPicker(host.theme, host.glyphs)
-	a.screens.approvals = newApprovalScreens(host, a.runtime)
+	a.screens.approvals = newApprovalScreens(host, a.runtime, a.runs.blocksAdmission)
 	a.prompt.approvals = a.screens.approvals
 	a.screens.inspection = &workspaceScreens{screenHost: host, service: a.runtime}
 	a.screens.goals = &goalScreens{screenHost: host, service: a.runtime, options: &a.options, header: a.header}

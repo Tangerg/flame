@@ -146,6 +146,7 @@ import type {
   SetApprovalRuleRequest,
   SetHookTrustRequest,
   SetMCPToolExposureRequest,
+  SetPlanModeRequest,
   SetPluginCompositionRequest,
   SetPluginEnablementRequest,
   SetPluginReleaseTrackingRequest,
@@ -310,6 +311,7 @@ const METHOD_NAMES = [
   "approval.setRule",
   "approval.getMode",
   "approval.getSessionMode",
+  "approval.setPlanMode",
   "approval.setMode",
   "approval.listRules",
   "approval.forgetRule",
@@ -1196,6 +1198,13 @@ export const WIRE_METHOD_POLICY = {
     replayCursor: "none",
     pagination: "none",
   },
+  "approval.setPlanMode": {
+    operation: "command",
+    response: "unary",
+    idempotency: "replayResponse",
+    replayCursor: "none",
+    pagination: "none",
+  },
   "approval.setMode": {
     operation: "command",
     response: "unary",
@@ -1652,6 +1661,9 @@ export const WIRE_CAPABILITY_POLICY: {
   "plugins.uninstall": [
     { requires: ["plugins"] },
   ],
+  "approval.setPlanMode": [
+    { requires: ["plan"] },
+  ],
   "goals.start": [
     { requires: ["goals"] },
   ],
@@ -1776,6 +1788,7 @@ export interface WireShapes {
   "approval.setRule": { params: SetApprovalRuleRequest };
   "approval.getMode": { params: Record<string, never>; result: ApprovalModeResult };
   "approval.getSessionMode": { params: GetSessionRequest; result: SessionApprovalModeResult };
+  "approval.setPlanMode": { params: SetPlanModeRequest };
   "approval.setMode": { params: SetApprovalModeRequest; result: ApprovalModeResult };
   "approval.listRules": { params: ListApprovalRulesRequest; result: ListApprovalRulesResult };
   "approval.forgetRule": { params: ForgetApprovalRuleRequest };

@@ -7,7 +7,7 @@ import {
 import { RuntimeAgentGateway } from "@/features/agent/adapters/agentRuntimeGateway";
 import { runtimeSessionMaterial } from "@/features/agent/adapters/runtimeSessionMaterial";
 import { createAgentCommands } from "@/features/agent/application/agentCommandOwner";
-import { setApprovalMode } from "@/features/agent/application/approvalPolicy";
+import { setApprovalMode, setPlanMode } from "@/features/agent/application/approvalPolicy";
 import {
   buildTranscriptRows,
   EMPTY_TRANSCRIPT_ROW_CACHE,
@@ -491,6 +491,46 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     });
     await expect(fixture.client.approval.setMode(original.mode)).resolves.toEqual(original);
     await expect(fixture.client.approval.getMode()).resolves.toEqual(original);
+  }, 30_000);
+
+  it("shares Auto-review across clients and limits manual Plan to the selected session", async () => {
+    const original = await fixture.client.approval.getMode();
+    const session = await fixture.client.sessions.create({
+      workspace: { path: fixture.root },
+      title: "Manual Plan",
+    });
+    const sessionId = asSessionId(session.id);
+    const client = fixture.createRuntimeClient();
+    const commands = createAgentCommands();
+    commands.replace();
+    const runtime = new RuntimeAgentGateway(
+      () => client,
+      { hasCapability: (feature) => fixture.negotiated.features[feature]?.enabled === true },
+      createAgentSharedMaterial(),
+      commands,
+    );
+    try {
+      await setPlanMode({ commands, runtime }, session.id, true);
+      await expect(fixture.client.approval.getSessionMode(sessionId)).resolves.toEqual({
+        mode: "plan",
+      });
+      await expect(fixture.client.approval.setMode("auto")).resolves.toMatchObject({
+        mode: "auto",
+        modes: expect.arrayContaining([
+          { mode: "auto", write: "review", exec: "review", network: "prompt" },
+        ]),
+      });
+      await expect(client.approval.getSessionMode(sessionId)).resolves.toEqual({ mode: "plan" });
+      await setPlanMode({ commands, runtime }, session.id, false);
+      await expect(fixture.client.approval.getSessionMode(sessionId)).resolves.toEqual({
+        mode: "auto",
+      });
+    } finally {
+      commands.dispose();
+      runtime.dispose();
+      await client.close();
+      await fixture.client.approval.setMode(original.mode);
+    }
   }, 30_000);
 
   it("keeps the newer approval query after an older mode acknowledgement arrives", async () => {

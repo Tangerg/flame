@@ -179,7 +179,7 @@ func (p *promptView) drawFooter(frame scene.Frame) {
 	modes := p.approvals.current
 	style := p.theme.Subtle
 	switch modes.session {
-	case protocol.SessionApprovalModePlan:
+	case protocol.SessionApprovalModePlan, protocol.SessionApprovalModeAuto:
 		style = p.theme.Accent
 	case protocol.SessionApprovalModeYolo:
 		style = p.theme.Warning

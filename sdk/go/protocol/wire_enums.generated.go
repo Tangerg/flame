@@ -45,6 +45,7 @@ func (ApprovalGate) wireEnumValues() []string {
 		string(ApprovalGatePass),
 		string(ApprovalGatePrompt),
 		string(ApprovalGateDeny),
+		string(ApprovalGateReview),
 	}
 }
 
@@ -52,6 +53,7 @@ func (ApprovalMode) wireEnumValues() []string {
 	return []string{
 		string(ApprovalModeSafe),
 		string(ApprovalModeBalanced),
+		string(ApprovalModeAuto),
 		string(ApprovalModeYolo),
 	}
 }
@@ -566,6 +568,7 @@ func (SessionApprovalMode) wireEnumValues() []string {
 	return []string{
 		string(SessionApprovalModeSafe),
 		string(SessionApprovalModeBalanced),
+		string(SessionApprovalModeAuto),
 		string(SessionApprovalModeYolo),
 		string(SessionApprovalModePlan),
 	}

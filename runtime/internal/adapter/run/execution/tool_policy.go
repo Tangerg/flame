@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
+	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 	"github.com/samber/lo"
@@ -26,20 +26,24 @@ type interactionApprovalPolicy interface {
 type ToolAuthorizer struct {
 	policy   interactionApprovalPolicy
 	subjects approvalSubjectInterpreter
+	reviewer modeladapter.AuxiliaryResolver
 }
 
 type approvalSubjectInterpreter interface {
 	ApprovalSubject(tool.Ref, tool.Arguments) (string, error)
 }
 
-func NewToolAuthorizer(policy interactionApprovalPolicy, subjects approvalSubjectInterpreter) (*ToolAuthorizer, error) {
+func NewToolAuthorizer(policy interactionApprovalPolicy, subjects approvalSubjectInterpreter, reviewer modeladapter.AuxiliaryResolver) (*ToolAuthorizer, error) {
 	if lo.IsNil(policy) {
 		return nil, errors.New("execution: Tool approval policy is required")
 	}
 	if lo.IsNil(subjects) {
 		return nil, errors.New("execution: Tool approval subject interpreter is required")
 	}
-	return &ToolAuthorizer{policy: policy, subjects: subjects}, nil
+	if reviewer == nil {
+		return nil, errors.New("execution: approval reviewer is required")
+	}
+	return &ToolAuthorizer{policy: policy, subjects: subjects, reviewer: reviewer}, nil
 }
 
 func (t *ToolAuthorizer) AuthorizeTool(
@@ -49,32 +53,22 @@ func (t *ToolAuthorizer) AuthorizeTool(
 	if err := validateToolAuthorizationRequest(request); err != nil {
 		return ToolAuthorizationDecision{}, err
 	}
-	mode, err := t.policy.Mode(ctx, request.SessionID)
+	plan, err := t.plan(ctx, request)
 	if err != nil {
-		return ToolAuthorizationDecision{}, fmt.Errorf("execution: read Tool approval mode: %w", err)
+		return ToolAuthorizationDecision{}, err
 	}
-	plan := (approval.ToolCallInput{
-		Mode:                   mode,
-		Tool:                   request.Tool,
-		RequireApproval:        request.RequireApproval,
-		SafetyClass:            request.SafetyClass,
-		FileMutation:           request.FileMutation,
-		ShellCommand:           request.ShellCommand,
-		ScriptRequiresApproval: request.ScriptRequiresApproval,
-	}).Plan()
-	if plan.Action() != approval.GateDeny {
-		subject, err := t.subjects.ApprovalSubject(request.Tool, request.Arguments)
-		if err != nil {
-			return ToolAuthorizationDecision{}, fmt.Errorf("execution: derive Tool approval subject: %w", err)
+	if plan.Action() == approval.GateReview {
+		allowed := t.review(ctx, request)
+		if err := context.Cause(ctx); err != nil {
+			return ToolAuthorizationDecision{}, err
 		}
-		plan, err = t.remembered(ctx, plan, approval.Query{
-			SessionID:    request.SessionID,
-			WorkspaceDir: request.WorkspaceCWD,
-			Tool:         request.Tool, SourceFingerprint: request.SourceFingerprint,
-			Subject: subject,
-		})
+		// A policy change or saved denial during inference must still take effect.
+		plan, err = t.plan(ctx, request)
 		if err != nil {
 			return ToolAuthorizationDecision{}, err
+		}
+		if plan.Action() == approval.GateReview && allowed {
+			return allowTool(), nil
 		}
 	}
 	switch plan.Action() {
@@ -82,7 +76,7 @@ func (t *ToolAuthorizer) AuthorizeTool(
 		return allowTool(), nil
 	case approval.GateDeny:
 		return denyTool(approvalDenialMessage(plan.Denial(), request.Tool.PublishedName(request.QualifiedName))), nil
-	case approval.GatePrompt:
+	case approval.GatePrompt, approval.GateReview:
 		prompt := runs.ApprovalPrompt{
 			CallID:            request.CallID,
 			Tool:              request.Tool,
@@ -97,6 +91,33 @@ func (t *ToolAuthorizer) AuthorizeTool(
 	default:
 		return ToolAuthorizationDecision{}, errors.New("execution: Tool approval policy returned an unknown action")
 	}
+}
+
+func (t *ToolAuthorizer) plan(ctx context.Context, request ToolAuthorizationRequest) (approval.ToolCallPlan, error) {
+	mode, err := t.policy.Mode(ctx, request.SessionID)
+	if err != nil {
+		return approval.ToolCallPlan{}, fmt.Errorf("execution: read tool approval mode: %w", err)
+	}
+	plan := (approval.ToolCallInput{
+		Mode:                   mode,
+		Tool:                   request.Tool,
+		RequireApproval:        request.RequireApproval,
+		SafetyClass:            request.SafetyClass,
+		FileMutation:           request.FileMutation,
+		ShellCommand:           request.ShellCommand,
+		ScriptRequiresApproval: request.ScriptRequiresApproval,
+	}).Plan()
+	if plan.Action() == approval.GateDeny {
+		return plan, nil
+	}
+	subject, err := t.subjects.ApprovalSubject(request.Tool, request.Arguments)
+	if err != nil {
+		return approval.ToolCallPlan{}, fmt.Errorf("execution: derive tool approval subject: %w", err)
+	}
+	return t.remembered(ctx, plan, approval.Query{
+		SessionID: request.SessionID, WorkspaceDir: request.WorkspaceCWD,
+		Tool: request.Tool, SourceFingerprint: request.SourceFingerprint, Subject: subject,
+	})
 }
 
 // AsksForTool reports whether every call of a Tool would ask the user under the

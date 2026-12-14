@@ -442,7 +442,7 @@ func (s *SessionStores) clearSessionOwnedStateExceptPlan(ctx context.Context, se
 	if err := s.approvalRules.DeleteSession(ctx, sessionID); err != nil {
 		return err
 	}
-	if err := s.modes.DeleteSession(ctx, sessionID); err != nil {
+	if err := s.modes.ClearPlanMode(ctx, sessionID); err != nil {
 		return err
 	}
 	if err := s.goals.Clear(ctx, sessionID); err != nil {

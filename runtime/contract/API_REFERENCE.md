@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-08.1` · 124 methods
+Protocol `2026-12-14.1` · 125 methods
 
 ## Methods
 
@@ -113,6 +113,7 @@ Protocol `2026-12-08.1` · 124 methods
 | `approval.setRule` | command | unary | replayResponse | none | none | — | — | `session_not_found` |
 | `approval.getMode` | query | unary | none | none | none | — | — | — |
 | `approval.getSessionMode` | query | unary | none | none | none | — | — | `session_not_found` |
+| `approval.setPlanMode` | command | unary | replayResponse | none | none | — | `plan` | `session_not_found`, `session_busy`, `capability_not_negotiated` |
 | `approval.setMode` | command | unary | replayResponse | none | none | — | — | — |
 | `approval.listRules` | query | unary | none | none | none | — | — | `session_not_found` |
 | `approval.forgetRule` | command | unary | replayResponse | none | none | — | — | — |
@@ -1436,6 +1437,7 @@ available. Refusal is `capability_not_negotiated` — never a silent downgrade.
 | `plugins.configure` | always | `plugins` |
 | `plugins.setEnablement` | always | `plugins` |
 | `plugins.uninstall` | always | `plugins` |
+| `approval.setPlanMode` | always | `plan` |
 | `goals.start` | always | `goals` |
 | `goals.update` | always | `goals` |
 | `goals.clear` | always | `goals` |

@@ -171,6 +171,13 @@ to send its original input and key. A settled response comes from the Runtime's
 receipt. Worktree creation follows ordinary command recovery and leaves its
 setup command with the caller.
 
+`approval.getMode()` supplies the shared default and the available gates,
+including `review` for Auto-review. `approval.setMode("auto")` changes the
+Runtime default. `approval.setPlanMode(sessionId, enabled)` requires the
+`plan` capability and an idle session. It acknowledges the change. Read
+`approval.getSessionMode(sessionId)` for the effective mode and refresh on
+`approvals.changed`. Leaving Plan does not approve the saved plan.
+
 `approval.forgetRule` accepts `{ id, expectedDecision }`. Supply the decision
 when withdrawing an observed approval or denial. Omit it when deliberately
 forgetting the rule at that identity regardless of its decision.

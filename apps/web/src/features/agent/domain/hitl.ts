@@ -1,11 +1,9 @@
 import {
   type ApprovalDecision,
-  type ApprovalGate,
-  type ApprovalMode,
   type BuiltinToolName,
   type RememberScopeKind as RememberScope,
 } from "@/foundation/protocolValues.generated";
-export type { ApprovalDecision, ApprovalGate, ApprovalMode, RememberScope };
+export type { ApprovalDecision, RememberScope };
 
 export type ApprovalSubject =
   { type: "all" } | { type: "exact"; value: string } | { type: "glob"; value: string };
@@ -20,17 +18,6 @@ export type ApprovalToolRef =
         origin: { type: "user" } | { type: "installation"; installationId: string };
       };
     };
-export interface ApprovalModePolicy {
-  exec: ApprovalGate;
-  mode: ApprovalMode;
-  network: ApprovalGate;
-  write: ApprovalGate;
-}
-
-export interface ApprovalModeResult {
-  mode: ApprovalMode;
-  modes: ApprovalModePolicy[];
-}
 
 export type InterruptResumePayload =
   | {

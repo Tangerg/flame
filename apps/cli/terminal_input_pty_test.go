@@ -396,7 +396,7 @@ func TestInteractiveHistoryPreviewLeavesTheUnsentDraftOnRestart(t *testing.T) {
 func TestInteractiveMultilineDraftSurvivesStashChoiceAndTurnJump(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 132, Rows: 28}, nil, "--notifications=false")
-	screen := waitForVisibleTerminalText(t, s, "Find a command", "Ask flame", "enter send", "ctrl+p commands")
+	screen := waitForVisibleTerminalText(t, s, "Find a command", "Ask flame", "enter send", "ctrl+p commands", "alt+p Balanced")
 	clickTerminalLabel(t, s, screen, "Find a command")
 	waitForVisibleTerminalText(t, s, "Commands", "search commands")
 	writeTerminalInput(t, s, "multiline")

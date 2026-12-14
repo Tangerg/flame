@@ -112,7 +112,7 @@ func (e *exiter) render(ctx context.Context, args exitArgs, resolution run.Inter
 	if !changed {
 		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the plan or Plan mode changed before the approval took effect", builtincontract.ExitPlanMode))
 	}
-	return fmt.Sprintf("The user approved the plan and Plan mode is off; approval mode is %s again. Carry out the plan.", modeName(restored)), nil
+	return fmt.Sprintf("The user approved the plan and Plan mode is off; approval mode is %s again. Carry out the plan.", restored), nil
 }
 
 func selectedChoice(answers [][]string) string {
@@ -120,17 +120,4 @@ func selectedChoice(answers [][]string) string {
 		return ""
 	}
 	return answers[0][0]
-}
-
-func modeName(mode approval.Mode) string {
-	switch mode {
-	case approval.ModeSafe:
-		return "safe"
-	case approval.ModeBalanced:
-		return "balanced"
-	case approval.ModeYolo:
-		return "yolo"
-	default:
-		return "unknown"
-	}
 }

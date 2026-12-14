@@ -8,9 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -25,6 +27,130 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
+
+func TestAutoReviewOnlyExecutesAnExplicitlyAllowedCall(t *testing.T) {
+	home := disttest.TempDirectory(t)
+	t.Setenv("FLAME_HOME", home)
+	workspace := t.TempDir()
+	reviewStarted := make(chan struct{})
+	releaseReview := make(chan struct{})
+	targets := []string{"allowed", "ask", "ambiguous", "unavailable", "planning", "revoked"}
+	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+		if len(request.Tools) == 0 {
+			input := request.Messages[len(request.Messages)-1].Text()
+			name, arguments, ok := strings.Cut(input, "\n")
+			if !ok || name != string(builtin.Shell) {
+				return completedTextResponse("Session title"), nil
+			}
+			var call struct {
+				Command string `json:"command"`
+			}
+			if err := json.Unmarshal([]byte(arguments), &call); err != nil {
+				return nil, err
+			}
+			switch call.Command {
+			case "printf reviewed > revoked":
+				close(reviewStarted)
+				select {
+				case <-releaseReview:
+					return completedTextResponse("ALLOW"), nil
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
+			case "printf reviewed > allowed", "printf reviewed > planning":
+				return completedTextResponse("ALLOW"), nil
+			case "printf reviewed > ambiguous":
+				return completedTextResponse("ALLOW or ASK"), nil
+			case "printf reviewed > unavailable":
+				return nil, errors.New("review unavailable")
+			default:
+				return completedTextResponse("ASK"), nil
+			}
+		}
+		if result := toolResultNamed(request, string(builtin.Shell)); result != nil {
+			return completedTextResponse("Command finished"), nil
+		}
+		for _, message := range request.Messages {
+			if message.Role == chat.RoleUser && slices.Contains(targets, message.Text()) {
+				return toolCallResponse(chat.ToolCall{ID: "review-me", Name: string(builtin.Shell),
+					Arguments: `{"command":"printf reviewed > ` + message.Text() + `","description":"Write a local marker"}`}), nil
+			}
+		}
+		return nil, errors.New("missing command target")
+	})}
+	host, api := openProtocolRuntime(t, model)
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
+		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
+	})
+	if _, err := api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeAuto}); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range targets {
+		session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: target})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if target == "planning" {
+			if err := api.SetApprovalRule(ctx, protocol.SetApprovalRuleRequest{
+				SessionID: session.ID, Scope: protocol.ApprovalRuleScopeSession,
+				Tool:     protocol.ToolRef{Type: protocol.ToolRefBuiltIn, Name: string(builtin.Shell)},
+				Subject:  protocol.ApprovalSubject{Type: protocol.ApprovalSubjectExact, Value: "printf reviewed > planning"},
+				Decision: protocol.ApprovalRuleDecisionAllow,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if err := api.SetPlanMode(ctx, protocol.SetPlanModeRequest{SessionID: session.ID, Enabled: true}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
+			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: target}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := collectRunEvents(events)
+		if target == "revoked" {
+			select {
+			case <-reviewStarted:
+			case <-time.After(lifecycleWaitBudget(t)):
+				t.Fatal("utility model never received the pending command")
+			}
+			_, err := api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeSafe})
+			close(releaseReview)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		waitForRunEvents(t, done, target)
+		pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, readErr := os.ReadFile(filepath.Join(workspace, target))
+		if target == "planning" {
+			finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+			if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || !errors.Is(readErr, os.ErrNotExist) || len(pending.Data) != 0 {
+				t.Fatalf("Plan must refuse the allowed command without prompting: run = %+v, %v; file error = %v, interrupts = %+v", finished, err, readErr, pending.Data)
+			}
+			continue
+		}
+		if target == "allowed" {
+			if len(pending.Data) != 0 || readErr != nil || string(content) != "reviewed" {
+				t.Fatalf("allowed command produced %q, %v; interrupts = %+v", content, readErr, pending.Data)
+			}
+			continue
+		}
+		if !errors.Is(readErr, os.ErrNotExist) || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 || pending.Data[0].Interrupts[0].Type != protocol.InterruptApproval {
+			t.Fatalf("%s must wait for approval before execution, file error = %v, interrupts = %+v", target, readErr, pending.Data)
+		}
+	}
+}
 
 func TestRememberedApprovalsFollowTheirInterruptsAcrossDuplicateToolCallIDs(t *testing.T) {
 	const sharedCallID = "call_1"

@@ -7,6 +7,7 @@ type GateAction string
 const (
 	GatePass   GateAction = "pass"
 	GatePrompt GateAction = "prompt"
+	GateReview GateAction = "review"
 	GateDeny   GateAction = "deny"
 )
 
@@ -18,6 +19,11 @@ func GateFor(cls tool.SafetyClass, mode Mode) GateAction {
 	case ModePlan:
 		return GateDeny
 	case ModeSafe:
+		return GatePrompt
+	case ModeAuto:
+		if cls == tool.SafetyClassWrite || cls == tool.SafetyClassExec {
+			return GateReview
+		}
 		return GatePrompt
 	case ModeBalanced:
 		switch cls {

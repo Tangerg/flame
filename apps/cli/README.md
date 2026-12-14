@@ -145,7 +145,7 @@ Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
 At 120 columns and 17 rows or more, the sidebar shows the plan and recent
 turns. Click a prompt to read it, or click the heading to search. Toggle
 the sidebar with `F6` or `/sidebar`. Click the plan in either layout, press
-`F7` or run `/plan` to read and search all steps. The reader follows plan
+`F7` or run `/view-plan` to read and search all steps. The reader follows plan
 updates from Runtime. When the workspace has Git changes, click a
 file to inspect its diff or the Changes heading for the complete list.
 The view follows the retained transcript.
@@ -185,22 +185,36 @@ While reading, unbound letters leave the draft untouched.
 The composer shows the effective session mode. `Alt+P` opens the Runtime's
 policy table for writes, commands and network access. Select a mode and
 press `Enter` to review it. Confirmation starts on Cancel. You can also use
-`/mode safe`, `/mode balanced` or `/mode yolo`. These change the Runtime default
+`/mode safe`, `/mode balanced`, `/mode auto` or `/mode yolo`. These change the Runtime default
 for **all clients**. Other connected terminals follow changes automatically.
+
+Use `/auto` to switch the Runtime default to Auto-review or back to Safe.
+Auto-review sends eligible local shell and workspace edit arguments to the
+utility model. Uncertain, unavailable or malformed reviews ask for approval.
+See [Runtime approvals](../../runtime/README.md#approvals) for the scope.
 
 `/always-approve` proposes YOLO, or Safe when YOLO is already the default.
 `Ctrl+O` on the current session's tool approval opens the same confirmation.
 A change affects future checks. It leaves pending requests unanswered.
 Hooks and other Runtime restrictions still apply.
 
-During Plan the footer also shows the Runtime default. Ask the agent to enter
-Plan or submit the current plan for review. Rejecting the proposal keeps the
-session in Plan. Approving the current revision returns the session to the
-then-current default. `F7` opens the plan steps.
+Use `/plan` to enter read-only Plan in the current idle session. Use
+`/plan <task>` to send the task once Runtime acknowledges the change.
+`Alt+P` also offers a session-only Plan switch. Use `/mode plan` to review
+entry or `/mode default` to leave Plan without approving the plan or running
+anything. Runtime rejects manual changes during a run or a pending decision.
+
+The footer shows the Runtime default alongside Plan. Rejecting a proposed
+plan keeps the session read-only. Approving the current revision or leaving
+manually returns the session to the then-current default. `F7` opens the
+saved steps even after leaving Plan.
 
 ```sh
 flame approvals mode
 flame approvals mode --session ses_example --json
+flame approvals mode auto --yes
+flame approvals mode plan --session ses_example --yes
+flame approvals mode default --session ses_example --yes
 flame approvals mode safe --yes
 flame approvals ls --session ses_example --json
 flame approvals delete RULE_ID --expect allow --yes

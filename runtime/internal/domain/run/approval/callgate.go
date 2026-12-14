@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/destructive"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 )
 
 type ToolCallInput struct {
@@ -83,7 +84,22 @@ func (t ToolCallInput) Plan() ToolCallPlan {
 	if action == GatePass && !t.RequireApproval {
 		return ToolCallPlan{action: GatePass}
 	}
+	if action == GateReview && !t.RequireApproval && t.reviewable() {
+		return ToolCallPlan{action: GateReview, promptCause: t.promptCause()}
+	}
 	return ToolCallPlan{action: GatePrompt, promptCause: t.promptCause()}
+}
+
+// Script declarations lack the actual arguments. Only review concrete local calls.
+func (t ToolCallInput) reviewable() bool {
+	switch t.SafetyClass {
+	case tool.SafetyClassWrite:
+		return t.Tool.Kind() == tool.BuiltInKind && t.FileMutation == tool.FileMutationWithinWorkspace
+	case tool.SafetyClassExec:
+		return t.Tool.IsBuiltIn(builtin.Shell) && t.ShellCommand != ""
+	default:
+		return false
+	}
 }
 
 // These calls require confirmation even in an automatic mode. A script cannot
@@ -132,7 +148,7 @@ func (t ToolCallPlan) ApplyRule(decision Decision) (ToolCallPlan, error) {
 	switch t.action {
 	case GateDeny:
 		return t, nil
-	case GatePass, GatePrompt:
+	case GatePass, GatePrompt, GateReview:
 	default:
 		return ToolCallPlan{}, fmt.Errorf("approval: unknown gate action %q", t.action)
 	}

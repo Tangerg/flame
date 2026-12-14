@@ -29,6 +29,15 @@ The client saves the selected address and registration together. Enter the
 token again after restarting or switching away. The HTTP connection verifies
 that each request reaches the registered store.
 
+## Approval modes
+
+The composer shows the current session's approval mode. Open its menu to
+enter or leave read-only Plan while the session is idle. The choices under
+**Runtime approval default** also appear in Settings and apply to all clients.
+Auto-review sends eligible tool arguments to the utility model. YOLO allows
+ordinary calls without a model review. Changing the default leaves an active
+Plan read-only. Leaving Plan uses the latest default and starts no work.
+
 ## Build and serve
 
 [The Component SDK runtime profile](../../sdk/typescript/component/runtime-profile.json)

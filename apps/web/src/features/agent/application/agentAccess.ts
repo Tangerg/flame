@@ -12,7 +12,7 @@ import { synchronizeMountedAgentSessions } from "./session/refreshSessionProject
 import { stepActiveAgentSession } from "./session/stepSession";
 import { cancelSessionRun, stopCurrentRootRun } from "./run/runCommands";
 import { retrySteerInput } from "./input/steering";
-import { forgetRules, setApprovalMode } from "./approvalPolicy";
+import { forgetRules, setApprovalMode, setPlanMode } from "./approvalPolicy";
 import { submitPendingApproval } from "./hitl/submitPendingApproval";
 import { loadEarlierSessionHistory } from "./session/earlierHistory";
 
@@ -63,6 +63,7 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     retrySteerInput: retrySteerInput.bind(undefined, dependencies),
     forgetRules: forgetRules.bind(undefined, dependencies),
     setApprovalMode: setApprovalMode.bind(undefined, dependencies),
+    setPlanMode: setPlanMode.bind(undefined, dependencies),
     submitPendingApproval: submitPendingApproval.bind(undefined, dependencies),
     sessionUsageQueryKey: dependencies.usage.queryKey,
     ownsSessionUsageQuery: dependencies.usage.ownsQuery,

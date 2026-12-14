@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -20,10 +21,15 @@ func newModeStore(db *database) *ModeStore {
 }
 
 func approvalDefaultModeSchema() string {
+	modes := approval.DefaultModes()
+	names := make([]string, len(modes))
+	for i, mode := range modes {
+		names[i] = string(mode)
+	}
 	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS approval_default_mode (
 			id   INTEGER PRIMARY KEY CHECK (id = 1),
-			mode TEXT NOT NULL CHECK (mode IN ('%s', '%s', '%s'))
-		)`, approval.ModeSafe, approval.ModeBalanced, approval.ModeYolo)
+			mode TEXT NOT NULL CHECK (mode IN ('%s'))
+		)`, strings.Join(names, "', '"))
 }
 
 func (p *ModeStore) DefaultMode(ctx context.Context) (approval.Mode, bool, error) {
@@ -94,7 +100,7 @@ func (p *ModeStore) EndPlanMode(ctx context.Context, sessionID identity.SessionI
 	})
 }
 
-func (p *ModeStore) DeleteSession(ctx context.Context, sessionID identity.SessionID) error {
+func (p *ModeStore) ClearPlanMode(ctx context.Context, sessionID identity.SessionID) error {
 	return p.db.write(ctx, func(ctx context.Context) error {
 		if err := validateResource("delete Session Plan mode", sessionID); err != nil {
 			return err

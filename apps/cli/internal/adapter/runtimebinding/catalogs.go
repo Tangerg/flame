@@ -92,6 +92,16 @@ func (r *Connection) SetApprovalMode(ctx context.Context, mode protocol.Approval
 	return *result, nil
 }
 
+func (r *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanModeRequest) error {
+	if err := r.requireFeature(protocol.FeaturePlan); err != nil {
+		return err
+	}
+	if err := protocol.ValidateWireTree(request); err != nil {
+		return err
+	}
+	return classifyError(r.client.SetPlanMode(ctx, request, r.commandOptions()))
+}
+
 func (r *Connection) ListApprovalRules(ctx context.Context, sessionID string) ([]protocol.ApprovalRule, error) {
 	request := protocol.ListApprovalRulesRequest{SessionID: sessionID}
 	if err := protocol.ValidateWireTree(request); err != nil {

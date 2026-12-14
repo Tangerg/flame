@@ -1,4 +1,6 @@
 import type {
+  ApprovalMode,
+  ApprovalModeResult,
   ForkWorktreeConfirmation,
   InputBlock,
   PendingInterruptSet,
@@ -14,11 +16,7 @@ import {
   type AgentRunFact,
 } from "@/features/agent/public/events";
 import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
-import {
-  type ApprovalMode,
-  type ApprovalModeResult,
-  type InterruptResumeInput,
-} from "@/features/agent/domain/hitl";
+import { type InterruptResumeInput } from "@/features/agent/domain/hitl";
 import { type AgentPlan } from "@/features/agent/public/sessionView";
 import { type AgentOpeningAcceptance } from "@/features/agent/application/input/inputSubmission";
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
@@ -144,5 +142,6 @@ export interface AgentRuntimeGateway {
   isRunGone(error: unknown): boolean;
   isReplayLost(error: unknown): boolean;
   setApprovalMode(mode: ApprovalMode): Promise<ApprovalModeResult>;
+  setPlanMode(sessionId: string, enabled: boolean): Promise<void>;
   forgetApprovalRule(id: string, expectedDecision: ApprovalRuleDecision): Promise<void>;
 }

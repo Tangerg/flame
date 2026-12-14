@@ -45,6 +45,12 @@ environment. The regular workspace policy continues to
 take its configured hidden home. Workspace creation fails when the platform has
 no sandbox backend.
 
+Use `GetApprovalMode` to read the Runtime default and gate table. Set
+`protocol.ApprovalModeAuto` through `SetApprovalMode` for model review of
+eligible tool calls. `SetPlanMode` with `protocol.SetPlanModeRequest` affects
+only the specified idle session. Read `GetSessionApprovalMode` for the
+effective mode and refresh on `protocol.TopicApprovalsChanged`.
+
 `protocol.DecodeRequest` returns the admitted JSON members together with any
 error. Use those members to check whether a field was sent. `protocol.InspectWire`
 offers the same checks for a Go request using its encoded JSON representation.

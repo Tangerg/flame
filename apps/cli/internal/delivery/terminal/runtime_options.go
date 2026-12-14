@@ -222,6 +222,8 @@ func approvalModeTitle[T protocol.ApprovalMode | protocol.SessionApprovalMode](m
 		return "Safe"
 	case protocol.SessionApprovalModeBalanced:
 		return "Balanced"
+	case protocol.SessionApprovalModeAuto:
+		return "Auto-review"
 	case protocol.SessionApprovalModeYolo:
 		return "YOLO"
 	default:
@@ -241,6 +243,8 @@ func approvalGateText(gate protocol.ApprovalGate) string {
 		return "allowed"
 	case protocol.ApprovalGatePrompt:
 		return "asks first"
+	case protocol.ApprovalGateReview:
+		return "auto-review"
 	case protocol.ApprovalGateDeny:
 		return "refused"
 	default:

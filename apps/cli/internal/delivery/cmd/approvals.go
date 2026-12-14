@@ -69,15 +69,20 @@ func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 	var sessionID string
 	var asJSON, yes bool
 	command := &cobra.Command{
-		Use: "mode [safe|balanced|yolo]", Short: "Show the Runtime default or effective session mode, or change the default for all clients",
+		Use: "mode [safe|balanced|auto|yolo|plan|default]", Short: "Inspect approval policy, set the Runtime default or enter and leave session Plan mode",
+		Long: "Use plan or default with --session to enter or leave read-only Plan mode. Other modes affect all clients. Auto-review sends eligible tool arguments to the utility model and asks you about uncertain calls.",
 		Args: cobra.MaximumNArgs(1), SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			session := cmd.Flags().Changed(sessionFlag)
-			if session && len(args) > 0 {
+			planChange := len(args) > 0 && (args[0] == string(protocol.SessionApprovalModePlan) || args[0] == "default")
+			if planChange && (!session || strings.TrimSpace(sessionID) == "") {
+				return errors.New("plan and default require --session")
+			}
+			if session && len(args) > 0 && !planChange {
 				return errors.New("approval mode changes apply to the whole Runtime, remove --session to change the default")
 			}
 			if len(args) > 0 && !yes {
-				return errors.New("refusing to change the Runtime default without --yes")
+				return errors.New("refusing to change approval mode without --yes")
 			}
 			runtime, err := provider.Open(cmd)
 			if err != nil {
@@ -85,6 +90,12 @@ func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if session {
+				if planChange {
+					request := protocol.SetPlanModeRequest{SessionID: sessionID, Enabled: args[0] == string(protocol.SessionApprovalModePlan)}
+					if err := runtime.SetPlanMode(cmd.Context(), request); err != nil {
+						return err
+					}
+				}
 				result, err := runtime.GetSessionApprovalMode(cmd.Context(), sessionID)
 				if err != nil {
 					return err
@@ -122,8 +133,8 @@ func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 			return writer.Flush()
 		},
 	}
-	command.Flags().BoolVarP(&yes, yesFlag, "y", false, "Confirm changing the Runtime default for all clients")
-	command.Flags().StringVarP(&sessionID, sessionFlag, "s", "", "Read the effective mode of this session")
+	command.Flags().BoolVarP(&yes, yesFlag, "y", false, "Confirm the approval mode change")
+	command.Flags().StringVarP(&sessionID, sessionFlag, "s", "", "Inspect this session or set it to plan or default")
 	command.Flags().BoolVar(&asJSON, jsonFlag, false, "Write the Runtime response as JSON")
 	return command
 }

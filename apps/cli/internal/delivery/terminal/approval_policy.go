@@ -33,37 +33,52 @@ func (m approvalModes) label() string {
 		return "Approval mode"
 	}
 	label := approvalModeTitle(m.session)
-	if m.session != protocol.SessionApprovalMode(m.defaults.Mode) {
+	if m.session == protocol.SessionApprovalModePlan {
 		label += " · default " + approvalModeTitle(m.defaults.Mode)
 	}
 	return label
 }
 
+type approvalModeChoice struct {
+	mode   protocol.SessionApprovalMode
+	detail string
+}
+
 type approvalScreens struct {
 	screenHost
 	service ApprovalPolicy
+	busy    func() bool
 	current approvalModes
-	modes   *pickerDialog[protocol.ApprovalModePolicy]
+	modes   *pickerDialog[approvalModeChoice]
 	rules   *pickerDialog[protocol.ApprovalRule]
 }
 
-func newApprovalScreens(host screenHost, service ApprovalPolicy) *approvalScreens {
-	p := &approvalScreens{screenHost: host, service: service}
-	p.modes = newPickerDialog(pickerDialogConfig[protocol.ApprovalModePolicy]{
+func newApprovalScreens(host screenHost, service ApprovalPolicy, busy func() bool) *approvalScreens {
+	p := &approvalScreens{screenHost: host, service: service, busy: busy}
+	p.modes = newPickerDialog(pickerDialogConfig[approvalModeChoice]{
 		stack: host.stack, theme: host.theme, glyphs: host.glyphs, title: "Runtime approval mode", search: "search approval modes",
-		where: layout.Placement{Width: standardDialogWidth, Height: 9},
-		label: func(policy protocol.ApprovalModePolicy) string {
-			label := approvalModeTitle(policy.Mode)
-			if policy.Mode == p.current.defaults.Mode {
+		where: layout.Placement{Width: wideDialogWidth, Height: 11},
+		label: func(choice approvalModeChoice) string {
+			label := approvalModeTitle(choice.mode)
+			if choice.mode == protocol.SessionApprovalModePlan {
+				return label + " · this session"
+			}
+			if choice.mode == protocol.SessionApprovalMode(p.current.defaults.Mode) {
 				label += " · default"
 			}
 			return label
 		},
-		detail: approvalPolicyDetail,
-		same:   func(a, b protocol.ApprovalModePolicy) bool { return a.Mode == b.Mode },
-		choose: p.confirmMode,
+		detail: func(choice approvalModeChoice) string { return choice.detail },
+		same:   func(a, b approvalModeChoice) bool { return a.mode == b.mode },
+		choose: func(choice approvalModeChoice) {
+			if choice.mode == protocol.SessionApprovalModePlan {
+				p.confirmPlanMode(p.current.session != protocol.SessionApprovalModePlan)
+				return
+			}
+			p.confirmMode(choice)
+		},
 	})
-	p.modes.picker.hint = "· all clients · enter review · esc close"
+	p.modes.picker.hint = "· enter review · esc close"
 	p.rules = newPickerDialog(pickerDialogConfig[protocol.ApprovalRule]{
 		stack: host.stack, theme: host.theme, glyphs: host.glyphs, title: "Forget approval rule", search: "search by tool, subject, scope or ID",
 		where: layout.Placement{Width: wideDialogWidth, Height: runtimeOptionsDialogHeight},
@@ -94,17 +109,35 @@ func (p *approvalScreens) refresh() {
 				return
 			}
 			if p.modes.dialog.Open() {
-				p.modes.picker.SetItems(result.defaults.Modes)
-				p.presentModes(initial)
+				items := p.choices()
+				p.modes.picker.SetItems(items)
+				p.presentModes(items, initial)
 			}
 		})
 }
 
-func (p *approvalScreens) presentModes(selectDefault bool) {
+func (p *approvalScreens) choices() []approvalModeChoice {
+	items := make([]approvalModeChoice, 0, len(p.current.defaults.Modes)+1)
+	for _, policy := range p.current.defaults.Modes {
+		items = append(items, approvalModeChoice{mode: protocol.SessionApprovalMode(policy.Mode), detail: approvalPolicyDetail(policy)})
+	}
+	if p.current.session != "" && p.service.SupportsFeature(protocol.FeaturePlan) {
+		detail := "Enter read-only Plan · investigate before making changes"
+		if p.busy() {
+			detail = "Finish the active run or pending review first"
+		} else if p.current.session == protocol.SessionApprovalModePlan {
+			detail = "Leave Plan · follow the Runtime default"
+		}
+		items = append(items, approvalModeChoice{mode: protocol.SessionApprovalModePlan, detail: detail})
+	}
+	return items
+}
+
+func (p *approvalScreens) presentModes(items []approvalModeChoice, selectCurrent bool) {
 	p.modes.dialog.SetTitle("Runtime approval mode · session " + p.current.label())
-	if selectDefault {
-		for i, policy := range p.current.defaults.Modes {
-			if policy.Mode == p.current.defaults.Mode {
+	if selectCurrent {
+		for i, choice := range items {
+			if choice.mode == p.current.session {
 				p.modes.picker.Filter().Select(i)
 				break
 			}
@@ -115,47 +148,126 @@ func (p *approvalScreens) presentModes(selectDefault bool) {
 func (p *approvalScreens) ChooseApprovalMode(name string) error {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {
-		p.modes.show(p.current.defaults.Modes)
-		p.presentModes(true)
+		items := p.choices()
+		p.modes.show(items)
+		p.presentModes(items, true)
 		p.refresh()
 		return nil
-	}
-	if name == string(protocol.SessionApprovalModePlan) {
-		return errors.New("plan mode belongs to the session. Ask the agent to enter it or submit its plan for review")
-	}
-	for _, policy := range p.current.defaults.Modes {
-		if string(policy.Mode) == name {
-			p.confirmMode(policy)
-			return nil
-		}
 	}
 	if p.current.session == "" {
 		p.refresh()
 		return errors.New("approval modes unavailable, use /mode to reload")
 	}
+	if name == string(protocol.SessionApprovalModePlan) || name == "default" {
+		if !p.service.SupportsFeature(protocol.FeaturePlan) {
+			return errors.New("plan mode is unavailable")
+		}
+		p.confirmPlanMode(name != "default")
+		return nil
+	}
+	for _, choice := range p.choices() {
+		if string(choice.mode) == name {
+			p.confirmMode(choice)
+			return nil
+		}
+	}
 	return errors.New("unknown approval mode, use /mode to see available modes")
 }
 
-func (p *approvalScreens) toggleAlwaysApprove() error {
-	target := protocol.ApprovalModeYolo
-	if p.current.defaults.Mode == protocol.ApprovalModeYolo {
+func (p *approvalScreens) toggleApprovalMode(target protocol.ApprovalMode) error {
+	if p.current.defaults.Mode == target {
 		target = protocol.ApprovalModeSafe
 	}
 	return p.ChooseApprovalMode(string(target))
 }
 
-func (p *approvalScreens) confirmMode(policy protocol.ApprovalModePolicy) {
-	target := approvalModeTitle(policy.Mode)
-	if policy.Mode == p.current.defaults.Mode {
+func (p *approvalScreens) confirmMode(choice approvalModeChoice) {
+	mode := protocol.ApprovalMode(choice.mode)
+	target := approvalModeTitle(mode)
+	if mode == p.current.defaults.Mode {
 		p.message("Runtime default is already " + target)
 		return
 	}
 	question := "Set " + target + " as the Runtime default for all clients?"
-	detail := target + " · " + approvalPolicyDetail(policy) + "\n\nThis affects future tool checks across sessions. Pending approvals still need an answer."
-	if p.current.session == protocol.SessionApprovalModePlan {
-		detail += "\nThis session stays in Plan until its plan is approved."
+	detail := target + " · " + choice.detail
+	if mode == protocol.ApprovalModeAuto {
+		detail += "\nThe utility model sees eligible tool arguments. Uncertain or failed reviews ask you."
 	}
-	p.confirm("Change Runtime approval mode", question, "Set default to "+target, detail, func() { p.setApprovalMode(policy.Mode) })
+	detail += "\n\nThis affects future tool checks across sessions. Pending approvals still need an answer."
+	if p.current.session == protocol.SessionApprovalModePlan {
+		detail += "\nThis session stays in read-only Plan."
+	}
+	p.confirm("Change Runtime approval mode", question, "Set default to "+target, detail, func() { p.setApprovalMode(mode) })
+}
+
+func (p *approvalScreens) confirmPlanMode(enabled bool) {
+	if p.busy() {
+		p.message("finish the active run or pending review before switching Plan mode")
+		return
+	}
+	if enabled == (p.current.session == protocol.SessionApprovalModePlan) {
+		p.message("Session is already in " + p.current.label())
+		return
+	}
+	action := "Enter Plan"
+	detail := "Read-only investigation. Writes, commands and network access are blocked. Use /mode default to leave."
+	if !enabled {
+		action = "Leave Plan"
+		detail = "Use the Runtime default (currently " + approvalModeTitle(p.current.defaults.Mode) + "). This starts no work and leaves the saved plan unchanged."
+	}
+	request := protocol.SetPlanModeRequest{SessionID: p.session.current.ID, Enabled: enabled}
+	p.confirm("Session Plan mode", action+" for this session only?", action, detail, func() {
+		if err := p.setPlanMode(request, nil); err != nil {
+			p.message(err.Error())
+		}
+	})
+}
+
+func (p *approvalScreens) setPlanMode(request protocol.SetPlanModeRequest, after func()) error {
+	if p.session.current.ID != request.SessionID {
+		return errors.New("session changed, reopen the approval modes")
+	}
+	if !p.tasks.sessionSettlement(approvalModeOperation,
+		func(ctx context.Context) (struct{}, error) {
+			return struct{}{}, p.service.SetPlanMode(ctx, request)
+		},
+		func(_ struct{}, err error) {
+			p.refresh()
+			if err != nil {
+				p.message("could not change Plan mode: " + err.Error())
+				return
+			}
+			if after != nil {
+				after()
+			}
+		}) {
+		return approvalModeOperation.busy()
+	}
+	return nil
+}
+
+func (a *app) enterPlan(description string) error {
+	if a.runs.blocksAdmission() {
+		return errors.New("finish the active run before entering Plan")
+	}
+	draft, err := a.composer.message()
+	if err != nil {
+		return err
+	}
+	description = strings.TrimSpace(description)
+	request := protocol.SetPlanModeRequest{SessionID: a.lifecycle.state.current.ID, Enabled: true}
+	return a.screens.approvals.setPlanMode(request, func() {
+		current, err := a.composer.message()
+		if err != nil || !current.Equal(draft) {
+			a.message("entered Plan, kept the edited draft unsent")
+			return
+		}
+		if description == "" {
+			a.composer.replaceDraft(draft.WithText(""))
+			return
+		}
+		a.dispatchPrompt(draft.WithText(description))
+	})
 }
 
 func (p *approvalScreens) setApprovalMode(mode protocol.ApprovalMode) {

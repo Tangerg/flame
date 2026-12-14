@@ -10,6 +10,7 @@ const (
 	approvalGetMode        Name = "approval.getMode"
 	approvalGetSessionMode Name = "approval.getSessionMode"
 	approvalSetMode        Name = "approval.setMode"
+	approvalSetPlanMode    Name = "approval.setPlanMode"
 	ApprovalListRules      Name = "approval.listRules"
 	approvalSetRule        Name = "approval.setRule"
 	approvalForgetRule     Name = "approval.forgetRule"
@@ -37,6 +38,18 @@ func registerApproval(registry *Registry) {
 		}, ctx context.Context, request protocol.GetSessionRequest) (*protocol.SessionApprovalModeResult, error) {
 			return service.GetSessionApprovalMode(ctx, request)
 		})
+
+	registry.commandAck(MethodMeta{
+		Name: approvalSetPlanMode, GoName: "SetPlanMode",
+		Errors:          []string{protocol.ErrSessionNotFound.Error(), protocol.ErrSessionBusy.Error()},
+		CapabilityRules: requires(protocol.FeaturePlan),
+	}, func(service interface {
+		SetPlanMode(context.Context, protocol.SetPlanModeRequest) error
+	}, ctx context.Context, request protocol.SetPlanModeRequest) error {
+		return service.SetPlanMode(ctx, request)
+	}).withOwnedReplay(atomicReplay((interface {
+		commitPlanMode(context.Context, protocol.SetPlanModeRequest, atomicOutcome) error
+	}).commitPlanMode))
 
 	registry.command(MethodMeta{Name: approvalSetMode, GoName: "SetApprovalMode"},
 		func(service interface {

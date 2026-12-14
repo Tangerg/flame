@@ -49,6 +49,7 @@ type Runtime interface {
 	GetApprovalMode(context.Context) (protocol.ApprovalModeResult, error)
 	GetSessionApprovalMode(context.Context, string) (protocol.SessionApprovalModeResult, error)
 	SetApprovalMode(context.Context, protocol.ApprovalMode) (protocol.ApprovalModeResult, error)
+	SetPlanMode(context.Context, protocol.SetPlanModeRequest) error
 }
 
 func newRuntimeCommand(provider runtimeProvider) *cobra.Command {

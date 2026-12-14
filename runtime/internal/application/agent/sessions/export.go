@@ -18,7 +18,7 @@ func (c *Coordinator) ExportSession(ctx context.Context, sessionID identity.Sess
 	if results != ReferencedToolResults && results != ExpandedToolResults {
 		return PortableSnapshot{}, fmt.Errorf("sessions: unsupported tool-result export %d", results)
 	}
-	releaseSession, err := c.claimIdleSession(ctx, sessionID)
+	releaseSession, err := c.ClaimIdleSession(ctx, sessionID)
 	if err != nil {
 		return PortableSnapshot{}, err
 	}

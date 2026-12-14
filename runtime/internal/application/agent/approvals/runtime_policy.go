@@ -47,6 +47,7 @@ type modeStore interface {
 	SetDefaultMode(ctx context.Context, mode approval.Mode) error
 	PlanModeActive(ctx context.Context, sessionID identity.SessionID) (bool, error)
 	StartPlanMode(ctx context.Context, sessionID identity.SessionID) (changed bool, err error)
+	ClearPlanMode(context.Context, identity.SessionID) error
 	EndPlanMode(ctx context.Context, sessionID identity.SessionID, revision uint64) (changed bool, err error)
 }
 
@@ -107,6 +108,27 @@ func (r *RuntimePolicy) SessionMode(ctx context.Context, sessionID identity.Sess
 		return err
 	})
 	return mode, err
+}
+
+// Manual changes cannot release the read-only gate under a running tool or a
+// pending plan review. The agent's exit path still requires the approved revision.
+func (r *RuntimePolicy) SetPlanMode(ctx context.Context, id identity.SessionID, enabled bool,
+	claimIdle func(context.Context, identity.SessionID) (func(), error), complete operation.Reply[struct{}]) error {
+	release, err := claimIdle(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if _, err := r.sessions.Get(ctx, id); err != nil {
+		return err
+	}
+	return r.commitPolicyChange(ctx, complete, func(tx context.Context) error {
+		if !enabled {
+			return r.modeStore.ClearPlanMode(tx, id)
+		}
+		_, err := r.modeStore.StartPlanMode(tx, id)
+		return err
+	})
 }
 
 func (r *RuntimePolicy) EnterPlanMode(ctx context.Context, sessionID identity.SessionID) (changed bool, err error) {

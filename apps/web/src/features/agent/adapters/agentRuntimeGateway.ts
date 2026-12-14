@@ -293,6 +293,10 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return this.runtimeClient().approval.setMode(mode);
   }
 
+  async setPlanMode(sessionId: string, enabled: boolean) {
+    await this.runtimeClient().approval.setPlanMode(asSessionId(sessionId), enabled);
+  }
+
   async forgetApprovalRule(id: string, expectedDecision: ApprovalRuleDecision) {
     await this.runtimeClient().approval.forgetRule({ id, expectedDecision });
   }
