@@ -19,7 +19,7 @@ import (
 )
 
 func TestInstalledModelDecoratorsObserveFrozenBeforeAfterOrder(t *testing.T) {
-	binary := buildCallContributor(t)
+	binary := fixturePath("call-contributor")
 	var mu sync.Mutex
 	var order, identities []string
 	trace := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {

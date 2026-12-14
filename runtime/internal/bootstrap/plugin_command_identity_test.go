@@ -21,8 +21,7 @@ func TestReviewExecutableCLIIdentityConflictPreservesOriginalReceipt(t *testing.
 	opened.Revision, opened.Status = 3, "open"
 	original := reviewOutcome{Type: "updated", Review: &resolved}
 	advanced := reviewOutcome{Type: "updated", Review: &opened}
-	invoke, closeCLI := reviewCLIInvocation(t, runtime)
-	defer closeCLI()
+	invoke := pluginCLIInvocation(t, runtime)
 	call := func(key string, request protocol.CallPluginRequest) ([]byte, []byte, error) {
 		t.Helper()
 		return invoke("plugins", "call", "--request", generatedJSON(t, request).String(), "--command-id", key)

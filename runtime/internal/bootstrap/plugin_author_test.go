@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"maps"
@@ -30,32 +31,59 @@ const (
 	fixturePluginEntry = "bin/" + fixturePluginName
 )
 
-func preparePluginFixtures(ctx context.Context, directory string) error {
-	_, file, _, _ := goruntime.Caller(0)
-	command := exec.CommandContext(ctx, "go", "build", "-trimpath", "-ldflags=-s -w", "-o", directory, "./testdata/"+fixturePluginName, "./internal/bootstrap/testdata/"+probeName)
-	command.Dir = filepath.Join(filepath.Dir(file), "../..")
-	command.Stdout, command.Stderr = os.Stdout, os.Stderr
-	return command.Run()
+func fixturePath(name string) string {
+	return filepath.Join(filepath.Dir(firstPartyPackages), name)
 }
 
-// copyProjectPackage copies a plugin project's package resources and compiles
-// its component into the copy, as the release builder does.
-func copyProjectPackage(t *testing.T, project, destination string) {
-	t.Helper()
+func preparePluginFixtures(ctx context.Context, directory string) error {
+	_, file, _, _ := goruntime.Caller(0)
+	root := filepath.Join(filepath.Dir(file), "../../..")
+	runGo := func(module string, args ...string) error {
+		command := exec.CommandContext(ctx, "go", args...)
+		command.Dir = module
+		command.Stdout, command.Stderr = os.Stdout, os.Stderr
+		return command.Run()
+	}
+	if err := runGo(filepath.Join(root, "runtime"), "build", "-mod=readonly", "-trimpath", "-ldflags=-s -w", "-o", directory,
+		"./testdata/"+fixturePluginName, "./internal/bootstrap/testdata/"+probeName,
+		"./internal/bootstrap/testdata/call-contributor", "./internal/bootstrap/testdata/stream-query"); err != nil {
+		return err
+	}
+	if err := runGo(filepath.Join(root, "apps", "cli"), "build", "-mod=readonly", "-o", filepath.Join(directory, "flame"), "."); err != nil {
+		return err
+	}
+
+	reviews := filepath.Join(root, "examples", "plugins", "reviews")
+	backend := filepath.Join(reviews, "backend")
+	for _, project := range []struct{ path, executable string }{{".", "reviews"}, {"analyzer", "review-analyzer"}} {
+		destination := filepath.Join(directory, project.executable)
+		if err := copyProjectPackage(ctx, filepath.Join(reviews, project.path), destination); err != nil {
+			return err
+		}
+		binary := filepath.Join(destination, "bin", project.executable)
+		if err := runGo(backend, "build", "-mod=readonly", "-trimpath", "-ldflags=-s -w", "-o", binary, "./cmd/"+project.executable); err != nil {
+			return err
+		}
+	}
+	return runGo(backend, "test", "-mod=readonly", "-c", "-o", filepath.Join(directory, "reviews-backend.test"), "./cmd/reviews")
+}
+
+func copyProjectPackage(ctx context.Context, project, destination string) error {
 	if err := os.CopyFS(destination, os.DirFS(filepath.Join(project, "package"))); err != nil {
-		t.Fatal(err)
+		return err
 	}
 	if _, err := os.Stat(filepath.Join(project, "component", "component.tsx")); errors.Is(err, fs.ErrNotExist) {
-		return
+		return nil
 	} else if err != nil {
-		t.Fatal(err)
+		return err
 	}
 	_, file, _, _ := goruntime.Caller(0)
 	builder := filepath.Join(filepath.Dir(file), "../../../tooling/plugins/build-components.mjs")
-	command := exec.CommandContext(t.Context(), "node", builder, "--project", project, "--resources", destination)
+	command := exec.CommandContext(ctx, "node", builder, "--project", project, "--resources", destination)
 	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("compile %s component: %v\n%s", project, err, output)
+		return fmt.Errorf("compile %s component: %w\n%s", project, err, output)
 	}
+	return nil
 }
 
 const (
@@ -218,7 +246,7 @@ func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 			continue
 		}
 		name := filepath.Base(backend.Entry)
-		binary, err := os.ReadFile(filepath.Join(filepath.Dir(firstPartyPackages), name))
+		binary, err := os.ReadFile(fixturePath(name))
 		if err != nil {
 			t.Fatal(err)
 		}

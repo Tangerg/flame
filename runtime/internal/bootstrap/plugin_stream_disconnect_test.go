@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
-	"path/filepath"
 	"sync/atomic"
 	"testing"
 
@@ -16,7 +15,7 @@ import (
 )
 
 func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalCommand(t *testing.T) {
-	binary := buildCallContributor(t)
+	binary := fixturePath("call-contributor")
 	output, err := exec.CommandContext(t.Context(), binary, "describe-stream-drop", "").CombinedOutput()
 	if err != nil {
 		t.Fatalf("describe public stream contract: %s, %v", output, err)
@@ -107,10 +106,7 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 }
 
 func TestInstalledQueryReleasesPluginOnAbandonmentAndBeforeResult(t *testing.T) {
-	binary := filepath.Join(t.TempDir(), "stream-query")
-	if output, err := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./testdata/stream-query").CombinedOutput(); err != nil {
-		t.Fatalf("build query contributor: %s, %v", output, err)
-	}
+	binary := fixturePath("stream-query")
 	output, err := exec.CommandContext(t.Context(), binary, "describe").Output()
 	if err != nil {
 		t.Fatal(err)

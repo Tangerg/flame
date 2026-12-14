@@ -24,12 +24,7 @@ import (
 func reviewRuntimePackage(t *testing.T, fixture string) string {
 	t.Helper()
 	directory := t.TempDir()
-	executable := filepath.Join(directory, "reviews.test")
-	build := exec.CommandContext(t.Context(), "go", "test", "-c", "-o", executable, ".")
-	build.Dir = filepath.Join("..", "..", "..", "examples", "plugins", "reviews", "backend", "cmd", "reviews")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build review backend: %s, %v", output, err)
-	}
+	executable := fixturePath("reviews-backend.test")
 	logPath := filepath.Join(directory, "backend.log")
 	log, err := os.Create(logPath)
 	if err != nil {
@@ -99,8 +94,7 @@ func TestReviewReceiptHistoryMatchesModelToolAndExecutableCLI(t *testing.T) {
 	source := reviewRuntimePackage(t, "TestReceiptHistoryRuntimeFixture")
 	runtime, installed := openReviewRefusalRuntime(t, source)
 	before := readReview(runtime, installed)
-	runCLI, closeCLI := reviewCLICommand(t, runtime)
-	defer closeCLI()
+	runCLI := pluginCLICommand(t, runtime)
 
 	key := "cli_" + strings.Repeat("d", 32)
 	malformed := reviewRequest(t, installed, reviewUpdateMethod, `{"id":"`+strings.Repeat("x", 129)+`","expectedRevision":1,"status":"resolved"}`)

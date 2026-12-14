@@ -15,8 +15,7 @@ func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *test
 	request := reviewRequest(t, installed, reviewUpdateMethod, resolveReview)
 	before := readReview(runtime, installed)
 	assertReviewToolRefusal(t, runtime, `{"id":"example-review","expected_revision":1,"status":"resolved"}`, "invocationConflict")
-	invoke, closeCLI := reviewCLIInvocation(t, runtime)
-	defer closeCLI()
+	invoke := pluginCLIInvocation(t, runtime)
 	arguments := []string{"plugins", "call", "--request", generatedJSON(t, request).String(), "--command-id", "cli_11111111111111111111111111111111"}
 	output, stderr, err := invoke(arguments...)
 	if err != nil {

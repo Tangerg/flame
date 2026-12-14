@@ -26,7 +26,7 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 		r.waitServerState(t.Context(), id.Origin, id.Name, protocol.MCPServerConnected)
 		return id
 	}
-	analyzerSource := reviewAuthorPackage(t, "analyzer", "review-analyzer")
+	analyzerSource := reviewAuthorPackage(t, "review-analyzer")
 	analyzer := activate(analyzerSource, "analyzer")
 	wait(analyzer, "analyzer")
 	consumerSource := reviewExamplePackage(t)

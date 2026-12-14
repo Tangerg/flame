@@ -27,7 +27,7 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-"+key)
 		return r.pluginInstallation(installed.ID)
 	}
-	analyzer := activate(reviewAuthorPackage(t, "analyzer", "review-analyzer"), "analyzer")
+	analyzer := activate(reviewAuthorPackage(t, "review-analyzer"), "analyzer")
 	r.waitServerState(t.Context(), protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: analyzer.ID}, "analyzer", protocol.MCPServerConnected)
 	reviews := activate(reviewExamplePackage(t), "reviews")
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: reviews.ID}, Name: "reviews"}

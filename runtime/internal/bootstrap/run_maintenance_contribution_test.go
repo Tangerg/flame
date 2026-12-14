@@ -42,7 +42,7 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	installed := installCallContributor(t, runtime, buildCallContributor(t), "completed-run", sink.URL, contract)
+	installed := installCallContributor(t, runtime, fixturePath("call-contributor"), "completed-run", sink.URL, contract)
 	if !installed.Selected.Contributions[0].AfterRun {
 		t.Fatal("completed Run contribution was not admitted")
 	}

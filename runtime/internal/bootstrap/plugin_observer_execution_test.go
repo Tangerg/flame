@@ -107,7 +107,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	observer := installCallContributor(t, runtime, buildCallContributor(t), "outer", trace.URL, contract)
+	observer := installCallContributor(t, runtime, fixturePath("call-contributor"), "outer", trace.URL, contract)
 	runtime.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{
 		Contract: contract.Identity().String(),
 		Members:  []protocol.PluginCompositionMember{{InstallationID: observer.ID, Contribution: "contributor"}},

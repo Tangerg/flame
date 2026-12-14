@@ -16,7 +16,9 @@ func TestIndependentComponentPackagesComposeThroughInstallationLifecycle(t *test
 	install := func(name string) (*protocol.PluginInstallation, string) {
 		t.Helper()
 		source := t.TempDir()
-		copyProjectPackage(t, filepath.Join("../../../examples/plugins/composition", name), source)
+		if err := copyProjectPackage(t.Context(), filepath.Join("../../../examples/plugins/composition", name), source); err != nil {
+			t.Fatal(err)
+		}
 		authorPluginPackage(t, source)
 		row := r.installAndInspect(source, "install-"+name)
 		if len(row.Selected.Diagnostics) != 0 || len(row.Selected.Servers) != 0 {

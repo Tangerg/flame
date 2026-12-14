@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -22,16 +21,6 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
-
-func buildCallContributor(t *testing.T) string {
-	t.Helper()
-	binary := filepath.Join(t.TempDir(), "contributor")
-	command := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-s -w", "-o", binary, "./testdata/call-contributor")
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("build public call contributor: %s, %v", output, err)
-	}
-	return binary
-}
 
 func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace string, contract *plugincontract.Capability) *protocol.PluginInstallation {
 	t.Helper()
@@ -112,7 +101,7 @@ func (c proposalCase) executes() bool {
 }
 
 func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformReplay(t *testing.T) {
-	binary := buildCallContributor(t)
+	binary := fixturePath("call-contributor")
 	reviewsSource := reviewExamplePackage(t)
 	for _, test := range proposalCases {
 		t.Run(test.name, func(t *testing.T) {

@@ -1,22 +1,16 @@
 package bootstrap
 
 import (
-	"bytes"
 	"context"
 	json "encoding/json/v2"
 	"fmt"
-	"net/http/httptest"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"reflect"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
@@ -81,82 +75,23 @@ func assertReviewCLIReply(t *testing.T, output []byte, expected any) {
 }
 
 func reviewExamplePackage(t *testing.T) string {
-	return reviewAuthorPackage(t, ".", "reviews")
+	t.Helper()
+	return reviewAuthorPackage(t, "reviews")
 }
 
-func reviewAuthorPackage(t *testing.T, project, executable string) string {
+func reviewAuthorPackage(t *testing.T, name string) string {
 	t.Helper()
 	source := t.TempDir()
-	authorRoot := filepath.Join("..", "..", "..", "examples", "plugins", "reviews")
-	copyProjectPackage(t, filepath.Join(authorRoot, project), source)
-	if err := os.MkdirAll(filepath.Join(source, "bin"), 0700); err != nil {
+	if err := os.CopyFS(source, os.DirFS(fixturePath(name))); err != nil {
 		t.Fatal(err)
-	}
-	command := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(source, "bin", executable), "./cmd/"+executable)
-	command.Dir = filepath.Join(authorRoot, "backend")
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("build review backend: %s, %v", output, err)
 	}
 	authorPluginPackage(t, source)
 	return source
 }
 
-func reviewCLICommand(t *testing.T, runtime *poMCPRuntime) (func(...string) []byte, func()) {
-	t.Helper()
-	invoke, closeCLI := reviewCLIInvocation(t, runtime)
-	return func(arguments ...string) []byte {
-		t.Helper()
-		output, stderr, err := invoke(arguments...)
-		if err != nil {
-			t.Fatalf("CLI %s: %s, %s, %v", strings.Join(arguments[:min(2, len(arguments))], " "), output, stderr, err)
-		}
-		return output
-	}, closeCLI
-}
-
-func reviewCLIInvocation(t *testing.T, runtime *poMCPRuntime) (func(...string) ([]byte, []byte, error), func()) {
-	t.Helper()
-	directory := t.TempDir()
-	executable := filepath.Join(directory, "flame")
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", executable, ".")
-	build.Dir = filepath.Join("..", "..", "..", "apps", "cli")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build CLI: %s, %v", output, err)
-	}
-	discovery := runtime.must(delivery.RuntimeDiscover, struct{}{}, "").(*protocol.DiscoverResponse)
-	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: runtime.Endpoint(), PluginControl: runtime.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, "review-acceptance-token"),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	remote := httptest.NewServer(server.Handler())
-	closeCLI := sync.OnceFunc(func() {
-		remote.Close()
-		_ = server.Close()
-	})
-	t.Cleanup(closeCLI)
-	config := filepath.Join(directory, "config.yaml")
-	if err := os.WriteFile(config, []byte("{}\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	runCLI := func(arguments ...string) ([]byte, []byte, error) {
-		t.Helper()
-		command := exec.CommandContext(t.Context(), executable, append([]string{"--config", config, "--runtime-url", remote.URL}, arguments...)...)
-		command.Dir = directory
-		command.Env = append(os.Environ(), "FLAME_HOME="+filepath.Join(directory, "home"), "FLAME_RUNTIME_TOKEN=review-acceptance-token")
-		var stderr bytes.Buffer
-		command.Stderr = &stderr
-		output, err := command.Output()
-		return output, stderr.Bytes(), err
-	}
-	return runCLI, closeCLI
-}
-
 func assertReviewCLIEntrances(t *testing.T, runtime *poMCPRuntime, installed *protocol.PluginInstallation, sessionID, runID string, expected, conflict any) {
 	t.Helper()
-	runCLI, closeCLI := reviewCLICommand(t, runtime)
-	defer closeCLI()
+	runCLI := pluginCLICommand(t, runtime)
 	output := runCLI("sessions", "show", sessionID, "--json")
 	var snapshot struct {
 		Transcript []struct {

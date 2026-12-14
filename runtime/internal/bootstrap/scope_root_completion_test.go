@@ -126,7 +126,7 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 			t.Fatal(err)
 		}
 		runtime := &poMCPRuntime{t: t, Instance: host, api: api}
-		installCallContributor(t, runtime, buildCallContributor(t), "completed-run", trace, contract)
+		installCallContributor(t, runtime, fixturePath("call-contributor"), "completed-run", trace, contract)
 	}
 	if cut == rootCompletionTx {
 		questionCrashDatabase(t, home, `CREATE TRIGGER crash_root_completion BEFORE UPDATE OF outcome ON runs
