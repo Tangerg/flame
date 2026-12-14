@@ -444,7 +444,7 @@ export const families = [
     component: "Calendar",
     label: "Calendar",
     group: "Files",
-    tags: [],
+    tags: ["date", "schedule", "day"],
     offLabel: "Calendar off",
   },
   {
@@ -1059,6 +1059,8 @@ export const families = [
     label: "Smile",
     group: "People",
     tags: ["happy"],
+    source: "face-eyes",
+    modifier: "smile",
   },
   {
     name: "cloud-upload",
@@ -1114,7 +1116,7 @@ export const families = [
   {
     name: "file-pdf",
     component: "FilePdf",
-    label: "File Pdf",
+    label: "File PDF",
     group: "Files",
     tags: ["document", "pdf"],
   },
@@ -1885,7 +1887,7 @@ export const families = [
     component: "CalendarRange",
     label: "calendar range",
     group: "Files",
-    tags: ["calendar", "range"],
+    tags: ["calendar", "period", "range"],
     base: "calendar",
   },
   {
@@ -2440,6 +2442,7 @@ export const families = [
     label: "lock",
     group: "Security",
     tags: ["security", "permission"],
+    base: "lock-body",
   },
   {
     name: "lock-open",
@@ -2447,6 +2450,7 @@ export const families = [
     label: "lock open",
     group: "Security",
     tags: ["security", "permission"],
+    base: "lock-body",
   },
   {
     name: "lock-keyhole",
@@ -2454,6 +2458,9 @@ export const families = [
     label: "lock keyhole",
     group: "Security",
     tags: ["security", "permission"],
+    base: "lock-body",
+    source: "lock",
+    modifier: "lock-keyhole",
   },
   {
     name: "fingerprint",
@@ -2489,6 +2496,7 @@ export const families = [
     label: "inbox in",
     group: "Communication",
     tags: ["messages", "receive"],
+    base: "inbox-action",
   },
   {
     name: "inbox-out",
@@ -2496,6 +2504,7 @@ export const families = [
     label: "inbox out",
     group: "Communication",
     tags: ["messages", "send"],
+    base: "inbox-action",
   },
   {
     name: "phone",
@@ -3752,6 +3761,7 @@ export const families = [
     label: "user plus",
     group: "People",
     tags: ["account", "person", "plus"],
+    base: "user-action",
   },
   {
     name: "user-minus",
@@ -3759,6 +3769,7 @@ export const families = [
     label: "user minus",
     group: "People",
     tags: ["account", "person", "minus"],
+    base: "user-action",
   },
   {
     name: "user-check",
@@ -3766,6 +3777,7 @@ export const families = [
     label: "user check",
     group: "People",
     tags: ["account", "person", "check"],
+    base: "user-action",
   },
   {
     name: "user-x",
@@ -3773,6 +3785,7 @@ export const families = [
     label: "user x",
     group: "People",
     tags: ["account", "person", "x"],
+    base: "user-action",
   },
   {
     name: "user-search",
@@ -3780,6 +3793,7 @@ export const families = [
     label: "user search",
     group: "People",
     tags: ["account", "person", "search"],
+    base: "user-action",
   },
   {
     name: "user-lock",
@@ -3787,6 +3801,7 @@ export const families = [
     label: "user lock",
     group: "People",
     tags: ["account", "person", "lock"],
+    base: "user-action",
   },
   {
     name: "user-round",
@@ -3817,6 +3832,8 @@ export const families = [
     group: "People",
     tags: ["unhappy", "reaction"],
     base: "circle",
+    source: "face-eyes",
+    modifier: "frown",
   },
   {
     name: "meh",
@@ -3825,6 +3842,8 @@ export const families = [
     group: "People",
     tags: ["neutral", "reaction"],
     base: "circle",
+    source: "face-eyes",
+    modifier: "meh",
   },
   {
     name: "rocket",

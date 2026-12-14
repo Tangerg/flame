@@ -1,3 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M8.7 15.2 H15.3 M8.7 13.385 V17.015 M15.3 13.385 V17.015" stroke-width="1.35"/>
+  <path d="M6.625 15.25 H17.375"/>
+  <path d="M6.625 15.25 h0.01 M17.375 15.25 h0.01" stroke-width="2.75"/>
 </svg>
