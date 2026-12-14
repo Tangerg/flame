@@ -22,15 +22,17 @@ import (
 // is told there, and neither may implicitly read the directory's older memories.
 func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	const (
-		directoryFact = "directory release checklist"
-		projectFact   = "payments vendor shortlist"
-		pinnedFact    = "Use the payments triage matrix."
-		instructions  = "Answer as the payments review lead."
-		workTask      = "remember the vendor shortlist"
-		otherTask     = "search what this project knows"
-		recallTask    = "retrieve the vendor shortlist"
+		directoryFact   = "directory release checklist"
+		projectFact     = "payments vendor shortlist"
+		pinnedFact      = "Use the payments triage matrix."
+		instructions    = "Answer as the payments review lead."
+		saveDirectory   = "remember " + directoryFact
+		searchDirectory = "search the directory"
+		workTask        = "remember " + projectFact
+		otherTask       = "search what this project knows"
+		recallTask      = "retrieve the vendor shortlist"
 	)
-	script := &projectMemoryScript{projectFact: projectFact, systems: map[string]string{}, recalled: map[string]string{}}
+	script := &projectMemoryScript{observations: make(map[string]memoryObservation)}
 	model := delegateRestartModel{chat.ModelFunc(script.Call)}
 	client, err := chatclient.New(model)
 	if err != nil {
@@ -44,7 +46,6 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
 	r.poMCPTools(server, memoryToolsReady)
-	mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeProject, Cwd: cfg.defaultWorkspacePath, Content: directoryFact}), "directory-fact")
 
 	payments := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments", Instructions: instructions}, "payments").(*protocol.Project)
 	compliance := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Compliance"}, "compliance").(*protocol.Project)
@@ -56,31 +57,19 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	})
 	pluginOutput[memorycontract.UpdateV3Output](r, update, "pin-payments-note")
 
-	run := func(project *protocol.Project, key, task string) {
+	run := func(projectID, key, task string) {
 		t.Helper()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
-			Title: task, Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, ProjectID: project.ID,
+			Title: task, Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, ProjectID: projectID,
 		}, "session-"+key).(*protocol.Session)
 		r.runText(session.ID, task, "start-"+key)
 	}
-	run(payments, "remember", workTask)
-	run(compliance, "isolated", otherTask)
-	run(payments, "recall", recallTask)
+	run("", "directory-add", saveDirectory)
+	run(payments.ID, "remember", workTask)
+	run(compliance.ID, "isolated", otherTask)
+	run(payments.ID, "recall", recallTask)
+	run("", "directory-search", searchDirectory)
 
-	script.mu.Lock()
-	defer script.mu.Unlock()
-	if system := script.systems[workTask]; !strings.Contains(system, instructions) || !strings.Contains(system, pinnedFact) {
-		t.Fatalf("Project instructions or pinned memory missing from its Run: %q", system)
-	}
-	if system := script.systems[otherTask]; strings.Contains(system, instructions) || strings.Contains(system, pinnedFact) || script.recalled[otherTask] != "" {
-		t.Fatal("another Project's instructions or memory reached this Run")
-	}
-	if recalled := script.recalled[recallTask]; !strings.Contains(recalled, projectFact) || strings.Contains(recalled, pinnedFact) || strings.Contains(recalled, directoryFact) {
-		t.Fatalf("the original prompt received incorrect recall: %q", recalled)
-	}
-	if script.searched == "" || strings.Contains(script.searched, projectFact) || strings.Contains(script.searched, directoryFact) {
-		t.Fatalf("a Project script.searched another scope's memory: %s", script.searched)
-	}
 	listed := func(input memorycontract.ListV3Input) []string {
 		t.Helper()
 		var contents []string
@@ -95,16 +84,37 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	if got := listed(memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath}); !slices.Equal(got, []string{directoryFact}) {
 		t.Fatalf("directory memory after Project work = %v", got)
 	}
+
+	script.mu.Lock()
+	defer script.mu.Unlock()
+	got := script.observations
+	if system := got[workTask].system; !strings.Contains(system, instructions) || !strings.Contains(system, pinnedFact) {
+		t.Fatalf("Project instructions or pinned memory missing from its Run: %q", system)
+	}
+	if other := got[otherTask]; strings.Contains(other.system, instructions) || strings.Contains(other.system, pinnedFact) || other.recalled != "" {
+		t.Fatal("another Project's instructions or memory reached this Run")
+	}
+	if recalled := got[recallTask].recalled; !strings.Contains(recalled, projectFact) || strings.Contains(recalled, pinnedFact) || strings.Contains(recalled, directoryFact) {
+		t.Fatalf("the original prompt received incorrect recall: %q", recalled)
+	}
+	if result := got[otherTask].output; result == "" || strings.Contains(result, projectFact) || strings.Contains(result, directoryFact) {
+		t.Fatalf("Compliance search crossed memory targets: %s", result)
+	}
+	if !strings.Contains(got[saveDirectory].output, directoryFact) || !strings.Contains(got[workTask].output, projectFact) {
+		t.Fatal("memory_add did not return the saved fact to its caller")
+	}
+	if result := got[searchDirectory].output; !strings.Contains(result, directoryFact) || strings.Contains(result, projectFact) || strings.Contains(result, pinnedFact) {
+		t.Fatalf("directory search without an embedding role: %s", result)
+	}
 }
 
-// projectMemoryScript adds the project fact in one Run and searches memory in
-// another, recording each task's system prompt and the search result.
+type memoryObservation struct {
+	system, recalled, output string
+}
+
 type projectMemoryScript struct {
-	projectFact string
-	mu          sync.Mutex
-	systems     map[string]string
-	recalled    map[string]string
-	searched    string
+	mu           sync.Mutex
+	observations map[string]memoryObservation
 }
 
 func (s *projectMemoryScript) Call(_ context.Context, request *chat.Request) (*chat.Response, error) {
@@ -118,35 +128,28 @@ func (s *projectMemoryScript) Call(_ context.Context, request *chat.Request) (*c
 			task = strings.TrimSpace(task)
 		}
 	}
+	observation := memoryObservation{system: system, recalled: recalled}
+	if !strings.HasPrefix(task, "retrieve ") {
+		call := chat.ToolCall{ID: "call", Name: "memory_" + memorycontract.SearchToolName, Arguments: `{"query":"payments vendor shortlist directory release checklist"}`}
+		if content, add := strings.CutPrefix(task, "remember "); add {
+			call = chat.ToolCall{ID: "call", Name: "memory_add", Arguments: fmt.Sprintf(`{"scope":"project","content":%q}`, content)}
+		}
+		result := toolResultNamed(request, call.Name)
+		if result == nil {
+			if len(request.Tools) == 0 {
+				return completedTextResponse("no tools"), nil
+			}
+			message := chat.NewAssistantMessage(chat.NewToolCallPart(deferredToolCall(request, "discover", call)))
+			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		}
+		encoded, err := json.Marshal(result.Output)
+		if err != nil || result.IsError {
+			return nil, fmt.Errorf("%s failed: %s: %v", call.Name, encoded, err)
+		}
+		observation.output = string(encoded)
+	}
 	s.mu.Lock()
-	s.systems[task], s.recalled[task] = system, recalled
+	s.observations[task] = observation
 	s.mu.Unlock()
-	if strings.HasPrefix(task, "retrieve ") {
-		return completedTextResponse("recall observed"), nil
-	}
-	call := chat.ToolCall{ID: "call", Name: "memory_add", Arguments: `{"scope":"project","content":"` + s.projectFact + `"}`}
-	if strings.Contains(task, "search") {
-		call = chat.ToolCall{ID: "call", Name: "memory_" + memorycontract.SearchToolName, Arguments: `{"query":"payments vendor shortlist directory release checklist"}`}
-	}
-	if result := toolResultNamed(request, call.Name); result != nil {
-		return s.settle(call.Name, result)
-	}
-	if len(request.Tools) == 0 {
-		return completedTextResponse("no tools"), nil
-	}
-	message := chat.NewAssistantMessage(chat.NewToolCallPart(deferredToolCall(request, "discover", call)))
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
-}
-
-func (s *projectMemoryScript) settle(name string, result *chat.ToolResult) (*chat.Response, error) {
-	encoded, err := json.Marshal(result.Output)
-	if err != nil || result.IsError {
-		return nil, fmt.Errorf("%s failed: %s: %v", name, encoded, err)
-	}
-	if name != "memory_add" {
-		s.mu.Lock()
-		s.searched = string(encoded)
-		s.mu.Unlock()
-	}
 	return completedTextResponse("done"), nil
 }

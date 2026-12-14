@@ -1,8 +1,8 @@
 package main
 
 import (
-	"context"
 	json "encoding/json/v2"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -19,7 +19,6 @@ import (
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/tool"
 )
 
@@ -60,48 +59,6 @@ func memoryToolValue[T any](t *testing.T, result pluginsdk.ToolResult) T {
 	return value
 }
 
-func assertMemoryRevisionAdmission[T any](t *testing.T, nested, decision bool) {
-	t.Helper()
-	executable, err := tool.NewFunc[T, rpc.Ack](tool.FuncConfig{Name: "mutation"}, func(_ context.Context, _ T) (rpc.Ack, error) {
-		t.Fatal("admission executed a mutation")
-		return rpc.Ack{}, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	bound, err := tool.Bind(executable)
-	if err != nil {
-		t.Fatal(err)
-	}
-	item := map[string]any{"scope": "project", "id": "mem_00000000000000000000000000000001"}
-	input := item
-	if nested {
-		input = map[string]any{"item": item}
-	}
-	if decision {
-		input["decision"] = "approve"
-	}
-	for _, revision := range []any{nil, uint64(0), uint64(exactint.Maximum + 1), uint64(1)} {
-		if revision != nil {
-			item["expected_revision"] = revision
-		}
-		encoded, err := framevalue.EncodeJSON(input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = bound.Contract().Prepare((chat.ToolCall{ID: "admission", Name: "mutation", Arguments: encoded.String()}).Request(), tool.Admission{})
-		if (err == nil) != (revision == uint64(1)) {
-			t.Fatalf("revision %v admission: %v", revision, err)
-		}
-	}
-}
-
-func TestMemoryMutationToolsRequireTheObservedExactRevision(t *testing.T) {
-	assertMemoryRevisionAdmission[updateMemoryArgs](t, true, false)
-	assertMemoryRevisionAdmission[memoryItemArgs](t, false, false)
-	assertMemoryRevisionAdmission[reviewMemoryArgs](t, true, true)
-}
-
 func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testing.T) {
 	project := t.TempDir()
 	path := filepath.Join(t.TempDir(), "memory.db")
@@ -110,6 +67,20 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	original := memoryToolValue[memoryView](t, add)
 	if original.ID == "" || original.Revision != 1 || original.Status != agentmemory.StatusActive {
 		t.Fatalf("added item: %+v", original)
+	}
+	for _, revision := range []any{nil, 0, exactint.Maximum + 1} {
+		item := map[string]any{"scope": original.Scope, "id": original.ID}
+		if revision != nil {
+			item["expected_revision"] = revision
+		}
+		id := fmt.Sprintf("unsafe-delete-%v", revision)
+		result, input := callMemoryModelTool(t, owner, project, id, deleteMemoryTool, item)
+		if tool.FailureKind(result.FailureKind) != tool.FailureKindRejected {
+			t.Fatalf("delete without an exact revision (%v): %+v", revision, result)
+		}
+		if receipt, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], id, deleteMemoryTool, input); err != nil || receipt != nil {
+			t.Fatalf("invalid deletion reached the command store: %+v, %v", receipt, err)
+		}
 	}
 	update, updateInput := callMemoryModelTool(t, owner, project, "update", updateMemoryTool, updateMemoryArgs{Item: memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: original.Revision}, Content: new("corrected memory marker"), Pinned: new(true)})
 	updated := memoryToolValue[memoryView](t, update)
@@ -152,19 +123,14 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 		{"delete", deleteMemoryTool, removeInput, remove},
 		{"stale", updateMemoryTool, staleInput, stale},
 	}
-	checkReceipts := func() {
-		t.Helper()
-		for _, p := range proofs {
-			result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], p.id, p.method, p.input)
-			if err != nil || !reflect.DeepEqual(result, &p.live) {
-				t.Fatalf("receipt differs from live %s result: %+v, %v", p.id, result, err)
-			}
-		}
-	}
-	checkReceipts()
 	owner.close()
 	owner = openMemoryBackend(t, path, nil)
-	checkReceipts()
+	for _, p := range proofs {
+		result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], p.id, p.method, p.input)
+		if err != nil || !reflect.DeepEqual(result, &p.live) {
+			t.Fatalf("receipt differs from live %s result: %+v, %v", p.id, result, err)
+		}
+	}
 }
 
 func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {

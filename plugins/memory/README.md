@@ -22,10 +22,11 @@ and pending records. With the user's corresponding intent, `memory_add`,
 as the management view. Update and review take an `item` with the observed
 scope, ID and revision. Delete takes that item directly.
 
-Editing content, changing a pin, reviewing or reactivating a fact advances
-its revision. An unchanged edit or a new embedding leaves it intact. Re-read
-after a revision conflict. Duplicate content in a target is refused without
-changing either record. Replaying a command returns its original outcome.
+Adding the same text in one target returns the active record unchanged
+(`changed: false`) or activates the matching pending or rejected proposal.
+Editing a record to match another one fails. Content, pin and status changes
+advance the revision. Embeddings and unchanged edits leave it intact.
+Re-read after a revision conflict.
 
 ## What enters the model
 

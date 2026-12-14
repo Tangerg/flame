@@ -32,7 +32,7 @@ const (
 		"When next_cursor is present, pass it as cursor for the next page. capacity is the most memories a scope can hold."
 
 	addMemoryDescription = "Save a fact or preference the user explicitly asks you to remember.\n\n" +
-		"Save one self-contained statement per call that makes sense without this conversation. Never save secrets or guesses. The memory is active at once and recalled in later sessions. Text already saved in the same scope is refused; change an existing memory with memory_update."
+		"Save one self-contained statement per call. Never save secrets or guesses. Saving the same fact in the same scope returns the active memory or reactivates the matching proposal. Use memory_update to change the text."
 
 	updateMemoryDescription = "Edit or pin a saved memory when the user asks.\n\n" +
 		"Set item.expected_revision to the revision from memory_search or memory_list. Include only the fields to change. Pin a memory to include it in future sessions within its scope."
