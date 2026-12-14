@@ -21,6 +21,7 @@ import {
   type GetSessionRequest,
   type ServerCapabilities,
   type SetApprovalModeRequest,
+  type SetPlanModeRequest,
   type SkillDetail,
   type SkillDetailRequest,
   type SkillProposalRef,
@@ -46,6 +47,7 @@ import { VISUAL_MODEL_FACTS, type VisualModelFacts } from "./runtimeSnapshots";
 import { VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { VISUAL_DIRECTORY_PATH } from "./workspaceFixtureStates";
 import discovery from "@flame/runtime-client/testing/samples/method.discover.resp.json";
+import approvalSample from "@flame/runtime-client/testing/samples/approvalMode.resp.json";
 import { visualTrajectory } from "./trajectorySnapshot";
 import { VISUAL_HOOKS } from "./hookSnapshot";
 import { VISUAL_APPROVAL_RULES } from "./approvalRulesSnapshot";
@@ -108,6 +110,7 @@ interface VisualRuntimeFacts {
   snapshot: RuntimeAgentSessionSnapshot;
   capabilities: ServerCapabilities;
   approval: ApprovalModeResult;
+  planning: Set<string>;
   models: VisualModelFacts;
   mcpServers: MCPServer[];
   skillDocuments: SkillDetail[];
@@ -192,6 +195,15 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "plugins.listProviders": () => ({ data: VISUAL_PLUGIN_PROVIDERS }),
   "approval.listRules": () => structuredClone(VISUAL_APPROVAL_RULES),
   "approval.getMode": (_, { approval }) => ({ ...approval }),
+  "approval.getSessionMode": (params, { approval, planning }) => ({
+    mode: planning.has((params as GetSessionRequest).sessionId) ? "plan" : approval.mode,
+  }),
+  "approval.setPlanMode": (params, { planning }) => {
+    const { sessionId, enabled } = params as SetPlanModeRequest;
+    if (enabled) planning.add(sessionId);
+    else planning.delete(sessionId);
+    return {};
+  },
   "approval.setMode": (params, { approval }) => {
     approval.mode = (params as SetApprovalModeRequest).mode;
     return { ...approval };
@@ -264,14 +276,8 @@ export function createVisualRuntimeTransport(
       );
     }
   };
-  const approval: ApprovalModeResult = {
-    mode: "balanced",
-    modes: [
-      { mode: "safe", write: "prompt", exec: "prompt", network: "prompt" },
-      { mode: "balanced", write: "pass", exec: "prompt", network: "pass" },
-      { mode: "yolo", write: "pass", exec: "pass", network: "pass" },
-    ],
-  };
+  const planning = new Set<string>();
+  const approval = structuredClone(approvalSample) as ApprovalModeResult;
   return {
     recv: transport.recv,
     close() {
@@ -348,6 +354,7 @@ export function createVisualRuntimeTransport(
             snapshot,
             capabilities,
             approval,
+            planning,
             models,
             mcpServers,
             skillDocuments,

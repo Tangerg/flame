@@ -27,7 +27,7 @@ func (c *Coordinator) claimSessionMutation(ctx context.Context, sessionID identi
 	return release, nil
 }
 
-func (c *Coordinator) claimIdleSession(ctx context.Context, sessionID identity.SessionID) (func(), error) {
+func (c *Coordinator) ClaimIdleSession(ctx context.Context, sessionID identity.SessionID) (func(), error) {
 	release, err := c.claimSessionMutation(ctx, sessionID)
 	if err != nil {
 		return nil, err

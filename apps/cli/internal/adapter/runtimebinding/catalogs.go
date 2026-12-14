@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -62,6 +61,21 @@ func (r *Connection) GetApprovalMode(ctx context.Context) (protocol.ApprovalMode
 	return *result, nil
 }
 
+func (r *Connection) GetSessionApprovalMode(ctx context.Context, sessionID string) (protocol.SessionApprovalModeResult, error) {
+	request := protocol.GetSessionRequest{SessionID: sessionID}
+	if err := protocol.ValidateWireTree(request); err != nil {
+		return protocol.SessionApprovalModeResult{}, err
+	}
+	result, err := r.client.GetSessionApprovalMode(ctx, request, r.callOptions())
+	if err != nil {
+		return protocol.SessionApprovalModeResult{}, classifyError(err)
+	}
+	if result == nil {
+		return protocol.SessionApprovalModeResult{}, runtimeContractViolation("get session approval mode returned nil")
+	}
+	return *result, nil
+}
+
 func (r *Connection) SetApprovalMode(ctx context.Context, mode protocol.ApprovalMode) (protocol.ApprovalModeResult, error) {
 	request := protocol.SetApprovalModeRequest{Mode: mode}
 	if err := protocol.ValidateWireTree(request); err != nil {
@@ -76,6 +90,16 @@ func (r *Connection) SetApprovalMode(ctx context.Context, mode protocol.Approval
 		return protocol.ApprovalModeResult{}, runtimeContractViolation("set approval mode returned nil")
 	}
 	return *result, nil
+}
+
+func (r *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanModeRequest) error {
+	if err := r.requireFeature(protocol.FeaturePlan); err != nil {
+		return err
+	}
+	if err := protocol.ValidateWireTree(request); err != nil {
+		return err
+	}
+	return classifyError(r.client.SetPlanMode(ctx, request, r.commandOptions()))
 }
 
 func (r *Connection) ListApprovalRules(ctx context.Context, sessionID string) ([]protocol.ApprovalRule, error) {
@@ -100,13 +124,11 @@ func (r *Connection) ListApprovalRules(ctx context.Context, sessionID string) ([
 	return result.Rules, nil
 }
 
-func (r *Connection) DeleteApprovalRule(ctx context.Context, id string) error {
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return errors.New("delete approval rule: id is empty")
+func (r *Connection) ForgetApprovalRule(ctx context.Context, request protocol.ForgetApprovalRuleRequest) error {
+	if err := protocol.ValidateWireTree(request); err != nil {
+		return err
 	}
-	options := r.commandOptions()
-	return classifyError(r.client.ForgetApprovalRule(ctx, protocol.ForgetApprovalRuleRequest{ID: id}, options))
+	return classifyError(r.client.ForgetApprovalRule(ctx, request, r.commandOptions()))
 }
 
 func (r *Connection) SetApprovalRule(ctx context.Context, request protocol.SetApprovalRuleRequest) error {

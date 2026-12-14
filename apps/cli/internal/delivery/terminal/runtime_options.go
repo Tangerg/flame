@@ -109,22 +109,30 @@ func (o *runOptionScreens) refreshModelPicker() {
 }
 
 func (o *runOptionScreens) ShowRuntimeStatus() {
+	sessionID := o.session.current.ID
 	o.tasks.session(pickerCatalogOperation,
-		func(ctx context.Context) (protocol.ApprovalModeResult, error) { return o.service.GetApprovalMode(ctx) },
-		func(result protocol.ApprovalModeResult, err error) {
+		func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, o.service, sessionID) },
+		func(result approvalModes, err error) {
 			if err != nil {
 				o.message("could not read runtime status: " + err.Error())
 				return
 			}
-			o.appendNote("runtime options", runtimeStatusText(o.service, o.displayOptions(), result.Mode))
+			o.appendNote("runtime options", runtimeStatusText(o.service, o.displayOptions(), result))
 		},
 	)
 }
 
-func runtimeStatusText(profile RuntimeProfile, options authoring.RunOptions, mode protocol.ApprovalMode) string {
+func runtimeStatusText(profile RuntimeProfile, options authoring.RunOptions, modes approvalModes) string {
 	lines := []string{
 		"model: " + modelLabel(options),
-		"approval mode: " + string(mode),
+		"session approval mode: " + string(modes.session),
+		"Runtime default: " + string(modes.defaults.Mode),
+	}
+	for _, policy := range modes.defaults.Modes {
+		if policy.Mode == modes.defaults.Mode {
+			lines = append(lines, "default policy: "+approvalPolicyDetail(policy))
+			break
+		}
 	}
 	features := profile.AvailableFeatureNames()
 	if len(features) == 0 {
@@ -179,9 +187,11 @@ func formatRuntimeBytes(value int) string {
 	}
 }
 
+const noApprovalRules = "No remembered approval rules."
+
 func approvalRulesDocument(rules []protocol.ApprovalRule) (readerDocument, error) {
 	if len(rules) == 0 {
-		return paragraphDocument("Approval rules", "none remembered", []string{"No remembered approval rules."}), nil
+		return paragraphDocument("Approval rules", "none remembered", []string{noApprovalRules}), nil
 	}
 	lines := make([]string, 0, len(rules))
 	for _, rule := range rules {
@@ -199,24 +209,23 @@ func resolveApprovalRule(rules []protocol.ApprovalRule, identity string) (protoc
 	return resolveByID(rules, identity, "approval rule", func(rule protocol.ApprovalRule) string { return rule.ID })
 }
 
-type approvalRuleDeletionResult struct {
-	id    string
-	rules []protocol.ApprovalRule
-}
-
 func (o *runOptionScreens) syncOptions(message string) {
 	o.presentOptions()
 	o.message(message)
 }
 
-func approvalModeTitle(mode protocol.ApprovalMode) string {
-	switch mode {
-	case protocol.ApprovalModeSafe:
+func approvalModeTitle[T protocol.ApprovalMode | protocol.SessionApprovalMode](mode T) string {
+	switch protocol.SessionApprovalMode(mode) {
+	case protocol.SessionApprovalModePlan:
+		return "Plan"
+	case protocol.SessionApprovalModeSafe:
 		return "Safe"
-	case protocol.ApprovalModeBalanced:
+	case protocol.SessionApprovalModeBalanced:
 		return "Balanced"
-	case protocol.ApprovalModeYolo:
-		return "Yolo"
+	case protocol.SessionApprovalModeAuto:
+		return "Auto-review"
+	case protocol.SessionApprovalModeYolo:
+		return "YOLO"
 	default:
 		return string(mode)
 	}
@@ -234,6 +243,8 @@ func approvalGateText(gate protocol.ApprovalGate) string {
 		return "allowed"
 	case protocol.ApprovalGatePrompt:
 		return "asks first"
+	case protocol.ApprovalGateReview:
+		return "auto-review"
 	case protocol.ApprovalGateDeny:
 		return "refused"
 	default:

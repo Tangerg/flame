@@ -6,7 +6,7 @@ export {
   useApprovalRules,
   useSessionApprovalMode,
 } from "@/features/agent/application/approvalPolicyQueries";
-export type { ApprovalMode, ApprovalModeResult } from "@/features/agent/domain/hitl";
+export type { ApprovalMode, ApprovalModeResult } from "@flame/runtime-client/wire";
 export {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalMode,

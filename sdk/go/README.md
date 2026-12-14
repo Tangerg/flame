@@ -50,6 +50,14 @@ Frame supplies invocation values in `github.com/Tangerg/frame/sdk/go/call`
 and the process wire in `github.com/Tangerg/frame/sdk/go/process`. Use the
 Flame backend entry for its Runtime callbacks, host methods and Tool exports.
 
+## Control approvals and Plan mode
+
+Use `GetApprovalMode` to read the Runtime default and gate table. Set
+`protocol.ApprovalModeAuto` through `SetApprovalMode` for model review of
+eligible tool calls. `SetPlanMode` with `protocol.SetPlanModeRequest` affects
+only the specified idle session. Read `GetSessionApprovalMode` for the
+effective mode and refresh on `protocol.TopicApprovalsChanged`.
+
 ## Preserve evidence across calls
 
 - Capture the original request and key before submitting a command. Explicit

@@ -1,12 +1,9 @@
 package terminal
 
 import (
-	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/base"
 )
 
 func (a *app) agentDraftCurrent(d *agentDashboard) func() bool {
@@ -31,17 +28,17 @@ func (a *app) showAgentHistory(d *agentDashboard) error {
 		return errors.New("finish the current draft before opening prompt history")
 	}
 	current := a.agentDraftCurrent(d)
-	picker := a.newPromptHistory(func(message authoring.Message) {
+	dialog, err := a.promptHistoryDialog(base.EditorSnapshot{}, func(entry historyEntry) {
 		if !current() || !d.editor.Controller().Empty() {
 			d.notice("agent draft changed · reopen history")
 			return
 		}
 		if d.focusEditor() {
-			d.replaceDraft(message)
+			d.replaceDraft(entry.message)
 		}
 	})
-	d.inputDialog = picker.dialog
-	return a.openPromptHistory(picker)
+	d.inputDialog = dialog
+	return err
 }
 
 func (d *agentDashboard) attachFile(path string) error {
@@ -60,44 +57,16 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 		return errors.New("attachments are unavailable in this session")
 	}
 	current := a.agentDraftCurrent(d)
-	const title = "Attach local file"
-	var chooser *pickerDialog[attachment.PathMatch]
-	chooser = newPickerDialog(pickerDialogConfig[attachment.PathMatch]{
-		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
-		title: title, search: "search local files",
-		source: func(query string, deliver func(string, []attachment.PathMatch, error)) func() {
-			return a.tasks.lookup(func(ctx context.Context) ([]attachment.PathMatch, error) {
-				return resolver.Complete(ctx, query)
-			}, func(matches []attachment.PathMatch, err error) { deliver("", matches, err) })
-		},
-		status: func(pending bool, err error) {
-			switch {
-			case pending:
-				chooser.dialog.SetTitle(title + " · searching")
-			case err != nil:
-				chooser.dialog.SetTitle(title + " · " + statusLineText(err.Error()))
-			default:
-				chooser.dialog.SetTitle(title)
-			}
-		},
-		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label:  func(match attachment.PathMatch) string { return match.Path },
-		detail: func(match attachment.PathMatch) string { return match.Detail },
-		choose: func(match attachment.PathMatch) {
-			if !current() {
-				d.notice("agent selection changed · choose the file again")
-				return
-			}
-			if !d.focusEditor() {
-				return
-			}
-			if err := d.attachFile(match.Path); err != nil {
+	d.inputDialog = a.attachmentDialog(resolver, func(path string) {
+		if !current() {
+			d.notice("agent selection changed · choose the file again")
+			return
+		}
+		if d.focusEditor() {
+			if err := d.attachFile(path); err != nil {
 				d.notice(err.Error())
 			}
-		},
+		}
 	})
-	chooser.picker.matched = func(match attachment.PathMatch) []int { return match.Matched }
-	d.inputDialog = chooser.dialog
-	chooser.show(nil)
 	return nil
 }

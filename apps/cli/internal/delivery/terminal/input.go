@@ -26,10 +26,15 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 		return false, false
 	}
 	keys := a.keys.application
+	if a.shell.TranscriptFocused() {
+		keys = a.keys.reading
+	}
 	route := a.stack.Element()
 	if a.stack.hasModal() {
 		keys = a.keys.global
-		if a.queueEditor.dialog.Foreground() {
+		if a.prompts.approvalDialog.Foreground() {
+			keys, route = a.keys.approval, a.prompts.approvalPane.Element()
+		} else if a.queueEditor.dialog.Foreground() {
 			drawer := a.queueEditor.drawer
 			if drawer.Editing() {
 				keys, route = a.keys.queue.editor, drawer.editor.Element()
@@ -67,6 +72,29 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		a.handleQuit()
 		return true
 	case cancelRun:
+		switch {
+		case a.confirm.dialog != nil && a.confirm.dialog.Foreground():
+			a.confirm.dismiss()
+			return true
+		case a.screens.approvals.modes.dialog.Foreground():
+			a.screens.approvals.modes.dialog.Dismiss()
+			return true
+		case a.screens.approvals.rules.dialog.Foreground():
+			a.screens.approvals.rules.dialog.Dismiss()
+			return true
+		case a.prompts.approvalEditor != nil:
+			a.prompts.dismissApprovalEditor()
+			return true
+		}
+		if a.inputDialog != nil && a.inputDialog.Foreground() {
+			a.inputDialog.Dismiss()
+			return true
+		}
+		if a.reader.showing(&a.activity.plan) || a.reader.showing(&a.prompts.details) ||
+			a.sessions.review != nil && a.reader.showing(&a.sessions.review.details) {
+			a.reader.dismiss()
+			return true
+		}
 		if a.voice != nil {
 			a.voice.dialog.Dismiss()
 			return true
@@ -95,6 +123,15 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		return true
 	}
 	if a.stack.hasModal() {
+		if a.prompts.approvalDialog.Foreground() {
+			switch action {
+			case approvalMode:
+				return a.handleSessionAction(action)
+			case alwaysApprove:
+				a.runCommand(string(alwaysApprove), "", func() {})
+				return true
+			}
+		}
 		if a.queueEditor.dialog.Foreground() {
 			return a.queueEditor.drawer.handleAction(action)
 		}
@@ -102,7 +139,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	}
 	if a.prompts.parked() != nil {
 		switch action {
-		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
+		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, jumpTurn, toggleSidebar, showPlan, approvalMode, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
 			return a.handleSessionAction(action)
 		default:
 			return false
@@ -120,6 +157,9 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			return true
 		}
 		a.submit()
+		return true
+	case steerPrompt:
+		a.steerDraft()
 		return true
 	case insertNewline:
 		return a.composer.Controller().Do(action)
@@ -151,10 +191,10 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 			return true
 		}
 		if a.composer.Controller().Empty() || a.composer.recall != nil {
-			return a.composer.recallPrevious()
+			return a.composer.moveHistory(1)
 		}
 	case input.Down:
-		return a.composer.recallNext()
+		return a.composer.moveHistory(-1)
 	}
 	return false
 }
@@ -191,6 +231,11 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 		return true
 	case openReader:
 		a.OpenReader()
+		return true
+	case quoteSelection:
+		if parked == nil {
+			a.quoteSelection()
+		}
 		return true
 	case openSource:
 		if block, ok := a.transcript.selectedBlock().(*markdownBlock); ok {
@@ -359,6 +404,9 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		}
 		a.runCommand("new", "", func() {})
 		return true
+	case toggleMultiline:
+		a.toggleMultiline()
+		return true
 	case promptHistory:
 		a.showPromptHistory()
 		return true
@@ -369,10 +417,19 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		a.ShowShortcuts()
 		return true
 	case showSessions:
-		a.sessions.ShowSessions()
+		a.sessions.showCatalog(nil)
 		return true
 	case showDashboard:
 		a.showDashboard()
+		return true
+	case toggleSidebar:
+		a.toggleSidebar()
+		return true
+	case showPlan:
+		a.showPlan()
+		return true
+	case jumpTurn:
+		a.showTurns()
 		return true
 	case showTimeline:
 		a.ShowTimeline()
@@ -382,7 +439,10 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 			a.message(err.Error())
 		}
 		return true
-	case chooseModel, editPrompt, stashPrompt:
+	case approvalMode:
+		a.runCommand("approval", "", func() {})
+		return true
+	case chooseModel, editPrompt, stashPrompt, attachFile, manageAttachments:
 		return a.handlePromptAction(action)
 	case searchTranscript:
 		a.search.show()
@@ -403,15 +463,61 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		if a.completion.popup.Open() {
 			return false
 		}
+		if a.shell.PromptFocused() && a.composer.recall != nil {
+			switch action {
+			case scrollPageUp:
+				return a.composer.moveHistory(historyPanelRows)
+			case scrollPageDown:
+				return a.composer.moveHistory(-historyPanelRows)
+			}
+		}
 		return a.transcript.Scroll(action)
 	default:
 		return false
 	}
 }
 
+func (a *app) toggleMultiline() {
+	p := a.prompt
+	send, newline := p.keys.Keys(sendPrompt), p.keys.Keys(insertNewline)
+	if len(send) == 0 || len(newline) == 0 {
+		a.message("bind both send and newline to use multiline mode")
+		return
+	}
+	p.keys.Rebind(sendPrompt, newline...)
+	p.keys.Rebind(insertNewline, send...)
+	p.multiline = !p.multiline
+	label := "Multiline off"
+	if p.multiline {
+		label = "Multiline on"
+	}
+	a.message(label + " · " + formatKeyBindings(p.keys, sendPrompt, " or ") + " to send")
+}
+
+func (a *app) steerDraft() {
+	message, err := a.composer.message()
+	if err != nil {
+		a.message(err.Error())
+		return
+	}
+	if _, _, command := parseSlashCommand(message.Text); command || !message.HasTextInput() {
+		a.message("write an instruction to steer the running turn")
+		return
+	}
+	a.runCommand("steer", message.Text, func() {})
+}
+
 func (a *app) handlePromptAction(action keymap.Action) bool {
 	if !a.shell.PromptFocused() {
 		return false
+	}
+	if action == attachFile || action == manageAttachments {
+		name := "attach"
+		if action == manageAttachments {
+			name = "attachments"
+		}
+		a.runCommand(name, "", func() {})
+		return true
 	}
 	if action == chooseModel {
 		a.screens.options.ChooseModel()
@@ -432,12 +538,12 @@ func (a *app) handlePromptAction(action keymap.Action) bool {
 func (a *app) handleHistoryAction(action keymap.Action) bool {
 	switch action {
 	case historyPrevious:
-		if !a.composer.recallPrevious() {
+		if !a.composer.moveHistory(1) {
 			a.composer.Controller().MoveUp()
 		}
 		return true
 	case historyNext:
-		if !a.composer.recallNext() {
+		if !a.composer.moveHistory(-1) {
 			a.composer.Controller().MoveDown()
 		}
 		return true

@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"cmp"
-	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -52,7 +51,6 @@ type agentDashboard struct {
 	previewWorkspace string
 	activeRunID      string
 	waiting          []conversation.Interrupt
-	preview          []text.Line
 }
 
 func (a *app) showDashboard() {
@@ -104,12 +102,8 @@ func (b *sessionBrowser) dashboardOpen() bool {
 	return b.dialog != nil && b.dialog.Open() && b.pane.dashboard != nil
 }
 
-func (b *sessionBrowser) refreshPreview() {
-	if !b.dashboardOpen() {
-		return
-	}
-	d := b.pane.dashboard
-	selected, ok := b.pane.picker.Current()
+func (s *sessionCenterPane) selectAgent(selected conversation.Session) {
+	d := s.dashboard
 	if d.previewWorkspace != selected.Workspace.Path {
 		d.previewWorkspace = selected.Workspace.Path
 		if d.target.sessionID != "" && d.previewID == selected.ID {
@@ -118,37 +112,17 @@ func (b *sessionBrowser) refreshPreview() {
 	}
 	if d.previewID != selected.ID {
 		lostTarget := d.target.sessionID != "" && d.editor.Element().FocusedWithin() && !d.editor.Controller().Empty()
-		d.previewID, d.preview = selected.ID, nil
+		d.previewID, s.preview = selected.ID, nil
 		d.activeRunID = ""
 		d.waiting = nil
 		if d.target.workspace == "" {
 			d.selectTarget(agentTarget{sessionID: selected.ID})
 		}
 		if lostTarget {
-			b.pane.focusOverview()
-			b.catalogNotice("selection changed · previous reply draft kept")
+			s.focusOverview()
+			d.notice("selection changed · previous reply draft kept")
 		}
 	}
-	if !ok {
-		b.tasks.operations.Cancel(sessionPreviewOperation)
-		return
-	}
-	b.tasks.application(sessionPreviewOperation, func(ctx context.Context) (conversation.SessionSnapshot, error) {
-		return b.runtime.GetSession(ctx, selected.ID)
-	}, func(snapshot conversation.SessionSnapshot, err error) {
-		d.activeRunID = ""
-		d.waiting = nil
-		if err != nil {
-			d.preview = []text.Line{text.Of("Preview unavailable · "+statusLineText(err.Error()), b.theme.Warning)}
-		} else {
-			if run, ok := snapshot.ActiveRun(); ok {
-				d.activeRunID = run.ID
-				d.waiting = snapshot.Interrupts
-			}
-			d.preview = agentPreview(snapshot, b.theme)
-		}
-		b.pane.Element().Invalidate()
-	})
 }
 
 func dashboardPriority(status protocol.SessionStatus) int {
@@ -169,24 +143,7 @@ func agentState(session conversation.Session) string {
 	return string(session.Status)
 }
 
-func (d *agentDashboard) matches(items []conversation.Session, query string) ([]conversation.Session, string) {
-	rows := slices.Clone(items)
-	prefix, value, found := strings.Cut(strings.ToLower(query), ":")
-	value = strings.TrimSpace(value)
-	switch {
-	case found && prefix == "s":
-		rows = slices.DeleteFunc(rows, func(session conversation.Session) bool {
-			return !strings.HasPrefix(strings.ToLower(agentState(session)), value) &&
-				!strings.HasPrefix(string(session.Status), value)
-		})
-		query = ""
-	case found && prefix == "a":
-		rows = slices.DeleteFunc(rows, func(session conversation.Session) bool {
-			return !strings.Contains(strings.ToLower(d.title(session)), value) &&
-				!strings.Contains(strings.ToLower(d.openingLabels[session.ID]), value)
-		})
-		query = ""
-	}
+func (d *agentDashboard) sortSessions(rows []conversation.Session) {
 	slices.SortStableFunc(rows, func(a, b conversation.Session) int {
 		if d.byWorkspace && a.Workspace.Path != b.Workspace.Path {
 			return strings.Compare(a.Workspace.Path, b.Workspace.Path)
@@ -202,7 +159,6 @@ func (d *agentDashboard) matches(items []conversation.Session, query string) ([]
 		}
 		return b.UpdatedAt.Compare(a.UpdatedAt)
 	})
-	return rows, query
 }
 
 func (d *agentDashboard) showOpening(id string, message authoring.Message) {
@@ -242,8 +198,10 @@ func (s *sessionCenterPane) agentIndicator(session conversation.Session) text.Li
 			dot = s.glyphs.Free
 		}
 	}
-	if count := s.dashboard.queue.WaitingCount(session.ID); count > 0 {
-		dot += fmt.Sprintf(" +%d", count)
+	if s.dashboard != nil {
+		if count := s.dashboard.queue.WaitingCount(session.ID); count > 0 {
+			dot += fmt.Sprintf(" +%d", count)
+		}
 	}
 	return text.Of(dot+" ", style)
 }
@@ -268,36 +226,6 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	location := "Dispatch in " + workspaceName(s.dashboard.workspace)
 	if text.Width(location)+x+3 <= width {
 		view.Text(width-text.Width(location), 0, location, s.theme.Accent)
-	}
-}
-
-func (s *sessionCenterPane) drawAgentPreview(view grid.View, session conversation.Session) {
-	w, h := view.Size()
-	title := s.dashboard.title(session)
-	if s.dashboard.currentID == session.ID {
-		title += " · current session"
-	}
-	rows := []text.Line{text.Of(title, s.theme.Strong)}
-	if h >= len(s.dashboard.preview)+3 {
-		rows = append(rows, text.Of(displayWorkspace(session.Workspace), s.theme.Context),
-			text.Of(joinStatusLabels(session.Model, string(session.Status), shortIdentity(session.ID)), s.theme.Subtle))
-	}
-	if s.dashboard.preview == nil {
-		rows = append(rows, text.Of("Loading activity…", s.theme.Muted))
-	} else {
-		rows = append(rows, s.dashboard.preview...)
-	}
-	for i, row := range rows {
-		if i >= h {
-			break
-		}
-		if i == len(rows)-1 && i >= 3 {
-			for offset, wrapped := range row.Preview(w, h-i, s.glyphs.Ellipsis) {
-				wrapped.Draw(view, 0, i+offset)
-			}
-		} else {
-			row.Truncate(w, s.glyphs.Ellipsis).Draw(view, 0, i)
-		}
 	}
 }
 
@@ -331,7 +259,7 @@ func agentPreview(snapshot conversation.SessionSnapshot, theme kit.Theme) []text
 			}
 		}
 	}
-	stats := joinStatusLabels(string(latest.Outcome.Status), countedNoun(latest.Usage.Steps, "step"), headerUsageLabel(latest.Usage))
+	stats := joinStatusLabels(string(latest.Outcome.Status), countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage))
 	if children > 0 {
 		stats += fmt.Sprintf(" · %d/%d subagents active", active, children)
 	}

@@ -34,7 +34,9 @@ flame --runtime-url https://agent.example/flame -C ./local-context \
 `--workspace` names a location on the Runtime host. A new Session uses the
 Runtime's default workspace when that flag is omitted. `-C` selects the CLI's
 local configuration and file root for attachments, imports, and exports.
-An unavailable endpoint is a connection failure.
+Commands, the Workbench and ACP use the same Runtime Protocol client. If the
+endpoint is unavailable, check the service and the selected URL. The CLI
+never starts a Runtime or opens its database.
 
 ## Configuration
 
@@ -74,19 +76,31 @@ original cause and risk with the pending decision across restarts.
 
 The Workbench opens in the composer. The footer shows actions for the current
 focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`.
+Search the guide by key, action or area. Press `Enter` to show the chosen hint
+in the composer. Choosing a hint leaves the action for you to perform.
+On an empty transcript, click a welcome action or use the key printed beside it.
+Both `/` and the command palette show the configured shortcuts.
 
 | While writing | Default keys |
 | --- | --- |
 | Send a prompt, or queue a follow-up during a Run | `Enter` |
 | Insert a newline | `Shift+Enter` or `Alt+Enter` |
+| Toggle multiline editing | `F2`, `/multiline` or `/ml` exchanges the send and newline bindings in the main composer. With the defaults, `Enter` now inserts a newline and `Shift+Enter` or `Alt+Enter` sends. |
+| Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the running segment. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
-| Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use `Down` to move forward and `Esc` to return to the original draft before editing. |
-| Search prompt history | `Alt+R` or `/history` with an empty draft |
-| Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. |
+| Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` to return to the original draft. Exiting while previewing also preserves that draft. |
+| Search prompt history | Use `Alt+R` while writing, or run `/history`. With a draft, `Enter` previews a result and `Esc` restores your original text, files and caret. Editing or sending accepts the preview. An empty composer loads the result directly. |
+| Add files | `Alt+O` or `/attach` searches local files. Choose one to insert at the caret, or run `/attach <path>`. |
+| Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Enter` to detach one, `Esc` to keep it or `Ctrl+_` in the composer to undo a removal. `/detach` also accepts a number, name or `all`. |
+| Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to search and restore a copy while keeping the saved draft. |
 | Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
+| Review the Runtime approval mode | `Alt+P`, `/mode` or `/approval` |
 | Start a new Session | Press `Ctrl+N` twice |
+
+Click the approval mode, model, attachment control, Multiline label or latest hint on
+the bottom edge of the composer to use that action.
 
 Completions follow the caret. Wait for the new selection to appear before
 accepting a suggestion or acting on a search result, queued prompt, run
@@ -127,13 +141,27 @@ An automatically discovered workspace file cannot bind voice input.
 
 ### Reading
 
+Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
+At 120 columns and 17 rows or more, the sidebar shows the plan and recent
+turns. Click a prompt to read it, or click the heading to search. Toggle
+the sidebar with `F6` or `/sidebar`. Click the plan in either layout, press
+`F7` or run `/view-plan` to read and search all steps. The reader follows plan
+updates from Runtime. When the workspace has Git changes, click a
+file to inspect its diff or the Changes heading for the complete list.
+The view follows the retained transcript.
+Use `Ctrl+G` or `/timeline` to browse older Runs.
+
 Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
-`Shift+Left` and `Shift+Right` for user turns, and `Ctrl+K` and `Ctrl+J` for
+`Shift+Left` and `Shift+Right` for user turns, `Alt+Left` and `Alt+Right` to
+align the previous or next turn at the top, and `Ctrl+K` and `Ctrl+J` for
 individual lines without changing the selection. `Left` and `Right` fold and
 unfold tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
 blocks. `Ctrl+O` toggles tool details independently.
 `Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
-`Alt+M` for Markdown source and `Alt+C` to copy the selected entry. `Ctrl+F`
+`Alt+M` for Markdown source and `Alt+C` to copy selected text or the current
+entry. `Alt+Y` copies a command, path or entry IDs. `Alt+Q` inserts a Markdown
+quote into your draft and returns to the composer. Undo with `Ctrl+_`.
+Quoting is unavailable while a decision is parked. `Ctrl+F`
 opens search. `F3` and `Shift+F3` move between matches and show the current
 position. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 `Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
@@ -152,6 +180,75 @@ While reading, unbound letters leave the draft untouched.
 | Read Markdown source, copy content or copy command, path or IDs | `r`, `y`, `Y` |
 | Search, next match, previous match | `/`, `n`, `N` |
 
+### Approval modes and permissions
+
+The composer shows the effective session mode. `Alt+P` opens the Runtime's
+policy table for writes, commands and network access. Select a mode and
+press `Enter` to review it. Confirmation starts on Cancel. You can also use
+`/mode safe`, `/mode balanced`, `/mode auto` or `/mode yolo`. These change the Runtime default
+for **all clients**. Other connected terminals follow changes automatically.
+
+Use `/auto` to switch the Runtime default to Auto-review or back to Safe.
+Auto-review sends eligible local shell and workspace edit arguments to the
+utility model. Uncertain, unavailable or malformed reviews ask for approval.
+See [Runtime approvals](../../runtime/README.md#approvals) for the scope.
+
+`/always-approve` proposes YOLO, or Safe when YOLO is already the default.
+`Ctrl+O` on the current session's tool approval opens the same confirmation.
+A change affects future checks. It leaves pending requests unanswered.
+Hooks and other Runtime restrictions still apply.
+
+Use `/plan` to enter read-only Plan in the current idle session. Use
+`/plan <task>` to send the task once Runtime acknowledges the change.
+`Alt+P` also offers a session-only Plan switch. Use `/mode plan` to review
+entry or `/mode default` to leave Plan without approving the plan or running
+anything. Runtime rejects manual changes during a run or a pending decision.
+
+The footer shows the Runtime default alongside Plan. Rejecting a proposed
+plan keeps the session read-only. Approving the current revision or leaving
+manually returns the session to the then-current default. `F7` opens the
+saved steps even after leaving Plan.
+
+```sh
+flame approvals mode
+flame approvals mode --session ses_example --json
+flame approvals mode auto --yes
+flame approvals mode plan --session ses_example --yes
+flame approvals mode default --session ses_example --yes
+flame approvals mode safe --yes
+flame approvals ls --session ses_example --json
+flame approvals delete RULE_ID --expect allow --yes
+```
+
+`--session` on `approvals mode` is read-only. Omit it to inspect the default
+and its policy table. `--json` prints the corresponding protocol response.
+The CLI requires `--yes` for a default change or rule deletion.
+
+Use `/rules` to read remembered permissions. `/rule-delete` searches by tool,
+subject, scope or ID. You can also give a rule ID or unique prefix. Review
+the decision and target before confirming. The terminal sends the decision
+you reviewed as a condition and reloads the list. The CLI equivalent is
+`--expect allow` or `--expect deny`. A mismatch leaves the rule in place.
+The server acknowledges the request in either case. Check the list for the
+result.
+
+In an approval or question, press `Ctrl+F` for the full request or question
+and its options. In that reader, `Ctrl+F` searches the content and `Esc` returns
+to the form. On a choice list, use the arrows, `j` / `k` or the displayed
+numbers `1` through `9`. Numbers select one choice or toggle a check. Press
+`z` to write a custom answer when offered. Text fields accept these keys as
+text. Press `Enter` to submit the step. Groups still require a final review.
+
+When Runtime flags a catastrophic command, the form starts on Deny once,
+even if you configured a broader remember scope. You can change the choice.
+On an approval choice, `Left` and `Right` narrow or widen the scope within
+the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
+review the replacement before deciding. `Tab` focuses denial feedback.
+Typing ordinary text on a Deny row also starts feedback. Use `Tab` first
+for a leading shortcut character. `Ctrl+C` on the approval form denies once
+with the current feedback. In the argument editor or a mode confirmation,
+it closes that layer and leaves the approval pending.
+
 At the first approval or question, `Esc` lets you read the conversation while
 the decision stays pending. Press `Tab` or `Space` to resume the same field.
 Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active.
@@ -160,6 +257,19 @@ requests cancellation. When idle, pressing `Esc` twice stashes the draft or
 opens the timeline if the composer is empty and the transcript has entries.
 
 ### Sessions
+
+Press `Ctrl+R` or run `/sessions` to search loaded sessions. The preview
+shows the selected session's workspace, latest prompt and reply, goal and
+pending decisions. `Esc` returns to the draft. You can browse while a Run
+is active. Switching sessions leaves accepted work running in Runtime.
+Finish pending decisions and wait for queued prompts or remove them before
+switching away from an active Run.
+
+Both the session picker and dashboard accept filters after an optional search
+term. Combine `s:running` or `s:favorite` with `w:workspace`, `id:session-id`,
+`m:provider/model` or `a:session title`. For example, `s:idle w:flame a:code review`
+matches idle sessions whose workspace contains “flame” and whose title contains
+“code review”. Use `Alt+L` in the session picker to load more sessions.
 
 Start with `flame dashboard` or open **Agent Dashboard** from the Workbench
 with `Ctrl+\` or `/dashboard`. The command accepts the same `--session` and
@@ -240,8 +350,7 @@ pending decisions and local queued work before leaving the attached session.
 - `/diff --raw` shows the original patch. `/diff --rows` reads Runtime's bounded
   review rows. `/preview [--lines N] <path>` reads the first 80 lines by default.
   `/grep --scan-all` continues through the catalog within Runtime's source budget.
-- `/skills <name>` reads the selected Skill document. `/rules` lists approval
-  rule sources and subjects. `/utility default` uses the Runtime default
+- `/skills <name>` reads the selected Skill document. `/utility default` uses the Runtime default
   and `/utility <provider/model>` selects an exact utility model.
 - `/feedback` targets the latest finished reply. `/copy-last` copies the latest
   saved reply with text. Installed views appear under their admitted commands.

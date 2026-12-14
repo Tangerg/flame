@@ -108,6 +108,7 @@ function ModeChoices({
         {modes.map((policy) => {
           const label = t(APPROVAL_MODE_LABEL_KEY[policy.mode]);
           const gates = describeApprovalModeGates(policy, t);
+          if (policy.mode === "auto") gates.push(t("approvals.mode.auto.detail"));
           const selected = policy.mode === mode;
           const busy = policy.mode === pending;
           return (

@@ -56,10 +56,17 @@ func (a *app) dismissModals() {
 	a.contextEditors.dismiss()
 	a.search.dialog.Dismiss()
 	a.palette.dialog.Dismiss()
-	a.history.dialog.Dismiss()
+	if a.inputDialog != nil {
+		a.inputDialog.Dismiss()
+		a.inputDialog = nil
+	}
+	a.stashes.dialog.Dismiss()
 	a.timeline.dialog.Dismiss()
+	a.turnPicker.dialog.Dismiss()
 	a.workspaceChoices.dialog.Dismiss()
 	a.screens.options.models.dialog.Dismiss()
+	a.screens.approvals.modes.dialog.Dismiss()
+	a.screens.approvals.rules.dialog.Dismiss()
 	a.sessions.dismiss()
 	a.queueEditor.dialog.Dismiss()
 }

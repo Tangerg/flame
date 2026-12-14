@@ -15,7 +15,7 @@ import (
 
 type sessionRoot interface {
 	message(label string)
-	presentSession(session conversation.Session)
+	presentSession(session conversation.Session, changed bool)
 	currentTranscript() *transcriptView
 	newTranscript() *transcriptView
 	presentTranscript(transcript *transcriptView) *transcriptView
@@ -154,7 +154,7 @@ func (l *sessionLifecycle) prepareSessionInstallation(snapshot conversation.Sess
 }
 
 func (l *sessionLifecycle) activateSessionAuthoring(session conversation.Session) (workbench.ActivatedSession, error) {
-	current, err := l.composer.message()
+	current, err := l.composer.unsentDraft()
 	if err != nil {
 		return workbench.ActivatedSession{}, err
 	}

@@ -32,7 +32,6 @@ type transcriptView struct {
 	retain           int
 	details          bool
 	clipboard        base.Clipboard
-	entrance         grid.Drawable
 	entries          map[base.BlockID]*transcriptEntry
 	onCopy           func(error)
 	keys             *keymap.Map
@@ -53,6 +52,7 @@ const (
 	halfPageUp       keymap.Action = "half-page-up"
 	halfPageDown     keymap.Action = "half-page-down"
 	copyMetadata     keymap.Action = "copy-metadata"
+	quoteSelection   keymap.Action = "quote-selection"
 	toggleFolds      keymap.Action = "toggle-folds"
 	openSource       keymap.Action = "open-markdown-source"
 	toggleReasoning  keymap.Action = "toggle-reasoning"
@@ -144,9 +144,6 @@ func (t *transcriptView) mount(pane *scene.Group) {
 func (t *transcriptView) Draw(frame scene.Frame) {
 	window := t.surface.Draw(frame)
 	t.paintSelectionMarker(window)
-	if t.content.Len() == 0 && t.entrance != nil {
-		t.entrance.Draw(frame.View)
-	}
 }
 
 func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
@@ -165,11 +162,6 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 	for row := visible.Min.Y; row < visible.Max.Y; row++ {
 		window.Body.Text(0, row, t.glyphs.Vertical.String(), style)
 	}
-}
-
-func (t *transcriptView) SetEntrance(entrance grid.Drawable) {
-	t.entrance = entrance
-	t.surface.Element().Invalidate()
 }
 
 func (t *transcriptView) Focus(has bool) {
@@ -269,6 +261,8 @@ func transcriptKeys(vim bool) *keymap.Map {
 	keys.Bind(base.SelectLast, input.Chord{Code: input.End})
 	keys.Bind(previousTurn, input.Chord{Code: input.Left, Mods: input.Shift})
 	keys.Bind(nextTurn, input.Chord{Code: input.Right, Mods: input.Shift})
+	keys.Bind(previousTurnTop, input.Alt.With(input.Left))
+	keys.Bind(nextTurnTop, input.Alt.With(input.Right))
 	keys.Bind(base.ScrollUp, input.Ctrl.Rune('k'))
 	keys.Bind(base.ScrollDown, input.Ctrl.Rune('j'))
 	keys.Bind(base.Expand, input.Chord{Code: input.Right})
@@ -276,12 +270,14 @@ func transcriptKeys(vim bool) *keymap.Map {
 	keys.Bind(toggleDetails, input.Chord{Code: input.Enter})
 	keys.Bind(toggleReasoning, input.Ctrl.Rune('e'))
 	keys.Bind(base.Copy, input.Alt.Rune('c'))
+	keys.Bind(copyMetadata, input.Alt.Rune('y'))
+	keys.Bind(quoteSelection, input.Alt.Rune('q'))
 	keys.Bind(openSource, input.Alt.Rune('m'))
 	keys.Bind(openReader, input.Chord{Code: input.Character, Rune: 'v'})
 	keys.Bind(transcriptPrompt, input.Chord{Code: input.Tab})
 	keys.Bind(transcriptPrompt, input.Chord{Code: input.Character, Rune: ' '})
 	keys.Bind(commandPalette, input.Chord{Code: input.Character, Rune: '?'})
-	for _, action := range []keymap.Action{toggleDetails, toggleFolds, toggleReasoning, openSource, openReader, transcriptPrompt, commandPalette, searchTranscript, base.Copy, copyMetadata} {
+	for _, action := range []keymap.Action{toggleDetails, toggleFolds, toggleReasoning, openSource, openReader, transcriptPrompt, commandPalette, searchTranscript, base.Copy, copyMetadata, quoteSelection} {
 		keys.SetPressOnly(action, true)
 	}
 	return keys

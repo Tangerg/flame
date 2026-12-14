@@ -66,7 +66,7 @@ func (t *transcriptView) begin(block conversation.Block) error {
 	if err != nil {
 		return err
 	}
-	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.look, speaker, block.Kind)}
+	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.glyphs, t.look, speaker, block.Kind)}
 	if err := document.Append([]byte(block.Text)); err != nil {
 		return err
 	}

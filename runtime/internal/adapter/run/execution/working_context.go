@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -29,6 +30,7 @@ type WorkingContextConfig struct {
 	Projects                 projectReader
 	AgentMemory              agentMemoryReader
 	Plan                     planReader
+	ApprovalMode             func(context.Context, identity.SessionID) (approval.Mode, error)
 	Goal                     goalReader
 	Hooks                    workingContextHookResolver
 }
@@ -59,6 +61,7 @@ func NewWorkingContextComposer(config WorkingContextConfig) (*WorkingContextComp
 		{"project reader", config.Projects},
 		{"memory reader", config.AgentMemory},
 		{"plan reader", config.Plan},
+		{"approval mode", config.ApprovalMode},
 		{"goal reader", config.Goal},
 		{"hook resolver", config.Hooks},
 	} {

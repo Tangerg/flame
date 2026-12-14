@@ -107,13 +107,7 @@ func verifyCommittedForkOpening(t *testing.T, cancelOpening bool) {
 		t.Fatal("terminal refused to open Sessions")
 	}
 	host.Shows(t, "Sessions · Center")
-	if !host.Type(title) {
-		t.Fatal("terminal refused to search Sessions")
-	}
-	host.Shows(t, committed)
-	if !host.Press(input.Enter) {
-		t.Fatal("terminal refused to open the original fork")
-	}
+	openSessionByTitle(t, host, title, committed, "No runs yet")
 	host.Shows(t, "session · "+title)
 	page, err := connection.ListSessions(ctx, conversation.SessionQuery{Search: title})
 	if err != nil {
@@ -253,7 +247,7 @@ func openTerminalIntegrationRuntime(t *testing.T, providerURL string) (*runtimeb
 	endpoint := runtimefixture.StartService(t, workspace, os.Environ())
 	owner := runtimebinding.NewOwner(runtimebinding.Config{ClientVersion: "test"})
 	t.Cleanup(func() {
-		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
+		if err := owner.Close(); err != nil {
 			t.Error(err)
 		}
 	})
@@ -266,6 +260,22 @@ func openTerminalIntegrationRuntime(t *testing.T, providerURL string) (*runtimeb
 		t.Fatal(err)
 	}
 	return connection, source
+}
+
+func openSessionByTitle(t *testing.T, host *uitest.Host, title, expectedID, preview string) {
+	t.Helper()
+	// The target ID can appear before the search and its preview repaint.
+	// Enter only activates a selection in the last fully presented frame.
+	query := "a:" + title
+	if !host.Type(query) {
+		t.Fatal("terminal refused to search Sessions")
+	}
+	host.Shows(t, query)
+	host.Shows(t, expectedID)
+	host.Shows(t, preview)
+	if !host.Press(input.Enter) {
+		t.Fatal("terminal refused to open the selected session")
+	}
 }
 
 func openSessionNavigationTerminal(t *testing.T, backend Runtime, source conversation.Session) *uitest.Host {

@@ -5,9 +5,9 @@ export type ActivityType = "callingModel" | "modelCallFailed" | "applyingUserInp
 
 export type ApprovalDecision = "approve" | "deny";
 
-export type ApprovalGate = "pass" | "prompt" | "deny";
+export type ApprovalGate = "pass" | "prompt" | "deny" | "review";
 
-export type ApprovalMode = "safe" | "balanced" | "yolo";
+export type ApprovalMode = "safe" | "balanced" | "auto" | "yolo";
 
 export type ApprovalRuleDecision = "allow" | "deny";
 

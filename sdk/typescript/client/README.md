@@ -69,6 +69,15 @@ after dispatch and a refused replay without a recorded outcome leave the
 original delivery unconfirmed. A consumer that receives an observation owns
 closing it.
 
+## Control approvals and Plan mode
+
+`approval.getMode()` supplies the shared default and the available gates,
+including `review` for Auto-review. `approval.setMode("auto")` changes the
+Runtime default. `approval.setPlanMode(sessionId, enabled)` requires the
+`plan` capability and an idle session. It acknowledges the change. Read
+`approval.getSessionMode(sessionId)` for the effective mode and refresh on
+`approvals.changed`. Leaving Plan does not approve the saved plan.
+
 ## Recover after disconnection
 
 Supply `mutationStorage` to retain unresolved work across client replacement.

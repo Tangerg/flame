@@ -22,6 +22,8 @@ import {
   type ApprovalMode,
 } from "@/features/agent/public/approvalPolicy";
 import { useActiveSessionId } from "@/features/agent/public/session";
+import { useCurrentRootMaterial } from "@/features/agent/public/run";
+import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { useLocale, useT } from "@/lib/i18n/index";
@@ -67,14 +69,15 @@ const styles = stylex.create({
     alignItems: "center",
     gap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
   },
+  optionText: {
+    maxWidth: "42ch",
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+  },
   scope: {
     marginTop: space.s1,
-    maxWidth: "36ch",
+    maxWidth: "44ch",
     fontWeight: weight.regular,
-  },
-  sessionMode: {
-    display: "block",
-    marginTop: space.s1_5,
   },
 });
 
@@ -216,6 +219,7 @@ function AddToMessageMenu() {
 const MODE_ICON: Record<ApprovalMode, IconName> = {
   safe: "shield",
   balanced: "gauge",
+  auto: "sparkle",
   yolo: "alert",
 };
 
@@ -242,6 +246,8 @@ function ApprovalMenu({
   const titleId = useId();
   const scopeId = useId();
   const sessionModeId = useId();
+  const supportsPlan = useRuntimeCapability("plan");
+  const root = useCurrentRootMaterial();
   const sessionId = useActiveSessionId();
   const { data: approval, isError } = useApprovalMode(generation ?? undefined);
   const sessionApproval = useSessionApprovalMode(
@@ -250,7 +256,7 @@ function ApprovalMenu({
   if (!generation || isError || approval === undefined) return null;
   const { mode, modes } = approval;
   // Keep the shortcut mounted until an acknowledged change can return focus to the draft.
-  if (shortcut && mode === "balanced" && !applying) return null;
+  if (shortcut && !sessionId && mode === "balanced" && !applying) return null;
   const scope = t("approvals.mode.scope", {
     runtime: runtimeLocationLabel(runtime, generation, t),
   });
@@ -259,14 +265,30 @@ function ApprovalMenu({
     sessionMode === undefined
       ? t(sessionApproval.isError ? "approvals.mode.unavailable" : "common.loading")
       : t(sessionMode === "plan" ? "approvals.mode.plan" : APPROVAL_MODE_LABEL_KEY[sessionMode]);
-  const full = mode === "yolo";
+  const planning = sessionMode === "plan";
+  const busy = root.running || root.status === "waiting";
+  const planAction = t(planning ? "approvals.plan.leave" : "approvals.plan.enter");
   const modeLabel = t(APPROVAL_MODE_LABEL_KEY[mode]);
-  const onSelect = async (next: ApprovalMode) => {
-    if (runtime.connection.connectionGeneration() !== generation) return;
+  const effective = sessionId ? sessionMode : mode;
+  const label = sessionId ? sessionModeLabel : modeLabel;
+  const tooltip = sessionId
+    ? t("approvals.mode.currentSession", { mode: label })
+    : t("composer.approvalDefault", { mode: label });
+  const icon = effective === "plan" ? "list-checks" : effective ? MODE_ICON[effective] : "shield";
+  const onSelect = async (next: ApprovalMode | "plan") => {
+    if (applying || runtime.connection.connectionGeneration() !== generation) return;
+    if (next === "plan" && (!sessionMode || busy || agentAccess.getActiveSessionId() !== sessionId))
+      return;
     const resumeDraft = popup.captureDraftResume();
     setApplying(true);
     try {
-      if (next !== mode) {
+      if (next === "plan") {
+        await agentAccess.setPlanMode(sessionId, !planning);
+        if (agentAccess.getActiveSessionId() !== sessionId) return;
+        messages.notify("info", t(planning ? "approvals.plan.left" : "approvals.plan.entered"), {
+          source: "approvals",
+        });
+      } else if (next !== mode) {
         const result = await agentAccess.setApprovalMode(next);
         messages.notify(
           "info",
@@ -287,20 +309,45 @@ function ApprovalMenu({
       anchor={shortcut ? popup.anchor : undefined}
       ref={shortcut ? popup.popupRef : undefined}
       finalFocus={shortcut ? popup.finalFocus : undefined}
-      aria-labelledby={titleId}
-      aria-describedby={sessionId ? `${scopeId} ${sessionModeId}` : scopeId}
+      aria-labelledby={sessionId ? `${sessionModeId} ${titleId}` : titleId}
+      aria-describedby={scopeId}
     >
       <Dropdown.Menu>
+        {sessionId && (
+          <div
+            id={sessionModeId}
+            role="status"
+            {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}
+          >
+            {t("approvals.mode.currentSession", { mode: sessionModeLabel })}
+          </div>
+        )}
+        {sessionId && supportsPlan && (
+          <Dropdown.Item
+            textValue={planAction}
+            disabled={applying || !sessionMode || busy}
+            onClick={() => void onSelect("plan")}
+          >
+            <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
+              <Icon name="list-checks" size="md" />
+            </span>
+            <span {...stylex.props(vocab.min, styles.optionText)}>
+              <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>{planAction}</span>
+              <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
+                {busy
+                  ? t("approvals.plan.busy")
+                  : planning
+                    ? t("approvals.plan.leave.detail", { mode: modeLabel })
+                    : t("approvals.plan.enter.detail")}
+              </span>
+            </span>
+          </Dropdown.Item>
+        )}
         <div {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
           <span id={titleId}>{t("approvals.mode")}</span>
           <span id={scopeId} {...stylex.props(toolbarStyles.optionDetail, styles.scope)}>
             {scope}
           </span>
-          {sessionId && (
-            <span id={sessionModeId} role="status" {...stylex.props(styles.sessionMode)}>
-              {t("approvals.mode.currentSession", { mode: sessionModeLabel })}
-            </span>
-          )}
         </div>
         <Dropdown.Section
           selectionMode="single"
@@ -313,7 +360,12 @@ function ApprovalMenu({
           {modes.map((policy) => {
             const label = t(APPROVAL_MODE_LABEL_KEY[policy.mode]);
             return (
-              <Dropdown.Item id={policy.mode} textValue={label} key={policy.mode}>
+              <Dropdown.Item
+                id={policy.mode}
+                textValue={label}
+                key={policy.mode}
+                disabled={applying}
+              >
                 <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
                   <Icon
                     name={MODE_ICON[policy.mode]}
@@ -321,11 +373,16 @@ function ApprovalMenu({
                     className={stylex.props(toolbarStyles.optionGlyph).className}
                   />
                 </span>
-                <span {...stylex.props(vocab.min)}>
+                <span {...stylex.props(vocab.min, styles.optionText)}>
                   <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>{label}</span>
                   <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
                     {describeApprovalMode(policy, t, locale)}
                   </span>
+                  {policy.mode === "auto" && (
+                    <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
+                      {t("approvals.mode.auto.detail")}
+                    </span>
+                  )}
                 </span>
                 <Dropdown.ItemIndicator />
               </Dropdown.Item>
@@ -338,14 +395,11 @@ function ApprovalMenu({
   if (!shortcut) {
     return (
       <Dropdown.SubmenuTrigger>
-        <Dropdown.Item
-          textValue={t("settings.pane.approvals")}
-          aria-label={t("composer.approvalDefault", { mode: modeLabel })}
-        >
-          <Icon name={full ? "alert" : "shield"} size="md" />
+        <Dropdown.Item textValue={t("settings.pane.approvals")} aria-label={tooltip}>
+          <Icon name={icon} size="md" />
           <span {...stylex.props(addMenu.line)}>
             <span>{t("settings.pane.approvals")}</span>
-            <span {...stylex.props(toolbarStyles.optionDetail)}>{modeLabel}</span>
+            <span {...stylex.props(toolbarStyles.optionDetail)}>{label}</span>
           </span>
           <Dropdown.SubmenuIndicator />
         </Dropdown.Item>
@@ -358,17 +412,18 @@ function ApprovalMenu({
       <Button
         ref={popup.triggerRef}
         type="button"
-        aria-label={`${modeLabel}, ${t("composer.changeApprovalDefault")}`}
-        title={t("composer.approvalDefault", { mode: modeLabel })}
+        aria-label={`${label}, ${t("composer.changeApprovalDefault")}`}
+        title={tooltip}
+        aria-busy={applying}
         variant="ghost"
         size="md"
-        isIconOnly={mode === "balanced"}
-        {...stylex.props(styles.permission, full && styles.fullAccess)}
+        isIconOnly={effective === "balanced"}
+        {...stylex.props(styles.permission, effective === "yolo" && styles.fullAccess)}
       >
-        <Icon name={full ? "alert" : "shield"} size="composer" full />
-        {mode !== "balanced" && (
+        <Icon name={icon} size="composer" full />
+        {effective !== "balanced" && (
           <span data-slot="permission-label" {...stylex.props(vocab.truncate)}>
-            {modeLabel}
+            {label}
           </span>
         )}
       </Button>

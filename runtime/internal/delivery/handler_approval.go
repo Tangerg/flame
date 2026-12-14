@@ -17,7 +17,7 @@ func (s *Handler) GetApprovalMode(ctx context.Context) (*protocol.ApprovalModeRe
 	if err != nil {
 		return nil, err
 	}
-	mode, ok := presentApprovalMode(m)
+	mode, ok := approvalModes.wire(m)
 	if !ok {
 		return nil, fmt.Errorf("delivery: %w: %q", approval.ErrInvalidMode, m)
 	}
@@ -36,11 +36,27 @@ func (s *Handler) GetSessionApprovalMode(ctx context.Context, in protocol.GetSes
 	if m == approval.ModePlan {
 		return &protocol.SessionApprovalModeResult{Mode: protocol.SessionApprovalModePlan}, nil
 	}
-	mode, ok := presentApprovalMode(m)
+	mode, ok := approvalModes.wire(m)
 	if !ok {
 		return nil, fmt.Errorf("delivery: %w: %q", approval.ErrInvalidMode, m)
 	}
 	return &protocol.SessionApprovalModeResult{Mode: protocol.SessionApprovalMode(mode)}, nil
+}
+
+func (s *Handler) SetPlanMode(ctx context.Context, in protocol.SetPlanModeRequest) error {
+	return s.setPlanMode(ctx, in, operation.DirectReply(new(struct{})))
+}
+
+func (s *Handler) commitPlanMode(ctx context.Context, in protocol.SetPlanModeRequest, outcome atomicOutcome) error {
+	return outcome.settleRefusal(ctx, s.setPlanMode(ctx, in, outcome.acknowledgement()))
+}
+
+func (s *Handler) setPlanMode(ctx context.Context, in protocol.SetPlanModeRequest, complete operation.Reply[struct{}]) error {
+	sessionID, err := sessionParameter(in.SessionID)
+	if err != nil {
+		return err
+	}
+	return wireSessionMutationErr(s.approvals.SetPlanMode(ctx, sessionID, in.Enabled, s.sessions.ClaimIdleSession, complete), sessionID)
 }
 
 func (s *Handler) SetApprovalMode(ctx context.Context, in protocol.SetApprovalModeRequest) (*protocol.ApprovalModeResult, error) {
@@ -58,7 +74,7 @@ func (s *Handler) commitApprovalMode(ctx context.Context, in protocol.SetApprova
 }
 
 func (s *Handler) setApprovalMode(ctx context.Context, in protocol.SetApprovalModeRequest, complete operation.Reply[struct{}]) error {
-	mode, ok := approvalModeFromWire(in.Mode)
+	mode, ok := approvalModes.domain(in.Mode)
 	if !ok {
 		return protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown approval mode %q", in.Mode))
 	}
@@ -156,15 +172,11 @@ var approvalSubjects = wireVocabulary[approval.SubjectType, protocol.ApprovalSub
 }
 
 func presentApprovalModePolicies() []protocol.ApprovalModePolicy {
-	modes := []approval.Mode{approval.ModeSafe, approval.ModeBalanced, approval.ModeYolo}
+	modes := approval.DefaultModes()
 	out := make([]protocol.ApprovalModePolicy, 0, len(modes))
 	for _, mode := range modes {
-		wire, ok := presentApprovalMode(mode)
-		if !ok {
-			panic(fmt.Sprintf("delivery: approval mode %q has no wire name", mode))
-		}
 		out = append(out, protocol.ApprovalModePolicy{
-			Mode:    wire,
+			Mode:    approvalModes.mustWire(mode),
 			Write:   presentApprovalGate(approval.GateFor(tool.SafetyClassWrite, mode)),
 			Exec:    presentApprovalGate(approval.GateFor(tool.SafetyClassExec, mode)),
 			Network: presentApprovalGate(approval.GateFor(tool.SafetyClassNetwork, mode)),
@@ -179,6 +191,8 @@ func presentApprovalGate(gate approval.GateAction) protocol.ApprovalGate {
 		return protocol.ApprovalGatePass
 	case approval.GatePrompt:
 		return protocol.ApprovalGatePrompt
+	case approval.GateReview:
+		return protocol.ApprovalGateReview
 	case approval.GateDeny:
 		return protocol.ApprovalGateDeny
 	default:
@@ -186,17 +200,11 @@ func presentApprovalGate(gate approval.GateAction) protocol.ApprovalGate {
 	}
 }
 
-func presentApprovalMode(m approval.Mode) (protocol.ApprovalMode, bool) {
-	switch m {
-	case approval.ModeSafe:
-		return protocol.ApprovalModeSafe, true
-	case approval.ModeBalanced:
-		return protocol.ApprovalModeBalanced, true
-	case approval.ModeYolo:
-		return protocol.ApprovalModeYolo, true
-	default:
-		return "", false
-	}
+var approvalModes = wireVocabulary[approval.Mode, protocol.ApprovalMode]{
+	{approval.ModeSafe, protocol.ApprovalModeSafe},
+	{approval.ModeBalanced, protocol.ApprovalModeBalanced},
+	{approval.ModeAuto, protocol.ApprovalModeAuto},
+	{approval.ModeYolo, protocol.ApprovalModeYolo},
 }
 
 func rememberScopeFromWire(s protocol.RememberScopeKind) (approval.Scope, bool) {
@@ -207,18 +215,6 @@ func rememberScopeFromWire(s protocol.RememberScopeKind) (approval.Scope, bool) 
 		return approval.ScopeWorkspace, true
 	case protocol.RememberGlobal:
 		return approval.ScopeGlobal, true
-	}
-	return "", false
-}
-
-func approvalModeFromWire(m protocol.ApprovalMode) (approval.Mode, bool) {
-	switch m {
-	case protocol.ApprovalModeSafe:
-		return approval.ModeSafe, true
-	case protocol.ApprovalModeBalanced:
-		return approval.ModeBalanced, true
-	case protocol.ApprovalModeYolo:
-		return approval.ModeYolo, true
 	}
 	return "", false
 }

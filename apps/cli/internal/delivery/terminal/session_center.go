@@ -1,7 +1,11 @@
 package terminal
 
 import (
+	"cmp"
+	"context"
 	"image"
+	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -13,8 +17,6 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const sessionPreviewRows = 4
-
 const sessionDelete keymap.Action = "delete-session"
 
 type sessionCenterPane struct {
@@ -25,6 +27,7 @@ type sessionCenterPane struct {
 	glyphs         kit.Glyphs
 	picker         *picker[conversation.Session]
 	catalog        sessionCatalog
+	preview        []text.Line
 	dashboard      *agentDashboard
 	loadMore       func()
 	toggleFavorite func(conversation.Session)
@@ -44,7 +47,7 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		center.keys.SetPressOnly(binding.Action, true)
 	}
 	config := pickerConfig[conversation.Session]{
-		placeholder: "search loaded sessions",
+		placeholder: "search loaded sessions · s:state w:path id:…",
 		label: func(session conversation.Session) string {
 			if dashboard != nil {
 				return dashboard.label(session)
@@ -53,11 +56,11 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 			if session.Favorite {
 				group = glyphs.Taken + " Favorites"
 			}
-			return group + format.Separator + displayTitle(session)
+			return group + format.Separator + cmp.Or(statusLineText(session.Title), shortIdentity(session.ID))
 		},
 		detail: func(session conversation.Session) string {
 			age := compactRelativeAge(session.UpdatedAt)
-			if dashboard != nil && !dashboard.byWorkspace {
+			if dashboard == nil || !dashboard.byWorkspace {
 				return workspaceName(displayWorkspace(session.Workspace)) + format.Separator + age
 			}
 			return age
@@ -65,30 +68,87 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		same:   func(left, right conversation.Session) bool { return left.ID == right.ID },
 		choose: open,
 	}
-	if dashboard != nil {
-		config.source = func(query string, deliver func(string, []conversation.Session, error)) func() {
-			rows, pattern := dashboard.matches(center.catalog.items, query)
-			deliver(pattern, rows, nil)
-			return nil
-		}
+	config.source = func(query string, deliver func(string, []conversation.Session, error)) func() {
+		rows, pattern := center.matches(query)
+		deliver(pattern, rows, nil)
+		return nil
 	}
 	center.picker = newPicker(theme, glyphs, config)
+	center.picker.total = func() int { return len(center.catalog.items) }
 	if dashboard != nil {
 		center.picker.hint = "loaded sessions"
-		center.picker.total = func() int { return len(center.catalog.items) }
-		center.picker.indicator = center.agentIndicator
 	}
+	center.picker.indicator = center.agentIndicator
 	return center
+}
+
+func (s *sessionCenterPane) title() string {
+	if s.dashboard != nil {
+		return "Agent Dashboard"
+	}
+	return "Sessions · Center"
 }
 
 func (s *sessionCenterPane) SetCatalog(catalog sessionCatalog) {
 	s.catalog = catalog
-	if s.dashboard != nil {
-		rows, _ := s.dashboard.matches(catalog.items, s.picker.Query().Text())
-		s.picker.SetItems(rows)
-		return
+	rows, _ := s.matches(s.picker.Query().Text())
+	s.picker.SetItems(rows)
+}
+
+type sessionFilter struct {
+	key, value string
+}
+
+func (s *sessionCenterPane) matches(query string) ([]conversation.Session, string) {
+	var pattern []string
+	var filters []sessionFilter
+	for word := range strings.FieldsSeq(query) {
+		key, value, found := strings.Cut(strings.ToLower(word), ":")
+		if found {
+			switch key {
+			case "a", "s", "w", "id", "m":
+				filters = append(filters, sessionFilter{key, value})
+				continue
+			}
+		}
+		if len(filters) == 0 {
+			pattern = append(pattern, word)
+		} else {
+			last := &filters[len(filters)-1]
+			last.value = strings.TrimSpace(last.value + " " + strings.ToLower(word))
+		}
 	}
-	s.picker.SetItems(catalog.items)
+	rows := slices.Clone(s.catalog.items)
+	for _, filter := range filters {
+		rows = slices.DeleteFunc(rows, func(session conversation.Session) bool {
+			return !s.matchesFilter(session, filter)
+		})
+	}
+	if s.dashboard != nil {
+		s.dashboard.sortSessions(rows)
+	}
+	return rows, strings.Join(pattern, " ")
+}
+
+func (s *sessionCenterPane) matchesFilter(session conversation.Session, filter sessionFilter) bool {
+	contains := func(value string) bool { return strings.Contains(strings.ToLower(value), filter.value) }
+	switch filter.key {
+	case "a":
+		if s.dashboard != nil {
+			return contains(s.dashboard.title(session)) || contains(s.dashboard.openingLabels[session.ID])
+		}
+		return contains(session.Title)
+	case "s":
+		return strings.HasPrefix(strings.ToLower(agentState(session)), filter.value) || strings.HasPrefix(string(session.Status), filter.value) ||
+			session.Favorite && strings.HasPrefix("favorite", filter.value)
+	case "w":
+		return contains(displayWorkspace(session.Workspace))
+	case "id":
+		return contains(session.ID)
+	case "m":
+		return contains(session.Provider + "/" + session.Model)
+	}
+	return false
 }
 
 func (s *sessionCenterPane) Element() scene.Element {
@@ -126,7 +186,7 @@ func (s *sessionCenterPane) Element() scene.Element {
 func (s *sessionCenterPane) layout(space image.Point, _ []scene.Item) []image.Rectangle {
 	w, h := space.X, space.Y
 	header, help, panel := 0, min(1, max(0, h-3)), 0
-	preview := min(sessionPreviewRows, max(0, h-help-3))
+	preview := min(9, max(0, (h-help-1)/2))
 	if d := s.dashboard; d != nil {
 		if h >= 8 {
 			header = 1
@@ -143,18 +203,55 @@ func (s *sessionCenterPane) layout(space image.Point, _ []scene.Item) []image.Re
 		grid.Area(0, 0, w, header), grid.Area(0, header, w, available-preview),
 		grid.Area(0, header+available-preview, w, preview), grid.Area(0, h-help, w, help),
 	}
+	if s.dashboard != nil && s.dashboard.help && w < 96 {
+		areas[1] = grid.Area(0, header, w, min(1, available))
+		areas[2] = grid.Area(0, header+1, w, max(0, available-1))
+	} else if available >= 5 && (w >= 96 || s.dashboard == nil && w >= 90) {
+		split := w * 9 / 20
+		areas[1] = grid.Area(0, header, split, available)
+		areas[2] = grid.Area(split+2, header, w-split-2, available)
+	}
 	if s.dashboard != nil {
-		if s.dashboard.help && w < 96 {
-			areas[1] = grid.Area(0, header, w, min(1, available))
-			areas[2] = grid.Area(0, header+1, w, max(0, available-1))
-		} else if w >= 96 && available >= 5 {
-			split := w * 9 / 20
-			areas[1] = grid.Area(0, header, split, available)
-			areas[2] = grid.Area(split+2, header, w-split-2, available)
-		}
 		areas = append(areas, grid.Area(0, h-help-panel, w, panel), s.dashboard.completion.area(grid.Area(0, header, w, available)))
 	}
 	return areas
+}
+
+func (b *sessionBrowser) refreshPreview() {
+	if b.dialog == nil || !b.dialog.Open() {
+		return
+	}
+	pane := b.pane
+	selected, ok := pane.picker.Current()
+	if pane.dashboard != nil {
+		pane.selectAgent(selected)
+	} else {
+		pane.preview = nil
+	}
+	if !ok {
+		b.tasks.operations.Cancel(sessionPreviewOperation)
+		return
+	}
+	b.tasks.application(sessionPreviewOperation, func(ctx context.Context) (conversation.SessionSnapshot, error) {
+		return b.runtime.GetSession(ctx, selected.ID)
+	}, func(snapshot conversation.SessionSnapshot, err error) {
+		if d := pane.dashboard; d != nil {
+			d.activeRunID = ""
+			d.waiting = nil
+			if err == nil {
+				if run, ok := snapshot.ActiveRun(); ok {
+					d.activeRunID = run.ID
+					d.waiting = snapshot.Interrupts
+				}
+			}
+		}
+		if err != nil {
+			pane.preview = []text.Line{text.Of("Preview unavailable · "+statusLineText(err.Error()), b.theme.Warning)}
+		} else {
+			pane.preview = agentPreview(snapshot, b.theme)
+		}
+		pane.Element().Invalidate()
+	})
 }
 
 func (s *sessionCenterPane) drawPreview(view grid.View) {
@@ -171,23 +268,42 @@ func (s *sessionCenterPane) drawPreview(view grid.View) {
 		view.Text(0, 1, "No loaded sessions", s.theme.Muted)
 		return
 	}
-	if s.dashboard != nil {
-		s.drawAgentPreview(view, session)
-		return
+	title := cmp.Or(statusLineText(session.Title), workspaceName(displayWorkspace(session.Workspace)))
+	if d := s.dashboard; d != nil {
+		title = d.title(session)
+		if d.currentID == session.ID {
+			title += " · current session"
+		}
 	}
-	detail := session.Model
-	if detail != "" {
-		detail += format.Separator
+	rows := []text.Line{text.Of(statusLineText(title), s.theme.Strong)}
+	if s.dashboard == nil {
+		rows = append(rows, text.Of(session.ID, s.theme.Subtle))
 	}
-	detail += string(session.Status) + " · updated " + compactRelativeAge(session.UpdatedAt)
-	rows := [sessionPreviewRows]text.Line{
-		text.Of(displayTitle(session), s.theme.Strong),
-		text.Of(displayWorkspace(session.Workspace), s.theme.Context),
-		text.Of(detail, s.theme.Subtle),
-		text.Of(session.ID, s.theme.Muted),
+	if s.dashboard == nil || height >= len(s.preview)+3 {
+		detail := joinStatusLabels(session.Model, string(session.Status))
+		if s.dashboard != nil {
+			detail = joinStatusLabels(detail, shortIdentity(session.ID))
+		} else {
+			detail = joinStatusLabels(detail, "updated "+compactRelativeAge(session.UpdatedAt))
+		}
+		rows = append(rows, text.Of(displayWorkspace(session.Workspace), s.theme.Context), text.Of(detail, s.theme.Subtle))
 	}
-	for row, line := range rows {
-		line.Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, row)
+	if s.preview == nil {
+		rows = append(rows, text.Of("Loading activity…", s.theme.Muted))
+	} else {
+		rows = append(rows, s.preview...)
+	}
+	for i, row := range rows {
+		if i >= height {
+			break
+		}
+		if i == len(rows)-1 && i >= 3 {
+			for offset, wrapped := range row.Preview(width, height-i, s.glyphs.Ellipsis) {
+				wrapped.Draw(view, 0, i+offset)
+			}
+		} else {
+			row.Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, i)
+		}
 	}
 }
 

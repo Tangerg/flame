@@ -3,6 +3,7 @@ package approval
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -28,12 +29,17 @@ type Mode string
 const (
 	ModeSafe     Mode = "safe"
 	ModeBalanced Mode = "balanced"
+	ModeAuto     Mode = "auto"
 	ModeYolo     Mode = "yolo"
 	ModePlan     Mode = "plan"
 )
 
+func DefaultModes() []Mode {
+	return []Mode{ModeSafe, ModeBalanced, ModeAuto, ModeYolo}
+}
+
 func (m Mode) ValidDefault() bool {
-	return m == ModeSafe || m == ModeBalanced || m == ModeYolo
+	return slices.Contains(DefaultModes(), m)
 }
 
 type Scope string

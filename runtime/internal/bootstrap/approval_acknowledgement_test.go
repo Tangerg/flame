@@ -51,6 +51,57 @@ func TestApprovalModeAndItsReceiptCommitTogether(t *testing.T) {
 	}
 }
 
+func TestManualPlanModeSurvivesRestartWithoutPinningTheDefault(t *testing.T) {
+	home := disttest.TempDirectory(t)
+	t.Setenv("FLAME_HOME", home)
+	ctx := protocolLifecycleContext(t.Context())
+	host, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Manual planning"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Regular"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := func(enabled bool, key string) protocol.OperationResult {
+		return host.Endpoint().Invoke(ctx, delivery.Name("approval.setPlanMode"),
+			protocol.SetPlanModeRequest{SessionID: session.ID, Enabled: enabled}, protocol.CallMetadata{IdempotencyKey: key})
+	}
+	check := func(id string, want protocol.SessionApprovalMode) {
+		t.Helper()
+		mode, err := api.GetSessionApprovalMode(ctx, protocol.GetSessionRequest{SessionID: id})
+		if err != nil || mode.Mode != want {
+			t.Fatalf("session %q mode = %+v, %v; want %s", id, mode, err, want)
+		}
+	}
+	allowReceipt := refuseCommandReceipt(t, home)
+	if result := set(true, "manual-plan-enter"); result.Failure == nil {
+		t.Fatal("entered plan mode without a receipt")
+	}
+	check(session.ID, protocol.SessionApprovalModeBalanced)
+	allowReceipt()
+	if result := set(true, "manual-plan-enter"); result.Failure != nil {
+		t.Fatal(result.Failure)
+	}
+	if _, err := api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeAuto}); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.Close(); err != nil {
+		t.Fatal(err)
+	}
+	host, api, _ = openProtocolRuntime(t, newReplyStub("unused"))
+	check(session.ID, protocol.SessionApprovalModePlan)
+	check(other.ID, protocol.SessionApprovalModeAuto)
+	if result := set(false, "manual-plan-leave"); result.Failure != nil {
+		t.Fatal(result.Failure)
+	}
+	if result := set(true, "manual-plan-enter"); result.Failure != nil {
+		t.Fatal(result.Failure)
+	}
+	check(session.ID, protocol.SessionApprovalModeAuto)
+}
+
 func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 	const (
 		setRule    = delivery.Name("approval.setRule")

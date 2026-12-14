@@ -10,17 +10,13 @@ import (
 	"github.com/Tangerg/oolong/extensions/latex"
 	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const userMessageInset = 1
-
 type userMessageBlock struct {
-	box     kit.Box
-	message *kit.Entry
-	source  string
+	kit.Stack
+	speaker, source string
 }
 
 var (
@@ -34,36 +30,23 @@ const (
 	reasoningSpeaker = "thinking"
 )
 
-func newUserMessageBlock(theme kit.Theme, speaker, body string) *userMessageBlock {
-	message := &kit.Entry{Theme: theme, Label: speaker, Body: kit.NewParagraph(body, theme.Text)}
+func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker, body string) *userMessageBlock {
+	style := theme.Muted
 	if speaker == selfSpeaker {
-		message.LabelStyle = theme.Accent
+		style = theme.Accent
 	}
 	return &userMessageBlock{
-		box: kit.Box{
-			Theme:   theme,
-			Padding: layout.Symmetric(0, userMessageInset),
+		Stack: kit.Stack{
+			kit.Label{Text: speaker, Style: style},
+			kit.Indent{Body: kit.NewParagraph(body, theme.Text), Left: 2, Rule: glyphs.Vertical, RuleStyle: style},
+			kit.Gap(1),
 		},
-		message: message, source: body,
+		speaker: speaker, source: body,
 	}
 }
-
-func (u *userMessageBlock) view(width int) kit.Framed {
-	box := u.box
-	if width <= box.Overhead().X {
-		box.Padding = layout.Inset{}
-	}
-	return kit.Framed{Box: box, Body: u.message}
-}
-
-func (u *userMessageBlock) HeightForWidth(width int) int { return u.view(width).HeightForWidth(width) }
-func (u *userMessageBlock) Draw(view grid.View) {
-	width, _ := view.Size()
-	u.view(width).Draw(view)
-}
-func (u *userMessageBlock) Rows(width int) []text.Row { return u.view(width).Rows(width) }
 
 type markdownBlock struct {
+	glyphs     kit.Glyphs
 	theme      kit.Theme
 	speaker    string
 	details    entryDisclosure
@@ -73,13 +56,13 @@ type markdownBlock struct {
 	diagnostic error
 }
 
-func newMarkdownBlock(theme kit.Theme, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
+func newMarkdownBlock(theme kit.Theme, glyphs kit.Glyphs, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
 	details := disclosureFixed
 	if kind == conversation.BlockReasoning {
 		details = disclosureExpanded
 		look.Text, look.Strong = theme.Muted, theme.Subtle
 	}
-	return &markdownBlock{theme: theme, speaker: speaker, render: look.Incremental(), details: details}
+	return &markdownBlock{theme: theme, glyphs: glyphs, speaker: speaker, render: look.Incremental(), details: details}
 }
 
 func (m *markdownBlock) setSource(ctx context.Context, source string) {
@@ -92,12 +75,12 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 
 func (m *markdownBlock) heading() text.Line {
 	if m.details == disclosureCollapsed {
-		return text.Of(m.speaker+" · collapsed", m.theme.Subtle)
+		return text.Of(m.glyphs.Collapsed+" "+m.speaker+" · collapsed", m.theme.Subtle)
 	}
 	if m.details == disclosureExpanded {
-		return text.Of(m.speaker, m.theme.Muted)
+		return text.Of(m.glyphs.Expanded+" "+m.speaker, m.theme.Muted)
 	}
-	return text.Of(m.speaker, m.theme.Strong)
+	return text.Of(m.speaker, m.theme.Heading)
 }
 
 func (m *markdownBlock) report(err error) {

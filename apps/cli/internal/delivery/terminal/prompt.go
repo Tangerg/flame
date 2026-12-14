@@ -6,11 +6,14 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -20,11 +23,17 @@ type promptView struct {
 	composer   *promptComposer
 	completion *promptCompletion
 	interrupts *interruptPrompts
+	approvals  *approvalScreens
 	transcript *transcriptView
 	rows       *scene.Group
 	keys       *keymap.Map
+	reading    *keymap.Map
 	pending    *keymap.Matcher
 	focus      *keymap.Map
+	model      string
+	footer     scene.Snapshot[[]promptControl]
+	activate   func(keymap.Action)
+	multiline  bool
 	busy       bool
 	queue      *queueView
 	notice     string
@@ -33,8 +42,8 @@ type promptView struct {
 
 func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, composer *promptComposer, options authoring.RunOptions) *promptView {
 	p := &promptView{
-		theme: theme, composer: composer, keys: router.application, pending: &router.pending, focus: base.DefaultFocusKeys(),
-		box: kit.Box{Theme: theme, Glyphs: glyphs, Padding: layout.Symmetric(0, 1), FooterAlign: layout.End},
+		theme: theme, composer: composer, keys: router.application, reading: router.reading, pending: &router.pending, focus: base.DefaultFocusKeys(),
+		box: kit.Box{Theme: theme, Glyphs: glyphs, Padding: layout.Symmetric(0, 1)},
 	}
 	help := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { p.drawHints(frame.View) }})
 	p.rows = scene.NewGroup(scene.GroupConfig{
@@ -43,6 +52,7 @@ func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, compos
 			Autofocus: true,
 			Measure:   layout.MeasureRows(p.HeightForWidth),
 			Paint:     p.drawPanel,
+			Handle:    p.handleFooter,
 		},
 		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
 			if space.Y <= 1 {
@@ -73,7 +83,7 @@ func (p *promptView) HeightForWidth(width int) int {
 	return layout.Sum(p.composer.Editor.HeightForWidth(max(width-overhead.X, 0)), overhead.Y, 1)
 }
 
-func (p *promptView) SetOptions(options authoring.RunOptions) { p.box.Footer = modelLabel(options) }
+func (p *promptView) SetOptions(options authoring.RunOptions) { p.model = modelLabel(options) }
 func (p *promptView) SetBusy(busy bool)                       { p.busy = busy }
 
 func (p *promptView) flash(label string, duration time.Duration) {
@@ -120,10 +130,13 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	case p.busy:
 		box.Title = "Follow-up"
 	}
-	if !p.transcript.scroll.FollowingEnd() && p.transcript.content.Len() > 0 && parked == nil {
-		box.Footer = box.Glyphs.Descending + " " + firstKey(p.keys, scrollBottom) + " latest"
+	if box.Title == "" && p.composer.Controller().Empty() {
+		if count := p.composer.workbench.StashCount(); count > 0 {
+			box.Title = fmt.Sprintf("%d stashed · %s restore", count, firstKey(p.keys, stashPrompt))
+		}
 	}
 	inner := box.Draw(frame.View.Sub(grid.Area(0, 0, width, height-1)))
+	p.drawFooter(frame)
 	if parked != nil {
 		label := p.interrupts.approvalPane.title
 		if parked == p.interrupts.questionDialog {
@@ -132,6 +145,79 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		}
 		kit.Label{Text: statusLineText(label), Style: p.theme.Strong, Ellipsis: box.Glyphs.Ellipsis}.Draw(inner)
 	}
+}
+
+type promptControl struct {
+	action keymap.Action
+	label  text.Line
+	area   image.Rectangle
+}
+
+func (p *promptView) drawFooter(frame scene.Frame) {
+	width, height := frame.Size()
+	if height < 3 || width < 5 {
+		return
+	}
+	var controls []promptControl
+	const inset, gap = 2, 2
+	room := width - 2*inset
+	add := func(action keymap.Action, label string, style grid.Style) {
+		if room <= 0 || label == "" {
+			return
+		}
+		line := text.Of(label, style).Truncate(room, p.box.Glyphs.Ellipsis)
+		controls = append(controls, promptControl{action: action, label: line})
+		room -= line.Width() + gap
+	}
+	parked := p.interrupts.parked() != nil
+	if !parked && !p.transcript.scroll.FollowingEnd() && p.transcript.content.Len() > 0 {
+		add(scrollBottom, p.box.Glyphs.Descending+" "+firstKey(p.keys, scrollBottom)+" latest", p.theme.Accent)
+	}
+	if !parked && p.multiline {
+		add(toggleMultiline, "Multiline", p.theme.Accent)
+	}
+	modes := p.approvals.current
+	style := p.theme.Subtle
+	switch modes.session {
+	case protocol.SessionApprovalModePlan, protocol.SessionApprovalModeAuto:
+		style = p.theme.Accent
+	case protocol.SessionApprovalModeYolo:
+		style = p.theme.Warning
+	}
+	add(approvalMode, firstKey(p.keys, approvalMode)+" "+modes.label(), style)
+	if !parked {
+		if count := len(p.composer.Controller().Elements()); count > 0 {
+			add(manageAttachments, countedNoun(count, attachmentNoun)+" · "+firstKey(p.keys, manageAttachments)+" manage", p.theme.Context)
+		} else if !p.composer.Controller().Empty() && room >= text.Width(p.model)+16 {
+			add(attachFile, firstKey(p.keys, attachFile)+" attach", p.theme.Subtle)
+		}
+		add(chooseModel, p.model, p.theme.Subtle)
+	}
+
+	x := inset + room + gap
+	for i := range controls {
+		c := &controls[i]
+		c.area = grid.Area(x, height-2, c.label.Width(), 1)
+		c.label.Draw(frame.View, x, height-2)
+		x += c.area.Dx() + gap
+	}
+	p.footer.Stage(frame, controls)
+}
+
+func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
+	mouse, ok := event.Input().(input.Mouse)
+	if !ok || !mouse.Presses(input.ButtonLeft) {
+		return event.Result(false)
+	}
+	if controls, shown := event.Read(&p.footer); shown {
+		for _, control := range controls {
+			if mouse.Pos.In(control.area) && (control.action == approvalMode || p.interrupts.parked() == nil) {
+				p.activate(control.action)
+				return event.Result(true)
+			}
+		}
+	}
+	return event.Result(false)
 }
 
 func firstKey(keys *keymap.Map, action keymap.Action, earlier ...*keymap.Map) string {
@@ -148,7 +234,8 @@ func (p *promptView) drawHints(view grid.View) {
 	action := func(binding keymap.Action, label string) { hint(firstKey(p.keys, binding), label) }
 	t := p.transcript
 	if t.Focused() {
-		if firstKey(t.keys, toggleFolds) != "" {
+		transcriptKey := func(action keymap.Action) string { return firstKey(t.keys, action, p.reading) }
+		if transcriptKey(toggleFolds) != "" {
 			hint("VIM", "j/k move")
 		}
 		target := "prompt"
@@ -158,26 +245,29 @@ func (p *promptView) drawHints(view grid.View) {
 				target = "question"
 			}
 		}
-		hint(firstKey(t.keys, transcriptPrompt), target)
+		hint(transcriptKey(transcriptPrompt), target)
 		if t.selectedID() != 0 {
 			details := t.selectedDisclosure()
 			switch details {
 			case disclosureCollapsed:
-				hint(firstKey(t.keys, base.Expand), "expand")
+				hint(transcriptKey(base.Expand), "expand")
 			case disclosureExpanded:
-				hint(firstKey(t.keys, base.Collapse), "collapse")
+				hint(transcriptKey(base.Collapse), "collapse")
 			case disclosureFixed:
-				hint(firstKey(t.keys, toggleDetails), "read")
+				hint(transcriptKey(toggleDetails), "read")
 			}
 			if _, ok := t.selectedBlock().(*markdownBlock); ok {
-				hint(firstKey(t.keys, openSource), "source")
+				hint(transcriptKey(openSource), "source")
 			}
-			hint(firstKey(t.keys, previousTurn), "previous")
-			hint(firstKey(t.keys, nextTurn), "next")
+			if p.interrupts.parked() == nil {
+				hint(transcriptKey(quoteSelection), "quote")
+			}
+			hint(transcriptKey(previousTurn), "previous")
+			hint(transcriptKey(nextTurn), "next")
 			if details != disclosureFixed {
-				hint(firstKey(t.keys, openReader), "reader")
+				hint(transcriptKey(openReader), "reader")
 			}
-			hint(firstKey(t.keys, base.Copy), "copy")
+			hint(transcriptKey(base.Copy), "copy")
 		}
 		action(searchTranscript, "find")
 		action(showShortcuts, "keys")
@@ -206,18 +296,24 @@ func (p *promptView) drawHints(view grid.View) {
 	if p.composer.recall != nil {
 		hint("up/down", "history")
 		action(base.Dismiss, "restore")
+		action(scrollPageUp, "older")
+		action(scrollPageDown, "newer")
 		return
 	}
 	if p.busy {
 		if !empty {
+			action(steerPrompt, "steer")
 			action(cancelRun, "clear")
 		} else {
 			action(cancelRun, "cancel")
 		}
 	}
-	if !empty {
+	if !empty || p.multiline {
 		action(insertNewline, "newline")
+	}
+	if !empty {
 		action(stashPrompt, "stash")
+		action(toggleMultiline, "multiline")
 		action(editPrompt, "edit")
 	} else if queued > 0 {
 		hint("up", "queue")

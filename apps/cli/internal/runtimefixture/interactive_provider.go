@@ -95,6 +95,10 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 		for _, message := range slices.Backward(request.Messages) {
 			content := string(message.Content)
 			switch {
+			case message.Role == wireRoleTool && message.ToolCallID == "enter_probe":
+				return modelTurn{calls: []modelCall{{"plan_probe", "set_plan", `{"steps":[{"description":"Review the notes","status":"pending"}]}`}}}, true
+			case message.Role == wireRoleTool && message.ToolCallID == "plan_probe":
+				return modelTurn{calls: []modelCall{{"exit_probe", "exit_plan_mode", `{"revision":1}`}}}, true
 			case message.Role == wireRoleTool:
 				if message.ToolCallID == "shell_branch" || message.ToolCallID == "question_branch" {
 					return modelTurn{content: "review completed"}, true
@@ -104,6 +108,12 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				continue
 			case strings.Contains(content, "run after cancellation"):
 				return modelTurn{content: "input received"}, true
+			case strings.Contains(content, "propose a read-only plan"):
+				return modelTurn{calls: []modelCall{{"enter_probe", "enter_plan_mode", "{}"}}}, true
+			case strings.Contains(content, "exercise a long session plan"):
+				return modelTurn{calls: []modelCall{{"progress", "set_plan", `{"steps":[{"description":"Collect the evidence","status":"completed"},{"description":"Inspect the draft","status":"in_progress"},{"description":"Resolve feedback","status":"pending"},{"description":"Recheck links","status":"pending"},{"description":"Share the revised report","status":"pending"},{"description":"Archive the supporting documents","status":"pending"}]}`}}}, true
+			case strings.Contains(content, "print the filesystem tool name"):
+				return modelTurn{calls: []modelCall{{"print_name", "shell", `{"command":"printf '%s' mkfs","description":"Print the tool name"}`}}}, true
 			case strings.Contains(content, "exercise the shell branch"):
 				return modelTurn{calls: []modelCall{{"shell_check", "shell", `{"command":"printf original","description":"Run contract checks"}`}}}, true
 			case strings.Contains(content, "exercise the question branch"):

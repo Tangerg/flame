@@ -67,7 +67,7 @@ func (c *Coordinator) RestorePortableSession(ctx context.Context, portable Porta
 		return err
 	}
 	sessionID := snapshot.Session.ID()
-	releaseSession, err := c.claimIdleSession(ctx, sessionID)
+	releaseSession, err := c.ClaimIdleSession(ctx, sessionID)
 	if err != nil {
 		return err
 	}

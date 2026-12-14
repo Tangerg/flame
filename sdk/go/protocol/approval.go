@@ -47,6 +47,7 @@ type ApprovalMode string
 const (
 	ApprovalModeSafe     ApprovalMode = "safe"
 	ApprovalModeBalanced ApprovalMode = "balanced"
+	ApprovalModeAuto     ApprovalMode = "auto"
 	ApprovalModeYolo     ApprovalMode = "yolo"
 )
 
@@ -61,6 +62,7 @@ const (
 	ApprovalGatePass   ApprovalGate = "pass"
 	ApprovalGatePrompt ApprovalGate = "prompt"
 	ApprovalGateDeny   ApprovalGate = "deny"
+	ApprovalGateReview ApprovalGate = "review"
 )
 
 type ApprovalModePolicy struct {
@@ -81,9 +83,15 @@ type SessionApprovalMode string
 const (
 	SessionApprovalModeSafe                         = SessionApprovalMode(ApprovalModeSafe)
 	SessionApprovalModeBalanced                     = SessionApprovalMode(ApprovalModeBalanced)
+	SessionApprovalModeAuto                         = SessionApprovalMode(ApprovalModeAuto)
 	SessionApprovalModeYolo                         = SessionApprovalMode(ApprovalModeYolo)
 	SessionApprovalModePlan     SessionApprovalMode = "plan"
 )
+
+type SetPlanModeRequest struct {
+	SessionID string `json:"sessionId"`
+	Enabled   bool   `json:"enabled"`
+}
 
 type SessionApprovalModeResult struct {
 	Mode SessionApprovalMode `json:"mode"`

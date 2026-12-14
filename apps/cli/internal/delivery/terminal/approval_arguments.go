@@ -1,11 +1,6 @@
 package terminal
 
-import (
-	"slices"
-
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
-)
+import "github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 
 func (p *interruptPrompts) openApprovalArgumentEditor() {
 	if p.approval == nil {
@@ -14,7 +9,7 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 	p.approvalEditor = p.editContext(contextEditorRequest{
 		Title:       "Edit tool arguments",
 		Description: "The replacement applies once. Use {} to clear the arguments.",
-		Content:     p.approvalArguments,
+		Content:     p.editableApprovalArguments(),
 		Placeholder: "{\n  \"argument\": \"replacement\"\n}",
 		Save: func(value string, complete func(error) bool) error {
 			override, err := conversation.ParseToolArgumentOverride([]byte(value))
@@ -25,9 +20,8 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 			if complete(nil) {
 				p.approvalEditor = nil
 				p.approvalOverride = override
-				p.approvalArguments = prettyJSON(override.JSON())
 				p.setApprovalPreview(p.approvalPreviewSections())
-				p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove})
+				p.setApprovalForm(p.defaultApprovalAction(), p.approvalPane.reason.Text())
 				if p.approvalPane.form != nil {
 					if err := p.approvalPane.form.Element().RequestFocusFirst(); err != nil {
 						p.run.message("could not focus the updated decision: " + err.Error())
@@ -42,11 +36,11 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 }
 
 func (p *interruptPrompts) approvalPreviewSections() []toolSection {
-	sections := slices.Clone(p.approvalSections)
+	sections := p.approvalSections
 	if p.approvalOverride == nil {
 		return sections
 	}
-	return append(sections, jsonSection("Edited arguments · one-shot", p.approvalArguments))
+	return append([]toolSection{jsonSection("Edited arguments · one-shot", p.editableApprovalArguments())}, sections...)
 }
 
 func (p *interruptPrompts) dismissApprovalEditor() {
@@ -57,7 +51,11 @@ func (p *interruptPrompts) dismissApprovalEditor() {
 	p.approvalEditor = nil
 }
 
-func editableApprovalArguments(call *conversation.ToolCall) string {
+func (p *interruptPrompts) editableApprovalArguments() string {
+	if p.approvalOverride != nil {
+		return prettyJSON(p.approvalOverride.JSON())
+	}
+	call := p.approval.Tool
 	if call == nil || len(call.ArgumentsJSON) == 0 {
 		return "{}"
 	}

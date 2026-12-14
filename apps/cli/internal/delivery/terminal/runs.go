@@ -44,7 +44,6 @@ type runs struct {
 	transcript  func() *transcriptView
 	status      *statusView
 	prompt      *promptView
-	header      *sessionHeader
 	activity    *activityView
 	prompts     *interruptPrompts
 	steering    *steerDesk

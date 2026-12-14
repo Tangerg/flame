@@ -2,11 +2,11 @@ package terminal
 
 import (
 	"context"
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -26,7 +26,7 @@ func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable 
 	if speaker == "" {
 		speaker = selfSpeaker
 	}
-	return []grid.Drawable{newUserMessageBlock(p.Theme, speaker, body)}
+	return []grid.Drawable{newUserMessageBlock(p.Theme, p.Glyphs, speaker, body)}
 }
 
 func presentMarkdown(speaker string) func(blockPresentation, conversation.Block) []grid.Drawable {
@@ -35,7 +35,7 @@ func presentMarkdown(speaker string) func(blockPresentation, conversation.Block)
 		if p.Speaker != "" {
 			label = p.Speaker
 		}
-		message := newMarkdownBlock(p.Theme, p.Look, label, block.Kind)
+		message := newMarkdownBlock(p.Theme, p.Glyphs, p.Look, label, block.Kind)
 		message.setSource(context.Background(), block.Text)
 		rendered := []grid.Drawable{message}
 		for _, image := range block.Images {

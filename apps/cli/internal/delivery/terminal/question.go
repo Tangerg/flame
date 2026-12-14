@@ -306,8 +306,8 @@ func (p *interruptPrompts) buildQuestionText(value *string, label, placeholder s
 func (p *interruptPrompts) buildQuestionSingle(response *questionResponse, specification conversation.QuestionField, label string) base.Field {
 	options := append(questionOptions(specification), base.Option[questionChoice]{Label: "Skip this field", Value: skippedQuestionChoice()})
 	field := base.NewSelect(base.SelectConfig[questionChoice]{
-		Label: label, Initial: response.single, Options: options, Rows: min(len(options), questionChoiceRows),
-		Same: sameQuestionChoice,
+		Label: label, Initial: response.single, Options: numberedOptions(options),
+		Keys: reviewListKeys(base.DefaultListKeys()), Rows: min(len(options), questionChoiceRows), Same: sameQuestionChoice,
 	})
 	return field
 }
@@ -315,8 +315,8 @@ func (p *interruptPrompts) buildQuestionSingle(response *questionResponse, speci
 func (p *interruptPrompts) buildQuestionMulti(response *questionResponse, specification conversation.QuestionField, label string) base.Field {
 	options := questionOptions(specification)
 	field := base.NewMultiSelect(base.MultiSelectConfig[questionChoice]{
-		Label: label, Initial: response.multiple, Options: options, Rows: min(len(options), questionChoiceRows),
-		Same: sameQuestionChoice,
+		Label: label, Initial: response.multiple, Options: numberedOptions(options),
+		Keys: reviewListKeys(base.DefaultMultiSelectKeys()), Rows: min(len(options), questionChoiceRows), Same: sameQuestionChoice,
 	})
 	return field
 }
@@ -397,10 +397,16 @@ func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields ques
 	if response.field.Kind != conversation.QuestionSingle {
 		title += " · empty skips"
 	}
+	if fields.custom != nil {
+		title += " · z other"
+	}
 	dialog = p.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   title,
 			Content: dressed.Element(), CloseRequest: leave,
+			Preview: func(event scene.Event) scene.EventResult {
+				return event.Result(p.reviewInput(dressed.Controller(), event.Input(), fields.custom))
+			},
 		},
 		Scope:  p.theme.Scope(),
 		Glyphs: p.glyphs,

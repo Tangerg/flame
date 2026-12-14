@@ -45,14 +45,12 @@ type sessionBrowser struct {
 	replayPolicy mutation.ReplayPolicy
 	session      *sessionState
 	tasks        taskRunner
-	status       *statusView
 	stack        *workspaceScene
 	theme        kit.Theme
 	glyphs       kit.Glyphs
 	clipboard    program.Clipboard
 
 	notify       func(string)
-	observing    func() bool
 	adoptCurrent func(conversation.Session)
 	switchTo     func(string)
 }
@@ -61,10 +59,8 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	if b.dialog != nil && b.dialog.Open() || b.tasks.operations.Active(sessionCatalogOperation) {
 		return
 	}
-	title := "Sessions · Center"
 	where := layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight}
 	if dashboard != nil {
-		title = "Agent Dashboard"
 		where = layout.Placement{}
 	}
 	b.pane = newSessionCenterPane(b.theme, b.glyphs, dashboard, func(session conversation.Session) {
@@ -75,12 +71,10 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	b.pane.toggleFavorite = b.toggleSessionFavorite
 	b.pane.rename = b.openSessionRename
 	b.pane.delete = b.openSessionDelete
-	if dashboard != nil {
-		b.pane.picker.Filter().Subscribe(b.refreshPreview)
-	}
+	b.pane.picker.Filter().Subscribe(b.refreshPreview)
 	b.dialog = b.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
-			Title:     title,
+			Title:     b.pane.title(),
 			Content:   b.pane.Element(),
 			Dismissed: b.stopCatalogReads,
 		},
@@ -114,8 +108,8 @@ func (b *sessionBrowser) dismiss() {
 }
 
 func (b *sessionBrowser) catalogNotice(label string) {
-	if b.dashboardOpen() {
-		b.dialog.SetTitle("Agent Dashboard · " + statusLineText(label))
+	if b.dialog != nil && b.dialog.Open() {
+		b.dialog.SetTitle(b.pane.title() + " · " + statusLineText(label))
 		return
 	}
 	b.notify(label)

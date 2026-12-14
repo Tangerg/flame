@@ -258,7 +258,9 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	if err := session.Resize(narrowSize); err != nil {
 		t.Fatal(err)
 	}
-	writeTerminalInput(t, session, "\tNARROW_APPROVAL_MARKER")
+	writeTerminalInput(t, session, "5")
+	waitForVisibleTerminalText(t, session, "5. Deny once")
+	writeTerminalInput(t, session, "1\t123jkz_NARROW_APPROVAL_MARKER")
 	narrow := waitForVisibleTerminalText(t, session, "Tool approval", "NARROW_APPROVAL_MARKER")
 	requireFullViewportDialog(t, narrow, "Tool approval")
 	writeTerminalInput(t, session, "\x1b")
@@ -273,7 +275,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "_WIDE_MARKER")
-	waitForVisibleTerminalText(t, session, "Tool approval", "NARROW_APPROVAL_MARKER_WIDE_MARKER")
+	waitForVisibleTerminalText(t, session, "Tool approval", "123jkz_NARROW_APPROVAL_MARKER_WIDE_MARKER")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "child complete", "enter send", "↑800", "↓400")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint))
@@ -1513,6 +1515,24 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	if len(rules.Rules) != 1 || rules.Rules[0].Scope != protocol.ApprovalRuleScopeWorkspace || rules.Rules[0].Subject.Value != "printf edited" {
 		t.Fatalf("remembered shell scope and subject = %+v", rules.Rules)
 	}
+	rule := rules.Rules[0]
+	runTestBinary(t, binary, env, "approvals", "delete", rule.ID, "--expect", "deny", "--yes")
+	remaining, err := connection.ListApprovalRules(t.Context(), snapshot.Session.ID)
+	if err != nil || len(remaining) != 1 || remaining[0].ID != rule.ID {
+		t.Fatalf("mismatched decision removed a reviewed rule: %v, %v", remaining, err)
+	}
+	writeTerminalInput(t, session, "/rule-delete\r")
+	waitForVisibleTerminalText(t, session, "Forget approval rule", "printf edited", "allow · workspace")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Forget permanently", "Rule ID", "printf edited")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "No remembered approval rules.")
+	remaining, err = connection.ListApprovalRules(t.Context(), snapshot.Session.ID)
+	if err != nil || len(remaining) != 0 {
+		t.Fatalf("forgotten rules = %v, %v", remaining, err)
+	}
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	quitInteractiveSession(t, session)
 }
 
@@ -1587,20 +1607,30 @@ func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversat
 		case conversation.Approval:
 			waitForVisibleTerminalText(t, session, "╭─Tool approval", "Approve shell", "Allow once")
 			if edit {
-				writeTerminalInput(t, session, strings.Repeat("\x1b[B", 8)+"\r")
+				writeTerminalInput(t, session, "9")
+				waitForVisibleTerminalText(t, session, "9. Edit arguments before deciding", "enter submit")
+				writeTerminalInput(t, session, "\r")
 				waitForVisibleTerminalText(t, session, "Edit tool arguments", `"command": "printf original"`)
 				writeTerminalInput(t, session, "\x1ba"+`{"command":"printf edited","description":"Check edited arguments"}`+"\x13")
 				waitForVisibleTerminalText(t, session, "Edited arguments · one-shot", `"command": "printf edited"`)
-				writeTerminalInput(t, session, "\x1b[B\x1b[B")
+				writeTerminalInput(t, session, "\x06")
+				waitForVisibleTerminalText(t, session, "Reader", "Edited arguments · one-shot", "printf edited", "printf original")
+				writeTerminalInput(t, session, "\x1b")
+				waitForVisibleTerminalText(t, session, "Tool approval", "1. Allow once")
+				writeTerminalInput(t, session, "2\x1b[C\x1b[C\x1b[C\x1b[D")
 			}
 			writeTerminalInput(t, session, "\r")
 		case conversation.Question:
 			waitForVisibleTerminalText(t, session, "╭─Question · 1/3", "Describe intent")
 			writeTerminalInput(t, session, "ship safely\r")
 			waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "Linux")
-			writeTerminalInput(t, session, "\x1b[B\r")
+			writeTerminalInput(t, session, "2\x06")
+			waitForVisibleTerminalText(t, session, "Reader", "Question details", "2. Darwin")
+			writeTerminalInput(t, session, "\x1b")
+			waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "enter submit")
+			writeTerminalInput(t, session, "\r")
 			waitForVisibleTerminalText(t, session, "╭─Question · 3/3", "Choose checks", "Unit", "Integration")
-			writeTerminalInput(t, session, " \r")
+			writeTerminalInput(t, session, "1\r")
 		default:
 			t.Fatalf("unexpected interrupt %T", interrupt)
 		}
@@ -1650,7 +1680,7 @@ func observePTYRuntime(t *testing.T, endpoint string) *runtimebinding.Connection
 	t.Helper()
 	owner := runtimebinding.NewOwner(runtimebinding.Config{ClientVersion: "test"})
 	t.Cleanup(func() {
-		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
+		if err := owner.Close(); err != nil {
 			t.Error(err)
 		}
 	})

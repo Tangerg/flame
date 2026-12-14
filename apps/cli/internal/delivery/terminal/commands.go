@@ -99,6 +99,11 @@ func (c *commandCatalog) addLocal(command localCommand, host *app, notify func(s
 func (a *app) registerCommands() {
 	a.commands.index.Clear()
 	for _, command := range builtinCommands() {
+		if command.Shortcut != "" {
+			if shortcut := firstKey(a.keys.application, command.Shortcut); shortcut != "" {
+				command.Descriptor.Title = shortcut + " · " + command.Descriptor.Title
+			}
+		}
 		if err := a.commands.addLocal(command, a, a.message); err != nil {
 			a.message(err.Error())
 		}

@@ -187,6 +187,9 @@ func (o *Owner) Connection(ctx context.Context, target settings.Runtime) (*Conne
 		return o.connection, nil
 	}
 	opened, err := openConnection(ctx, o.config, target)
+	if errors.Is(err, conversation.ErrDisconnected) {
+		return nil, fmt.Errorf("cannot reach the runtime, check that it is running and verify --runtime-url: %w", err)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -202,12 +205,15 @@ func (r *Connection) requireFeature(name string) error {
 	return fmt.Errorf("%w: runtime capability %q was not negotiated", conversation.ErrIncompatibleRuntime, name)
 }
 
-func (o *Owner) Shutdown(_ context.Context) error {
+func (o *Owner) Close() error {
 	if o == nil {
 		return nil
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if o.closing {
+		return nil
+	}
 	o.closing = true
 	if o.connection == nil {
 		return nil

@@ -163,6 +163,12 @@ func (s *Store) StashDraft(sessionID string, message authoring.Message) (Stash, 
 	return cloneStash(stash), nil
 }
 
+func (s *Store) StashCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.stashes)
+}
+
 func (s *Store) Stashes() []Stash {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -98,6 +98,7 @@ type AuxiliaryOperation string
 
 const (
 	AuxiliaryCompaction AuxiliaryOperation = "compaction"
+	AuxiliaryAutoReview AuxiliaryOperation = "auto_review"
 )
 
 // Input bytes and output tokens are mandatory: background maintenance must never
@@ -113,7 +114,7 @@ func (p AuxiliaryPrompt) inputBytes() int { return len(p.SystemPrompt) + len(p.U
 
 func (p AuxiliaryPrompt) validate() error {
 	switch p.Operation {
-	case AuxiliaryCompaction:
+	case AuxiliaryCompaction, AuxiliaryAutoReview:
 	default:
 		return fmt.Errorf("auxiliary model: unknown operation %q", p.Operation)
 	}

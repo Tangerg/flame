@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-08.1";
+export const PROTOCOL_VERSION = "2026-12-14.1";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 35;
@@ -299,9 +299,9 @@ export type ApprovalCause = "hook" | "workspaceWrite" | "workspaceCommand" | "ne
 
 export type ApprovalDecision = "approve" | "deny";
 
-export type ApprovalGate = "pass" | "prompt" | "deny";
+export type ApprovalGate = "pass" | "prompt" | "deny" | "review";
 
-export type ApprovalMode = "safe" | "balanced" | "yolo";
+export type ApprovalMode = "safe" | "balanced" | "auto" | "yolo";
 
 export interface ApprovalModePolicy {
   exec: ApprovalGate;
@@ -2340,7 +2340,7 @@ export interface SessionAnnotation {
   source: AnnotationSource;
 }
 
-export type SessionApprovalMode = "safe" | "balanced" | "yolo" | "plan";
+export type SessionApprovalMode = "safe" | "balanced" | "auto" | "yolo" | "plan";
 
 export interface SessionApprovalModeResult {
   mode: SessionApprovalMode;
@@ -2473,6 +2473,11 @@ export interface SetMCPToolExposureRequest {
   disabled: boolean;
   name: string;
   server: MCPServerID;
+}
+
+export interface SetPlanModeRequest {
+  enabled: boolean;
+  sessionId: string;
 }
 
 export interface SetPluginCompositionRequest {
@@ -2929,8 +2934,8 @@ export const WIRE_ENUMS = {
   AgentDocScope: ["cwd", "repositoryRoot", "home"],
   ApprovalCause: ["hook", "workspaceWrite", "workspaceCommand", "networkAccess", "externalTool", "outsideWorkspace", "unknownMutation", "catastrophicCommand", "scriptTools"],
   ApprovalDecision: ["approve", "deny"],
-  ApprovalGate: ["pass", "prompt", "deny"],
-  ApprovalMode: ["safe", "balanced", "yolo"],
+  ApprovalGate: ["pass", "prompt", "deny", "review"],
+  ApprovalMode: ["safe", "balanced", "auto", "yolo"],
   ApprovalRisk: ["low", "medium", "high"],
   ApprovalRuleDecision: ["allow", "deny"],
   ApprovalRuleScope: ["session", "workspace", "global"],
@@ -3009,7 +3014,7 @@ export const WIRE_ENUMS = {
   SafetyClass: ["safe", "write", "exec", "network"],
   ScriptCallStatus: ["succeeded", "failed", "rejected", "unconfirmed", "notDispatched"],
   ScriptStatus: ["completed", "failed", "timedOut", "callLimitExceeded", "outputLimitExceeded", "resultLimitExceeded", "canceled"],
-  SessionApprovalMode: ["safe", "balanced", "yolo", "plan"],
+  SessionApprovalMode: ["safe", "balanced", "auto", "yolo", "plan"],
   SessionProjectChangeType: ["set", "clear"],
   SessionStatus: ["running", "waiting", "idle"],
   SkillLifecycle: ["active", "archived"],

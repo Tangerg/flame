@@ -3,6 +3,7 @@
   "modes": [
     { "mode": "safe", "write": "prompt", "exec": "prompt", "network": "prompt" },
     { "mode": "balanced", "write": "pass", "exec": "prompt", "network": "pass" },
+    { "mode": "auto", "write": "review", "exec": "review", "network": "prompt" },
     { "mode": "yolo", "write": "pass", "exec": "pass", "network": "pass" }
   ]
 }

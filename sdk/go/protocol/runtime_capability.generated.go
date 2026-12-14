@@ -107,6 +107,7 @@ var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[runtimeSetApprovalRuleRequestInput, struct{}]("approval.setRule", frame.Command),
 	unaryRuntimeMethod[runtimeEmptyInput, *ApprovalModeResult]("approval.getMode", frame.Query),
 	unaryRuntimeMethod[runtimeGetSessionRequestInput, *SessionApprovalModeResult]("approval.getSessionMode", frame.Query),
+	unaryRuntimeMethod[runtimeSetPlanModeRequestInput, struct{}]("approval.setPlanMode", frame.Command),
 	unaryRuntimeMethod[runtimeSetApprovalModeRequestInput, *ApprovalModeResult]("approval.setMode", frame.Command),
 	unaryRuntimeMethod[runtimeListApprovalRulesRequestInput, *ListApprovalRulesResult]("approval.listRules", frame.Query),
 	unaryRuntimeMethod[runtimeForgetApprovalRuleRequestInput, struct{}]("approval.forgetRule", frame.Command),
@@ -412,6 +413,10 @@ type runtimeSetHookTrustRequestInput struct {
 }
 type runtimeSetMCPToolExposureRequestInput struct {
 	SetMCPToolExposureRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeSetPlanModeRequestInput struct {
+	SetPlanModeRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeSetPluginCompositionRequestInput struct {

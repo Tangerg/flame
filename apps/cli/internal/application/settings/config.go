@@ -20,6 +20,11 @@ type Action string
 
 const (
 	ActionSend            Action = "send"
+	ActionMultiline       Action = "multiline"
+	ActionSteer           Action = "steer"
+	ActionJump            Action = "jump"
+	ActionSidebar         Action = "sidebar"
+	ActionPlan            Action = "plan"
 	ActionNewline         Action = "newline"
 	ActionCancelRun       Action = "cancel-run"
 	ActionQuit            Action = "quit"
@@ -31,10 +36,13 @@ const (
 	ActionSearch          Action = "search"
 	ActionManageQueue     Action = "manage-queue"
 	ActionChooseModel     Action = "choose-model"
+	ActionApprovalMode    Action = "approval-mode"
 	ActionToggleDetails   Action = "toggle-details"
 	ActionHistoryPrevious Action = "history-previous"
 	ActionHistoryNext     Action = "history-next"
 	ActionPromptHistory   Action = "prompt-history"
+	ActionAttachFile      Action = "attach-file"
+	ActionAttachments     Action = "attachments"
 	ActionStashPrompt     Action = "stash-prompt"
 	ActionNewSession      Action = "new-session"
 	ActionNextMatch       Action = "next-match"
@@ -107,6 +115,11 @@ func Default() Config {
 		UI:       UI{Mouse: true, Notifications: true, ToolDetails: false, TranscriptRetain: defaultTranscriptRetain},
 		Keys: map[Action][]string{
 			ActionSend:            {"enter"},
+			ActionMultiline:       {"f2"},
+			ActionSteer:           {"ctrl+enter"},
+			ActionJump:            {"ctrl+t"},
+			ActionSidebar:         {"f6"},
+			ActionPlan:            {"f7"},
 			ActionNewline:         {"shift+enter", "alt+enter"},
 			ActionCancelRun:       {"ctrl+c"},
 			ActionQuit:            {"ctrl+q", "ctrl+d"},
@@ -118,10 +131,13 @@ func Default() Config {
 			ActionSearch:          {"ctrl+f"},
 			ActionManageQueue:     {"ctrl+;"},
 			ActionChooseModel:     {"shift+tab"},
+			ActionApprovalMode:    {"alt+p"},
 			ActionToggleDetails:   {"ctrl+o"},
 			ActionHistoryPrevious: {"alt+up"},
 			ActionHistoryNext:     {"alt+down"},
 			ActionPromptHistory:   {"alt+r"},
+			ActionAttachFile:      {"alt+o"},
+			ActionAttachments:     {"alt+x"},
 			ActionStashPrompt:     {"ctrl+s", "alt+s"},
 			ActionNewSession:      {"ctrl+n"},
 			ActionNextMatch:       {"f3"},

@@ -196,6 +196,33 @@ This evidence export has its own format and is for inspection or evaluation.
 
 ### Approvals
 
+`approval.getMode` returns the Runtime default and its policy table.
+`approval.setMode` changes the default for all clients. `safe` requests
+approval for side effects, `balanced` allows edits and network tools,
+`auto` reviews eligible calls and `yolo` allows ordinary calls. Session
+restrictions, escalations and saved decisions still apply.
+
+Auto-review uses the configured utility model with no tools. Its input
+contains the built-in name and effective arguments, including command text
+or file edits. It receives no conversation history. Only local shell calls
+and edits with known workspace targets qualify. External tools, network
+tools, mandatory hook prompts, catastrophic commands and writes outside the
+workspace skip review. An unresolved call needs human approval unless the
+reviewer returns exactly `ALLOW`. A failed or late review, or a prompt over
+16 KiB, leaves the call for the user. Runtime checks the policy again after
+review. A review never creates a saved rule or answers a pending interrupt.
+
+`approval.getSessionMode` reports the effective mode. With the `plan`
+capability, `approval.setPlanMode` takes `sessionId` and `enabled`.
+An idle session can enter read-only Plan before any steps exist. Manual
+exit removes the restriction without accepting a proposal, editing the
+steps or starting work. Agent-initiated exit still requires approval of
+the current revision. Both paths resume the latest Runtime default.
+Clients refresh their projections on `approvals.changed`.
+
+The default mode constraint now includes `auto`. Use a fresh `FLAME_HOME`
+for this schema and keep the previous directory separate.
+
 An approval interrupt carries the original tool invocation, a required `cause`
 and its derived `risk`. Clients localize the cause. Every approval accepts an
 optional remember scope. Only a denial response can include the user's `reason`.

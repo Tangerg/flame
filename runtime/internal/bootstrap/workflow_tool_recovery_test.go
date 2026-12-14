@@ -105,6 +105,11 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 	checkMode(planning, protocol.SessionApprovalModePlan)
 	checkMode(regular, protocol.SessionApprovalModeBalanced)
 	waitForRunEvents(t, planningEvents, "park for Plan approval")
+	if result := runtime.Endpoint().Invoke(ctx, delivery.Name("approval.setPlanMode"), protocol.SetPlanModeRequest{
+		SessionID: planning, Enabled: false,
+	}, protocol.CallMetadata{IdempotencyKey: "manual-exit-while-waiting"}); !errors.Is(result.Failure, protocol.ErrSessionBusy) {
+		t.Fatalf("manual exit during plan review = %+v, want session busy", result)
+	}
 	setDefault(protocol.ApprovalModeSafe)
 	awaitChange()
 	checkMode(planning, protocol.SessionApprovalModePlan)

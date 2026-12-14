@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/planpresentation"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
@@ -129,14 +130,22 @@ func (w *WorkingContextComposer) currentSessionPlan(
 	if validationErr := plandomain.ValidateSteps(steps); validationErr != nil {
 		return corechat.Message{}, false, fmt.Errorf("execution: current Session Plan is invalid: %w", validationErr)
 	}
-	if len(steps) == 0 {
+	mode, err := w.config.ApprovalMode(ctx, sessionID)
+	if err != nil {
+		return corechat.Message{}, false, fmt.Errorf("execution: read session approval mode: %w", err)
+	}
+	var sections []string
+	if mode == approval.ModePlan {
+		sections = append(sections, "## Read-only Plan mode\n\nInvestigate with read-only tools. Writes, commands and network access are blocked. Propose a plan. If available, use set_plan and request approval with exit_plan_mode before implementing it.")
+	}
+	if len(steps) > 0 {
+		sections = append(sections, "## Current plan\n\n"+planpresentation.Render(steps))
+	}
+	if len(sections) == 0 {
 		return corechat.Message{}, false, nil
 	}
 	var prompt promptComposition
-	prompt.append(
-		"## Current plan\n\n"+planpresentation.Render(steps),
-		contextSourceSessionPlan.source(sessionID.String()),
-	)
+	prompt.append(strings.Join(sections, "\n\n"), contextSourceSessionPlan.source(sessionID.String()))
 	message, err := prompt.runtimeContextMessage(RuntimeContextSessionPlan)
 	if err != nil {
 		return corechat.Message{}, false, err

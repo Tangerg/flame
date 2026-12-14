@@ -215,6 +215,7 @@ func buildExecutionComposition(
 		Projects:                 cfg.stores.Projects,
 		AgentMemory:              toolRuntime.memory,
 		Plan:                     cfg.stores.Plan,
+		ApprovalMode:             policy.approvals.Mode,
 		Goal:                     policy.goalReader,
 		Hooks:                    hookResolver,
 	})
@@ -232,7 +233,7 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, err
 	}
-	toolAuthorizer, err := executionadapter.NewToolAuthorizer(policy.approvals, toolInterpreter)
+	toolAuthorizer, err := executionadapter.NewToolAuthorizer(policy.approvals, toolInterpreter, modelServices.utilityModel)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: Tool authorizer: %w", err)
 	}

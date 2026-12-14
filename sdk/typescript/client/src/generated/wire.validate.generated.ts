@@ -417,6 +417,7 @@ export type WireTypeName =
   | "SetApprovalRuleRequest"
   | "SetHookTrustRequest"
   | "SetMCPToolExposureRequest"
+  | "SetPlanModeRequest"
   | "SetPluginCompositionRequest"
   | "SetPluginEnablementRequest"
   | "SetPluginReleaseTrackingRequest"
@@ -561,8 +562,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["digest", "id"]),
   ApprovalCause: enumOf(["hook", "workspaceWrite", "workspaceCommand", "networkAccess", "externalTool", "outsideWorkspace", "unknownMutation", "catastrophicCommand", "scriptTools"]),
   ApprovalDecision: enumOf(["approve", "deny"]),
-  ApprovalGate: enumOf(["pass", "prompt", "deny"]),
-  ApprovalMode: enumOf(["safe", "balanced", "yolo"]),
+  ApprovalGate: enumOf(["pass", "prompt", "deny", "review"]),
+  ApprovalMode: enumOf(["safe", "balanced", "auto", "yolo"]),
   ApprovalModePolicy: object({
     exec: ref(() => CHECKS.ApprovalGate),
     mode: ref(() => CHECKS.ApprovalMode),
@@ -4637,7 +4638,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     source: ref(() => CHECKS.AnnotationSource),
   }, ["commandId", "content", "createdAt", "source"]),
-  SessionApprovalMode: enumOf(["safe", "balanced", "yolo", "plan"]),
+  SessionApprovalMode: enumOf(["safe", "balanced", "auto", "yolo", "plan"]),
   SessionApprovalModeResult: object({
     mode: ref(() => CHECKS.SessionApprovalMode),
   }, ["mode"]),
@@ -4786,6 +4787,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     name: allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")]),
     server: ref(() => CHECKS.MCPServerID),
   }, ["disabled", "name", "server"]),
+  SetPlanModeRequest: object({
+    enabled: flag(),
+    sessionId: text(),
+  }, ["enabled", "sessionId"]),
   SetPluginCompositionRequest: object({
     contract: allOf([text(), minLength(1)]),
     members: allOf([array(ref(() => CHECKS.PluginCompositionMember)), uniqueItems()]),
@@ -5525,6 +5530,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "approval.setRule": ref(() => CHECKS.SetApprovalRuleRequest),
   "approval.getMode": object({}, []),
   "approval.getSessionMode": ref(() => CHECKS.GetSessionRequest),
+  "approval.setPlanMode": ref(() => CHECKS.SetPlanModeRequest),
   "approval.setMode": ref(() => CHECKS.SetApprovalModeRequest),
   "approval.listRules": ref(() => CHECKS.ListApprovalRulesRequest),
   "approval.forgetRule": ref(() => CHECKS.ForgetApprovalRuleRequest),
@@ -5659,6 +5665,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "approval.setRule": object({}, []),
   "approval.getMode": ref(() => CHECKS.ApprovalModeResult),
   "approval.getSessionMode": ref(() => CHECKS.SessionApprovalModeResult),
+  "approval.setPlanMode": object({}, []),
   "approval.setMode": ref(() => CHECKS.ApprovalModeResult),
   "approval.listRules": ref(() => CHECKS.ListApprovalRulesResult),
   "approval.forgetRule": object({}, []),

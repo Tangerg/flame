@@ -3,12 +3,12 @@ package terminal
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
@@ -71,52 +71,97 @@ func (c *promptComposer) toggleStash() error {
 	return nil
 }
 
-func (a *app) newPromptHistory(choose func(authoring.Message)) *pickerDialog[authoring.Message] {
-	return newPickerDialog(pickerDialogConfig[authoring.Message]{
+func (a *app) showPromptHistory() {
+	c := a.composer
+	editor := c.Controller()
+	revision := editor.Revision()
+	draft := editor.Snapshot()
+	if c.recall != nil {
+		draft = c.recall.Draft()
+	}
+	dialog, err := a.promptHistoryDialog(draft, func(entry historyEntry) {
+		if revision != editor.Revision() {
+			a.message("draft changed · reopen history")
+			return
+		}
+		if !a.focusPrompt() {
+			return
+		}
+		if editor.Empty() && c.recall == nil {
+			c.replaceDraft(entry.message)
+			return
+		}
+		c.recall = &entry.cursor
+		c.recallMessage(entry.message)
+	})
+	if err != nil {
+		a.message(err.Error())
+		return
+	}
+	a.inputDialog = dialog
+}
+
+func (a *app) promptHistoryDialog(draft base.EditorSnapshot, choose func(historyEntry)) (*base.Dialog, error) {
+	history := a.workbench.History()
+	if len(history) == 0 {
+		return nil, errors.New("prompt history is empty")
+	}
+	cursor := base.BrowseHistory(history, draft)
+	entries := make([]historyEntry, 0, len(history))
+	for message, ok := cursor.Back(); ok; message, ok = cursor.Back() {
+		entries = append(entries, historyEntry{cursor, message})
+	}
+	picker := newPickerDialog(pickerDialogConfig[historyEntry]{
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: "Prompt history", search: "search prompts",
 		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label: func(message authoring.Message) string { return statusLineText(message.Text) },
-		detail: func(message authoring.Message) string {
-			if len(message.Attachments) == 0 {
+		label: func(entry historyEntry) string { return statusLineText(entry.message.Text) },
+		detail: func(entry historyEntry) string {
+			files := entry.message.Attachments
+			if len(files) == 0 {
 				return ""
 			}
-			return "@" + message.Attachments[0].Name + format.Separator + countedNoun(len(message.Attachments), attachmentNoun)
+			return "@" + files[0].Name + format.Separator + countedNoun(len(files), attachmentNoun)
 		},
 		choose: choose,
 	})
-}
-
-func (a *app) showPromptHistory() {
-	if !a.composer.Controller().Empty() {
-		a.message("stash the current draft before opening prompt history")
-		return
-	}
-	if err := a.openPromptHistory(a.history); err != nil {
-		a.message(err.Error())
-	}
-}
-
-func (a *app) openPromptHistory(picker *pickerDialog[authoring.Message]) error {
-	entries := a.workbench.History()
-	if len(entries) == 0 {
-		return errors.New("prompt history is empty")
-	}
-	slices.Reverse(entries)
 	picker.show(entries)
-	return nil
+	return picker.dialog, nil
 }
 
-func (c *promptComposer) showPromptStashes() {
-	stashes := c.workbench.Stashes()
+func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
+	return newPickerDialog(pickerDialogConfig[workbench.Stash]{
+		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: "Stashed drafts", search: "search drafts or IDs",
+		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
+		label: func(stash workbench.Stash) string {
+			if stash.Message.HasTextInput() {
+				return statusLineText(stash.Message.Text)
+			}
+			return promptSummary(stash.Message)
+		},
+		detail: func(stash workbench.Stash) string {
+			label := compactRelativeAge(stash.CreatedAt) + format.Separator + stash.ID
+			if n := len(stash.Message.Attachments); n > 0 {
+				label = countedNoun(n, attachmentNoun) + format.Separator + label
+			}
+			return label
+		},
+		choose: func(item workbench.Stash) {
+			if err := a.composer.applyPromptStash(item.ID); err != nil {
+				a.message(err.Error())
+				return
+			}
+			a.focusPrompt()
+		},
+	})
+}
+
+func (a *app) showPromptStashes() {
+	stashes := a.workbench.Stashes()
 	if len(stashes) == 0 {
-		c.notify("there are no prompt stashes")
+		a.message("there are no prompt stashes")
 		return
 	}
-	lines := make([]string, 0, len(stashes))
-	for index, stash := range stashes {
-		lines = append(lines, fmt.Sprintf("%d. %s · %s · %s", index+1, stash.ID, compactRelativeAge(stash.CreatedAt), promptSummary(stash.Message)))
-	}
-	c.appendNote("prompt stashes", strings.Join(lines, "\n"))
+	a.stashes.show(stashes)
 }
 
 func (c *promptComposer) applyPromptStash(identity string) error {

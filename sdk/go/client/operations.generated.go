@@ -313,6 +313,9 @@ func (r *Client) GetApprovalMode(ctx context.Context, options protocol.CallOptio
 func (r *Client) GetSessionApprovalMode(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.SessionApprovalModeResult, error) {
 	return r.invoke[protocol.GetSessionRequest, *protocol.SessionApprovalModeResult](ctx, "approval.getSessionMode", request, options.Metadata())
 }
+func (r *Client) SetPlanMode(ctx context.Context, request protocol.SetPlanModeRequest, options protocol.CommandOptions) error {
+	return r.invokeAck[protocol.SetPlanModeRequest](ctx, "approval.setPlanMode", request, options.Metadata())
+}
 func (r *Client) SetApprovalMode(ctx context.Context, request protocol.SetApprovalModeRequest, options protocol.CommandOptions) (*protocol.ApprovalModeResult, error) {
 	return r.invoke[protocol.SetApprovalModeRequest, *protocol.ApprovalModeResult](ctx, "approval.setMode", request, options.Metadata())
 }

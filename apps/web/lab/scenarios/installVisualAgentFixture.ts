@@ -11,7 +11,7 @@ import { visualFilePage } from "./filePage";
 import { GOAL_WORKFLOW, type WorkflowAuthor } from "@/features/plugins/public/workflows";
 import { mutationResult } from "@/test/runtimeClient";
 import { type VisualClient } from "./client";
-import { type FlameClient } from "@flame/runtime-client";
+import { asSessionId, type FlameClient } from "@flame/runtime-client";
 import {
   VISUAL_FILE_MENTION_DRAFT,
   VISUAL_WORKSPACE_PATH,
@@ -345,6 +345,7 @@ function visualAgentRuntimeGateway(
     isRunGone: () => false,
     isReplayLost: () => false,
     setApprovalMode: (mode) => runtimeClient().approval.setMode(mode),
+    setPlanMode: (id, enabled) => runtimeClient().approval.setPlanMode(asSessionId(id), enabled),
     forgetApprovalRule: async () => undefined,
   };
 }

@@ -1,10 +1,9 @@
 import { type ApprovalRuleDecision } from "@/foundation/protocolValues.generated";
-import { type SessionApprovalModeResult } from "@flame/runtime-client/wire";
+import { type ApprovalModeResult, type SessionApprovalModeResult } from "@flame/runtime-client/wire";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
 import { createParameterizedDataQuery } from "@/extensions/dataQuery";
 import {
-  type ApprovalModeResult,
   type ApprovalSubject,
   type ApprovalToolRef,
   type RememberScope,

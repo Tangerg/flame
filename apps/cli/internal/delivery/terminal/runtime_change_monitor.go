@@ -17,7 +17,7 @@ const workspaceWatchID = "flame-active-workspace"
 
 func (a *app) followRuntimeChanges() {
 	a.operations.Cancel(runtimeChangesOperation)
-	a.header.SetWorkspaceChanges(0)
+	a.header.SetWorkspaceChanges(nil)
 	workspacePath := a.lifecycle.state.current.Workspace.Path
 	var repository WorkspaceChanges
 	if a.runtime.SupportsFeature(protocol.FeatureGit) {
@@ -51,7 +51,7 @@ func (a *app) followRuntimeChanges() {
 }
 
 func (a *app) applyWorkspaceChanges(changes []workspace.Change) {
-	a.header.SetWorkspaceChanges(len(changes))
+	a.header.SetWorkspaceChanges(changes)
 	a.screens.inspection.showChanges(changes)
 }
 

@@ -30,9 +30,11 @@ type findDialog struct {
 
 type liveSearch struct {
 	*findDialog
-	transcript func() *transcriptView
-	tasks      taskRunner
-	notify     func(string)
+	transcript      func() *transcriptView
+	tasks           taskRunner
+	notify          func(string)
+	awaitingResults bool
+	pendingSteps    int
 }
 
 func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, tasks taskRunner, transcript func() *transcriptView, notify func(string)) *liveSearch {
@@ -83,11 +85,18 @@ func (p *findDialog) show() {
 
 func (p *liveSearch) find(query string) {
 	p.transcript().Find(query)
+	p.awaitingResults, p.pendingSteps = true, 0
 	p.notify("searching for " + query)
 }
 
 func (p *liveSearch) step(delta int) {
 	view := p.transcript()
+	// A replacement transcript has the query immediately, but its first
+	// scan may land after the user presses F3 against the previous frame.
+	if p.awaitingResults && view.search.Query() != "" {
+		p.pendingSteps += delta
+		return
+	}
 	if !view.search.Step(view.content, delta) {
 		p.notify("no active search matches")
 		return
@@ -107,14 +116,19 @@ func (p *liveSearch) reportMatches(view *transcriptView) {
 
 func (p *liveSearch) listen() {
 	view := p.transcript()
-	firstResult := true
+	p.awaitingResults = view.search.Query() != ""
+	if !p.awaitingResults {
+		p.pendingSteps = 0
+	}
 	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate) {
-		if update.Err != nil {
+		awaiting, steps := p.awaitingResults, p.pendingSteps
+		p.awaitingResults, p.pendingSteps = false, 0
+		switch {
+		case update.Err != nil:
 			p.notify(fmt.Sprintf("search failed: %v", update.Err))
-			return
-		}
-		if update.Initial || firstResult {
-			firstResult = false
+		case steps != 0 && update.Count > 0:
+			p.step(steps)
+		case update.Initial || awaiting:
 			p.reportMatches(view)
 		}
 	})

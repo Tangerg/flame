@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -34,15 +35,15 @@ type interruptPrompts struct {
 	review      *interruptReview
 	shell       *shellView
 	leaveReview func()
+	reader      *readerSurface
+	details     readerQuery
 
-	approval          *conversation.Approval
-	approvalDraft     *approvalDecisionDraft
-	approvalArguments string
-	approvalOverride  *conversation.ToolArgumentOverride
-	approvalSections  []toolSection
-	approvalEditor    *contextEditorSession
-	approvalPane      approvalPane
-	approvalDialog    *base.Dialog
+	approval         *conversation.Approval
+	approvalOverride *conversation.ToolArgumentOverride
+	approvalSections []toolSection
+	approvalEditor   *contextEditorSession
+	approvalPane     approvalPane
+	approvalDialog   *base.Dialog
 
 	questionnaire  *questionnaire
 	questionDialog *base.Dialog
@@ -59,21 +60,25 @@ type interruptPromptsConfig struct {
 	syntax      highlight.Renderer
 	clipboard   program.Clipboard
 	shell       *shellView
+	reader      *readerSurface
 }
 
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
 		run: cfg.run, editContext: cfg.editContext, remember: cfg.remember,
-		shell: cfg.shell,
+		shell: cfg.shell, reader: cfg.reader,
 		stack: cfg.stack, theme: cfg.theme, glyphs: cfg.glyphs, syntax: cfg.syntax, clipboard: cfg.clipboard,
 	}
 	p.approvalPane = approvalPane{theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text)}
 	p.approvalPane.initialize()
-	p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove})
+	p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove}, "")
 	p.approvalDialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Tool approval",
 			Content: p.approvalPane.Element(),
+			Preview: func(event scene.Event) scene.EventResult {
+				return event.Result(p.reviewInput(p.approvalPane.form.Controller(), event.Input(), nil))
+			},
 			CloseRequest: func() {
 				if leave := p.approvalPane.leave; leave != nil {
 					leave()
@@ -106,7 +111,9 @@ func (p *interruptPrompts) formKeys() (*keymap.Map, []keymap.Action) {
 		leave = "dashboard"
 	}
 	keys.Bind(leave, input.Chord{Code: input.Esc})
-	return keys, []keymap.Action{base.Submit, leave}
+	keys.Bind(reviewDetails, input.Ctrl.Rune('f'))
+	keys.SetPressOnly(reviewDetails, true)
+	return keys, []keymap.Action{base.Submit, leave, reviewDetails}
 }
 
 func (p *interruptPrompts) park(dialog *base.Dialog) {
@@ -170,6 +177,9 @@ func (p *interruptPrompts) abort(reason string) {
 }
 
 func (p *interruptPrompts) dismiss() {
+	if p.reader.showing(&p.details) {
+		p.reader.dismiss()
+	}
 	p.clearApprovalProjection()
 	p.questionnaire = nil
 	p.review = nil

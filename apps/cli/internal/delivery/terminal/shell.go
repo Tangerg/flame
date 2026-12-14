@@ -4,15 +4,15 @@ import (
 	"image"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 )
 
 const (
-	shellHeaderMaxRows = 2
-	promptPaneMinRows  = 4
-	promptPaneMaxRows  = 9
+	promptPaneMinRows = 4
+	promptPaneMaxRows = 9
 )
 
 const (
@@ -49,14 +49,16 @@ func (d shellDensity) hidesOptionalPanes() bool {
 func (d shellDensity) usesMinimalPrompt() bool { return d == shellDensityMinimal }
 
 type shellView struct {
-	rows       *scene.Group
-	pane       *scene.Group
-	transcript *transcriptView
-	prompt     *promptView
+	rows        *scene.Group
+	pane        *scene.Group
+	transcript  *transcriptView
+	prompt      *promptView
+	hideSidebar bool
 }
 
-func newShellView(header *sessionHeader, transcript *transcriptView, activity *activityView, prompts *queueView, status *statusView, authoredPrompt *promptView, preview func(scene.Event) scene.EventResult) *shellView {
-	s := &shellView{transcript: transcript, prompt: authoredPrompt}
+func (a *app) newShellView(version string) *shellView {
+	s := &shellView{transcript: a.transcript, prompt: a.prompt}
+	banner := &brandBanner{theme: a.appearance.theme, glyphs: a.appearance.glyphs, version: version, keys: a.keys.application}
 	// Modal focus belongs to this pane for the life of the shell. A Runtime
 	// refresh can replace its contents while a dialog still has the keyboard.
 	s.pane = scene.NewGroup(scene.GroupConfig{Overlay: true, Element: scene.ElementConfig{
@@ -67,23 +69,26 @@ func newShellView(header *sessionHeader, transcript *transcriptView, activity *a
 			return scene.EventResult{Focus: ok && mouse.Presses(input.ButtonLeft) && event.CurrentLayout()}
 		},
 	}})
-	transcript.mount(s.pane)
+	s.transcript.mount(s.pane)
 	s.rows = scene.NewGroup(scene.GroupConfig{
 		Axis: layout.Down,
 		Items: []scene.Item{
-			{Key: "header", Element: scene.NewElement(scene.Passive(header))},
+			{Key: "header", Element: scene.NewElement(scene.Passive(a.header))},
 			{Key: transcriptPaneKey, Element: s.pane.Element()},
-			{Key: "activity", Element: scene.NewElement(scene.Passive(activity))},
-			{Key: "queue", Element: scene.NewElement(scene.Passive(prompts))},
-			{Key: "status", Element: scene.NewElement(scene.Passive(status))},
-			{Key: promptPaneKey, Element: authoredPrompt.Element()},
-			{Element: authoredPrompt.completion.panel.Element()},
+			{Key: "activity", Element: a.planPanel()},
+			{Key: "queue", Element: scene.NewElement(scene.Passive(a.queueView))},
+			{Key: "status", Element: scene.NewElement(scene.Passive(a.status))},
+			{Key: promptPaneKey, Element: a.prompt.Element()},
+			{Element: a.turnSidebar()},
+			{Element: banner.element(a)},
+			{Element: a.prompt.historyPanel()},
+			{Element: a.completion.panel.Element()},
 		},
 		Element: scene.ElementConfig{
-			Preview: preview, Handle: func(event scene.Event) scene.EventResult {
+			Preview: a.stack.preview, Handle: func(event scene.Event) scene.EventResult {
 				key, ok := event.Input().(input.Key)
 				if ok {
-					action, _ := authoredPrompt.focus.ActionFor(key)
+					action, _ := s.prompt.focus.ActionFor(key)
 					switch action {
 					case base.FocusPrev:
 						return event.Result(event.FocusPrev())
@@ -94,25 +99,81 @@ func newShellView(header *sessionHeader, transcript *transcriptView, activity *a
 				return scene.EventResult{}
 			},
 		},
-		Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
-			density := densityForShell(space.X, space.Y)
-			sizes := []layout.Sizing{layout.Measured(0, shellHeaderMaxRows), layout.Flex(1), layout.Measured(0, activityMaxRows), layout.Measured(0, queueMaxRows), layout.Fixed(1), layout.Measured(promptPaneMinRows, promptPaneMaxRows)}
-			if density.hidesOptionalPanes() {
-				sizes[0], sizes[2], sizes[3] = layout.Fixed(0), layout.Fixed(0), layout.Fixed(0)
-			}
-			if density.usesMinimalPrompt() {
-				sizes[5] = layout.Fixed(1)
-			}
-			slots := make([]layout.Slot, len(sizes))
-			for i, item := range items[:len(sizes)] {
-				slots[i] = layout.Slot{Size: sizes[i], Of: item.Element}
-			}
-			areas := (layout.Flow{Axis: layout.Down}).Rects(space, slots)
-			anchor := areas[len(areas)-1]
-			return append(areas, authoredPrompt.completion.area(image.Rect(0, 0, space.X, anchor.Min.Y)))
-		},
+		Layout: s.layout,
 	})
 	return s
+}
+
+func (a *app) planPanel() scene.Element {
+	config := scene.Passive(a.activity)
+	config.Handle = func(event scene.Event) scene.EventResult {
+		if mouse, ok := event.Input().(input.Mouse); ok && mouse.Presses(input.ButtonLeft) && event.CurrentLayout() {
+			a.showPlan()
+			return event.Result(true)
+		}
+		return event.Result(false)
+	}
+	return scene.NewElement(config)
+}
+
+func (s *shellView) layout(space image.Point, items []scene.Item) []image.Rectangle {
+	const (
+		header = iota
+		chat
+		plan
+		queue
+		status
+		prompt
+		sidebar
+		welcome
+		history
+		completion
+	)
+	density := densityForShell(space.X, space.Y)
+	empty := s.transcript.content.Len() == 0
+	wide := !empty && !s.hideSidebar && space.X >= sidebarMinWidth && !density.hidesOptionalPanes()
+	// Reserve the editor and some conversation before allocating optional rows.
+	const conversationMinRows = 3
+	headerRows, queueRows, planRows := 0, 0, 0
+	if !density.hidesOptionalPanes() {
+		headerRows = items[header].Element.Measure(layout.Down, space.X)
+		queueRows = items[queue].Element.Measure(layout.Down, space.X)
+		if !wide {
+			planRows = items[plan].Element.Measure(layout.Down, space.X)
+		}
+	}
+	budget := space.Y - headerRows - queueRows - 1 - conversationMinRows
+	planRows = max(0, min(planRows, budget-promptPaneMinRows))
+	editor := layout.Fixed(1)
+	if !density.usesMinimalPrompt() {
+		editor = layout.Measured(promptPaneMinRows, min(promptPaneMaxRows, budget-planRows))
+	}
+	slots := []layout.Slot{
+		header: {Size: layout.Fixed(headerRows)}, chat: {Size: layout.Flex(1)},
+		plan: {Size: layout.Fixed(planRows)}, queue: {Size: layout.Fixed(queueRows)},
+		status: {Size: layout.Fixed(1)}, prompt: {Size: editor, Of: items[prompt].Element},
+	}
+	areas := make([]image.Rectangle, len(items))
+	copy(areas, (layout.Flow{Axis: layout.Down}).Rects(space, slots))
+	if wide {
+		body := areas[chat]
+		split := space.X - min(42, space.X/4)
+		areas[chat].Max.X = split
+		areas[sidebar] = grid.Area(split, body.Min.Y, space.X-split, body.Dy())
+	}
+	available := image.Rect(0, 0, space.X, areas[prompt].Min.Y)
+	areas[completion] = s.prompt.completion.area(available)
+	if s.prompt.Element().FocusedWithin() && s.prompt.composer.recall != nil {
+		_, total := s.prompt.composer.recall.Position()
+		rows := min(available.Dy(), historyPanelRows+2, total+2)
+		if rows >= 3 {
+			areas[history] = grid.Area(0, available.Max.Y-rows, space.X, rows)
+		}
+	}
+	if empty && areas[completion].Empty() && areas[history].Empty() {
+		areas[welcome] = areas[chat]
+	}
+	return areas
 }
 
 func (s *shellView) Element() scene.Element  { return s.rows.Element() }

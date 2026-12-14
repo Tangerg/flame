@@ -4,12 +4,13 @@ import {
   type ApprovalGate,
   type ApprovalMode,
   type ApprovalModePolicy,
-} from "@/features/agent/domain/hitl";
+} from "@flame/runtime-client/wire";
 import { type ApprovalRuleSummary } from "@/features/agent/application/approvalPolicyQueries";
 export const APPROVAL_MODE_LABEL_KEY: Record<ApprovalMode, MessageKey> = {
   safe: "approvals.mode.safe",
   balanced: "approvals.mode.balanced",
-  yolo: "approvals.mode.auto",
+  auto: "approvals.mode.auto",
+  yolo: "approvals.mode.yolo",
 };
 
 type ToolClass = keyof Omit<ApprovalModePolicy, "mode">;
@@ -25,6 +26,7 @@ const TOOL_CLASS_KEY: Record<ToolClass, MessageKey> = {
 const GATE_KEY: Record<ApprovalGate, MessageKey> = {
   pass: "approvals.gate.pass",
   prompt: "approvals.gate.prompt",
+  review: "approvals.gate.review",
   deny: "approvals.gate.deny",
 };
 
