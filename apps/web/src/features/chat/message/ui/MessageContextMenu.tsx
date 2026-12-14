@@ -50,14 +50,14 @@ function RestoreSubmenu({ msg, options }: { msg: Message; options: MenuModel["us
           <ContextMenu.Item
             onClick={() => restoreCheckpoint(messages, agentAccess, msg, "history")}
           >
-            <Icon name="skip-back" />
+            <Icon name="message-clock" />
             <Label>{t("msgActions.restoreConversation")}</Label>
           </ContextMenu.Item>
           {options.restoreFiles && (
             <ContextMenu.Item
               onClick={() => restoreCheckpoint(messages, agentAccess, msg, "files")}
             >
-              <Icon name="folder" />
+              <Icon name="folder-clock" />
               <Label>{t("msgActions.restoreFiles")}</Label>
             </ContextMenu.Item>
           )}
@@ -85,7 +85,7 @@ function AssistantItems({ msg, options }: { msg: Message; options: MenuModel["as
         <ContextMenu.Item
           onClick={() => regenerateMessage(messages, agentAccess, composerAccess, msg)}
         >
-          <Icon name="loop" />
+          <Icon name="rerun" />
           <Label>{t("msgActions.regenerate")}</Label>
         </ContextMenu.Item>
       )}
@@ -95,7 +95,7 @@ function AssistantItems({ msg, options }: { msg: Message; options: MenuModel["as
             regenerateMessage(messages, agentAccess, composerAccess, msg, { restoreFiles: true })
           }
         >
-          <Icon name="history" />
+          <Icon name="folder-clock" />
           <Label>{t("msgActions.regenerateRestore")}</Label>
         </ContextMenu.Item>
       )}
@@ -192,7 +192,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
                     };
                   }}
                 >
-                  <Icon name="loop" />
+                  <Icon name="rerun" />
                   <Label>{t("msgActions.editRerun")}</Label>
                 </ContextMenu.Item>
               )}
@@ -212,7 +212,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
                     };
                   }}
                 >
-                  <Icon name="history" />
+                  <Icon name="folder-clock" />
                   <Label>{t("msgActions.editRerunRestore")}</Label>
                 </ContextMenu.Item>
               )}

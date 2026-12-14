@@ -21,7 +21,7 @@ function RegenerateButton() {
 
   return (
     <MessageActionButton
-      icon="loop"
+      icon="rerun"
       aria-label={t("msgActions.regenerate")}
       role={msg.role}
       onClick={() => regenerateMessage(notifications, agentAccess, composerAccess, msg)}
