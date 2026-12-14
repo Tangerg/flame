@@ -27,25 +27,13 @@ import (
 
 func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRestart(t *testing.T) {
 	source := reviewExamplePackage(t)
-	method := "io.github.tangerg.flame.examples/reviews.update"
-	evidence := probeBackend(t, source, messageFault{method: method, mode: "response"})
+	evidence := probeBackend(t, source, messageFault{method: reviewUpdateMethod, mode: "response"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	contribution := installed.Selected.Contributions[0]
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   contribution.ID,
-			Contract:       contribution.Contract,
-			Method:         method,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-		},
-		Input: `{"id":"example-review","expectedRevision":1,"status":"resolved"}`,
-	}
+	request := reviewRequest(t, installed, reviewUpdateMethod, resolveReview)
 	options := protocol.CallMetadata{IdempotencyKey: "original-review-command", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
 	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("lost response became a definite result: %+v", result)
@@ -110,8 +98,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("disabled owner settled an unconfirmed command: %+v", result)
 	}
-	retargeted := request
-	retargeted.Route.InstallationID, retargeted.Route.Digest, retargeted.Route.Target.Reference = replacement.ID, replacement.Selected.Digest, replacement.ID
+	retargeted := reviewRequest(t, replacement, reviewUpdateMethod, resolveReview)
 	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, retargeted, options); !errors.Is(result.Failure, protocol.ErrIdempotencyConflict) {
 		t.Fatalf("original identity adopted a replacement target: %+v", result)
 	}
@@ -131,18 +118,9 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	}
 	read := func(owner *protocol.PluginInstallation, revision int64, status string) {
 		t.Helper()
-		query := request
-		query.Route.InstallationID, query.Route.Digest, query.Route.Target.Reference = owner.ID, owner.Selected.Digest, owner.ID
-		query.Route.Method, query.Input = "io.github.tangerg.flame.examples/reviews.list", `{}`
-		reply := r.must(delivery.PluginsCall, query, "").(*protocol.CallPluginResponse)
-		var page struct {
-			Reviews []struct {
-				Revision int64  `json:"revision"`
-				Status   string `json:"status"`
-			} `json:"reviews"`
-		}
-		if err := json.Unmarshal([]byte(reply.Output), &page); err != nil || reply.Failure != nil || len(page.Reviews) != 1 || page.Reviews[0].Revision != revision || page.Reviews[0].Status != status {
-			t.Fatalf("private owner advanced unexpectedly: %+v, %v", reply, err)
+		current := readReview(r, owner)
+		if current.Revision != revision || current.Status != status {
+			t.Fatalf("private owner advanced unexpectedly: %+v", current)
 		}
 	}
 	read(installed, 2, "resolved")
@@ -272,23 +250,7 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	if !reflect.DeepEqual(restored.Outcome, finished.Outcome) || modelCalls.Load() != 3 {
 		t.Fatalf("restart changed the recovered outcome: %+v", restored)
 	}
-	contribution := installed.Selected.Contributions[0]
-	read := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID, Digest: installed.Selected.Digest, Contribution: contribution.ID, Contract: contribution.Contract,
-			Method: "io.github.tangerg.flame.examples/reviews.list",
-			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-		},
-		Input: `{}`,
-	}
-	reply := runtime.must(delivery.PluginsCall, read, "").(*protocol.CallPluginResponse)
-	var current struct {
-		Reviews []struct {
-			Revision int64  `json:"revision"`
-			Status   string `json:"status"`
-		} `json:"reviews"`
-	}
-	if err := json.Unmarshal([]byte(reply.Output), &current); err != nil || reply.Failure != nil || len(current.Reviews) != 1 || current.Reviews[0].Revision != 2 || current.Reviews[0].Status != "resolved" {
-		t.Fatalf("the lost update did not commit exactly once: %+v, %v", reply, err)
+	if current := readReview(runtime, installed); current.Revision != 2 || current.Status != "resolved" {
+		t.Fatalf("the lost update did not commit exactly once: %+v", current)
 	}
 }

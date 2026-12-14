@@ -14,13 +14,11 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -204,35 +202,13 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			if !found || source.transformations.Load() != 1 {
 				t.Fatalf("proposal missing or replayed across approval/restart: found=%v transformations=%d", found, source.transformations.Load())
 			}
-			read := r.must(delivery.PluginsCall, protocol.CallPluginRequest{
-				Route: protocol.PluginCallRoute{
-					InstallationID: reviews.ID,
-					Digest:         reviews.Selected.Digest,
-					Contribution:   "review-operations",
-					Contract:       reviews.Selected.Contributions[0].Contract,
-					Method:         "io.github.tangerg.flame.examples/reviews.list",
-					Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: reviews.ID},
-				},
-				Input: `{}`,
-			}, "").(*protocol.CallPluginResponse)
-			var current struct {
-				Reviews []struct {
-					Revision int64  `json:"revision"`
-					Status   string `json:"status"`
-				} `json:"reviews"`
-			}
-			if read.Failure != nil {
-				t.Fatal(read.Failure)
-			}
-			if err := json.Unmarshal([]byte(read.Output), &current); err != nil || len(current.Reviews) != 1 {
-				t.Fatalf("private owner read failed: %s, %v", read.Output, err)
-			}
+			current := readReview(r, reviews)
 			expectedRevision, expectedStatus := int64(2), "resolved"
 			if !test.executes() {
 				expectedRevision, expectedStatus = 1, "open"
 			}
-			if current.Reviews[0].Revision != expectedRevision || current.Reviews[0].Status != expectedStatus {
-				t.Fatalf("private owner differs from final admission: %+v", current.Reviews)
+			if current.Revision != expectedRevision || current.Status != expectedStatus {
+				t.Fatalf("private owner differs from final admission: %+v", current)
 			}
 		})
 	}

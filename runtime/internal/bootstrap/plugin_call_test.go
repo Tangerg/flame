@@ -18,15 +18,20 @@ func installedCapabilityRequests(t *testing.T, installation *protocol.PluginInst
 	if err != nil {
 		t.Fatal(err)
 	}
-	route := protocol.PluginCallRoute{
-		InstallationID: installation.ID, Digest: installation.Selected.Digest, Contribution: contribution,
-		Contract: contract.Identity().String(), Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
-	}
 	return func(method string, input any) protocol.CallPluginRequest {
 		t.Helper()
-		request := protocol.CallPluginRequest{Route: route, Input: generatedJSON(t, input).String()}
-		request.Route.Method = method
-		return request
+		return installationCall(installation, contribution, contract.Identity().String(), method, generatedJSON(t, input).String())
+	}
+}
+
+func installationCall(installation *protocol.PluginInstallation, contribution, contract, method, input string) protocol.CallPluginRequest {
+	return protocol.CallPluginRequest{
+		Route: protocol.PluginCallRoute{
+			InstallationID: installation.ID, Digest: installation.Selected.Digest,
+			Contribution: contribution, Contract: contract, Method: method,
+			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
+		},
+		Input: input,
 	}
 }
 

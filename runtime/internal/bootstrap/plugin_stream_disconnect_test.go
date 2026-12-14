@@ -11,11 +11,8 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalCommand(t *testing.T) {
@@ -52,17 +49,7 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	defer r.close()
 	installed := installCallContributor(t, r, binary, "stream-drop", trace.URL, contract)
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   "contributor",
-			Contract:       contract.Identity().String(),
-			Method:         contract.Descriptor().Methods[0].Name,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-		},
-		Input: `{}`,
-	}
+	request := installationCall(installed, "contributor", contract.Identity().String(), contract.Descriptor().Methods[0].Name, `{}`)
 	keyless := r.Endpoint().Invoke(t.Context(), delivery.PluginsStream, request, protocol.CallMetadata{})
 	if keyless.Events != nil || !errors.Is(keyless.Failure, protocol.ErrInvalidParams) || starts.Load() != 0 {
 		t.Fatalf("opened a command stream without its caller identity: %+v, starts=%d", keyless, starts.Load())
@@ -137,17 +124,7 @@ func TestInstalledQueryReleasesPluginOnAbandonmentAndBeforeResult(t *testing.T) 
 			r := poMCPOpen(t, testRuntimeConfig(t))
 			defer r.close()
 			installed := installCallContributor(t, r, binary, "stream-query", "", contract)
-			request := protocol.CallPluginRequest{
-				Route: protocol.PluginCallRoute{
-					InstallationID: installed.ID,
-					Digest:         installed.Selected.Digest,
-					Contribution:   "contributor",
-					Contract:       contract.Identity().String(),
-					Method:         contract.Descriptor().Methods[0].Name,
-					Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-				},
-				Input: `{}`,
-			}
+			request := installationCall(installed, "contributor", contract.Identity().String(), contract.Descriptor().Methods[0].Name, `{}`)
 			stream := r.Endpoint().Invoke(t.Context(), delivery.PluginsStream, request, protocol.CallMetadata{})
 			if stream.Failure != nil {
 				t.Fatal(stream.Failure)

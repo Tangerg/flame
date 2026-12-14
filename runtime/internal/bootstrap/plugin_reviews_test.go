@@ -17,15 +17,68 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
+
+const (
+	reviewListMethod   = "io.github.tangerg.flame.examples/reviews.list"
+	reviewUpdateMethod = "io.github.tangerg.flame.examples/reviews.update"
+	resolveReview      = `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
+)
+
+type reviewSnapshot struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Revision int64  `json:"revision"`
+	Status   string `json:"status"`
+}
+
+type reviewPage struct {
+	Reviews []reviewSnapshot `json:"reviews"`
+}
+
+type reviewOutcome struct {
+	Type   string          `json:"type"`
+	Review *reviewSnapshot `json:"review,omitzero"`
+}
+
+func reviewRequest(t *testing.T, installed *protocol.PluginInstallation, method, input string) protocol.CallPluginRequest {
+	t.Helper()
+	for _, c := range installed.Selected.Contributions {
+		if c.ID == "review-operations" {
+			return installationCall(installed, c.ID, c.Contract, method, input)
+		}
+	}
+	t.Fatal("installed Reviews package has no review-operations contribution")
+	return protocol.CallPluginRequest{}
+}
+
+func readReview(r *poMCPRuntime, installed *protocol.PluginInstallation) reviewSnapshot {
+	r.t.Helper()
+	request := reviewRequest(r.t, installed, reviewListMethod, `{}`)
+	page := pluginOutput[reviewPage](r, request, "")
+	if len(page.Reviews) != 1 {
+		r.t.Fatalf("expected a single review, got %+v", page.Reviews)
+	}
+	return page.Reviews[0]
+}
+
+func assertReviewCLIReply(t *testing.T, output []byte, expected any) {
+	t.Helper()
+	var reply protocol.CallPluginResponse
+	if err := json.Unmarshal(output, &reply, json.RejectUnknownMembers(true)); err != nil || reply.Failure != nil {
+		t.Fatalf("CLI lost the structured business result: %s, %v", output, err)
+	}
+	actual, err := framevalue.ParseJSON([]byte(reply.Output))
+	if want := generatedJSON(t, expected); err != nil || actual != want {
+		t.Fatalf("CLI returned %q, want %s: %v", reply.Output, want.Bytes(), err)
+	}
+}
 
 func reviewExamplePackage(t *testing.T) string {
 	return reviewAuthorPackage(t, ".", "reviews")
@@ -117,19 +170,12 @@ func assertReviewCLIEntrances(t *testing.T, runtime *poMCPRuntime, installed *pr
 	if err := json.Unmarshal(output, &snapshot); err != nil {
 		t.Fatal(err)
 	}
-	encoded, err := json.Marshal(expected)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var result any
-	if err := json.Unmarshal(encoded, &result); err != nil {
-		t.Fatal(err)
-	}
+	wantList := generatedJSON(t, expected)
 	found := false
 	for _, block := range snapshot.Transcript {
 		if block.RunID == runID && block.Tool != nil && block.Tool.Name == "reviews_list_reviews" {
-			if !reflect.DeepEqual(block.Tool.Result, result) {
-				t.Fatalf("CLI result = %+v, canonical result = %+v", block.Tool.Result, result)
+			if generatedJSON(t, block.Tool.Result) != wantList {
+				t.Fatalf("CLI result = %+v, canonical result = %+v", block.Tool.Result, expected)
 			}
 			found = true
 			break
@@ -138,49 +184,14 @@ func assertReviewCLIEntrances(t *testing.T, runtime *poMCPRuntime, installed *pr
 	if !found {
 		t.Fatal("CLI snapshot omitted the canonical backend read")
 	}
-	contribution := installed.Selected.Contributions[0]
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   contribution.ID,
-			Contract:       contribution.Contract,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-			Method:         "io.github.tangerg.flame.examples/reviews.list",
-		},
-		Input: `{}`,
-	}
-	call := func(key string, expected any) {
-		t.Helper()
-		encoded, err := json.Marshal(request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		arguments := []string{"plugins", "call", "--request", string(encoded)}
-		if key != "" {
-			arguments = append(arguments, "--command-id", key)
-		}
-		output := runCLI(arguments...)
-		var reply protocol.CallPluginResponse
-		if err := json.Unmarshal(output, &reply, json.RejectUnknownMembers(true)); err != nil || reply.Failure != nil {
-			t.Fatalf("CLI lost the structured business result: %s, %v", output, err)
-		}
-		want, err := framevalue.EncodeJSON(expected)
-		if err != nil {
-			t.Fatal(err)
-		}
-		actual, err := framevalue.ParseJSON([]byte(reply.Output))
-		if err != nil || actual != want {
-			t.Fatalf("CLI operation differs from the Tool owner's result: %s, want %s, %v", reply.Output, want.Bytes(), err)
-		}
-	}
-	call("", expected)
-	request.Route.Method, request.Input = "io.github.tangerg.flame.examples/reviews.update", `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
-	key := "cli_" + strings.Repeat("c", 32)
-	call(key, conflict)
-	call(key, conflict)
-	request.Route.Method, request.Input = "io.github.tangerg.flame.examples/reviews.list", `{}`
-	call("", expected)
+	list := reviewRequest(t, installed, reviewListMethod, `{}`)
+	read := []string{"plugins", "call", "--request", generatedJSON(t, list).String()}
+	assertReviewCLIReply(t, runCLI(read...), expected)
+	update := reviewRequest(t, installed, reviewUpdateMethod, resolveReview)
+	write := []string{"plugins", "call", "--request", generatedJSON(t, update).String(), "--command-id", "cli_" + strings.Repeat("c", 32)}
+	assertReviewCLIReply(t, runCLI(write...), conflict)
+	assertReviewCLIReply(t, runCLI(write...), conflict)
+	assertReviewCLIReply(t, runCLI(read...), expected)
 }
 
 func (r *poMCPRuntime) reviewApproval(runID string) protocol.ResumeRunRequest {
@@ -252,17 +263,9 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	assertList := func(runID string, revision int64, status string) {
 		t.Helper()
 		item := toolResult(runID, "reviews_list_reviews")
-		encoded, err := json.Marshal(item.Tool.Result)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var result struct {
-			Reviews []struct {
-				Revision int64  `json:"revision"`
-				Status   string `json:"status"`
-			} `json:"reviews"`
-		}
-		if err := json.Unmarshal(encoded, &result); err != nil {
+		encoded := generatedJSON(t, item.Tool.Result).Bytes()
+		var result reviewPage
+		if err := json.Unmarshal(encoded, &result, json.RejectUnknownMembers(true)); err != nil {
 			t.Fatal(err)
 		}
 		if len(result.Reviews) != 1 || result.Reviews[0].Revision != revision || result.Reviews[0].Status != status {

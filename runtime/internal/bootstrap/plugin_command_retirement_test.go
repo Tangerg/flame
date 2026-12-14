@@ -12,10 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func TestUnboundInstalledCommandRetiresBeforeLateDelivery(t *testing.T) {
@@ -51,8 +48,7 @@ func TestUnboundInstalledCommandRetiresBeforeLateDelivery(t *testing.T) {
 
 func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *testing.T) {
 	source := reviewExamplePackage(t)
-	method := "io.github.tangerg.flame.examples/reviews.update"
-	evidence := probeBackend(t, source, messageFault{method: method, mode: "request"})
+	evidence := probeBackend(t, source, messageFault{method: reviewUpdateMethod, mode: "request"})
 	cfg := testRuntimeConfig(t)
 	var closeConnections func(context.Context) error
 	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
@@ -83,18 +79,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	if _, err := db.ExecContext(t.Context(), `CREATE TRIGGER refuse_dispatch BEFORE UPDATE OF phase ON plugin_commands WHEN NEW.phase='dispatched' BEGIN SELECT RAISE(ABORT,'dispatch storage refused'); END`); err != nil {
 		t.Fatal(err)
 	}
-	contribution := installed.Selected.Contributions[0]
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   contribution.ID,
-			Contract:       contribution.Contract,
-			Method:         method,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-		},
-		Input: `{"id":"example-review","expectedRevision":1,"status":"resolved"}`,
-	}
+	request := reviewRequest(t, installed, reviewUpdateMethod, resolveReview)
 	options := protocol.CallMetadata{IdempotencyKey: "prepared-review"}
 	ctx, cancel := context.WithCancel(t.Context())
 	result := r.Endpoint().Invoke(ctx, delivery.PluginsCall, request, options)

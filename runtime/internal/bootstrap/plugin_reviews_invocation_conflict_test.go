@@ -1,89 +1,30 @@
 package bootstrap
 
 import (
-	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
-	"maps"
 	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *testing.T) {
-	source, closeBackend := reviewRuntimePackage(t, "TestInvocationConflictRuntimeFixture")
-	defer closeBackend()
-	const input = `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
-	cfg := testRuntimeConfig(t)
-	cfg.approvalMode = approval.ModeYolo
-	cfg.modelProviders = testChatResolver(reviewRefusalChat(t, `{"id":"example-review","expected_revision":1,"status":"resolved"}`))
-	runtime := poMCPOpen(t, cfg)
-	defer runtime.close()
-	installed := poMCPActivate(runtime, source)
-	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
-	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	contribution := installed.Selected.Contributions[0]
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   contribution.ID,
-			Contract:       contribution.Contract,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-			Method:         "io.github.tangerg.flame.examples/reviews.update",
-		},
-		Input: input,
-	}
-	read := func() framevalue.JSON {
-		t.Helper()
-		query := request
-		query.Route.Method, query.Input = "io.github.tangerg.flame.examples/reviews.list", `{}`
-		reply := runtime.must(delivery.PluginsCall, query, "").(*protocol.CallPluginResponse)
-		value, err := framevalue.ParseJSON([]byte(reply.Output))
-		if err != nil || reply.Failure != nil {
-			t.Fatalf("read private review: %+v, %v", reply, err)
-		}
-		return value
-	}
-	before := read()
-	const refusal = `{"type":"invocationConflict"}`
-	assertReviewToolRefusal(t, runtime, refusal)
+	source := reviewRuntimePackage(t, "TestInvocationConflictRuntimeFixture")
+	runtime, installed := openReviewRefusalRuntime(t, source)
+	request := reviewRequest(t, installed, reviewUpdateMethod, resolveReview)
+	before := readReview(runtime, installed)
+	assertReviewToolRefusal(t, runtime, `{"id":"example-review","expected_revision":1,"status":"resolved"}`, "invocationConflict")
 	invoke, closeCLI := reviewCLIInvocation(t, runtime)
 	defer closeCLI()
-	encoded, err := json.Marshal(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	arguments := []string{"plugins", "call", "--request", string(encoded), "--command-id", "cli_11111111111111111111111111111111"}
-	assertReply := func(output []byte, expected framevalue.JSON) {
-		t.Helper()
-		var reply protocol.CallPluginResponse
-		if err := json.Unmarshal(output, &reply, json.RejectUnknownMembers(true)); err != nil {
-			t.Fatalf("CLI lost the structured business result: %s, %v", output, err)
-		}
-		actual, err := framevalue.ParseJSON([]byte(reply.Output))
-		if err != nil || reply.Failure != nil || actual != expected {
-			t.Fatalf("CLI changed the business outcome: %+v, want %s, %v", reply, expected.Bytes(), err)
-		}
-	}
-	want, err := framevalue.ParseJSON([]byte(refusal))
-	if err != nil {
-		t.Fatal(err)
-	}
+	arguments := []string{"plugins", "call", "--request", generatedJSON(t, request).String(), "--command-id", "cli_11111111111111111111111111111111"}
 	output, stderr, err := invoke(arguments...)
 	if err != nil {
 		t.Fatalf("CLI lost the private identity refusal: stdout=%s stderr=%s error=%v", output, stderr, err)
 	}
-	assertReply(output, want)
-	if after := read(); after != before {
-		t.Fatalf("conflicting Tool or CLI mutated the review: %s, want %s", after.Bytes(), before.Bytes())
+	assertReviewCLIReply(t, output, reviewOutcome{Type: "invocationConflict"})
+	if after := readReview(runtime, installed); after != before {
+		t.Fatalf("conflicting Tool or CLI mutated the review: %+v, want %+v", after, before)
 	}
 	output, stderr, err = invoke(arguments...)
 	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), protocol.ErrInternalError.Error()) || strings.Contains(string(stderr), protocol.ErrIdempotencyConflict.Error()) {
@@ -95,32 +36,18 @@ func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *test
 	if recovered.Value != nil || !errors.Is(recovered.Failure, protocol.ErrInternalError) || recovered.Failure.Problem().Type != protocol.ErrInternalError.Error() {
 		t.Fatalf("Go accepted another input's private receipt: %+v", recovered)
 	}
-	if after := read(); after != before {
-		t.Fatalf("conflicting receipt recovery mutated the review: %s, want %s", after.Bytes(), before.Bytes())
+	if after := readReview(runtime, installed); after != before {
+		t.Fatalf("conflicting receipt recovery mutated the review: %+v, want %+v", after, before)
 	}
-	var initial struct {
-		Reviews []map[string]jsontext.Value `json:"reviews"`
-	}
-	if err := json.Unmarshal(before.Bytes(), &initial, json.RejectUnknownMembers(true)); err != nil || len(initial.Reviews) != 1 {
-		t.Fatalf("decode original review: %+v, %v", initial, err)
-	}
-	resolved := maps.Clone(initial.Reviews[0])
-	resolved["revision"], resolved["status"] = jsontext.Value(`2`), jsontext.Value(`"resolved"`)
-	updated, err := framevalue.EncodeJSON(map[string]any{"type": "updated", "review": resolved})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resolved := before
+	resolved.Revision, resolved.Status = 2, "resolved"
 	arguments[len(arguments)-1] = "cli_22222222222222222222222222222222"
 	output, stderr, err = invoke(arguments...)
 	if err != nil {
 		t.Fatalf("private conflict prevented a fresh command: stdout=%s stderr=%s error=%v", output, stderr, err)
 	}
-	assertReply(output, updated)
-	expected, err := framevalue.EncodeJSON(map[string]any{"reviews": []any{resolved}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if current := read(); current != expected {
-		t.Fatalf("fresh command did not advance the original owner once: %s, want %s", current.Bytes(), expected.Bytes())
+	assertReviewCLIReply(t, output, reviewOutcome{Type: "updated", Review: &resolved})
+	if current := readReview(runtime, installed); current != resolved {
+		t.Fatalf("fresh command did not advance the original owner once: %+v, want %+v", current, resolved)
 	}
 }

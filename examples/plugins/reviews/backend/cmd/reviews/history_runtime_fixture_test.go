@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"reflect"
@@ -30,11 +29,23 @@ func TestReceiptHistoryRuntimeFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for index := range 4096 {
-		result, err := store.update(t.Context(), fmt.Sprintf("runtime-history-%d", index), admitted, input)
-		if err != nil || result.Type != reviews.NotFound {
-			t.Fatalf("prepare receipt history: %+v, %v", result, err)
-		}
+	// Cross the former lifetime quota with one real receipt and independent
+	// historical IDs. Only the new commands need separate durable commits.
+	const history = 4096
+	result, err := store.update(t.Context(), "history-1", admitted, input)
+	if err != nil || result.Type != reviews.NotFound {
+		t.Fatalf("seed receipt: %+v, %v", result, err)
+	}
+	err = store.db.RunIndependentTx(t.Context(), func(ctx context.Context) error {
+		_, err := store.db.Executor(ctx).ExecContext(ctx, `WITH RECURSIVE ids(n) AS (
+    SELECT 2 UNION ALL SELECT n+1 FROM ids WHERE n < ?
+)
+INSERT INTO invocations (id,input_json,result)
+SELECT 'history-' || n, input_json, result FROM ids, invocations WHERE id='history-1'`, history)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	unit, err := newUnit(store)
 	if err != nil {
@@ -69,10 +80,10 @@ func TestReceiptHistoryRuntimeFixture(t *testing.T) {
 		t.Fatalf("history refusal changed private review: %+v, %v", current, err)
 	}
 	var receipts int
-	if err := scanDatabase(t.Context(), store.db, `SELECT count(*) FROM invocations`, nil, &receipts); err != nil || receipts != 4098 {
+	if err := scanDatabase(t.Context(), store.db, `SELECT count(*) FROM invocations`, nil, &receipts); err != nil || receipts != history+4 {
 		t.Fatalf("new refusals were lost or recovery wrote receipts: %d, %v", receipts, err)
 	}
-	if updates.Load() != 1 || toolUpdates.Load() != 1 || receiptReads.Load() != 2 {
+	if updates.Load() != 2 || toolUpdates.Load() != 2 || receiptReads.Load() != 4 {
 		t.Fatalf("history recovery changed dispatch: typed=%d tool=%d receipt=%d", updates.Load(), toolUpdates.Load(), receiptReads.Load())
 	}
 }

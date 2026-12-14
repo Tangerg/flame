@@ -9,8 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetime(t *testing.T) {
@@ -34,25 +32,9 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 	consumerSource := reviewExamplePackage(t)
 	consumer := activate(consumerSource, "consumer")
 	consumerServer := wait(consumer, "reviews")
-	contribution := consumer.Selected.Contributions[0]
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: consumer.ID,
-			Digest:         consumer.Selected.Digest,
-			Contribution:   contribution.ID,
-			Contract:       contribution.Contract,
-			Method:         "io.github.tangerg.flame.examples/reviews.analyzers",
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: consumer.ID},
-		},
-		Input: `{}`,
-	}
+	request := reviewRequest(t, consumer, "io.github.tangerg.flame.examples/reviews.analyzers", `{}`)
 	type analysis struct {
-		Review struct {
-			ID       string `json:"id"`
-			Title    string `json:"title"`
-			Status   string `json:"status"`
-			Revision int64  `json:"revision"`
-		} `json:"review"`
+		Review   reviewSnapshot `json:"review"`
 		Findings []struct {
 			Code     string `json:"code"`
 			Message  string `json:"message"`
@@ -92,9 +74,7 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 	if !errors.Is(query.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("new query ignored its unavailable captured collaborator: failure=%v value=%+v", query.Failure, query.Value)
 	}
-	mutation := request
-	mutation.Route.Method = "io.github.tangerg.flame.examples/reviews.update"
-	mutation.Input = `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
+	mutation := reviewRequest(t, consumer, reviewUpdateMethod, resolveReview)
 	calling := operation.Start(t.Context(), extension.Human, "point-lifecycle", "withdrawn-provider-update")
 	_, invoke, err := r.api.PreparePluginCall(calling, mutation)
 	if err == nil {

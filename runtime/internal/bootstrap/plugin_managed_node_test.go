@@ -18,7 +18,6 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -91,21 +90,10 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "managed"}
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	toolName = tools[0].ModelName
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   "probe",
-			Contract:       contract.Identity().String(),
-			Method:         method.Method().Name(),
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-		},
-		Input: `{"sinceDays":1}`,
-	}
-	response := r.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
-	var summary protocol.UsageSummary
-	if response.Failure != nil || json.Unmarshal([]byte(response.Output), &summary) != nil || summary.ObservedAt.IsZero() || summary.Since == nil {
-		t.Fatalf("managed operation did not reach Core: %+v", response)
+	request := installationCall(installed, "probe", contract.Identity().String(), method.Method().Name(), `{"sinceDays":1}`)
+	summary := pluginOutput[protocol.UsageSummary](r, request, "")
+	if summary.ObservedAt.IsZero() || summary.Since == nil {
+		t.Fatalf("managed operation did not reach Core: %+v", summary)
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Managed Tool"}, "session").(*protocol.Session)
 	runID := r.runText(session.ID, "Read accounting with the managed tool.", "run")

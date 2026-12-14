@@ -3,30 +3,25 @@ package bootstrap
 import (
 	"bufio"
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func reviewRuntimePackage(t *testing.T, fixture string) (string, func()) {
+func reviewRuntimePackage(t *testing.T, fixture string) string {
 	t.Helper()
 	directory := t.TempDir()
 	executable := filepath.Join(directory, "reviews.test")
@@ -41,7 +36,8 @@ func reviewRuntimePackage(t *testing.T, fixture string) (string, func()) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = log.Close() })
-	command := exec.CommandContext(t.Context(), executable, "-test.run=^"+fixture+"$", "-test.timeout=180s")
+	// The backend checks its receipts after Runtime closes the relay in cleanup.
+	command := exec.Command(executable, "-test.run=^"+fixture+"$", "-test.timeout=180s")
 	command.Dir = directory
 	command.Env = append(os.Environ(), "FLAME_TEST_REVIEWS_RUNTIME_DATA="+filepath.Join(directory, "private"))
 	command.Stderr = log
@@ -69,7 +65,7 @@ func reviewRuntimePackage(t *testing.T, fixture string) (string, func()) {
 		_, readErr := io.Copy(io.Discard, reader)
 		done <- errors.Join(readErr, command.Wait())
 	}()
-	closeBackend := sync.OnceFunc(func() {
+	t.Cleanup(func() {
 		_ = input.Close()
 		select {
 		case err := <-done:
@@ -83,7 +79,6 @@ func reviewRuntimePackage(t *testing.T, fixture string) (string, func()) {
 			t.Error("review backend did not finish its private-state assertions")
 		}
 	})
-	t.Cleanup(closeBackend)
 	select {
 	case status := <-ready:
 		if status.err != nil || !strings.HasPrefix(status.address, "127.0.0.1:") {
@@ -93,155 +88,93 @@ func reviewRuntimePackage(t *testing.T, fixture string) (string, func()) {
 		instrumentBackend(t, source, func(id, _ string) map[string]any {
 			return relayBackend(id, status.address)
 		})
-		return source, closeBackend
+		return source
 	case <-t.Context().Done():
 		t.Fatal(t.Context().Err())
-		return "", closeBackend
+		return ""
 	}
 }
 
 func TestReviewReceiptHistoryMatchesModelToolAndExecutableCLI(t *testing.T) {
-	for _, scenario := range []struct {
-		name, input, toolInput, outcome string
-	}{
-		{"missing_review", `{"id":"missing-history-review","expectedRevision":1,"status":"resolved"}`, `{"id":"missing-history-review","expected_revision":1,"status":"resolved"}`, `{"type":"notFound"}`},
-		{"invalid_revision", `{"id":"example-review","expectedRevision":0,"status":"resolved"}`, `{"id":"example-review","expected_revision":0,"status":"resolved"}`, `{"type":"invalidUpdate"}`},
+	source := reviewRuntimePackage(t, "TestReceiptHistoryRuntimeFixture")
+	runtime, installed := openReviewRefusalRuntime(t, source)
+	before := readReview(runtime, installed)
+	runCLI, closeCLI := reviewCLICommand(t, runtime)
+	defer closeCLI()
+
+	key := "cli_" + strings.Repeat("d", 32)
+	malformed := reviewRequest(t, installed, reviewUpdateMethod, `{"id":"`+strings.Repeat("x", 129)+`","expectedRevision":1,"status":"resolved"}`)
+	refused := runtime.invoke(delivery.PluginsCall, malformed, key)
+	if !errors.Is(refused.Failure, protocol.ErrInvalidParams) || refused.Value != nil {
+		t.Fatalf("malformed input entered command execution: %+v", refused)
+	}
+	for _, scenario := range []struct{ key, input, toolInput, outcome string }{
+		{key, `{"id":"missing-history-review","expectedRevision":1,"status":"resolved"}`, `{"id":"missing-history-review","expected_revision":1,"status":"resolved"}`, "notFound"},
+		{"cli_" + strings.Repeat("e", 32), `{"id":"example-review","expectedRevision":0,"status":"resolved"}`, `{"id":"example-review","expected_revision":0,"status":"resolved"}`, "invalidUpdate"},
 	} {
-		t.Run(scenario.name, func(t *testing.T) {
-			testReviewReceiptHistoryEntrances(t, scenario.input, scenario.toolInput, scenario.outcome)
-		})
+		assertReviewToolRefusal(t, runtime, scenario.toolInput, scenario.outcome)
+		request := reviewRequest(t, installed, reviewUpdateMethod, scenario.input)
+		args := []string{"plugins", "call", "--request", generatedJSON(t, request).String(), "--command-id", scenario.key}
+		want := reviewOutcome{Type: scenario.outcome}
+		assertReviewCLIReply(t, runCLI(args...), want)
+		assertReviewCLIReply(t, runCLI(args...), want)
+		if got := pluginOutput[reviewOutcome](runtime, request, scenario.key); *got != want {
+			t.Fatalf("Go replay of %s = %+v", scenario.outcome, got)
+		}
+		if after := readReview(runtime, installed); after != before {
+			t.Fatalf("%s changed the private review: %+v", scenario.outcome, after)
+		}
 	}
 }
 
-func testReviewReceiptHistoryEntrances(t *testing.T, updateInput, toolInput, expected string) {
+func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *protocol.PluginInstallation) {
 	t.Helper()
-	source, closeBackend := reviewRuntimePackage(t, "TestReceiptHistoryRuntimeFixture")
-	defer closeBackend()
-	client := reviewRefusalChat(t, toolInput)
+	const toolName = "reviews_update_review"
+	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if len(request.Tools) == 0 || toolResultNamed(request, toolName) != nil {
+			return completedTextResponse("observed the business refusal"), nil
+		}
+		for _, message := range request.Messages {
+			if message.Role == chat.RoleUser {
+				call := chat.ToolCall{ID: "review-call", Name: toolName, Arguments: message.Text()}
+				return toolCallResponse(deferredToolCall(request, "review-discovery", call)), nil
+			}
+		}
+		return nil, errors.New("missing review update input")
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
-	defer runtime.close()
 	installed := poMCPActivate(runtime, source)
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	contribution := installed.Selected.Contributions[0]
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   contribution.ID,
-			Contract:       contribution.Contract,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-			Method:         "io.github.tangerg.flame.examples/reviews.list",
-		},
-		Input: `{}`,
-	}
-	initial := runtime.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
-	before, err := framevalue.ParseJSON([]byte(initial.Output))
-	if err != nil || initial.Failure != nil {
-		t.Fatalf("initial review read: %+v, %v", initial, err)
-	}
-	key := "cli_" + strings.Repeat("d", 32)
-	malformed := request
-	malformed.Route.Method = "io.github.tangerg.flame.examples/reviews.update"
-	malformed.Input = `{"id":"` + strings.Repeat("x", 129) + `","expectedRevision":1,"status":"resolved"}`
-	refused := runtime.Endpoint().Invoke(t.Context(), delivery.PluginsCall, malformed, protocol.CallMetadata{
-		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	})
-	if !errors.Is(refused.Failure, protocol.ErrInvalidParams) || refused.Value != nil {
-		t.Fatalf("malformed input entered command execution: %+v", refused)
-	}
-	assertReviewToolRefusal(t, runtime, expected)
-	want, err := framevalue.ParseJSON([]byte(expected))
-	if err != nil {
-		t.Fatal(err)
-	}
-	runCLI, closeCLI := reviewCLICommand(t, runtime)
-	defer closeCLI()
-	request.Route.Method, request.Input = "io.github.tangerg.flame.examples/reviews.update", updateInput
-	encoded, err := json.Marshal(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	arguments := []string{"plugins", "call", "--request", string(encoded), "--command-id", key}
-	assertReply := func(reply *protocol.CallPluginResponse) {
-		t.Helper()
-		actual, err := framevalue.ParseJSON([]byte(reply.Output))
-		if err != nil || reply.Failure != nil || actual != want {
-			t.Fatalf("business refusal lost original facts: %+v, want %s, %v", reply, want.Bytes(), err)
-		}
-	}
-	for range 2 {
-		output := runCLI(arguments...)
-		var reply protocol.CallPluginResponse
-		if err := json.Unmarshal(output, &reply, json.RejectUnknownMembers(true)); err != nil {
-			t.Fatalf("CLI lost the structured history result: %s, %v", output, err)
-		}
-		assertReply(&reply)
-	}
-	assertReply(runtime.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse))
-	request.Route.Method, request.Input = "io.github.tangerg.flame.examples/reviews.list", `{}`
-	current := runtime.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
-	after, err := framevalue.ParseJSON([]byte(current.Output))
-	if err != nil || current.Failure != nil || after != before {
-		t.Fatalf("refused entrances changed the private review: %+v, %v", current, err)
-	}
+	return runtime, installed
 }
 
-func reviewRefusalChat(t *testing.T, updateInput string) chatclient.Client {
+func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, arguments, outcome string) {
 	t.Helper()
 	const toolName = "reviews_update_review"
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
-		if len(request.Tools) == 0 {
-			return completedTextResponse("business refusal"), nil
-		}
-		conversation := withoutDeferredCatalog(request)
-		for _, part := range conversation[len(conversation)-1].Parts {
-			if part.ToolResult != nil && part.ToolResult.Name == toolName {
-				return completedTextResponse("observed the business refusal"), nil
-			}
-		}
-		call := loadToolsCall("history-call", toolName)
-		for _, definition := range request.Tools {
-			if definition.Name == toolName {
-				call.Name, call.Arguments = toolName, updateInput
-			}
-		}
-		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return client
-}
-
-func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, expected string) {
-	t.Helper()
-	const toolName = "reviews_update_review"
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Receipt history"}, "session").(*protocol.Session)
-	runID := runtime.runText(session.ID, "Resolve the inspected review", "history-start")
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Receipt history"}, "session-"+outcome).(*protocol.Session)
+	runID := runtime.runText(session.ID, arguments, "run-"+outcome)
 	finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("known history refusal became uncertain execution: %+v", finished)
 	}
 	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
-	want, err := framevalue.ParseJSON([]byte(expected))
-	if err != nil {
-		t.Fatal(err)
-	}
+	want := generatedJSON(t, reviewOutcome{Type: outcome})
 	calls := 0
 	for _, item := range items.Data {
 		if item.Tool == nil || item.Tool.Name != toolName {
 			continue
 		}
 		calls++
-		actual, err := framevalue.EncodeJSON(item.Tool.Result)
-		if err != nil || actual != want || item.Status != protocol.ItemStatusIncomplete || item.Error == nil || item.Error.Type != protocol.ProblemToolFailed {
-			t.Fatalf("Tool lost its history facts/classification: %+v, %v", item, err)
+		actual := generatedJSON(t, item.Tool.Result)
+		if actual != want || item.Status != protocol.ItemStatusIncomplete || item.Error == nil || item.Error.Type != protocol.ProblemToolFailed {
+			t.Fatalf("Tool lost its history facts/classification: %+v", item)
 		}
 	}
 	if calls != 1 {
