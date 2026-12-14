@@ -349,7 +349,7 @@ func (s *statusView) Draw(view grid.View) {
 	if s.phase == statusActive {
 		s.status.Theme, s.status.Glyphs = s.theme, s.glyphs
 		s.status.Label, s.status.Elapsed = statusLineText(s.doing), s.elapsed
-		space := width - text.Width(s.elapsed) - text.Width(s.status.Label) - 6
+		space := width - s.status.Width() - 1
 		descendants := runningDescendantsLabel(s.glyphs, s.runningDescendants)
 		right := joinStatusLabels(descendants, contextLabel(s.contextTokens))
 		if text.Width(right) > space {

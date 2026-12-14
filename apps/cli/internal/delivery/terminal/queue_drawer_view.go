@@ -64,20 +64,43 @@ func (q *queueDrawer) footer() string {
 	if q.notice != "" {
 		return q.notice
 	}
-	if q.Editing() {
-		return "enter save · shift/alt+enter newline · ctrl+enter send now · esc discard"
+	keys := q.keys.list
+	var labels []string
+	add := func(label string, actions ...keymap.Action) {
+		var shortcuts []string
+		for _, action := range actions {
+			if key := firstKey(keys, action); key != "" {
+				shortcuts = append(shortcuts, key)
+			}
+		}
+		if len(shortcuts) > 0 {
+			labels = append(labels, strings.Join(shortcuts, "/")+" "+label)
+		}
 	}
-	return "j/k move · enter edit · x remove · J/K reorder · s send now · esc close"
+	if q.Editing() {
+		keys = q.keys.editor
+		add("save", sendPrompt)
+		add("newline", insertNewline)
+		add("send now", queueSend)
+		add("discard", base.Cancel)
+	} else {
+		add("move", base.SelectNext, base.SelectPrev)
+		add("edit", queueEdit)
+		add("remove", queueRemove)
+		add("reorder", queueLater, queueEarlier)
+		add("send now", queueSend)
+		add("close", base.Close)
+	}
+	return strings.Join(labels, " · ")
 }
 
 func (q *queueDrawer) drawEditor(frame scene.Frame, inner image.Rectangle) {
 	if !q.Editing() || inner.Empty() {
 		return
 	}
-	entry := *q.editingEntry
 	label := "Editing queued prompt"
-	if attachments := len(entry.Message.Attachments); attachments > 0 {
-		label += " · keeps " + countedNoun(attachments, attachmentNoun)
+	if attachments := len(q.editor.Controller().Elements()); attachments > 0 {
+		label += " · " + countedNoun(attachments, attachmentNoun)
 	}
 	text.Of(label, q.theme.Heading).Truncate(inner.Dx(), q.glyphs.Ellipsis).Draw(frame.View, inner.Min.X, inner.Min.Y)
 }

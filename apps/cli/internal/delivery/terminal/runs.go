@@ -16,7 +16,6 @@ import (
 type runLink interface {
 	message(label string)
 	terminalClosed() bool
-	dismissCompletion()
 	raiseAttention(signal attentionSignal)
 	refreshOpenTimeline()
 }

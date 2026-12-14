@@ -15,12 +15,14 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBl
 		}
 	}
 	anchor, anchored := previous.content.ReadingAnchor()
+	targets := make(map[base.BlockID]base.BlockID, len(retained))
 	for _, id := range t.content.BlockIDs() {
 		current := t.entries[id]
 		oldID, found := retained[current.origin]
 		if !found {
 			continue
 		}
+		targets[oldID] = id
 		old := previous.entries[oldID]
 		if old.content == source {
 			replacement, _ = current.content.(*toolBlock)
@@ -28,15 +30,15 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBl
 		if previous.isSelected(oldID) && previous.keepsSelection() {
 			t.content.SetCurrent(id)
 		}
-		if anchored && !anchor.FollowingEnd && anchor.Point.Content == oldID {
-			t.content.RestoreReading(anchor, id)
-		}
 		if current.setDisclosure(old.disclosure()) {
 			t.projectEntry(id)
 		}
 	}
-	if query := previous.search.Query(); query != "" {
-		t.Find(query)
+	if anchored {
+		t.content.RestoreReading(anchor, targets[anchor.Point.Content])
+	}
+	if previous.search.Query() != "" {
+		t.search.Restore(t.content, &previous.search, targets)
 	}
 	return replacement
 }
@@ -76,7 +78,6 @@ func (t *transcriptView) resetWindow() {
 	})
 	t.surface, t.content = view, view.Controller()
 	t.scroll, t.selection = t.content.Scroll(), t.content.Selection()
-	view.Element().SetPaint(t.Draw)
 	view.Element().SetFocusable(func() bool { return false })
 	if t.pane != nil {
 		t.mount(t.pane)

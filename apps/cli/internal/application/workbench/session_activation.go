@@ -163,35 +163,39 @@ func mergeSessionDraft(existing, incoming authoring.Message) (authoring.Message,
 	}
 
 	merged := existing.Clone()
+	baseOffset := 0
 	switch {
 	case merged.Text == "":
 		merged.Text = incoming.Text
 	case incoming.Text == "", merged.Text == incoming.Text:
 	default:
+		baseOffset = len(merged.Text) + 2
 		merged.Text += "\n\n" + incoming.Text
 	}
 	byID := make(map[string]authoring.Attachment, len(merged.Attachments)+len(incoming.Attachments))
 	byPath := make(map[string]authoring.Attachment, len(merged.Attachments)+len(incoming.Attachments))
 	for _, item := range merged.Attachments {
-		byID[item.ID] = item
-		byPath[item.Path] = item
+		byID[item.ID] = item.Attachment
+		byPath[item.Path] = item.Attachment
 	}
 	for _, item := range incoming.Attachments {
 		if current, found := byID[item.ID]; found {
-			if current != item {
+			if current != item.Attachment {
 				return authoring.Message{}, fmt.Errorf("session drafts conflict on attachment id %q", item.ID)
 			}
 			continue
 		}
 		if current, found := byPath[item.Path]; found {
-			if current != item {
+			if current != item.Attachment {
 				return authoring.Message{}, fmt.Errorf("session drafts conflict on attachment path %q", item.Path)
 			}
 			continue
 		}
+		item.Offset += baseOffset
 		merged.Attachments = append(merged.Attachments, item)
-		byID[item.ID] = item
-		byPath[item.Path] = item
+		byID[item.ID] = item.Attachment
+		byPath[item.Path] = item.Attachment
 	}
+	slices.SortStableFunc(merged.Attachments, func(a, b authoring.PlacedAttachment) int { return a.Offset - b.Offset })
 	return merged, nil
 }

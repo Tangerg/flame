@@ -34,14 +34,6 @@ type commandCatalog struct {
 	index base.Commands[registeredCommand]
 }
 
-func newCommandCatalog() commandCatalog { return commandCatalog{} }
-
-func (c *commandCatalog) reset() {
-	for _, found := range c.index.Find("") {
-		c.index.Remove(found.Command.Name)
-	}
-}
-
 func (c *commandCatalog) add(owner string, descriptor extensions.CommandDescriptor, run func(string, func()), evaluate func(*app) extensions.CommandAvailability) error {
 	for _, identity := range descriptor.Identities() {
 		if existing, _, found := c.index.Lookup(identity); found {
@@ -54,26 +46,6 @@ func (c *commandCatalog) add(owner string, descriptor extensions.CommandDescript
 		category: descriptor.CategoryLabel(), arguments: descriptor.Arguments, run: run, evaluate: evaluate,
 	})
 	return nil
-}
-
-func (c *commandCatalog) find(query string) []base.Found {
-	found := c.index.Find(query)
-	exact, _, ok := c.index.Lookup(query)
-	if !ok {
-		return found
-	}
-	for index := range found {
-		if found[index].Command.Name != exact.Name {
-			continue
-		}
-		if index > 0 {
-			exactMatch := found[index]
-			copy(found[1:index+1], found[:index])
-			found[0] = exactMatch
-		}
-		return found
-	}
-	return append([]base.Found{{Command: exact}}, found...)
 }
 
 func (c *commandCatalog) lookup(identity string) (base.Command, bool) {
@@ -125,7 +97,7 @@ func (c *commandCatalog) addLocal(command localCommand, host *app, notify func(s
 }
 
 func (a *app) registerCommands() {
-	a.commands.reset()
+	a.commands.index.Clear()
 	for _, command := range builtinCommands() {
 		if err := a.commands.addLocal(command, a, a.message); err != nil {
 			a.message(err.Error())
@@ -133,6 +105,9 @@ func (a *app) registerCommands() {
 	}
 	a.extensions.registerCommands(&a.commands)
 	a.screens.plugins.registerViewCommands(a)
+	if token, ok := a.completion.popup.CurrentToken(); ok && token.Trigger.Prefix == commandPrefix {
+		a.completion.popup.Refresh()
+	}
 }
 
 const allArgument = "all"
@@ -211,8 +186,6 @@ func (a *app) runCommand(name, argument string, accept func()) {
 		a.message(err.Error())
 		return
 	}
-	a.operations.Cancel(completionOperation)
-	a.completion.dismiss()
 	registration.run(argument, accept)
 }
 
@@ -222,7 +195,7 @@ func (a *app) pendingDraft() (bool, error) {
 		return false, err
 	}
 	if _, _, command := parseSlashCommand(message.Text); command {
-		message.Text = ""
+		return len(message.Attachments) != 0, nil
 	}
 	return !message.IsEmpty(), nil
 }

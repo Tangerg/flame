@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"context"
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -79,7 +78,8 @@ type toolEntry struct {
 func toggleAll[T grid.Drawable](t *transcriptView) entryDisclosure {
 	next := disclosureCollapsed
 	var entries []base.BlockID
-	for _, id := range t.content.BlockIDs() {
+	for index := range t.content.Len() {
+		id := t.content.BlockAt(index)
 		entry := t.entries[id]
 		if _, ok := entry.content.(T); !ok {
 			continue
@@ -136,7 +136,7 @@ func newTranscriptView(appearance terminalAppearance, retain int, details bool, 
 
 func (t *transcriptView) mount(pane *scene.Group) {
 	t.pane = pane
-	if err := pane.Set(scene.Item{Element: t.surface.Element()}); err != nil {
+	if err := pane.Set(scene.Item{Element: t.surface.Element(), Paint: t.Draw}); err != nil {
 		panic(err)
 	}
 }
@@ -154,16 +154,15 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 	if !current {
 		return
 	}
-	top, height, ok := window.Content.Extent(id)
-	if !ok || window.Content.Width() <= transcriptEntryInset {
+	visible := window.VisibleBlock(id)
+	if visible.Empty() || window.Content.Width() <= transcriptEntryInset {
 		return
 	}
 	style := t.theme.Subtle
 	if t.Focused() {
 		style = t.theme.Accent
 	}
-	visible := window.Body.Visible()
-	for row := max(top-window.BodyFrom, visible.Min.Y); row < min(top+height-window.BodyFrom, visible.Max.Y); row++ {
+	for row := visible.Min.Y; row < visible.Max.Y; row++ {
 		window.Body.Text(0, row, t.glyphs.Vertical.String(), style)
 	}
 }
@@ -282,6 +281,9 @@ func transcriptKeys(vim bool) *keymap.Map {
 	keys.Bind(transcriptPrompt, input.Chord{Code: input.Tab})
 	keys.Bind(transcriptPrompt, input.Chord{Code: input.Character, Rune: ' '})
 	keys.Bind(commandPalette, input.Chord{Code: input.Character, Rune: '?'})
+	for _, action := range []keymap.Action{toggleDetails, toggleFolds, toggleReasoning, openSource, openReader, transcriptPrompt, commandPalette, searchTranscript, base.Copy, copyMetadata} {
+		keys.SetPressOnly(action, true)
+	}
 	return keys
 }
 
@@ -353,8 +355,8 @@ func (t *transcriptView) place(entry *transcriptEntry, state transcriptEntryStat
 	var item *base.TranscriptItem
 	var err error
 	switch {
-	case entry.document != nil:
-		item, err = t.content.AddDocument(entry.document)
+	case entry.stream != nil:
+		item, err = t.content.AddDocument(entry.stream.document)
 	case state == liveEntry:
 		item, err = t.content.AddPending(snapshotTranscriptEntry(entry))
 	default:
@@ -379,11 +381,8 @@ func (t *transcriptView) projectEntry(id base.BlockID) {
 	if entry == nil {
 		return
 	}
-	if document := entry.document; document != nil {
-		prepared := document.Refresh().Prepare(context.Background(), func(context.Context, string, grid.Drawable) (grid.Drawable, error) {
-			return snapshotTranscriptEntry(entry), nil
-		})
-		if err := document.Accept(prepared); err != nil {
+	if stream := entry.stream; stream != nil {
+		if err := stream.prepare(stream.document.Refresh()); err != nil {
 			panic(err)
 		}
 		return
@@ -408,7 +407,8 @@ func (t *transcriptView) SetRuns(runs []conversation.Run) {
 }
 
 func (t *transcriptView) JumpToRun(runID string) bool {
-	for _, id := range t.content.BlockIDs() {
+	for index := range t.content.Len() {
+		id := t.content.BlockAt(index)
 		if runID != "" && t.entries[id].origin.run == runID {
 			t.selectEntry(id)
 			return true

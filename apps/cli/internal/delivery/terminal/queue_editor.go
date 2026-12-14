@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -36,7 +35,7 @@ type queueEditorConfig struct {
 	stack   *workspaceScene
 	theme   kit.Theme
 	glyphs  kit.Glyphs
-	keys    *keymap.Map
+	keys    queueKeys
 	clip    program.Clipboard
 }
 

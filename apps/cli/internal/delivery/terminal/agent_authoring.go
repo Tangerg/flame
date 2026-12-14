@@ -20,8 +20,9 @@ func (a *app) dictateAgentPrompt(d *agentDashboard) error {
 	if a.prompts.parked() != nil || a.operations.Active(sessionChangeOperation) {
 		return errors.New("finish the current session action before dictating")
 	}
-	d.completion.dismiss()
-	_ = d.editor.Element().RequestFocusFirst()
+	if err := d.editor.Element().RequestFocusFirst(); err != nil {
+		return err
+	}
 	return a.captureVoice(d.editor.Controller(), a.agentDraftCurrent(d), d.notice)
 }
 
@@ -35,8 +36,9 @@ func (a *app) showAgentHistory(d *agentDashboard) error {
 			d.notice("agent draft changed · reopen history")
 			return
 		}
-		d.replaceDraft(message)
-		_ = d.editor.Element().RequestFocusFirst()
+		if d.focusEditor() {
+			d.replaceDraft(message)
+		}
 	})
 	d.inputDialog = picker.dialog
 	return a.openPromptHistory(picker)
@@ -57,20 +59,19 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 	if resolver == nil {
 		return errors.New("attachments are unavailable in this session")
 	}
-	d.completion.dismiss()
 	current := a.agentDraftCurrent(d)
-	slot := latestSlot()
+	var cancel func()
 	const title = "Attach local file"
 	var chooser *pickerDialog[attachment.PathMatch]
 	search := func(query string) {
+		if cancel != nil {
+			cancel()
+		}
 		chooser.picker.SetItems(nil)
 		chooser.dialog.SetTitle(title + " · searching")
-		a.tasks.session(slot, func(ctx context.Context) ([]attachment.PathMatch, error) {
+		cancel = a.tasks.lookup(func(ctx context.Context) ([]attachment.PathMatch, error) {
 			return resolver.Complete(ctx, query)
 		}, func(matches []attachment.PathMatch, err error) {
-			if !chooser.dialog.Open() {
-				return
-			}
 			if err != nil {
 				chooser.dialog.SetTitle(title + " · " + statusLineText(err.Error()))
 				return
@@ -82,21 +83,28 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 	chooser = newPickerDialog(pickerDialogConfig[attachment.PathMatch]{
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
 		title: title, search: "search local files", queryChanged: search,
-		where:     layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label:     func(match attachment.PathMatch) string { return match.Path },
-		detail:    func(match attachment.PathMatch) string { return match.Detail },
-		dismissed: func() { a.operations.Cancel(slot) },
+		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
+		label:  func(match attachment.PathMatch) string { return match.Path },
+		detail: func(match attachment.PathMatch) string { return match.Detail },
+		dismissed: func() {
+			if cancel != nil {
+				cancel()
+			}
+		},
 		choose: func(match attachment.PathMatch) {
 			if !current() {
 				d.notice("agent selection changed · choose the file again")
 				return
 			}
-			_ = d.editor.Element().RequestFocusFirst()
+			if !d.focusEditor() {
+				return
+			}
 			if err := d.attachFile(match.Path); err != nil {
 				d.notice(err.Error())
 			}
 		},
 	})
+	chooser.picker.matched = func(match attachment.PathMatch) []int { return match.Matched }
 	d.inputDialog = chooser.dialog
 	chooser.show(nil)
 	search("")

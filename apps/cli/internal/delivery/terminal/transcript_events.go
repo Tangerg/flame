@@ -70,11 +70,11 @@ func (t *transcriptView) begin(block conversation.Block) error {
 	if err := document.Append([]byte(block.Text)); err != nil {
 		return err
 	}
-	if err := live.prepare(); err != nil {
+	if err := live.prepare(live.document.Snapshot()); err != nil {
 		return err
 	}
 	live.id = t.place(&transcriptEntry{
-		content: live.block, document: document, origin: entryOrigin{run: block.RunID, block: block.ID},
+		content: live.block, stream: live, origin: entryOrigin{run: block.RunID, block: block.ID},
 	}, liveEntry)
 	t.textStreams[key] = live
 	return nil
@@ -91,16 +91,16 @@ func (t *transcriptView) delta(key string, delta conversation.BlockDelta) error 
 	if err := live.document.Append([]byte(delta.Text)); err != nil {
 		return fmt.Errorf("terminal transcript: stream text block %s: %w", delta.BlockID, err)
 	}
-	return live.prepare()
+	return live.prepare(live.document.Snapshot())
 }
 
-func (live *liveText) prepare() error {
+func (live *liveText) prepare(snapshot content.SourceSnapshot) error {
 	// The next frame inherits the reader's folding choice. Only the owner is
 	// mutable, so later input cannot change rows already published to Oolong.
 	next := *live.block
-	prepared := live.document.Snapshot().Prepare(context.Background(), func(ctx context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
+	prepared := snapshot.Prepare(context.Background(), func(ctx context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
 		next.setSource(ctx, source)
-		return &transcriptEntry{content: &next}, nil
+		return &transcriptEntry{content: &next}, next.diagnostic
 	})
 	if err := live.document.Accept(prepared); err != nil {
 		return err
@@ -145,7 +145,7 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 	if err := live.document.Finish(block.Text); err != nil {
 		return err
 	}
-	if err := live.prepare(); err != nil {
+	if err := live.prepare(live.document.Snapshot()); err != nil {
 		return err
 	}
 	t.finishMarkdown(live.id, live.block)
@@ -162,7 +162,7 @@ func (t *transcriptView) rejectLivePresentation() {
 		if err := live.document.End(context.Canceled); err != nil {
 			panic(err)
 		}
-		if err := live.prepare(); err != nil {
+		if err := live.prepare(live.document.Snapshot()); err != nil {
 			panic(err)
 		}
 		t.finishMarkdown(live.id, live.block)

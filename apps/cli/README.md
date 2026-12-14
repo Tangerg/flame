@@ -88,6 +88,16 @@ focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
 | Start a new Session | Press `Ctrl+N` twice |
 
+Completions follow the caret. Tab and Enter can accept a suggestion only
+after its selected row is visible. On terminals reporting key transitions,
+holding a shortcut cannot confirm a second action. Terminals sending only
+the same bytes for repeated presses cannot distinguish these gestures.
+
+Stashes, history and queued drafts retain each inline file position.
+Cutting a line with Ctrl+U and restoring it with Ctrl+Y keeps its files in
+the same editor. Switching targets starts a new edit history. Pasting plain
+text from another program never grants access to a file.
+
 ### Voice input
 
 Wait for **Listening**, then speak. Press `F8`, `Ctrl+Space` or `Enter` to
@@ -215,6 +225,9 @@ pending decisions and local queued work before leaving the attached session.
 - The Workbench owns drafts, stashes, prompt history, and pending commands for
   the exact endpoint and Runtime store. History retains up to 1,000 prompts and
   16 MiB. Entering another Session loads its own draft.
+  This release changes the stored attachment shape. Finish pending work
+  before upgrading and keep the previous Workbench separately. A record
+  with the old attachment shape requires a fresh local Workbench.
 - `/retry-input <original-key>` redelivers saved input. `/rollback retry` recovers
   the original rollback, including opening input returned for draft recovery.
   Repeat the exact `/fork` or `/mcp-auth <server>` request to recover its receipt.

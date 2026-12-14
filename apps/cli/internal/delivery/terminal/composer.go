@@ -29,9 +29,10 @@ type composerContent struct {
 
 type promptComposer struct {
 	composerContent
-	observe        func()
+	stopObserving  func()
 	drafts         draftAutosave
-	recall         historyCursor
+	recall         *base.HistoryCursor[authoring.Message, base.EditorSnapshot]
+	recalling      bool
 	workbench      *workbench.Store
 	editor         *draftEditor
 	terminal       program.Session
@@ -52,16 +53,6 @@ type attachmentInsertion struct {
 	count int
 }
 
-type historyCursor struct {
-	entries  []authoring.Message
-	offset   int
-	original base.EditorSnapshot
-}
-
-func (h *historyCursor) reset() {
-	*h = historyCursor{}
-}
-
 func (c *composerContent) resolveAttachment(path string) (attachmentInsertion, error) {
 	if c.attachments == nil {
 		return attachmentInsertion{}, errors.New("attachments are unavailable in this session")
@@ -74,7 +65,7 @@ func (c *composerContent) resolveAttachment(path string) (attachmentInsertion, e
 	if err != nil {
 		return attachmentInsertion{}, err
 	}
-	if err := c.validate(authoring.Message{Attachments: []authoring.Attachment{item}}); err != nil {
+	if err := c.validate(authoring.Message{Attachments: []authoring.PlacedAttachment{{Attachment: item, SpaceAfter: true}}}); err != nil {
 		return attachmentInsertion{}, err
 	}
 	for _, attached := range current.Attachments {
@@ -98,7 +89,6 @@ func (c *promptComposer) addAttachment(path string, replace *base.Token) error {
 		return err
 	}
 	c.attach(insertion.item, replace)
-	c.scheduleDraftPersistence()
 	c.notify(insertion.notice())
 	return nil
 }
@@ -108,7 +98,6 @@ func (c *promptComposer) removeAttachment(argument string) error {
 	if err != nil {
 		return err
 	}
-	c.scheduleDraftPersistence()
 	if name == "" {
 		c.notify("removed all attachments")
 		return nil
@@ -119,18 +108,24 @@ func (c *promptComposer) removeAttachment(argument string) error {
 
 func (c *composerContent) attach(item authoring.Attachment, replace *base.Token) {
 	editor := c.Controller()
-	spec := base.ElementSpec{Kind: fileElement, Text: "@" + item.Name, Value: item}
+	spec := fileSpec(item, true)
 	if replace == nil {
 		editor.InsertElement(spec)
 		return
 	}
-	editor.ReplaceElement(replace.Line, replace.Start-len(replace.Trigger.Prefix), replace.End, spec)
+	editor.ReplaceElement(replace.Line, replace.PrefixStart(), replace.End, spec)
 }
 
-func (c *composerContent) insertAttachments(items []authoring.Attachment) {
-	for _, item := range items {
-		c.attach(item, nil)
+func fileSpec(item authoring.Attachment, space bool) base.ElementSpec {
+	return base.ElementSpec{Kind: fileElement, Text: "@" + item.Name, Value: item, SpaceAfter: space}
+}
+
+func installMessage(editor *base.Editor, message authoring.Message) {
+	items := make([]base.InlineElement, 0, len(message.Attachments))
+	for _, file := range message.Attachments {
+		items = append(items, base.InlineElement{At: file.Offset, Spec: fileSpec(file.Attachment, file.SpaceAfter)})
 	}
+	editor.ResetContent(message.Text, items)
 }
 
 func (c *composerContent) detach(argument string) (string, error) {
@@ -143,11 +138,7 @@ func (c *composerContent) detach(argument string) (string, error) {
 		return "", errors.New("the composer has no attachments")
 	}
 	if isAllArgument(argument) {
-		for _, element := range elements {
-			if element.Kind == fileElement {
-				c.Controller().RemoveElement(element.ID)
-			}
-		}
+		c.Controller().RemoveElements(fileElement)
 		return "", nil
 	}
 	element, item, err := findAttachment(elements, argument)
@@ -234,29 +225,25 @@ func attachmentLines(message authoring.Message) []string {
 }
 
 func (c *composerContent) message() (authoring.Message, error) {
-	editor := c.Controller()
-	var message authoring.Message
-	var missing error
-	message.Text = editor.Snapshot().Content.Project(func(id base.ElementID, kind base.ElementKind, label string) string {
-		if kind != fileElement {
-			return label
-		}
-		if item, ok := id.Value().(authoring.Attachment); ok {
-			message.Attachments = append(message.Attachments, item)
-		} else {
-			missing = fmt.Errorf("attachment chip %q lost its backing value", label)
-		}
-		return ""
-	})
-	if missing != nil {
-		return authoring.Message{}, missing
-	}
-	return message, nil
+	return editorMessage(c.Controller())
 }
 
-func (c *promptComposer) clearComposer() {
-	c.Controller().Restore(base.EditorSnapshot{})
-	c.cleared()
+func editorMessage(editor *base.Editor) (authoring.Message, error) {
+	value, items := editor.Snapshot().Content.Split()
+	message := authoring.Message{Text: value}
+	for _, element := range items {
+		item, ok := element.Spec.Value.(authoring.Attachment)
+		if !ok || element.Spec.Kind != fileElement {
+			return authoring.Message{}, fmt.Errorf("unexpected prompt element %q", element.Spec.Text)
+		}
+		message.Attachments = append(message.Attachments, authoring.PlacedAttachment{Attachment: item, Offset: element.At, SpaceAfter: element.Spec.SpaceAfter})
+	}
+	if len(message.Attachments) > 0 {
+		if err := message.ValidateDraft(); err != nil {
+			return authoring.Message{}, err
+		}
+	}
+	return message, nil
 }
 
 func (c *promptComposer) persistDraft() error {
@@ -341,58 +328,48 @@ func (c *promptComposer) recoverDraft(message authoring.Message) error {
 }
 
 func (c *promptComposer) replaceDraft(message authoring.Message) {
-	c.recall.reset()
-	c.restoreComposer(message)
-}
-
-func (c *promptComposer) restoreComposer(message authoring.Message) {
-	c.clearComposer()
-	c.insertMessage(message)
-	c.scheduleDraftPersistence()
-}
-
-func (c *composerContent) insertMessage(message authoring.Message) {
-	c.insertAttachments(message.Attachments)
-	if message.Text != "" {
-		c.Controller().Insert(message.Text)
-	}
+	c.recall = nil
+	installMessage(c.Controller(), message)
+	c.cleared()
 }
 
 func (c *promptComposer) recallPrevious() bool {
 	cursor := c.recall
-	if cursor.offset == 0 {
-		cursor.entries = c.workbench.History()
+	if cursor == nil {
+		history := base.BrowseHistory(c.workbench.History(), c.Controller().Snapshot())
+		cursor = &history
 	}
-	if cursor.offset == len(cursor.entries) {
+	message, ok := cursor.Back()
+	if !ok {
 		return false
 	}
-	if cursor.offset == 0 {
-		cursor.original = c.Controller().Snapshot()
-	}
-	cursor.offset++
-	c.restoreComposer(cursor.entries[len(cursor.entries)-cursor.offset])
 	c.recall = cursor
+	c.recallMessage(message)
 	return true
 }
 
+func (c *promptComposer) recallMessage(message authoring.Message) {
+	c.recalling = true
+	defer func() { c.recalling = false }()
+	installMessage(c.Controller(), message)
+	c.cleared()
+}
+
 func (c *promptComposer) recallNext() bool {
-	cursor := c.recall
-	if cursor.offset == 0 {
+	if c.recall == nil {
 		return false
 	}
-	cursor.offset--
-	if cursor.offset == 0 {
-		c.leaveHistory()
+	if message, ok := c.recall.Forward(); ok {
+		c.recallMessage(message)
 	} else {
-		c.restoreComposer(cursor.entries[len(cursor.entries)-cursor.offset])
-		c.recall = cursor
+		c.leaveHistory()
 	}
 	return true
 }
 
 func (c *promptComposer) leaveHistory() {
-	draft := c.recall.original
-	c.recall.reset()
+	draft := c.recall.Draft()
+	c.recall = nil
 	c.Controller().Restore(draft)
 	c.cleared()
 }

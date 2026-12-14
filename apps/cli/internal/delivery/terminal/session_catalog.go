@@ -79,7 +79,6 @@ func (b *sessionBrowser) stopCatalogReads() {
 			d.saveDraft()
 			b.agentEdits.Reset("")
 		}
-		d.completion.dismiss()
 		if d.inputDialog != nil {
 			d.inputDialog.Dismiss()
 		}

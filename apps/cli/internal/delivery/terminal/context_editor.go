@@ -83,19 +83,18 @@ func newContextEditor(theme kit.Theme, clipboard base.Clipboard, content, placeh
 	keys.Bind(base.InsertNewline, input.Chord{Code: input.Enter})
 	keys.Bind(saveContextDocument, input.Ctrl.Rune('s'))
 	keys.Bind(cancelContextDocument, input.Chord{Code: input.Esc})
+	keys.SetPressOnly(saveContextDocument, true)
+	keys.SetPressOnly(cancelContextDocument, true)
 	editor := &contextEditor{
 		theme: theme, keys: keys,
 		composer: kit.NewEditor(kit.EditorConfig{
 			Behavior: base.EditorConfig{
-				MaxRows: 1_000,
+				Initial: content, Placeholder: placeholder, MaxRows: 1_000,
+				Keys: keys, Clipboard: clipboard,
 			},
 			Scope: theme.Scope(),
 		}),
 	}
-	editor.composer.Controller().SetKeys(keys)
-	editor.composer.Controller().SetClipboard(clipboard)
-	editor.composer.Controller().SetPlaceholder(placeholder)
-	editor.composer.Controller().SetText(content)
 	return editor
 }
 

@@ -33,10 +33,10 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	const otherSession = "ses_other_attachment"
 	const attachmentContent = "original attached text"
 	const attachmentName = "attachment.txt"
-	message := authoring.Message{Text: strings.Repeat("P", 1<<20), Attachments: []authoring.Attachment{{
+	message := authoring.Message{Text: strings.Repeat("P", 1<<20), Attachments: []authoring.PlacedAttachment{{Attachment: authoring.Attachment{
 		ID: attachmentName, Name: attachmentName, Kind: protocol.ContentBlockText,
 		Path: filepath.Join(directory, attachmentName), Size: int64(len(attachmentContent)),
-	}}}
+	}}}}
 	blocks := []protocol.InputBlock{
 		{Type: protocol.ContentBlockText, Text: message.Text},
 		{Type: protocol.ContentBlockText, Text: attachmentContent},
@@ -143,7 +143,7 @@ func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 		ID: "log", Name: "build.log", Path: filepath.Join(directory, "build.log"),
 		Kind: protocol.ContentBlockText, MimeType: "text/plain", Size: int64(len(text)),
 	}
-	message := authoring.Message{Text: "inspect the build log", Attachments: []authoring.Attachment{file}}
+	message := authoring.Message{Text: "inspect the build log", Attachments: []authoring.PlacedAttachment{{Attachment: file, SpaceAfter: true}}}
 	source := authoring.Message{Text: "/steer " + message.Text, Attachments: message.Attachments}
 	if err := store.SaveDraft(sessionID, source); err != nil {
 		t.Fatal(err)

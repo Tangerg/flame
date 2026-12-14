@@ -98,7 +98,7 @@ func (s *sessionCenterPane) Element() scene.Element {
 		}})
 		items := []scene.Item{{Element: header}, {Element: s.picker.Element()}, {Element: preview}, {Element: help}}
 		if s.dashboard != nil {
-			items = append(items, scene.Item{Element: s.agentInput()}, scene.Item{Element: s.dashboard.completion.Element()})
+			items = append(items, scene.Item{Element: s.agentInput()}, scene.Item{Element: s.dashboard.completion.panel.Element()})
 		}
 		s.group = scene.NewGroup(scene.GroupConfig{
 			Items:   items,
@@ -137,7 +137,7 @@ func (s *sessionCenterPane) layout(space image.Point, _ []scene.Item) []image.Re
 			areas[1] = grid.Area(0, header, split, available)
 			areas[2] = grid.Area(split+2, header, w-split-2, available)
 		}
-		areas = append(areas, grid.Area(0, h-help-panel, w, panel), grid.Area(0, header, w, available))
+		areas = append(areas, grid.Area(0, h-help-panel, w, panel), s.dashboard.completion.area(grid.Area(0, header, w, available)))
 	}
 	return areas
 }
@@ -192,7 +192,10 @@ func (s *sessionCenterPane) Handle(event input.Event) bool {
 	if key.Mods != input.Alt {
 		return false
 	}
-	if key.Rune == 'l' {
+	if key.Transition == input.Repeat {
+		return true
+	}
+	if key.Rune == 'l' && s.dashboard == nil {
 		if s.loadMore != nil {
 			s.loadMore()
 		}

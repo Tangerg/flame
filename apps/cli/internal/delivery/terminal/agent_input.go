@@ -33,8 +33,7 @@ func (d *agentDashboard) saveDraft() {
 }
 
 func (d *agentDashboard) replaceDraft(message authoring.Message) {
-	d.editor.Controller().Restore(base.EditorSnapshot{})
-	d.editor.insertMessage(message)
+	installMessage(d.editor.Controller(), message)
 }
 
 func (d *agentDashboard) selectTarget(target agentTarget) {
@@ -45,7 +44,6 @@ func (d *agentDashboard) selectTarget(target agentTarget) {
 	d.target = target
 	d.editor.Controller().Restore(d.drafts[target])
 	delete(d.drafts, target)
-	d.completion.dismiss()
 	editor := d.editor.Controller()
 	switch {
 	case target.workspace != "":
@@ -57,18 +55,27 @@ func (d *agentDashboard) selectTarget(target agentTarget) {
 	}
 }
 
+func (d *agentDashboard) focusEditor() bool {
+	if err := d.editor.Element().RequestFocusFirst(); err != nil {
+		d.notice("focus agent input: " + err.Error())
+		return false
+	}
+	return true
+}
+
 func (d *agentDashboard) dispatchIn(workspace string) {
 	d.workspace = workspace
 	d.help = false
 	d.selectTarget(agentTarget{workspace: workspace})
-	_ = d.editor.Element().RequestFocusFirst()
+	d.focusEditor()
 }
 
 func (s *sessionCenterPane) focusOverview() {
 	d := s.dashboard
-	d.completion.dismiss()
 	d.selectTarget(agentTarget{sessionID: d.previewID})
-	_ = s.picker.Query().Element().RequestFocusFirst()
+	if err := s.picker.Query().Element().RequestFocusFirst(); err != nil {
+		d.notice("focus agent list: " + err.Error())
+	}
 }
 
 func (s *sessionCenterPane) searchAgents(active bool) {
@@ -77,7 +84,7 @@ func (s *sessionCenterPane) searchAgents(active bool) {
 	if active {
 		query.SetPlaceholder("s:state   a:name   or search")
 	} else {
-		query.Clear()
+		s.picker.Reset()
 		query.SetPlaceholder("search loaded sessions")
 	}
 }
@@ -122,7 +129,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	}
 	if command {
 		d.runCommand(name, argument, func() {
-			d.replaceDraft(authoring.Message{Attachments: message.Attachments})
+			d.replaceDraft(message.WithText(""))
 		})
 		return
 	}
@@ -150,41 +157,32 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 	case editing && action == voiceInput:
 		d.runCommand("voice", "", func() {})
 	case editing && action == insertNewline:
-		d.editor.Controller().Insert("\n")
-	case editing && action == sendPrompt:
-		if !d.completion.handleSend() {
-			s.submitAgentInput(false)
+		return d.editor.Controller().Do(action)
+	case editing && action == sendPrompt || action == agentOpenAfterSend:
+		if !editing || !d.completion.popup.Submit(d.completion.readyToRun()) {
+			s.submitAgentInput(action == agentOpenAfterSend)
 		}
-	default:
-		return false
-	}
-	return true
-}
-
-func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
-	d := s.dashboard
-	editing := d.editor.Element().FocusedWithin()
-	sendAndOpen := key.Mods == input.Ctrl && key.Rune == 's'
-	if editing && (sendAndOpen && d.completion.handleSend() || d.completion.handleCompletion(key)) {
-		return true
-	}
-	switch {
-	case editing && key.Mods == input.Ctrl && key.Rune == 'o':
-		d.runCommand("attach", "", func() {})
-	case key.Is(input.Tab, 0):
+	case action == agentSwitch:
+		if editing && d.completion.popup.Submit(false) {
+			return true
+		}
 		selected, ok := s.picker.Current()
-		if editing {
+		switch {
+		case editing:
 			s.focusOverview()
-		} else if !ok {
+		case !ok:
 			d.dispatchIn(d.workspace)
-		} else if selected.Status == protocol.SessionStatusWaiting {
+		case selected.Status == protocol.SessionStatusWaiting:
 			d.review()
-		} else {
+		default:
 			d.help = false
 			d.selectTarget(agentTarget{sessionID: d.previewID})
-			_ = d.editor.Element().RequestFocusFirst()
+			d.focusEditor()
 		}
-	case key.Is(input.Esc, 0):
+	case action == agentBack:
+		if editing && d.completion.popup.Do(base.Dismiss) {
+			return true
+		}
 		switch {
 		case d.help:
 			d.help = false
@@ -196,80 +194,121 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		default:
 			s.dismiss()
 		}
-	case key.Mods == input.Ctrl && (key.Rune == '/' || !editing && key.Rune == '_'):
-		return s.handleDashboardAction(searchTranscript)
-	case key.Mods == input.Ctrl && key.Rune == 'l':
+	case editing && action == agentAttach:
+		d.runCommand("attach", "", func() {})
+	case action == agentWorkspace:
 		d.chooseWorkspace()
-	case key.Mods == input.Ctrl && key.Rune == 'w' && s.canChooseWorktree():
+	case action == agentWorktree && s.canChooseWorktree():
 		d.chooseWorktree()
-	case sendAndOpen:
-		s.submitAgentInput(true)
-	case editing && d.editor.Controller().Empty() && (key.Is(input.Up, 0) || key.Is(input.Down, 0)):
-		d.selectTarget(agentTarget{sessionID: d.previewID})
-		s.picker.HandleKey(key)
-	case editing && (d.target.workspace != "" || key.Rune == 'y'):
+	case action == agentMore && !editing:
+		if s.loadMore != nil {
+			s.loadMore()
+		}
+	case editing && (d.target.workspace != "" || action == agentPending):
 		return false
-	case key.Mods == input.Ctrl:
-		session, selected := s.picker.Current()
-		switch key.Rune {
-		case 'g':
-			s.toggleGrouping()
-		case 'x':
-			if selected && session.Status == protocol.SessionStatusRunning && d.activeRunID != "" {
-				d.stopRun(session, d.activeRunID)
-			} else if selected && session.Status == protocol.SessionStatusIdle {
-				s.delete(session)
-			}
-		case 't':
-			if selected {
-				s.toggleFavorite(session)
-			}
-		case 'r':
-			if selected {
-				s.rename(session)
-			}
-		case 'y':
-			d.reviewOpenings()
-		default:
-			return false
+	default:
+		return s.agentListAction(action)
+	}
+	return true
+}
+
+func (s *sessionCenterPane) agentListAction(action keymap.Action) bool {
+	d := s.dashboard
+	session, selected := s.picker.Current()
+	switch action {
+	case agentGroup:
+		s.toggleGrouping()
+	case agentStop:
+		if selected && session.Status == protocol.SessionStatusRunning && d.activeRunID != "" {
+			d.stopRun(session, d.activeRunID)
+		} else if selected && session.Status == protocol.SessionStatusIdle {
+			s.delete(session)
 		}
-	case !editing && key.Rune == '?' && s.picker.Query().Empty():
-		d.help = !d.help
-		s.Element().Invalidate()
-	case !editing && !d.vim && !d.searching && key.Mods == 0 && key.Rune == '/' && s.picker.Query().Empty():
-		if d.target == (agentTarget{}) {
-			d.dispatchIn(d.workspace)
+	case agentFavorite:
+		if selected {
+			s.toggleFavorite(session)
 		}
-		if !d.editor.Controller().Empty() {
-			d.runCommand("help", "", func() {})
-			break
+	case agentRename:
+		if selected {
+			s.rename(session)
 		}
-		d.help = false
-		_ = d.editor.Element().RequestFocusFirst()
-		d.editor.Controller().Insert(commandPrefix)
-	case !editing && d.vim && !d.searching && s.picker.Query().Empty() && key.Mods == 0:
-		switch key.Rune {
-		case 'j', 'k':
-			move := input.Key{Code: input.Down}
-			if key.Rune == 'k' {
-				move.Code = input.Up
-			}
-			s.picker.HandleKey(move)
-		case 'i':
-			if len(d.waiting) != 0 {
-				d.review()
-			} else {
-				_ = d.editor.Element().RequestFocusFirst()
-			}
-		case '/':
-			s.searchAgents(true)
-		default:
-			return false
-		}
+	case agentPending:
+		d.reviewOpenings()
 	default:
 		return false
 	}
 	return true
+}
+
+func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
+	d := s.dashboard
+	editing := d.editor.Element().FocusedWithin()
+	if editing && d.completion.popup.Handle(key) {
+		return true
+	}
+	if key.Mods == input.Ctrl && (key.Rune == '/' || !editing && key.Rune == '_') {
+		return key.Transition == input.Repeat || s.handleDashboardAction(searchTranscript)
+	}
+	if editing {
+		if d.editor.Controller().Empty() && (key.Is(input.Up, 0) || key.Is(input.Down, 0)) {
+			d.selectTarget(agentTarget{sessionID: d.previewID})
+			return s.picker.HandleKey(key)
+		}
+		return false
+	}
+	if !s.picker.Query().Empty() {
+		return false
+	}
+	if key.Rune == '?' && (key.Mods == 0 || key.Mods == input.Shift) {
+		if key.Transition == input.Press {
+			d.help = !d.help
+			s.Element().Invalidate()
+		}
+		return true
+	}
+	if d.searching || key.Mods != 0 {
+		return false
+	}
+	if key.Rune == '/' {
+		if key.Transition == input.Repeat {
+			return true
+		}
+		if d.vim {
+			s.searchAgents(true)
+			return true
+		}
+		if d.target == (agentTarget{}) {
+			d.selectTarget(agentTarget{workspace: d.workspace})
+		}
+		if !d.editor.Controller().Empty() {
+			d.runCommand("help", "", func() {})
+			return true
+		}
+		d.help = false
+		if d.focusEditor() {
+			d.editor.Controller().Insert(commandPrefix)
+		}
+		return true
+	}
+	if !d.vim {
+		return false
+	}
+	switch key.Rune {
+	case 'j':
+		return s.picker.Filter().Do(base.SelectNext)
+	case 'k':
+		return s.picker.Filter().Do(base.SelectPrev)
+	case 'i':
+		if key.Transition == input.Press {
+			if len(d.waiting) != 0 {
+				d.review()
+			} else {
+				d.focusEditor()
+			}
+		}
+		return true
+	}
+	return false
 }
 
 func (s *sessionCenterPane) toggleGrouping() {
@@ -333,82 +372,100 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	if height == 0 {
 		return
 	}
-	line := "ctrl+g group   ctrl+l workspace"
-	hint := firstKey(d.keys, newSession) + " new   tab reply   enter open"
+	primary := kit.Hints{Theme: s.theme, Separator: "   "}
+	secondary := kit.Hints{Theme: s.theme, Separator: "   "}
+	hint := func(action keymap.Action, label string) { primary.Add(firstKey(d.keys, action), label) }
+	more := func(action keymap.Action, label string) { secondary.Add(firstKey(d.keys, action), label) }
 	if d.editor.Element().FocusedWithin() {
-		send := firstKey(d.keys, sendPrompt)
-		hint = send + " send   ctrl+s send & open   tab list   esc back"
-		line = "@ file   / commands   ctrl+o attach   " + firstKey(d.keys, voiceInput) + " voice   " + firstKey(d.keys, insertNewline) + " newline"
 		if token, open := d.completion.popup.Token(); open {
-			line = "up/down choose   tab complete   esc dismiss"
 			switch {
 			case token.Trigger.Prefix == fileCompletionPrefix:
-				hint = send + " insert path   ctrl+o attach local file"
+				hint(sendPrompt, "insert path")
+				hint(agentAttach, "attach local file")
 			case d.completion.readyToRun():
-				hint = send + " run command"
+				hint(sendPrompt, "run command")
 			default:
-				hint = send + " complete command"
+				hint(sendPrompt, "complete command")
 			}
+			secondary.Add("up/down", "choose")
+			more(agentSwitch, "complete")
+			more(agentBack, "dismiss")
+		} else {
+			hint(sendPrompt, "send")
+			hint(agentOpenAfterSend, "send & open")
+			hint(agentSwitch, "list")
+			hint(agentBack, "back")
+			secondary.Add("@", "file")
+			secondary.Add("/", "commands")
+			more(agentAttach, "attach")
+			more(voiceInput, "voice")
+			more(insertNewline, "newline")
 		}
 	} else {
+		hint(newSession, "new")
 		if len(d.waiting) > 0 {
-			hint = firstKey(d.keys, newSession) + " new   tab review   enter open"
-		} else if d.activeRunID != "" {
-			hint += "   ctrl+x stop"
+			hint(agentSwitch, "review")
+		} else {
+			hint(agentSwitch, "reply")
 		}
-		const movement, help, back = "   j/k move   / search", "   ? help", "   esc back"
-		if d.vim && text.Width(hint+movement+help+back) <= width {
-			hint += movement
+		if key := s.picker.Filter().KeysFor(base.Activate); len(key) > 0 {
+			primary.Add(key[0].String(), "open")
 		}
-		hint += help
-		if text.Width(hint+back) <= width {
-			hint += back
+		if d.activeRunID != "" {
+			hint(agentStop, "stop")
 		}
+		if d.vim && !d.searching && s.picker.Query().Empty() {
+			primary.Add("j/k", "move")
+			primary.Add("/", "search")
+		}
+		primary.Add("?", "help")
+		hint(agentBack, "back")
+		if s.catalog.traversal.Cursor() != "" {
+			more(agentMore, "more")
+		}
+		more(agentGroup, "group")
+		more(agentWorkspace, "workspace")
 	}
 	if s.canChooseWorktree() {
-		line += "   ctrl+w worktree"
-	}
-	if s.catalog.traversal.Cursor() != "" {
-		line = "alt+l more   " + line
+		more(agentWorktree, "worktree")
 	}
 	if !d.editor.Element().FocusedWithin() {
-		for _, action := range []string{"   " + firstKey(d.keys, commandPalette) + " commands", "   ctrl+t favorite", "   ctrl+r rename"} {
-			if text.Width(line+action) <= width {
-				line += action
-			}
-		}
+		more(commandPalette, "commands")
+		more(agentFavorite, "favorite")
+		more(agentRename, "rename")
 	}
 	if height >= 2 {
-		text.Of(line, s.theme.Context).Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, 0)
+		secondary.Draw(view)
 	}
-	text.Of(hint, s.theme.Subtle).Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, height-1)
+	primary.Draw(view.Sub(grid.Area(0, height-1, width, 1)))
 }
 
 func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
-	rows := []string{
-		"Agent shortcuts · ? close",
-		firstKey(s.dashboard.keys, newSession) + "   Dispatch a new agent",
-		"tab      Reply, review or go back",
-		"enter    Send or open the agent",
-		"ctrl+s   Send and open the agent",
-		"@        Reference a workspace file",
-		"ctrl+o   Attach a local file",
-		firstKey(s.dashboard.keys, commandPalette) + "   Search commands",
-		firstKey(s.dashboard.keys, voiceInput) + "       Dictate at the caret",
-		"ctrl+l   Choose workspace",
+	rows := []string{"Agent shortcuts · ? close"}
+	add := func(action keymap.Action, label string) {
+		if key := firstKey(s.dashboard.keys, action); key != "" {
+			rows = append(rows, key+"   "+label)
+		}
 	}
+	add(newSession, "Dispatch a new agent")
+	add(agentSwitch, "Reply, review or go back")
+	add(sendPrompt, "Send a draft")
+	add(agentOpenAfterSend, "Send and open the agent")
+	rows = append(rows, "@        Reference a workspace file")
+	add(agentAttach, "Attach a local file")
+	add(commandPalette, "Search commands")
+	add(voiceInput, "Dictate at the caret")
+	add(agentWorkspace, "Choose workspace")
 	if s.dashboard.chooseWorktree != nil {
-		rows = append(rows, "ctrl+w   Choose a Git worktree")
+		add(agentWorktree, "Choose a Git worktree")
 	}
-	rows = append(rows,
-		firstKey(s.dashboard.keys, searchTranscript)+"   Filter s:state a:name",
-		"ctrl+g   Group agents",
-		"ctrl+t   Toggle favorite",
-		"ctrl+r   Rename agent",
-		"ctrl+x   Stop or delete",
-		"ctrl+y   Pending new agents",
-		"alt+l    Load more sessions",
-	)
+	add(searchTranscript, "Filter s:state a:name")
+	add(agentGroup, "Group agents")
+	add(agentFavorite, "Toggle favorite")
+	add(agentRename, "Rename agent")
+	add(agentStop, "Stop or delete")
+	add(agentPending, "Pending new agents")
+	add(agentMore, "Load more sessions")
 	w, h := view.Size()
 	lines := len(rows)
 	if h < lines && w >= 60 {

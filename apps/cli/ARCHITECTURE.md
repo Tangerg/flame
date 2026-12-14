@@ -131,7 +131,18 @@ The terminal package owns an explicit UI state tree and cohesive feature control
 Oolong owns terminal mode, input decoding, cell measurement, editing, pointer
 gestures, layered dialogs, focus restoration and picker navigation. Flame
 chooses key bindings, actions, dialog content, attention signals and the
-conditions for leaving or resuming a decision.
+conditions for leaving or resuming a decision. The Dashboard and queue
+resolve configured bindings in their own scopes. Their help reads the
+effective bindings after any conflicts have been resolved. Navigation
+can repeat. Dispatch, cancellation and confirmation require press events.
+
+Oolong binds completion to the editing position and checks the selected
+row against the written frame. The shell and Dashboard position its panel
+using the space above the allocated editor. Flame supplies candidates,
+determines whether a complete command can run and captures the file root
+when starting a lookup. Oolong scopes own single-result task delivery.
+Flame owns Run admission, Session changes, plugin revocation, stream
+lifetimes and the settlement of acknowledged operations.
 
 The terminal entry point acquires its Oolong host before asking process
 composition for a Runtime binding. The same host supplies the screen and
@@ -152,7 +163,11 @@ terminal transport stays open through cleanup.
 When a snapshot replaces the transcript in the same Session and workspace,
 the Run ID and block ID identify retained entries. A block's inline images
 use their position within that block. The replacement inherits local
-folding and reading position for retained content. While following the end
+folding, reading position and the current search occurrence for retained
+content. The reader associates sections by title, presentation kind and
+occurrence within that group. The top of a directory stays at the top
+when entries appear before the first one. Scrolling or selecting a search
+result anchors the reader to the corresponding content. While following the end
 from the composer, entering the transcript selects the latest reply. The
 shell keeps the focus target mounted across refreshes so a modal can return
 to it. An open tool reader reattaches to the retained entry and closes if
@@ -357,6 +372,13 @@ read the committed queue through detached snapshots.
 
 Each partition opens `authoring.db`. The development cutover leaves prior
 authoring databases and JSON state in their original directories.
+
+Each local message stores every attachment as a file, its UTF-8 byte offset
+in the plain text and whether its following space belongs to the occurrence.
+Offsets are ordered. Equal offsets retain insertion order. Only the editor
+owns live element identities. Replacing the entire body in an external editor
+places retained files at the beginning when the text changes. Workbench
+records with the former flat attachment array are incompatible.
 
 Drafts and queued prompts keep attachment paths editable. Before the first
 mutation dispatch, the binding adapter materializes those paths into Runtime

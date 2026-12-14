@@ -21,7 +21,6 @@ type sessionRoot interface {
 	presentTranscript(transcript *transcriptView) *transcriptView
 	enterSessionHealth()
 	dismissModals()
-	dismissCompletion()
 	followRuntimeChanges()
 	requireRuntimeFeature(feature string) error
 }
@@ -219,7 +218,6 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	// Refreshing the same session saved this editor's draft immediately before
 	// activation. Replaying it would reset the caret, undo stack and history.
 	if previous == nil || previousWorkspace != s.snapshot.Session.Workspace || s.authoring.Rollback != nil {
-		l.root.dismissCompletion()
 		l.composer.replaceDraft(s.authoring.Draft)
 	}
 	l.root.enterSessionHealth()

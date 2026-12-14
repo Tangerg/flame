@@ -113,6 +113,7 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
+	attachments[0].Offset = len(draft)
 	want := authoring.Message{Text: draft, Attachments: attachments}
 	if saved, _ := reopened.Draft(source.ID); !saved.Equal(want) {
 		t.Fatalf("restored draft = %+v, want %+v", saved, want)

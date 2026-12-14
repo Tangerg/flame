@@ -204,7 +204,7 @@ func completeRunFile(cmd *cobra.Command, _ []string, toComplete string) ([]strin
 	return out, cobra.ShellCompDirectiveNoFileComp
 }
 
-func resolveAttachments(ctx context.Context, workspace string, paths []string) ([]authoring.Attachment, error) {
+func resolveAttachments(ctx context.Context, workspace string, paths []string) ([]authoring.PlacedAttachment, error) {
 	if len(paths) == 0 {
 		return nil, nil
 	}
@@ -213,7 +213,7 @@ func resolveAttachments(ctx context.Context, workspace string, paths []string) (
 		return nil, err
 	}
 	seen := make(map[string]struct{}, len(paths))
-	out := make([]authoring.Attachment, 0, len(paths))
+	out := make([]authoring.PlacedAttachment, 0, len(paths))
 	for _, path := range paths {
 		item, err := resolver.Resolve(ctx, path)
 		if err != nil {
@@ -226,7 +226,7 @@ func resolveAttachments(ctx context.Context, workspace string, paths []string) (
 			return nil, fmt.Errorf("at most %d unique attachments are allowed", authoring.MaxMessageAttachments)
 		}
 		seen[item.Path] = struct{}{}
-		out = append(out, item)
+		out = append(out, authoring.PlacedAttachment{Attachment: item, SpaceAfter: true})
 	}
 	return out, nil
 }

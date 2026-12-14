@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -17,9 +16,11 @@ const queueEditorMaxRows = 4
 const queueDrawerVisibleRows = 3
 
 const (
-	queueSend   keymap.Action = "queue-send"
-	queueEdit   keymap.Action = "queue-edit"
-	queueRemove keymap.Action = "queue-remove"
+	queueSend    keymap.Action = "queue-send"
+	queueEdit    keymap.Action = "queue-edit"
+	queueRemove  keymap.Action = "queue-remove"
+	queueEarlier keymap.Action = "queue-earlier"
+	queueLater   keymap.Action = "queue-later"
 )
 
 type queueDrawerActions struct {
@@ -35,7 +36,7 @@ type queueDrawerActions struct {
 type queueDrawer struct {
 	theme   kit.Theme
 	glyphs  kit.Glyphs
-	keys    *keymap.Map
+	keys    queueKeys
 	actions queueDrawerActions
 
 	list         *base.List[authoring.QueueEntry]
@@ -46,7 +47,7 @@ type queueDrawer struct {
 	group        *scene.Group
 }
 
-func newQueueDrawer(theme kit.Theme, glyphs kit.Glyphs, keys *keymap.Map, clipboard base.Clipboard, actions queueDrawerActions) *queueDrawer {
+func newQueueDrawer(theme kit.Theme, glyphs kit.Glyphs, keys queueKeys, clipboard base.Clipboard, actions queueDrawerActions) *queueDrawer {
 	drawer := &queueDrawer{theme: theme, glyphs: glyphs, keys: keys, clipboard: clipboard, actions: actions}
 	drawer.list = base.NewList(base.ListConfig[authoring.QueueEntry]{
 		Same:            func(a, b authoring.QueueEntry) bool { return a.SessionID == b.SessionID && a.ID == b.ID },
@@ -54,14 +55,8 @@ func newQueueDrawer(theme kit.Theme, glyphs kit.Glyphs, keys *keymap.Map, clipbo
 		Action: func(_ int, entry authoring.QueueEntry, action keymap.Action) { drawer.perform(entry, action) },
 	})
 	drawer.group = scene.NewGroup(scene.GroupConfig{
-		Element: scene.ElementConfig{
-			Preview: func(event scene.Event) scene.EventResult {
-				key, ok := event.Input().(input.Key)
-				return event.Result(ok && key.Down() && drawer.handleKey(key))
-			},
-			Paint: drawer.Draw,
-		},
-		Items: []scene.Item{{Element: drawer.list.Element()}},
+		Element: scene.ElementConfig{Paint: drawer.Draw},
+		Items:   []scene.Item{{Element: drawer.list.Element()}},
 		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
 			inner := drawer.box().InnerRect(space)
 			if drawer.Editing() {
@@ -113,76 +108,39 @@ func (q *queueDrawer) ResetNotice() { q.notice = "" }
 
 func (q *queueDrawer) Editing() bool { return q.editingEntry != nil }
 
-func (q *queueDrawer) handleKey(key input.Key) bool {
+func (q *queueDrawer) handleAction(action keymap.Action) bool {
 	if q.Editing() {
-		return q.handleEditKey(key)
-	}
-	if key.Is(input.Enter, input.Ctrl) {
-		q.actOnSelection(queueSend)
+		switch action {
+		case queueSend:
+			q.saveEdit(promoteNow)
+		case sendPrompt:
+			q.saveEdit(stayQueued)
+		case insertNewline:
+			return q.editor.Controller().Do(action)
+		case base.Cancel:
+			q.cancelEdit()
+		default:
+			return false
+		}
 		return true
 	}
-	if key.Code == input.Character {
-		return q.handleCommandKey(key)
-	}
-	switch key.Code {
-	case input.Delete, input.Backspace:
-		q.actOnSelection(queueRemove)
-		return true
-	case input.Enter:
-		q.actOnSelection(queueEdit)
-		return true
-	default:
-		return false
-	}
-}
-
-func (q *queueDrawer) handleCommandKey(key input.Key) bool {
-	if key.Mods != 0 && key.Mods != input.Shift {
-		return false
-	}
-	switch key.Rune {
-	case 'q':
+	switch action {
+	case base.Close:
 		q.actions.Dismiss()
-	case 'j':
-		q.list.Move(1)
-	case 'k':
-		q.list.Move(-1)
-	case 'J':
+	case base.SelectNext, base.SelectPrev:
+		return q.list.Do(action)
+	case queueLater:
 		q.moveSelected(1)
-	case 'K':
+	case queueEarlier:
 		q.moveSelected(-1)
-	case 'e':
-		q.actOnSelection(queueEdit)
-	case 'x':
-		q.actOnSelection(queueRemove)
-	case 's':
-		q.actOnSelection(queueSend)
+	case queueEdit, queueSend, queueRemove:
+		if entry, ok := q.list.Current(); ok {
+			q.perform(entry, action)
+		}
 	default:
 		return false
 	}
 	return true
-}
-
-func (q *queueDrawer) handleEditKey(key input.Key) bool {
-	if key.Code != input.Enter {
-		return false
-	}
-	action, _ := q.keys.ActionFor(key)
-	switch {
-	case key.Mods == input.Ctrl:
-		q.saveEdit(promoteNow)
-	case action == insertNewline || key.Mods == input.Shift || key.Mods == input.Alt:
-		q.editor.Controller().Insert("\n")
-	default:
-		q.saveEdit(stayQueued)
-	}
-	return true
-}
-
-func (q *queueDrawer) actOnSelection(action keymap.Action) {
-	if entry, ok := q.list.Current(); ok {
-		q.perform(entry, action)
-	}
 }
 
 func (q *queueDrawer) perform(entry authoring.QueueEntry, action keymap.Action) {
@@ -212,11 +170,12 @@ func (q *queueDrawer) beginEdit(entry authoring.QueueEntry) {
 	q.editingEntry = new(entry)
 	q.editor = kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
-			Initial: entry.Message.Text, MaxRows: queueEditorMaxRows,
-			Keys: q.keys, Clipboard: q.clipboard, Placeholder: "Edit queued prompt",
+			MaxRows: queueEditorMaxRows,
+			Keys:    q.keys.editor, Clipboard: q.clipboard, Placeholder: "Edit queued prompt",
 		},
 		Scope: q.theme.Scope(), Glyphs: q.glyphs, Prompt: q.glyphs.Marker + " ",
 	})
+	installMessage(q.editor.Controller(), entry.Message)
 	q.showBody(q.editor.Element())
 	q.notice = ""
 }
@@ -263,8 +222,11 @@ func (q *queueDrawer) saveEdit(disposition queuedEditDisposition) {
 		return
 	}
 	entry := *q.editingEntry
-	message := entry.Message.Clone()
-	message.Text = q.editor.Controller().Text()
+	message, err := editorMessage(q.editor.Controller())
+	if err != nil {
+		q.notice = err.Error()
+		return
+	}
 	if err := q.actions.SaveEdit(entry, message, disposition); err != nil {
 		q.notice = err.Error()
 		return

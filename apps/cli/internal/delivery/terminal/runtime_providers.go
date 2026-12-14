@@ -104,7 +104,7 @@ func (m *modelConfigScreens) openProviderConfig(provider models.Provider) {
 	}
 	form.Behavior.Keys = base.DefaultFormKeys()
 	var dialog *base.Dialog
-	clearKey := func() { keyField.SetText("") }
+	clearKey := func() { keyField.Reset("") }
 	dismiss := func() {
 		clearKey()
 		if m.providerDialog == dialog {
@@ -163,9 +163,9 @@ func providerEndpointFields(provider models.Provider) (*base.Select[formChange],
 		{Label: "Clear endpoint", Value: formChangeClear},
 	})
 	baseChoice.Choose(baseMode)
-	endpointDraft := &providerEndpointDraft{policy: provider.Endpoint()}
+	policy := provider.Endpoint()
 	baseField := base.NewText(base.TextConfig{
-		Placeholder: endpointDraft.policy.Example, Initial: baseURL,
+		Label: providerEndpointLabel(policy, baseURL), Placeholder: policy.Example, Initial: baseURL,
 		Check: func(value string) error {
 			if selected, ok := baseChoice.Chosen(); !ok || !selected.Value.SetsValue() {
 				return nil
@@ -173,11 +173,9 @@ func providerEndpointFields(provider models.Provider) (*base.Select[formChange],
 			if err := requiredText(value); err != nil {
 				return err
 			}
-			return endpointDraft.policy.ValidateOverride(strings.TrimSpace(value))
+			return policy.ValidateOverride(strings.TrimSpace(value))
 		},
 	})
-	endpointDraft.field = baseField
-	endpointDraft.Set(baseURL)
 	return baseChoice, baseField
 }
 
@@ -210,26 +208,20 @@ func providerKeyFields(provider models.Provider) (*base.Select[formChange], *bas
 	return keyChoice, keyField
 }
 
-type providerEndpointDraft struct {
-	policy flamemodel.EndpointPolicy
-	field  *base.Text
-}
-
-func (d *providerEndpointDraft) Set(value string) {
-	d.field.SetText(value)
+func providerEndpointLabel(policy flamemodel.EndpointPolicy, value string) string {
 	label := "Endpoint URL"
 	switch {
-	case d.policy.AppendsPath != "":
-		label += " (SDK appends " + d.policy.AppendsPath + ")"
-		if effective := d.policy.EffectivePath(strings.TrimSpace(value)); effective != "" {
+	case policy.AppendsPath != "":
+		label += " (SDK appends " + policy.AppendsPath + ")"
+		if effective := policy.EffectivePath(strings.TrimSpace(value)); effective != "" {
 			label += format.Separator + effective
 		}
-	case d.policy.RequiredSuffix != "":
-		label += " (must end with " + d.policy.RequiredSuffix + ")"
-	case d.policy.Example != "":
+	case policy.RequiredSuffix != "":
+		label += " (must end with " + policy.RequiredSuffix + ")"
+	case policy.Example != "":
 		label += " (complete API base)"
 	}
-	d.field.SetLabel(label)
+	return label
 }
 
 func providerUpdate(providerID string, baseMode formChange, baseURL string, keyMode formChange, apiKey string) (models.UpdateProvider, error) {

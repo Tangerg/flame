@@ -2,13 +2,13 @@ package terminal
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/extensions/latex"
 	"github.com/Tangerg/oolong/extensions/markdown"
-	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -69,8 +69,8 @@ type markdownBlock struct {
 	details    entryDisclosure
 	doc        *markdown.Snapshot
 	source     string
-	render     content.Renderer
-	diagnostic kit.Stack
+	render     markdown.IncrementalRenderer
+	diagnostic error
 }
 
 func newMarkdownBlock(theme kit.Theme, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
@@ -79,7 +79,7 @@ func newMarkdownBlock(theme kit.Theme, look markdown.Look, speaker string, kind 
 		details = disclosureExpanded
 		look.Text, look.Strong = theme.Muted, theme.Subtle
 	}
-	return &markdownBlock{theme: theme, speaker: speaker, render: look.Renderer(), details: details}
+	return &markdownBlock{theme: theme, speaker: speaker, render: look.Incremental(), details: details}
 }
 
 func (m *markdownBlock) setSource(ctx context.Context, source string) {
@@ -87,23 +87,7 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 		return
 	}
 	m.source = source
-	var earlier grid.Drawable
-	if m.doc != nil {
-		earlier = m.doc
-	}
-	body, err := m.render(ctx, source, earlier)
-	m.doc = nil
-	if body != nil {
-		snapshot, ok := body.(*markdown.Snapshot)
-		if !ok {
-			panic("terminal: markdown renderer returned a foreign body")
-		}
-		m.doc = snapshot
-	}
-	m.diagnostic = nil
-	if err != nil {
-		m.report(err)
-	}
+	m.doc, m.diagnostic = m.render(ctx, source, m.doc)
 }
 
 func (m *markdownBlock) heading() text.Line {
@@ -117,11 +101,7 @@ func (m *markdownBlock) heading() text.Line {
 }
 
 func (m *markdownBlock) report(err error) {
-	var lines []text.Line
-	for line := range strings.SplitSeq(err.Error(), "\n") {
-		lines = append(lines, text.Of(line, m.theme.Danger))
-	}
-	m.diagnostic = append(m.diagnostic, text.NewBlock(text.BlockConfig{Lines: lines, Wrap: true}))
+	m.diagnostic = errors.Join(m.diagnostic, err)
 }
 
 func (m *markdownBlock) view() kit.Stack {
@@ -134,7 +114,11 @@ func (m *markdownBlock) view() kit.Stack {
 		blocks = append(blocks, m.doc)
 	}
 	if m.diagnostic != nil {
-		blocks = append(blocks, m.diagnostic)
+		var lines []text.Line
+		for line := range strings.SplitSeq(m.diagnostic.Error(), "\n") {
+			lines = append(lines, text.Of(line, m.theme.Danger))
+		}
+		blocks = append(blocks, text.NewBlock(text.BlockConfig{Lines: lines, Wrap: true}))
 	}
 	return kit.Stack{heading, kit.Indent{Body: blocks, Left: 2}, kit.Gap(1)}
 }

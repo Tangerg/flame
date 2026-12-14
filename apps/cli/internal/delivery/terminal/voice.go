@@ -39,8 +39,6 @@ func (a *app) startVoice() error {
 	if a.stack.hasModal() || a.prompts.parked() != nil || a.operations.Active(sessionChangeOperation) {
 		return errors.New("return to the prompt before dictating")
 	}
-	a.operations.Cancel(completionOperation)
-	a.dismissCompletion()
 	if !a.shell.PromptFocused() && !a.shell.FocusPrompt() {
 		return errors.New("could not focus the prompt")
 	}
@@ -49,13 +47,13 @@ func (a *app) startVoice() error {
 }
 
 func (a *app) captureVoice(editor *base.Editor, current func() bool, notify func(string)) error {
-	revision := editor.Revision()
+	target := editor.Target()
 	finish := make(chan struct{})
 	v := &voiceCapture{finish: finish}
 	content := scene.NewElement(scene.ElementConfig{
 		Focusable: func() bool { return true },
 		Handle: func(event scene.Event) scene.EventResult {
-			if key, ok := event.Input().(input.Key); ok && key.Down() {
+			if key, ok := event.Input().(input.Key); ok && key.Transition == input.Press {
 				switch {
 				case key.Is(input.Esc, 0):
 					v.dialog.Dismiss()
@@ -102,7 +100,7 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, notify func
 			})
 		})
 	}, func(value string, err error) {
-		canInsert := v.dialog.Foreground() && current() && editor.Revision() == revision
+		canInsert := v.dialog.Foreground() && current() && target.Current(editor)
 		v.dialog.Dismiss()
 		switch {
 		case err != nil:

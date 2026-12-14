@@ -198,9 +198,8 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 	if d.target == (agentTarget{}) {
 		d.dispatchIn(d.workspace)
 	}
-	d.completion.dismiss()
 	current := a.agentDraftCurrent(d)
-	palette := a.newCommandPalette("Agent commands", func(item commandPaletteItem) {
+	palette := a.newCommandPalette("Agent commands", &d.commands, func(item commandPaletteItem) {
 		if !current() {
 			d.notice("agent selection changed · reopen commands")
 			return
@@ -223,9 +222,11 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 			d.notice("finish the current draft before entering /" + name + " arguments")
 			return
 		}
-		_ = d.editor.Element().RequestFocusFirst()
+		if !d.focusEditor() {
+			return
+		}
 		d.editor.Controller().Insert("/" + name + " ")
 	})
 	d.inputDialog = palette.dialog
-	palette.show(d.commands.paletteItems(a))
+	palette.show(d.commands.paletteItems(a, ""))
 }

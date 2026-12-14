@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -18,10 +17,10 @@ type entryOrigin struct {
 }
 
 type transcriptEntry struct {
-	content  grid.Drawable
-	document *content.StreamDocument
-	images   *program.ImageSet
-	origin   entryOrigin
+	content grid.Drawable
+	stream  *liveText
+	images  *program.ImageSet
+	origin  entryOrigin
 }
 
 func (e *transcriptEntry) disclosure() entryDisclosure {

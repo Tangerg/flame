@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -111,9 +110,9 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		box.Title = p.notice
 	case parked != nil:
 		box.Title, box.Theme.Border = "Waiting for you", p.theme.Warning
-	case p.composer.recall.offset > 0:
-		cursor := &p.composer.recall
-		box.Title = fmt.Sprintf("History %d/%d", len(cursor.entries)-cursor.offset+1, len(cursor.entries))
+	case p.composer.recall != nil:
+		offset, total := p.composer.recall.Position()
+		box.Title = fmt.Sprintf("History %d/%d", total-offset+1, total)
 	case queued > 0:
 		box.Title = fmt.Sprintf("%d queued", queued)
 	case p.busy:
@@ -141,15 +140,9 @@ func firstKey(keys *keymap.Map, action keymap.Action) string {
 }
 
 func (p *promptView) drawHints(view grid.View) {
-	width, _ := view.Size()
-	x := 0
-	hint := func(key, label string) {
-		if key == "" || x+text.Width(key)+1+text.Width(label) > width {
-			return
-		}
-		x += view.Text(x, 0, key, p.theme.Accent)
-		x += view.Text(x, 0, " "+label, p.theme.Muted) + 3
-	}
+	hints := kit.Hints{Theme: p.theme, Separator: "   "}
+	defer hints.Draw(view)
+	hint := hints.Add
 	action := func(binding keymap.Action, label string) { hint(firstKey(p.keys, binding), label) }
 	t := p.transcript
 	if t.Focused() {
@@ -208,7 +201,7 @@ func (p *promptView) drawHints(view grid.View) {
 	} else {
 		action(sendPrompt, "send")
 	}
-	if p.composer.recall.offset > 0 {
+	if p.composer.recall != nil {
 		hint("up/down", "history")
 		hint("esc", "restore")
 		return

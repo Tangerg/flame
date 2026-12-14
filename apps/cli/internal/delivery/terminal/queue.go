@@ -109,8 +109,6 @@ func countedNoun(count int, noun string) string {
 
 func (r *runs) enqueueDeferredPrompt() {
 	r.composer.replaceDraft(authoring.Message{})
-	r.tasks.operations.Cancel(completionOperation)
-	r.link.dismissCompletion()
 	snapshot := r.syncQueue()
 	label := "queued follow-up"
 	if r.runtimeChangeBlocksRunAdmission() {

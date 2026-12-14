@@ -219,7 +219,7 @@ func (m *mcpFormFlow) feedback(message string) {
 func (m *mcpFormFlow) clearSecrets() {
 	m.draft.authorization, m.draft.headers, m.draft.environment = "", "", ""
 	for _, field := range m.secretFields {
-		field.SetText("")
+		field.Reset("")
 	}
 	clear(m.secretFields)
 	m.secretFields = nil

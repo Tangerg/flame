@@ -165,8 +165,7 @@ func (c *promptComposer) editExternally() error {
 	if err != nil {
 		return err
 	}
-	message.Text = edited
-	if err := c.recoverDraft(message); err != nil {
+	if err := c.recoverDraft(message.WithText(edited)); err != nil {
 		return fmt.Errorf("prompt updated in external editor, but save session draft: %w", err)
 	}
 	c.notify("updated prompt from external editor")

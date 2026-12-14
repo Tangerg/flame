@@ -67,7 +67,7 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 }
 
 func (p *liveSearch) show() {
-	p.field.SetText("")
+	p.field.Reset("")
 	p.dialog.Show()
 }
 
@@ -85,12 +85,14 @@ func (p *liveSearch) step(delta int) {
 
 func (p *liveSearch) listen() {
 	view := p.transcript()
+	firstResult := true
 	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate) {
 		if update.Err != nil {
 			p.notify(fmt.Sprintf("search failed: %v", update.Err))
 			return
 		}
-		if update.Initial {
+		if update.Initial || firstResult {
+			firstResult = false
 			p.notify(fmt.Sprintf("%s for %q", matchCount(update.Count), update.Query))
 		}
 	})

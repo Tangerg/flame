@@ -3,13 +3,17 @@ package terminal
 import (
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 )
 
 func (a *app) Handle(event input.Event) bool {
 	a.observeAttention(event)
+	// A single press can change the focused control before its repeats arrive.
+	// Keep focus changes, dismissal and confirmation separate across controls.
+	if key, ok := event.(input.Key); ok && key.Transition == input.Repeat && (key.Code == input.Esc || key.Code == input.Tab || key.Is(input.Enter, 0)) {
+		return true
+	}
 	matched, handled := a.matchConfiguredAction(event)
 	if handled {
 		return true
@@ -29,7 +33,14 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 	route := a.stack.Element()
 	if a.stack.hasModal() {
 		keys = a.keys.global
-		if a.sessions.dashboardOpen() && a.sessions.dialog.Foreground() {
+		if a.queueEditor.dialog.Foreground() {
+			drawer := a.queueEditor.drawer
+			if drawer.Editing() {
+				keys, route = a.keys.queue.editor, drawer.editor.Element()
+			} else {
+				keys, route = a.keys.queue.list, drawer.list.Element()
+			}
+		} else if a.sessions.dashboardOpen() && a.sessions.dialog.Foreground() {
 			keys = a.keys.dashboard
 			pane := a.sessions.pane
 			route = pane.picker.Element()
@@ -39,9 +50,6 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 		}
 	}
 	matched, handled = a.keys.pending.Handle(keys, key, route.KeyboardLease().Valid, func(action keymap.Action) bool {
-		if action == voiceInput && key.Transition == input.Repeat {
-			return true
-		}
 		a.disarmConfirmation(event, action)
 		return a.handleConfiguredAction(action)
 	})
@@ -92,6 +100,9 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		return true
 	}
 	if a.stack.hasModal() {
+		if a.queueEditor.dialog.Foreground() {
+			return a.queueEditor.drawer.handleAction(action)
+		}
 		return a.sessions.dashboardOpen() && a.sessions.dialog.Foreground() && a.sessions.pane.handleDashboardAction(action)
 	}
 	if a.prompts.parked() != nil {
@@ -110,7 +121,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	}
 	switch action {
 	case sendPrompt:
-		if a.completion.handleSend() {
+		if a.completion.popup.Submit(a.completion.readyToRun()) {
 			return true
 		}
 		a.submit()
@@ -133,7 +144,7 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 	if !ok || !key.Down() || !a.shell.PromptFocused() {
 		return false
 	}
-	if a.completion.handleCompletion(key) {
+	if a.completion.popup.Handle(key) {
 		return true
 	}
 	if key.Mods != 0 {
@@ -146,7 +157,7 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 		if a.composer.Controller().Empty() && a.queueEditor.openLatest() {
 			return true
 		}
-		if a.composer.Controller().Empty() || a.composer.recall.offset > 0 {
+		if a.composer.Controller().Empty() || a.composer.recall != nil {
 			return a.composer.recallPrevious()
 		}
 	case input.Down:
@@ -258,7 +269,7 @@ func (a *app) handleEscape() bool {
 			a.composer.Controller().SelectNone()
 			return true
 		}
-		if a.composer.recall.offset > 0 {
+		if a.composer.recall != nil {
 			a.composer.leaveHistory()
 			return true
 		}
@@ -334,7 +345,7 @@ func (a *app) handleCancelGesture() {
 		return
 	}
 	if !message.IsEmpty() {
-		if err := a.retireDraft(message); err != nil {
+		if err := a.composer.moveDraftToHistory(message); err != nil {
 			a.message("draft clear blocked: " + err.Error())
 			return
 		}
@@ -346,14 +357,6 @@ func (a *app) handleCancelGesture() {
 		return
 	}
 	a.runs.cancel()
-}
-
-func (a *app) retireDraft(message authoring.Message) error {
-	if err := a.composer.moveDraftToHistory(message); err != nil {
-		return err
-	}
-	a.completion.dismiss()
-	return nil
 }
 
 func (a *app) handleSessionAction(action keymap.Action) bool {

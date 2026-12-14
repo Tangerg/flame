@@ -18,7 +18,6 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/term"
@@ -187,7 +186,6 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		settings:       cfg.settings.Clone(),
 		options:        cfg.options,
 		appearance:     appearance,
-		commands:       newCommandCatalog(),
 		attention:      newAttentionCenter(),
 		keys:           keyRouter{keyBindings: cfg.keyBindings},
 	}
@@ -201,7 +199,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		report: a.reportWorkbenchIssue, link: a, transcript: func() *transcriptView { return a.transcript },
 		status: a.status, header: a.header, activity: a.activity,
 	}
-	a.tasks = taskRunner{operations: a.operations, dispatch: loop.Dispatcher(), scene: loop.Scene(), settled: func() { a.runs.drainQueue() }}
+	a.tasks = taskRunner{loop: loop, operations: a.operations, dispatch: loop.Dispatcher(), scene: loop.Scene(), settled: func() { a.runs.drainQueue() }}
 	a.runs.tasks = a.tasks
 	a.composer = &promptComposer{
 		composerContent: composerContent{ctx: cfg.context, attachments: cfg.attachments, validate: a.validateMessageCapabilities},
@@ -237,11 +235,17 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.configureComposer(appearance, cfg.keyBindings.editor, cfg.initialDraft)
 	a.configureCompletion(appearance)
 	a.buildInterface(appearance, cfg.keyBindings.editor)
-	a.composer.observe = a.composer.Controller().Session().Subscribe(func(base.ChangeMap) {
-		a.composer.recall.reset()
+	stopCompletion := a.completion.popup.Bind(a.composer.Controller(), a.completion.lookup)
+	stopDraft := a.composer.Controller().Session().Subscribe(func(base.ChangeMap) {
+		if !a.composer.recalling {
+			a.composer.recall = nil
+		}
 		a.composer.scheduleDraftPersistence()
-		a.completion.refreshCompletion()
 	})
+	a.composer.stopObserving = func() {
+		stopCompletion()
+		stopDraft()
+	}
 	a.runs.prompt, a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompt, a.prompts, a.queueEditor, a.composer
 	a.buildSessionPicker(appearance.theme, appearance.glyphs, cfg.replayPolicy)
 	a.steering = &steerDesk{
@@ -327,7 +331,7 @@ func (a *app) configureComposer(appearance terminalAppearance, keys *keymap.Map,
 
 func (a *app) configureCompletion(appearance terminalAppearance) {
 	a.completion = newPromptCompletion(promptCompletionConfig{
-		editor: &a.composer.composerContent, files: a.composer.localFileCompletion, slot: completionOperation,
+		editor: &a.composer.composerContent, files: a.composer.localFileCompletion,
 		tasks: a.tasks, commands: &a.commands, theme: appearance.theme, glyphs: appearance.glyphs,
 		notify:       a.message,
 		availability: func(name string) extensions.CommandAvailability { return a.commands.availability(name, a) },
@@ -348,19 +352,14 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 	a.completion.prompt = a.prompt
 	a.prompt.completion = a.completion
 	a.prompt.queue = a.queueView
-	a.shell = newShellView(a.header, a.transcript, a.activity, a.queueView, a.status, a.prompt)
-	a.wireTranscript(a.transcript)
 	a.stack.preview = func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: a.Handle(event.Input())} }
-	workbench := scene.NewGroup(scene.GroupConfig{
-		Overlay: true,
-		Element: scene.ElementConfig{Preview: a.stack.preview},
-		Items:   []scene.Item{{Element: a.shell.Element(), Size: layout.Flex(1)}, {Element: a.completion.Element(), Size: layout.Flex(1)}},
-	})
-	a.stack.SetContent(workbench.Element())
+	a.shell = newShellView(a.header, a.transcript, a.activity, a.queueView, a.status, a.prompt, a.stack.preview)
+	a.wireTranscript(a.transcript)
+	a.stack.SetContent(a.shell.Element())
 
 	a.queueEditor = newQueueEditor(queueEditorConfig{
 		queue: a.queue, session: &a.lifecycle.state, run: a.runs, view: a.queueView,
-		stack: &a.stack, theme: theme, glyphs: glyphs, keys: editorKeys, clip: a.loop.Clipboard(),
+		stack: &a.stack, theme: theme, glyphs: glyphs, keys: a.keys.queue, clip: a.loop.Clipboard(),
 	})
 	a.contextEditors = &contextEditing{stack: &a.stack, theme: theme, glyphs: glyphs, clipboard: a.loop.Clipboard(), notify: a.message}
 	a.prompts = a.interruptForms(a.runs, theme, glyphs)
@@ -371,7 +370,7 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 		a.composer.replaceDraft(message)
 		a.shell.FocusPrompt()
 	})
-	a.palette = a.newCommandPalette("Commands", a.chooseCommand)
+	a.palette = a.newCommandPalette("Commands", &a.commands, a.chooseCommand)
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
 	a.confirm = &confirmPrompt{stack: &a.stack, theme: theme, glyphs: glyphs, session: &a.lifecycle.state}
 	a.reader = newReaderSurface(readerSurfaceConfig{
@@ -420,8 +419,8 @@ func (a *app) Close(ctx context.Context) error {
 	if a.screens.mcp.form != nil {
 		a.screens.mcp.closeMCPForm(a.screens.mcp.form)
 	}
-	if a.composer.observe != nil {
-		a.composer.observe()
+	if a.composer.stopObserving != nil {
+		a.composer.stopObserving()
 	}
 	a.composer.drafts.cancel()
 	closeErr = errors.Join(closeErr, a.composer.persistDraft())
@@ -450,7 +449,7 @@ func (a *app) submit() {
 	}
 	if name, arg, command := parseSlashCommand(message.Text); command {
 		a.runCommand(name, arg, func() {
-			a.composer.replaceDraft(authoring.Message{Attachments: message.Attachments})
+			a.composer.replaceDraft(message.WithText(""))
 		})
 		return
 	}
@@ -488,8 +487,6 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 	a.sessions.dismissCatalog()
 	a.screens.options.models.dialog.Dismiss()
 	a.composer.replaceDraft(authoring.Message{})
-	a.operations.Cancel(completionOperation)
-	a.completion.dismiss()
 	if !a.runs.drainQueue() {
 		a.runs.syncQueue()
 	}
@@ -517,8 +514,6 @@ func (a *app) message(label string) {
 }
 
 func (a *app) terminalClosed() bool { return a.closed }
-
-func (a *app) dismissCompletion() { a.completion.dismiss() }
 
 func (a *app) currentTranscript() *transcriptView { return a.transcript }
 

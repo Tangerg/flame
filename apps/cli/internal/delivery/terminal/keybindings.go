@@ -12,7 +12,74 @@ import (
 	"github.com/Tangerg/oolong/ui/core/keymap"
 )
 
+const (
+	agentSwitch        keymap.Action = "agent-switch"
+	agentBack          keymap.Action = "agent-back"
+	agentWorkspace     keymap.Action = "agent-workspace"
+	agentWorktree      keymap.Action = "agent-worktree"
+	agentAttach        keymap.Action = "agent-attach"
+	agentOpenAfterSend keymap.Action = "agent-open-after-send"
+	agentGroup         keymap.Action = "agent-group"
+	agentStop          keymap.Action = "agent-stop"
+	agentFavorite      keymap.Action = "agent-favorite"
+	agentRename        keymap.Action = "agent-rename"
+	agentPending       keymap.Action = "agent-pending"
+	agentMore          keymap.Action = "agent-more"
+)
+
+func dashboardKeys() *keymap.Map {
+	keys := &keymap.Map{}
+	bind := func(action keymap.Action, key input.Chord) {
+		keys.Bind(action, key)
+		keys.SetPressOnly(action, true)
+	}
+	bind(agentSwitch, input.Chord{Code: input.Tab})
+	bind(agentBack, input.Chord{Code: input.Esc})
+	bind(agentAttach, input.Ctrl.Rune('o'))
+	bind(agentWorkspace, input.Ctrl.Rune('l'))
+	bind(agentWorktree, input.Ctrl.Rune('w'))
+	bind(agentOpenAfterSend, input.Ctrl.Rune('s'))
+	bind(agentGroup, input.Ctrl.Rune('g'))
+	bind(agentStop, input.Ctrl.Rune('x'))
+	bind(agentFavorite, input.Ctrl.Rune('t'))
+	bind(agentRename, input.Ctrl.Rune('r'))
+	bind(agentPending, input.Ctrl.Rune('y'))
+	bind(agentMore, input.Alt.Rune('l'))
+	return keys
+}
+
+type queueKeys struct {
+	list, editor *keymap.Map
+}
+
+func queueBindings() queueKeys {
+	list := &keymap.Map{}
+	list.Bind(base.SelectNext, input.Chord{Rune: 'j'})
+	list.Bind(base.SelectPrev, input.Chord{Rune: 'k'})
+	list.Bind(queueLater, input.Chord{Rune: 'J'})
+	list.Bind(queueEarlier, input.Chord{Rune: 'K'})
+	list.Bind(queueEdit, input.Chord{Code: input.Enter})
+	list.Bind(queueEdit, input.Chord{Rune: 'e'})
+	list.Bind(queueRemove, input.Chord{Rune: 'x'})
+	list.Bind(queueRemove, input.Chord{Code: input.Delete})
+	list.Bind(queueRemove, input.Chord{Code: input.Backspace})
+	list.Bind(queueSend, input.Chord{Rune: 's'})
+	list.Bind(queueSend, input.Ctrl.With(input.Enter))
+	list.Bind(base.Close, input.Chord{Code: input.Esc})
+	list.Bind(base.Close, input.Chord{Rune: 'q'})
+	for _, action := range []keymap.Action{queueEarlier, queueLater, queueEdit, queueRemove, queueSend, base.Close} {
+		list.SetPressOnly(action, true)
+	}
+	editor := base.DefaultEditorKeys()
+	editor.Bind(queueSend, input.Ctrl.With(input.Enter))
+	editor.SetPressOnly(queueSend, true)
+	editor.Bind(base.Cancel, input.Chord{Code: input.Esc})
+	editor.SetPressOnly(base.Cancel, true)
+	return queueKeys{list: list, editor: editor}
+}
+
 type keyBindings struct {
+	queue       queueKeys
 	editor      *keymap.Map
 	application *keymap.Map
 	global      *keymap.Map
@@ -24,7 +91,8 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		editor:      base.DefaultEditorKeys(),
 		application: &keymap.Map{},
 		global:      &keymap.Map{},
-		dashboard:   &keymap.Map{},
+		dashboard:   dashboardKeys(),
+		queue:       queueBindings(),
 	}
 	parsed, err := keybinding.Parse(configured.Keys)
 	if err != nil {
@@ -32,21 +100,31 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 	}
 	for _, binding := range parsed {
 		action := keymap.Action(binding.Action)
-		bindings.editor.Rebind(action, binding.Sequences...)
-		bindings.application.Rebind(action, binding.Sequences...)
+		repeat := slices.Contains([]keymap.Action{insertNewline, scrollPageUp, scrollPageDown, scrollTop, scrollBottom, nextMatch, previousMatch, historyPrevious, historyNext}, action)
+		bind := func(keys *keymap.Map) {
+			keys.Rebind(action, binding.Sequences...)
+			keys.SetPressOnly(action, !repeat)
+		}
+		bind(bindings.editor)
+		bind(bindings.application)
 		switch action {
 		case cancelRun, quitApp, voiceInput:
-			bindings.global.Rebind(action, binding.Sequences...)
-			bindings.dashboard.Rebind(action, binding.Sequences...)
-		case showDashboard, commandPalette, newSession, searchTranscript, sendPrompt, insertNewline:
-			bindings.dashboard.Rebind(action, binding.Sequences...)
+			bind(bindings.global)
+			bind(bindings.queue.list)
+			bind(bindings.dashboard)
+			bind(bindings.queue.editor)
+		case sendPrompt, insertNewline:
+			bind(bindings.dashboard)
+			bind(bindings.queue.editor)
+		case showDashboard, commandPalette, newSession, searchTranscript:
+			bind(bindings.dashboard)
 		}
 	}
 	return bindings, nil
 }
 
 func (k keyBindings) setResolver(resolve keymap.Resolver) {
-	for _, keys := range []*keymap.Map{k.editor, k.application, k.global, k.dashboard} {
+	for _, keys := range []*keymap.Map{k.editor, k.application, k.global, k.dashboard, k.queue.list, k.queue.editor} {
 		if keys != nil {
 			keys.SetResolver(resolve)
 		}

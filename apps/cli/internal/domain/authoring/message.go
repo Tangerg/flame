@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
@@ -12,9 +13,17 @@ const (
 	MaxMessageTextBytes   = 4 << 20
 )
 
+// PlacedAttachment records a file occurrence at a byte boundary in the
+// message text. The local file and its inline placement have distinct lifetimes.
+type PlacedAttachment struct {
+	Attachment `json:"file"`
+	Offset     int  `json:"offset"`
+	SpaceAfter bool `json:"spaceAfter"`
+}
+
 type Message struct {
-	Text        string       `json:"text"`
-	Attachments []Attachment `json:"attachments"`
+	Text        string             `json:"text"`
+	Attachments []PlacedAttachment `json:"attachments"`
 }
 
 func (m Message) ValidateForSend() error {
@@ -36,7 +45,12 @@ func (m Message) ValidateDraft() error {
 	}
 	ids := make(map[string]struct{}, len(m.Attachments))
 	paths := make(map[string]struct{}, len(m.Attachments))
+	last := 0
 	for i, attachment := range m.Attachments {
+		if attachment.Offset < last || attachment.Offset > len(m.Text) || attachment.Offset < len(m.Text) && !utf8.RuneStart(m.Text[attachment.Offset]) {
+			return fmt.Errorf("message attachment %d: invalid text position", i+1)
+		}
+		last = attachment.Offset
 		if err := attachment.Validate(); err != nil {
 			return fmt.Errorf("message attachment %d: %w", i+1, err)
 		}
@@ -69,3 +83,17 @@ func (m Message) HasTextInput() bool { return strings.TrimSpace(m.Text) != "" }
 func (m Message) HasInput() bool { return m.HasTextInput() || len(m.Attachments) != 0 }
 
 func (m Message) IsEmpty() bool { return m.Text == "" && len(m.Attachments) == 0 }
+
+// WithText replaces the entire plain-text body. An external rewrite or a
+// consumed command provides no correspondence to the old insertion points.
+func (m Message) WithText(value string) Message {
+	out := m.Clone()
+	if value != m.Text {
+		out.Text = value
+		for i := range out.Attachments {
+			out.Attachments[i].Offset = 0
+			out.Attachments[i].SpaceAfter = true
+		}
+	}
+	return out
+}

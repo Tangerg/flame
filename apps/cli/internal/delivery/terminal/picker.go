@@ -12,14 +12,13 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const pickerDetailGap = 3
-
 type picker[T any] struct {
 	theme  kit.Theme
 	glyphs kit.Glyphs
 	*kit.Picker[T]
 	total     func() int
 	indicator func(T) text.Line
+	matched   func(T) []int
 	label     func(T) string
 	detail    func(T) string
 	hint      string
@@ -67,37 +66,12 @@ func (p *picker[T]) footer(frame scene.Frame) {
 }
 
 func (p *picker[T]) row(view grid.View, _ int, item T, match fuzzy.Match, selected bool) {
-	width, _ := view.Size()
-	if width <= 0 {
-		return
-	}
-	base := p.theme.Text
-	prefixWidth := text.Width(p.glyphs.Marker) + 1
-	if selected {
-		base = base.Merge(p.theme.Selection)
-		view.Fill(view.Bounds(), p.theme.Selection)
-		view.Text(0, 0, p.glyphs.Marker, base.Merge(p.theme.Accent))
-	}
-	accent := base.Merge(p.theme.Accent)
+	row := base.DefaultCompletionRenderer{Marker: p.glyphs.Marker}
 	if p.indicator != nil {
-		prefixWidth += p.indicator(item).Draw(view, prefixWidth, 0)
+		row.Indicator = p.indicator(item)
 	}
-	if width <= prefixWidth {
-		return
+	if p.matched != nil {
+		match.At = p.matched(item)
 	}
-	label := p.label(item)
-	shown := text.Highlight(label, match.At, base, accent).Truncate(width-prefixWidth, p.glyphs.Ellipsis)
-	used := shown.Draw(view, prefixWidth, 0)
-	room := width - prefixWidth - used - pickerDetailGap
-	if room <= text.Width(p.glyphs.Ellipsis) {
-		return
-	}
-	var offsets []int
-	for _, at := range match.At {
-		if at > len(label) {
-			offsets = append(offsets, at-len(label)-1)
-		}
-	}
-	detail := text.Highlight(p.detail(item), offsets, base.Merge(p.theme.Subtle), accent).Truncate(room, p.glyphs.Ellipsis)
-	detail.Draw(view, width-detail.Width(), 0)
+	row.DrawRow(view, base.Candidate{Label: p.label(item), Detail: p.detail(item), Matched: match.At}, selected, p.theme.Look(p.glyphs))
 }

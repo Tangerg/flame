@@ -112,8 +112,8 @@ func (b *sessionBrowser) refreshPreview() {
 	selected, ok := b.pane.picker.Current()
 	if d.previewWorkspace != selected.Workspace.Path {
 		d.previewWorkspace = selected.Workspace.Path
-		if d.target.sessionID != "" {
-			d.completion.dismiss()
+		if d.target.sessionID != "" && d.previewID == selected.ID {
+			d.completion.popup.Refresh()
 		}
 	}
 	if d.previewID != selected.ID {

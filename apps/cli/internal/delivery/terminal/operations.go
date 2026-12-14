@@ -48,7 +48,6 @@ var (
 	resumeSettlementOperation     = exclusiveSlot("")
 	resumeRecoveryOperation       = exclusiveSlot("")
 	ownershipSettlementOperation  = exclusiveSlot("")
-	completionOperation           = latestSlot()
 	searchOperation               = latestSlot()
 	readerSearchOperation         = latestSlot()
 	readerDocumentOperation       = latestSlot()
@@ -154,26 +153,35 @@ func (o *operationOwner) goWithPolicy(
 	work func(context.Context, *operationLease),
 ) bool {
 	o.mu.Lock()
-	if o.closed {
-		o.mu.Unlock()
+	defer o.mu.Unlock()
+	ctx, cancel := context.WithCancel(o.ctx)
+	lease := o.admitLocked(policy, slot, cancel)
+	if lease == nil {
+		cancel()
 		return false
 	}
-	if previous := o.active[slot.key]; previous != nil {
-		if !slot.replaceRunning {
-			o.mu.Unlock()
-			return false
-		}
-		previous.cancel()
-	}
-	ctx, cancel := context.WithCancel(o.ctx)
-	lease := &operationLease{key: slot.key, policy: policy, cancel: cancel}
-	o.active[slot.key] = lease
 	o.wg.Go(func() {
 		defer o.Release(lease)
 		work(ctx, lease)
 	})
-	o.mu.Unlock()
 	return true
+}
+
+// A stream must join the wait group in the same critical section as
+// admission, before Close can start waiting for the workers.
+func (o *operationOwner) admitLocked(policy operationPolicy, slot operationSlot, cancel context.CancelFunc) *operationLease {
+	if o.closed {
+		return nil
+	}
+	if previous := o.active[slot.key]; previous != nil {
+		if !slot.replaceRunning {
+			return nil
+		}
+		previous.cancel()
+	}
+	lease := &operationLease{key: slot.key, policy: policy, cancel: cancel}
+	o.active[slot.key] = lease
+	return lease
 }
 
 func (o *operationOwner) Current(lease *operationLease) bool {
@@ -280,6 +288,7 @@ func (o *operationOwner) Failure() error {
 }
 
 type taskRunner struct {
+	loop       *program.Runtime
 	scene      program.Scene
 	operations *operationOwner
 	dispatch   program.Dispatcher
@@ -313,12 +322,21 @@ func (r taskRunner) admissionMutation[T any](slot operationSlot, work func(conte
 }
 
 func runTask[T any](r taskRunner, policy operationPolicy, slot operationSlot, work func(context.Context) (T, error), apply func(T, error)) bool {
-	return r.operations.goWithPolicy(policy, slot, func(ctx context.Context, lease *operationLease) {
-		result, err := work(ctx)
-		if context.Cause(ctx) != nil {
-			return
-		}
-		_ = r.deliver(ctx, func() {
+	scope, err := r.loop.NewScope(program.ScopeConfig{Context: r.operations.ctx})
+	if err != nil {
+		r.operations.failDelivery(err)
+		return false
+	}
+	r.operations.mu.Lock()
+	lease := r.operations.admitLocked(policy, slot, scope.Close)
+	r.operations.mu.Unlock()
+	if lease == nil {
+		scope.Close()
+		return false
+	}
+	_, err = scope.Start(program.Work[T]{
+		Run: work,
+		Apply: func(result T, err error) {
 			if !r.operations.Release(lease) {
 				return
 			}
@@ -326,6 +344,48 @@ func runTask[T any](r taskRunner, policy operationPolicy, slot operationSlot, wo
 			if policy.runAdmission == runAdmissionAfterSettlement {
 				r.settled()
 			}
-		})
+		},
+		Discard: func(value T, err error) error {
+			r.operations.Release(lease)
+			return discardTaskResult(value, err)
+		},
 	})
+	if err != nil {
+		r.operations.Release(lease)
+		r.operations.failDelivery(err)
+		return false
+	}
+	return true
+}
+
+// A suggestion belongs to the requesting control. Its cancellation must
+// revoke delivery even after the worker has returned.
+func (r taskRunner) lookup[T any](read func(context.Context) (T, error), apply func(T, error)) func() {
+	scope, err := r.loop.NewScope(program.ScopeConfig{Context: r.operations.ctx})
+	if err == nil {
+		_, err = scope.Start(program.Work[T]{
+			Run: read,
+			Apply: func(value T, err error) {
+				defer scope.Close()
+				apply(value, err)
+			},
+			Discard: discardTaskResult[T],
+		})
+		if err == nil {
+			return scope.Close
+		}
+		scope.Close()
+	}
+	var zero T
+	apply(zero, err)
+	return nil
+}
+
+// Register disposal so the program joins cancelled work on shutdown. A
+// revoked result is irrelevant to the control, but a worker panic is not.
+func discardTaskResult[T any](_ T, err error) error {
+	if errors.Is(err, program.ErrTaskAborted) {
+		return err
+	}
+	return nil
 }

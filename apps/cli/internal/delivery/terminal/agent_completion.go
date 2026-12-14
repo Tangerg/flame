@@ -17,7 +17,7 @@ func (d *agentDashboard) targetWorkspace() string {
 
 func (d *agentDashboard) configureCompletion(a *app) {
 	d.completion = newPromptCompletion(promptCompletionConfig{
-		editor: &d.editor, tasks: a.tasks, slot: latestSlot(), commands: &d.commands,
+		editor: &d.editor, tasks: a.tasks, commands: &d.commands,
 		theme: a.sessions.theme, glyphs: a.sessions.glyphs, notify: d.notice,
 		availability: func(name string) extensions.CommandAvailability { return d.commands.availability(name, a) },
 		files:        func() fileCompletion { return d.fileCompletion(a.runtime) },
@@ -25,9 +25,7 @@ func (d *agentDashboard) configureCompletion(a *app) {
 }
 
 func (d *agentDashboard) observeEditor() {
-	d.stopEditing = d.editor.Controller().Session().Subscribe(func(base.ChangeMap) {
-		d.completion.refreshCompletion()
-	})
+	d.stopEditing = d.completion.popup.Bind(d.editor.Controller(), d.completion.lookup)
 }
 
 func (d *agentDashboard) fileCompletion(runtime Workspaces) fileCompletion {
@@ -67,7 +65,7 @@ func (d *agentDashboard) fileCompletion(runtime Workspaces) fileCompletion {
 }
 
 func (d *agentDashboard) insertPath(file string, token base.Token) error {
-	d.editor.Controller().Replace(token.Line, token.Start-len(token.Trigger.Prefix), token.End, file)
+	d.editor.Controller().Replace(token.Line, token.PrefixStart(), token.End, file)
 	return nil
 }
 
@@ -79,7 +77,7 @@ func (d *agentDashboard) insertReference(file string, token base.Token) error {
 	}) >= 0 {
 		value = "\"" + strings.NewReplacer("\\", "\\\\", "\"", "\\\"").Replace(file) + "\""
 	}
-	if token.End == len(strings.Split(editor.Text(), "\n")[token.Line]) {
+	if token.EndsLine(editor) {
 		value += " "
 	}
 	editor.Replace(token.Line, token.Start, token.End, value)

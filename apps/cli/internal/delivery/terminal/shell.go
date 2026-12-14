@@ -54,7 +54,7 @@ type shellView struct {
 	prompt     *promptView
 }
 
-func newShellView(header *sessionHeader, transcript *transcriptView, activity *activityView, prompts *queueView, status *statusView, authoredPrompt *promptView) *shellView {
+func newShellView(header *sessionHeader, transcript *transcriptView, activity *activityView, prompts *queueView, status *statusView, authoredPrompt *promptView, preview func(scene.Event) scene.EventResult) *shellView {
 	s := &shellView{transcript: transcript, prompt: authoredPrompt}
 	// Modal focus belongs to this pane for the life of the shell. A Runtime
 	// refresh can replace its contents while a dialog still has the keyboard.
@@ -76,9 +76,10 @@ func newShellView(header *sessionHeader, transcript *transcriptView, activity *a
 			{Key: "queue", Element: scene.NewElement(scene.Passive(prompts))},
 			{Key: "status", Element: scene.NewElement(scene.Passive(status))},
 			{Key: promptPaneKey, Element: authoredPrompt.Element()},
+			{Element: authoredPrompt.completion.panel.Element()},
 		},
 		Element: scene.ElementConfig{
-			Handle: func(event scene.Event) scene.EventResult {
+			Preview: preview, Handle: func(event scene.Event) scene.EventResult {
 				key, ok := event.Input().(input.Key)
 				if !ok || !key.Down() || key.Code != input.Tab {
 					return scene.EventResult{}
@@ -98,11 +99,13 @@ func newShellView(header *sessionHeader, transcript *transcriptView, activity *a
 			if density.usesMinimalPrompt() {
 				sizes[5] = layout.Fixed(1)
 			}
-			slots := make([]layout.Slot, len(items))
-			for i, item := range items {
+			slots := make([]layout.Slot, len(sizes))
+			for i, item := range items[:len(sizes)] {
 				slots[i] = layout.Slot{Size: sizes[i], Of: item.Element}
 			}
-			return (layout.Flow{Axis: layout.Down}).Rects(space, slots)
+			areas := (layout.Flow{Axis: layout.Down}).Rects(space, slots)
+			anchor := areas[len(areas)-1]
+			return append(areas, authoredPrompt.completion.area(image.Rect(0, 0, space.X, anchor.Min.Y)))
 		},
 	})
 	return s

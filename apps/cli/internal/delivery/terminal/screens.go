@@ -68,7 +68,6 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.plugins = &pluginScreens{screenHost: host, service: a.runtime, workbench: a.workbench, views: cfg.pluginViews.views, viewsChanged: func() {
 		a.confirm.withdrawUnavailable()
 		a.registerCommands()
-		a.completion.refreshCompletion()
 	}}
 	a.screens.authoringContext = &agentDocumentScreens{screenHost: host, service: a.runtime}
 }

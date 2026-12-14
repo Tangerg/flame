@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
@@ -43,7 +42,7 @@ func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, auth
 	if err != nil {
 		return authoring.SteerDraft{}, authoring.Message{}, err
 	}
-	message := authoring.Message{Text: instruction, Attachments: slices.Clone(draft.Attachments)}
+	message := draft.WithText(instruction)
 	if err := s.composer.validate(message); err != nil {
 		return authoring.SteerDraft{}, authoring.Message{}, err
 	}

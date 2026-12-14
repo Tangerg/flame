@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/oolong/extensions/highlight"
@@ -35,7 +34,19 @@ type readerTarget interface {
 
 func (d readerDocument) readerDocument() readerDocument { return d }
 
+type readerSectionKey struct {
+	title   string
+	style   toolSectionStyle
+	ordinal int
+}
+
+type readerSection struct {
+	key  readerSectionKey
+	body grid.Drawable
+}
+
 type readerPane struct {
+	sections  map[readerSectionKey]base.BlockID
 	theme     kit.Theme
 	glyphs    kit.Glyphs
 	syntax    highlight.Renderer
@@ -63,6 +74,8 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 	keys.Bind(readerNext, input.Chord{Code: input.F3})
 	keys.Bind(readerPrevious, input.Shift.With(input.F3))
 	keys.Bind(readerCopy, input.Alt.Rune('c'))
+	keys.SetPressOnly(readerFind, true)
+	keys.SetPressOnly(readerCopy, true)
 	r := &readerPane{
 		theme: theme, glyphs: glyphs, syntax: syntax, clipboard: clipboard,
 		keys: keys,
@@ -92,28 +105,35 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 		r.title = "Transcript entry"
 	}
 	r.detail = strings.TrimSpace(document.Detail)
-	var blocks []grid.Drawable
+	var blocks []readerSection
+	counts := make(map[readerSectionKey]int)
 	presentation := blockPresentation{Theme: r.theme, Glyphs: r.glyphs, Syntax: r.syntax}
 	for _, section := range document.Sections {
 		rendered := renderToolSections(presentation, []toolSection{section}, fullToolDetail)
 		for _, block := range rendered {
-			blocks = append(blocks, newReaderSectionBlock(r.theme, section.Title, block))
+			key := readerSectionKey{title: section.Title, style: section.Style}
+			counts[key]++
+			key.ordinal = counts[key]
+			blocks = append(blocks, readerSection{key: key, body: newReaderSectionBlock(r.theme, section.Title, block)})
 		}
 	}
 	if len(blocks) == 0 {
-		blocks = append(blocks, &kit.Entry{Theme: r.theme, Body: kit.NewParagraph("No content is available for this entry.", r.theme.Text)})
+		blocks = append(blocks, readerSection{body: &kit.Entry{Theme: r.theme, Body: kit.NewParagraph("No content is available for this entry.", r.theme.Text)}})
 	}
 	r.resetContent(blocks, placement)
 	r.selection.Clear()
 }
 
-func (r *readerPane) resetContent(blocks []grid.Drawable, placement readerPlacement) {
+func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacement) {
 	var anchor base.ReadingAnchor
-	section := -1
+	var anchored bool
+	previous := r.sections
+	r.sections = make(map[readerSectionKey]base.BlockID, len(blocks))
 	if r.content != nil {
-		if placement == readerKeepsPlace {
-			anchor, _ = r.content.ReadingAnchor()
-			section = slices.Index(r.content.BlockIDs(), anchor.Point.Content)
+		// At the top a directory refresh must expose newly prepended entries.
+		// An active match, a scrolled viewport or following the end has its own anchor.
+		if placement == readerKeepsPlace && (r.scroll.Offset() != 0 || r.scroll.FollowingEnd() || r.search.Query() != "") {
+			anchor, anchored = r.content.ReadingAnchor()
 		}
 		r.content.Close()
 	}
@@ -130,23 +150,26 @@ func (r *readerPane) resetContent(blocks []grid.Drawable, placement readerPlacem
 	})
 	r.surface, r.content = view, view.Controller()
 	r.scroll, r.selection = r.content.Scroll(), r.content.Selection()
-	var target base.BlockID
-	for i, block := range blocks {
-		item, err := r.content.Add(block)
+	targets := make(map[base.BlockID]base.BlockID, len(blocks))
+	for _, block := range blocks {
+		item, err := r.content.Add(block.body)
 		if err != nil {
 			panic(err)
 		}
-		if i == section {
-			target = item.ID()
+		r.sections[block.key] = item.ID()
+		if id, ok := previous[block.key]; ok {
+			targets[id] = item.ID()
 		}
 	}
-	if placement == readerAtTop || !r.content.RestoreReading(anchor, target) {
+	if !anchored || !r.content.RestoreReading(anchor, targets[anchor.Point.Content]) {
 		r.scroll.ToTop()
 	}
-	view.Element().SetPaint(r.drawBody)
+	if placement == readerKeepsPlace && r.search.Query() != "" {
+		r.search.Restore(r.content, &r.search, targets)
+	}
 	if err := r.group.Set(
 		scene.Item{Size: layout.Fixed(1), Element: scene.NewElement(scene.ElementConfig{Paint: r.drawHeading})},
-		scene.Item{Size: layout.Flex(1), Element: view.Element()},
+		scene.Item{Size: layout.Flex(1), Element: view.Element(), Paint: r.drawBody},
 	); err != nil {
 		panic(err)
 	}
@@ -166,11 +189,12 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 	body := frame.Sub(grid.Area(0, 0, width, max(height-1, 0)))
 	window := r.surface.Draw(body)
 	footer := frame.Sub(grid.Area(0, max(height-1, 0), width, min(height, 1)))
-	label := r.footerAt(window.Content.Height(), window.BodyFrom-window.Content.StartRow(), max(height-1, 1), width)
+	label := r.footerAt(window.Content, window.BodyFrom-window.Content.StartRow(), max(height-1, 1), width)
 	kit.Label{Text: label, Style: r.theme.Subtle, Align: layout.End, Ellipsis: r.glyphs.Ellipsis}.Draw(footer.View)
 }
 
-func (r *readerPane) footerAt(total, offset, window, width int) string {
+func (r *readerPane) footerAt(content base.TranscriptLayout, offset, window, width int) string {
+	total := content.Height()
 	if r.copyNotice != "" {
 		return r.copyNotice
 	}
@@ -188,7 +212,7 @@ func (r *readerPane) footerAt(total, offset, window, width int) string {
 	percent := min((last*100)/total, 100)
 	search := ""
 	if r.search.Query() != "" {
-		search = " · " + matchCount(r.content.MatchCount(r.content.Layout()))
+		search = " · " + matchCount(r.content.MatchCount(content))
 	}
 	full := fmt.Sprintf("rows %d-%d/%d · %d%%%s · ctrl+f search · alt+c copy · esc close", first, last, total, percent, search)
 	if text.Width(full) <= width {

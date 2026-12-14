@@ -43,8 +43,7 @@ func (t *transcriptView) ensureSelection() {
 	if !t.scroll.FollowingEnd() && t.selectVisibleEdge(true) {
 		return
 	}
-	ids := t.content.BlockIDs()
-	t.content.SetCurrent(ids[len(ids)-1])
+	t.content.SetCurrent(t.content.BlockAt(t.content.Len() - 1))
 }
 
 func (t *transcriptView) selectVisibleEdge(bottom bool) bool {
@@ -68,10 +67,9 @@ func (t *transcriptView) moveTurn(direction int, atTop bool) bool {
 	if first, _ := t.content.Visible(); atTop && first != 0 {
 		selected = first
 	}
-	ids := t.content.BlockIDs()
-	start := slices.Index(ids, selected)
-	for i := start + direction; i >= 0 && i < len(ids); i += direction {
-		id := ids[i]
+	start := t.content.BlockIndex(selected)
+	for i := start + direction; i >= 0 && i < t.content.Len(); i += direction {
+		id := t.content.BlockAt(i)
 		entry := t.entries[id]
 		if _, user := entry.content.(*userMessageBlock); user && t.history.root(entry.origin.run) {
 			if atTop {
@@ -179,9 +177,13 @@ func (t *transcriptView) copySource(source string) {
 
 func (t *transcriptView) copySelection() {
 	value, err := t.selection.Text(t.content.Layout())
-	if err == nil {
-		t.copy(value)
+	if err != nil {
+		if t.onCopy != nil {
+			t.onCopy(err)
+		}
+		return
 	}
+	t.copy(value)
 }
 
 func (t *transcriptView) copy(value string) {

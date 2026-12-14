@@ -125,7 +125,7 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 		return PendingSteer{}, err
 	}
 	pending.attachmentDigest = digest
-	if !slices.Equal(sourceDraft.Attachments, pending.draft.Message.Attachments) {
+	if !slices.EqualFunc(sourceDraft.Attachments, pending.draft.Message.Attachments, func(a, b authoring.PlacedAttachment) bool { return a.Attachment == b.Attachment }) {
 		return PendingSteer{}, errors.New("pending steer does not own the source draft attachments")
 	}
 	if err := sourceDraft.ValidateDraft(); err != nil {
@@ -209,7 +209,7 @@ func (s *Store) RejectPendingSteer(
 	return update.draft.Clone(), nil
 }
 
-func mergeSteerAttachments(current authoring.Message, rejected []authoring.Attachment) authoring.Message {
+func mergeSteerAttachments(current authoring.Message, rejected []authoring.PlacedAttachment) authoring.Message {
 	current = current.Clone()
 	seenIDs := make(map[string]struct{}, len(current.Attachments)+len(rejected))
 	seenPaths := make(map[string]struct{}, len(current.Attachments)+len(rejected))
@@ -224,6 +224,7 @@ func mergeSteerAttachments(current authoring.Message, rejected []authoring.Attac
 		if _, duplicate := seenPaths[attachment.Path]; duplicate {
 			continue
 		}
+		attachment.Offset = len(current.Text)
 		current.Attachments = append(current.Attachments, attachment)
 		seenIDs[attachment.ID] = struct{}{}
 		seenPaths[attachment.Path] = struct{}{}

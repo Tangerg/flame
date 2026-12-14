@@ -67,7 +67,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	})
 	r.pane.openSearch = func() {
 		if r.dialog.Open() {
-			r.searchField.SetText("")
+			r.searchField.Reset("")
 			r.searchDialog.Show()
 		}
 	}

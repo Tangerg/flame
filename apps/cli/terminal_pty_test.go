@@ -90,7 +90,7 @@ func requireTerminalModeLifecycle(t *testing.T, binary string, hosted hostedTest
 		Name: "mouse", On: "\x1b[?1003h\x1b[?1006h", Off: "\x1b[?1006l\x1b[?1003l",
 	})
 	assertOptionalTerminalMode(t, transcript, test.keyboardMode, ptytest.Mode{
-		Name: "keyboard", On: "\x1b[>5u", Off: "\x1b[<u",
+		Name: "keyboard", On: "\x1b[>7u", Off: "\x1b[<u",
 	})
 }
 
@@ -216,13 +216,7 @@ func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
 	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
 	open := func(flags ...string) *ptytest.Session {
 		t.Helper()
-		session, err := ptytest.Start(t.Context(), ptytest.Config{
-			Size: ptytest.Size{Cols: 96, Rows: 28}, Env: environment,
-		}, binary, append(flags, "--mouse=false", "--notifications=false")...)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = session.Close() })
+		session := launchTerminalPTY(t, binary, ptytest.Size{Cols: 96, Rows: 28}, environment, append(flags, "--mouse=false", "--notifications=false")...)
 		waitForVisibleTerminalText(t, session, "Flame CLI")
 		return session
 	}
@@ -374,7 +368,11 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 	provider, dispatched := runtimefixture.HoldModelCall(t)
 	hosted := startTestRuntime(t, provider)
 	connection := observePTYRuntime(t, hosted.endpoint)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 26}, nil, "--cwd", t.TempDir(), "--notifications=false")
+	config := filepath.Join(t.TempDir(), "queue.yaml")
+	if err := os.WriteFile(config, []byte("keys:\n  newline: ['f4']\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 26}, nil, "--cwd", t.TempDir(), "--notifications=false", "--config", config)
 	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
 	writeTerminalInput(t, session, "start a long run\r")
 	select {
@@ -394,7 +392,7 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 	waitForVisibleTerminalText(t, session, "second draft discarded")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "edit discarded", "first draft", "second draft")
-	writeTerminalInput(t, session, "ke")
+	writeTerminalInput(t, session, "\x1b[120;1:2uke")
 	waitForVisibleTerminalText(t, session, "enter save", "Editing queued prompt", "first draft")
 	writeTerminalInput(t, session, "\x1f\x1f checked")
 	waitForVisibleTerminalText(t, session, "first draft checked", "enter save")
@@ -407,7 +405,12 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 	}
 	writeTerminalInput(t, session, "e")
 	waitForVisibleTerminalText(t, session, "first draft", "enter save")
-	writeTerminalInput(t, session, " saved\r")
+	writeTerminalInput(t, session, " saved\x1bOSextra line")
+	edit := waitForVisibleTerminalText(t, session, "first draft saved", "extra line", "f4 newline")
+	if strings.Contains(strings.Join(edit.Rows(), "\n"), "savedextra line") {
+		t.Fatal("configured newline did not split the queued draft")
+	}
+	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "queued prompt updated", "first draft saved", "second draft")
 	quitInteractiveSession(t, session)
 }
@@ -1685,7 +1688,12 @@ func startTerminalPTY(t *testing.T, binary string, hosted hostedTestRuntime, siz
 		environment = map[string]string{"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8"}
 	}
 	env := append(terminalTestEnvironment(t, environment), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.endpoint)
-	session, err := ptytest.Start(t.Context(), ptytest.Config{Size: size, Env: env}, binary, append([]string{"--workspace", hosted.workspace}, flags...)...)
+	return launchTerminalPTY(t, binary, size, env, append([]string{"--workspace", hosted.workspace}, flags...)...)
+}
+
+func launchTerminalPTY(t *testing.T, binary string, size ptytest.Size, env []string, flags ...string) *ptytest.Session {
+	t.Helper()
+	session, err := ptytest.Start(t.Context(), ptytest.Config{Size: size, Env: env}, binary, flags...)
 	if err != nil {
 		t.Fatal(err)
 	}
