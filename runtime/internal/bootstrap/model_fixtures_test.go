@@ -136,3 +136,12 @@ func clonedToolResults(messages []chat.Message) []chat.ToolResult {
 	}
 	return results
 }
+
+func toolBatchResponse(finish chat.FinishReason, calls []chat.ToolCall) (*chat.Response, error) {
+	parts := make([]chat.Part, 0, len(calls))
+	for _, call := range calls {
+		parts = append(parts, chat.NewToolCallPart(call))
+	}
+	message := chat.NewAssistantMessage(parts...)
+	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: finish}, nil)
+}
