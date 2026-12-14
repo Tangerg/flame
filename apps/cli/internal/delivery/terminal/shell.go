@@ -131,7 +131,7 @@ func (s *shellView) SetTranscript(transcript *transcriptView) {
 	s.transcript.pane = nil
 	s.transcript = transcript
 	transcript.mount(s.pane)
-	if s.TranscriptFocused() && transcript.selected == nil {
+	if s.TranscriptFocused() && transcript.selectedID() == 0 {
 		s.FocusPrompt()
 	}
 }

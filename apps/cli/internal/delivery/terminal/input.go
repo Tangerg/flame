@@ -25,19 +25,30 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 	if !ok || !key.Down() {
 		return false, false
 	}
-	modal := a.stack.hasModal()
-	if modal {
-		a.prompt.SetPendingKeySequence("")
+	keys := a.keys.application
+	route := a.stack.Element()
+	if a.stack.hasModal() {
+		keys = a.keys.global
+		if a.sessions.dashboardOpen() && a.sessions.dialog.foreground() {
+			keys = a.keys.dashboard
+			pane := a.sessions.pane
+			route = pane.picker.Element()
+			if pane.dashboard.editor.Element().FocusedWithin() {
+				route = pane.dashboard.editor.Element()
+			}
+		}
 	}
-	matched, handled, pending := a.keys.route(key, modal, a.stack.Element().KeyboardLease().Valid, func(action keymap.Action) bool {
+	matched, handled = a.keys.pending.Handle(keys, key, route.KeyboardLease().Valid, func(action keymap.Action) bool {
 		if action == voiceInput && key.Transition == input.Repeat {
 			return true
 		}
 		a.disarmConfirmation(event, action)
 		return a.handleConfiguredAction(action)
 	})
-	if !modal {
-		a.prompt.SetPendingKeySequence(pending)
+	if keys == a.keys.application {
+		a.prompt.SetPendingKeySequence(pendingKeySequenceHint(keys, a.keys.pending.Keys()))
+	} else {
+		a.prompt.SetPendingKeySequence("")
 	}
 	return matched, handled
 }
@@ -77,7 +88,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		return true
 	}
 	if a.stack.hasModal() {
-		return false
+		return a.sessions.dashboardOpen() && a.sessions.dialog.foreground() && a.sessions.pane.handleDashboardAction(action)
 	}
 	if a.prompts.parked() != nil {
 		switch action {
@@ -330,7 +341,7 @@ func (a *app) retireDraft(message authoring.Message) error {
 	if err := a.composer.moveDraftToHistory(message); err != nil {
 		return err
 	}
-	a.completion.popup.Dismiss()
+	a.completion.dismiss()
 	return nil
 }
 

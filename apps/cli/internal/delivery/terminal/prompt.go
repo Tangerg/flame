@@ -164,7 +164,7 @@ func (p *promptView) drawHints(view grid.View) {
 			}
 		}
 		hint(firstKey(t.keys, transcriptPrompt), target)
-		if t.selected != nil {
+		if t.selectedID() != 0 {
 			details := t.selectedDisclosure()
 			switch details {
 			case disclosureCollapsed:

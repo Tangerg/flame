@@ -20,10 +20,8 @@ type transcriptSearch struct {
 }
 
 type transcriptSearchCursor struct {
-	blockID           base.BlockID
-	rowOffset, column int
-	index             int
-	present           bool
+	point base.TextPoint
+	index int
 }
 
 func newTranscriptSearch() transcriptSearch {
@@ -51,43 +49,27 @@ func (t *transcriptView) StepMatch(delta int) bool {
 }
 
 func (s *transcriptSearch) matchIndex(layout base.TranscriptLayout, matches []base.Match) int {
-	if len(matches) == 0 || !s.cursor.present {
+	if len(matches) == 0 {
 		return 0
 	}
-	best := -1
-	var bestRowDistance, bestColumnDistance uint
-	for index, match := range matches {
-		id, offset, ok := layout.At(match.Row)
-		if !ok || id != s.cursor.blockID {
-			continue
+	if at, valid := layout.Caret(s.cursor.point); valid {
+		for index, match := range matches {
+			if match.Row == at.Row && len(match.Spans) > 0 && match.Spans[0].Col == at.Col {
+				return index
+			}
 		}
-		column := 0
-		if len(match.Spans) > 0 {
-			column = match.Spans[0].Col
-		}
-		rowDistance := unsignedDistance(offset, s.cursor.rowOffset)
-		columnDistance := unsignedDistance(column, s.cursor.column)
-		if best < 0 || rowDistance < bestRowDistance ||
-			(rowDistance == bestRowDistance && columnDistance < bestColumnDistance) {
-			best, bestRowDistance, bestColumnDistance = index, rowDistance, columnDistance
-		}
-	}
-	if best >= 0 {
-		return best
 	}
 	return min(s.cursor.index, len(matches)-1)
 }
 
 func (s *transcriptSearch) rememberCursor(layout base.TranscriptLayout, match base.Match, index int) {
-	id, offset, ok := layout.At(match.Row)
-	s.cursor = transcriptSearchCursor{blockID: id, rowOffset: offset, column: match.Spans[0].Col, index: index, present: ok}
-}
-
-func unsignedDistance(left, right int) uint {
-	if left < right {
-		left, right = right, left
+	s.cursor = transcriptSearchCursor{index: index}
+	if len(match.Spans) == 0 {
+		return
 	}
-	return uint(left) - uint(right)
+	if hit, ok := layout.Hit(base.Point{Row: match.Row, Col: match.Spans[0].Col}); ok {
+		s.cursor.point = hit.Start
+	}
 }
 
 type liveSearch struct {

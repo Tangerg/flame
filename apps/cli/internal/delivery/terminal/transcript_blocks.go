@@ -31,8 +31,7 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 		if isPendingQuestion {
 			state = liveEntry
 		}
-		id := t.place(item, state)
-		t.entries[id].origin = entryOrigin{run: block.RunID, block: block.ID, part: part}
+		id := t.place(&transcriptEntry{content: item, origin: entryOrigin{run: block.RunID, block: block.ID, part: part}}, state)
 		if isPendingQuestion {
 			t.pendingQuestions[key] = trackedQuestion{runID: block.RunID, id: id, block: question}
 		}
@@ -75,8 +74,7 @@ func (t *transcriptView) placeTool(block conversation.Block, state transcriptEnt
 		state = liveEntry
 		t.activeToolGroup = entry
 	}
-	entry.id = t.place(tool, state)
-	t.entries[entry.id].origin = entryOrigin{run: block.RunID, block: block.ID}
+	entry.id = t.place(&transcriptEntry{content: tool, origin: entryOrigin{run: block.RunID, block: block.ID}}, state)
 	return liveTool{toolEntry: entry}, nil
 }
 

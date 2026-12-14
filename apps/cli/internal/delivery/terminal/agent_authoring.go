@@ -47,7 +47,7 @@ func (d *agentDashboard) attachFile(path string) error {
 	if err != nil {
 		return err
 	}
-	d.editor.attach(insertion.item)
+	d.editor.attach(insertion.item, nil)
 	d.notice(insertion.notice())
 	return nil
 }

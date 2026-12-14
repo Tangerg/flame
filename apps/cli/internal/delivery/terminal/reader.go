@@ -306,7 +306,7 @@ func (r *readerPane) handleMouse(mouse input.Mouse, handled, delivered bool) {
 			r.interruptSelectionGesture()
 		}
 	case input.MouseDrag:
-		if mouse.Button != input.ButtonLeft || !delivered {
+		if !mouse.Drags(input.ButtonLeft) || !delivered {
 			r.interruptSelectionGesture()
 		}
 	case input.MouseUp:
@@ -317,11 +317,11 @@ func (r *readerPane) handleMouse(mouse input.Mouse, handled, delivered bool) {
 }
 
 func (r *readerPane) releaseSelectionGesture(mouse input.Mouse, delivered bool) {
-	owned := mouse.Button == input.ButtonLeft && r.selectionGesture.release()
-	if mouse.Button != input.ButtonLeft {
+	if !mouse.Releases(input.ButtonLeft) {
 		r.interruptSelectionGesture()
+		return
 	}
-	if owned && delivered && r.selection.Active() {
+	if r.selectionGesture.release() && delivered && r.selection.Active() {
 		r.copy()
 	}
 }

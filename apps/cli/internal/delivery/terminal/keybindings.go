@@ -18,6 +18,7 @@ type keyBindings struct {
 	editor      *keymap.Map
 	application *keymap.Map
 	global      *keymap.Map
+	dashboard   *keymap.Map
 }
 
 func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
@@ -25,6 +26,7 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		editor:      base.DefaultEditorKeys(),
 		application: &keymap.Map{},
 		global:      &keymap.Map{},
+		dashboard:   &keymap.Map{},
 	}
 	parsed, err := keybinding.Parse(configured.Keys)
 	if err != nil {
@@ -34,15 +36,19 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		action := keymap.Action(binding.Action)
 		bindings.editor.Rebind(action, binding.Sequences...)
 		bindings.application.Rebind(action, binding.Sequences...)
-		if action == cancelRun || action == quitApp || action == voiceInput {
+		switch action {
+		case cancelRun, quitApp, voiceInput:
 			bindings.global.Rebind(action, binding.Sequences...)
+			bindings.dashboard.Rebind(action, binding.Sequences...)
+		case showDashboard, commandPalette, newSession, searchTranscript, sendPrompt, insertNewline:
+			bindings.dashboard.Rebind(action, binding.Sequences...)
 		}
 	}
 	return bindings, nil
 }
 
 func (k keyBindings) setResolver(resolve keymap.Resolver) {
-	for _, keys := range []*keymap.Map{k.editor, k.application, k.global} {
+	for _, keys := range []*keymap.Map{k.editor, k.application, k.global, k.dashboard} {
 		if keys != nil {
 			keys.SetResolver(resolve)
 		}
@@ -50,21 +56,8 @@ func (k keyBindings) setResolver(resolve keymap.Resolver) {
 }
 
 type keyRouter struct {
-	application        *keymap.Map
-	global             *keymap.Map
-	applicationPending keymap.Matcher
-	globalPending      keymap.Matcher
-}
-
-func (k *keyRouter) route(key input.Key, modal bool, current func() bool, handle func(keymap.Action) bool) (matched, handled bool, pending string) {
-	if modal {
-		k.applicationPending.Clear()
-		matched, handled = k.globalPending.Handle(k.global, key, current, handle)
-		return matched, handled, ""
-	}
-	k.globalPending.Clear()
-	matched, handled = k.applicationPending.Handle(k.application, key, current, handle)
-	return matched, handled, pendingKeySequenceHint(k.application, k.applicationPending.Keys())
+	keyBindings
+	pending keymap.Matcher
 }
 
 func formatKeyBindings(keys *keymap.Map, action keymap.Action, separator string) string {

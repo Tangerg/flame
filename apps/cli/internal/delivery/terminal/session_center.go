@@ -56,8 +56,8 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		center.picker.hint = "loaded sessions"
 		center.picker.indicator = center.agentIndicator
 		center.picker.search = func(query string) {
-			center.showAgentMatches(query)
-			center.picker.items.Select(0)
+			rows, pattern := dashboard.matches(center.catalog.items, query)
+			center.picker.items.Reset(pattern, rows, center.picker.itemText)
 		}
 	}
 	return center
@@ -66,16 +66,12 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 func (s *sessionCenterPane) SetCatalog(catalog sessionCatalog) {
 	s.catalog = catalog
 	if s.dashboard != nil {
-		s.showAgentMatches(s.picker.query.Controller().Text())
+		rows, _ := s.dashboard.matches(catalog.items, s.picker.query.Controller().Text())
+		s.picker.total = len(catalog.items)
+		s.picker.items.SetItems(rows, s.picker.itemText)
 		return
 	}
 	s.picker.SetItems(catalog.items)
-}
-
-func (s *sessionCenterPane) showAgentMatches(query string) {
-	rows, pattern := s.dashboard.matches(s.catalog.items, query)
-	s.picker.items.SetPattern(pattern)
-	s.picker.setMatches(rows, len(s.catalog.items))
 }
 
 func (s *sessionCenterPane) Element() scene.Element {
@@ -193,7 +189,6 @@ func (s *sessionCenterPane) Handle(event input.Event) bool {
 	if key.Mods != input.Alt {
 		return false
 	}
-	s.picker.cancelPress()
 	if key.Rune == 'l' {
 		if s.loadMore != nil {
 			s.loadMore()

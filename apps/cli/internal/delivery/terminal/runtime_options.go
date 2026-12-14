@@ -89,14 +89,14 @@ func (o *runOptionScreens) dismissModelPicker() {
 }
 
 func (o *runOptionScreens) refreshModelPicker() {
-	presentation := o.models.dialog.Identity()
-	if presentation == nil {
+	presentation := o.models.dialog.Controller().Presentation()
+	if !presentation.Valid() {
 		return
 	}
 	o.tasks.session(pickerCatalogOperation,
 		func(ctx context.Context) ([]protocol.Model, error) { return o.service.ListModels(ctx) },
 		func(models []protocol.Model, err error) {
-			if !presentation.current(o.models.dialog.Identity()) {
+			if !presentation.Valid() {
 				return
 			}
 			if err != nil && len(models) == 0 {

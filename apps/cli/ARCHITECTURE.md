@@ -60,15 +60,22 @@ Domain contains no I/O interfaces and no `context.Context`. A narrow port is dec
 
 CLI Domain types are behavior-rich only for CLI-owned invariants. A draft, queue, replay intent, or selection owner validates its state and exposes legal transitions. Runtime snapshots, protocol values, render rows, and command inputs remain typed data; wrapping them in getters does not create a domain model.
 
-Oolong's Editor owns completion tokens, including their line and byte range. The
-terminal captures those tokens for asynchronous candidates and reads the current
-Editor token before acceptance; moving to an identical token on another line
-cannot accept the earlier offer. The foreground prompt and the dashboard's
-`/attach` command use the local attachment resolver. Dashboard references and
-file inspection commands use one ranked page of Runtime file names and insert
-only text. A target change retires the lookup even if the new editor token
-is identical. Transcript rendering and hit testing consume
-Oolong's layout snapshot instead of maintaining another geometry owner.
+Oolong's Editor owns completion tokens and atomic text elements. Completion
+owns the pending request, dismissal and acceptance. A new query revokes the
+previous result even for identical text. Terminal delivery owns the lookup and
+the decision to insert a path, a reference or an attachment. Dashboard drafts
+retain captured content, caret and local payloads within one edit session.
+Only the projected message crosses the authoring boundary.
+
+The foreground prompt and the dashboard's `/attach` command use the local
+attachment resolver. Dashboard references and file inspection commands use
+one ranked page of Runtime file names and insert only text. A target change
+retires the lookup even if the new editor token is identical.
+
+Oolong's Transcript owns the current item and reading coordinates. A stream
+document publishes body revisions for source changes, folding and media
+completion. Terminal delivery maps those items to Runtime entries and owns
+turn navigation, settled group retention and the decision to resume following.
 
 ## Runtime path
 

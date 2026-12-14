@@ -72,8 +72,14 @@ func (b *sessionBrowser) dismissCatalog() {
 
 func (b *sessionBrowser) stopCatalogReads() {
 	if b.pane != nil && b.pane.dashboard != nil {
-		b.pane.dashboard.saveDraft()
-		b.pane.dashboard.completion.dismiss()
+		d := b.pane.dashboard
+		if d.stopEditing != nil {
+			d.stopEditing()
+			d.stopEditing = nil
+			d.saveDraft()
+			b.agentEdits.Reset("")
+		}
+		d.completion.dismiss()
 		b.pane.dashboard.inputDialog.Dismiss()
 	}
 	b.tasks.operations.Cancel(sessionPreviewOperation)
@@ -131,12 +137,14 @@ func (b *sessionBrowser) startCatalogRead(slot operationSlot, intent sessionCata
 				b.catalogNotice("could not load sessions: " + err.Error())
 				return
 			}
-			b.pane.SetCatalog(catalog)
 			if intent == openSessionCatalog {
+				if d := b.pane.dashboard; d != nil {
+					d.observeEditor()
+				}
 				b.dialog.Show()
 			}
+			b.pane.SetCatalog(catalog)
 			if b.dashboardOpen() {
-				b.refreshPreview()
 				if intent == openSessionCatalog && len(b.pendingOpenings()) > 0 {
 					b.catalogNotice("pending new agents · ctrl+y review")
 				}

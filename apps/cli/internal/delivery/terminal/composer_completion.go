@@ -18,34 +18,10 @@ import (
 
 const fileCompletionPrefix = "@"
 
-type completionGate struct {
-	suppressed *base.Token
-}
-
-func (c *completionGate) Allow(query base.Token) bool {
-	if c.suppressed == nil {
-		return true
-	}
-	if *c.suppressed == query {
-		return false
-	}
-	c.Reset()
-	return true
-}
-
-func (c *completionGate) Suppress(query base.Token) {
-	c.suppressed = &query
-}
-
-func (c *completionGate) Reset() {
-	c.suppressed = nil
-}
-
 type promptCompletion struct {
 	promptCompletionConfig
 	popup  *base.Completion
 	group  *scene.Group
-	gate   completionGate
 	prompt *promptView
 }
 
@@ -74,15 +50,10 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 	keys := base.DefaultCompletionKeys()
 	keys.Bind(base.Accept, input.Chord{Code: input.Enter})
 	p.popup = base.NewCompletion(base.CompletionConfig{
-		Look: p.theme.Look(p.glyphs), Keys: keys,
+		Look: p.theme.Look(p.glyphs), Keys: keys, ClickAccept: true,
 		Renderer:     completionRows{marker: p.glyphs.Marker},
 		CurrentToken: p.currentToken,
 		Accept: func(candidate base.Candidate, token base.Token) {
-			// Acceptance closes both halves of completion: Oolong has already
-			// dismissed the list, while the application must retire its async
-			// producer so an older file lookup cannot reopen the accepted token.
-			p.tasks.operations.Cancel(p.slot)
-			p.gate.Reset()
 			if token.Trigger.Prefix == fileCompletionPrefix {
 				if err := p.files().accept(candidate.Text, token); err != nil {
 					p.notify(err.Error())
@@ -95,10 +66,7 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 				value += " "
 			}
 			editor.Replace(token.Line, token.Start, token.End, value)
-			if query, ok := p.currentToken(); ok {
-				p.gate.Suppress(query)
-				p.popup.Dismiss()
-			}
+			p.popup.Do(base.Dismiss)
 		},
 	})
 	return p
@@ -108,16 +76,15 @@ func (c *promptCompletion) refreshCompletion() {
 	c.tasks.operations.Cancel(c.slot)
 	token, ok := c.currentToken()
 	if !ok {
-		c.gate.Reset()
 		c.popup.Dismiss()
 		return
 	}
-	if !c.gate.Allow(token) {
-		c.popup.Dismiss()
+	request, start := c.popup.Begin(token)
+	if !start {
 		return
 	}
 	if token.Trigger.Prefix == fileCompletionPrefix {
-		c.completeFiles(token)
+		c.completeFiles(request, token)
 		return
 	}
 	found := c.commands.find(token.Query)
@@ -130,13 +97,12 @@ func (c *promptCompletion) refreshCompletion() {
 		}
 		candidates = append(candidates, completionCandidate(token, match.Command.Name, detail, match.At))
 	}
-	c.popup.Offer(token, candidates)
+	c.popup.Resolve(request, candidates)
 }
 
 func (c *promptCompletion) dismiss() {
 	c.tasks.operations.Cancel(c.slot)
 	c.popup.Dismiss()
-	c.gate.Reset()
 }
 
 func (c *promptCompletion) currentToken() (base.Token, bool) {
@@ -154,24 +120,19 @@ func (c *promptCompletion) currentToken() (base.Token, bool) {
 	if token.Line != 0 {
 		return base.Token{}, false
 	}
-	// Attachment chips are not part of the command's text.
-	before := editor.Text()[:token.Start-len(commandPrefix)]
-	offset := 0
-	for _, chip := range editor.Elements() {
-		if chip.Line != 0 || chip.End > len(before) {
-			break
+	prefix := editor.Session().Capture(0, token.Start-len(commandPrefix))
+	before := prefix.Project(func(_ base.ElementID, kind base.ElementKind, label string) string {
+		if kind == fileElement {
+			return ""
 		}
-		if strings.TrimSpace(before[offset:chip.Start]) != "" {
-			return base.Token{}, false
-		}
-		offset = chip.End
-	}
-	return token, strings.TrimSpace(before[offset:]) == ""
+		return label
+	})
+	return token, strings.TrimSpace(before) == ""
 }
 
 func (c *promptCompletion) handleSend() bool {
 	if !c.popup.Open() {
-		return false
+		return c.popup.Pending()
 	}
 	if c.readyToRun() {
 		return !c.popup.Dismiss()
@@ -179,43 +140,43 @@ func (c *promptCompletion) handleSend() bool {
 	return c.popup.Do(base.Accept)
 }
 
-func (c *promptCompletion) handleCompletion(event input.Event) bool {
-	_, wasOpen := c.popup.Token()
-	handled := c.popup.Handle(event)
-	if !handled || !wasOpen || c.popup.Open() {
-		return handled
+func (c *promptCompletion) handleCompletion(key input.Key) bool {
+	pending := c.popup.Pending()
+	if pending && key.Is(input.Tab, 0) {
+		return true
 	}
-	if query, ok := c.currentToken(); ok {
-		c.gate.Suppress(query)
-	} else {
-		c.gate.Reset()
+	if !c.popup.Handle(key) {
+		return false
+	}
+	if pending && !c.popup.Pending() {
+		c.tasks.operations.Cancel(c.slot)
 	}
 	return true
 }
 
-func (c *promptCompletion) completeFiles(query base.Token) {
-	if !c.popup.Dismiss() {
-		return
-	}
+func (c *promptCompletion) completeFiles(request base.CompletionRequest, query base.Token) {
 	files := c.files()
-	c.tasks.session(c.slot,
+	started := c.tasks.session(c.slot,
 		func(ctx context.Context) ([]base.Candidate, error) { return files.search(ctx, query) },
 		func(candidates []base.Candidate, err error) {
-			if current, ok := c.currentToken(); !ok || query != current || !c.gate.Allow(query) {
-				return
-			}
 			if err != nil {
-				c.popup.Dismiss()
-				c.notify(err.Error())
+				if c.popup.Resolve(request, nil) {
+					c.notify(err.Error())
+				}
 				return
 			}
-			c.popup.Offer(query, candidates)
+			c.popup.Resolve(request, candidates)
 		},
 	)
+	if !started {
+		c.popup.Resolve(request, nil)
+	}
 }
 
 func (c *promptComposer) localFileCompletion() fileCompletion {
-	return c.localFiles("workspace files", "tab attach", c.acceptAttachmentCompletion)
+	return c.localFiles("workspace files", "tab attach", func(path string, token base.Token) error {
+		return c.addAttachment(path, &token)
+	})
 }
 
 func (c *composerContent) localFiles(title, hint string, accept func(string, base.Token) error) fileCompletion {

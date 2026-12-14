@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -38,7 +37,8 @@ type sessionBrowser struct {
 	catalogIntent         sessionCatalogIntent
 	catalogRefreshPending bool
 	deliveries            map[string]*agentDelivery
-	agentDrafts           map[agentTarget]authoring.Message
+	agentDrafts           map[agentTarget]composerDraft
+	agentEdits            base.EditSession
 
 	runtime      Runtime
 	workbench    *workbench.Store
@@ -76,7 +76,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	b.pane.rename = b.openSessionRename
 	b.pane.delete = b.openSessionDelete
 	if dashboard != nil {
-		b.pane.picker.selectionChanged = b.previewSelected
+		b.pane.picker.items.Subscribe(b.refreshPreview)
 	}
 	b.dialog = newPresentationDialog(b.stack, kit.DialogConfig{
 		Behavior: base.DialogConfig{

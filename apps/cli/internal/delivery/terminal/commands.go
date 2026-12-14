@@ -212,7 +212,7 @@ func (a *app) runCommand(name, argument string, accept func()) {
 		return
 	}
 	a.operations.Cancel(completionOperation)
-	a.completion.popup.Dismiss()
+	a.completion.dismiss()
 	registration.run(argument, accept)
 }
 

@@ -4,9 +4,6 @@ import (
 	"errors"
 	"image"
 
-	"github.com/Tangerg/oolong/ui/core/layout"
-	"github.com/Tangerg/oolong/ui/core/scene"
-
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
@@ -55,13 +52,16 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 		SendNow:    q.sendQueuedNow,
 		Dismiss:    func() { q.dialog.Dismiss() },
 	})
-	body := scene.NewGroup(scene.GroupConfig{Items: []scene.Item{{Element: q.drawer.Element(), Size: layout.Flex(1)}}, Element: scene.ElementConfig{Preview: func(event scene.Event) scene.EventResult {
-		if cfg.stack.preview != nil {
-			return cfg.stack.preview(event)
-		}
-		return scene.EventResult{}
-	}}})
-	q.dialog = base.NewDialog(base.DialogConfig{Title: "Queue", Content: body.Element(), Place: func(space image.Point) image.Rectangle { return q.drawer.Place(space).In(space) }, Dismissed: func() { cfg.stack.Dismiss(q.dialog.Element()); q.drawer.Closed() }})
+	q.dialog = base.NewDialog(base.DialogConfig{
+		Title:   "Queue",
+		Content: q.drawer.Element(),
+		Preview: cfg.stack.preview,
+		Place:   func(space image.Point) image.Rectangle { return q.drawer.Place(space).In(space) },
+		Dismissed: func() {
+			cfg.stack.Dismiss(q.dialog.Element())
+			q.drawer.Closed()
+		},
+	})
 	return q
 }
 

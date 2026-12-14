@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -43,7 +44,6 @@ type transcriptView struct {
 	details          bool
 	clipboard        base.Clipboard
 	entrance         grid.Drawable
-	selected         *transcriptEntryID
 	entries          map[transcriptEntryID]*transcriptEntry
 	press            pointerPress[transcriptPressTarget]
 	onCopy           func(error)
@@ -115,7 +115,7 @@ func toggleAll[T grid.Drawable](t *transcriptView) entryDisclosure {
 			t.projectEntry(id)
 		}
 	}
-	if t.Focused() && t.selected != nil && slices.Contains(entries, *t.selected) {
+	if t.Focused() && slices.Contains(entries, t.selectedID()) {
 		t.revealSelected()
 	}
 	return next
@@ -174,14 +174,11 @@ func (t *transcriptView) Draw(frame scene.Frame) {
 }
 
 func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
-	if t.selected == nil {
+	id, current := t.content.Current()
+	if !current {
 		return
 	}
-	entry := t.entries[*t.selected]
-	if entry == nil {
-		return
-	}
-	top, height, ok := window.Content.Extent(entry.nativeID)
+	top, height, ok := window.Content.Extent(id)
 	if !ok || window.Content.Width() <= transcriptEntryInset {
 		return
 	}
@@ -261,14 +258,13 @@ func (t *transcriptView) action(event input.Event) keymap.Action {
 
 func (t *transcriptView) Do(action keymap.Action) bool {
 	switch action {
-	case base.SelectPrev:
-		return t.moveSelection(-1)
-	case base.SelectNext:
-		return t.moveSelection(1)
-	case base.SelectFirst:
-		return t.selectFirst()
-	case base.SelectLast:
-		if t.selectLast() {
+	case base.SelectPrev, base.SelectNext, base.SelectFirst, base.SelectLast:
+		atEnd := action == base.SelectNext && len(t.order) > 0 && t.isSelected(t.order[len(t.order)-1])
+		if !t.content.Do(action) {
+			return false
+		}
+		t.selection.Clear()
+		if action == base.SelectLast || atEnd {
 			t.Follow()
 		}
 		return true
@@ -359,7 +355,7 @@ func transcriptKeys(vim bool) *keymap.Map {
 
 func (t *transcriptView) Follow() {
 	if !t.Focused() {
-		t.selected = nil
+		t.content.ClearCurrent()
 	}
 	t.scroll.ToBottom()
 }
@@ -368,7 +364,7 @@ func (t *transcriptView) Scroll(action keymap.Action) bool {
 	if !t.scroll.Do(action) {
 		return false
 	}
-	if t.Focused() || t.selected != nil {
+	if t.Focused() || t.selectedID() != 0 {
 		t.selectVisibleEdge(action == scrollBottom || action == scrollPageDown)
 	}
 	return true
@@ -415,8 +411,7 @@ func (t *transcriptView) Append(block grid.Drawable) {
 }
 
 func (t *transcriptView) append(block grid.Drawable) transcriptEntryID {
-	id := t.place(block, settledEntry)
-	return id
+	return t.place(&transcriptEntry{content: block}, settledEntry)
 }
 
 type transcriptEntryState uint8
@@ -426,23 +421,29 @@ const (
 	settledEntry
 )
 
-func (t *transcriptView) place(block grid.Drawable, state transcriptEntryState) transcriptEntryID {
+func (t *transcriptView) place(entry *transcriptEntry, state transcriptEntryState) transcriptEntryID {
 	if t.nextEntry == ^transcriptEntryID(0) {
 		panic("terminal: transcript entry identity exhausted")
 	}
 	if !t.keepsSelection() {
-		t.selected = nil
+		t.content.ClearCurrent()
 	}
 	t.nextEntry++
 	id := t.nextEntry
-	entry := &transcriptEntry{content: block}
+	block := entry.content
 	t.entries[id] = entry
 	t.order = append(t.order, id)
 	entry.settled = state == settledEntry
 	if err := t.content.SetMaxItems(max(t.retain, len(t.order))); err != nil {
 		panic(err)
 	}
-	item, err := t.content.Add(snapshotTranscriptEntry(entry))
+	var item *base.TranscriptItem
+	var err error
+	if entry.document != nil {
+		item, err = t.content.AddDocument(entry.document)
+	} else {
+		item, err = t.content.Add(snapshotTranscriptEntry(entry))
+	}
 	if err != nil {
 		panic(err)
 	}
@@ -471,10 +472,21 @@ func (t *transcriptView) settleEntry(id transcriptEntryID) {
 }
 
 func (t *transcriptView) projectEntry(id transcriptEntryID) {
-	if entry := t.entries[id]; entry != nil {
-		if err := t.content.Replace(entry.nativeID, snapshotTranscriptEntry(entry)); err != nil {
+	entry := t.entries[id]
+	if entry == nil {
+		return
+	}
+	if document := entry.document; document != nil {
+		prepared := document.Refresh().Prepare(context.Background(), func(context.Context, string, grid.Drawable) (grid.Drawable, error) {
+			return snapshotTranscriptEntry(entry), nil
+		})
+		if err := document.Accept(prepared); err != nil {
 			panic(err)
 		}
+		return
+	}
+	if err := t.content.Replace(entry.nativeID, snapshotTranscriptEntry(entry)); err != nil {
+		panic(err)
 	}
 }
 
@@ -504,18 +516,12 @@ func (t *transcriptView) DiscardExcess() {
 			delete(t.pendingQuestions, key)
 		}
 	}
-	if t.selected != nil && *t.selected < first {
-		t.selected = nil
-		t.ensureSelection()
-		t.surface.Element().Invalidate()
-	}
 }
 
 func (t *transcriptView) Reset() {
 	old := t.entries
 	t.entries = make(map[transcriptEntryID]*transcriptEntry)
 	t.order = nil
-	t.selected = nil
 	t.resetWindow()
 	for _, entry := range old {
 		t.releaseEntry(entry)
@@ -548,11 +554,4 @@ func (t *transcriptView) JumpToRun(runID string) bool {
 		}
 	}
 	return false
-}
-
-func blockOffset(index int) transcriptEntryID {
-	if index < 0 {
-		panic("terminal: negative transcript block offset")
-	}
-	return transcriptEntryID(index) // #nosec G115 -- validated nonnegative and int cannot exceed uint64.
 }

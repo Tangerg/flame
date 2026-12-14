@@ -193,7 +193,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		syntax:         appearance.syntax,
 		commands:       newCommandCatalog(),
 		attention:      newAttentionCenter(),
-		keys:           keyRouter{application: cfg.keyBindings.application, global: cfg.keyBindings.global},
+		keys:           keyRouter{keyBindings: cfg.keyBindings},
 	}
 	a.operations.onFailure = loop.Quit
 	cfg.keyBindings.setResolver(a.after)
@@ -243,6 +243,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.configureCompletion(appearance)
 	a.buildInterface(appearance, cfg.keyBindings.editor)
 	a.composer.observe = a.composer.Controller().Session().Subscribe(func(base.ChangeMap) {
+		a.composer.releaseUnusedAttachments()
 		a.composer.recall.reset()
 		a.composer.scheduleDraftPersistence()
 		a.completion.refreshCompletion()
@@ -402,7 +403,7 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 
 func (a *app) buildSessionPicker(theme kit.Theme, glyphs kit.Glyphs, replayPolicy mutation.ReplayPolicy) {
 	a.sessions = &sessionBrowser{
-		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]authoring.Message),
+		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]composerDraft),
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, status: a.status, stack: &a.stack, theme: theme, glyphs: glyphs,
 		clipboard: a.loop.Clipboard(), notify: a.message, observing: a.runs.observing, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
@@ -494,7 +495,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 	a.screens.options.dismissModelPicker()
 	a.composer.replaceDraft(authoring.Message{})
 	a.operations.Cancel(completionOperation)
-	a.completion.popup.Dismiss()
+	a.completion.dismiss()
 	if !a.runs.drainQueue() {
 		a.runs.syncQueue()
 	}
@@ -523,7 +524,7 @@ func (a *app) message(label string) {
 
 func (a *app) terminalClosed() bool { return a.closed }
 
-func (a *app) dismissCompletion() { a.completion.popup.Dismiss() }
+func (a *app) dismissCompletion() { a.completion.dismiss() }
 
 func (a *app) currentTranscript() *transcriptView { return a.transcript }
 

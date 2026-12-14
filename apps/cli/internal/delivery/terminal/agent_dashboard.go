@@ -33,7 +33,8 @@ type agentDashboard struct {
 	editor          composerContent
 	completion      *promptCompletion
 	target          agentTarget
-	drafts          map[agentTarget]authoring.Message
+	drafts          map[agentTarget]composerDraft
+	stopEditing     func()
 	openingLabels   map[string]string
 	queue           *workbench.Queue
 	send            func(agentTarget, authoring.Message, bool) error
@@ -58,12 +59,12 @@ func (a *app) showDashboard() {
 	b := a.sessions
 	d := &agentDashboard{
 		currentID: b.session.current.ID, workspace: b.session.current.Workspace.Path, model: modelLabel(a.options),
-		keys: a.keys.application, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
+		keys: a.keys.dashboard, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
 		openingLabels: make(map[string]string),
 		queue:         a.queue, send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notice: b.catalogNotice,
 		editor: composerContent{ctx: a.ctx, attachments: a.composer.attachments, validate: a.validateMessageCapabilities, Editor: kit.NewEditor(kit.EditorConfig{
-			Behavior: base.EditorConfig{MaxRows: 5, Clipboard: b.clipboard, Keys: a.composer.Controller().Keys()},
+			Behavior: base.EditorConfig{Session: &b.agentEdits, MaxRows: 5, Clipboard: b.clipboard, Keys: a.composer.Controller().Keys()},
 			Scope:    b.theme.Scope(), Glyphs: b.glyphs, Prompt: b.glyphs.Marker + " ",
 		})},
 	}
@@ -103,16 +104,10 @@ func (b *sessionBrowser) dashboardOpen() bool {
 	return b.dialog.Open() && b.pane.dashboard != nil
 }
 
-func (b *sessionBrowser) previewSelected() {
-	if b.dashboardOpen() {
-		session, _ := b.pane.picker.Current()
-		if session.ID != b.pane.dashboard.previewID {
-			b.refreshPreview()
-		}
-	}
-}
-
 func (b *sessionBrowser) refreshPreview() {
+	if !b.dashboardOpen() {
+		return
+	}
 	d := b.pane.dashboard
 	selected, ok := b.pane.picker.Current()
 	if d.previewWorkspace != selected.Workspace.Path {

@@ -51,7 +51,7 @@ func builtinCommands() []localCommand {
 		commandGroup(commandCategoryComposer,
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "voice", Title: "dictate text into the draft"}, Run: func(a *app, _ string) error { return a.startVoice() }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "history", Title: "search previous prompts"}, Available: availableWithEmptyDraft, Run: func(a *app, _ string) error { a.showPromptHistory(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "attach a local file to the next prompt", Arguments: extensions.RequiredArguments}, Run: func(a *app, path string) error { return a.composer.addAttachment(path) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "attach a local file to the next prompt", Arguments: extensions.RequiredArguments}, Run: func(a *app, path string) error { return a.composer.addAttachment(path, nil) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "detach", Title: "remove an attachment by name, number, or all", Arguments: extensions.RequiredArguments}, Run: func(a *app, value string) error { return a.composer.removeAttachment(value) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "attachments", Title: "show files attached to the next prompt", Aliases: []string{"files"}}, Run: func(a *app, _ string) error { a.composer.showAttachments(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "stash", Title: "stash the current prompt and clear the composer"}, Available: availableWithDraft, Run: func(a *app, _ string) error { return a.composer.stashPrompt() }},

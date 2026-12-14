@@ -9,9 +9,9 @@ require (
 	github.com/Tangerg/frame v0.19.0
 	github.com/Tangerg/oolong/extensions/highlight v0.28.0
 	github.com/Tangerg/oolong/extensions/latex v0.31.1
-	github.com/Tangerg/oolong/extensions/markdown v0.32.1
+	github.com/Tangerg/oolong/extensions/markdown v0.32.2
 	github.com/Tangerg/oolong/extensions/mermaid v0.30.0
-	github.com/Tangerg/oolong/ui v0.34.0
+	github.com/Tangerg/oolong/ui v0.35.0
 	github.com/Tangerg/scope/httpguard v0.71.0
 	github.com/Tangerg/scope/tools v0.71.0
 	github.com/mattn/go-shellwords v1.0.17
@@ -49,7 +49,7 @@ require (
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/mattn/go-runewidth v0.0.31 // indirect
+	github.com/mattn/go-runewidth v0.0.33 // indirect
 	github.com/ncruces/go-strftime v1.2.0 // indirect
 	github.com/pb33f/go-yaml v0.2.0 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.2 // indirect
@@ -66,17 +66,17 @@ require (
 	github.com/subosito/gotenv v1.6.0 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/image v0.48.0 // indirect
+	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.64.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	modernc.org/libc v1.83.0 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.1 // indirect
-	tuios.dev/plot v0.2.3-0.20261130094042-3c9169ea5843 // indirect
-	tuios.dev/sketch v0.4.1-0.20261130094054-daf6adf5b5fe // indirect
+	tuios.dev/plot v0.2.3-0.20261214011827-961688a332e8 // indirect
+	tuios.dev/sketch v0.4.1-0.20261214011827-961688a332e8 // indirect
 )
 
 replace github.com/Tangerg/flame/packages/local-runtime => ../../packages/local-runtime

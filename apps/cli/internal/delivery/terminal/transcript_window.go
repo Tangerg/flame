@@ -28,7 +28,7 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBl
 			replacement, _ = current.content.(*toolBlock)
 		}
 		if previous.isSelected(oldID) && previous.keepsSelection() {
-			t.selected = new(id)
+			t.content.SetCurrent(current.nativeID)
 		}
 		if t.scroll.FollowingEnd() && !previous.scroll.FollowingEnd() {
 			if top, _, ok := layout.Extent(old.nativeID); ok {

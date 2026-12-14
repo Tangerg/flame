@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/input"
 )
 
 func (d *agentDashboard) targetWorkspace() string {
@@ -23,7 +22,13 @@ func (d *agentDashboard) configureCompletion(a *app) {
 		availability: func(name string) extensions.CommandAvailability { return d.commands.availability(name, a) },
 		files:        func() fileCompletion { return d.fileCompletion(a.runtime) },
 	})
-	d.editor.Controller().Session().Subscribe(func(base.ChangeMap) { d.completion.refreshCompletion() })
+}
+
+func (d *agentDashboard) observeEditor() {
+	d.stopEditing = d.editor.Controller().Session().Subscribe(func(base.ChangeMap) {
+		d.editor.releaseUnusedAttachments()
+		d.completion.refreshCompletion()
+	})
 }
 
 func (d *agentDashboard) fileCompletion(runtime Workspaces) fileCompletion {
@@ -80,21 +85,4 @@ func (d *agentDashboard) insertReference(file string, token base.Token) error {
 	}
 	editor.Replace(token.Line, token.Start, token.End, value)
 	return nil
-}
-
-func (d *agentDashboard) handleCompletion(key input.Key, send bool) bool {
-	c := d.completion
-	if send && c.handleSend() {
-		return true
-	}
-	if c.tasks.operations.Active(c.slot) {
-		if key.Is(input.Esc, 0) {
-			c.dismiss()
-			return true
-		}
-		if send || key.Is(input.Tab, 0) {
-			return true
-		}
-	}
-	return c.handleCompletion(key)
 }

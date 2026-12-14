@@ -6,8 +6,10 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -23,15 +25,10 @@ func (d *agentDashboard) saveDraft() {
 	if d.target == (agentTarget{}) {
 		return
 	}
-	message, err := d.editor.message()
-	if err != nil {
-		d.notice(err.Error())
-		return
-	}
-	if message.IsEmpty() {
+	if d.editor.Controller().Empty() {
 		delete(d.drafts, d.target)
 	} else {
-		d.drafts[d.target] = message
+		d.drafts[d.target] = d.editor.capture()
 	}
 }
 
@@ -47,7 +44,8 @@ func (d *agentDashboard) selectTarget(target agentTarget) {
 	}
 	d.saveDraft()
 	d.target = target
-	d.replaceDraft(d.drafts[target])
+	d.editor.restore(d.drafts[target])
+	delete(d.drafts, target)
 	d.completion.dismiss()
 	editor := d.editor.Controller()
 	switch {
@@ -112,7 +110,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			return
 		}
 		if message.IsEmpty() {
-			s.picker.pick(session)
+			s.picker.items.Do(base.Activate)
 			return
 		}
 		if !command && session.Status == protocol.SessionStatusWaiting {
@@ -137,26 +135,43 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	delete(d.drafts, target)
 }
 
-func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
+func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 	d := s.dashboard
-	action, _ := d.keys.ActionFor(key)
 	editing := d.editor.Element().FocusedWithin()
-	s.picker.cancelPress()
-	sendAndOpen := key.Mods == input.Ctrl && key.Rune == 's'
-	if editing && d.handleCompletion(key, action == sendPrompt || sendAndOpen) {
-		return true
-	}
 	switch {
 	case action == showDashboard:
 		s.picker.cancel()
 	case action == commandPalette:
 		d.runCommand("help", "", func() {})
-	case editing && action == voiceInput:
-		d.runCommand("voice", "", func() {})
-	case editing && key.Mods == input.Ctrl && key.Rune == 'o':
-		d.runCommand("attach", "", func() {})
 	case action == newSession:
 		d.dispatchIn(d.workspace)
+	case action == searchTranscript:
+		s.focusOverview()
+		s.searchAgents(editing || !d.searching && s.picker.query.Controller().Empty())
+	case editing && action == voiceInput:
+		d.runCommand("voice", "", func() {})
+	case editing && action == insertNewline:
+		d.editor.Controller().Insert("\n")
+	case editing && action == sendPrompt:
+		if !d.completion.handleSend() {
+			s.submitAgentInput(false)
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
+	d := s.dashboard
+	editing := d.editor.Element().FocusedWithin()
+	sendAndOpen := key.Mods == input.Ctrl && key.Rune == 's'
+	if editing && (sendAndOpen && d.completion.handleSend() || d.completion.handleCompletion(key)) {
+		return true
+	}
+	switch {
+	case editing && key.Mods == input.Ctrl && key.Rune == 'o':
+		d.runCommand("attach", "", func() {})
 	case key.Is(input.Tab, 0):
 		selected, ok := s.picker.Current()
 		if editing {
@@ -182,22 +197,17 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		default:
 			s.picker.cancel()
 		}
-	case key.Mods == input.Ctrl && (key.Rune == '/' || !editing && key.Rune == '_') || action == searchTranscript:
-		s.focusOverview()
-		s.searchAgents(editing || !d.searching && s.picker.query.Controller().Empty())
+	case key.Mods == input.Ctrl && (key.Rune == '/' || !editing && key.Rune == '_'):
+		return s.handleDashboardAction(searchTranscript)
 	case key.Mods == input.Ctrl && key.Rune == 'l':
 		d.chooseWorkspace()
 	case key.Mods == input.Ctrl && key.Rune == 'w' && s.canChooseWorktree():
 		d.chooseWorktree()
 	case sendAndOpen:
 		s.submitAgentInput(true)
-	case editing && action == insertNewline:
-		d.editor.Controller().Insert("\n")
-	case editing && action == sendPrompt:
-		s.submitAgentInput(false)
 	case editing && d.editor.Controller().Empty() && (key.Is(input.Up, 0) || key.Is(input.Down, 0)):
 		d.selectTarget(agentTarget{sessionID: d.previewID})
-		s.picker.handleKey(key, key)
+		s.picker.handleKey(key)
 	case editing && (d.target.workspace != "" || key.Rune == 'y'):
 		return false
 	case key.Mods == input.Ctrl:
@@ -245,7 +255,7 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 			if key.Rune == 'k' {
 				move.Code = input.Up
 			}
-			s.picker.handleKey(move, move)
+			s.picker.handleKey(move)
 		case 'i':
 			if len(d.waiting) != 0 {
 				d.review()
@@ -266,7 +276,6 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 func (s *sessionCenterPane) toggleGrouping() {
 	s.dashboard.byWorkspace = !s.dashboard.byWorkspace
 	s.SetCatalog(s.catalog)
-	s.picker.notifySelection()
 }
 
 func (s *sessionCenterPane) agentInput() scene.Element {

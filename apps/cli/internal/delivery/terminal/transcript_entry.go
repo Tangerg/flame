@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -22,6 +23,7 @@ type entryOrigin struct {
 
 type transcriptEntry struct {
 	content  grid.Drawable
+	document *content.StreamDocument
 	origin   entryOrigin
 	settled  bool
 	nativeID base.BlockID

@@ -22,6 +22,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
@@ -1196,6 +1197,38 @@ func dictationEnvironment(t *testing.T) map[string]string {
 	}
 }
 
+func clickTerminalLabel(t *testing.T, session *ptytest.Session, screen *ptytest.Screen, label string) {
+	t.Helper()
+	for y, row := range screen.Rows() {
+		if before, _, found := strings.Cut(row, label); found {
+			x := text.Width(before) + 1
+			writeTerminalInput(t, session, fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y+1, x, y+1))
+			return
+		}
+	}
+	t.Fatalf("no visible cell for %q", label)
+}
+
+func TestInteractiveAttachmentCompletionUndoesToTheOriginalQuery(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	local := t.TempDir()
+	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte("document"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 98, Rows: 24}, nil, "--cwd", local)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "see @br")
+	candidates := waitForVisibleTerminalText(t, session, "tab attach", "@brief.md")
+	clickTerminalLabel(t, session, candidates, "@brief.md")
+	waitForVisibleTerminalText(t, session, "attached brief.md", "see @brief.md")
+	writeTerminalInput(t, session, "\x1f!")
+	waitForVisibleTerminalText(t, session, "see @br!")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
@@ -1208,7 +1241,11 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 		}
 	}
 	connection := observePTYRuntime(t, hosted.endpoint)
-	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 101, Rows: 25}, dictationEnvironment(t), "--cwd", local, "dashboard")
+	config := filepath.Join(t.TempDir(), "cli.yaml")
+	if err := os.WriteFile(config, []byte("keys:\n  new-session: ['f2 f3', 'ctrl+n']\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 101, Rows: 25}, dictationEnvironment(t), "--config", config, "--cwd", local, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	writeTerminalInput(t, session, "/att")
 	waitForVisibleTerminalText(t, session, "/attach", "complete command")
@@ -1238,8 +1275,15 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	if snapshot := readPTYSession(t, connection); len(snapshot.Runs) != 0 {
 		t.Fatalf("draft editing sent a prompt: %+v", snapshot)
 	}
-	writeTerminalInput(t, session, "\x0e")
-	waitForVisibleTerminalText(t, session, "Review 你好 world", "@brief notes.md")
+	const newAgent = "\x1bOQ\x1bOR"
+	writeTerminalInput(t, session, newAgent)
+	waitForVisibleTerminalText(t, session, "+ New Agent", "Review @brief notes.md 你好 world")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "f2 f3 new")
+	writeTerminalInput(t, session, newAgent+"\x1f")
+	waitForVisibleTerminalText(t, session, "+ New Agent", "Review @brief notes.md 你好 world")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
 	writeTerminalInput(t, session, "/history\r")

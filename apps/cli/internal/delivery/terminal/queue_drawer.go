@@ -329,7 +329,7 @@ func (q *queueDrawer) handlePointer(mouse input.Mouse, target queueTarget) bool 
 		}
 	case input.MouseDrag:
 		pressed, held := q.press.pressed()
-		if mouse.Button != input.ButtonLeft || !held {
+		if !mouse.Drags(input.ButtonLeft) || !held {
 			q.press.cancel()
 			return false
 		}
@@ -338,7 +338,7 @@ func (q *queueDrawer) handlePointer(mouse input.Mouse, target queueTarget) bool 
 		}
 		q.hovered = target
 	case input.MouseUp:
-		if mouse.Button != input.ButtonLeft {
+		if !mouse.Releases(input.ButtonLeft) {
 			q.press.cancel()
 			return false
 		}

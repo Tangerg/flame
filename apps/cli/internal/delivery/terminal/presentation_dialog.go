@@ -2,59 +2,19 @@ package terminal
 
 import (
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/input"
-	"github.com/Tangerg/oolong/ui/core/layout"
-	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
-
-type presentationIdentity struct {
-	retired bool
-}
-
-func (p *presentationIdentity) retire() {
-	if p != nil {
-		p.retired = true
-	}
-}
-
-func (p *presentationIdentity) current(candidate *presentationIdentity) bool {
-	return p != nil && p == candidate && !p.retired
-}
 
 type presentationDialog struct {
 	dialog    *kit.Dialog
 	workspace *workspaceScene
-	identity  *presentationIdentity
-	presented scene.Snapshot[*presentationIdentity]
 }
 
 func newPresentationDialog(workspace *workspaceScene, config kit.DialogConfig) *presentationDialog {
 	p := &presentationDialog{workspace: workspace}
-	body := scene.NewGroup(scene.GroupConfig{
-		Items: []scene.Item{{Element: config.Behavior.Content, Size: layout.Flex(1)}},
-		Element: scene.ElementConfig{
-			Measure: config.Behavior.Content.Measure,
-			Paint:   func(frame scene.Frame) { p.presented.Stage(frame, p.identity) },
-			Preview: func(event scene.Event) scene.EventResult {
-				shown, valid := p.presented.Value(), true
-				if _, pointer := event.Input().(input.Mouse); pointer {
-					shown, valid = event.Read(&p.presented)
-				}
-				if !valid || !p.identity.current(shown) {
-					return scene.EventResult{Consumed: true}
-				}
-				if workspace.preview != nil {
-					return workspace.preview(event)
-				}
-				return scene.EventResult{}
-			},
-		},
-	})
-	config.Behavior.Content = body.Element()
+	config.Behavior.Preview = workspace.preview
 	dismissed := config.Behavior.Dismissed
 	config.Behavior.Dismissed = func() {
-		p.identity.retire()
 		workspace.Dismiss(p.dialog.Element())
 		if dismissed != nil {
 			dismissed()
@@ -68,10 +28,7 @@ func (p *presentationDialog) Show() {
 	if p == nil || p.dialog == nil {
 		return
 	}
-	p.identity.retire()
-	p.identity = &presentationIdentity{}
 	p.dialog.Controller().Show()
-	p.dialog.Element().Invalidate()
 	p.workspace.Show(p.dialog.Element())
 }
 
@@ -79,13 +36,6 @@ func (p *presentationDialog) Dismiss() {
 	if p != nil && p.dialog != nil {
 		p.dialog.Controller().Dismiss()
 	}
-}
-
-func (p *presentationDialog) Identity() *presentationIdentity {
-	if !p.Open() {
-		return nil
-	}
-	return p.identity
 }
 
 func (p *presentationDialog) Open() bool {

@@ -80,7 +80,7 @@ focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`
 | Send a prompt, or queue a follow-up during a Run | `Enter` |
 | Insert a newline | `Shift+Enter` or `Alt+Enter` |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
-| Complete a command or file | Type `/` at the start or `@` before a path, then use the arrows and `Tab`. `Esc` dismisses suggestions. |
+| Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use `Down` to move forward and `Esc` to return to the original draft before editing. |
 | Search prompt history | `Alt+R` or `/history` with an empty draft |
 | Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. |
@@ -160,11 +160,11 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | Answer a waiting agent | `Tab` opens its approval or question form. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard without answering. |
 | Send and open the agent | `Ctrl+S` in the dispatch or reply box |
 | Insert a line break | `Shift+Enter` or `Alt+Enter` |
-| Return to the list with a draft | `Tab` or `Esc`. The dashboard keeps separate drafts and attachments for each agent and dispatch workspace until the terminal exits. |
+| Return to the list with a draft | `Tab` or `Esc`. The dashboard preserves the draft, inline attachment positions and caret for each agent and dispatch workspace until the terminal exits. |
 | Attach local files | Press `Ctrl+O` while writing, run `/attach` to search, or enter `/attach <path>` for a text file or image. Use `/attachments` or `/files` to inspect, and `/detach <number, name or all>` to remove. |
 | Dictate or restore input | `F8` or `/voice` starts dictation at the caret. `/history` restores a prior prompt and its attachments into an empty draft. Review before sending. |
 | Reference a file in the target workspace | Type `@` and part of a path. The suggestions follow the dispatch workspace or the agent you are replying to. Accepting inserts a relative path such as `@"Release notes.md"` without uploading the file. |
-| Complete a command or reference | Start a command with `/`. Use the arrows and `Tab` to complete, or `Esc` to dismiss the menu and keep writing. `Ctrl+P` or `/help` opens the searchable command list. In the list, `/` starts a command unless you are searching or using Vim navigation. |
+| Complete a command or reference | Start a command with `/`. Click a candidate or use the arrows and `Tab` to complete. `Esc` dismisses the menu or pending lookup. `Ctrl+P` or `/help` opens the searchable command list. In the list, `/` starts a command unless you are searching or using Vim navigation. |
 | Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
 | Open a session | `Enter` in the list or an empty reply |
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |

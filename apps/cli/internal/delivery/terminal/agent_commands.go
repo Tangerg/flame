@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/base"
 )
 
 func (a *app) registerAgentCommands(d *agentDashboard) error {
@@ -129,7 +130,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 		run        func(conversation.Session, string) error
 	}{
 		{extensions.CommandDescriptor{Name: "open", Title: "open the selected agent"}, func(session conversation.Session, _ string) error {
-			b.pane.picker.pick(session)
+			b.pane.picker.items.Do(base.Activate)
 			return nil
 		}},
 		{extensions.CommandDescriptor{Name: "pin", Aliases: []string{"favorite"}, Title: "toggle the selected agent's favorite status"}, func(session conversation.Session, _ string) error {

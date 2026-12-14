@@ -71,11 +71,12 @@ func (t *transcriptView) begin(block conversation.Block) error {
 	if err := document.Append([]byte(block.Text)); err != nil {
 		return err
 	}
-	if err := t.prepareLiveText(live); err != nil {
+	if err := live.prepare(); err != nil {
 		return err
 	}
-	live.id = t.place(live.block, liveEntry)
-	t.entries[live.id].origin = entryOrigin{run: block.RunID, block: block.ID}
+	live.id = t.place(&transcriptEntry{
+		content: live.block, document: document, origin: entryOrigin{run: block.RunID, block: block.ID},
+	}, liveEntry)
 	t.textStreams[key] = live
 	return nil
 }
@@ -91,13 +92,10 @@ func (t *transcriptView) delta(key string, delta conversation.BlockDelta) error 
 	if err := live.document.Append([]byte(delta.Text)); err != nil {
 		return fmt.Errorf("terminal transcript: stream text block %s: %w", delta.BlockID, err)
 	}
-	if err := t.prepareLiveText(live); err != nil {
-		return err
-	}
-	return nil
+	return live.prepare()
 }
 
-func (t *transcriptView) prepareLiveText(live *liveText) error {
+func (live *liveText) prepare() error {
 	// The next frame inherits the reader's folding choice. Only the owner is
 	// mutable, so later input cannot change rows already published to Oolong.
 	next := *live.block
@@ -109,11 +107,6 @@ func (t *transcriptView) prepareLiveText(live *liveText) error {
 		return err
 	}
 	*live.block = next
-	if entry := t.entries[live.id]; entry != nil {
-		if err := t.content.Replace(entry.nativeID, live.document.Current().Body); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
@@ -153,9 +146,6 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 	if err := live.document.End(nil); err != nil {
 		return err
 	}
-	if err := t.prepareLiveText(live); err != nil {
-		return err
-	}
 	if block.Text != live.block.source {
 		live.block.setSource(context.Background(), block.Text)
 	}
@@ -171,9 +161,6 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 func (t *transcriptView) rejectLivePresentation() {
 	for id, live := range t.textStreams {
 		if err := live.document.End(context.Canceled); err != nil {
-			panic(err)
-		}
-		if err := t.prepareLiveText(live); err != nil {
 			panic(err)
 		}
 		t.finishMarkdown(live.id, live.block)
