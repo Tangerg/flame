@@ -1,22 +1,13 @@
 # File browser
 
-`flame.file-browser` contributes the Files workspace view. It presents the
-captured workspace directory, pagination, working-tree changes and file actions.
-The tree uses Runtime file statuses, including distinct labels for untracked
-files and files added to the index.
-Runtime authorizes the files it lists. The workbench opens the raw preview and
-owns native reveal, navigation and focus.
+Enable `flame.file-browser` to open **Files** in the Workspace dock. Runtime
+determines which paths are visible, their order and their Git status.
+Load more under a folder to append its next page.
 
-The tree follows Runtime directory order. Later pages extend the visible list
-without inserting earlier names above it.
-Right opens a focused folder on its first visit. Down moves to its first
-available child, and Left folds the folder again. A branch shows its loading
-or empty result, read error or manual continuation beneath the folder.
-File icons, names, and localized working-tree states share one line. Long names
-keep their extension visible when space permits. Hover or keyboard focus reveals
-shortened text and the original path of a renamed file. The accessible row
-retains the full name and working-tree details.
-
-Install and enable the package to display Files in the Workspace dock.
-Disabling the package withdraws the browser. File references in conversations
-and tools still open the workbench's original file preview.
+- Press Right to expand a folder, Down to visit its first child and Left
+  to collapse it.
+- Hover or focus a shortened name to read the full path or a rename's
+  original path. The tree distinguishes untracked files from staged additions.
+- Open a file to preview it or reveal it in the system file manager where
+  available. The workbench handles both actions. Disabling the
+  [tree](component/tree.tsx) leaves previews from conversations and Tools available.
