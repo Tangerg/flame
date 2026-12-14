@@ -140,7 +140,7 @@
   --reading-gutter: 16px;
   --reading-gutter-wide: 24px;
   --composer-editor-top: 16px;
-  --composer-editor-bottom: 8px;
+  --composer-editor-bottom: 12px;
   --composer-editor-line-height: calc(var(--fs-prose) * var(--leading-body));
   --composer-editor-min-height: calc(var(--composer-editor-line-height) * 1.5);
   --composer-editor-start: calc(var(--composer-footer) + var(--spacing) * 2);

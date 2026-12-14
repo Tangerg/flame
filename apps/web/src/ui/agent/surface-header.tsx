@@ -1,8 +1,13 @@
+import * as stylex from "@stylexjs/stylex";
 import { iconGlyph } from "@/ui/icons/index";
 import { type ComponentPropsWithoutRef } from "react";
 import { clsx } from "clsx";
 import { Button, Tooltip, Icon, GlyphSwap } from "@flame/ui";
 type AgentHeaderCorner = "window" | "drawer";
+
+const styles = stylex.create({
+  rightEdge: { transform: "scaleX(-1)" },
+});
 
 interface AgentSurfaceHeaderProps extends ComponentPropsWithoutRef<"div"> {
   divider?: boolean;
@@ -55,11 +60,17 @@ export function AgentDockToggle({
       >
         {open ? (
           <GlyphSwap
-            rest={<Icon glyph={iconGlyph("panel-r")} size="sm" />}
-            hover={<Icon glyph={iconGlyph("x")} size="sm" />}
+            rest={<Icon glyph={iconGlyph("panel-r")} size="md" />}
+            hover={
+              <Icon
+                glyph={iconGlyph("sidebar-close")}
+                size="md"
+                {...stylex.props(styles.rightEdge)}
+              />
+            }
           />
         ) : (
-          <Icon glyph={iconGlyph("panel-r")} size="sm" />
+          <Icon glyph={iconGlyph("panel-r")} size="md" />
         )}
       </Button>
       <Tooltip.Content>{open ? hideLabel : showLabel}</Tooltip.Content>
@@ -88,7 +99,7 @@ export function AgentDrawerToggle({
         isIconOnly
         size="sm"
       >
-        <Icon glyph={iconGlyph("panel-l")} size="sm" />
+        <Icon glyph={iconGlyph("panel-l")} size="md" />
       </Button>
       <Tooltip.Content>{collapsed ? expandLabel : collapseLabel}</Tooltip.Content>
     </Tooltip>

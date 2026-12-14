@@ -28,8 +28,8 @@ const styles = stylex.create({
     },
     alignItems: "center",
     flexShrink: 0,
-    rowGap: space.s1_5,
-    columnGap: { default: space.s1_5, [compactComposer]: space.s1 },
+    rowGap: space.s2,
+    columnGap: { default: space.s2, [compactComposer]: space.s1 },
     paddingInline: "var(--composer-footer)",
     paddingBlockEnd: "var(--composer-footer)",
   },
@@ -40,7 +40,7 @@ const styles = stylex.create({
     maxWidth: "100%",
     alignItems: "center",
     justifyContent: "end",
-    gap: space.s1_5,
+    gap: space.s2,
   },
 });
 

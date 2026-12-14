@@ -57,7 +57,7 @@ function EnvironmentFact({
   label,
   children,
 }: {
-  icon: "folder" | "server" | "fork";
+  icon: "folder" | "server" | "git-branch";
   label: string;
   children: ReactNode;
 }) {
@@ -112,7 +112,7 @@ export function ComposerEnvironment({ path }: { path?: string }) {
       {(checkout || checkoutStatus) && (
         <div {...stylex.props(styles.fact)}>
           <dt title={t(checkoutLabel)} {...stylex.props(vocab.firstLine)}>
-            <Icon name="fork" size="sm" />
+            <Icon name="git-branch" size="sm" />
             <span className={checkout?.linked ? undefined : "sr-only"}>{t(checkoutLabel)}</span>
           </dt>
           <dd {...stylex.props(styles.value)}>
@@ -195,7 +195,7 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
       )}
       {checkout && (
         <>
-          <EnvironmentFact icon="fork" label={t(checkoutLabel)}>
+          <EnvironmentFact icon="git-branch" label={t(checkoutLabel)}>
             {checkout.branch ? (
               <code dir="ltr" {...stylex.props(face.mono)}>
                 {checkout.branch}
@@ -223,7 +223,7 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
         </>
       )}
       {checkoutStatus && (
-        <EnvironmentFact icon="fork" label={t(checkoutLabel)}>
+        <EnvironmentFact icon="git-branch" label={t(checkoutLabel)}>
           <span role="status">{t(checkoutStatus)}</span>
         </EnvironmentFact>
       )}

@@ -494,7 +494,7 @@ export const families = [
     component: "Blocks",
     label: "Blocks",
     group: "Layout",
-    tags: ["grid", "extensions"],
+    tags: ["project", "modules", "extensions"],
   },
   {
     name: "diff",
@@ -761,7 +761,8 @@ export const families = [
     component: "GitBranch",
     label: "Git Branch",
     group: "Development",
-    tags: ["branch", "version"],
+    tags: ["branch", "version", "worktree"],
+    base: "git-trunk",
   },
   {
     name: "git-merge",
@@ -3349,6 +3350,7 @@ export const families = [
     label: "git pull request",
     group: "Development",
     tags: ["review", "merge"],
+    base: "git-trunk",
   },
   {
     name: "workflow",

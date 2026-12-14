@@ -47,6 +47,18 @@ add a single chevron in the reading pane. Keep the partition fixed when the
 action changes. At 16px the compose pencil uses the tip and rounded end alone.
 The 24px drawing has room for the cap seam.
 
+Git branch and pull request share the left `git-trunk`. Keep the same node
+radii across the multi-node diagrams (1.75px and 2.5px). Thin the curved
+connector at the trunk to keep the junction open. A branch rises to the right,
+a merge joins from below, and a fork splits symmetrically into two paths.
+Use the branch for checkouts and worktrees, and the fork for parallel sessions.
+The single commit ring is larger so it can stand alone.
+
+The project symbol lifts the upper-right block into a diamond. Keep all four
+cells aligned for Grid 2. Use the dial for live usage and columns for reports.
+The 16px dial omits ticks and the small agent face omits the mouth to preserve
+the white space around the needle and eyes.
+
 Build cloud and flame silhouettes from horizontal, vertical, and diagonal segments with deliberate corner transitions. Round an intentional construction rather than assembling inflated bubbles. Keep natural curves for objects where they communicate the concept. Star points use short rounded transitions, and the small star in `Sparkles` has a lighter stroke and a larger counter relative to its body.
 
 Correct dense junctions locally. The globe's meridians end slightly inside its rim; the paper plane's crease ends inside the tip and central junction; the at sign's counter joins its stem without stacking a full circle underneath it. Braces and the asterisk have thinner central strokes. The transparent cube keeps its complete intersecting structure with lighter internal rays. These small authored adjustments must remain readable at actual size; do not turn every junction into a visible gap.

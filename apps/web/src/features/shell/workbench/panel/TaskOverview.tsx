@@ -146,7 +146,7 @@ export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
         isIconOnly
         {...stylex.props(styles.trigger)}
       >
-        <Icon name={TASK_OVERVIEW_ICON} size="sm" />
+        <Icon name={TASK_OVERVIEW_ICON} size="md" />
         {attention && (
           <StatusDot tone="waiting" className={stylex.props(styles.attention).className} />
         )}

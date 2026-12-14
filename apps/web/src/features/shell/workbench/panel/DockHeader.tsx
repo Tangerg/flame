@@ -38,7 +38,7 @@ export interface OpenDockPanel {
 }
 
 function panelIcon(name: IconName = "panel-r") {
-  return <Icon glyph={iconGlyph(name)} size="sm" {...stylex.props(vocab.muted)} />;
+  return <Icon glyph={iconGlyph(name)} size="md" {...stylex.props(vocab.muted)} />;
 }
 
 function useDockCatalogGroups(
@@ -94,7 +94,7 @@ function WorkspaceViewPickerTrigger({
   return (
     <Tooltip>
       <Button {...props} aria-label={label} variant="ghost" isIconOnly size="sm">
-        <Icon glyph={iconGlyph("search")} size="sm" />
+        <Icon glyph={iconGlyph("search")} size="md" />
       </Button>
       <Tooltip.Content>{label}</Tooltip.Content>
     </Tooltip>
@@ -227,7 +227,7 @@ export function DockHeader({
               isIconOnly
               size="sm"
             >
-              <Icon glyph={iconGlyph("maximize")} size="sm" />
+              <Icon glyph={iconGlyph("maximize")} size="md" />
             </Button>
             <Tooltip.Content>{t("dock.action.expand")}</Tooltip.Content>
           </Tooltip>
