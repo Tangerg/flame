@@ -1,22 +1,22 @@
 import * as stylex from "@stylexjs/stylex";
 import { handoffFocus, ScrollRegion, useContentVisible } from "@flame/ui";
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useT } from "@/lib/i18n/index";
+import { AgentComposerTray } from "@/ui/agent/index";
 import { Slot } from "@/extensions/host/Slot";
 import { JumpToBottomButton } from "@/features/shell/workbench/panel/JumpToBottomButton";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 const fc = stylex.create({
-  tray: {
-    display: "flex",
-    width: "100%",
-    flexShrink: 0,
-    flexDirection: "column",
-    alignItems: "center",
-    paddingTop: { default: null, ":has([data-slot=composer-top-tray-surface])": "1px" },
-  },
-  clippedTray: { overflow: "clip" },
+  status: { display: "flex", flexDirection: "column", alignItems: "flex-start" },
   overlay: {
     "--composer-transcript-gap": `calc(var(--transcript-jump-gap) + ${layout.controlGap})`,
     "--composer-available-height":
@@ -131,7 +131,6 @@ function ComposerNotices({
     return () => observer.disconnect();
   }, [visible]);
 
-  const tray = stylex.props(fc.tray, floating && fc.clippedTray);
   return (
     <ScrollRegion
       ref={regionRef}
@@ -144,16 +143,14 @@ function ComposerNotices({
     >
       {children}
       <RuntimeConnectionNotice />
-      <Slot
-        name="composer.overlay.top"
-        wrapper
-        className={tray.className}
-      />
-      {!waitingForInput && (
-        <div ref={retainStatusFocus} {...tray}>
-          <Slot name="composer.status" />
-        </div>
-      )}
+      <AgentComposerTray>
+        <Slot name="composer.overlay.top" />
+        {!waitingForInput && (
+          <div ref={retainStatusFocus} {...stylex.props(fc.status)}>
+            <Slot name="composer.status" />
+          </div>
+        )}
+      </AgentComposerTray>
     </ScrollRegion>
   );
 }

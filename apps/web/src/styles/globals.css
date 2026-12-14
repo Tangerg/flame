@@ -137,8 +137,8 @@
   --control-thumb: #fff;
 
   --nested-row-indent: calc(var(--spacing) * 2 + var(--icon-md) + var(--density-row-gap));
-  --reading-gutter: 12px;
-  --reading-gutter-wide: 20px;
+  --reading-gutter: 16px;
+  --reading-gutter-wide: 24px;
   --composer-editor-top: 16px;
   --composer-editor-bottom: 8px;
   --composer-editor-line-height: calc(var(--fs-prose) * var(--leading-body));
@@ -174,12 +174,11 @@
     var(--foreground) calc(var(--wash-step) * 1.25),
     var(--dock-tab-active-surface)
   );
-  --app-user-message-surface: color-mix(in oklab, var(--accent) 10%, transparent);
+  --app-user-message-surface: var(--surface-secondary);
   --seam-wash: color-mix(in oklab, var(--shadow-cast) 20%, transparent);
   --boundary-emphasis: color-mix(in oklab, var(--foreground) 28%, var(--border-strong));
   --content-max: 768px;
   --reading-column-max: calc(var(--content-max) + 2 * var(--reading-gutter-wide));
-  --wide-column-max: 56rem;
 }
 
 html {
@@ -243,7 +242,7 @@ body {
 
 [data-theme="dark"] {
   --wash-step: max(3%, calc(var(--depth-step) / 2));
-  --app-user-message-surface: color-mix(in oklab, var(--accent) 18%, transparent);
+  --app-user-message-surface: var(--surface-tertiary);
 
   --shadow-cast: rgb(0 0 0 / 0.55);
   --color-media-edge: rgb(255 255 255 / 0.1);

@@ -222,8 +222,9 @@ those roles rather than drawing their own region boundaries.
   At 2x, half a pixel is one device pixel.
 - **Controls** show focus on the field. Inset searches with a magnifier deepen
   the fill and accent the icon. A focused invalid field uses a thicker stroke
-  on its error edge. In both layouts the composer
-  and its recessed tray use distinct fills without borders or shadow rings.
+  on its error edge. In both layouts the composer and its recessed tray use
+  distinct fills without borders or shadow rings, including during editing.
+  Goal, queued input and plan progress share a single tray above the draft.
   Classic keeps its translucent backdrop. Forced colors restore system outlines.
 - **Resource surfaces** group through fill and the shared contact shadow.
   **Floating overlays** use the theme's overlay shadow. Menus and select
@@ -244,7 +245,7 @@ Page titles and prose headings use the neutral foreground. Size, weight and
 spacing establish their hierarchy. Links, file references, and list markers
 take `accent-text`, with a tinted underline on links and references. Quote rules
 use `accent-line`, inline code uses `accent-strong` on a 9% accent tint, and the
-user's messages sit on an accent tint (10% light, 18% dark). File references and
+user's messages sit on a neutral surface. File references and
 inline code use the mono face at the code size. GitHub-style callouts take their
 status: a 2px solid rule, the status soft tint, and a title and list markers in
 the status ink (`--{accent,success,warning,danger}-soft-foreground`). Titles read in natural case ("Note",
@@ -916,6 +917,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
 - Density controls navigation row heights, gaps and gutters only. Reading gutters
   and composer insets have independent static tokens. Conversation container
   queries determine reading insets, including when the dock narrows a wide window.
+  Use 16px below 640px and 24px from 640px up. Code, tables, diagrams and media
+  stay within the same column at every pane width. Wide content scrolls locally.
 - Use 24px between turns, 16px from a prompt to its first response in the same
   Run, and 8px between consecutive parts of that response.
 - The automatic dock starts at 36% of the workspace, subject to the reading

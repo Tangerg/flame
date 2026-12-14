@@ -236,47 +236,6 @@
   }
 }
 
-/* Only outer message text can borrow pane width; nested content has its own boundary. */
-@container conversation (min-width: 640px) and (max-width: 1151.98px) {
-  .msg-content:not([data-user-message-bubble])
-    > [data-block-anchor]
-    > [data-slot="message-text"]
-    > .md {
-    --md-wide-width: max(
-      100%,
-      min(
-        var(--wide-column-max),
-        100cqi - max(0px, (100cqi - var(--reading-column-max)) / 2) - 2 *
-          var(--reading-gutter-wide) - var(--transcript-editor-start, 0px)
-      )
-    );
-  }
-  .msg-content:not([data-user-message-bubble])
-    > [data-block-anchor]
-    > [data-slot="message-text"]
-    > .md
-    > :is(p.md-media-wide-block, [data-wide-markdown-block="true"], .code-artifact),
-  .msg-content:not([data-user-message-bubble])
-    > [data-block-anchor]
-    > [data-slot="message-text"]
-    > .md
-    > p
-    > .katex-display {
-    /* The reading band takes precedence over shared artifact frame bounds. */
-    width: var(--md-wide-width) !important;
-    max-width: var(--md-wide-width) !important;
-    margin-inline: 0;
-  }
-  .msg-content:not([data-user-message-bubble])
-    > [data-block-anchor]
-    > [data-slot="message-text"]
-    > .md
-    > .md-table-container {
-    width: var(--md-wide-width);
-    max-width: var(--md-wide-width);
-  }
-}
-
 /* A substitute occupies only its real glyph's box and has no accessible text. */
 [data-glyph-overlay] {
   position: relative;

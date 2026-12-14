@@ -8,7 +8,7 @@ export const seamStep = stylex.create({
   wide: { marginTop: space.s6 },
 });
 
-const roomForPromptActions = "@container message (min-width: 38rem)";
+const roomForPromptActions = "@container message (min-width: 18rem)";
 
 export const messageStyles = stylex.create({
   cardClip: { overflow: "hidden" },
@@ -59,7 +59,7 @@ export const messageStyles = stylex.create({
   body: { minWidth: 0, textWrap: "pretty", lineHeight: leading.prose, color: color.foreground },
   bubble: {
     gridArea: "message",
-    maxInlineSize: "min(100cqi, max(70cqi, 32rem))",
+    maxInlineSize: "min(100cqi, max(75cqi, 24rem))",
     backgroundColor: "var(--app-user-message-surface)",
     paddingInline: space.s4,
     paddingBlock: space.s2_5,
@@ -80,7 +80,7 @@ export const messageStyles = stylex.create({
     display: { default: "flex", [roomForPromptActions]: "grid" },
     flexDirection: "column",
     gridTemplateAreas: '"actions message"',
-    gridTemplateColumns: "minmax(min-content, auto) minmax(0, max-content)",
+    gridTemplateColumns: "fit-content(28cqi) minmax(0, max-content)",
     alignItems: "end",
     justifyItems: "end",
     maxInlineSize: "100%",
@@ -102,7 +102,7 @@ export const messageStyles = stylex.create({
     flexWrap: "wrap",
     justifyContent: "flex-end",
     maxInlineSize: "100%",
-    marginBlockEnd: { default: 0, [roomForPromptActions]: space.s2_5 },
+    marginBlockEnd: { default: 0, [roomForPromptActions]: space.s1 },
     marginInlineEnd: {
       default: "calc((var(--control-height-sm) - var(--icon-sm)) / -2)",
       [roomForPromptActions]: 0,
