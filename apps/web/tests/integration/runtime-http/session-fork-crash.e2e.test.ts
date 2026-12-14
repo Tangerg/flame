@@ -50,7 +50,7 @@ describe("independent Session fork commit", () => {
     const preview = await fixture.client.sessions.previewFork({ sessionId: parent.id });
     expect(preview.runs).toBe(1);
     expect(preview.patch).toContain(approved.trim());
-    const { capabilities } = await fixture.client.runtime.discover();
+    const namespace = fixture.negotiated.limits.idempotency.namespace;
     const method = "sessions.fork";
     const call = async () => {
       const response = await fixture.postRPC(
@@ -58,7 +58,7 @@ describe("independent Session fork commit", () => {
         { sessionId: parent.id, worktree: preview.worktree },
         {
           [HTTP_HEADERS.idempotencyKey]: "original-worktree-fork",
-          [HTTP_HEADERS.idempotencyNamespace]: capabilities.limits.idempotency.namespace,
+          [HTTP_HEADERS.idempotencyNamespace]: namespace,
         },
       );
       return response.json() as Promise<{ result: Session }>;
@@ -90,8 +90,7 @@ describe("independent Session fork commit", () => {
 
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
 
-    const discovery = await fixture.client.runtime.discover();
-    expect(discovery.capabilities.features.git?.enabled).toBe(false);
+    expect(fixture.negotiated.features.git?.enabled).toBe(false);
     await fixture.client.sessions.delete(asSessionId(parent.id));
     const receipt = await call();
     expect(receipt).toMatchObject({
@@ -140,7 +139,7 @@ describe("independent Session fork admission", () => {
     });
     await writeFile(join(source, file), approved);
     const preview = await fixture.client.sessions.previewFork({ sessionId: parent.id });
-    const { capabilities } = await fixture.client.runtime.discover();
+    const namespace = fixture.negotiated.limits.idempotency.namespace;
     const call = async () =>
       (
         await fixture.postRPC(
@@ -148,7 +147,7 @@ describe("independent Session fork admission", () => {
           { sessionId: parent.id, worktree: preview.worktree },
           {
             [HTTP_HEADERS.idempotencyKey]: "fork-before-native-write",
-            [HTTP_HEADERS.idempotencyNamespace]: capabilities.limits.idempotency.namespace,
+            [HTTP_HEADERS.idempotencyNamespace]: namespace,
           },
         )
       ).json();

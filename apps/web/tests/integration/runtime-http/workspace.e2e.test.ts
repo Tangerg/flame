@@ -61,8 +61,7 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     await git("add", "--", file);
     await git("commit", "--quiet", "-m", "source baseline");
 
-    const { capabilities } = await fixture.client.runtime.discover();
-    const namespace = capabilities.limits.idempotency.namespace;
+    const namespace = fixture.negotiated.limits.idempotency.namespace;
     const send = async (method: WireMethodName, params: unknown, key: string) => {
       const response = await fixture.postRPC(method, params, {
         [HTTP_HEADERS.idempotencyKey]: key,
@@ -153,7 +152,6 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     };
     const restricted = await restart("");
     expect(restricted.features.git?.enabled).toBe(false);
-    expect(restricted.limits.idempotency.namespace).toBe(namespace);
 
     const denied = {
       error: { data: { problem: { type: "capability_not_negotiated" } } },

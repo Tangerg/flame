@@ -32,10 +32,10 @@ describe.each(operations)("Git worktree %s receipt after Runtime exit", (operati
     const method = preview ? "workspaces.tasks.handoff.apply" : "workspaces.tasks.release";
     const params = preview ? { id: task.id, digest: preview.digest } : { id: task.id };
     const result = { jsonrpc: JSONRPC_VERSION, id: method, result: preview ?? {} };
-    const { capabilities } = await fixture.client.runtime.discover();
+    const namespace = fixture.negotiated.limits.idempotency.namespace;
     const headers = {
       [HTTP_HEADERS.idempotencyKey]: `git-crash-${operation}`,
-      [HTTP_HEADERS.idempotencyNamespace]: capabilities.limits.idempotency.namespace,
+      [HTTP_HEADERS.idempotencyNamespace]: namespace,
     };
     const call = () => fixture.postRPC(method, params, headers).then((response) => response.json());
 
@@ -51,8 +51,7 @@ describe.each(operations)("Git worktree %s receipt after Runtime exit", (operati
     });
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
 
-    const discovery = await fixture.client.runtime.discover();
-    expect(discovery.capabilities.features.git?.enabled).toBe(false);
+    expect(fixture.negotiated.features.git?.enabled).toBe(false);
     await expect(call()).resolves.toEqual(result);
     await expect(call()).resolves.toEqual(result);
   });

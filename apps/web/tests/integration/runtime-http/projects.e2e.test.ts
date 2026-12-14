@@ -18,7 +18,7 @@ import {
 import { PROJECTS_KEY, type ProjectSummary } from "@/features/projects/application/projectQueries";
 import { queryClient } from "@/lib/queryClient";
 import { useRuntimeFixture } from "./fixture";
-import { observeRuntimeEvent, watchRuntimeEvents, within } from "./observation";
+import { nextSingleSessionChange, observeRuntimeEvent, watchRuntimeEvents, within } from "./observation";
 import { openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
@@ -32,6 +32,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     });
     const laterPath = await mkdtemp(join(fixture.root, "recent-"));
     const later = await fixture.client.sessions.create({
+      title: "Last workspace before restart",
       projectId: project.id,
       workspace: { path: laterPath },
     });
@@ -58,11 +59,14 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       [first.id, "2026-01-02T03:04:05.1Z"],
       [later.id, "2026-01-02T03:04:05.100000001Z"],
     ]);
+    expect(listed.data[1]?.title).toBe(later.title);
+    const { events } = await watchRuntimeEvents(fixture.client, { topics: ["sessions.changed"] });
     const web = openWebSession(fixture.client, fixture.baseUrl, "");
     try {
       const created = await web.agent.access.createSession({ projectId: project.id });
       expect(created.kind).toBe("selected");
       if (created.kind === "selected") {
+        await nextSingleSessionChange(events, "sessions.changed", created.sessionId);
         const session = await fixture.client.sessions.get(asSessionId(created.sessionId));
         expect(session.workspace.ref.path).toBe(later.workspace.ref.path);
       }

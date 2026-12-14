@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { isCancellationReason } from "dougong";
 import {
   createFlameClient,
@@ -234,38 +234,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       info.server.instanceId,
       liveness.instanceId,
       readiness.instanceId,
-      discovery.serverInfo.instanceId,
+      fixture.serverInfo.instanceId,
     ]).toEqual(Array(4).fill(discovery.serverInfo.instanceId));
     expect(discovery.protocolVersion).toBe(PROTOCOL_VERSION);
     expect(discovery.capabilities.limits.idempotency.namespace).toMatch(/^idp_[0-9a-f]{32}$/);
-    const repeatDiscovery = await fixture.client.runtime.discover();
-    expect(repeatDiscovery).toMatchObject({
-      capabilities: {
-        limits: {
-          idempotency: { namespace: discovery.capabilities.limits.idempotency.namespace },
-        },
-      },
-    });
-    expect(repeatDiscovery.serverInfo.instanceId).toBe(discovery.serverInfo.instanceId);
+    expect(discovery.capabilities.limits.idempotency.namespace).toBe(fixture.negotiated.limits.idempotency.namespace);
     expect(discovery.capabilities.streamingMethods).toContain("runtime.subscribe");
-
-    const staleStoreTitle = "must not enter replacement Runtime";
-    const staleStoreResponse = await fixture.postRPC(
-      "sessions.create",
-      { workspace: { path: fixture.root }, title: staleStoreTitle },
-      {
-        [HTTP_HEADERS.idempotencyKey]: "stale-store-session-create",
-        [HTTP_HEADERS.idempotencyNamespace]: "idp_00000000000000000000000000000000",
-      },
-    );
-    expect(staleStoreResponse.status).toBe(RPC_HTTP.callStatus);
-    await expect(staleStoreResponse.json()).resolves.toMatchObject({
-      error: { data: { problem: { type: "idempotency_store_mismatch" } } },
-    });
-    const sessionsAfterStoreMismatch = await fixture.client.sessions.list();
-    expect(
-      sessionsAfterStoreMismatch.data.some((session) => session.title === staleStoreTitle),
-    ).toBe(false);
 
     const { events } = await watchRuntimeEvents(fixture.client, { topics: ["sessions.changed"] });
 
@@ -593,90 +567,62 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     }
   });
 
-  it("refuses an empty export format and defaults an omitted format", async () => {
-    const session = await fixture.client.sessions.create({ title: "Session export format" });
-    const omitted = await fixture.postRPC("sessions.export", { sessionId: session.id });
-    await expect(omitted.json()).resolves.toMatchObject({ result: { format: "json" } });
+  const sessionsTitled = async (title: string) =>
+    (await fixture.client.sessions.list().autoPagingToArray()).filter((session) => session.title === title);
 
-    const empty = await fixture.postRPC("sessions.export", {
-      sessionId: session.id,
-      format: "",
+  const expectCreated = async (reply: Response, title: string) => {
+    expect(reply.status).toBe(RPC_HTTP.callStatus);
+    const persisted = await sessionsTitled(title);
+    expect(persisted).toHaveLength(1);
+    const sessionId = asSessionId(persisted[0]!.id);
+    await expect(reply.json()).resolves.toMatchObject({ result: { id: sessionId, title } });
+    onTestFinished(async () => {
+      await fixture.client.sessions.delete(sessionId);
     });
+    return sessionId;
+  };
+
+  it("rejects malformed command metadata before creating a Session", async () => {
+    const title = "Admission " + crypto.randomUUID();
+    const key = { [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID() };
+    for (const headers of [
+      { [HTTP_HEADERS.idempotencyKey]: "" },
+      { ...key, [HTTP_HEADERS.idempotencyNamespace]: "" },
+    ]) {
+      const refused = await fixture.postRPC("sessions.create", { title }, headers);
+      expect(refused.status).toBe(400);
+      expect(refused.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.problemMediaType);
+      await expect(refused.json()).resolves.toMatchObject({ type: "urn:flame:transport:invalid_request" });
+    }
+    const stale = await fixture.postRPC("sessions.create", { title }, {
+      ...key,
+      [HTTP_HEADERS.idempotencyNamespace]: "idp_00000000000000000000000000000000",
+    });
+    expect(stale.status).toBe(RPC_HTTP.callStatus);
+    await expect(stale.json()).resolves.toMatchObject({
+      error: { data: { problem: { type: "idempotency_store_mismatch" } } },
+    });
+    const empty = await fixture.postRPC("sessions.create", { title, _meta: { protocolVersion: "" } }, key);
+    expect(empty.status).toBe(RPC_HTTP.callStatus);
+    await expect(empty.json()).resolves.toMatchObject({
+      error: { data: { problem: { type: "invalid_protocol_version" } } },
+    });
+    await expect(sessionsTitled(title)).resolves.toEqual([]);
+
+    const accepted = await fixture.postRPC("sessions.create", { title, _meta: {} }, key);
+    await expectCreated(accepted, title);
+  });
+
+  it("defaults omitted metadata and export format but rejects an empty format", async () => {
+    const title = "Session export defaults";
+    const sessionId = await expectCreated(await fixture.postRPC("sessions.create", { title }), title);
+    const omitted = await fixture.postRPC("sessions.export", { sessionId });
+    await expect(omitted.json()).resolves.toMatchObject({ result: { format: "json" } });
+    const empty = await fixture.postRPC("sessions.export", { sessionId, format: "" });
     expect(empty.status).toBe(RPC_HTTP.callStatus);
     await expect(empty.json()).resolves.toMatchObject({
       error: { data: { problem: { type: "invalid_params", errors: [{ field: "format" }] } } },
     });
-  });
-
-  it("refuses an empty request version and admits an omitted version", async () => {
-    const title = "Request protocol version admission";
-    const headers = { [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID() };
-    const sessionsWithTitle = async () =>
-      (await fixture.client.sessions.list().autoPagingToArray()).filter(
-        (session) => session.title === title,
-      );
-
-    try {
-      const empty = await fixture.postRPC(
-        "sessions.create",
-        { title, _meta: { protocolVersion: "" } },
-        headers,
-      );
-      expect(empty.status).toBe(RPC_HTTP.callStatus);
-      await expect(empty.json()).resolves.toMatchObject({
-        error: { data: { problem: { type: "invalid_protocol_version" } } },
-      });
-      await expect(sessionsWithTitle()).resolves.toEqual([]);
-
-      const omitted = await fixture.postRPC("sessions.create", { title, _meta: {} }, headers);
-      expect(omitted.status).toBe(RPC_HTTP.callStatus);
-      const persisted = await sessionsWithTitle();
-      expect(persisted).toHaveLength(1);
-      await expect(omitted.json()).resolves.toMatchObject({
-        result: { id: persisted[0]?.id, title },
-      });
-    } finally {
-      for (const session of await sessionsWithTitle())
-        await fixture.client.sessions.delete(asSessionId(session.id));
-    }
-  });
-
-  it("refuses empty idempotency metadata and admits omitted metadata", async () => {
-    const title = `Idempotency header presence ${crypto.randomUUID()}`;
-    const sessionsWithTitle = async () =>
-      (await fixture.client.sessions.list().autoPagingToArray()).filter(
-        (session) => session.title === title,
-      );
-
-    try {
-      const malformed: Record<string, string>[] = [
-        { [HTTP_HEADERS.idempotencyKey]: "" },
-        {
-          [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID(),
-          [HTTP_HEADERS.idempotencyNamespace]: "",
-        },
-      ];
-      for (const headers of malformed) {
-        const empty = await fixture.postRPC("sessions.create", { title }, headers);
-        await expect(sessionsWithTitle()).resolves.toEqual([]);
-        expect(empty.status).toBe(400);
-        expect(empty.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.problemMediaType);
-        await expect(empty.json()).resolves.toMatchObject({
-          type: "urn:flame:transport:invalid_request",
-        });
-      }
-
-      const omitted = await fixture.postRPC("sessions.create", { title });
-      expect(omitted.status).toBe(RPC_HTTP.callStatus);
-      const persisted = await sessionsWithTitle();
-      expect(persisted).toHaveLength(1);
-      await expect(omitted.json()).resolves.toMatchObject({
-        result: { id: persisted[0]?.id, title },
-      });
-    } finally {
-      for (const session of await sessionsWithTitle())
-        await fixture.client.sessions.delete(asSessionId(session.id));
-    }
   });
 
   it("admits the same idempotency key through dispatch and receipt lookup", async () => {

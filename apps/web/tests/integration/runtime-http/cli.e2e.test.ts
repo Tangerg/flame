@@ -52,7 +52,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       const before = await sessionIDs();
       const expectedWorkspace = useWorkspaceFlag
         ? fixture.root
-        : (await fixture.client.runtime.discover()).serverInfo.defaultWorkspace.path;
+        : fixture.serverInfo.defaultWorkspace.path;
       const command = fixture.startCLI([
         "run",
         "--json",

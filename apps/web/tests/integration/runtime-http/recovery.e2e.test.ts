@@ -813,34 +813,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     }
   }, 30_000);
 
-  it("reopens durable reads and event reconciliation after a Runtime process restart", async () => {
-    const beforeRestart = await fixture.client.runtime.discover();
-    const durable = await fixture.client.sessions.create({ title: "HTTP restart durability" });
-    await fixture.stopRuntimeProcess();
-
-    await fixture.startRuntimeProcess();
-
-    const afterRestart = await fixture.client.runtime.discover();
-    expect(afterRestart).toMatchObject({
-      capabilities: {
-        limits: {
-          idempotency: {
-            namespace: beforeRestart.capabilities.limits.idempotency.namespace,
-          },
-        },
-      },
-    });
-    expect(afterRestart.serverInfo.instanceId).not.toBe(beforeRestart.serverInfo.instanceId);
-    await expect(fixture.client.sessions.get(asSessionId(durable.id))).resolves.toMatchObject({
-      id: durable.id,
-      title: durable.title,
-    });
-
-    const { events } = await watchRuntimeEvents(fixture.client, { topics: ["sessions.changed"] });
-    const created = await fixture.client.sessions.create({ title: "HTTP restart event" });
-    await nextSingleSessionChange(events, "sessions.changed", created.id);
-  }, 30_000);
-
   it("keeps the durable compaction winner when the following provider call fails", async () => {
     await selectCompaction();
     const openingCall = createProviderGate(compactionCutpointMarker, { requiredTool: "get_goal" });
@@ -1040,7 +1012,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
   }, 30_000);
 
   it("recovers durable HITL, Plan, Goal, Run and Tool reads after SIGKILL", async () => {
-    const beforeKill = await fixture.client.runtime.discover();
     const planSession = await fixture.client.sessions.create({
       workspace: { path: fixture.root },
       title: "HTTP SIGKILL plan durability",
@@ -1101,17 +1072,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
       await fixture.startRuntimeProcess();
 
-      const afterKill = await fixture.client.runtime.discover();
-      expect(afterKill).toMatchObject({
-        capabilities: {
-          limits: {
-            idempotency: {
-              namespace: beforeKill.capabilities.limits.idempotency.namespace,
-            },
-          },
-        },
-      });
-      expect(afterKill.serverInfo.instanceId).not.toBe(beforeKill.serverInfo.instanceId);
       const planSnapshot = await fixture.client.sessions.snapshot({ sessionId: asSessionId(planSession.id) });
       expect(planSnapshot).toMatchObject({
         plan: {

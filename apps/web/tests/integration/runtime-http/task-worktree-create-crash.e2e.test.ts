@@ -16,7 +16,7 @@ describe("task worktree creation after Runtime exit", () => {
     await git("commit", "--quiet", "--allow-empty", "-m", "original base");
     const base = (await git("rev-parse", "HEAD")).stdout.trim();
     const registered = (await git("worktree", "list", "--porcelain")).stdout;
-    const { capabilities } = await fixture.client.runtime.discover();
+    const capabilities = fixture.negotiated;
     const call = () =>
       fixture
         .postRPC(
@@ -59,7 +59,7 @@ describe("task worktree creation after Runtime exit", () => {
     await git("init", "--quiet", "--template=");
     await git("commit", "--quiet", "--allow-empty", "-m", "baseline");
     const base = (await git("rev-parse", "HEAD")).stdout.trim();
-    const { capabilities } = await fixture.client.runtime.discover();
+    const capabilities = fixture.negotiated;
     const setupFile = "setup-count";
     const setup = `printf 'once\\n' >> ${setupFile} && printf 'setup finished\\n'`;
     const params = { source: { path: source }, base: "HEAD", setup };
@@ -119,10 +119,7 @@ describe("task worktree creation after Runtime exit", () => {
     await fixture.stopRuntimeProcess();
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
 
-    expect((await fixture.client.runtime.discover()).capabilities.features.git?.enabled).toBe(
-      false,
-    );
-    await expect(call()).resolves.toEqual(receipt);
+    expect(fixture.negotiated.features.git?.enabled).toBe(false);
     await expect(call()).resolves.toEqual(receipt);
     expect(await registrations()).toEqual([...original, checkout]);
     if (capabilities.features.isolation?.enabled) {

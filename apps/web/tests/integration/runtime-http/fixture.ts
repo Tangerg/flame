@@ -17,10 +17,10 @@ import {
   PROTOCOL_VERSION,
   RPC_HTTP,
   type ClientCapabilities,
+  type DiscoverResponse,
   type MCPServerID,
   type MCPTool,
   type PluginInstallation,
-  type ServerCapabilities,
 } from "@flame/runtime-client/wire";
 import { fileURLToPath } from "node:url";
 import { removeFixtureDirectory } from "./fixtureDirectory";
@@ -68,14 +68,14 @@ const worktreeWriterName = "flame-worktree-writer";
 const unavailableIsolationProfile = `(version 1)(allow default)(deny file-read-metadata (literal "${sandboxExecutable}"))`;
 
 async function openRuntimeConnection(baseUrl: string, localToken: string | undefined) {
-  let capabilities: ServerCapabilities | undefined;
+  let discovery: DiscoverResponse | undefined;
   const connect = (
     fetch?: typeof globalThis.fetch,
     name = "runtime-http-e2e",
     features: ClientCapabilities["features"] = {},
   ) =>
     createFlameClient(createHttpTransport({ baseUrl, fetch, localToken }), {
-      capabilities: () => capabilities,
+      capabilities: () => discovery?.capabilities,
       requestMeta: () => ({
         protocolVersion: PROTOCOL_VERSION,
         clientInfo: { name, version: "1" },
@@ -84,8 +84,8 @@ async function openRuntimeConnection(baseUrl: string, localToken: string | undef
     });
   const client = connect();
   try {
-    capabilities = (await client.runtime.discover()).capabilities;
-    return { baseUrl, localToken, client, capabilities, connect };
+    discovery = await client.runtime.discover();
+    return { baseUrl, localToken, client, discovery, connect };
   } catch (cause) {
     await client.close();
     throw cause;
@@ -277,6 +277,7 @@ export function useRuntimeFixture(
     isolationUnavailable = defaultIsolationUnavailable,
     executableSearchPath = process.env.PATH,
   } = {}) => {
+    const previous = connection?.discovery;
     await closeClient();
     processOutput = "";
     const restricted = isolationUnavailable && process.platform === "darwin";
@@ -311,6 +312,13 @@ export function useRuntimeFixture(
     await Promise.race([waitUntilReady(url.origin, () => processOutput, readyBefore), stopped]);
     const token = withLocalToken ? await readFile(localTokenPath, "utf8") : undefined;
     connection = await openRuntimeConnection(url.origin, token);
+    if (previous) {
+      const { serverInfo, capabilities } = connection.discovery;
+      expect(serverInfo.instanceId).not.toBe(previous.serverInfo.instanceId);
+      expect(capabilities.limits.idempotency.namespace).toBe(
+        previous.capabilities.limits.idempotency.namespace,
+      );
+    }
     if (managedPackages.length && initialManagedInstallations.size === 0) {
       const { data } = await connection.client.plugins.list();
       for (const [feature] of managedPackages) {
@@ -501,7 +509,10 @@ export function useRuntimeFixture(
       return current().client;
     },
     get negotiated() {
-      return current().capabilities;
+      return current().discovery.capabilities;
+    },
+    get serverInfo() {
+      return current().discovery.serverInfo;
     },
     set providerGate(gate: ProviderGate | undefined) {
       providerGate = gate;

@@ -20,7 +20,7 @@ describe("task worktree release", () => {
       source: { path: source },
       base: "HEAD",
     });
-    const { capabilities } = await fixture.client.runtime.discover();
+    const namespace = fixture.negotiated.limits.idempotency.namespace;
     const call = () =>
       fixture
         .postRPC(
@@ -28,7 +28,7 @@ describe("task worktree release", () => {
           { id: task.id },
           {
             [HTTP_HEADERS.idempotencyKey]: "release-after-checkout-advanced",
-            [HTTP_HEADERS.idempotencyNamespace]: capabilities.limits.idempotency.namespace,
+            [HTTP_HEADERS.idempotencyNamespace]: namespace,
           },
         )
         .then((response) => response.json());
