@@ -111,6 +111,7 @@ export const families = [
     label: "Circle Check",
     group: "Status",
     tags: ["done", "success"],
+    source: "mark-check",
   },
   {
     name: "circle-dot",
@@ -294,14 +295,16 @@ export const families = [
     component: "ZoomIn",
     label: "Zoom In",
     group: "Navigation",
-    tags: [],
+    tags: ["zoom", "magnify", "enlarge"],
+    base: "search",
   },
   {
     name: "zoom-out",
     component: "ZoomOut",
     label: "Zoom Out",
     group: "Navigation",
-    tags: [],
+    tags: ["zoom", "shrink", "reduce"],
+    base: "search",
   },
   {
     name: "file",
@@ -608,6 +611,7 @@ export const families = [
     label: "Alert",
     group: "Status",
     tags: ["warning"],
+    base: "triangle",
   },
   {
     name: "shield-check",
@@ -1102,8 +1106,10 @@ export const families = [
     name: "square-arrow-down",
     component: "SquareArrowDown",
     label: "Square Arrow Down",
-    group: "Navigation",
-    tags: ["download"],
+    group: "Layout",
+    tags: ["down", "state", "download"],
+    base: "square",
+    source: "mark-arrow-down",
   },
   {
     name: "file-pdf",
@@ -1119,6 +1125,7 @@ export const families = [
     group: "Status",
     tags: ["plus", "state"],
     base: "circle",
+    source: "mark-plus",
   },
   {
     name: "circle-minus",
@@ -1127,6 +1134,7 @@ export const families = [
     group: "Status",
     tags: ["minus", "state"],
     base: "circle",
+    source: "mark-minus",
   },
   {
     name: "circle-x",
@@ -1135,6 +1143,7 @@ export const families = [
     group: "Status",
     tags: ["x", "state"],
     base: "circle",
+    source: "mark-x",
   },
   {
     name: "circle-alert",
@@ -1143,6 +1152,7 @@ export const families = [
     group: "Status",
     tags: ["alert", "state"],
     base: "circle",
+    source: "mark-alert",
   },
   {
     name: "circle-info",
@@ -1151,6 +1161,7 @@ export const families = [
     group: "Status",
     tags: ["info", "state"],
     base: "circle",
+    source: "mark-info",
   },
   {
     name: "circle-question",
@@ -1159,6 +1170,7 @@ export const families = [
     group: "Status",
     tags: ["question", "state"],
     base: "circle",
+    source: "mark-question",
   },
   {
     name: "circle-play",
@@ -1167,6 +1179,7 @@ export const families = [
     group: "Status",
     tags: ["play", "state"],
     base: "circle",
+    source: "mark-play",
   },
   {
     name: "circle-pause",
@@ -1175,6 +1188,7 @@ export const families = [
     group: "Status",
     tags: ["pause", "state"],
     base: "circle",
+    source: "mark-pause",
   },
   {
     name: "circle-stop",
@@ -1183,6 +1197,7 @@ export const families = [
     group: "Status",
     tags: ["stop", "state"],
     base: "circle",
+    source: "mark-stop",
   },
   {
     name: "circle-equal",
@@ -1191,6 +1206,7 @@ export const families = [
     group: "Status",
     tags: ["equal", "state"],
     base: "circle",
+    source: "mark-equal",
   },
   {
     name: "circle-percent",
@@ -1199,6 +1215,7 @@ export const families = [
     group: "Status",
     tags: ["percent", "state"],
     base: "circle",
+    source: "mark-percent",
   },
   {
     name: "circle-ellipsis",
@@ -1207,6 +1224,7 @@ export const families = [
     group: "Status",
     tags: ["ellipsis", "state"],
     base: "circle",
+    source: "mark-ellipsis",
   },
   {
     name: "circle-arrow-left",
@@ -1215,6 +1233,7 @@ export const families = [
     group: "Status",
     tags: ["left", "state"],
     base: "circle",
+    source: "mark-arrow-left",
   },
   {
     name: "circle-arrow-right",
@@ -1223,6 +1242,7 @@ export const families = [
     group: "Status",
     tags: ["right", "state"],
     base: "circle",
+    source: "mark-arrow-right",
   },
   {
     name: "circle-arrow-up",
@@ -1231,6 +1251,7 @@ export const families = [
     group: "Status",
     tags: ["up", "state"],
     base: "circle",
+    source: "mark-arrow-up",
   },
   {
     name: "circle-arrow-down",
@@ -1239,6 +1260,7 @@ export const families = [
     group: "Status",
     tags: ["down", "state"],
     base: "circle",
+    source: "mark-arrow-down",
   },
   {
     name: "circle-heart",
@@ -1247,6 +1269,7 @@ export const families = [
     group: "Status",
     tags: ["heart", "state"],
     base: "circle",
+    source: "mark-heart",
   },
   {
     name: "square-plus",
@@ -1255,6 +1278,7 @@ export const families = [
     group: "Layout",
     tags: ["plus", "state"],
     base: "square",
+    source: "mark-plus",
   },
   {
     name: "square-minus",
@@ -1263,6 +1287,7 @@ export const families = [
     group: "Layout",
     tags: ["minus", "state"],
     base: "square",
+    source: "mark-minus",
   },
   {
     name: "square-x",
@@ -1271,6 +1296,7 @@ export const families = [
     group: "Layout",
     tags: ["x", "state"],
     base: "square",
+    source: "mark-x",
   },
   {
     name: "square-alert",
@@ -1279,6 +1305,7 @@ export const families = [
     group: "Layout",
     tags: ["alert", "state"],
     base: "square",
+    source: "mark-alert",
   },
   {
     name: "square-info",
@@ -1287,6 +1314,7 @@ export const families = [
     group: "Layout",
     tags: ["info", "state"],
     base: "square",
+    source: "mark-info",
   },
   {
     name: "square-question",
@@ -1295,6 +1323,7 @@ export const families = [
     group: "Layout",
     tags: ["question", "state"],
     base: "square",
+    source: "mark-question",
   },
   {
     name: "square-play",
@@ -1303,6 +1332,7 @@ export const families = [
     group: "Layout",
     tags: ["play", "state"],
     base: "square",
+    source: "mark-play",
   },
   {
     name: "square-pause",
@@ -1311,6 +1341,7 @@ export const families = [
     group: "Layout",
     tags: ["pause", "state"],
     base: "square",
+    source: "mark-pause",
   },
   {
     name: "square-stop",
@@ -1319,6 +1350,7 @@ export const families = [
     group: "Layout",
     tags: ["stop", "state"],
     base: "square",
+    source: "mark-stop",
   },
   {
     name: "square-equal",
@@ -1327,6 +1359,7 @@ export const families = [
     group: "Layout",
     tags: ["equal", "state"],
     base: "square",
+    source: "mark-equal",
   },
   {
     name: "square-percent",
@@ -1335,6 +1368,7 @@ export const families = [
     group: "Layout",
     tags: ["percent", "state"],
     base: "square",
+    source: "mark-percent",
   },
   {
     name: "square-ellipsis",
@@ -1343,6 +1377,7 @@ export const families = [
     group: "Layout",
     tags: ["ellipsis", "state"],
     base: "square",
+    source: "mark-ellipsis",
   },
   {
     name: "square-arrow-left",
@@ -1351,6 +1386,7 @@ export const families = [
     group: "Layout",
     tags: ["left", "state"],
     base: "square",
+    source: "mark-arrow-left",
   },
   {
     name: "square-arrow-right",
@@ -1359,6 +1395,7 @@ export const families = [
     group: "Layout",
     tags: ["right", "state"],
     base: "square",
+    source: "mark-arrow-right",
   },
   {
     name: "square-arrow-up",
@@ -1367,6 +1404,7 @@ export const families = [
     group: "Layout",
     tags: ["up", "state"],
     base: "square",
+    source: "mark-arrow-up",
   },
   {
     name: "square-check",
@@ -1375,6 +1413,7 @@ export const families = [
     group: "Layout",
     tags: ["check", "state"],
     base: "square",
+    source: "mark-check",
   },
   {
     name: "square-heart",
@@ -1383,6 +1422,7 @@ export const families = [
     group: "Layout",
     tags: ["heart", "state"],
     base: "square",
+    source: "mark-heart",
   },
   {
     name: "file-code",
@@ -2178,14 +2218,14 @@ export const families = [
     component: "GripHorizontal",
     label: "grip horizontal",
     group: "Navigation",
-    tags: ["grip", "horizontal"],
+    tags: ["drag", "reorder", "handle"],
   },
   {
     name: "grip-vertical",
     component: "GripVertical",
     label: "grip vertical",
     group: "Navigation",
-    tags: ["grip", "vertical"],
+    tags: ["drag", "reorder", "handle"],
   },
   {
     name: "ellipsis-vertical",

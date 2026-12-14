@@ -67,6 +67,12 @@ Round-capped short strokes form dots. A selected-state dot, a question mark's do
 
 Position internal symbols in the usable space of their container: above a book's binding and a bookmark's notch, below a calendar's header or a document's fold. The 16px calendar has a shallower header so its clock, date marks, and actions have room below it; center those details in the remaining body. Keep clock hands inside the rim, and begin a search handle at its lens boundary. Miniature symbols need their own counters and local stroke weights; shrinking the full-size object is insufficient. The 16px keyboard, calendar, and text states deliberately carry fewer details than their 24px drawings. A document or folder already supplies the image boundary, so its picture detail needs a mountain and sun rather than a second cramped frame. Structural joints such as a printer's paper feed share an edge; they do not require the separation used between independent layered objects.
 
+Circle and square actions share the same centered `mark-*` source for each
+meaning. Its size and weight are drawn for the opening inside the frame.
+The alert uses Triangle and both zoom actions use Search. Keep the handle,
+corners and outer contour stationary when the action changes. A stroke ending
+at an arrowhead stops just inside its tip to avoid darkening the joint.
+
 ## Applying the reference examples
 
 The vocabulary includes the standalone object concepts from the closed-contour and natural-proportion figures, the optical-junction studies (`At`, `Globe`, `Flame`, `Send`, `GitMerge`, `Braces`), and the density studies (`Asterisk`, `CubeTransparent`, `FlaskDisabled`, `RadioTower`, `Sparkles`). The rebus and sharp-detail figures inform additional everyday symbols such as `Microphone`, `Database`, `Camera`, `Pointer`, and `FilePdf`. Inspect both Before and After states of the article's interactive studies; the thumbnails show the uncorrected versions. Cursor's logo illustrates the density principle in the original article only.
