@@ -1515,6 +1515,24 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	if len(rules.Rules) != 1 || rules.Rules[0].Scope != protocol.ApprovalRuleScopeWorkspace || rules.Rules[0].Subject.Value != "printf edited" {
 		t.Fatalf("remembered shell scope and subject = %+v", rules.Rules)
 	}
+	rule := rules.Rules[0]
+	runTestBinary(t, binary, env, "approvals", "delete", rule.ID, "--expect", "deny", "--yes")
+	remaining, err := connection.ListApprovalRules(t.Context(), snapshot.Session.ID)
+	if err != nil || len(remaining) != 1 || remaining[0].ID != rule.ID {
+		t.Fatalf("mismatched decision removed a reviewed rule: %v, %v", remaining, err)
+	}
+	writeTerminalInput(t, session, "/rule-delete\r")
+	waitForVisibleTerminalText(t, session, "Forget approval rule", "printf edited", "allow · workspace")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Forget permanently", "Rule ID", "printf edited")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "No remembered approval rules.")
+	remaining, err = connection.ListApprovalRules(t.Context(), snapshot.Session.ID)
+	if err != nil || len(remaining) != 0 {
+		t.Fatalf("forgotten rules = %v, %v", remaining, err)
+	}
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	quitInteractiveSession(t, session)
 }
 
@@ -1599,7 +1617,7 @@ func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversat
 				waitForVisibleTerminalText(t, session, "Reader", "Edited arguments · one-shot", "printf edited", "printf original")
 				writeTerminalInput(t, session, "\x1b")
 				waitForVisibleTerminalText(t, session, "Tool approval", "1. Allow once")
-				writeTerminalInput(t, session, "3")
+				writeTerminalInput(t, session, "2\x1b[C\x1b[C\x1b[C\x1b[D")
 			}
 			writeTerminalInput(t, session, "\r")
 		case conversation.Question:
@@ -1662,7 +1680,7 @@ func observePTYRuntime(t *testing.T, endpoint string) *runtimebinding.Connection
 	t.Helper()
 	owner := runtimebinding.NewOwner(runtimebinding.Config{ClientVersion: "test"})
 	t.Cleanup(func() {
-		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
+		if err := owner.Close(); err != nil {
 			t.Error(err)
 		}
 	})

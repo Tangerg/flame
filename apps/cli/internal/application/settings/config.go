@@ -36,6 +36,7 @@ const (
 	ActionSearch          Action = "search"
 	ActionManageQueue     Action = "manage-queue"
 	ActionChooseModel     Action = "choose-model"
+	ActionApprovalMode    Action = "approval-mode"
 	ActionToggleDetails   Action = "toggle-details"
 	ActionHistoryPrevious Action = "history-previous"
 	ActionHistoryNext     Action = "history-next"
@@ -130,6 +131,7 @@ func Default() Config {
 			ActionSearch:          {"ctrl+f"},
 			ActionManageQueue:     {"ctrl+;"},
 			ActionChooseModel:     {"shift+tab"},
+			ActionApprovalMode:    {"alt+p"},
 			ActionToggleDetails:   {"ctrl+o"},
 			ActionHistoryPrevious: {"alt+up"},
 			ActionHistoryNext:     {"alt+down"},

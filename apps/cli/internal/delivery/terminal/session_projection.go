@@ -152,11 +152,15 @@ func displayTitle(session conversation.Session) string {
 }
 
 func (l *sessionLifecycle) setActiveSession(session conversation.Session) {
+	changed := l.state.current.ID != session.ID
 	l.state.current = session
-	l.root.presentSession(session)
+	l.root.presentSession(session, changed)
 }
 
-func (a *app) presentSession(session conversation.Session) {
+func (a *app) presentSession(session conversation.Session, changed bool) {
+	if changed {
+		a.screens.approvals.changeSession()
+	}
 	a.header.SetSession(session)
 	if a.prompt != nil {
 		a.prompt.SetOptions(a.displayOptions())

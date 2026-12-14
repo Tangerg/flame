@@ -1,7 +1,6 @@
 package runtimebinding
 
 import (
-	"context"
 	"os"
 	"testing"
 
@@ -33,7 +32,7 @@ func connectTestRuntime(t *testing.T, endpoint string) *Connection {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
+		if err := owner.Close(); err != nil {
 			t.Error(err)
 		}
 	})

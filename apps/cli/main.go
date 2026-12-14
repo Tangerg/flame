@@ -44,8 +44,8 @@ func run() int {
 		root.SetErr(os.Stderr)
 		err = root.ExecuteContext(ctx)
 	}
-	if closeErr := owner.Shutdown(context.WithoutCancel(ctx)); closeErr != nil {
-		err = errors.Join(err, fmt.Errorf("close runtime: %w", closeErr))
+	if closeErr := owner.Close(); closeErr != nil {
+		err = errors.Join(err, fmt.Errorf("close runtime connection: %w", closeErr))
 	}
 	status := failureExitStatus
 	if received, ok := context.Cause(ctx).(processSignal); ok {

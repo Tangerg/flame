@@ -17,18 +17,24 @@ func approvalOptions() []base.Option[approvalAction] {
 		{Label: "Allow once", Value: approvalAction{decision: protocol.ApprovalApprove}},
 		{Label: "Allow for this session", Value: approvalAction{protocol.ApprovalApprove, protocol.RememberSession}},
 		{Label: "Allow in this workspace", Value: approvalAction{protocol.ApprovalApprove, protocol.RememberWorkspace}},
-		{Label: "Always allow this rule", Value: approvalAction{protocol.ApprovalApprove, protocol.RememberGlobal}},
+		{Label: "Always allow this rule · global", Value: approvalAction{protocol.ApprovalApprove, protocol.RememberGlobal}},
 		{Label: "Deny once", Value: approvalAction{decision: protocol.ApprovalDeny}},
 		{Label: "Deny for this session", Value: approvalAction{protocol.ApprovalDeny, protocol.RememberSession}},
 		{Label: "Deny in this workspace", Value: approvalAction{protocol.ApprovalDeny, protocol.RememberWorkspace}},
-		{Label: "Always deny this rule", Value: approvalAction{protocol.ApprovalDeny, protocol.RememberGlobal}},
+		{Label: "Always deny this rule · global", Value: approvalAction{protocol.ApprovalDeny, protocol.RememberGlobal}},
 		{Label: "Edit arguments before deciding", Value: approvalAction{}},
 	}
 }
 
-func defaultApprovalAction(preference settings.RememberPreference) approvalAction {
+func (p *interruptPrompts) defaultApprovalAction() approvalAction {
+	if p.approval.Cause == protocol.ApprovalCauseCatastrophicCommand {
+		return approvalAction{decision: protocol.ApprovalDeny}
+	}
 	action := approvalAction{decision: protocol.ApprovalApprove}
-	switch preference {
+	if p.approvalOverride != nil {
+		return action
+	}
+	switch p.remember() {
 	case settings.RememberSession:
 		action.remember = protocol.RememberSession
 	case settings.RememberWorkspace:

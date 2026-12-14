@@ -124,32 +124,47 @@ func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 		t.Fatalf("refused interactive command opened the Runtime database: %v", err)
 	}
 
-	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
-	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
-	profile := decodeCommandJSON[struct {
-		Discovery protocol.DiscoverResponse `json:"discovery"`
-	}](t, runTestBinary(t, linked, environment, "runtime", "info", "--json"), "remote Runtime profile")
-	if profile.Discovery.ProtocolVersion == "" || profile.Discovery.ServerInfo.Name == "" || len(profile.Discovery.Capabilities.RuntimeTopics) == 0 {
-		t.Fatalf("incomplete remote Runtime profile: %+v", profile)
+	var endpoint string
+	if !t.Run("connected", func(t *testing.T) {
+		endpoint = runtimefixture.StartService(t, t.TempDir(), environment)
+		environment := append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
+		profile := decodeCommandJSON[struct {
+			Discovery protocol.DiscoverResponse `json:"discovery"`
+		}](t, runTestBinary(t, linked, environment, "runtime", "info", "--json"), "remote Runtime profile")
+		if profile.Discovery.ProtocolVersion == "" || profile.Discovery.ServerInfo.Name == "" || len(profile.Discovery.Capabilities.RuntimeTopics) == 0 {
+			t.Fatalf("incomplete remote Runtime profile: %+v", profile)
+		}
+		if _, err := os.Stat(data.DatabasePath()); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("client created a Runtime database: %v", err)
+		}
+
+		sessions := decodeCommandJSON[struct {
+			Items []jsontext.Value `json:"items"`
+		}](t, runTestBinary(t, linked, environment, "sessions", "ls", "--json"), "remote session page")
+		if len(sessions.Items) != 0 {
+			t.Fatalf("fresh remote Runtime sessions = %d, want 0", len(sessions.Items))
+		}
+		for _, catalog := range []string{"sessions", "runs"} {
+			command := exec.CommandContext(t.Context(), linked, catalog, "ls", "--limit=0", "--json")
+			command.Env = environment
+			output, err := command.CombinedOutput()
+			exit, ok := errors.AsType[*exec.ExitError](err)
+			if !ok || exit.ExitCode() != 1 || !bytes.Contains(output, []byte("rows must be between 1 and 100")) {
+				t.Fatalf("%s accepted or misreported an explicit zero limit: %v\n%s", catalog, err, output)
+			}
+		}
+	}) {
+		return
+	}
+	command = exec.CommandContext(t.Context(), linked, "--runtime-url", endpoint, "sessions", "ls", "--json")
+	command.Env = environment
+	output, err = command.Output()
+	exit, exited = errors.AsType[*exec.ExitError](err)
+	if !exited || exit.ExitCode() != 1 || !bytes.Contains(exit.Stderr, []byte("--runtime-url")) || len(output) != 0 {
+		t.Fatalf("query after Runtime stopped = %v, stdout = %q, exit = %+v", err, output, exit)
 	}
 	if _, err := os.Stat(data.DatabasePath()); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("client created a Runtime database: %v", err)
-	}
-
-	sessions := decodeCommandJSON[struct {
-		Items []jsontext.Value `json:"items"`
-	}](t, runTestBinary(t, linked, environment, "sessions", "ls", "--json"), "remote session page")
-	if len(sessions.Items) != 0 {
-		t.Fatalf("fresh remote Runtime sessions = %d, want 0", len(sessions.Items))
-	}
-	for _, catalog := range []string{"sessions", "runs"} {
-		command := exec.CommandContext(t.Context(), linked, catalog, "ls", "--limit=0", "--json")
-		command.Env = environment
-		output, err := command.CombinedOutput()
-		exit, ok := errors.AsType[*exec.ExitError](err)
-		if !ok || exit.ExitCode() != 1 || !bytes.Contains(output, []byte("rows must be between 1 and 100")) {
-			t.Fatalf("%s accepted or misreported an explicit zero limit: %v\n%s", catalog, err, output)
-		}
+		t.Fatalf("disconnected CLI created a Runtime database: %v", err)
 	}
 	entries, err := os.ReadDir(ambientHome)
 	if err != nil || len(entries) != 0 {

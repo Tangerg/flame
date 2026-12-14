@@ -26,8 +26,8 @@ runtime:
 # provider: deepseek
 # model: deepseek-v4-flash
 
-# Default scope offered after approving a tool. The choices are:
-# none | session | project | global
+# Initial scope for ordinary tool approvals
+# none | session | workspace | global
 approval:
   remember: none
 
@@ -56,6 +56,7 @@ ui:
 #   jump: [ctrl+t]
 #   sidebar: [f6]
 #   plan: [f7]
+#   approval-mode: [alt+p]
 #   prompt-history: [alt+r]
 #   attach-file: [alt+o]
 #   attachments: [alt+x]

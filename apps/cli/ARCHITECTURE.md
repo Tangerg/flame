@@ -7,7 +7,7 @@ for flags, shortcuts and recovery commands.
 
 ## Entry points
 
-[Process composition](main.go) selects one endpoint, owns signals and shutdown,
+[Process composition](main.go) selects one endpoint, owns signals and client cleanup,
 and supplies the [Runtime connection](runtime_owner.go) and
 [Workbench](workbench.go). The [local runtime module](../../packages/local-runtime)
 resolves the product root and local connection defaults.
@@ -76,6 +76,12 @@ discards work from a retired observation when the user switches Sessions.
   input and target. The same scoped actions drive key handling and help.
   During history recall, the cursor holds the unsent draft for autosave
   until an edit or submission commits the displayed prompt.
+- [Approval controls](internal/delivery/terminal/approval_policy.go) display
+  the Runtime default and the effective mode of the attached Session. They
+  read both on subscription, resync, session changes and approval changes.
+  Only Runtime can enter or exit Plan or persist a default or rule. The
+  approval form holds the choice and feedback until submission. A rule
+  deletion carries the decision seen during review.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the
   current transcript because a refresh can reuse local block IDs.

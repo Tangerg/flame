@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	alwaysApprove      keymap.Action = "always-approve"
 	agentSwitch        keymap.Action = "agent-switch"
 	agentBack          keymap.Action = "agent-back"
 	agentWorkspace     keymap.Action = "agent-workspace"
@@ -84,6 +85,7 @@ type keyBindings struct {
 	application *keymap.Map
 	reading     *keymap.Map
 	global      *keymap.Map
+	approval    *keymap.Map
 	dashboard   *keymap.Map
 }
 
@@ -93,6 +95,7 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		application: &keymap.Map{},
 		reading:     &keymap.Map{},
 		global:      &keymap.Map{},
+		approval:    &keymap.Map{},
 		dashboard:   dashboardKeys(),
 		queue:       queueBindings(),
 	}
@@ -100,6 +103,8 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		keys.Bind(base.Dismiss, input.Chord{Code: input.Esc})
 		keys.SetPressOnly(base.Dismiss, true)
 	}
+	bindings.approval.Bind(alwaysApprove, input.Ctrl.Rune('o'))
+	bindings.approval.SetPressOnly(alwaysApprove, true)
 	bindings.editor.Rebind(base.InsertNewline)
 	bindings.queue.text = bindings.editor
 	parsed, err := keybinding.Parse(configured.Keys)
@@ -122,12 +127,15 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		switch action {
 		case cancelRun, quitApp, voiceInput:
 			bind(bindings.global)
+			bind(bindings.approval)
 			bind(bindings.queue.list)
 			bind(bindings.dashboard)
 			bind(bindings.queue.editor)
 		case sendPrompt, insertNewline:
 			bind(bindings.dashboard)
 			bind(bindings.queue.editor)
+		case approvalMode:
+			bind(bindings.approval)
 		case showDashboard, commandPalette, newSession, searchTranscript:
 			bind(bindings.dashboard)
 		}
@@ -136,7 +144,7 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 }
 
 func (k keyBindings) setResolver(resolve keymap.Resolver) {
-	for _, keys := range []*keymap.Map{k.application, k.reading, k.global, k.dashboard, k.queue.list, k.queue.editor} {
+	for _, keys := range []*keymap.Map{k.application, k.reading, k.global, k.approval, k.dashboard, k.queue.list, k.queue.editor} {
 		if keys != nil {
 			keys.SetResolver(resolve)
 		}

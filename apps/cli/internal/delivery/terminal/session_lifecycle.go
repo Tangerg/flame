@@ -15,7 +15,7 @@ import (
 
 type sessionRoot interface {
 	message(label string)
-	presentSession(session conversation.Session)
+	presentSession(session conversation.Session, changed bool)
 	currentTranscript() *transcriptView
 	newTranscript() *transcriptView
 	presentTranscript(transcript *transcriptView) *transcriptView

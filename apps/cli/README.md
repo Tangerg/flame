@@ -34,7 +34,9 @@ flame --runtime-url https://agent.example/flame -C ./local-context \
 `--workspace` names a location on the Runtime host. A new Session uses the
 Runtime's default workspace when that flag is omitted. `-C` selects the CLI's
 local configuration and file root for attachments, imports, and exports.
-An unavailable endpoint is a connection failure.
+Commands, the Workbench and ACP use the same Runtime Protocol client. If the
+endpoint is unavailable, check the service and the selected URL. The CLI
+never starts a Runtime or opens its database.
 
 ## Configuration
 
@@ -94,9 +96,10 @@ Both `/` and the command palette show the configured shortcuts.
 | Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to search and restore a copy while keeping the saved draft. |
 | Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
+| Review the Runtime approval mode | `Alt+P`, `/mode` or `/approval` |
 | Start a new Session | Press `Ctrl+N` twice |
 
-Click the model, attachment control, Multiline label or jump to latest hint on
+Click the approval mode, model, attachment control, Multiline label or latest hint on
 the bottom edge of the composer to use that action.
 
 Completions follow the caret. Wait for the new selection to appear before
@@ -177,12 +180,60 @@ While reading, unbound letters leave the draft untouched.
 | Read Markdown source, copy content or copy command, path or IDs | `r`, `y`, `Y` |
 | Search, next match, previous match | `/`, `n`, `N` |
 
+### Approval modes and permissions
+
+The composer shows the effective session mode. `Alt+P` opens the Runtime's
+policy table for writes, commands and network access. Select a mode and
+press `Enter` to review it. Confirmation starts on Cancel. You can also use
+`/mode safe`, `/mode balanced` or `/mode yolo`. These change the Runtime default
+for **all clients**. Other connected terminals follow changes automatically.
+
+`/always-approve` proposes YOLO, or Safe when YOLO is already the default.
+`Ctrl+O` on the current session's tool approval opens the same confirmation.
+A change affects future checks. It leaves pending requests unanswered.
+Hooks and other Runtime restrictions still apply.
+
+During Plan the footer also shows the Runtime default. Ask the agent to enter
+Plan or submit the current plan for review. Rejecting the proposal keeps the
+session in Plan. Approving the current revision returns the session to the
+then-current default. `F7` opens the plan steps.
+
+```sh
+flame approvals mode
+flame approvals mode --session ses_example --json
+flame approvals mode safe --yes
+flame approvals ls --session ses_example --json
+flame approvals delete RULE_ID --expect allow --yes
+```
+
+`--session` on `approvals mode` is read-only. Omit it to inspect the default
+and its policy table. `--json` prints the corresponding protocol response.
+The CLI requires `--yes` for a default change or rule deletion.
+
+Use `/rules` to read remembered permissions. `/rule-delete` searches by tool,
+subject, scope or ID. You can also give a rule ID or unique prefix. Review
+the decision and target before confirming. The terminal sends the decision
+you reviewed as a condition and reloads the list. The CLI equivalent is
+`--expect allow` or `--expect deny`. A mismatch leaves the rule in place.
+The server acknowledges the request in either case. Check the list for the
+result.
+
 In an approval or question, press `Ctrl+F` for the full request or question
 and its options. In that reader, `Ctrl+F` searches the content and `Esc` returns
 to the form. On a choice list, use the arrows, `j` / `k` or the displayed
 numbers `1` through `9`. Numbers select one choice or toggle a check. Press
 `z` to write a custom answer when offered. Text fields accept these keys as
-text. Only `Enter` submits a step. Groups still require a final review.
+text. Press `Enter` to submit the step. Groups still require a final review.
+
+When Runtime flags a catastrophic command, the form starts on Deny once,
+even if you configured a broader remember scope. You can change the choice.
+On an approval choice, `Left` and `Right` narrow or widen the scope within
+the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
+review the replacement before deciding. `Tab` focuses denial feedback.
+Typing ordinary text on a Deny row also starts feedback. Use `Tab` first
+for a leading shortcut character. `Ctrl+C` on the approval form denies once
+with the current feedback. In the argument editor or a mode confirmation,
+it closes that layer and leaves the approval pending.
 
 At the first approval or question, `Esc` lets you read the conversation while
 the decision stays pending. Press `Tab` or `Space` to resume the same field.
@@ -285,8 +336,7 @@ pending decisions and local queued work before leaving the attached session.
 - `/diff --raw` shows the original patch. `/diff --rows` reads Runtime's bounded
   review rows. `/preview [--lines N] <path>` reads the first 80 lines by default.
   `/grep --scan-all` continues through the catalog within Runtime's source budget.
-- `/skills <name>` reads the selected Skill document. `/rules` lists approval
-  rule sources and subjects. `/utility default` uses the Runtime default
+- `/skills <name>` reads the selected Skill document. `/utility default` uses the Runtime default
   and `/utility <provider/model>` selects an exact utility model.
 - `/feedback` targets the latest finished reply. `/copy-last` copies the latest
   saved reply with text. Installed views appear under their admitted commands.

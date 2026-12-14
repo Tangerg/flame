@@ -34,18 +34,14 @@ type approvalPane struct {
 	heading     scene.Element
 	description scene.Element
 	form        *kit.Form
+	reason      *base.Text
 	leave       func()
 }
 
-type approvalDecisionDraft struct {
-	choice approvalAction
-	reason string
-}
-
-func (a approvalDecisionDraft) answer(action approvalAction, override *conversation.ToolArgumentOverride) conversation.ApprovalAnswer {
+func (action approvalAction) answer(reason string, override *conversation.ToolArgumentOverride) conversation.ApprovalAnswer {
 	decision := conversation.ApprovalAnswer{Decision: action.decision, Remember: action.remember}
 	if decision.Decision == protocol.ApprovalDeny {
-		decision.Reason = strings.TrimSpace(a.reason)
+		decision.Reason = strings.TrimSpace(reason)
 		if decision.Reason == "" {
 			decision.Reason = "denied by the user in the terminal"
 		}
@@ -77,8 +73,8 @@ func (a *approvalPane) initialize() {
 
 func (a *approvalPane) Element() scene.Element { return a.group.Element() }
 
-func (a *approvalPane) setForm(form *kit.Form, leave func()) {
-	a.form, a.leave = form, leave
+func (a *approvalPane) setForm(form *kit.Form, reason *base.Text, leave func()) {
+	a.form, a.reason, a.leave = form, reason, leave
 	a.compose()
 }
 
@@ -109,40 +105,24 @@ func (a *approvalPane) replacePreview(blocks []grid.Drawable) {
 	a.compose()
 }
 
-func (p *interruptPrompts) setApprovalForm(initial approvalAction) {
+func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback string) {
 	review, approval := p.review, p.approval
-	draft := p.approvalDraft
-	if draft == nil {
-		draft = &approvalDecisionDraft{}
-		p.approvalDraft = draft
-	}
-	draft.choice = initial
 	choice := base.NewSelect(base.SelectConfig[approvalAction]{
-		Same: base.Equal[approvalAction], Label: "How should flame proceed? · 1–9 select", Initial: initial,
+		Same: base.Equal[approvalAction], Label: "1–9 select · ←/→ scope · e edit arguments", Initial: initial,
 		Options: numberedOptions(approvalOptions()), Keys: reviewListKeys(base.DefaultListKeys()), Rows: approvalChoiceRows,
 	})
-	reason := base.NewText(base.TextConfig{Label: "Denial feedback (optional)", Placeholder: "Explain what should change before retrying", Initial: draft.reason, Clipboard: p.clipboard})
-	capture := func() bool {
-		if p.review != review || p.approval != approval || p.approvalDraft != draft {
-			return false
-		}
-		selected, ok := choice.Chosen()
-		if !ok {
-			return false
-		}
-		draft.choice, draft.reason = selected.Value, reason.Text()
-		return true
-	}
+	reason := base.NewText(base.TextConfig{Label: "Denial feedback (optional)", Placeholder: "Explain what should change before retrying", Initial: feedback, Clipboard: p.clipboard})
 	keys, hints := p.formKeys()
 	dressed := kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
 			Fields: []base.Field{choice, reason},
 			Keys:   keys,
 			Submit: func(base.SubmissionID) (scene.ActionState, error) {
-				if !capture() {
-					return scene.Unchanged, nil
+				selected, ok := choice.Chosen()
+				if !ok || p.review != review || p.approval != approval || p.approvalPane.reason != reason {
+					return scene.Unchanged, scene.ErrStale
 				}
-				p.answerApproval(draft.choice)
+				p.answerApproval(selected.Value)
 				return scene.Applied, nil
 			},
 		},
@@ -150,11 +130,9 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction) {
 		Glyphs: p.approvalPane.glyphs,
 		Hints:  append(hints, base.FocusNext),
 	})
-	p.approvalPane.setForm(dressed, func() {
-		if capture() {
-			if !p.backInterrupt() {
-				p.park(p.approvalDialog)
-			}
+	p.approvalPane.setForm(dressed, reason, func() {
+		if !p.backInterrupt() {
+			p.park(p.approvalDialog)
 		}
 	})
 }
@@ -162,23 +140,26 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction) {
 func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 	cloned := approval.Clone()
 	p.approval = &cloned
-	p.approvalDraft = &approvalDecisionDraft{}
-	p.approvalArguments = editableApprovalArguments(approval.Tool)
+	var feedback string
 	p.approvalOverride = nil
-	initial := defaultApprovalAction(p.remember())
+	initial := p.defaultApprovalAction()
 	if answer, ok := p.review.CurrentAnswer().(conversation.ApprovalAnswer); ok {
 		initial = approvalAction{answer.Decision, answer.Remember}
-		p.approvalDraft.reason = answer.Reason
-		if answer.ArgumentOverride != nil {
-			p.approvalOverride = answer.ArgumentOverride.Clone()
-			p.approvalArguments = prettyJSON(p.approvalOverride.JSON())
-		}
+		feedback = answer.Reason
+		p.approvalOverride = answer.ArgumentOverride.Clone()
 	}
-	p.setApprovalForm(initial)
+	p.setApprovalForm(initial, feedback)
 	p.approvalPane.title = approval.Title
 	call := *approval.Tool
 	p.approvalSections = toolSections(call, fullToolDetail)
-	p.approvalPane.detail.SetText([]text.Line{text.Of(p.approvalSummary(), p.theme.Text)})
+	riskStyle := p.theme.Subtle
+	switch approval.Risk {
+	case protocol.ApprovalRiskMedium:
+		riskStyle = p.theme.Warning
+	case protocol.ApprovalRiskHigh:
+		riskStyle = p.theme.Danger
+	}
+	p.approvalPane.detail.SetText([]text.Line{text.Of("Risk · "+string(approval.Risk), riskStyle), text.Of(p.approvalSummary(), p.theme.Text)})
 	p.setApprovalPreview(p.approvalPreviewSections())
 	p.approvalDialog.SetDescription(approval.Title)
 	p.approvalDialog.Show()
@@ -187,7 +168,7 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 func (p *interruptPrompts) approvalSummary() string {
 	return strings.Join(nonEmptyStrings([]string{
 		p.review.SubmissionFailure(), format.ApprovalCause(p.approval.Cause),
-		toolLabel(*p.approval.Tool), "risk: " + string(p.approval.Risk),
+		toolLabel(*p.approval.Tool),
 	}), "\n")
 }
 
@@ -244,16 +225,14 @@ func (p *interruptPrompts) openCurrentInterrupt() {
 }
 
 func (p *interruptPrompts) answerApproval(action approvalAction) {
-	approval := p.approval
-	draft := p.approvalDraft
-	if approval == nil || draft == nil {
+	if p.approval == nil || p.approvalPane.reason == nil {
 		return
 	}
 	if action == (approvalAction{}) {
 		p.openApprovalArgumentEditor()
 		return
 	}
-	p.submitApproval(draft.answer(action, p.approvalOverride))
+	p.submitApproval(action.answer(p.approvalPane.reason.Text(), p.approvalOverride))
 }
 
 func (p *interruptPrompts) submitApproval(decision conversation.ApprovalAnswer) {
@@ -321,12 +300,10 @@ func (p *interruptPrompts) reopenCompletedInterruptReview(review *interruptRevie
 
 func (p *interruptPrompts) clearApprovalProjection() {
 	p.approval = nil
-	p.approvalDraft = nil
-	p.approvalArguments = ""
 	p.approvalOverride = nil
 	p.approvalSections = nil
 	p.dismissApprovalEditor()
-	p.approvalPane.setForm(nil, nil)
+	p.approvalPane.setForm(nil, nil, nil)
 }
 
 func nonEmptyStrings(values []string) []string {

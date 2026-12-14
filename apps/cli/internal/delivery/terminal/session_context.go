@@ -65,6 +65,8 @@ func (a *app) dismissModals() {
 	a.turnPicker.dialog.Dismiss()
 	a.workspaceChoices.dialog.Dismiss()
 	a.screens.options.models.dialog.Dismiss()
+	a.screens.approvals.modes.dialog.Dismiss()
+	a.screens.approvals.rules.dialog.Dismiss()
 	a.sessions.dismiss()
 	a.queueEditor.dialog.Dismiss()
 }

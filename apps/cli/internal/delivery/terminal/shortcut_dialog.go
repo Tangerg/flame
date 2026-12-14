@@ -60,6 +60,8 @@ func collectShortcutRows(keys keyBindings, transcriptKeys, guideKeys *keymap.Map
 		{area: commandCategoryComposer, action: stashPrompt, description: "stash draft or restore newest stash", keys: applicationKeys},
 		{area: commandCategoryComposer, action: editPrompt, description: "edit prompt in external editor", keys: applicationKeys},
 		{area: commandCategoryComposer, action: voiceInput, description: "dictate into draft, Esc to discard", keys: applicationKeys},
+		{area: commandCategoryRuntime, action: approvalMode, description: "review and change Runtime approval mode", keys: applicationKeys},
+		{area: "Tool approval", action: alwaysApprove, description: "switch the Runtime default to YOLO or back to Safe", keys: keys.approval},
 		{area: commandCategoryComposer, action: chooseModel, description: "choose provider and model", keys: applicationKeys},
 		{area: commandCategoryApplication, action: commandPalette, description: "open command palette", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showShortcuts, description: "open this shortcut guide", keys: applicationKeys},

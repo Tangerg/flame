@@ -39,7 +39,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	endpoint := runtimefixture.StartService(t, workspace, os.Environ())
 	owner := runtimebinding.NewOwner(runtimebinding.Config{ClientVersion: "test"})
 	t.Cleanup(func() {
-		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
+		if err := owner.Close(); err != nil {
 			t.Error(err)
 		}
 	})

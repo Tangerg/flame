@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -54,6 +55,9 @@ func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, custo
 
 	typed := key.Typed()
 	if len(typed) != 1 || typed[0] < '1' || typed[0] > '9' {
+		if field, ok := form.Focused().(*base.Select[approvalAction]); ok {
+			return p.approvalInput(field, key)
+		}
 		return false
 	}
 	index := int(typed[0] - '1')
@@ -77,6 +81,42 @@ func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, custo
 	return true
 }
 
+func (p *interruptPrompts) approvalInput(field *base.Select[approvalAction], key input.Key) bool {
+	selected, ok := field.Chosen()
+	if !ok {
+		return false
+	}
+	if key.Mods == 0 && (key.Code == input.Left || key.Code == input.Right) {
+		options := field.Options()
+		next := slices.IndexFunc(options, func(option base.Option[approvalAction]) bool { return option.Value == selected.Value })
+		if key.Code == input.Left {
+			next--
+		} else {
+			next++
+		}
+		if next >= 0 && next < len(options) && options[next].Value.decision == selected.Value.decision {
+			field.Choose(options[next].Value)
+		}
+		return true
+	}
+	switch key.Typed() {
+	case "e":
+		p.openApprovalArgumentEditor()
+		return true
+	case "", "j", "k":
+		return false
+	}
+	if selected.Value.decision != protocol.ApprovalDeny {
+		return false
+	}
+	reason := p.approvalPane.reason
+	if err := reason.Element().RequestFocusFirst(); err != nil {
+		p.run.message("could not focus denial feedback: " + err.Error())
+		return true
+	}
+	return reason.Handle(key)
+}
+
 func chooseNumber[T any](field *base.Select[T], index int) {
 	if options := field.Options(); index < len(options) {
 		field.Choose(options[index].Value)
@@ -85,7 +125,7 @@ func chooseNumber[T any](field *base.Select[T], index int) {
 
 func (p *interruptPrompts) showReviewDetails() {
 	if p.approval != nil {
-		summary := toolSection{Title: "Request", Style: toolSectionParagraph, Text: p.approval.Title + "\n" + p.approvalSummary()}
+		summary := toolSection{Title: "Request", Style: toolSectionParagraph, Text: p.approval.Title + "\nRisk · " + string(p.approval.Risk) + "\n" + p.approvalSummary()}
 		p.reader.open(&p.details, readerDocument{
 			Title:    "Tool approval",
 			Sections: append([]toolSection{summary}, p.approvalPreviewSections()...),

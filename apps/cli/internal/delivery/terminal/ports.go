@@ -56,10 +56,11 @@ type Runtime interface {
 
 type ApprovalPolicy interface {
 	GetApprovalMode(context.Context) (protocol.ApprovalModeResult, error)
+	GetSessionApprovalMode(context.Context, string) (protocol.SessionApprovalModeResult, error)
 	SetApprovalMode(context.Context, protocol.ApprovalMode) (protocol.ApprovalModeResult, error)
 	SetApprovalRule(context.Context, protocol.SetApprovalRuleRequest) error
 	ListApprovalRules(context.Context, string) ([]protocol.ApprovalRule, error)
-	DeleteApprovalRule(context.Context, string) error
+	ForgetApprovalRule(context.Context, protocol.ForgetApprovalRuleRequest) error
 }
 
 type Workspaces interface {

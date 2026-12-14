@@ -70,13 +70,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 		t.Fatal("terminal refused to open Sessions")
 	}
 	host.Shows(t, "Sessions · Center")
-	if !host.Type(title) {
-		t.Fatal("terminal refused to search Sessions")
-	}
-	host.Shows(t, destination.ID)
-	if !host.Press(input.Enter) {
-		t.Fatal("terminal refused the destination")
-	}
+	openSessionByTitle(t, host, title, destination.ID)
 	awaitSessionRead(t, ctx, captured, "destination snapshot")
 	if !host.Press(input.End) || !host.Type(edit) {
 		t.Fatal("terminal refused edits during navigation")

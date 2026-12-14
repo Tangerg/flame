@@ -44,6 +44,7 @@ const (
 	searchTranscript                = keymap.Action(settings.ActionSearch)
 	manageQueue                     = keymap.Action(settings.ActionManageQueue)
 	chooseModel                     = keymap.Action(settings.ActionChooseModel)
+	approvalMode                    = keymap.Action(settings.ActionApprovalMode)
 	toggleDetails                   = keymap.Action(settings.ActionToggleDetails)
 	openReader        keymap.Action = "open-reader"
 	historyPrevious                 = keymap.Action(settings.ActionHistoryPrevious)
@@ -364,7 +365,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.completion.prompt = a.prompt
 	a.prompt.completion = a.completion
 	a.prompt.activate = func(action keymap.Action) {
-		if action == scrollBottom || a.focusPrompt() {
+		if action == scrollBottom || action == approvalMode || a.focusPrompt() {
 			a.handleSessionAction(action)
 		}
 	}

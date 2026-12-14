@@ -9,7 +9,12 @@ import (
 )
 
 func (c *commandCatalog) paletteNeedsInput(name string) bool {
-	return name != "attach" && c.arguments(name).TakesInput()
+	switch name {
+	case "attach", "approval", "rule-delete":
+		return false
+	default:
+		return c.arguments(name).TakesInput()
+	}
 }
 
 func (a *app) chooseCommand(item base.Candidate) {

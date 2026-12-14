@@ -32,7 +32,9 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 	route := a.stack.Element()
 	if a.stack.hasModal() {
 		keys = a.keys.global
-		if a.queueEditor.dialog.Foreground() {
+		if a.prompts.approvalDialog.Foreground() {
+			keys, route = a.keys.approval, a.prompts.approvalPane.Element()
+		} else if a.queueEditor.dialog.Foreground() {
 			drawer := a.queueEditor.drawer
 			if drawer.Editing() {
 				keys, route = a.keys.queue.editor, drawer.editor.Element()
@@ -70,6 +72,20 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		a.handleQuit()
 		return true
 	case cancelRun:
+		switch {
+		case a.confirm.dialog != nil && a.confirm.dialog.Foreground():
+			a.confirm.dismiss()
+			return true
+		case a.screens.approvals.modes.dialog.Foreground():
+			a.screens.approvals.modes.dialog.Dismiss()
+			return true
+		case a.screens.approvals.rules.dialog.Foreground():
+			a.screens.approvals.rules.dialog.Dismiss()
+			return true
+		case a.prompts.approvalEditor != nil:
+			a.prompts.dismissApprovalEditor()
+			return true
+		}
 		if a.inputDialog != nil && a.inputDialog.Foreground() {
 			a.inputDialog.Dismiss()
 			return true
@@ -107,6 +123,15 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		return true
 	}
 	if a.stack.hasModal() {
+		if a.prompts.approvalDialog.Foreground() {
+			switch action {
+			case approvalMode:
+				return a.handleSessionAction(action)
+			case alwaysApprove:
+				a.runCommand(string(alwaysApprove), "", func() {})
+				return true
+			}
+		}
 		if a.queueEditor.dialog.Foreground() {
 			return a.queueEditor.drawer.handleAction(action)
 		}
@@ -114,7 +139,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	}
 	if a.prompts.parked() != nil {
 		switch action {
-		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, jumpTurn, toggleSidebar, showPlan, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
+		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, jumpTurn, toggleSidebar, showPlan, approvalMode, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
 			return a.handleSessionAction(action)
 		default:
 			return false
@@ -413,6 +438,9 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		if err := a.startVoice(); err != nil {
 			a.message(err.Error())
 		}
+		return true
+	case approvalMode:
+		a.runCommand("approval", "", func() {})
 		return true
 	case chooseModel, editPrompt, stashPrompt, attachFile, manageAttachments:
 		return a.handlePromptAction(action)

@@ -38,14 +38,12 @@ type interruptPrompts struct {
 	reader      *readerSurface
 	details     readerQuery
 
-	approval          *conversation.Approval
-	approvalDraft     *approvalDecisionDraft
-	approvalArguments string
-	approvalOverride  *conversation.ToolArgumentOverride
-	approvalSections  []toolSection
-	approvalEditor    *contextEditorSession
-	approvalPane      approvalPane
-	approvalDialog    *base.Dialog
+	approval         *conversation.Approval
+	approvalOverride *conversation.ToolArgumentOverride
+	approvalSections []toolSection
+	approvalEditor   *contextEditorSession
+	approvalPane     approvalPane
+	approvalDialog   *base.Dialog
 
 	questionnaire  *questionnaire
 	questionDialog *base.Dialog
@@ -73,7 +71,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	}
 	p.approvalPane = approvalPane{theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text)}
 	p.approvalPane.initialize()
-	p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove})
+	p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove}, "")
 	p.approvalDialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Tool approval",

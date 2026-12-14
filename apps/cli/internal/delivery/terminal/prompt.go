@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -22,6 +23,7 @@ type promptView struct {
 	composer   *promptComposer
 	completion *promptCompletion
 	interrupts *interruptPrompts
+	approvals  *approvalScreens
 	transcript *transcriptView
 	rows       *scene.Group
 	keys       *keymap.Map
@@ -134,9 +136,8 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		}
 	}
 	inner := box.Draw(frame.View.Sub(grid.Area(0, 0, width, height-1)))
-	if parked == nil {
-		p.drawFooter(frame)
-	} else {
+	p.drawFooter(frame)
+	if parked != nil {
 		label := p.interrupts.approvalPane.title
 		if parked == p.interrupts.questionDialog {
 			_, field, _ := p.interrupts.questionnaire.Current()
@@ -168,18 +169,30 @@ func (p *promptView) drawFooter(frame scene.Frame) {
 		controls = append(controls, promptControl{action: action, label: line})
 		room -= line.Width() + gap
 	}
-	if !p.transcript.scroll.FollowingEnd() && p.transcript.content.Len() > 0 {
+	parked := p.interrupts.parked() != nil
+	if !parked && !p.transcript.scroll.FollowingEnd() && p.transcript.content.Len() > 0 {
 		add(scrollBottom, p.box.Glyphs.Descending+" "+firstKey(p.keys, scrollBottom)+" latest", p.theme.Accent)
 	}
-	if p.multiline {
+	if !parked && p.multiline {
 		add(toggleMultiline, "Multiline", p.theme.Accent)
 	}
-	if count := len(p.composer.Controller().Elements()); count > 0 {
-		add(manageAttachments, countedNoun(count, attachmentNoun)+" · "+firstKey(p.keys, manageAttachments)+" manage", p.theme.Context)
-	} else if !p.composer.Controller().Empty() && room >= text.Width(p.model)+16 {
-		add(attachFile, firstKey(p.keys, attachFile)+" attach", p.theme.Subtle)
+	modes := p.approvals.current
+	style := p.theme.Subtle
+	switch modes.session {
+	case protocol.SessionApprovalModePlan:
+		style = p.theme.Accent
+	case protocol.SessionApprovalModeYolo:
+		style = p.theme.Warning
 	}
-	add(chooseModel, p.model, p.theme.Subtle)
+	add(approvalMode, firstKey(p.keys, approvalMode)+" "+modes.label(), style)
+	if !parked {
+		if count := len(p.composer.Controller().Elements()); count > 0 {
+			add(manageAttachments, countedNoun(count, attachmentNoun)+" · "+firstKey(p.keys, manageAttachments)+" manage", p.theme.Context)
+		} else if !p.composer.Controller().Empty() && room >= text.Width(p.model)+16 {
+			add(attachFile, firstKey(p.keys, attachFile)+" attach", p.theme.Subtle)
+		}
+		add(chooseModel, p.model, p.theme.Subtle)
+	}
 
 	x := inset + room + gap
 	for i := range controls {
@@ -193,12 +206,12 @@ func (p *promptView) drawFooter(frame scene.Frame) {
 
 func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
 	mouse, ok := event.Input().(input.Mouse)
-	if !ok || !mouse.Presses(input.ButtonLeft) || p.interrupts.parked() != nil {
+	if !ok || !mouse.Presses(input.ButtonLeft) {
 		return event.Result(false)
 	}
 	if controls, shown := event.Read(&p.footer); shown {
 		for _, control := range controls {
-			if mouse.Pos.In(control.area) {
+			if mouse.Pos.In(control.area) && (control.action == approvalMode || p.interrupts.parked() == nil) {
 				p.activate(control.action)
 				return event.Result(true)
 			}
