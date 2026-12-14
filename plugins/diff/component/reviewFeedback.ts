@@ -42,21 +42,20 @@ export function reviewSource(
   }
 }
 
-function codeAt(
-  source: ReviewSource,
-  side: DiffLineRange["side"],
-  line: number,
-): string | undefined {
+function locateLines(source: ReviewSource, { side, start, end }: DiffLineRange) {
+  if (start > end) return;
   const { file } = source.rendered;
   const before = side === "before";
+  // Separate hunks omit source lines even when both endpoints are visible.
   for (const hunk of file.hunks) {
     const first = before ? hunk.deletionStart : hunk.additionStart;
     const count = before ? hunk.deletionCount : hunk.additionCount;
-    if (line >= first && line < first + count) {
+    if (start >= first && end < first + count) {
       const offset = before ? hunk.deletionLineIndex : hunk.additionLineIndex;
-      return (before ? file.deletionLines : file.additionLines)[
-        offset + line - first
-      ];
+      return {
+        lines: before ? file.deletionLines : file.additionLines,
+        index: offset + start - first,
+      };
     }
   }
 }
@@ -70,23 +69,8 @@ export function readLineRange(
   if (!match) return;
   const start = Number(match[1]);
   const end = Number(match[2] ?? match[1]);
-  if (
-    start <= end &&
-    codeAt(source, side, start) !== undefined &&
-    codeAt(source, side, end) !== undefined
-  ) {
-    return { side, start, end };
-  }
-}
-
-export function matchesReviewSource(
-  source: ReviewSource,
-  comparison: ReturnType<typeof parseVisualDiff>,
-): boolean {
-  return matchesFileVersion(comparison, source.file.path, {
-    baseline: source.baseline,
-    patch: source.rendered.source,
-  });
+  const range = { side, start, end };
+  return locateLines(source, range) ? range : undefined;
 }
 
 export async function staleReviewNotes(
@@ -103,20 +87,21 @@ export async function staleReviewNotes(
       current = parseVisualDiff(await read(source.query));
       comparisons.set(key, current);
     }
-    if (!matchesReviewSource(source, current)) stale.add(note.id);
+    const version = { baseline: source.baseline, patch: source.rendered.source };
+    if (!matchesFileVersion(current, source.file.path, version)) stale.add(note.id);
   }
   return stale;
 }
 
-function codeExcerpt(source: ReviewSource, lines: DiffLineRange) {
-  const { start, end, side } = lines;
-  return Array.from(
-    { length: Math.min(12, end - start + 1) },
-    (_, offset) => start + offset,
-  ).flatMap((line) => {
-    const text = codeAt(source, side, line);
-    return text === undefined ? [] : [{ line, text: text.slice(0, 512) }];
-  });
+function codeExcerpt(source: ReviewSource, range: DiffLineRange) {
+  const location = locateLines(source, range);
+  if (!location) throw new Error("review range is outside the captured diff");
+  const { lines, index } = location;
+  const count = Math.min(12, range.end - range.start + 1);
+  return lines.slice(index, index + count).map((text, offset) => ({
+    line: range.start + offset,
+    text: text.slice(0, 512),
+  }));
 }
 
 export function reviewReference(

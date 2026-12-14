@@ -15,6 +15,13 @@ import { WORKSPACE_READ_FILE_KEY } from "@/features/workspace/public/queries";
 import { fileReferenceHref, readFileReference } from "@/features/workspace/public/fileReference";
 import { queryClient } from "@/lib/queryClient";
 import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
+import { presentDiff, worktreeReviewProgress } from "../../../../../plugins/diff/component/diffRead";
+import {
+  readLineRange,
+  reviewReference,
+  reviewSource,
+  staleReviewNotes,
+} from "../../../../../plugins/diff/component/reviewFeedback";
 import { parseVisualDiff } from "../../../../../plugins/diff/component/visualDiff";
 import {
   addInstalledMemory,
@@ -738,6 +745,89 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       },
     });
   }, 30_000);
+
+  it("binds copied patches, viewed files and review notes to the actual Git comparison", async () => {
+    const path = join(fixture.root, "workspace-diff-review");
+    await mkdir(path);
+    const git = gitIn(path);
+    const notes = join(path, "Notes.txt");
+    const unchanged = Array.from({ length: 22 }, (_, i) => `same ${i}`).join("\n");
+    const edited = `After\n${unchanged}\nchanged`;
+    await git("init", "--quiet", "--template=");
+    await writeFile(notes, "1\n2\n3\n4\n5\n6\nBefore\n" + unchanged + "\nlast\n");
+    await writeFile(join(path, "Archive.txt"), "rename only\n");
+    await git("add", ".");
+    await git("commit", "--quiet", "-m", "base");
+    await git("mv", "Archive.txt", "Renamed.txt");
+    await writeFile(notes, edited);
+    await writeFile(join(path, "Image.bin"), Buffer.from([0, 1]));
+    await writeFile(join(path, "Legacy.txt"), Buffer.from([0xff, 10]));
+    await git("add", ".");
+
+    const workspace = fixture.client.workspace({ path });
+    const query = { mode: "worktree" } as const;
+    const read = async (limit?: number) => ({
+      ...parseVisualDiff(await workspace.diff.get({ ...query, format: "visual", limit })),
+      query,
+      at: new Date().toISOString(),
+    });
+    const accepted = await read();
+    const { baseline, visual } = accepted.diff;
+    const reader = (path: string) =>
+      presentDiff({ loading: false, accepted }, { view: "file", path, returnTo: "files" }, query);
+    const patch = async (...files: string[]) =>
+      (await git("diff", "--no-color", "-M", "HEAD", "--", ...files)).stdout;
+    const text = await patch("Notes.txt");
+    const moved = await patch("Archive.txt", "Renamed.txt");
+    expect(accepted.clipboardPatch).toBe(text + moved);
+    expect(accepted.clipboardPartial).toBe(true);
+    expect(reader("Notes.txt").filePatch).toBe(text);
+    expect(reader("Renamed.txt")).toMatchObject({ filePatch: moved, readableRendering: undefined });
+    expect(reader("Image.bin").filePatch).toBeUndefined();
+    expect(reader("Legacy.txt").filePatch).toBeUndefined();
+
+    const viewed = new Map([
+      ["Notes.txt", { baseline, patch: text }],
+      ["Renamed.txt", { baseline, patch: moved }],
+    ]);
+    const current = { loading: false, accepted };
+    expect(worktreeReviewProgress(current, viewed)).toEqual({ remaining: 0, total: 2 });
+    expect(worktreeReviewProgress({ loading: true, accepted }, viewed)).toBeUndefined();
+    expect(worktreeReviewProgress({ ...current, error: { cause: new Error("read failed") } }, viewed))
+      .toBeUndefined();
+    expect(worktreeReviewProgress({ loading: false, accepted: await read(1) }, viewed)).toBeUndefined();
+
+    const source = reviewSource(accepted, visual.manifest.find((file) => file.path === "Notes.txt"))!;
+    expect(readLineRange(source, "after", "7")).toBeUndefined();
+    expect(readLineRange(source, "before", "7–15")).toBeUndefined();
+    expect(readLineRange(source, "before", "7–9")).toEqual({ side: "before", start: 7, end: 9 });
+    expect(readLineRange(source, "before", "30")).toEqual({ side: "before", start: 30, end: 30 });
+    expect(readLineRange(source, "before", "7–30")).toBeUndefined();
+    const lines = readLineRange(source, "before", "7");
+    const note = { id: "first", source, lines, text: "Keep the old wording." };
+    const stale = () =>
+      staleReviewNotes([note], (query) => workspace.diff.get({ ...query, format: "visual" }));
+    const original = await stale();
+    expect(original).toEqual(new Set());
+    const reference = JSON.parse(reviewReference({ path }, [note], original));
+    expect(reference).toMatchObject({
+      workspace: path,
+      reviewFeedback: [{
+        file: "Notes.txt", comparison: "worktree", baseline,
+        afterBlob: (await git("rev-parse", "--short", ":Notes.txt")).stdout.trim(),
+        lines: { side: "before", start: 7, end: 7 },
+        excerpt: [{ line: 7, text: "Before\n" }], comment: note.text,
+      }],
+    });
+    await writeFile(notes, "Different\n");
+    expect(await stale()).toEqual(new Set([note.id]));
+    expect(worktreeReviewProgress({ loading: false, accepted: await read() }, viewed))
+      .toEqual({ remaining: 1, total: 2 });
+    await writeFile(notes, edited);
+    await git("commit", "--quiet", "--allow-empty", "--only", "-m", "advance HEAD");
+    expect((await read()).clipboardPatch).toBe(accepted.clipboardPatch);
+    expect(await stale()).toEqual(new Set([note.id]));
+  });
 
   it("invalidates a Git comparison when its references change without file writes", async () => {
     const root = join(fixture.root, "workspace-git-refs");
