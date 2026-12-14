@@ -9,32 +9,33 @@ import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { definePlugin } from "@/extensions/definePlugin";
 
 function PinnedSection() {
-  const { index, view } = useSidebar();
-  const { activeSessionId, recents } = index;
+  const { activeSessionId, recents } = useSidebar().index;
   const actions = useWorkIndexActions();
   const pinned = recents.filter((session) => session.favorite);
 
-  if (view === "grouped" || pinned.length === 0) return null;
+  if (pinned.length === 0) return null;
 
   return (
     <CollectionSection section="pinned">
-      <SessionList sessions={pinned} actions={actions} activeSessionId={activeSessionId} />
+      <SessionList
+        sessions={pinned}
+        actions={actions}
+        activeSessionId={activeSessionId}
+      />
     </CollectionSection>
   );
 }
 
 function RecentSection() {
   const catalog = useAgentSessions();
-  const { index, view } = useSidebar();
-  const { activeSessionId, recents } = index;
+  const { activeSessionId, recents } = useSidebar().index;
   const actions = useWorkIndexActions();
-  const sessions =
-    view === "grouped" ? index.ungrouped : recents.filter((session) => !session.favorite);
+  const sessions = recents.filter((session) => !session.favorite);
 
   if (catalog.data !== undefined && sessions.length === 0) return null;
 
   return (
-    <CollectionSection section={view === "grouped" ? "ungrouped" : "recent"}>
+    <CollectionSection section="recent">
       <DataView
         items={sessions}
         isLoading={catalog.isPending}

@@ -16,8 +16,8 @@ import {
   vocab,
   Modal,
   ButtonPrimitive,
-  Tooltip,
 } from "@flame/ui";
+import { AgentComposerTray } from "@/ui/agent/index";
 import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { durationText } from "@/lib/format";
@@ -46,6 +46,7 @@ import {
 const gs = stylex.create({
   bar: {
     display: "flex",
+    flexWrap: "wrap",
     width: "100%",
     alignItems: "center",
     justifyContent: "space-between",
@@ -53,13 +54,13 @@ const gs = stylex.create({
     paddingInline: space.s3,
     paddingBlock: space.s1,
   },
-  identity: { minWidth: 0, flex: 1 },
+  identity: { minWidth: 0, flex: "1 1 16rem" },
   summary: {
-    display: "flex",
-    minWidth: 0,
-    alignItems: "center",
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    justifyItems: "start",
     textAlign: "start",
-    gap: space.s2,
+    gap: space.s0_5,
     minHeight: "max(calc(var(--spacing) * 6), var(--control-target-min))",
     textDecorationLine: "underline",
     textDecorationColor: {
@@ -68,6 +69,13 @@ const gs = stylex.create({
     },
     cursor: { default: null, ':is(:disabled, [aria-disabled="true"])': "default" },
     opacity: { default: null, ':is(:disabled, [aria-disabled="true"])': 1 },
+  },
+  objective: {
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 2,
+    overflow: "hidden",
+    overflowWrap: "anywhere",
   },
   actions: {
     display: "flex",
@@ -111,9 +119,9 @@ export function GoalStatusSurface() {
   if (!goal) return null;
   const writable = authorAvailable && capability;
   return (
-    <div key={tupleKey(goal.sessionId, material.generation.toString())}>
+    <AgentComposerTray key={tupleKey(goal.sessionId, material.generation.toString())}>
       <GoalRow key={writable ? "writable" : "read-only"} goal={goal} writable={writable} />
-    </div>
+    </AgentComposerTray>
   );
 }
 
@@ -147,7 +155,6 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const active = goalIsActive(goal);
   const canChangeStatus = goalCanChangeStatus(goal);
-  const statusLabel = t(active ? "goal.action.pause" : "goal.action.resume");
   const canEdit = writable && goalCanEdit(goal);
   const clearAction = useCommandAction({
     wasRetired: wasGenerationRetired,
@@ -199,14 +206,14 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
           >
             <span
               data-slot="goal-objective"
-              {...stylex.props(vocab.truncate, vocab.ink, typeStep.uiSm)}
+              {...stylex.props(gs.objective, vocab.ink, typeStep.uiSm)}
             >
               {goal.objective}
             </span>
             {goal.status === "active" ? (
               <span className="sr-only">{t(GOAL_STATUS_I18N[goal.status].label)}</span>
             ) : (
-              <span {...stylex.props(vocab.hold, vocab.muted, typeStep.uiSm)}>
+              <span {...stylex.props(vocab.muted, typeStep.uiSm)}>
                 {t(GOAL_STATUS_I18N[goal.status].label)}
               </span>
             )}
@@ -216,21 +223,16 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
           <div data-slot="goal-actions" {...stylex.props(gs.actions)}>
             {createdAt !== null && <GoalElapsed createdAt={createdAt} />}
             {canChangeStatus && (
-              <Tooltip>
-                <Button
-                  type="button"
-                  aria-label={statusLabel}
-                  disabled={clearAction.busy || !runtimeAvailable}
-                  onClick={changeStatus}
-                  variant="ghost"
-                  size="sm"
-                  isIconOnly
-                  isPending={statusAction.busy}
-                >
-                  <Icon name={active ? "pause" : "play"} size="sm" />
-                </Button>
-                <Tooltip.Content>{statusLabel}</Tooltip.Content>
-              </Tooltip>
+              <Button
+                type="button"
+                disabled={clearAction.busy || !runtimeAvailable}
+                onClick={changeStatus}
+                variant="ghost"
+                size="sm"
+                isPending={statusAction.busy}
+              >
+                {t(active ? "goal.action.pause" : "goal.action.resume")}
+              </Button>
             )}
             <Dropdown>
               <Button
@@ -238,7 +240,6 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
                 aria-label={t("goal.action.more")}
                 disabled={!runtimeAvailable}
                 variant="ghost"
-                size="sm"
                 isIconOnly
               >
                 <Icon name="more" />

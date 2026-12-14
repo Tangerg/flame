@@ -1,10 +1,4 @@
-import {
-  ChevronUp,
-  Circle,
-  CircleCheck,
-  CircleDot,
-  ListChecks,
-} from "@flame/icons/react";
+import { Circle, CircleCheck, CircleDot } from "@flame/icons/react";
 import { useEffect } from "react";
 import {
   failureText,
@@ -91,7 +85,7 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
     <div
       style={{
         display: "flex",
-        justifyContent: "flex-start",
+        justifyContent: "center",
         minInlineSize: 0,
         maxInlineSize: "100%",
       }}
@@ -104,7 +98,6 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
           style={{ minInlineSize: 0 }}
           aria-label={description ? `${description} — ${status}` : undefined}
         >
-          <Icon glyph={ListChecks} size="sm" />
           {description ? (
             <>
               <span
@@ -134,9 +127,8 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
           ) : (
             status
           )}
-          <Icon glyph={ChevronUp} size="xs" />
         </Button>
-        <Popover.Content placement="top start" aria-label={t("title")}>
+        <Popover.Content placement="top" aria-label={t("title")}>
           <Popover.Dialog>
             <ScrollRegion
               label={complete}

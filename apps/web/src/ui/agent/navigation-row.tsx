@@ -114,6 +114,19 @@ const rowStyles = stylex.create({
       ":is([data-active])": color.foreground,
     },
   },
+  search: {
+    minHeight:
+      "max(var(--control-height-lg), var(--density-row-height), var(--control-target-min))",
+    borderRadius: radius.card,
+    backgroundColor: {
+      default: "var(--fill)",
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": {
+        default: "var(--fill)",
+        "@media (hover: hover)": "var(--fill-hover)",
+      },
+      ":focus-visible": "var(--fill)",
+    },
+  },
 });
 
 const ROW_GROUP = [reveal.host] as const;
@@ -133,7 +146,7 @@ interface AgentRowProps extends Omit<ButtonPrimitiveProps, "children" | "classNa
   leadingAction?: ReactNode;
   action?: ReactNode;
   indent?: "none" | "nested";
-  look?: "row" | "quiet";
+  look?: "row" | "quiet" | "search";
   revealOverflow?: boolean;
   children?: ReactNode;
 }
@@ -156,16 +169,19 @@ function rowSkin({
     indent === "nested" && rowStyles.nested,
     actioned && rowStyles.actioned,
     look !== "row" && rowStyles.quiet,
+    look === "search" && rowStyles.search,
   ];
 }
 
 function AgentRowLabel({
+  wrapLabel,
   labelRef,
   trailing,
   displaceTrailing,
   detail,
   children,
 }: {
+  wrapLabel: boolean;
   labelRef?: Ref<HTMLSpanElement>;
   trailing: ReactNode;
   displaceTrailing: boolean;
@@ -178,7 +194,7 @@ function AgentRowLabel({
         <span
           ref={labelRef}
           dir={typeof children === "string" ? "auto" : undefined}
-          {...stylex.props(rowStyles.label, vocab.truncate)}
+          {...stylex.props(rowStyles.label, !wrapLabel && vocab.truncate)}
         >
           {children}
         </span>{" "}
@@ -217,9 +233,10 @@ export function AgentRow({
   type = "button",
   ...props
 }: AgentRowProps) {
-  const track = useHoverTrackItem();
+  const trackItem = useHoverTrackItem();
+  const track = look === "search" ? null : trackItem;
   const revealsAction = Boolean(action);
-  const keepActionInset = revealsAction && keepTrailing;
+  const keepActionInset = revealsAction && keepTrailing && Boolean(trailing);
   const overflowText = revealOverflow && typeof children === "string" ? children : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
   const tooltipActions = useRef<TooltipActions>(null);
@@ -242,7 +259,7 @@ export function AgentRow({
   );
   const button = (
     <ButtonPrimitive
-      data-focus-inset=""
+      data-focus-inset={look === "search" ? undefined : ""}
       {...props}
       type={type}
       data-active={active ? "" : undefined}
@@ -262,6 +279,7 @@ export function AgentRow({
         />
       )}
       <AgentRowLabel
+        wrapLabel={look === "search"}
         labelRef={overflowText ? labelRef : undefined}
         trailing={trailing}
         displaceTrailing={revealsAction && !keepActionInset}

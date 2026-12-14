@@ -127,7 +127,11 @@ export const markdownComponents: Components = {
         key: image.props.src ?? 0,
         layout: "paragraph",
       });
-      return <p className="md-media-paragraph md-media-wide-block">{paragraphImage}</p>;
+      return (
+        <p className="md-media-paragraph md-media-wide-block" data-wide-markdown-block="true">
+          {paragraphImage}
+        </p>
+      );
     }
     return (
       <p className={className} dir="auto">

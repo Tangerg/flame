@@ -4,13 +4,17 @@ import { type ComponentPropsWithoutRef } from "react";
 import { clsx } from "clsx";
 const styles = stylex.create({
   surface: {
-    display: "flex",
-    flexDirection: "column",
+    position: "relative",
     minWidth: 0,
     overflow: "clip",
     borderTopLeftRadius: radius.composer,
     borderTopRightRadius: radius.composer,
+  },
+  tray: {
+    alignSelf: "stretch",
     marginInline: space.s3,
+    marginBottom: `calc(-1 * ${space.s3})`,
+    paddingBottom: space.s3,
     backgroundColor: "var(--app-composer-tray-surface)",
     color: color.foreground,
     WebkitBackdropFilter: "var(--composer-tray-backdrop)",
@@ -18,12 +22,13 @@ const styles = stylex.create({
   },
 });
 
+// Run-scoped rows (goal, steered input) share one translucent tray tucked under the composer.
 export function AgentComposerTray({ className, ...props }: ComponentPropsWithoutRef<"div">) {
   return (
     <div
       {...props}
       data-slot="composer-top-tray-surface"
-      className={clsx(stylex.props(styles.surface).className, className)}
+      className={clsx(stylex.props(styles.surface, styles.tray).className, className)}
     />
   );
 }

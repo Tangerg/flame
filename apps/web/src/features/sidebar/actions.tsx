@@ -1,10 +1,11 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import * as stylex from "@stylexjs/stylex";
 import { useRef } from "react";
 import { normalizeHotkey, formatForDisplay, formatHotkey, parseHotkey } from "@tanstack/hotkeys";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { AgentRow } from "@/ui/agent/index";
 import { Icon, Kbd } from "@/ui/index";
-import { Button, Dropdown, Tooltip } from "@flame/ui";
+import { HoverTrack, vocab, Dropdown } from "@flame/ui";
 import { labelText, useLocale, useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
@@ -16,6 +17,11 @@ import {
   openWorkbenchSearch,
   WORKBENCH_SEARCH_COMMAND,
 } from "@/features/command/public/commandMenu";
+import { space } from "@flame/ui/tokens.stylex";
+const sb = stylex.create({
+  stack: { display: "flex", flexDirection: "column", gap: space.s2 },
+});
+
 function ResourcesMenu() {
   const workspace = useWorkspace();
   const t = useT();
@@ -28,7 +34,6 @@ function ResourcesMenu() {
     .map((view) => ({ id: view.id, label: describe(view).label }))
     .sort((a, b) => a.label.localeCompare(b.label, locale));
   const activeViewId = workspace.navigation.useActiveViewId();
-  if (resources.length === 0) return null;
 
   return (
     <Dropdown
@@ -59,99 +64,70 @@ function ResourcesMenu() {
               {label}
             </Dropdown.Item>
           ))}
+          {resources.length === 0 && (
+            <Dropdown.Item
+              onClick={() =>
+                openWorkspaceSettingsPane(workspace, PLUGINS_PANE, trigger.current ?? undefined)
+              }
+            >
+              {t("workspace.view.managePlugins")}
+            </Dropdown.Item>
+          )}
         </Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown>
   );
 }
 
-function SidebarHeaderActions() {
-  const workspace = useWorkspace();
-  const actions = useWorkIndexActions();
+function SidebarActions() {
+  const workspaceAccess = useWorkspace();
   const t = useT();
-  const search = useCommandCombo(WORKBENCH_SEARCH_COMMAND);
-  const create = useCommandCombo("chat.new");
+  const actions = useWorkIndexActions();
+  const combo = useCommandCombo(WORKBENCH_SEARCH_COMMAND);
+  const shortcut = combo ? parseHotkey(combo) : undefined;
+
   return (
-    <>
-      <HeaderAction
-        label={t("workbenchSearch.title")}
+    <HoverTrack styles={sb.stack}>
+      <AgentRow
         icon="search"
-        combo={search}
         onClick={() => {
-          workspace.navigation.closeCompactSidebar();
+          workspaceAccess.navigation.closeCompactSidebar();
           openWorkbenchSearch();
         }}
-      />
-      <HeaderAction
-        label={t("sidebar.action.newSession")}
-        icon="compose"
-        combo={create}
-        disabled={!actions.canCreateSession}
-        onClick={() => actions.createSession()}
-      />
-    </>
-  );
-}
-
-function HeaderAction({
-  label,
-  icon,
-  combo,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  icon: "search" | "compose";
-  combo: ReturnType<typeof useCommandCombo>;
-  disabled?: boolean;
-  onClick(): void;
-}) {
-  const shortcut = combo ? parseHotkey(combo) : undefined;
-  return (
-    <Tooltip>
-      <Button
-        variant="ghost"
-        size="sm"
-        isIconOnly
-        aria-label={label}
-        aria-haspopup={icon === "search" ? "dialog" : undefined}
+        aria-haspopup="dialog"
         aria-keyshortcuts={shortcut && !("code" in shortcut) ? formatHotkey(shortcut) : undefined}
-        disabled={disabled}
-        onClick={onClick}
+        look="search"
+        trailing={
+          combo ? <Kbd variant="inline">{formatForDisplay(normalizeHotkey(combo))}</Kbd> : undefined
+        }
       >
-        <Icon name={icon} size="md" />
-      </Button>
-      <Tooltip.Content>
-        {label}
-        {combo && <Kbd variant="inline">{formatForDisplay(normalizeHotkey(combo))}</Kbd>}
-      </Tooltip.Content>
-    </Tooltip>
-  );
-}
-
-function SidebarActions() {
-  const workspace = useWorkspace();
-  const t = useT();
-  return (
-    <>
-      <ResourcesMenu />
-      <AgentRow
-        icon="plug"
-        onClick={(event) => openWorkspaceSettingsPane(workspace, PLUGINS_PANE, event.currentTarget)}
-      >
-        {t("sidebar.action.tools")}
+        {t("workbenchSearch.title")}
       </AgentRow>
-    </>
+      <div {...stylex.props(vocab.column)}>
+        <AgentRow
+          icon="compose"
+          disabled={!actions.canCreateSession}
+          onClick={() => actions.createSession()}
+        >
+          {t("sidebar.action.newSession")}
+        </AgentRow>
+        <AgentRow
+          icon="plug"
+          onClick={(event) =>
+            openWorkspaceSettingsPane(workspaceAccess, PLUGINS_PANE, event.currentTarget)
+          }
+        >
+          {t("sidebar.action.tools")}
+        </AgentRow>
+        <ResourcesMenu />
+      </div>
+    </HoverTrack>
   );
 }
 
 export const sidebarActions = definePlugin({
   name: "flame.builtin.sidebar-actions",
   setup(ctx) {
-    contributeLayout(ctx.contributions, "sidebar.header", {
-      id: "session-actions",
-      component: SidebarHeaderActions,
-    });
     contributeLayout(ctx.contributions, "sidebar.actions", {
       id: "workbench",
       component: SidebarActions,

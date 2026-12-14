@@ -1,6 +1,6 @@
-import { Button, Drawer } from "@flame/ui";
+import { Button, Drawer, Icon } from "@flame/ui";
 import type { ReactNode } from "react";
-import { PanelToggleIcon } from "@/ui/agent/surface-header";
+import { iconGlyph } from "@/ui/icons/index";
 
 export function AgentSidebar({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -36,13 +36,13 @@ export function AgentCompactSidebar({
       trigger={
         covered ? null : (
           <Button aria-label={expandLabel} variant="ghost" isIconOnly size="sm">
-            <PanelToggleIcon side="left" open={false} />
+            <Icon glyph={iconGlyph("panel-l")} size="sm" />
           </Button>
         )
       }
       closeButton={
         <Button aria-label={collapseLabel} variant="ghost" isIconOnly size="sm">
-          <PanelToggleIcon side="left" open />
+          <Icon glyph={iconGlyph("x")} size="sm" />
         </Button>
       }
     >

@@ -52,7 +52,6 @@ import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
-import { fileIconName } from "@/ui/icons/fileIcon";
 import {
   CONVERSATION_READING_MIN_PX,
   fitDockAllocation,
@@ -172,7 +171,6 @@ function useDockTabs(
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>,
   fileReaders: ReturnType<typeof useWorkspaceDock>["fileReaders"],
   viewTitle: (id: string) => WorkspaceViewDisplayTitle,
-  openPanels: ReadonlyMap<string, OpenDockPanel>,
   activeViewId: string | null,
 ) {
   const t = useT();
@@ -186,7 +184,6 @@ function useDockTabs(
     return {
       id,
       title,
-      icon: openPanels.get(id)?.icon ?? "panel-r",
       fileLabel: file && unqualified && qualifier
         ? { name: unqualified, directory: qualifier, path: file.viewer.intent.path }
         : undefined,
@@ -351,11 +348,9 @@ export function ChatPanel({ ref }: Props) {
   const openPanels = new Map<string, OpenDockPanel>();
   for (const id of openViewIds) {
     if (id === WORKSPACE_DOCK_CATALOG) continue;
-    const filePath = dock.fileReaders.get(id)?.viewer.intent.path;
     openPanels.set(id, {
       label: panelTitle(id),
-      filePath,
-      icon: filePath ? fileIconName(filePath) : viewsById.get(id)?.dock?.icon,
+      filePath: dock.fileReaders.get(id)?.viewer.intent.path,
     });
   }
   const dockTabs = useDockTabs(
@@ -363,7 +358,6 @@ export function ChatPanel({ ref }: Props) {
     viewsById,
     dock.fileReaders,
     describePanel,
-    openPanels,
     dock.activeViewId,
   );
   const panelSizes =

@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import { iconGlyph } from "@/ui/icons/index";
 import { type ComponentPropsWithoutRef } from "react";
 import { clsx } from "clsx";
@@ -33,24 +32,6 @@ export function AgentSurfaceHeader({
   );
 }
 
-const styles = stylex.create({
-  rightEdge: { transform: "scaleX(-1)" },
-});
-
-export function PanelToggleIcon({ side, open }: { side: "left" | "right"; open: boolean }) {
-  return (
-    <GlyphSwap
-      rest={<Icon glyph={iconGlyph(side === "left" ? "panel-l" : "panel-r")} />}
-      hover={
-        <Icon
-          glyph={iconGlyph(open ? "sidebar-close" : "sidebar-open")}
-          {...stylex.props(side === "right" && styles.rightEdge)}
-        />
-      }
-    />
-  );
-}
-
 export function AgentDockToggle({
   open,
   onToggle,
@@ -72,7 +53,14 @@ export function AgentDockToggle({
         isIconOnly
         size="sm"
       >
-        <PanelToggleIcon side="right" open={open} />
+        {open ? (
+          <GlyphSwap
+            rest={<Icon glyph={iconGlyph("panel-r")} size="sm" />}
+            hover={<Icon glyph={iconGlyph("x")} size="sm" />}
+          />
+        ) : (
+          <Icon glyph={iconGlyph("panel-r")} size="sm" />
+        )}
       </Button>
       <Tooltip.Content>{open ? hideLabel : showLabel}</Tooltip.Content>
     </Tooltip>
@@ -100,7 +88,7 @@ export function AgentDrawerToggle({
         isIconOnly
         size="sm"
       >
-        <PanelToggleIcon side="left" open={!collapsed} />
+        <Icon glyph={iconGlyph("panel-l")} size="sm" />
       </Button>
       <Tooltip.Content>{collapsed ? expandLabel : collapseLabel}</Tooltip.Content>
     </Tooltip>

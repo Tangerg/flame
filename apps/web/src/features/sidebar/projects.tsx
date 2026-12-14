@@ -49,8 +49,7 @@ function ProjectGroupNode({
     <div {...stylex.props(vocab.column)}>
       <ProjectRow
         project={group.project}
-        shown={shown}
-        containsActiveSession={group.sessions.some((session) => session.id === activeSessionId)}
+        active={shown}
         open={open}
         count={group.sessions.length}
         sessionsId={sessionsId}

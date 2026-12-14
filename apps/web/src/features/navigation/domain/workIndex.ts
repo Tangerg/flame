@@ -60,12 +60,12 @@ export interface WorkIndexContent {
   groups: WorkGroup[] | undefined;
   projects: WorkProjectGroup[] | undefined;
   recents: WorkSession[];
-  ungrouped: WorkSession[];
   hidden: WorkSession[];
 }
 
 export interface WorkIndex extends WorkIndexContent {
   activeSessionId: string;
+  activeCwd: string | undefined;
   isLoading: boolean;
   error: unknown;
   retry: () => void;

@@ -7,7 +7,7 @@ import {
 } from "@dnd-kit/react";
 import { Separator as ResizeHandle } from "react-resizable-panels";
 import { isSortableOperation, useSortable } from "@dnd-kit/react/sortable";
-import { iconGlyph, type IconName } from "@/ui/icons/index";
+import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import {
   useLayoutEffect,
@@ -87,17 +87,13 @@ function SortableTabRow({
       </Tooltip>
       <Tooltip>
         <Button
-          data-reveal={tab.active ? undefined : "hover"}
+          data-reveal="hover"
           aria-label={tab.closeLabel}
           tabIndex={-1}
           onClick={(event) => onClose(event.currentTarget)}
           variant="ghost"
           isIconOnly
-          {...stylex.props(
-            !tab.active && reveal.pointerAffordance,
-            styles.tabAction,
-            styles.tabClose,
-          )}
+          {...stylex.props(reveal.pointerAffordance, styles.tabAction, styles.tabClose)}
           size="sm"
         >
           <Icon glyph={iconGlyph("x")} size={"xs"} />
@@ -111,7 +107,6 @@ function SortableTabRow({
 export interface AgentDockTab {
   id: string;
   title: string;
-  icon: IconName;
   fileLabel?: { name: string; directory: string; path: string };
   badge?: ReactNode;
   description?: string;
@@ -198,7 +193,7 @@ const styles = stylex.create({
   },
   labelClosable: { paddingInlineStart: "var(--dock-tab-inset)", paddingInlineEnd: space.s1 },
   qualifiedFile: { maxWidth: "var(--dock-label-limit, calc(var(--spacing) * 48))", gap: space.s1 },
-  fileName: { maxWidth: "60%" },
+  fileName: { flexShrink: 0, maxWidth: "60%" },
   fileDirectory: { minWidth: 0, color: color.muted, fontWeight: weight.regular },
   tabAction: {
     "--control-height-sm": "var(--control-height-xs)",
@@ -220,7 +215,6 @@ const styles = stylex.create({
     visibility: {
       default: "var(--reveal-visibility, visible)",
       "@media (hover: none)": "visible",
-      ":is([data-dock-tab-row][data-active] *)": "visible",
       ":is([data-dock-tab-row]:has([data-dock-sort-handle]:focus) *)": "hidden",
     },
   },
@@ -319,7 +313,6 @@ function DockTab({
               fileLabel && styles.qualifiedFile,
             )}
           >
-            <Icon glyph={iconGlyph(tab.icon)} size="sm" {...stylex.props(vocab.hold)} />
             <span ref={label} {...stylex.props(vocab.truncate, fileLabel && styles.fileName)}>
               {fileLabel?.name ?? tab.title}
             </span>

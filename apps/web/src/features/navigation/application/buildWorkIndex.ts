@@ -87,8 +87,6 @@ export function buildWorkIndex({
   const byDirectory = new Map<string, WorkSession[]>();
   const recents: WorkSession[] = [];
   const hidden: WorkSession[] = [];
-  const ungrouped: WorkSession[] = [];
-  const folderIds = new Set(folders?.map(({ id }) => id));
   const indexedDirectories = new Set<string>();
   for (const session of catalog) {
     if (!session.projectId) indexedDirectories.add(session.workspacePath);
@@ -97,9 +95,6 @@ export function buildWorkIndex({
       continue;
     }
     recents.push(session);
-    // Session history can arrive before either catalog or outlive a missing group.
-    if (session.projectId ? !projectNames.has(session.projectId) : !folderIds.has(session.workspacePath))
-      ungrouped.push(session);
     if (session.projectId) {
       const members = byProject.get(session.projectId);
       if (members) members.push(session);
@@ -129,5 +124,5 @@ export function buildWorkIndex({
     sessions: (byProject.get(project.id) ?? []).sort(pinnedFirst),
   }));
 
-  return { groups, projects: projectGroups, recents, ungrouped, hidden };
+  return { groups, projects: projectGroups, recents, hidden };
 }

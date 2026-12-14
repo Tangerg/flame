@@ -4,6 +4,7 @@ import { Icon, TextButton } from "@/ui/index";
 import { formatClock, formatDay, vocab } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { SessionRow } from "@/features/sidebar/ui/SessionRow";
+import { useSidebar } from "./SidebarProvider";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
@@ -92,6 +93,7 @@ export function SessionList({
   const t = useT();
   const locale = useLocale();
   const [showAll, setShowAll] = useState(false);
+  const pinnedVisible = useSidebar().expanded.has("pinned");
   const recent = sessions.slice(0, VISIBLE_CAP);
   const older = sessions.slice(VISIBLE_CAP);
   const activeOlder = older.filter((session) => session.id === activeSessionId);
@@ -103,7 +105,7 @@ export function SessionList({
       key={session.id}
       session={session}
       qualifier={qualifiers.get(session.id)}
-      active={session.id === activeSessionId}
+      active={session.id === activeSessionId && !(indented && session.favorite && pinnedVisible)}
       indented={indented}
       onSelect={actions.selectSession}
     />

@@ -20,7 +20,7 @@ const styles = stylex.create({
     paddingInline: { default: space.s2, [compact]: space.s1 },
   },
   detail: {
-    display: { default: null, "@container composer (width < 420px)": "none" },
+    display: { default: null, "@container composer (width < 330px)": "none" },
     color: color.muted,
     maxWidth: "12ch",
   },
@@ -54,7 +54,7 @@ export function AgentComposerChip({
       <span data-slot="composer-chip-label" {...stylex.props(vocab.truncate)}>
         {label}
       </span>
-      {detail && <span {...stylex.props(vocab.truncate, styles.detail)}>· {detail}</span>}
+      {detail && <span {...stylex.props(vocab.truncate, styles.detail)}>{detail}</span>}
       <Icon name="chevron-down" size="xs" {...stylex.props(styles.chevron)} />
     </Button>
   );
