@@ -44,14 +44,20 @@ func (r *poMCPRuntime) selectedRequest(role, descriptor, method string, input an
 	return protocol.CallPluginRequest{}
 }
 
-func pluginOutput[T any](r *poMCPRuntime, request protocol.CallPluginRequest, key string) *T {
+func (r *poMCPRuntime) mustPluginCall(request protocol.CallPluginRequest, key string) string {
 	r.t.Helper()
 	reply := r.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
 	if reply.Failure != nil {
 		r.t.Fatalf("%s: %+v", request.Route.Method, reply.Failure)
 	}
+	return reply.Output
+}
+
+func pluginOutput[T any](r *poMCPRuntime, request protocol.CallPluginRequest, key string) *T {
+	r.t.Helper()
+	result := r.mustPluginCall(request, key)
 	var value T
-	if err := json.Unmarshal([]byte(reply.Output), &value, json.RejectUnknownMembers(true)); err != nil {
+	if err := json.Unmarshal([]byte(result), &value, json.RejectUnknownMembers(true)); err != nil {
 		r.t.Fatalf("%s: %v", request.Route.Method, err)
 	}
 	return &value

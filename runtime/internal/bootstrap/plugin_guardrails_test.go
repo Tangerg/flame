@@ -11,14 +11,10 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -45,27 +41,12 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "guardrails"))
 	requireDisconnectedBackend(t, r, installed.ID)
-	contracts, err := plugincontract.ParseCapability([]byte(testsupport.GuardrailsCapabilityJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
-	input, err := framevalue.EncodeJSON(testsupport.GuardrailsReplacePolicyV1Input{ExpectedRevision: generatedNumber(t, "1"), Phrases: []string{protected}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	result := r.must(delivery.PluginsCall, protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   "guardrails-policy",
-			Contract:       contracts.Identity().String(),
-			Method:         testsupport.GuardrailsReplacePolicyV1Method,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-		},
-		Input: input.String(),
-	}, "protect-phrase").(*protocol.CallPluginResponse)
-	if result.Failure != nil || strings.Contains(result.Output, protected) {
-		t.Fatalf("policy result leaked or refused: %+v", result)
+	makeRequest := installedCapabilityRequests(t, installed, "guardrails-policy", testsupport.GuardrailsCapabilityJSON)
+	request := makeRequest(testsupport.GuardrailsReplacePolicyV1Method, testsupport.GuardrailsReplacePolicyV1Input{
+		ExpectedRevision: generatedNumber(t, "1"), Phrases: []string{protected},
+	})
+	if output := r.mustPluginCall(request, "protect-phrase"); strings.Contains(output, protected) {
+		t.Fatal("policy response disclosed the protected phrase")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	requireDisconnectedBackend(t, r, installed.ID)

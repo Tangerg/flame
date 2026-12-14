@@ -12,13 +12,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -79,28 +75,13 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "sandbox"}
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	name.Store(tools[0].ModelName)
-	contracts, err := plugincontract.ParseCapability([]byte(testsupport.SandboxCapabilityJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
-	input, err := framevalue.EncodeJSON(testsupport.SandboxExecuteV1Input{Script: "printf native-typed-result; exit 5", TimeoutMillis: generatedNumber(t, "3000")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   "sandbox-operations",
-			Contract:       contracts.Identity().String(),
-			Method:         testsupport.SandboxExecuteV1Method,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-		},
-		Input: input.String(),
-	}
-	typed := r.must(delivery.PluginsCall, request, "native-typed").(*protocol.CallPluginResponse)
+	makeRequest := installedCapabilityRequests(t, installed, "sandbox-operations", testsupport.SandboxCapabilityJSON)
+	request := makeRequest(testsupport.SandboxExecuteV1Method, testsupport.SandboxExecuteV1Input{
+		Script: "printf native-typed-result; exit 5", TimeoutMillis: generatedNumber(t, "3000"),
+	})
+	typed := r.mustPluginCall(request, "native-typed")
 	var result testsupport.SandboxExecuteV1Output
-	if err := json.Unmarshal([]byte(typed.Output), &result); err != nil || typed.Failure != nil || generatedInteger(t, result.ExitCode) != 5 || result.Stdout.Content != "native-typed-result" {
+	if err := json.Unmarshal([]byte(typed), &result); err != nil || generatedInteger(t, result.ExitCode) != 5 || result.Stdout.Content != "native-typed-result" {
 		t.Fatalf("installed native callback failed: %+v %+v %v", typed, result, err)
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Native scratch work"}, "sandbox-session").(*protocol.Session)
@@ -111,8 +92,8 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	replay := r.must(delivery.PluginsCall, request, "native-typed").(*protocol.CallPluginResponse)
-	if replay.Output != typed.Output || replay.Failure != nil {
+	replay := r.mustPluginCall(request, "native-typed")
+	if replay != typed {
 		t.Fatalf("restart changed original native result: %+v", replay)
 	}
 }

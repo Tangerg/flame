@@ -12,13 +12,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -80,11 +76,7 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 		t.Fatal("clearing the credential did not restore explicit public access")
 	}
 	tools := r.poMCPTools(server, ready)
-	contracts, err := plugincontract.ParseCapability([]byte(testsupport.GitHubCapabilityJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	makeRequest := installedCapabilityRequests(t, installed, "github-operations", testsupport.GitHubCapabilityJSON)
 	for _, test := range []struct {
 		name, method, key, code, prompt string
 		input                           any
@@ -98,23 +90,9 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 			t.Fatalf("installed GitHub Tool %s is missing", test.name)
 		}
 		script.name.Store(tools[index].ModelName)
-		input, err := framevalue.EncodeJSON(test.input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		script.arguments.Store(input.String())
+		request := makeRequest(test.method, test.input)
+		script.arguments.Store(request.Input)
 		script.refusalText.Store("")
-		request := protocol.CallPluginRequest{
-			Route: protocol.PluginCallRoute{
-				InstallationID: installed.ID,
-				Digest:         installed.Selected.Digest,
-				Contribution:   "github-operations",
-				Contract:       contracts.Identity().String(),
-				Method:         test.method,
-				Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-			},
-			Input: input.String(),
-		}
 		typed := r.must(delivery.PluginsCall, request, test.key).(*protocol.CallPluginResponse)
 		if typed.Failure == nil || typed.Failure.Code != test.code {
 			t.Fatalf("typed %s bypassed admission: %+v", test.name, typed)
@@ -159,7 +137,6 @@ func (s *githubRefusalScript) Call(_ context.Context, request *chat.Request) (*c
 	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
 }
 
-// toolResultNamed returns the first result of the named tool in the request.
 func toolResultNamed(request *chat.Request, name string) *chat.ToolResult {
 	for _, message := range request.Messages {
 		for _, part := range message.Parts {

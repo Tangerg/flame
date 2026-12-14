@@ -11,15 +11,11 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
-	"github.com/Tangerg/scope/tools/web"
 )
 
 func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusals(t *testing.T) {
@@ -30,17 +26,13 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	failureText.Store("")
 	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		target := name.Load().(string)
-		for _, message := range request.Messages {
-			for _, part := range message.Parts {
-				if part.ToolResult != nil && part.ToolResult.Name == target {
-					if !part.ToolResult.IsError || len(part.ToolResult.Output.Content) != 1 {
-						t.Error("unconfigured read lost its refusal")
-					} else {
-						failureText.Store(part.ToolResult.Output.Content[0].Text)
-					}
-					return completedTextResponse("search is not configured"), nil
-				}
+		if result := toolResultNamed(request, target); result != nil {
+			if !result.IsError || len(result.Output.Content) != 1 {
+				t.Error("unconfigured read lost its refusal")
+			} else {
+				failureText.Store(result.Output.Content[0].Text)
 			}
+			return completedTextResponse("search is not configured"), nil
 		}
 		result := toolResultNamed(request, "search_tools")
 		if result == nil {
@@ -104,31 +96,14 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	if name.Load().(string) == "" {
 		t.Fatal("installed search tool is missing")
 	}
-	contracts, err := plugincontract.ParseCapability([]byte(testsupport.WebCapabilityJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
-	input, err := framevalue.EncodeJSON(web.SearchRequest{Query: "fixture query", MaxResults: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   "web-operations",
-			Contract:       contracts.Identity().String(),
-			Method:         testsupport.WebSearchV1Method,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-		},
-		Input: input.String(),
-	}
+	makeRequest := installedCapabilityRequests(t, installed, "web-operations", testsupport.WebCapabilityJSON)
+	request := makeRequest(testsupport.WebSearchV1Method, testsupport.WebSearchV1Input{Query: "fixture query", MaxResults: generatedNumber(t, "1")})
 	typed := r.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
 	if typed.Failure == nil || typed.Failure.Code != "search_not_configured" {
 		t.Fatalf("parent credentials became installation authority: %+v", typed)
 	}
-	request.Route.Method, request.Input = testsupport.WebRequestV1Method, `{"url":"https://example.invalid/fixture"}`
-	requireReplayablePluginRefusal(t, r, request, "http_unconfigured")
+	httpRequest := makeRequest(testsupport.WebRequestV1Method, testsupport.WebRequestV1Input{Url: "https://example.invalid/fixture"})
+	requireReplayablePluginRefusal(t, r, httpRequest, "http_unconfigured")
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Web search"}, "web-session").(*protocol.Session)
 	runID := r.runText(session.ID, "Search for the fixture query.", "web-run")
 	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)

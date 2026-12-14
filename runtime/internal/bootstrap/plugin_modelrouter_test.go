@@ -2,24 +2,18 @@ package bootstrap
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"path/filepath"
-	"strconv"
 	"sync"
 	"testing"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/model"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -30,38 +24,22 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "modelrouter"))
 	requireDisconnectedBackend(t, r, installed.ID)
-	contracts, err := plugincontract.ParseCapability([]byte(testsupport.ModelrouterCapabilityJSON))
+	makeRequest := installedCapabilityRequests(t, installed, "modelrouter-policy", testsupport.ModelrouterCapabilityJSON)
+	selected, err := model.New("openai", "gpt-5-mini")
 	if err != nil {
 		t.Fatal(err)
 	}
-	selected, _ := model.New("openai", "gpt-5-mini")
-	replace := func(revision uint64, rules string, key string) {
+	replace := func(revision, key string, rules ...*testsupport.ModelrouterReplacePolicyV1InputRule) {
 		t.Helper()
-		requestInput := testsupport.ModelrouterReplacePolicyV1Input{ExpectedRevision: generatedNumber(t, strconv.FormatUint(revision, 10))}
-		if err := json.Unmarshal([]byte(rules), &requestInput.Rules); err != nil {
-			t.Fatal(err)
-		}
-		input, err := framevalue.EncodeJSON(requestInput)
-		if err != nil {
-			t.Fatal(err)
-		}
-		request := protocol.CallPluginRequest{
-			Route: protocol.PluginCallRoute{
-				InstallationID: installed.ID,
-				Digest:         installed.Selected.Digest,
-				Contribution:   "modelrouter-policy",
-				Contract:       contracts.Identity().String(),
-				Method:         testsupport.ModelrouterReplacePolicyV1Method,
-				Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-			},
-			Input: input.String(),
-		}
-		result := r.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
-		if result.Failure != nil {
-			t.Fatal(result.Failure)
-		}
+		request := makeRequest(testsupport.ModelrouterReplacePolicyV1Method, testsupport.ModelrouterReplacePolicyV1Input{
+			ExpectedRevision: generatedNumber(t, revision), Rules: rules,
+		})
+		pluginOutput[testsupport.ModelrouterReplacePolicyV1Output](r, request, key)
 	}
-	replace(1, `[{"use":"interaction","selection":{"provider":"openai","model":"gpt-5-mini","reasoningEffort":""}}]`, "route-interaction")
+	replace("1", "route-interaction", &testsupport.ModelrouterReplacePolicyV1InputRule{
+		Use:       testsupport.ModelrouterReplacePolicyV1InputRuleUseInteraction,
+		Selection: &testsupport.ModelrouterReplacePolicyV1InputSelection{Provider: selected.Provider(), Model: selected.Model()},
+	})
 	r = reopenPluginRuntime(t, r, &cfg)
 	requireDisconnectedBackend(t, r, installed.ID)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Routed work"}, "router-session").(*protocol.Session)
@@ -85,7 +63,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	}
 	started := opening.Value.(*protocol.StartRunResponse)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	replace(2, `[]`, "clear-routing")
+	replace("2", "clear-routing")
 	retried := start()
 	if retried.Events != nil || *retried.Value.(*protocol.StartRunResponse) != *started {
 		t.Fatalf("routed Run redelivery returned %+v, want the original receipt %+v without an observation", retried.Value, started)

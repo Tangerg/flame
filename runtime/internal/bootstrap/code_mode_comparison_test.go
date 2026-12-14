@@ -18,13 +18,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/builtin"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T) {
@@ -58,10 +54,6 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 			provider.readName = tool.ModelName
 		}
 	}
-	contract, err := plugincontract.ParseCapability([]byte(testsupport.KnowledgebaseCapabilityJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
 	const firstID = 9007199254740993
 	lines := func(start int) string {
 		var text strings.Builder
@@ -78,21 +70,12 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "records.csv"), []byte(file), 0600); err != nil {
 		t.Fatal(err)
 	}
-	source, err := framevalue.EncodeJSON(map[string]any{"expectedRevision": 0, "content": map[string]any{"id": "records", "title": "Archived events", "source": "archived-events.csv", "text": material}})
-	if err != nil {
-		t.Fatal(err)
+	request := knowledgebaseRequests(t, kb)
+	source := testsupport.KnowledgebaseImportV1Input{
+		ExpectedRevision: generatedNumber(t, "0"),
+		Content:          &testsupport.KnowledgebaseContent{Id: "records", Title: "Archived events", Source: "archived-events.csv", Text: material},
 	}
-	imported := r.must(delivery.PluginsCall, protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: kb.ID, Digest: kb.Selected.Digest, Contribution: "knowledgebase-operations",
-			Contract: contract.Identity().String(), Method: testsupport.KnowledgebaseImportV1Method,
-			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: kb.ID},
-		},
-		Input: source.String(),
-	}, "comparison-source").(*protocol.CallPluginResponse)
-	if imported.Failure != nil {
-		t.Fatal(imported.Failure)
-	}
+	pluginOutput[testsupport.KnowledgebaseImportV1Output](r, request(testsupport.KnowledgebaseImportV1Method, source), "comparison-source")
 
 	durations := make([]time.Duration, 0, 2)
 	var scriptRun string
