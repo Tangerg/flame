@@ -79,6 +79,12 @@ start at the same dot, audio levels at the same speaker and battery levels
 at the same first cell. Check the whole sequence at 14px as well as at the
 two master sizes. A change in level should be visible in a single color.
 
+Keep the handle of a search lens at the lower right. Tool, package and
+memory searches use the same `search-corner` detail. A clock inside a
+message or folder identifies the scope of a checkpoint. Use the history
+arrow for the combined restore action and a clockwise arrow for a rerun.
+Reserve skip arrows with a vertical bar for media navigation.
+
 Heading levels share the H and baseline. Ordered lists pair a numeral with
 each row. Align chart axes across related views and use the same series for
 the line and area drawings. The smaller column chart keeps two columns to

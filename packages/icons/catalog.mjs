@@ -729,7 +729,8 @@ export const families = [
     component: "PackageSearch",
     label: "Package Search",
     group: "Files",
-    tags: ["inspect"],
+    tags: ["inspect", "find", "dependency"],
+    modifier: "search-corner",
   },
   {
     name: "code",
@@ -744,7 +745,7 @@ export const families = [
     component: "Terminal",
     label: "Terminal",
     group: "Development",
-    tags: ["shell", "console"],
+    tags: ["shell", "console", "command"],
     offLabel: "Terminal off",
   },
   {
@@ -1070,6 +1071,7 @@ export const families = [
     label: "Cloud Upload",
     group: "Development",
     tags: ["upload"],
+    base: "cloud-transfer",
   },
   {
     name: "history-forward",
@@ -1593,7 +1595,7 @@ export const families = [
     component: "FileTerminal",
     label: "file terminal",
     group: "Files",
-    tags: ["file", "terminal"],
+    tags: ["file", "terminal", "shell", "output"],
     base: "file",
   },
   {
@@ -1657,7 +1659,7 @@ export const families = [
     component: "FolderClock",
     label: "folder clock",
     group: "Files",
-    tags: ["folder", "clock"],
+    tags: ["folder", "clock", "restore", "checkpoint"],
     base: "folder",
   },
   {
@@ -1786,6 +1788,14 @@ export const families = [
     label: "message code",
     group: "Communication",
     tags: ["message", "code"],
+    base: "message",
+  },
+  {
+    name: "message-clock",
+    component: "MessageClock",
+    label: "Message clock",
+    group: "Communication",
+    tags: ["conversation", "history", "restore", "checkpoint"],
     base: "message",
   },
   {
@@ -3462,20 +3472,23 @@ export const families = [
     label: "cloud download",
     group: "Development",
     tags: ["fetch", "receive"],
+    base: "cloud-transfer",
   },
   {
     name: "memory-search",
     component: "MemorySearch",
     label: "memory search",
     group: "Development",
-    tags: ["recall", "knowledge", "search"],
+    tags: ["recall", "knowledge", "search", "find"],
+    modifier: "search-corner",
   },
   {
     name: "tool-search",
     component: "ToolSearch",
     label: "tool search",
     group: "Development",
-    tags: ["tools", "discovery"],
+    tags: ["tools", "discovery", "find", "wrench"],
+    modifier: "search-corner",
   },
   {
     name: "binary-code",
@@ -3941,6 +3954,7 @@ export const families = [
     label: "lightbulb flash",
     group: "Objects",
     tags: ["idea", "inspiration"],
+    base: "lightbulb",
   },
   {
     name: "wand",
@@ -4181,7 +4195,7 @@ export const families = [
     component: "RotateRight",
     label: "rotate right",
     group: "Navigation",
-    tags: ["rotate", "turn"],
+    tags: ["rotate", "turn", "retry", "regenerate", "rerun"],
   },
   {
     name: "repeat",
