@@ -57,13 +57,13 @@ func (b *sessionBrowser) loadMoreSessions() {
 }
 
 func (b *sessionBrowser) refreshOpenCatalog() {
-	if b.dialog.Open() || b.tasks.operations.Active(sessionCatalogOperation) {
+	if b.dialog != nil && b.dialog.Open() || b.tasks.operations.Active(sessionCatalogOperation) {
 		b.loadSessionCatalog(refreshSessionCatalog)
 	}
 }
 
 func (b *sessionBrowser) dismissCatalog() {
-	if b.dialog.Open() {
+	if b.dialog != nil && b.dialog.Open() {
 		b.dialog.Dismiss()
 	} else {
 		b.stopCatalogReads()
@@ -80,7 +80,9 @@ func (b *sessionBrowser) stopCatalogReads() {
 			b.agentEdits.Reset("")
 		}
 		d.completion.dismiss()
-		b.pane.dashboard.inputDialog.Dismiss()
+		if d.inputDialog != nil {
+			d.inputDialog.Dismiss()
+		}
 	}
 	b.tasks.operations.Cancel(sessionPreviewOperation)
 	b.tasks.operations.Cancel(sessionCatalogOperation)

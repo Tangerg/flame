@@ -135,7 +135,7 @@ func (t *timelinePane) Handle(event input.Event) bool {
 
 type timelineDialog struct {
 	pane   *timelinePane
-	dialog *presentationDialog
+	dialog *base.Dialog
 	runs   []conversation.Run
 }
 
@@ -149,7 +149,7 @@ func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs
 		}
 	}
 	t.pane = newTimelinePane(theme, glyphs, chosen(jump), chosen(fork))
-	t.dialog = newPresentationDialog(stack, kit.DialogConfig{
+	t.dialog = stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Current session timeline",
 			Content: t.pane.Element(),
@@ -162,7 +162,6 @@ func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs
 		Glyphs: glyphs,
 		Where:  layout.Placement{Width: standardDialogWidth, Height: timelineDialogHeight},
 	})
-	t.pane.picker.cancel = t.dialog.Dismiss
 	return t
 }
 

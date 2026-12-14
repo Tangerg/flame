@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"slices"
 	"strings"
 
@@ -17,9 +16,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/timezone"
-
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -35,7 +34,7 @@ type pluginScreens struct {
 	viewsChanged func()
 	views        []pluginview.View
 	open         *openPluginView
-	dialog       *presentationDialog
+	dialog       *base.Dialog
 }
 
 type openPluginView struct {
@@ -473,7 +472,7 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
 	form.Behavior.Keys = base.DefaultFormKeys()
-	var dialog *presentationDialog
+	var dialog *base.Dialog
 	dismiss := func() {
 		if p.dialog == dialog {
 			dialog.Dismiss()
@@ -498,10 +497,10 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 	if key != "" {
 		title += format.Separator + key
 	}
-	dialog = newPresentationDialog(p.stack, kit.DialogConfig{
+	dialog = p.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   title,
-			Content: formNavigation(body.Element(), dismiss),
+			Content: body.Element(), CloseRequest: dismiss,
 		},
 		Scope:  p.theme.Scope(),
 		Glyphs: p.glyphs,

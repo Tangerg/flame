@@ -50,7 +50,7 @@ type mcpFormFlow struct {
 	secretFields []*base.Text
 	state        mcpFormState
 	submission   *mcpFormSubmission
-	dialog       *presentationDialog
+	dialog       *base.Dialog
 	view         *kit.Form
 }
 
@@ -213,7 +213,7 @@ func (m *mcpFormFlow) close() {
 
 func (m *mcpFormFlow) feedback(message string) {
 	m.view.Controller().SetTitle(message)
-	m.dialog.Controller().SetDescription(message)
+	m.dialog.SetDescription(message)
 }
 
 func (m *mcpFormFlow) clearSecrets() {

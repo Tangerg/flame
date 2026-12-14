@@ -34,7 +34,7 @@ type approvalPane struct {
 	heading     scene.Element
 	description scene.Element
 	form        *kit.Form
-	formBody    scene.Element
+	leave       func()
 }
 
 type approvalDecisionDraft struct {
@@ -78,18 +78,14 @@ func (a *approvalPane) initialize() {
 func (a *approvalPane) Element() scene.Element { return a.group.Element() }
 
 func (a *approvalPane) setForm(form *kit.Form, leave func()) {
-	a.form = form
-	a.formBody = scene.Element{}
-	if form != nil {
-		a.formBody = formNavigation(form.Element(), leave)
-	}
+	a.form, a.leave = form, leave
 	a.compose()
 }
 
 func (a *approvalPane) compose() {
 	items := []scene.Item{{Element: a.heading}, {Element: a.description}, {Element: a.view.Element()}}
 	if a.form != nil {
-		items = append(items, scene.Item{Element: a.formBody})
+		items = append(items, scene.Item{Element: a.form.Element()})
 	}
 	if err := a.group.Set(items...); err != nil {
 		panic(err)
@@ -154,7 +150,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction) {
 	p.approvalPane.setForm(dressed, func() {
 		if capture() {
 			if !p.backInterrupt() {
-				p.park(p.approvalDialog, dressed)
+				p.park(p.approvalDialog)
 			}
 		}
 	})
@@ -182,7 +178,7 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 	details := []string{p.review.SubmissionFailure(), format.ApprovalCause(approval.Cause), toolLabel(call), "risk: " + string(approval.Risk)}
 	p.approvalPane.detail.SetText([]text.Line{text.Of(strings.Join(nonEmptyStrings(details), "\n"), p.approvalPane.theme.Text)})
 	p.setApprovalPreview(p.approvalPreviewSections())
-	p.approvalDialog.Controller().SetDescription(approval.Title)
+	p.approvalDialog.SetDescription(approval.Title)
 	p.approvalDialog.Show()
 }
 

@@ -6,8 +6,9 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -23,10 +24,10 @@ func (q *queueDrawer) Place(space image.Point) layout.Placement {
 	if space.X <= 0 || space.Y <= 0 {
 		return layout.Placement{}
 	}
-	innerRows := min(max(len(q.entries), 1), queueDrawerVisibleRows)
+	innerRows := min(max(q.list.Len(), 1), queueDrawerVisibleRows)
 	if q.Editing() {
 		innerRows = 6
-	} else if entry, ok := q.selectedEntry(); ok {
+	} else if entry, ok := q.list.Current(); ok {
 		lines := strings.Split(entry.Message.Text, "\n")
 		if len(lines) > 1 {
 			innerRows += min(len(lines), queuePreviewLines) + 1
@@ -35,32 +36,28 @@ func (q *queueDrawer) Place(space image.Point) layout.Placement {
 	return layout.Placement{Anchor: layout.Bottom, Height: min(innerRows+2, space.Y)}
 }
 
-func (q *queueDrawer) Draw(frame scene.Frame) {
-	width, height := frame.Size()
-	if width <= 0 || height <= 0 {
-		q.presentation.Stage(frame, queuePresentation{})
-		return
-	}
-	box := kit.Box{
+func (q *queueDrawer) box() kit.Box {
+	return kit.Box{
 		Theme: q.theme, Glyphs: q.glyphs, Padding: layout.Symmetric(0, 1),
 		Title: q.title(), Footer: q.footer(), FooterAlign: layout.End,
 	}
+}
+
+func (q *queueDrawer) Draw(frame scene.Frame) {
+	box := q.box()
 	inner := box.InnerRect(frame.Bounds().Size())
-	box.Draw(frame.View)
+	view := box.Draw(frame.View)
 	if q.Editing() {
 		q.drawEditor(frame, inner)
-		q.presentation.Stage(frame, queuePresentation{})
 		return
 	}
-	hits := q.drawEntries(frame.Sub(inner))
-	for index := range hits {
-		hits[index].area = hits[index].area.Add(inner.Min)
+	if rows := q.previewHeight(inner.Dy()); rows > 0 {
+		q.drawSelectedPreview(view, rows)
 	}
-	q.presentation.Stage(frame, queuePresentation{hits: hits})
 }
 
 func (q *queueDrawer) title() string {
-	return "Queue · " + countedNoun(len(q.entries), promptNoun)
+	return "Queue · " + countedNoun(q.list.Len(), promptNoun)
 }
 
 func (q *queueDrawer) footer() string {
@@ -78,90 +75,53 @@ func (q *queueDrawer) drawEditor(frame scene.Frame, inner image.Rectangle) {
 		return
 	}
 	entry := *q.editingEntry
-	rows := (layout.Flow{Axis: layout.Down}).Rects(inner.Size(), []layout.Slot{
-		{Size: layout.Fixed(1)},
-		{Size: layout.Flex(1)},
-	})
-	header := rows[0].Add(inner.Min)
 	label := "Editing queued prompt"
 	if attachments := len(entry.Message.Attachments); attachments > 0 {
 		label += " · keeps " + countedNoun(attachments, attachmentNoun)
 	}
-	text.Of(label, q.theme.Heading).Truncate(header.Dx(), q.glyphs.Ellipsis).Draw(frame.View, header.Min.X, header.Min.Y)
+	text.Of(label, q.theme.Heading).Truncate(inner.Dx(), q.glyphs.Ellipsis).Draw(frame.View, inner.Min.X, inner.Min.Y)
 }
 
-func (q *queueDrawer) drawEntries(frame scene.Frame) []queueHit {
-	width, height := frame.Size()
-	if width <= 0 || height <= 0 {
-		return nil
+func (q *queueDrawer) previewHeight(height int) int {
+	selected, ok := q.list.Current()
+	if !ok || height < 4 {
+		return 0
 	}
-	if len(q.entries) == 0 {
-		frame.Text(0, 0, "No queued prompts.", q.theme.Muted)
-		return nil
+	lines := strings.Count(selected.Message.Text, "\n") + 1
+	if lines == 1 {
+		return 0
 	}
-	var hits []queueHit
-	y := q.drawSelectedPreview(frame.View)
-	rows := min(queueDrawerVisibleRows, max(height-y, 0))
-	// Queue actions must stay visible with their selected entry after a resize.
-	// Refine Oolong's frame-local scroll instead of advancing selection in Draw.
-	scroll := q.scroll.Stage(frame, len(q.entries), rows)
-	scroll.Reveal(q.selected, q.selected)
-	for row := range rows {
-		index := scroll.Offset() + row
-		if index >= len(q.entries) {
-			break
-		}
-		area := grid.Area(0, y+row, width, 1)
-		for _, hit := range q.drawEntry(frame.View.Sub(area), q.entries[index], index, index == q.selected) {
-			hit.area = hit.area.Add(area.Min)
-			hits = append(hits, hit)
-		}
-	}
-	return hits
+	return min(lines+1, queuePreviewLines+1, height-1)
 }
 
-func (q *queueDrawer) drawSelectedPreview(view grid.View) int {
-	width, height := view.Size()
-	if selected, ok := q.selectedEntry(); ok {
-		lines := strings.Split(selected.Message.Text, "\n")
-		if len(lines) > 1 && height >= 4 {
-			view.Text(0, 0, "Preview · full queued prompt", q.theme.Subtle.Merge(grid.Style{Attr: grid.Bold}))
-			y := 1
-			for _, line := range lines[:min(len(lines), queuePreviewLines)] {
-				if y >= height-1 {
-					break
-				}
-				text.Of(cleanQueueText(line), q.theme.Accent).Truncate(max(width-2, 1), q.glyphs.Ellipsis).Draw(view, 2, y)
-				y++
-			}
-			return y
-		}
-	}
-	return 0
-}
-
-func (q *queueDrawer) drawEntry(view grid.View, entry authoring.QueueEntry, index int, selected bool) []queueHit {
+func (q *queueDrawer) drawSelectedPreview(view grid.View, rows int) {
+	selected, _ := q.list.Current()
 	width, _ := view.Size()
-	row := grid.Area(0, 0, width, 1)
-	rowTarget := queueTarget{kind: queueTargetRow, id: entry.ID}
-	style := q.theme.Text
-	if selected || q.hovered.id == entry.ID {
-		style = style.Merge(q.theme.Selection)
-		view.Fill(row, q.theme.Selection)
+	view.Text(0, 0, "Preview · full queued prompt", q.theme.Subtle.Merge(grid.Style{Attr: grid.Bold}))
+	for i, line := range strings.SplitN(selected.Message.Text, "\n", rows)[:rows-1] {
+		text.Of(cleanQueueText(line), q.theme.Accent).Truncate(max(width-2, 1), q.glyphs.Ellipsis).Draw(view, 2, i+1)
 	}
-	pressed, _ := q.press.pressed()
-	if pressed == rowTarget {
+}
+
+func (q *queueDrawer) drawEntry(view grid.View, index int, entry authoring.QueueEntry, state base.RowState) []base.RowTarget {
+	width, _ := view.Size()
+	style := q.theme.Text
+	if state.Selected || state.Hovered {
+		style = style.Merge(q.theme.Selection)
+		view.Fill(view.Bounds(), q.theme.Selection)
+	}
+	if state.Pressed && state.PressAction == "" {
 		style = style.Merge(grid.Style{Attr: grid.Bold | grid.Reverse})
 	}
-	hits := []queueHit{{area: row, target: rowTarget}}
+	var hits []base.RowTarget
 	marker := " "
-	if selected {
+	if state.Selected {
 		marker = q.glyphs.Marker
 	}
 	prefix := fmt.Sprintf("%s %d. ", marker, index+1)
 	right := width
-	if width >= 40 && (selected || q.hovered.id == entry.ID || pressed.id == entry.ID) {
-		right = q.drawActions(view, row, entry.ID, right, style, &hits)
+	if width >= 40 && (state.Selected || state.Hovered || state.Pressed) {
+		right, hits = q.drawActions(view, state, right, style)
 	}
 	view.Text(0, 0, prefix, style.Merge(q.theme.Muted))
 	left := text.Width(prefix)
@@ -169,15 +129,16 @@ func (q *queueDrawer) drawEntry(view grid.View, entry authoring.QueueEntry, inde
 	return hits
 }
 
-func (q *queueDrawer) drawActions(view grid.View, row image.Rectangle, id authoring.QueueEntryID, right int, rowStyle grid.Style, hits *[]queueHit) int {
+func (q *queueDrawer) drawActions(view grid.View, state base.RowState, right int, rowStyle grid.Style) (int, []base.RowTarget) {
+	var hits []base.RowTarget
 	buttons := []struct {
 		label  string
-		target queueTarget
+		target keymap.Action
 		style  grid.Style
 	}{
-		{label: "[remove]", target: queueTarget{kind: queueTargetRemove, id: id}, style: q.theme.Danger},
-		{label: "[edit]", target: queueTarget{kind: queueTargetEdit, id: id}, style: q.theme.Accent},
-		{label: "[send now]", target: queueTarget{kind: queueTargetSend, id: id}, style: q.theme.Success},
+		{label: "[remove]", target: queueRemove, style: q.theme.Danger},
+		{label: "[edit]", target: queueEdit, style: q.theme.Accent},
+		{label: "[send now]", target: queueSend, style: q.theme.Success},
 	}
 	for _, button := range buttons {
 		buttonWidth := text.Width(button.label)
@@ -186,18 +147,18 @@ func (q *queueDrawer) drawActions(view grid.View, row image.Rectangle, id author
 			continue
 		}
 		style := rowStyle.Merge(q.theme.Muted)
-		if q.hovered == button.target {
+		if state.HoverAction == button.target {
 			style = style.Merge(button.style)
 		}
-		if pressed, _ := q.press.pressed(); pressed == button.target {
+		if state.PressAction == button.target {
 			style = style.Merge(grid.Style{Attr: grid.Bold | grid.Reverse})
 		}
-		view.Text(x, row.Min.Y, button.label, style)
-		area := grid.Area(x, row.Min.Y, buttonWidth, 1)
-		*hits = append(*hits, queueHit{area: area, target: button.target})
+		view.Text(x, 0, button.label, style)
+		area := grid.Area(x, 0, buttonWidth, 1)
+		hits = append(hits, base.RowTarget{Area: area, Action: button.target})
 		right = x
 	}
-	return right
+	return right, hits
 }
 
 func cleanQueueText(value string) string {

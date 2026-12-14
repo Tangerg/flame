@@ -2,21 +2,17 @@ package terminal
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"io"
 	"slices"
-
-	"github.com/Tangerg/oolong/ui/core/content"
-	"github.com/Tangerg/oolong/ui/core/scene"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -28,36 +24,25 @@ type transcriptView struct {
 	look   markdown.Look
 	syntax highlight.Renderer
 
-	surface   *kit.Transcript
-	content   *base.Transcript
-	scroll    *base.Scroll
-	selection *base.Selection
-	pane      *scene.Group
-	order     []transcriptEntryID
-	nextEntry transcriptEntryID
-
-	nativeEntries map[base.BlockID]transcriptEntryID
-	viewport      scene.Snapshot[int]
-
-	search           transcriptSearch
+	surface          *kit.Transcript
+	content          *base.Transcript
+	scroll           *base.Scroll
+	selection        *base.Selection
+	pane             *scene.Group
+	search           base.TranscriptSearch
 	retain           int
 	details          bool
 	clipboard        base.Clipboard
 	entrance         grid.Drawable
-	entries          map[transcriptEntryID]*transcriptEntry
-	press            pointerPress[transcriptPressTarget]
+	entries          map[base.BlockID]*transcriptEntry
 	onCopy           func(error)
 	keys             *keymap.Map
-	matcher          keymap.Matcher
 	tools            map[string]liveTool
 	textStreams      map[string]*liveText
 	pendingQuestions map[string]trackedQuestion
 	history          transcriptHistory
 	activeToolGroup  *toolEntry
-	images           *terminalImagePresenter
-	media            *markdownMedia
-	onRenderError    func(error)
-	releaseErr       error
+	media            *transcriptMedia
 }
 
 const (
@@ -82,19 +67,19 @@ type liveTool struct {
 type liveText struct {
 	document *content.StreamDocument
 	block    *markdownBlock
-	id       transcriptEntryID
+	id       base.BlockID
 }
 
 type toolEntry struct {
-	id    transcriptEntryID
+	id    base.BlockID
 	runID string
 	block *toolBlock
 }
 
 func toggleAll[T grid.Drawable](t *transcriptView) entryDisclosure {
 	next := disclosureCollapsed
-	var entries []transcriptEntryID
-	for _, id := range t.order {
+	var entries []base.BlockID
+	for _, id := range t.content.BlockIDs() {
 		entry := t.entries[id]
 		if _, ok := entry.content.(T); !ok {
 			continue
@@ -133,20 +118,13 @@ func (t *transcriptView) ToggleDetails() string {
 	return "tool details collapsed"
 }
 
-func newTranscriptView(
-	theme kit.Theme,
-	glyphs kit.Glyphs,
-	locale string,
-	syntax highlight.Renderer,
-	retain int,
-	details bool,
-	clipboard base.Clipboard,
-) *transcriptView {
+func newTranscriptView(appearance terminalAppearance, retain int, details bool, media *transcriptMedia) *transcriptView {
 	c := &transcriptView{
-		theme: theme, glyphs: glyphs,
-		look: markdownLook(theme, locale, syntax), syntax: syntax,
-		search: newTranscriptSearch(), retain: max(retain, minimumTranscriptRetain), details: details,
-		clipboard: clipboard, entries: make(map[transcriptEntryID]*transcriptEntry),
+		theme: appearance.theme, glyphs: appearance.glyphs, syntax: appearance.syntax,
+		look:   markdownLook(appearance.theme, media.runtime.Environment().Locale(), appearance.syntax),
+		media:  media,
+		retain: max(retain, minimumTranscriptRetain), details: details,
+		clipboard: media.runtime.Clipboard(), entries: make(map[base.BlockID]*transcriptEntry),
 		tools: make(map[string]liveTool), textStreams: make(map[string]*liveText),
 		pendingQuestions: make(map[string]trackedQuestion),
 		history:          newTranscriptHistory(),
@@ -165,8 +143,6 @@ func (t *transcriptView) mount(pane *scene.Group) {
 
 func (t *transcriptView) Draw(frame scene.Frame) {
 	window := t.surface.Draw(frame)
-	_, viewportHeight := frame.Size()
-	t.viewport.Stage(frame, viewportHeight)
 	t.paintSelectionMarker(window)
 	if t.content.Len() == 0 && t.entrance != nil {
 		t.entrance.Draw(frame.View)
@@ -197,46 +173,11 @@ func (t *transcriptView) SetEntrance(entrance grid.Drawable) {
 	t.surface.Element().Invalidate()
 }
 
-func (t *transcriptView) Handle(event input.Event) bool {
-	if t.handleKey(event) {
-		return true
-	}
-	handled := t.content.Handle(event)
-	mouse, ok := event.(input.Mouse)
-	if !ok {
-		return handled
-	}
-	if !handled {
-		t.cancelPress(mouse)
-		return false
-	}
-	t.handleMouse(mouse)
-	return true
-}
-
-func (t *transcriptView) handleKey(event input.Event) bool {
-	key, ok := event.(input.Key)
-	if !ok || !key.Down() {
-		return false
-	}
-	t.press.cancel()
-	if !t.Focused() {
-		return false
-	}
-	if key.Code == input.Esc && t.selection.Active() {
-		t.selection.Clear()
-		return true
-	}
-	_, handled := t.matcher.Handle(t.keys, key, t.Focused, t.Do)
-	return handled
-}
-
 func (t *transcriptView) Focus(has bool) {
 	if has {
 		t.ensureSelection()
 	} else {
-		t.matcher.Clear()
-		t.press.cancel()
+		t.selection.Done()
 	}
 	t.surface.Element().Invalidate()
 }
@@ -247,24 +188,15 @@ func (t *transcriptView) keepsSelection() bool { return t.Focused() || !t.scroll
 
 func (t *transcriptView) OnCopy(copied func(error)) { t.onCopy = copied }
 
-func (t *transcriptView) action(event input.Event) keymap.Action {
-	key, ok := event.(input.Key)
-	if !ok || !key.Down() {
-		return ""
-	}
-	action, _ := t.keys.ActionFor(key)
-	return action
-}
-
 func (t *transcriptView) Do(action keymap.Action) bool {
 	switch action {
 	case base.SelectPrev, base.SelectNext, base.SelectFirst, base.SelectLast:
-		atEnd := action == base.SelectNext && len(t.order) > 0 && t.isSelected(t.order[len(t.order)-1])
+		previous := t.selectedID()
 		if !t.content.Do(action) {
 			return false
 		}
 		t.selection.Clear()
-		if action == base.SelectLast || atEnd {
+		if action == base.SelectLast || action == base.SelectNext && t.isSelected(previous) {
 			t.Follow()
 		}
 		return true
@@ -273,11 +205,11 @@ func (t *transcriptView) Do(action keymap.Action) bool {
 	case nextTurn, nextTurnTop:
 		return t.moveTurn(1, action == nextTurnTop)
 	case halfPageUp, halfPageDown:
-		delta := max(1, t.viewport.Value()/2)
+		delta := 1
 		if action == halfPageUp {
 			delta = -delta
 		}
-		t.scroll.By(delta)
+		t.scroll.HalfPages(delta)
 		t.selectVisibleEdge(delta > 0)
 		return true
 	case base.ScrollUp, base.ScrollDown:
@@ -372,37 +304,28 @@ func (t *transcriptView) Scroll(action keymap.Action) bool {
 
 func (t *transcriptView) Close() {
 	if t != nil {
-		t.Reset()
 		t.content.Close()
-		t.search.Close()
 	}
 }
 
-func (t *transcriptView) releaseEntry(entry *transcriptEntry) {
-	if closer, ok := entry.content.(io.Closer); ok {
-		if err := closer.Close(); err != nil {
-			err = fmt.Errorf("release transcript content: %w", err)
-			t.releaseErr = errors.Join(t.releaseErr, err)
-			if t.onRenderError != nil {
-				t.onRenderError(err)
-			}
-		}
-	}
+func (t *transcriptView) retire(id base.BlockID) {
+	entry := t.entries[id]
+	delete(t.entries, id)
+	t.media.release(entry.images)
 }
 
-func (t *transcriptView) finishMarkdown(id transcriptEntryID, block *markdownBlock) {
-	if entry := t.entries[id]; entry != nil {
-		entry.content, entry.settled = block, false
+func (t *transcriptView) finishMarkdown(id base.BlockID, block *markdownBlock) {
+	entry := t.entries[id]
+	if entry == nil {
+		return
 	}
-	if t.media != nil && t.media.start(block, func() {
-		t.projectEntry(id)
-		t.settleEntry(id)
-	}) {
+	images, err := t.media.diagrams(block, func() { t.projectEntry(id) })
+	if err != nil {
+		block.report(err)
 		t.projectEntry(id)
 		return
 	}
-	t.projectEntry(id)
-	t.settleEntry(id)
+	entry.images = images
 }
 
 func (t *transcriptView) Append(block grid.Drawable) {
@@ -410,7 +333,7 @@ func (t *transcriptView) Append(block grid.Drawable) {
 	t.append(block)
 }
 
-func (t *transcriptView) append(block grid.Drawable) transcriptEntryID {
+func (t *transcriptView) append(block grid.Drawable) base.BlockID {
 	return t.place(&transcriptEntry{content: block}, settledEntry)
 }
 
@@ -421,57 +344,37 @@ const (
 	settledEntry
 )
 
-func (t *transcriptView) place(entry *transcriptEntry, state transcriptEntryState) transcriptEntryID {
-	if t.nextEntry == ^transcriptEntryID(0) {
-		panic("terminal: transcript entry identity exhausted")
-	}
+func (t *transcriptView) place(entry *transcriptEntry, state transcriptEntryState) base.BlockID {
 	if !t.keepsSelection() {
 		t.content.ClearCurrent()
 	}
-	t.nextEntry++
-	id := t.nextEntry
-	block := entry.content
-	t.entries[id] = entry
-	t.order = append(t.order, id)
-	entry.settled = state == settledEntry
-	if err := t.content.SetMaxItems(max(t.retain, len(t.order))); err != nil {
-		panic(err)
-	}
+	image, isImage := entry.content.(*inlineImage)
+	message, isMessage := entry.content.(*markdownBlock)
 	var item *base.TranscriptItem
 	var err error
-	if entry.document != nil {
+	switch {
+	case entry.document != nil:
 		item, err = t.content.AddDocument(entry.document)
-	} else {
+	case state == liveEntry:
+		item, err = t.content.AddPending(snapshotTranscriptEntry(entry))
+	default:
 		item, err = t.content.Add(snapshotTranscriptEntry(entry))
 	}
 	if err != nil {
 		panic(err)
 	}
-	entry.nativeID = item.ID()
-	t.nativeEntries[item.ID()] = id
-	if image, ok := block.(*terminalImageBlock); ok {
+	id := item.ID()
+	t.entries[id] = entry
+	if isImage {
 		t.prepareImage(id, image)
 	}
-	if state == settledEntry {
-		if message, ok := block.(*markdownBlock); ok {
-			t.finishMarkdown(id, message)
-		}
+	if isMessage && state == settledEntry {
+		t.finishMarkdown(id, message)
 	}
 	return id
 }
 
-func (t *transcriptView) entrySettled(id transcriptEntryID) bool {
-	entry := t.entries[id]
-	return entry != nil && entry.settled
-}
-
-func (t *transcriptView) settleEntry(id transcriptEntryID) {
-	if entry := t.entries[id]; entry != nil {
-		entry.settled = true
-	}
-}
-
-func (t *transcriptView) projectEntry(id transcriptEntryID) {
+func (t *transcriptView) projectEntry(id base.BlockID) {
 	entry := t.entries[id]
 	if entry == nil {
 		return
@@ -485,61 +388,19 @@ func (t *transcriptView) projectEntry(id transcriptEntryID) {
 		}
 		return
 	}
-	if err := t.content.Replace(entry.nativeID, snapshotTranscriptEntry(entry)); err != nil {
+	if err := t.content.Replace(id, snapshotTranscriptEntry(entry)); err != nil {
 		panic(err)
 	}
 }
 
-func (t *transcriptView) DiscardExcess() {
-	finished := 0
-	for _, id := range t.order {
-		if !t.entrySettled(id) {
-			break
-		}
-		finished++
-	}
-	excess := finished - t.retain
-	if excess <= 0 {
-		return
-	}
-	discarded := slices.Clone(t.order[:excess])
-	t.order = slices.Clone(t.order[excess:])
-	t.content.DiscardBefore(t.entries[t.order[0]].nativeID)
-	for _, id := range discarded {
-		delete(t.nativeEntries, t.entries[id].nativeID)
-		t.releaseEntry(t.entries[id])
-		delete(t.entries, id)
-	}
-	first := t.firstEntry()
-	for key, question := range t.pendingQuestions {
-		if question.id < first {
-			delete(t.pendingQuestions, key)
-		}
-	}
-}
-
 func (t *transcriptView) Reset() {
-	old := t.entries
-	t.entries = make(map[transcriptEntryID]*transcriptEntry)
-	t.order = nil
 	t.resetWindow()
-	for _, entry := range old {
-		t.releaseEntry(entry)
-	}
 	clear(t.textStreams)
 	t.Find("")
 	clear(t.tools)
 	clear(t.pendingQuestions)
 	t.history.Reset()
 	t.activeToolGroup = nil
-	t.press.cancel()
-}
-
-func (t *transcriptView) firstEntry() transcriptEntryID {
-	if len(t.order) == 0 {
-		return t.nextEntry + 1
-	}
-	return t.order[0]
 }
 
 func (t *transcriptView) SetRuns(runs []conversation.Run) {
@@ -547,7 +408,7 @@ func (t *transcriptView) SetRuns(runs []conversation.Run) {
 }
 
 func (t *transcriptView) JumpToRun(runID string) bool {
-	for _, id := range t.order {
+	for _, id := range t.content.BlockIDs() {
 		if runID != "" && t.entries[id].origin.run == runID {
 			t.selectEntry(id)
 			return true

@@ -60,7 +60,7 @@ type contextEditorRequest struct {
 }
 
 type contextEditorSession struct {
-	dialog    *presentationDialog
+	dialog    *base.Dialog
 	dismissed func()
 	closed    bool
 }
@@ -142,7 +142,7 @@ func layoutContextEditor(space image.Point, _ []scene.Item) []image.Rectangle {
 
 func (c *contextEditor) Handle(event input.Event) bool {
 	if key, ok := event.(input.Key); ok && key.Down() {
-		action, _ := c.keys.Action(key.Chord())
+		action, _ := c.keys.ActionFor(key)
 		switch action {
 		case saveContextDocument:
 			if c.save != nil {
@@ -173,7 +173,7 @@ func (e *contextEditing) open(request contextEditorRequest) *contextEditorSessio
 		e.active.Dismiss()
 	}
 	editor := newContextEditor(e.theme, e.clipboard, request.Content, request.Placeholder)
-	var dialog *presentationDialog
+	var dialog *base.Dialog
 	session := &contextEditorSession{}
 	session.dismissed = func() {
 		if e.active == session {
@@ -189,7 +189,7 @@ func (e *contextEditing) open(request contextEditorRequest) *contextEditorSessio
 		enter := func(phase contextSavePhase, failure string) {
 			editor.phase, editor.failure = phase, failure
 			if dialog != nil {
-				dialog.Controller().SetDescription(editor.notice())
+				dialog.SetDescription(editor.notice())
 			}
 		}
 		enter(contextSaving, "")
@@ -213,7 +213,7 @@ func (e *contextEditing) open(request contextEditorRequest) *contextEditorSessio
 			e.notify(request.Title + ": " + err.Error())
 		}
 	}
-	dialog = newPresentationDialog(e.stack, kit.DialogConfig{
+	dialog = e.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:       request.Title,
 			Description: request.Description,

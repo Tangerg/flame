@@ -28,14 +28,13 @@ func (d *agentDashboard) saveDraft() {
 	if d.editor.Controller().Empty() {
 		delete(d.drafts, d.target)
 	} else {
-		d.drafts[d.target] = d.editor.capture()
+		d.drafts[d.target] = d.editor.Controller().Snapshot()
 	}
 }
 
 func (d *agentDashboard) replaceDraft(message authoring.Message) {
-	d.editor.clear()
+	d.editor.Controller().Restore(base.EditorSnapshot{})
 	d.editor.insertMessage(message)
-	d.editor.Controller().SelectNone()
 }
 
 func (d *agentDashboard) selectTarget(target agentTarget) {
@@ -44,7 +43,7 @@ func (d *agentDashboard) selectTarget(target agentTarget) {
 	}
 	d.saveDraft()
 	d.target = target
-	d.editor.restore(d.drafts[target])
+	d.editor.Controller().Restore(d.drafts[target])
 	delete(d.drafts, target)
 	d.completion.dismiss()
 	editor := d.editor.Controller()
@@ -69,12 +68,12 @@ func (s *sessionCenterPane) focusOverview() {
 	d := s.dashboard
 	d.completion.dismiss()
 	d.selectTarget(agentTarget{sessionID: d.previewID})
-	_ = s.picker.query.Element().RequestFocusFirst()
+	_ = s.picker.Query().Element().RequestFocusFirst()
 }
 
 func (s *sessionCenterPane) searchAgents(active bool) {
 	s.dashboard.searching = active
-	query := s.picker.query.Controller()
+	query := s.picker.Query()
 	if active {
 		query.SetPlaceholder("s:state   a:name   or search")
 	} else {
@@ -91,7 +90,7 @@ func (s *sessionCenterPane) canChooseWorktree() bool {
 	if d.editor.Element().FocusedWithin() {
 		return d.editor.Controller().Empty()
 	}
-	return s.picker.query.Controller().Empty()
+	return s.picker.Query().Empty()
 }
 
 func (s *sessionCenterPane) submitAgentInput(attach bool) {
@@ -110,7 +109,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			return
 		}
 		if message.IsEmpty() {
-			s.picker.items.Do(base.Activate)
+			s.picker.Filter().Do(base.Activate)
 			return
 		}
 		if !command && session.Status == protocol.SessionStatusWaiting {
@@ -131,7 +130,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 		d.notice(err.Error())
 		return
 	}
-	d.editor.clear()
+	d.editor.Controller().Restore(base.EditorSnapshot{})
 	delete(d.drafts, target)
 }
 
@@ -140,14 +139,14 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 	editing := d.editor.Element().FocusedWithin()
 	switch {
 	case action == showDashboard:
-		s.picker.cancel()
+		s.dismiss()
 	case action == commandPalette:
 		d.runCommand("help", "", func() {})
 	case action == newSession:
 		d.dispatchIn(d.workspace)
 	case action == searchTranscript:
 		s.focusOverview()
-		s.searchAgents(editing || !d.searching && s.picker.query.Controller().Empty())
+		s.searchAgents(editing || !d.searching && s.picker.Query().Empty())
 	case editing && action == voiceInput:
 		d.runCommand("voice", "", func() {})
 	case editing && action == insertNewline:
@@ -192,10 +191,10 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 			s.Element().Invalidate()
 		case editing:
 			s.focusOverview()
-		case d.searching || !s.picker.query.Controller().Empty():
+		case d.searching || !s.picker.Query().Empty():
 			s.searchAgents(false)
 		default:
-			s.picker.cancel()
+			s.dismiss()
 		}
 	case key.Mods == input.Ctrl && (key.Rune == '/' || !editing && key.Rune == '_'):
 		return s.handleDashboardAction(searchTranscript)
@@ -207,7 +206,7 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		s.submitAgentInput(true)
 	case editing && d.editor.Controller().Empty() && (key.Is(input.Up, 0) || key.Is(input.Down, 0)):
 		d.selectTarget(agentTarget{sessionID: d.previewID})
-		s.picker.handleKey(key)
+		s.picker.HandleKey(key)
 	case editing && (d.target.workspace != "" || key.Rune == 'y'):
 		return false
 	case key.Mods == input.Ctrl:
@@ -234,10 +233,10 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		default:
 			return false
 		}
-	case !editing && key.Rune == '?' && s.picker.query.Controller().Empty():
+	case !editing && key.Rune == '?' && s.picker.Query().Empty():
 		d.help = !d.help
 		s.Element().Invalidate()
-	case !editing && !d.vim && !d.searching && key.Mods == 0 && key.Rune == '/' && s.picker.query.Controller().Empty():
+	case !editing && !d.vim && !d.searching && key.Mods == 0 && key.Rune == '/' && s.picker.Query().Empty():
 		if d.target == (agentTarget{}) {
 			d.dispatchIn(d.workspace)
 		}
@@ -248,14 +247,14 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 		d.help = false
 		_ = d.editor.Element().RequestFocusFirst()
 		d.editor.Controller().Insert(commandPrefix)
-	case !editing && d.vim && !d.searching && s.picker.query.Controller().Empty() && key.Mods == 0:
+	case !editing && d.vim && !d.searching && s.picker.Query().Empty() && key.Mods == 0:
 		switch key.Rune {
 		case 'j', 'k':
 			move := input.Key{Code: input.Down}
 			if key.Rune == 'k' {
 				move.Code = input.Up
 			}
-			s.picker.handleKey(move)
+			s.picker.HandleKey(move)
 		case 'i':
 			if len(d.waiting) != 0 {
 				d.review()

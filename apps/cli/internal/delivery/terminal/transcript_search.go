@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -13,67 +14,17 @@ import (
 
 const findPlaceholder = "text"
 
-type transcriptSearch struct {
-	worker   *readingSearch
-	announce bool
-	cursor   transcriptSearchCursor
-}
-
-type transcriptSearchCursor struct {
-	point base.TextPoint
-	index int
-}
-
-func newTranscriptSearch() transcriptSearch {
-	return transcriptSearch{worker: newReadingSearch()}
-}
-
-func (s *transcriptSearch) Close() {
-	if s.worker != nil {
-		s.worker.Close()
+func matchCount(count int) string {
+	if count == 1 {
+		return "1 match"
 	}
+	return fmt.Sprintf("%d matches", count)
 }
 
-func (t *transcriptView) Find(query string) {
-	t.search.worker.Find(t.content, query)
-	t.search.announce = t.search.worker.query != ""
-	t.search.cursor = transcriptSearchCursor{}
-}
-
-func (t *transcriptView) StepMatch(delta int) bool {
-	index, ok := stepReadingMatch(t.content, delta)
-	if ok {
-		t.search.rememberCursor(t.content.Layout(), t.content.Matches()[index], index)
-	}
-	return ok
-}
-
-func (s *transcriptSearch) matchIndex(layout base.TranscriptLayout, matches []base.Match) int {
-	if len(matches) == 0 {
-		return 0
-	}
-	if at, valid := layout.Caret(s.cursor.point); valid {
-		for index, match := range matches {
-			if match.Row == at.Row && len(match.Spans) > 0 && match.Spans[0].Col == at.Col {
-				return index
-			}
-		}
-	}
-	return min(s.cursor.index, len(matches)-1)
-}
-
-func (s *transcriptSearch) rememberCursor(layout base.TranscriptLayout, match base.Match, index int) {
-	s.cursor = transcriptSearchCursor{index: index}
-	if len(match.Spans) == 0 {
-		return
-	}
-	if hit, ok := layout.Hit(base.Point{Row: match.Row, Col: match.Spans[0].Col}); ok {
-		s.cursor.point = hit.Start
-	}
-}
+func (t *transcriptView) Find(query string) { t.search.Find(t.content, strings.TrimSpace(query)) }
 
 type liveSearch struct {
-	dialog     *presentationDialog
+	dialog     *base.Dialog
 	field      *base.Text
 	transcript func() *transcriptView
 	tasks      taskRunner
@@ -103,10 +54,10 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 	}
 
 	dressed := kit.NewForm(form)
-	p.dialog = newPresentationDialog(stack, kit.DialogConfig{
+	p.dialog = stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Search",
-			Content: formNavigation(dressed.Element(), func() { p.dialog.Dismiss() }),
+			Content: dressed.Element(),
 		},
 		Scope:  theme.Scope(),
 		Glyphs: glyphs,
@@ -126,38 +77,37 @@ func (p *liveSearch) find(query string) {
 }
 
 func (p *liveSearch) step(delta int) {
-	if !p.transcript().StepMatch(delta) {
+	view := p.transcript()
+	if !view.search.Step(view.content, delta) {
 		p.notify("no active search matches")
 	}
 }
 
 func (p *liveSearch) listen() {
 	view := p.transcript()
-	p.tasks.operations.Go(searchOperation, func(ctx context.Context, lease *operationLease) {
-		view.search.worker.listen(ctx, p.tasks, lease, func() *base.Transcript { return view.content }, func(result readingSearchResult) {
-			accepted, err := view.search.worker.accept(view.content, result)
-			if err != nil {
-				p.notify(fmt.Sprintf("search failed: %v", err))
-				return
-			}
-			if !accepted {
-				return
-			}
-			search := &view.search
-			if len(result.Matches) > 0 {
-				layout := result.request.layout
-				index := search.matchIndex(layout, result.Matches)
-				search.rememberCursor(layout, result.Matches[index], index)
-				if search.announce {
-					view.content.RevealMatch(index)
-				} else {
-					view.content.SelectMatch(index)
+	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate) {
+		if update.Err != nil {
+			p.notify(fmt.Sprintf("search failed: %v", update.Err))
+			return
+		}
+		if update.Initial {
+			p.notify(fmt.Sprintf("%s for %q", matchCount(update.Count), update.Query))
+		}
+	})
+}
+
+func (r taskRunner) watchSearch(slot operationSlot, search *base.TranscriptSearch, current func() *base.Transcript, updated func(base.SearchUpdate)) {
+	r.operations.Go(slot, func(ctx context.Context, lease *operationLease) {
+		err := search.Watch(ctx, base.SearchWatch{
+			Dispatch: r.dispatch.Dispatch, Changes: r.scene.Changes,
+			Content: func() *base.Transcript {
+				if !r.operations.Current(lease) {
+					return nil
 				}
-			}
-			if search.announce {
-				search.announce = false
-				p.notify(fmt.Sprintf("%d match(es) for %q", len(result.Matches), result.Query))
-			}
+				return current()
+			},
+			Updated: updated,
 		})
+		r.operations.failDelivery(err)
 	})
 }

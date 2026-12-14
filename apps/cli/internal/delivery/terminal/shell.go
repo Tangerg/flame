@@ -62,18 +62,8 @@ func newShellView(header *sessionHeader, transcript *transcriptView, activity *a
 		Key: "conversation", Focusable: func() bool { return true },
 		FocusChanged: func(has bool) { s.transcript.Focus(has) },
 		Preview: func(event scene.Event) scene.EventResult {
-			if _, mouse := event.Input().(input.Mouse); mouse && !event.CurrentLayout() {
-				return scene.EventResult{}
-			}
-			consumed := s.transcript.Handle(event.Input())
-			mouse, pointer := event.Input().(input.Mouse)
-			return scene.EventResult{Consumed: consumed, Capture: consumed && pointer && mouse.Action == input.MouseDown, Focus: consumed && pointer && mouse.Action == input.MouseDown}
-		},
-		Handle: func(event scene.Event) scene.EventResult {
-			if mouse, ok := event.Input().(input.Mouse); ok && mouse.Action == input.MouseCancel {
-				s.transcript.Handle(mouse)
-			}
-			return scene.EventResult{}
+			mouse, ok := event.Input().(input.Mouse)
+			return scene.EventResult{Focus: ok && mouse.Presses(input.ButtonLeft) && event.CurrentLayout()}
 		},
 	}})
 	transcript.mount(s.pane)
@@ -88,9 +78,6 @@ func newShellView(header *sessionHeader, transcript *transcriptView, activity *a
 			{Key: promptPaneKey, Element: authoredPrompt.Element()},
 		},
 		Element: scene.ElementConfig{
-			Preview: func(event scene.Event) scene.EventResult {
-				return scene.EventResult{Consumed: s.TranscriptFocused() && s.transcript.action(event.Input()) == transcriptPrompt && s.FocusPrompt()}
-			},
 			Handle: func(event scene.Event) scene.EventResult {
 				key, ok := event.Input().(input.Key)
 				if !ok || !key.Down() || key.Code != input.Tab {

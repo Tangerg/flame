@@ -33,13 +33,13 @@ type agentDashboard struct {
 	editor          composerContent
 	completion      *promptCompletion
 	target          agentTarget
-	drafts          map[agentTarget]composerDraft
+	drafts          map[agentTarget]base.EditorSnapshot
 	stopEditing     func()
 	openingLabels   map[string]string
 	queue           *workbench.Queue
 	send            func(agentTarget, authoring.Message, bool) error
 	runCommand      func(string, string, func())
-	inputDialog     *presentationDialog
+	inputDialog     *base.Dialog
 	commands        commandCatalog
 	chooseWorkspace func()
 	chooseWorktree  func()
@@ -101,7 +101,7 @@ func (a *app) showDashboard() {
 }
 
 func (b *sessionBrowser) dashboardOpen() bool {
-	return b.dialog.Open() && b.pane.dashboard != nil
+	return b.dialog != nil && b.dialog.Open() && b.pane.dashboard != nil
 }
 
 func (b *sessionBrowser) refreshPreview() {

@@ -17,7 +17,7 @@ import (
 )
 
 type voiceCapture struct {
-	dialog  *presentationDialog
+	dialog  *base.Dialog
 	finish  chan struct{}
 	started time.Time
 	preview string
@@ -31,7 +31,7 @@ func (v *voiceCapture) stop() {
 	if v.finish != nil {
 		close(v.finish)
 		v.finish = nil
-		v.dialog.Controller().Content().Invalidate()
+		v.dialog.Content().Invalidate()
 	}
 }
 
@@ -71,7 +71,7 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, notify func
 		},
 	})
 	var stopClock func()
-	v.dialog = newPresentationDialog(&a.stack, kit.DialogConfig{
+	v.dialog = a.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title: "Voice input", Content: content,
 			Dismissed: func() {
@@ -102,7 +102,7 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, notify func
 			})
 		})
 	}, func(value string, err error) {
-		canInsert := v.dialog.foreground() && current() && editor.Revision() == revision
+		canInsert := v.dialog.Foreground() && current() && editor.Revision() == revision
 		v.dialog.Dismiss()
 		switch {
 		case err != nil:

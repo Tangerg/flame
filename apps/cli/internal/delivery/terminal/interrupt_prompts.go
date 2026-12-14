@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
-	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -34,7 +33,6 @@ type interruptPrompts struct {
 
 	review      *interruptReview
 	shell       *shellView
-	parkedField scene.Element
 	leaveReview func()
 
 	approval          *conversation.Approval
@@ -44,11 +42,11 @@ type interruptPrompts struct {
 	approvalSections  []toolSection
 	approvalEditor    *contextEditorSession
 	approvalPane      approvalPane
-	approvalDialog    *presentationDialog
+	approvalDialog    *base.Dialog
 
 	questionnaire  *questionnaire
-	questionDialog *presentationDialog
-	reviewDialog   *presentationDialog
+	questionDialog *base.Dialog
+	reviewDialog   *base.Dialog
 }
 
 type interruptPromptsConfig struct {
@@ -72,10 +70,15 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p.approvalPane = approvalPane{theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text)}
 	p.approvalPane.initialize()
 	p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove})
-	p.approvalDialog = newPresentationDialog(cfg.stack, kit.DialogConfig{
+	p.approvalDialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Tool approval",
 			Content: p.approvalPane.Element(),
+			CloseRequest: func() {
+				if leave := p.approvalPane.leave; leave != nil {
+					leave()
+				}
+			},
 		},
 		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
@@ -106,22 +109,19 @@ func (p *interruptPrompts) formKeys() (*keymap.Map, []keymap.Action) {
 	return keys, []keymap.Action{base.Submit, leave}
 }
 
-func (p *interruptPrompts) park(dialog *presentationDialog, form *kit.Form) {
+func (p *interruptPrompts) park(dialog *base.Dialog) {
 	if p.leaveReview != nil {
 		p.leaveReview()
 		return
 	}
-	if field := form.Controller().Focused(); field != nil {
-		p.parkedField = field.Element()
-	}
-	dialog.Dismiss()
+	dialog.Pause()
 	if err := p.shell.FocusTranscript(); err != nil {
 		p.returnToForm(dialog)
 		p.run.message("could not focus the transcript: " + err.Error())
 	}
 }
 
-func (p *interruptPrompts) parked() *presentationDialog {
+func (p *interruptPrompts) parked() *base.Dialog {
 	switch {
 	case p.approval != nil && !p.approvalDialog.Open():
 		return p.approvalDialog
@@ -132,17 +132,10 @@ func (p *interruptPrompts) parked() *presentationDialog {
 	}
 }
 
-func (p *interruptPrompts) returnToForm(dialog *presentationDialog) {
+func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
 	// The modal restores the element focused at Show when the review ends.
 	p.shell.FocusPrompt()
 	dialog.Show()
-	if !p.parkedField.IsZero() {
-		field := p.parkedField
-		p.parkedField = scene.Element{}
-		if err := field.RequestFocusFirst(); err != nil {
-			p.run.message("could not return to the previous field: " + err.Error())
-		}
-	}
 }
 
 func (p *interruptPrompts) decline() bool {
@@ -175,7 +168,6 @@ func (p *interruptPrompts) abort(reason string) {
 }
 
 func (p *interruptPrompts) dismiss() {
-	p.parkedField = scene.Element{}
 	p.clearApprovalProjection()
 	p.questionnaire = nil
 	p.review = nil

@@ -59,7 +59,7 @@ func (a *app) dismissModals() {
 	a.history.dialog.Dismiss()
 	a.timeline.dialog.Dismiss()
 	a.workspaceChoices.dialog.Dismiss()
-	a.screens.options.dismissModelPicker()
+	a.screens.options.models.dialog.Dismiss()
 	a.sessions.dismiss()
 	a.queueEditor.dialog.Dismiss()
 }

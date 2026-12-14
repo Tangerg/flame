@@ -367,6 +367,71 @@ func TestInteractiveEscapeKeepsTheRunAndFollowUp(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	provider, dispatched := runtimefixture.HoldModelCall(t)
+	hosted := startTestRuntime(t, provider)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 110, Rows: 26}, nil, "--cwd", t.TempDir(), "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	writeTerminalInput(t, session, "start a long run\r")
+	select {
+	case <-dispatched:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the initial request did not reach the provider")
+	}
+	writeTerminalInput(t, session, "first draft\r")
+	waitForVisibleTerminalText(t, session, "1 queued")
+	writeTerminalInput(t, session, "second draft\r")
+	waitForVisibleTerminalText(t, session, "2 queued")
+	writeTerminalInput(t, session, "\x1b[A")
+	list := waitForVisibleTerminalText(t, session, "enter edit", "[edit]")
+	clickTerminalLabel(t, session, list, "[edit]")
+	waitForVisibleTerminalText(t, session, "enter save", "Editing queued prompt", "second draft")
+	writeTerminalInput(t, session, " discarded")
+	waitForVisibleTerminalText(t, session, "second draft discarded")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "edit discarded", "first draft", "second draft")
+	writeTerminalInput(t, session, "ke")
+	waitForVisibleTerminalText(t, session, "enter save", "Editing queued prompt", "first draft")
+	writeTerminalInput(t, session, "\x1f\x1f checked")
+	waitForVisibleTerminalText(t, session, "first draft checked", "enter save")
+	writeTerminalInput(t, session, "\x1ba\x7f")
+	waitForVisibleTerminalText(t, session, "Edit queued prompt", "enter save")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "edit discarded", "first draft", "second draft")
+	if _, ok := readPTYSession(t, connection).ActiveRun(); !ok {
+		t.Fatal("discarding a queue edit canceled the active run")
+	}
+	writeTerminalInput(t, session, "e")
+	waitForVisibleTerminalText(t, session, "first draft", "enter save")
+	writeTerminalInput(t, session, " saved\r")
+	waitForVisibleTerminalText(t, session, "queued prompt updated", "first draft saved", "second draft")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAttachmentLabelDoesNotReopenCompletion(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	local := t.TempDir()
+	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte("document"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, standaloneBinary(t), hosted, ptytest.Size{Cols: 98, Rows: 24}, nil, "--cwd", local)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "see @br")
+	waitForVisibleTerminalText(t, session, "tab attach", "@brief.md")
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "attached brief.md", "see @brief.md")
+	writeTerminalInput(t, session, "\x7f\r")
+	waitForVisibleTerminalText(t, session, "input received", "brief.md")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
@@ -452,11 +517,25 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	close(resume)
 	waitForVisibleTerminalText(t, session, "complete", "All clear", "collapsed", "tab prompt")
 	writeTerminalInput(t, session, "\x1b[C")
+	screen := waitForVisibleTerminalText(t, session, "Inspecting the changes", "thinking")
+	clickTerminalLabel(t, session, screen, "thinking")
+	waitForVisibleTerminalText(t, session, "collapsed", "right expand")
+	writeTerminalInput(t, session, "\x1b[C")
 	waitForVisibleTerminalText(t, session, "Inspecting the changes")
 	writeTerminalInput(t, session, "\x1b[B\x05")
 	waitForVisibleTerminalText(t, session, "collapsed", "All clear", "alt+m source")
 	writeTerminalInput(t, session, "\x0b\x1bm")
 	waitForVisibleTerminalText(t, session, "Reader", "**All clear**", "    pass")
+	writeTerminalInput(t, session, "\x06")
+	waitForVisibleTerminalText(t, session, "Find in the reader")
+	writeTerminalInput(t, session, "clear\r")
+	waitForVisibleTerminalText(t, session, "1 match", "**All clear**")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "tab prompt")
+	writeTerminalInput(t, session, "\x06")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript")
+	writeTerminalInput(t, session, "clear\r")
+	waitForVisibleTerminalText(t, session, "1 match for", "All clear")
 	quitInteractiveSession(t, session)
 }
 

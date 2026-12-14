@@ -29,7 +29,7 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 	route := a.stack.Element()
 	if a.stack.hasModal() {
 		keys = a.keys.global
-		if a.sessions.dashboardOpen() && a.sessions.dialog.foreground() {
+		if a.sessions.dashboardOpen() && a.sessions.dialog.Foreground() {
 			keys = a.keys.dashboard
 			pane := a.sessions.pane
 			route = pane.picker.Element()
@@ -69,7 +69,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			return true
 		}
 		if a.sessions.dashboardOpen() {
-			if a.sessions.dialog.foreground() {
+			if a.sessions.dialog.Foreground() {
 				a.sessions.dismissCatalog()
 			} else if a.sessions.review != nil {
 				a.sessions.closeAgentReview()
@@ -80,15 +80,19 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		if a.prompts.parked() != nil {
 			return true
 		}
-		if a.queueEditor.closable() {
-			a.runs.cancel()
+		if a.queueEditor.dialog.Foreground() {
+			if a.queueEditor.drawer.Editing() {
+				a.queueEditor.drawer.cancelEdit()
+			} else {
+				a.runs.cancel()
+			}
 		} else {
 			a.handleCancelGesture()
 		}
 		return true
 	}
 	if a.stack.hasModal() {
-		return a.sessions.dashboardOpen() && a.sessions.dialog.foreground() && a.sessions.pane.handleDashboardAction(action)
+		return a.sessions.dashboardOpen() && a.sessions.dialog.Foreground() && a.sessions.pane.handleDashboardAction(action)
 	}
 	if a.prompts.parked() != nil {
 		switch action {
@@ -153,12 +157,17 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 
 func (a *app) handleTranscriptInput(event input.Event) bool {
 	parked := a.prompts.parked()
-	switch action := a.transcript.action(event); action {
+	var action keymap.Action
+	if key, ok := event.(input.Key); ok && key.Down() {
+		a.transcript.selection.Done()
+		action, _ = a.transcript.keys.ActionFor(key)
+	}
+	switch action {
 	case searchTranscript, nextMatch, previousMatch:
 		return a.handleSessionAction(action)
 	case transcriptPrompt:
 		if parked == nil {
-			return false
+			return a.shell.FocusPrompt()
 		}
 		a.prompts.returnToForm(parked)
 		return true
@@ -180,7 +189,7 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 		return true
 	case toggleDetails:
 		if a.transcript.selectedDisclosure() != disclosureFixed {
-			return false
+			return a.transcript.Do(action)
 		}
 		a.OpenReader()
 		return true
@@ -201,8 +210,10 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 		if isPromptTextEvent(event) && a.shell.FocusPrompt() {
 			return a.composer.Controller().Handle(event)
 		}
+		return false
+	default:
+		return a.transcript.Do(action)
 	}
-	return false
 }
 
 func (a *app) disarmConfirmation(event input.Event, action keymap.Action) {

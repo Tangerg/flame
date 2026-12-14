@@ -1,16 +1,12 @@
 package terminal
 
 import (
-	"strings"
-
-	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/kit"
 )
-
-type transcriptEntryID uint64
 
 const transcriptEntryInset = 2
 
@@ -24,9 +20,8 @@ type entryOrigin struct {
 type transcriptEntry struct {
 	content  grid.Drawable
 	document *content.StreamDocument
+	images   *program.ImageSet
 	origin   entryOrigin
-	settled  bool
-	nativeID base.BlockID
 }
 
 func (e *transcriptEntry) disclosure() entryDisclosure {
@@ -62,54 +57,17 @@ var (
 	_ text.Projector = (*transcriptEntry)(nil)
 )
 
-func (t *transcriptEntry) HeightForWidth(width int) int {
-	contentWidth, _ := t.geometry(width)
-	return t.content.HeightForWidth(contentWidth)
+func (t *transcriptEntry) body(width int) kit.Indent {
+	inset := transcriptEntryInset
+	if width <= inset {
+		inset = 0
+	}
+	return kit.Indent{Body: t.content, Left: inset}
 }
 
+func (t *transcriptEntry) HeightForWidth(width int) int { return t.body(width).HeightForWidth(width) }
 func (t *transcriptEntry) Draw(view grid.View) {
-	width, height := view.Size()
-	if width <= 0 || height <= 0 {
-		return
-	}
-	contentWidth, inset := t.geometry(width)
-	if inset == 0 {
-		t.content.Draw(view)
-		return
-	}
-	t.content.Draw(view.Sub(grid.Area(inset, 0, contentWidth, height)))
+	width, _ := view.Size()
+	t.body(width).Draw(view)
 }
-
-func (t *transcriptEntry) Rows(width int) []text.Row {
-	height := t.HeightForWidth(width)
-	rows := make([]text.Row, height)
-	copyable, ok := t.content.(text.Projector)
-	if !ok {
-		return rows
-	}
-	contentWidth, inset := t.geometry(width)
-	copied := copyable.Rows(contentWidth)
-	for index := range min(height, len(copied)) {
-		rows[index] = copied[index]
-		rows[index].Offset = layout.Sum(rows[index].Offset, inset)
-	}
-	return rows
-}
-
-func (t *transcriptEntry) geometry(width int) (contentWidth, inset int) {
-	if width <= transcriptEntryInset {
-		return max(width, 1), 0
-	}
-	return width - transcriptEntryInset, transcriptEntryInset
-}
-
-func copyableRowsText(rows []text.Row) string {
-	var copied strings.Builder
-	for index, row := range rows {
-		if index > 0 {
-			copied.WriteString(row.Separator())
-		}
-		copied.WriteString(strings.TrimRight(row.Content.String(), " "))
-	}
-	return strings.TrimRight(copied.String(), "\n")
-}
+func (t *transcriptEntry) Rows(width int) []text.Row { return t.body(width).Rows(width) }

@@ -9,10 +9,8 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -105,165 +103,46 @@ func (t *toolBlock) expandable() bool {
 
 func (t *toolBlock) showingDetails() bool { return t.expanded && t.expandable() }
 
-func (t *toolBlock) HeightForWidth(width int) int {
+func (t *toolBlock) HeightForWidth(width int) int { return t.view().HeightForWidth(width) }
+func (t *toolBlock) Draw(view grid.View)          { t.view().Draw(view) }
+func (t *toolBlock) Rows(width int) []text.Row    { return t.view().Rows(width) }
+
+func (t *toolBlock) view() kit.Stack {
 	if len(t.rows) == 1 {
-		return t.rowHeight(&t.rows[0], width, t.expanded)
+		return t.rowView(&t.rows[0], t.expanded)
 	}
-	height := 2
+	var details kit.Stack
 	if t.showingDetails() {
 		for i := range t.rows {
-			height = layout.Sum(height, t.rowHeight(&t.rows[i], max(width-toolContentInset, 1), true))
+			details = append(details, t.rowView(&t.rows[i], true))
 		}
 	}
-	return height
+	return t.section(t.groupHeader(), details, t.expanded)
 }
 
-func (t *toolBlock) rowHeight(row *toolRow, width int, expanded bool) int {
-	height := 2
-	if expanded {
-		for _, block := range t.detailBlocks(row) {
-			height = layout.Sum(height, block.HeightForWidth(max(width-toolContentInset, 1)))
-		}
-	}
-	return height
-}
-
-func (t *toolBlock) detailBlocks(row *toolRow) []grid.Drawable {
-	if row.body == nil {
+func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
+	if open && row.expandable() && row.body == nil {
 		row.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Syntax: t.syntax}, row.sections, inlineToolDetail)
 	}
-	return row.body
+	return t.section(t.rowHeader(row), row.body, open)
 }
 
-func (t *toolBlock) Draw(view grid.View) {
-	if len(t.rows) == 1 {
-		t.drawRow(view, &t.rows[0], t.expanded)
-		return
-	}
-	width, height := view.Size()
-	if width <= 0 || height <= 0 {
-		return
-	}
-	t.drawHeader(view, t.groupHeader(), t.HeightForWidth(width), t.expanded)
-	if !t.showingDetails() {
-		return
-	}
-	y, childWidth := 1, max(width-toolContentInset, 1)
-	for i := range t.rows {
-		if y >= height {
-			return
+func (t *toolBlock) section(header toolHeader, details kit.Stack, open bool) kit.Stack {
+	summary := kit.Split{Start: text.Of(header.label, t.theme.Text), End: text.Of(header.status, header.style), Ellipsis: t.glyphs.Ellipsis}
+	disclosure := kit.Disclosure{Theme: t.theme, Glyphs: t.glyphs, Summary: summary, Open: open}
+	if header.expandable {
+		if details == nil {
+			details = kit.Stack{}
 		}
-		row := &t.rows[i]
-		rows := t.rowHeight(row, childWidth, true)
-		t.drawRow(view.Sub(grid.Area(toolContentInset, y, childWidth, min(rows, height-y))), row, true)
-		y += rows
+		disclosure.Details = details
 	}
-}
-
-func (t *toolBlock) drawRow(view grid.View, row *toolRow, expanded bool) {
-	width, height := view.Size()
-	if width <= 0 || height <= 0 {
-		return
-	}
-	t.drawHeader(view, t.rowHeader(row), t.rowHeight(row, width, expanded), expanded)
-	if !expanded || width <= toolContentInset {
-		return
-	}
-	y, bodyWidth := 1, width-toolContentInset
-	for _, block := range t.detailBlocks(row) {
-		if y >= height {
-			return
-		}
-		rows := block.HeightForWidth(bodyWidth)
-		block.Draw(view.Sub(grid.Area(toolContentInset, y, bodyWidth, min(rows, height-y))))
-		y += rows
-	}
+	return kit.Stack{kit.Indent{Body: disclosure, Left: toolContentInset, Rule: t.glyphs.Vertical, RuleStyle: header.style}, kit.Gap(1)}
 }
 
 type toolHeader struct {
 	label, status string
 	style         grid.Style
 	expandable    bool
-}
-
-func (t *toolBlock) toggle(header toolHeader, expanded bool) string {
-	if !header.expandable {
-		return t.glyphs.Bullet
-	}
-	if expanded {
-		return t.glyphs.Expanded
-	}
-	return t.glyphs.Collapsed
-}
-
-func (t *toolBlock) drawHeader(view grid.View, header toolHeader, rows int, expanded bool) {
-	width, height := view.Size()
-	for row := range min(rows-1, height) {
-		view.Text(0, row, t.glyphs.Vertical.String(), header.style)
-	}
-	if width <= toolContentInset {
-		return
-	}
-	toggle := t.toggle(header, expanded)
-	toggleStyle := t.theme.Muted
-	if expanded && header.expandable {
-		toggleStyle = t.theme.Accent
-	}
-	view.Text(toolContentInset, 0, toggle, toggleStyle)
-	labelX := toolContentInset + text.Width(toggle) + 1
-	limit := width
-	if n := text.Width(header.status); n > 0 && n+labelX+1 < width {
-		view.Text(width-n, 0, header.status, header.style)
-		limit = width - n - 1
-	}
-	if limit > labelX {
-		text.Of(header.label, t.theme.Text).Truncate(limit-labelX, t.glyphs.Ellipsis).Draw(view, labelX, 0)
-	}
-}
-
-func (t *toolBlock) headerRow(header toolHeader, expanded bool) text.Row {
-	value := strings.TrimSpace(t.toggle(header, expanded) + " " + header.label + " " + header.status)
-	return text.Row{Content: text.Of(value, t.theme.Text)}
-}
-
-func (t *toolBlock) Rows(width int) []text.Row {
-	if len(t.rows) == 1 {
-		return t.rowText(&t.rows[0], width, t.expanded)
-	}
-	rows := []text.Row{t.headerRow(t.groupHeader(), t.expanded)}
-	if t.showingDetails() {
-		for i := range t.rows {
-			copied := t.rowText(&t.rows[i], max(width-toolContentInset, 1), true)
-			for index := range copied {
-				copied[index].Offset += toolContentInset
-			}
-			rows = append(rows, copied...)
-		}
-	}
-	return append(rows, text.Row{})
-}
-
-func (t *toolBlock) rowText(row *toolRow, width int, expanded bool) []text.Row {
-	rows := []text.Row{t.headerRow(t.rowHeader(row), expanded)}
-	if expanded {
-		bodyWidth := max(width-toolContentInset, 1)
-		for _, block := range t.detailBlocks(row) {
-			height := block.HeightForWidth(bodyWidth)
-			if copyable, ok := block.(text.Projector); ok {
-				copied := copyable.Rows(bodyWidth)
-				for i := range min(len(copied), height) {
-					copied[i].Offset += toolContentInset
-				}
-				rows = append(rows, copied[:min(len(copied), height)]...)
-				for range height - min(len(copied), height) {
-					rows = append(rows, text.Row{})
-				}
-				continue
-			}
-			rows = append(rows, make([]text.Row, height)...)
-		}
-	}
-	return append(rows, text.Row{})
 }
 
 func (t *toolBlock) rowHeader(row *toolRow) toolHeader {

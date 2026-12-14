@@ -5,13 +5,11 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/keybinding"
+	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
-
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-
-	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 )
 
 type keyBindings struct {
@@ -74,10 +72,7 @@ func pendingKeySequenceHint(keys *keymap.Map, prefix input.Keys) string {
 		return ""
 	}
 	var continuations []string
-	for _, binding := range keys.Bindings() {
-		if len(binding.Keys) <= len(prefix) || !slices.Equal(binding.Keys[:len(prefix)], prefix) {
-			continue
-		}
+	for _, binding := range keys.Continuations(prefix) {
 		continuations = append(continuations, binding.Keys[len(prefix):].String()+" "+binding.Action.String())
 	}
 	slices.Sort(continuations)

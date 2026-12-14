@@ -130,7 +130,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 		run        func(conversation.Session, string) error
 	}{
 		{extensions.CommandDescriptor{Name: "open", Title: "open the selected agent"}, func(session conversation.Session, _ string) error {
-			b.pane.picker.items.Do(base.Activate)
+			b.pane.picker.Filter().Do(base.Activate)
 			return nil
 		}},
 		{extensions.CommandDescriptor{Name: "pin", Aliases: []string{"favorite"}, Title: "toggle the selected agent's favorite status"}, func(session conversation.Session, _ string) error {

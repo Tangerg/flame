@@ -223,7 +223,6 @@ func (r *runs) apply(event conversation.RunEvent) error {
 	case conversation.SegmentStarted, conversation.RunProgress, conversation.SegmentFinished:
 		r.link.refreshOpenTimeline()
 	}
-	r.transcript().DiscardExcess()
 	r.syncAnimation()
 	return nil
 }

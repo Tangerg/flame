@@ -26,7 +26,6 @@ func (d *agentDashboard) configureCompletion(a *app) {
 
 func (d *agentDashboard) observeEditor() {
 	d.stopEditing = d.editor.Controller().Session().Subscribe(func(base.ChangeMap) {
-		d.editor.releaseUnusedAttachments()
 		d.completion.refreshCompletion()
 	})
 }

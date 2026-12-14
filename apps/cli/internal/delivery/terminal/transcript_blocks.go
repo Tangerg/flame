@@ -82,7 +82,7 @@ func (t *transcriptView) sealToolGroup() {
 	group := t.activeToolGroup
 	t.activeToolGroup = nil
 	if group != nil && !group.block.running() {
-		t.settleEntry(group.id)
+		t.content.Complete(group.id)
 	}
 }
 
@@ -125,13 +125,6 @@ func (p blockPresentation) present(block conversation.Block) ([]grid.Drawable, e
 		return nil, fmt.Errorf("terminal transcript: no presenter for block kind %q", block.Kind)
 	}
 	return presentSafely(present, p, block)
-}
-
-func (t *transcriptView) presentImage(image conversation.InlineImage) grid.Drawable {
-	if t.images != nil {
-		return t.images.Present(t.theme, image)
-	}
-	return fallbackInlineImage(t.theme, image)
 }
 
 func presentSafely(presenter func(blockPresentation, conversation.Block) []grid.Drawable, presentation blockPresentation, block conversation.Block) (rendered []grid.Drawable, err error) {

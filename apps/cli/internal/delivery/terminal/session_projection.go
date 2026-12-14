@@ -80,13 +80,7 @@ func (l *sessionLifecycle) projectSession(snapshot conversation.SessionSnapshot,
 }
 
 func (a *app) newTranscript() *transcriptView {
-	transcript := newTranscriptView(
-		a.transcript.theme, a.transcript.glyphs, a.loop.Environment().Locale(), a.syntax,
-		a.settings.UI.TranscriptRetain, a.transcript.details, a.transcript.clipboard,
-	)
-	transcript.images = a.transcript.images
-	a.configureMarkdown(transcript)
-	return transcript
+	return newTranscriptView(a.appearance, a.settings.UI.TranscriptRetain, a.transcript.details, &a.media)
 }
 
 // The current stream operation stays alive: recovery attached the replacement

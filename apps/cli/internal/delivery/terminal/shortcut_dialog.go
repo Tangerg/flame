@@ -54,7 +54,7 @@ func showShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs
 	}
 	viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(table))})
 	viewport.SetKeys(guideKeys)
-	newPresentationDialog(stack, kit.DialogConfig{
+	stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Shortcuts",
 			Content: viewport.Element(),

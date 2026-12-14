@@ -39,10 +39,6 @@ func presentMarkdown(speaker string) func(blockPresentation, conversation.Block)
 		message.setSource(context.Background(), block.Text)
 		rendered := []grid.Drawable{message}
 		for _, image := range block.Images {
-			if p.Image == nil {
-				rendered = append(rendered, fallbackInlineImage(p.Theme, image))
-				continue
-			}
 			rendered = append(rendered, p.Image(image))
 		}
 		return rendered

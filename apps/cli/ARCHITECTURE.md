@@ -63,8 +63,9 @@ CLI Domain types are behavior-rich only for CLI-owned invariants. A draft, queue
 Oolong's Editor owns completion tokens and atomic text elements. Completion
 owns the pending request, dismissal and acceptance. A new query revokes the
 previous result even for identical text. Terminal delivery owns the lookup and
-the decision to insert a path, a reference or an attachment. Dashboard drafts
-retain captured content, caret and local payloads within one edit session.
+the decision to insert a path, a reference or an attachment. Atomic element
+identities retain their immutable values through edits and undo. The Dashboard
+stores an Oolong editor snapshot per target within one edit session.
 Only the projected message crosses the authoring boundary.
 
 The foreground prompt and the dashboard's `/attach` command use the local
@@ -72,10 +73,11 @@ attachment resolver. Dashboard references and file inspection commands use
 one ranked page of Runtime file names and insert only text. A target change
 retires the lookup even if the new editor token is identical.
 
-Oolong's Transcript owns the current item and reading coordinates. A stream
-document publishes body revisions for source changes, folding and media
-completion. Terminal delivery maps those items to Runtime entries and owns
-turn navigation, settled group retention and the decision to resume following.
+Oolong's Transcript owns selection, reading anchors, completed-prefix retention
+and search across reflow. A stream document accepts the final source supplied
+by the Runtime and rejects obsolete preparations when that source changes.
+Flame maps Runtime identities to retained blocks, groups tool calls, marks
+pending questions and tools complete, and decides when to follow the end.
 
 ## Runtime path
 
@@ -126,25 +128,26 @@ Viper is only a configuration input. It resolves defaults, files, environment, a
 
 The terminal package owns an explicit UI state tree and cohesive feature controllers. Rendering is a projection of state and terminal dimensions; it does not repair Runtime facts or start hidden workflows.
 
-Oolong owns terminal mode, input decoding, cell measurement, and low-level editing. Flame owns product interaction, including focus, keymaps, mouse press/release matching, overlays, composer behavior, attention signals, and stable stream presentation.
+Oolong owns terminal mode, input decoding, cell measurement, editing, pointer
+gestures, layered dialogs, focus restoration and picker navigation. Flame
+chooses key bindings, actions, dialog content, attention signals and the
+conditions for leaving or resuming a decision.
 
 The terminal entry point acquires its Oolong host before asking process
 composition for a Runtime binding. The same host supplies the screen and
 stays open through application cleanup.
 
-Oolong's scroll owner supplies the queue drawer's frame-local layout and commits it
-with the complete root frame. Flame preserves selection by the queued entry's
-identity when a fresh snapshot arrives and requests that entry remain visible as
-the drawer resizes. Queue action hit regions are projections of that layout, not a
-separately calculated viewport.
+The queue drawer identifies rows by Session and queue entry. Oolong follows
+that identity between snapshots, keeps it visible on resize and dispatches
+actions against the presented row. Each edit starts a new editor. Discarding
+it releases the Workbench hold without canceling the active Run.
 
-Oolong also owns Markdown parsing and streaming, syntax highlighting, LaTeX layout,
-and native Mermaid diagram rendering. Flame supplies appearance and message
-lifetime: completed Markdown schedules diagram preparation, the terminal owner
-accepts neutral PNG results, and immutable content snapshots receive distinct image
-handles. A message becomes finished only after its images or diagnostics settle.
-Discard, session replacement, and shutdown cancel workers and release image data;
-the terminal transport stays open until application cleanup finishes.
+Oolong renders Markdown, syntax highlighting, LaTeX and Mermaid. Each
+completed message keeps its source while diagrams are prepared. Oolong's
+image batch shares uploads for repeated keys and gives each occurrence a
+placement. Flame replaces the matching embedded drawables in a new Markdown
+snapshot. Retirement releases the batch and revokes late delivery. The
+terminal transport stays open through cleanup.
 
 When a snapshot replaces the transcript in the same Session and workspace,
 the Run ID and block ID identify retained entries. A block's inline images
@@ -210,7 +213,7 @@ transfer. The lifecycle checks again when the destination snapshot arrives.
 
 Dashboard drafts stay in the terminal, keyed by reply Session or new-agent
 workspace. Both editors represent files as atomic elements backed by local
-attachment metadata. A target change saves the authored message and replaces
+attachment metadata. A target change saves the editor snapshot and replaces
 the editor contents and undo history together. The dashboard registers a
 scoped command catalog. Workspace reads capture the target directory, and
 Session actions require the reply target to match the selected row. The

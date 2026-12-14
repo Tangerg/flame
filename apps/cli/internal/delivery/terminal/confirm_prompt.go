@@ -20,7 +20,7 @@ type confirmPrompt struct {
 	theme    kit.Theme
 	glyphs   kit.Glyphs
 	session  *sessionState
-	dialog   *presentationDialog
+	dialog   *base.Dialog
 	admitted func() bool
 }
 
@@ -35,7 +35,7 @@ func (c *confirmPrompt) askWhile(title, question, action, content string, admitt
 		Same: base.Equal[bool], Label: question, Rows: 2,
 		Options: []base.Option[bool]{{Label: cancelLabel, Value: false}, {Label: action, Value: true}},
 	})
-	var dialog *presentationDialog
+	var dialog *base.Dialog
 	dismiss := func() {
 		if c.dialog == dialog {
 			c.dismiss()
@@ -72,10 +72,10 @@ func (c *confirmPrompt) askWhile(title, question, action, content string, admitt
 		body = pane.Element()
 		placement = layout.Placement{Width: wideDialogWidth, Height: confirmDetailDialogHeight}
 	}
-	dialog = newPresentationDialog(c.stack, kit.DialogConfig{
+	dialog = c.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   title,
-			Content: formNavigation(body, dismiss),
+			Content: body, CloseRequest: dismiss,
 		},
 		Scope:  c.theme.Scope(),
 		Glyphs: c.glyphs,

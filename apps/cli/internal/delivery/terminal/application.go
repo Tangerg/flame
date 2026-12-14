@@ -6,10 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/core/term"
-
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
@@ -20,9 +16,12 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
+	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/core/term"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -109,14 +108,13 @@ type app struct {
 	keys            keyRouter
 	attention       attentionCenter
 
-	closed         bool
-	closeErr       error
-	syntax         highlight.Renderer
-	prepareDiagram diagramPreparation
+	closed     bool
+	closeErr   error
+	appearance terminalAppearance
+	media      transcriptMedia
 }
 
 type appConfig struct {
-	images        program.ImageHost
 	context       context.Context
 	runtime       Runtime
 	pluginViews   pluginViewCatalog
@@ -174,12 +172,10 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	if err != nil {
 		return nil, fmt.Errorf("terminal lifetime: %w", err)
 	}
-	transcript := newTranscriptView(appearance.theme, appearance.glyphs, loop.Environment().Locale(), appearance.syntax, cfg.settings.UI.TranscriptRetain, cfg.settings.UI.ToolDetails, loop.Clipboard())
 	a := &app{
 		ctx: cfg.context, loop: loop, scope: scope, runtime: cfg.runtime,
 
 		operations:     newOperationOwner(cfg.context),
-		transcript:     transcript,
 		brand:          &brandBanner{theme: appearance.theme, glyphs: appearance.glyphs, version: cfg.clientVersion, keys: cfg.keyBindings.application},
 		header:         newSessionHeader(appearance.theme, appearance.glyphs, cfg.snapshot.Session),
 		activity:       newActivityView(appearance.theme, appearance.glyphs),
@@ -190,7 +186,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		localDirectory: cfg.localDirectory,
 		settings:       cfg.settings.Clone(),
 		options:        cfg.options,
-		syntax:         appearance.syntax,
+		appearance:     appearance,
 		commands:       newCommandCatalog(),
 		attention:      newAttentionCenter(),
 		keys:           keyRouter{keyBindings: cfg.keyBindings},
@@ -227,23 +223,21 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 			a.operations.failDelivery(err)
 		}
 	})
-	a.transcript.images = newTerminalImagePresenter(cfg.images)
 	diagramTheme := "flexoki-dark"
 	if loop.Environment().Ground().Light() {
 		diagramTheme = "flexoki"
 	}
-	a.prepareDiagram = prepareMermaid(diagramTheme)
+	a.media = transcriptMedia{runtime: loop, diagramTheme: diagramTheme}
+	a.transcript = newTranscriptView(appearance, cfg.settings.UI.TranscriptRetain, cfg.settings.UI.ToolDetails, &a.media)
 	a.extensions = &localExtensions{
 		host: cfg.pluginHost, issues: cfg.pluginIssues, tasks: a.tasks,
 		session: &a.lifecycle.state, localDirectory: cfg.localDirectory, status: a.status,
 		notify: a.message, commandsChanged: a.registerCommands,
 	}
-	a.configureMarkdown(a.transcript)
 	a.configureComposer(appearance, cfg.keyBindings.editor, cfg.initialDraft)
 	a.configureCompletion(appearance)
 	a.buildInterface(appearance, cfg.keyBindings.editor)
 	a.composer.observe = a.composer.Controller().Session().Subscribe(func(base.ChangeMap) {
-		a.composer.releaseUnusedAttachments()
 		a.composer.recall.reset()
 		a.composer.scheduleDraftPersistence()
 		a.completion.refreshCompletion()
@@ -343,7 +337,7 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyphs) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
 		run: run, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
-		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.syntax,
+		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.appearance.syntax,
 		clipboard: a.loop.Clipboard(), shell: a.shell,
 	})
 }
@@ -381,7 +375,7 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
 	a.confirm = &confirmPrompt{stack: &a.stack, theme: theme, glyphs: glyphs, session: &a.lifecycle.state}
 	a.reader = newReaderSurface(readerSurfaceConfig{
-		theme: theme, glyphs: glyphs, syntax: a.syntax, stack: &a.stack, loop: a.loop,
+		theme: theme, glyphs: glyphs, syntax: a.appearance.syntax, stack: &a.stack, loop: a.loop,
 		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
 	})
 	a.search.listen()
@@ -403,7 +397,7 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 
 func (a *app) buildSessionPicker(theme kit.Theme, glyphs kit.Glyphs, replayPolicy mutation.ReplayPolicy) {
 	a.sessions = &sessionBrowser{
-		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]composerDraft),
+		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]base.EditorSnapshot),
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, status: a.status, stack: &a.stack, theme: theme, glyphs: glyphs,
 		clipboard: a.loop.Clipboard(), notify: a.message, observing: a.runs.observing, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
@@ -434,7 +428,7 @@ func (a *app) Close(ctx context.Context) error {
 	closeErr = errors.Join(closeErr, a.composer.drafts.writer.Close())
 	closeErr = errors.Join(closeErr, a.runs.finishShutdown(ctx, shutdown))
 	a.transcript.Close()
-	closeErr = errors.Join(closeErr, a.transcript.releaseErr)
+	closeErr = errors.Join(closeErr, a.media.releaseErr)
 	if a.reader != nil {
 		a.reader.shutdown()
 	}
@@ -492,7 +486,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		return
 	}
 	a.sessions.dismissCatalog()
-	a.screens.options.dismissModelPicker()
+	a.screens.options.models.dialog.Dismiss()
 	a.composer.replaceDraft(authoring.Message{})
 	a.operations.Cancel(completionOperation)
 	a.completion.dismiss()

@@ -4,14 +4,13 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/oolong/ui/core/scene"
-
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -72,10 +71,10 @@ func (p *interruptPrompts) openInterruptSummary() {
 	paragraph := kit.NewParagraph(interruptSummary(review), p.theme.Text)
 	viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(paragraph))})
 	pane := &interruptSummaryPane{viewport: viewport, form: dressed}
-	summary.dialog = newPresentationDialog(p.stack, kit.DialogConfig{
+	summary.dialog = p.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Review interrupts",
-			Content: formNavigation(pane.Element(), summary.leave),
+			Content: pane.Element(), CloseRequest: summary.leave,
 		},
 		Scope:  p.theme.Scope(),
 		Glyphs: p.glyphs,
@@ -89,7 +88,7 @@ type interruptSummaryDialog struct {
 	prompts *interruptPrompts
 	review  *interruptReview
 	choice  *base.Select[interruptReviewDecision]
-	dialog  *presentationDialog
+	dialog  *base.Dialog
 	settled bool
 }
 

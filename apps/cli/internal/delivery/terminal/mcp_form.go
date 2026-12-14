@@ -2,12 +2,12 @@ package terminal
 
 import (
 	"fmt"
-	"github.com/Tangerg/oolong/ui/core/layout"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -46,7 +46,7 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
 	form.Behavior.Keys = base.DefaultFormKeys()
-	var dialog *presentationDialog
+	var dialog *base.Dialog
 	// A step's callbacks act only while this step is the one presented.
 	superseded := func() bool {
 		return m.form != flow || flow.dialog != dialog || flow.state != mcpFormEditing
@@ -76,17 +76,17 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 	}
 	body := kit.NewForm(form)
 	_, _, label := flow.progress()
-	dialog = newPresentationDialog(m.stack, kit.DialogConfig{
+	dialog = m.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   flow.title(),
-			Content: formNavigation(body.Element(), leave),
+			Content: body.Element(), CloseRequest: leave,
 		},
 		Scope:  m.theme.Scope(),
 		Glyphs: m.glyphs,
 		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 		Fit:    true,
 	})
-	dialog.Controller().SetDescription(label)
+	dialog.SetDescription(label)
 	flow.dialog = dialog
 	flow.view = body
 	dialog.Show()
@@ -168,7 +168,7 @@ func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow, message string) {
 	flow.dialog.Dismiss()
 	form := kit.FormConfig{Scope: m.theme.Scope(), Glyphs: m.glyphs}
 	form.Behavior.Keys = base.DefaultFormKeys()
-	var dialog *presentationDialog
+	var dialog *base.Dialog
 	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
 		if m.form == flow && flow.dialog == dialog {
 			m.submitMCPForm(flow)
@@ -192,11 +192,11 @@ func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow, message string) {
 	}
 	form.Behavior.Title, form.Hints = title+"\n"+message, hints
 	body := kit.NewForm(form)
-	dialog = newPresentationDialog(m.stack, kit.DialogConfig{
+	dialog = m.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:       "MCP submission",
 			Description: message,
-			Content:     formNavigation(body.Element(), leave),
+			Content:     body.Element(), CloseRequest: leave,
 		},
 		Scope:  m.theme.Scope(),
 		Glyphs: m.glyphs,

@@ -211,7 +211,7 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 }
 
 func (b *sessionBrowser) attachAfterSend(id string, delivery *agentDelivery) {
-	if delivery.attach != nil && b.dashboardOpen() && delivery.attach == b.pane.dashboard && b.dialog.foreground() {
+	if delivery.attach != nil && b.dashboardOpen() && delivery.attach == b.pane.dashboard && b.dialog.Foreground() {
 		b.dismissCatalog()
 		b.switchTo(id)
 	}

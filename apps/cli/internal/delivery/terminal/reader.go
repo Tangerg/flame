@@ -2,7 +2,7 @@ package terminal
 
 import (
 	"fmt"
-	"image"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/oolong/extensions/highlight"
@@ -21,7 +21,6 @@ const (
 	readerNext     keymap.Action = "next match"
 	readerPrevious keymap.Action = "previous match"
 	readerCopy     keymap.Action = "copy"
-	readerClose    keymap.Action = "close"
 )
 
 type readerDocument struct {
@@ -36,20 +35,6 @@ type readerTarget interface {
 
 func (d readerDocument) readerDocument() readerDocument { return d }
 
-type readerSelectionGesture struct {
-	active bool
-}
-
-func (r *readerSelectionGesture) begin() { r.active = true }
-
-func (r *readerSelectionGesture) release() bool {
-	owned := r.active
-	r.cancel()
-	return owned
-}
-
-func (r *readerSelectionGesture) cancel() { r.active = false }
-
 type readerPane struct {
 	theme     kit.Theme
 	glyphs    kit.Glyphs
@@ -57,22 +42,17 @@ type readerPane struct {
 	clipboard base.Clipboard
 	keys      *keymap.Map
 
-	content          *base.Transcript
-	scroll           *base.Scroll
-	selection        *base.Selection
-	group            *scene.Group
-	body             *scene.Group
-	surface          *kit.Transcript
-	viewport         scene.Snapshot[image.Point]
-	selectionGesture readerSelectionGesture
-	search           *readingSearch
-	preferredMatch   int
-	problem          string
-	refreshFailure   string
-	title            string
-	detail           string
+	content        *base.Transcript
+	scroll         *base.Scroll
+	selection      *base.Selection
+	group          *scene.Group
+	surface        *kit.Transcript
+	search         base.TranscriptSearch
+	problem        string
+	refreshFailure string
+	title          string
+	detail         string
 
-	dismiss    func()
 	openSearch func()
 	copyNotice string
 }
@@ -83,34 +63,17 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 	keys.Bind(readerNext, input.Chord{Code: input.F3})
 	keys.Bind(readerPrevious, input.Shift.With(input.F3))
 	keys.Bind(readerCopy, input.Alt.Rune('c'))
-	keys.Bind(readerClose, input.Chord{Code: input.Esc})
 	r := &readerPane{
 		theme: theme, glyphs: glyphs, syntax: syntax, clipboard: clipboard,
-		keys: keys, search: newReadingSearch(), preferredMatch: -1,
+		keys: keys,
 	}
-	r.body = scene.NewGroup(scene.GroupConfig{Overlay: true, Element: scene.ElementConfig{Key: "reader-body", Focusable: func() bool { return true }, Preview: func(event scene.Event) scene.EventResult {
-		if !event.CurrentLayout() {
-			return scene.EventResult{}
-		}
-		handled := r.handleBody(event.Input())
-		mouse, pointer := event.Input().(input.Mouse)
-		return scene.EventResult{Consumed: handled, Capture: handled && pointer && mouse.Action == input.MouseDown, Focus: handled && pointer && mouse.Action == input.MouseDown}
-	}, Handle: func(event scene.Event) scene.EventResult {
-		if mouse, ok := event.Input().(input.Mouse); ok && mouse.Action == input.MouseCancel {
-			r.handleBody(mouse)
-		}
-		return scene.EventResult{}
-	}, FocusChanged: func(focused bool) {
-		if !focused {
-			r.selectionGesture.cancel()
-		}
-	}}})
-	r.group = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Element: scene.ElementConfig{Key: "reader", Preview: func(event scene.Event) scene.EventResult {
-		return scene.EventResult{Consumed: r.handleShortcut(event.Input())}
-	}}, Items: []scene.Item{
-		{Size: layout.Fixed(1), Element: scene.NewElement(scene.ElementConfig{Paint: r.drawHeading})},
-		{Size: layout.Flex(1), Element: r.body.Element()},
-	}})
+	r.group = scene.NewGroup(scene.GroupConfig{
+		Axis: layout.Down,
+		Element: scene.ElementConfig{
+			Key:     "reader",
+			Preview: func(event scene.Event) scene.EventResult { return event.Result(r.handleShortcut(event.Input())) },
+		},
+	})
 	r.resetContent(nil, readerAtTop)
 	return r
 }
@@ -120,15 +83,7 @@ type readerPlacement uint8
 const (
 	readerAtTop readerPlacement = iota
 	readerKeepsPlace
-	readerFollowsEnd
 )
-
-func (r *readerPane) refreshPlacement() readerPlacement {
-	if r.scroll.FollowingEnd() {
-		return readerFollowsEnd
-	}
-	return readerKeepsPlace
-}
 
 func (r *readerPane) replace(document readerDocument, placement readerPlacement) {
 	r.refreshFailure = ""
@@ -153,33 +108,46 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 }
 
 func (r *readerPane) resetContent(blocks []grid.Drawable, placement readerPlacement) {
-	offset := 0
+	var anchor base.ReadingAnchor
+	section := -1
 	if r.content != nil {
-		r.interruptSelectionGesture()
 		if placement == readerKeepsPlace {
-			offset = r.scroll.Offset()
+			anchor, _ = r.content.ReadingAnchor()
+			section = slices.Index(r.content.BlockIDs(), anchor.Point.Content)
 		}
 		r.content.Close()
 	}
-	view := kit.NewTranscript(kit.TranscriptConfig{Behavior: base.TranscriptConfig{Key: "reader-window", MaxItems: max(len(blocks), 1), Keys: r.keys}, Scope: r.theme.Scope(), Glyphs: r.glyphs})
+	view := kit.NewTranscript(kit.TranscriptConfig{
+		Behavior: base.TranscriptConfig{
+			Key: "reader-window", MaxItems: max(len(blocks), 1), Keys: r.keys,
+			Gesture: func(g base.TranscriptGesture) {
+				if g.Kind != base.TranscriptClick {
+					r.copy()
+				}
+			},
+		},
+		Scope: r.theme.Scope(), Glyphs: r.glyphs,
+	})
 	r.surface, r.content = view, view.Controller()
 	r.scroll, r.selection = r.content.Scroll(), r.content.Selection()
-	for _, block := range blocks {
-		if _, err := r.content.Add(block); err != nil {
+	var target base.BlockID
+	for i, block := range blocks {
+		item, err := r.content.Add(block)
+		if err != nil {
 			panic(err)
 		}
+		if i == section {
+			target = item.ID()
+		}
 	}
-	r.scroll.ToTop()
-	switch placement {
-	case readerFollowsEnd:
-		r.scroll.ToBottom()
-	case readerKeepsPlace:
-		r.scroll.Reveal(offset, offset+max(r.viewport.Value().Y, 1)-1)
-	case readerAtTop:
+	if placement == readerAtTop || !r.content.RestoreReading(anchor, target) {
+		r.scroll.ToTop()
 	}
 	view.Element().SetPaint(r.drawBody)
-	view.Element().SetFocusable(func() bool { return false })
-	if err := r.body.Set(scene.Item{Element: view.Element()}); err != nil {
+	if err := r.group.Set(
+		scene.Item{Size: layout.Fixed(1), Element: scene.NewElement(scene.ElementConfig{Paint: r.drawHeading})},
+		scene.Item{Size: layout.Flex(1), Element: view.Element()},
+	); err != nil {
 		panic(err)
 	}
 }
@@ -196,7 +164,6 @@ func (r *readerPane) drawHeading(frame scene.Frame) {
 func (r *readerPane) drawBody(frame scene.Frame) {
 	width, height := frame.Size()
 	body := frame.Sub(grid.Area(0, 0, width, max(height-1, 0)))
-	r.viewport.Stage(frame, body.Bounds().Size())
 	window := r.surface.Draw(body)
 	footer := frame.Sub(grid.Area(0, max(height-1, 0), width, min(height, 1)))
 	label := r.footerAt(window.Content.Height(), window.BodyFrom-window.Content.StartRow(), max(height-1, 1), width)
@@ -220,8 +187,8 @@ func (r *readerPane) footerAt(total, offset, window, width int) string {
 	last := min(offset+window, total)
 	percent := min((last*100)/total, 100)
 	search := ""
-	if r.search.query != "" {
-		search = fmt.Sprintf(" · %d matches", r.content.MatchCount(r.content.Layout()))
+	if r.search.Query() != "" {
+		search = " · " + matchCount(r.content.MatchCount(r.content.Layout()))
 	}
 	full := fmt.Sprintf("rows %d-%d/%d · %d%%%s · ctrl+f search · alt+c copy · esc close", first, last, total, percent, search)
 	if text.Width(full) <= width {
@@ -234,42 +201,14 @@ func (r *readerPane) RefreshFailed(message string) {
 	r.refreshFailure = message
 }
 
-func (r *readerPane) Handle(event input.Event) bool {
-	if r.handleShortcut(event) {
-		return true
-	}
-	if mouse, ok := event.(input.Mouse); ok {
-		mouse.Pos.Y--
-		return r.handleBody(mouse)
-	}
-	return r.handleBody(event)
-}
-
-func (r *readerPane) handleBody(event input.Event) bool {
-	switch event.(type) {
-	case input.Paste, input.FocusOut:
-		r.interruptSelectionGesture()
-	}
-	handled := r.content.Handle(event)
-	if mouse, ok := event.(input.Mouse); ok {
-		bounds := grid.Area(0, 0, r.viewport.Value().X, r.viewport.Value().Y)
-		delivered := !bounds.Empty()
-		if mouse.Action == input.MouseDown {
-			delivered = mouse.Pos.In(bounds)
-		}
-		r.handleMouse(mouse, handled, delivered)
-	}
-	return handled
-}
-
 func (r *readerPane) handleShortcut(event input.Event) bool {
 	key, ok := event.(input.Key)
 	if !ok || !key.Down() {
 		return false
 	}
-	r.interruptSelectionGesture()
+	r.selection.Done()
 	r.copyNotice = ""
-	action, _ := r.keys.Action(key.Chord())
+	action, _ := r.keys.ActionFor(key)
 	switch action {
 	case readerFind:
 		if r.openSearch != nil {
@@ -277,94 +216,22 @@ func (r *readerPane) handleShortcut(event input.Event) bool {
 		}
 		return true
 	case readerNext:
-		r.StepMatch(1)
+		r.search.Step(r.content, 1)
 		return true
 	case readerPrevious:
-		r.StepMatch(-1)
+		r.search.Step(r.content, -1)
 		return true
 	case readerCopy:
 		r.copy()
-		return true
-	case readerClose:
-		if r.dismiss != nil {
-			r.dismiss()
-		}
 		return true
 	default:
 		return false
 	}
 }
 
-func (r *readerPane) handleMouse(mouse input.Mouse, handled, delivered bool) {
-	switch mouse.Action {
-	case input.MouseCancel:
-		r.interruptSelectionGesture()
-	case input.MouseDown:
-		if mouse.Button == input.ButtonLeft && handled && delivered {
-			r.selectionGesture.begin()
-		} else {
-			r.interruptSelectionGesture()
-		}
-	case input.MouseDrag:
-		if !mouse.Drags(input.ButtonLeft) || !delivered {
-			r.interruptSelectionGesture()
-		}
-	case input.MouseUp:
-		r.releaseSelectionGesture(mouse, delivered)
-	case input.WheelUp, input.WheelDown:
-		r.interruptSelectionGesture()
-	}
-}
-
-func (r *readerPane) releaseSelectionGesture(mouse input.Mouse, delivered bool) {
-	if !mouse.Releases(input.ButtonLeft) {
-		r.interruptSelectionGesture()
-		return
-	}
-	if r.selectionGesture.release() && delivered && r.selection.Active() {
-		r.copy()
-	}
-}
-
-func (r *readerPane) interruptSelectionGesture() {
-	r.selectionGesture.cancel()
-	r.selection.Done()
-}
-
 func (r *readerPane) Find(query string) {
-	r.copyNotice = ""
-	r.problem, r.preferredMatch = "", -1
-	r.search.Find(r.content, query)
-}
-
-func (r *readerPane) acceptSearch(result readingSearchResult) {
-	accepted, err := r.search.accept(r.content, result)
-	if err != nil {
-		r.problem = "search: " + err.Error()
-		return
-	}
-	if !accepted {
-		return
-	}
-	r.problem = ""
-	if len(result.Matches) == 0 {
-		return
-	}
-	index := max(0, min(r.preferredMatch, len(result.Matches)-1))
-	if r.preferredMatch < 0 {
-		r.content.RevealMatch(index)
-	} else {
-		r.content.SelectMatch(index)
-	}
-	r.preferredMatch = index
-}
-
-func (r *readerPane) StepMatch(delta int) bool {
-	index, ok := stepReadingMatch(r.content, delta)
-	if ok {
-		r.preferredMatch = index
-	}
-	return ok
+	r.copyNotice, r.problem = "", ""
+	r.search.Find(r.content, strings.TrimSpace(query))
 }
 
 func (r *readerPane) copy() {
@@ -375,7 +242,7 @@ func (r *readerPane) copy() {
 		return
 	}
 	if value == "" {
-		value = copyableRowsText(layout.Rows(layout.StartRow(), layout.Height()))
+		value = strings.TrimRight(layout.Text(), "\n")
 	}
 	if value == "" {
 		r.copyNotice = "nothing to copy"
@@ -387,54 +254,13 @@ func (r *readerPane) copy() {
 }
 
 func (r *readerPane) Shutdown() {
-	r.search.Close()
 	r.content.Close()
 }
 
-type readerSectionBlock struct {
-	theme   kit.Theme
-	title   string
-	content grid.Drawable
-}
-
-var _ text.Projector = (*readerSectionBlock)(nil)
-
-func newReaderSectionBlock(theme kit.Theme, title string, content grid.Drawable) *readerSectionBlock {
-	return &readerSectionBlock{theme: theme, title: strings.TrimSpace(title), content: content}
-}
-
-func (r *readerSectionBlock) HeightForWidth(width int) int {
-	return layout.Sum(r.headingRows(), r.content.HeightForWidth(width), 1)
-}
-
-func (r *readerSectionBlock) Draw(view grid.View) {
-	width, height := view.Size()
-	if width <= 0 || height <= 0 {
-		return
+func newReaderSectionBlock(theme kit.Theme, title string, content grid.Drawable) grid.Drawable {
+	var blocks kit.Stack
+	if label := strings.TrimSpace(title); label != "" {
+		blocks = append(blocks, kit.Split{Start: text.Of(label, theme.Strong)})
 	}
-	y := r.headingRows()
-	if y > 0 {
-		view.Text(0, 0, r.title, r.theme.Strong)
-	}
-	r.content.Draw(view.Sub(grid.Area(0, y, width, max(height-y-1, 0))))
-}
-
-func (r *readerSectionBlock) Rows(width int) []text.Row {
-	rows := make([]text.Row, 0, r.HeightForWidth(width))
-	if r.title != "" {
-		rows = append(rows, text.Row{Content: text.Of(r.title, r.theme.Heading)})
-	}
-	if copyable, ok := r.content.(text.Projector); ok {
-		rows = append(rows, copyable.Rows(width)...)
-	} else {
-		rows = append(rows, make([]text.Row, r.content.HeightForWidth(width))...)
-	}
-	return append(rows, text.Row{})
-}
-
-func (r *readerSectionBlock) headingRows() int {
-	if r.title == "" {
-		return 0
-	}
-	return 1
+	return append(blocks, content, kit.Gap(1))
 }

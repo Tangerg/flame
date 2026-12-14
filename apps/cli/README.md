@@ -84,7 +84,7 @@ focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use `Down` to move forward and `Esc` to return to the original draft before editing. |
 | Search prompt history | `Alt+R` or `/history` with an empty draft |
 | Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. |
-| Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. |
+| Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
 | Start a new Session | Press `Ctrl+N` twice |
 

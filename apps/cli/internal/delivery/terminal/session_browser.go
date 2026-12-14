@@ -27,9 +27,9 @@ const (
 
 type sessionBrowser struct {
 	pane                  *sessionCenterPane
-	dialog                *presentationDialog
-	renameDialog          *presentationDialog
-	deleteDialog          *presentationDialog
+	dialog                *base.Dialog
+	renameDialog          *base.Dialog
+	deleteDialog          *base.Dialog
 	openings              *pickerDialog[workbench.PendingRun]
 	worktrees             *pickerDialog[worktreeChoice]
 	pendingWorktree       *worktreeCreation
@@ -37,7 +37,7 @@ type sessionBrowser struct {
 	catalogIntent         sessionCatalogIntent
 	catalogRefreshPending bool
 	deliveries            map[string]*agentDelivery
-	agentDrafts           map[agentTarget]composerDraft
+	agentDrafts           map[agentTarget]base.EditorSnapshot
 	agentEdits            base.EditSession
 
 	runtime      Runtime
@@ -58,7 +58,7 @@ type sessionBrowser struct {
 }
 
 func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
-	if b.dialog.Open() || b.tasks.operations.Active(sessionCatalogOperation) {
+	if b.dialog != nil && b.dialog.Open() || b.tasks.operations.Active(sessionCatalogOperation) {
 		return
 	}
 	title := "Sessions · Center"
@@ -76,9 +76,9 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	b.pane.rename = b.openSessionRename
 	b.pane.delete = b.openSessionDelete
 	if dashboard != nil {
-		b.pane.picker.items.Subscribe(b.refreshPreview)
+		b.pane.picker.Filter().Subscribe(b.refreshPreview)
 	}
-	b.dialog = newPresentationDialog(b.stack, kit.DialogConfig{
+	b.dialog = b.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:     title,
 			Content:   b.pane.Element(),
@@ -88,7 +88,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 		Glyphs: b.glyphs,
 		Where:  where,
 	})
-	b.pane.picker.cancel = b.dismissCatalog
+	b.pane.dismiss = b.dismissCatalog
 	b.loadSessionCatalog(openSessionCatalog)
 }
 
@@ -115,7 +115,7 @@ func (b *sessionBrowser) dismiss() {
 
 func (b *sessionBrowser) catalogNotice(label string) {
 	if b.dashboardOpen() {
-		b.dialog.Controller().SetTitle("Agent Dashboard · " + statusLineText(label))
+		b.dialog.SetTitle("Agent Dashboard · " + statusLineText(label))
 		return
 	}
 	b.notify(label)
@@ -142,7 +142,7 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 	}
 	form.Behavior.Keys = base.DefaultFormKeys()
 	var dressed *kit.Form
-	var dialog *presentationDialog
+	var dialog *base.Dialog
 	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
 		if b.renameDialog != dialog {
 			return scene.Unchanged, nil
@@ -183,10 +183,10 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 		}
 	}
 	dressed = kit.NewForm(form)
-	dialog = newPresentationDialog(b.stack, kit.DialogConfig{
+	dialog = b.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Rename session",
-			Content: formNavigation(dressed.Element(), leave),
+			Content: dressed.Element(), CloseRequest: leave,
 		},
 		Scope:  b.theme.Scope(),
 		Glyphs: b.glyphs,
@@ -217,7 +217,7 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
 	form.Behavior.Keys = base.DefaultFormKeys()
-	var dialog *presentationDialog
+	var dialog *base.Dialog
 	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
 		if b.deleteDialog != dialog {
 			return scene.Unchanged, nil
@@ -236,10 +236,10 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 		}
 	}
 	dressed := kit.NewForm(form)
-	dialog = newPresentationDialog(b.stack, kit.DialogConfig{
+	dialog = b.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Delete session",
-			Content: formNavigation(dressed.Element(), leave),
+			Content: dressed.Element(), CloseRequest: leave,
 		},
 		Scope:  b.theme.Scope(),
 		Glyphs: b.glyphs,

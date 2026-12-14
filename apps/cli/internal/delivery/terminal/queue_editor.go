@@ -20,13 +20,12 @@ type queueRun interface {
 }
 
 type queueEditor struct {
-	queue     *workbench.Queue
-	session   *sessionState
-	run       queueRun
-	view      *queueView
-	drawer    *queueDrawer
-	dialog    *base.Dialog
-	workspace *workspaceScene
+	queue   *workbench.Queue
+	session *sessionState
+	run     queueRun
+	view    *queueView
+	drawer  *queueDrawer
+	dialog  *base.Dialog
 }
 
 type queueEditorConfig struct {
@@ -42,7 +41,7 @@ type queueEditorConfig struct {
 }
 
 func newQueueEditor(cfg queueEditorConfig) *queueEditor {
-	q := &queueEditor{queue: cfg.queue, session: cfg.session, run: cfg.run, view: cfg.view, workspace: cfg.stack}
+	q := &queueEditor{queue: cfg.queue, session: cfg.session, run: cfg.run, view: cfg.view}
 	q.drawer = newQueueDrawer(cfg.theme, cfg.glyphs, cfg.keys, cfg.clip, queueDrawerActions{
 		BeginEdit:  q.holdQueuedPrompt,
 		SaveEdit:   q.saveQueuedPrompt,
@@ -53,20 +52,24 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 		Dismiss:    func() { q.dialog.Dismiss() },
 	})
 	q.dialog = base.NewDialog(base.DialogConfig{
-		Title:   "Queue",
+		Layers: &cfg.stack.Layers, Title: "Queue",
 		Content: q.drawer.Element(),
 		Preview: cfg.stack.preview,
 		Place:   func(space image.Point) image.Rectangle { return q.drawer.Place(space).In(space) },
+		CloseRequest: func() {
+			if q.drawer.Editing() {
+				q.drawer.cancelEdit()
+				return
+			}
+			q.dialog.Dismiss()
+		},
 		Dismissed: func() {
-			cfg.stack.Dismiss(q.dialog.Element())
-			q.drawer.Closed()
+			if err := q.drawer.releaseEdit(); err != nil && !errors.Is(err, authoring.ErrEntryNotFound) {
+				q.run.message(err.Error())
+			}
 		},
 	})
 	return q
-}
-
-func (q *queueEditor) closable() bool {
-	return q.dialog.Open() && !q.drawer.Editing()
 }
 
 func (q *queueEditor) sync() authoring.QueueSnapshot {
@@ -91,7 +94,6 @@ func (q *queueEditor) ShowQueue() {
 	}
 	q.drawer.ResetNotice()
 	q.dialog.Show()
-	q.workspace.Show(q.dialog.Element())
 }
 
 func (q *queueEditor) openLatest() bool {
@@ -99,7 +101,7 @@ func (q *queueEditor) openLatest() bool {
 		return false
 	}
 	q.ShowQueue()
-	q.drawer.selectIndex(len(q.view.snapshot.Waiting()) - 1)
+	q.drawer.list.Do(base.SelectLast)
 	return true
 }
 

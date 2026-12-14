@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,17 +22,9 @@ const draftPersistenceDelay = 150 * time.Millisecond
 
 type composerContent struct {
 	*kit.Editor
-	chips       map[base.ElementID]authoring.Attachment
 	ctx         context.Context
 	attachments *attachment.Resolver
 	validate    func(authoring.Message) error
-}
-
-func (c *composerContent) Controller() *base.Editor {
-	if c.Editor == nil {
-		c.Editor = kit.NewEditor(kit.EditorConfig{})
-	}
-	return c.Editor.Controller()
 }
 
 type promptComposer struct {
@@ -64,54 +55,11 @@ type attachmentInsertion struct {
 type historyCursor struct {
 	entries  []authoring.Message
 	offset   int
-	original composerDraft
+	original base.EditorSnapshot
 }
 
 func (h *historyCursor) reset() {
 	*h = historyCursor{}
-}
-
-// A draft stays in its original editor session. History and the runtime
-// receive only the message projection, never editor identities.
-type composerDraft struct {
-	content base.EditContent
-	caret   base.Caret
-	chips   map[base.ElementID]authoring.Attachment
-}
-
-func (c *composerContent) capture() composerDraft {
-	editor := c.Controller()
-	snapshot := editor.Session().Capture(0, len(editor.Text()))
-	draft := composerDraft{content: snapshot, caret: editor.Cursor()}
-	for _, id := range snapshot.ElementIDs() {
-		if file, ok := c.chips[id]; ok {
-			if draft.chips == nil {
-				draft.chips = make(map[base.ElementID]authoring.Attachment)
-			}
-			draft.chips[id] = file
-		}
-	}
-	return draft
-}
-
-func (c *composerContent) restore(draft composerDraft) {
-	editor := c.Controller()
-	c.chips = draft.chips
-	editor.SetContent(draft.content)
-	editor.ForgetHistory()
-	editor.SetCursor(draft.caret)
-}
-
-func (c *composerContent) releaseUnusedAttachments() {
-	if len(c.chips) == 0 {
-		return
-	}
-	retained := c.Controller().RetainedElementIDs()
-	for id := range c.chips {
-		if !slices.Contains(retained, id) {
-			delete(c.chips, id)
-		}
-	}
 }
 
 func (c *composerContent) resolveAttachment(path string) (attachmentInsertion, error) {
@@ -171,17 +119,12 @@ func (c *promptComposer) removeAttachment(argument string) error {
 
 func (c *composerContent) attach(item authoring.Attachment, replace *base.Token) {
 	editor := c.Controller()
-	label := "@" + item.Name
-	var element base.Element
+	spec := base.ElementSpec{Kind: fileElement, Text: "@" + item.Name, Value: item}
 	if replace == nil {
-		element = editor.InsertElement(fileElement, label)
-	} else {
-		element = editor.ReplaceElement(replace.Line, replace.Start-len(replace.Trigger.Prefix), replace.End, fileElement, label)
+		editor.InsertElement(spec)
+		return
 	}
-	if c.chips == nil {
-		c.chips = make(map[base.ElementID]authoring.Attachment)
-	}
-	c.chips[element.ID] = item
+	editor.ReplaceElement(replace.Line, replace.Start-len(replace.Trigger.Prefix), replace.End, spec)
 }
 
 func (c *composerContent) insertAttachments(items []authoring.Attachment) {
@@ -207,7 +150,7 @@ func (c *composerContent) detach(argument string) (string, error) {
 		}
 		return "", nil
 	}
-	element, item, err := c.find(elements, argument)
+	element, item, err := findAttachment(elements, argument)
 	if err != nil {
 		return "", err
 	}
@@ -220,10 +163,10 @@ type composerAttachment struct {
 	item    authoring.Attachment
 }
 
-func (c *composerContent) find(elements []base.Element, argument string) (base.Element, authoring.Attachment, error) {
+func findAttachment(elements []base.Element, argument string) (base.Element, authoring.Attachment, error) {
 	attached := make([]composerAttachment, 0, len(elements))
 	for _, element := range elements {
-		item, ok := c.chips[element.ID]
+		item, ok := element.ID.Value().(authoring.Attachment)
 		if !ok || element.Kind != fileElement {
 			continue
 		}
@@ -294,11 +237,11 @@ func (c *composerContent) message() (authoring.Message, error) {
 	editor := c.Controller()
 	var message authoring.Message
 	var missing error
-	message.Text = editor.Session().Capture(0, len(editor.Text())).Project(func(id base.ElementID, kind base.ElementKind, label string) string {
+	message.Text = editor.Snapshot().Content.Project(func(id base.ElementID, kind base.ElementKind, label string) string {
 		if kind != fileElement {
 			return label
 		}
-		if item, ok := c.chips[id]; ok {
+		if item, ok := id.Value().(authoring.Attachment); ok {
 			message.Attachments = append(message.Attachments, item)
 		} else {
 			missing = fmt.Errorf("attachment chip %q lost its backing value", label)
@@ -312,16 +255,8 @@ func (c *composerContent) message() (authoring.Message, error) {
 }
 
 func (c *promptComposer) clearComposer() {
-	c.clear()
+	c.Controller().Restore(base.EditorSnapshot{})
 	c.cleared()
-}
-
-// Undo history is dropped so undo cannot bring back a chip whose attachment was
-// released.
-func (c *composerContent) clear() {
-	c.Controller().Clear()
-	c.Controller().ForgetHistory()
-	clear(c.chips)
 }
 
 func (c *promptComposer) persistDraft() error {
@@ -432,7 +367,7 @@ func (c *promptComposer) recallPrevious() bool {
 		return false
 	}
 	if cursor.offset == 0 {
-		cursor.original = c.capture()
+		cursor.original = c.Controller().Snapshot()
 	}
 	cursor.offset++
 	c.restoreComposer(cursor.entries[len(cursor.entries)-cursor.offset])
@@ -458,6 +393,6 @@ func (c *promptComposer) recallNext() bool {
 func (c *promptComposer) leaveHistory() {
 	draft := c.recall.original
 	c.recall.reset()
-	c.restore(draft)
+	c.Controller().Restore(draft)
 	c.cleared()
 }

@@ -4,11 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Tangerg/oolong/ui/core/content"
-	"github.com/Tangerg/oolong/ui/core/grid"
-
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/core/content"
+	"github.com/Tangerg/oolong/ui/core/grid"
 )
 
 func (t *transcriptView) Apply(event conversation.Event) error {
@@ -126,7 +125,7 @@ func (t *transcriptView) complete(block conversation.Block) error {
 			t.revealSelected()
 		}
 		if live.toolEntry != t.activeToolGroup && !live.block.running() {
-			t.settleEntry(live.id)
+			t.content.Complete(live.id)
 		}
 		delete(t.tools, key)
 		return nil
@@ -143,11 +142,11 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 	if !ok {
 		return fmt.Errorf("terminal transcript: completion for inactive text block %s", block.ID)
 	}
-	if err := live.document.End(nil); err != nil {
+	if err := live.document.Finish(block.Text); err != nil {
 		return err
 	}
-	if block.Text != live.block.source {
-		live.block.setSource(context.Background(), block.Text)
+	if err := live.prepare(); err != nil {
+		return err
 	}
 	t.finishMarkdown(live.id, live.block)
 	delete(t.textStreams, key)
@@ -163,12 +162,15 @@ func (t *transcriptView) rejectLivePresentation() {
 		if err := live.document.End(context.Canceled); err != nil {
 			panic(err)
 		}
+		if err := live.prepare(); err != nil {
+			panic(err)
+		}
 		t.finishMarkdown(live.id, live.block)
 		delete(t.textStreams, id)
 	}
 	t.sealToolGroup()
 	for _, live := range t.tools {
-		t.settleEntry(live.id)
+		t.content.Complete(live.id)
 	}
 	clear(t.tools)
 	t.finishPendingQuestions("")

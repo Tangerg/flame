@@ -5,7 +5,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -16,6 +15,7 @@ import (
 const sessionPreviewRows = 4
 
 type sessionCenterPane struct {
+	dismiss        func()
 	group          *scene.Group
 	theme          kit.Theme
 	glyphs         kit.Glyphs
@@ -30,7 +30,7 @@ type sessionCenterPane struct {
 
 func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDashboard, open func(conversation.Session)) *sessionCenterPane {
 	center := &sessionCenterPane{theme: theme, glyphs: glyphs, dashboard: dashboard}
-	center.picker = newPicker(theme, glyphs, pickerConfig[conversation.Session]{
+	config := pickerConfig[conversation.Session]{
 		placeholder: "search loaded sessions",
 		label: func(session conversation.Session) string {
 			if dashboard != nil {
@@ -51,14 +51,18 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		},
 		same:   func(left, right conversation.Session) bool { return left.ID == right.ID },
 		choose: open,
-	})
+	}
+	if dashboard != nil {
+		config.queryChanged = func(query string) {
+			rows, pattern := dashboard.matches(center.catalog.items, query)
+			center.picker.Filter().Reset(pattern, rows, center.picker.itemText)
+		}
+	}
+	center.picker = newPicker(theme, glyphs, config)
 	if dashboard != nil {
 		center.picker.hint = "loaded sessions"
+		center.picker.total = func() int { return len(center.catalog.items) }
 		center.picker.indicator = center.agentIndicator
-		center.picker.search = func(query string) {
-			rows, pattern := dashboard.matches(center.catalog.items, query)
-			center.picker.items.Reset(pattern, rows, center.picker.itemText)
-		}
 	}
 	return center
 }
@@ -66,9 +70,8 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 func (s *sessionCenterPane) SetCatalog(catalog sessionCatalog) {
 	s.catalog = catalog
 	if s.dashboard != nil {
-		rows, _ := s.dashboard.matches(catalog.items, s.picker.query.Controller().Text())
-		s.picker.total = len(catalog.items)
-		s.picker.items.SetItems(rows, s.picker.itemText)
+		rows, _ := s.dashboard.matches(catalog.items, s.picker.Query().Text())
+		s.picker.SetItems(rows)
 		return
 	}
 	s.picker.SetItems(catalog.items)

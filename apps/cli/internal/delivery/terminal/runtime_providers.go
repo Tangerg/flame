@@ -4,19 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"strings"
-
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-
-	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/kit"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const providerChangeRows = 3
@@ -24,7 +22,7 @@ const providerChangeRows = 3
 type modelConfigScreens struct {
 	screenHost
 	service        ModelConfiguration
-	providerDialog *presentationDialog
+	providerDialog *base.Dialog
 }
 
 func (m *modelConfigScreens) TestConfiguredProvider(providerID string) error {
@@ -105,7 +103,7 @@ func (m *modelConfigScreens) openProviderConfig(provider models.Provider) {
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
 	form.Behavior.Keys = base.DefaultFormKeys()
-	var dialog *presentationDialog
+	var dialog *base.Dialog
 	clearKey := func() { keyField.SetText("") }
 	dismiss := func() {
 		clearKey()
@@ -138,10 +136,10 @@ func (m *modelConfigScreens) openProviderConfig(provider models.Provider) {
 	}
 
 	dressed := kit.NewForm(form)
-	dialog = newPresentationDialog(m.stack, kit.DialogConfig{
+	dialog = m.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Configure provider · " + provider.ID(),
-			Content: formNavigation(dressed.Element(), dismiss),
+			Content: dressed.Element(), CloseRequest: dismiss,
 		},
 		Scope:  m.theme.Scope(),
 		Glyphs: m.glyphs,

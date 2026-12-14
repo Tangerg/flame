@@ -8,10 +8,9 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
-	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -84,12 +83,8 @@ func (o *runOptionScreens) ChooseModel() {
 	o.refreshModelPicker()
 }
 
-func (o *runOptionScreens) dismissModelPicker() {
-	o.models.dismiss(func() { o.tasks.operations.Cancel(pickerCatalogOperation) })
-}
-
 func (o *runOptionScreens) refreshModelPicker() {
-	presentation := o.models.dialog.Controller().Presentation()
+	presentation := o.models.dialog.Presentation()
 	if !presentation.Valid() {
 		return
 	}

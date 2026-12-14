@@ -31,7 +31,7 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 				if p.approvalPane.form != nil {
 					_ = p.approvalPane.form.Element().RequestFocusFirst()
 				}
-				p.approvalDialog.Controller().SetDescription("Arguments edited · choose how to proceed")
+				p.approvalDialog.SetDescription("Arguments edited · choose how to proceed")
 			}
 			return nil
 		},

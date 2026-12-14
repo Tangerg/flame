@@ -1,8 +1,6 @@
 package terminal
 
 import (
-	"slices"
-
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -10,14 +8,14 @@ import (
 
 func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBlock) *toolBlock {
 	var replacement *toolBlock
-	retained := make(map[entryOrigin]transcriptEntryID, len(previous.order))
-	for _, id := range previous.order {
+	retained := make(map[entryOrigin]base.BlockID, previous.content.Len())
+	for _, id := range previous.content.BlockIDs() {
 		if origin := previous.entries[id].origin; origin.block != "" {
 			retained[origin] = id
 		}
 	}
-	layout := previous.content.Layout()
-	for _, id := range t.order {
+	anchor, anchored := previous.content.ReadingAnchor()
+	for _, id := range t.content.BlockIDs() {
 		current := t.entries[id]
 		oldID, found := retained[current.origin]
 		if !found {
@@ -28,20 +26,17 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBl
 			replacement, _ = current.content.(*toolBlock)
 		}
 		if previous.isSelected(oldID) && previous.keepsSelection() {
-			t.content.SetCurrent(current.nativeID)
+			t.content.SetCurrent(id)
 		}
-		if t.scroll.FollowingEnd() && !previous.scroll.FollowingEnd() {
-			if top, _, ok := layout.Extent(old.nativeID); ok {
-				offset := max(0, layout.StartRow()+previous.scroll.Offset()-top)
-				t.scroll.Reveal(offset, offset+max(previous.viewport.Value(), 1)-1)
-			}
+		if anchored && !anchor.FollowingEnd && anchor.Point.Content == oldID {
+			t.content.RestoreReading(anchor, id)
 		}
 		if current.setDisclosure(old.disclosure()) {
 			t.projectEntry(id)
 		}
 	}
-	if query := previous.search.worker.query; query != "" {
-		t.search.worker.Find(t.content, query)
+	if query := previous.search.Query(); query != "" {
+		t.Find(query)
 	}
 	return replacement
 }
@@ -53,21 +48,16 @@ func snapshotTranscriptEntry(entry *transcriptEntry) *transcriptEntry {
 func snapshotTranscriptBlock(block grid.Drawable) grid.Drawable {
 	switch value := block.(type) {
 	case *toolBlock:
-		copied := *value
-		copied.onChange = nil
-		// Rows replace their call data and sections on update. Only the row
-		// slice and its lazy render caches belong to this frame.
-		copied.rows = slices.Clone(value.rows)
-		return &copied
+		// Freeze the presentation before publication so drawing and search cannot
+		// observe a later change to a live tool call.
+		return value.view()
 	case *questionBlock:
 		return newQuestionBlock(value.theme, value.glyphs, value.question)
 	case *markdownBlock:
 		copied := *value
-		copied.cancel, copied.images = nil, nil
 		return &copied
-	case *terminalImageBlock:
-		projection := value.view()
-		return &projection
+	case *inlineImage:
+		return value.Image
 	default:
 		return block
 	}
@@ -78,12 +68,14 @@ func (t *transcriptView) resetWindow() {
 		t.content.Close()
 	}
 	view := kit.NewTranscript(kit.TranscriptConfig{
-		Behavior: base.TranscriptConfig{Key: "conversation-window", MaxItems: t.retain}, Scope: t.theme.Scope(), Glyphs: t.glyphs,
+		Behavior: base.TranscriptConfig{
+			Key: "conversation-window", KeepCompleted: t.retain,
+			Retired: t.retire, Gesture: t.handleGesture,
+		},
+		Scope: t.theme.Scope(), Glyphs: t.glyphs,
 	})
 	t.surface, t.content = view, view.Controller()
 	t.scroll, t.selection = t.content.Scroll(), t.content.Selection()
-	t.scroll.ToBottom()
-	t.nativeEntries = make(map[base.BlockID]transcriptEntryID)
 	view.Element().SetPaint(t.Draw)
 	view.Element().SetFocusable(func() bool { return false })
 	if t.pane != nil {

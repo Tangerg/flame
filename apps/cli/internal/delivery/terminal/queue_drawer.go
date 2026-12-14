@@ -3,15 +3,12 @@ package terminal
 import (
 	"errors"
 	"image"
-	"slices"
-
-	"github.com/Tangerg/oolong/ui/core/scene"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -19,29 +16,11 @@ const queueEditorMaxRows = 4
 
 const queueDrawerVisibleRows = 3
 
-type queueTargetKind uint8
-
 const (
-	queueTargetNone queueTargetKind = iota
-	queueTargetRow
-	queueTargetSend
-	queueTargetEdit
-	queueTargetRemove
+	queueSend   keymap.Action = "queue-send"
+	queueEdit   keymap.Action = "queue-edit"
+	queueRemove keymap.Action = "queue-remove"
 )
-
-type queueTarget struct {
-	kind queueTargetKind
-	id   authoring.QueueEntryID
-}
-
-type queueHit struct {
-	area   image.Rectangle
-	target queueTarget
-}
-
-type queuePresentation struct {
-	hits []queueHit
-}
 
 type queueDrawerActions struct {
 	BeginEdit  func(authoring.QueueEntry) error
@@ -59,130 +38,74 @@ type queueDrawer struct {
 	keys    *keymap.Map
 	actions queueDrawerActions
 
-	entries  []authoring.QueueEntry
-	selected int
-	scroll   base.Scroll
-
-	editingEntry   *authoring.QueueEntry
-	editingMessage authoring.Message
-	editor         *kit.Editor
-
-	hovered queueTarget
-	press   pointerPress[queueTarget]
-	notice  string
-
-	presentation scene.Snapshot[queuePresentation]
+	list         *base.List[authoring.QueueEntry]
+	editingEntry *authoring.QueueEntry
+	clipboard    base.Clipboard
+	editor       *kit.Editor
+	notice       string
 	group        *scene.Group
 }
 
 func newQueueDrawer(theme kit.Theme, glyphs kit.Glyphs, keys *keymap.Map, clipboard base.Clipboard, actions queueDrawerActions) *queueDrawer {
-	drawer := &queueDrawer{theme: theme, glyphs: glyphs, keys: keys, actions: actions}
-	drawer.editor = kit.NewEditor(kit.EditorConfig{
-		Behavior: base.EditorConfig{
-			MaxRows: queueEditorMaxRows,
-		},
-		Scope:  theme.Scope(),
-		Glyphs: glyphs,
-		Prompt: glyphs.Marker + " ",
+	drawer := &queueDrawer{theme: theme, glyphs: glyphs, keys: keys, clipboard: clipboard, actions: actions}
+	drawer.list = base.NewList(base.ListConfig[authoring.QueueEntry]{
+		Same:            func(a, b authoring.QueueEntry) bool { return a.SessionID == b.SessionID && a.ID == b.ID },
+		FollowSelection: true, InteractiveRow: drawer.drawEntry,
+		Action: func(_ int, entry authoring.QueueEntry, action keymap.Action) { drawer.perform(entry, action) },
 	})
-	drawer.editor.Controller().SetKeys(keys)
-	drawer.editor.Controller().SetClipboard(clipboard)
-	drawer.editor.Controller().SetPlaceholder("Edit queued prompt")
+	drawer.group = scene.NewGroup(scene.GroupConfig{
+		Element: scene.ElementConfig{
+			Preview: func(event scene.Event) scene.EventResult {
+				key, ok := event.Input().(input.Key)
+				return event.Result(ok && key.Down() && drawer.handleKey(key))
+			},
+			Paint: drawer.Draw,
+		},
+		Items: []scene.Item{{Element: drawer.list.Element()}},
+		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
+			inner := drawer.box().InnerRect(space)
+			if drawer.Editing() {
+				inner.Min.Y = min(inner.Max.Y, inner.Min.Y+1)
+			} else {
+				inner.Min.Y += drawer.previewHeight(inner.Dy())
+				inner.Max.Y = min(inner.Max.Y, inner.Min.Y+queueDrawerVisibleRows)
+			}
+			return []image.Rectangle{inner}
+		},
+	})
 	return drawer
 }
 
-func (q *queueDrawer) Element() scene.Element {
-	if q.group == nil {
-		q.group = scene.NewGroup(scene.GroupConfig{
-			Element: scene.ElementConfig{
-				Focusable: func() bool { return !q.Editing() },
-				Preview: func(event scene.Event) scene.EventResult {
-					if _, ok := event.Input().(input.Mouse); ok {
-						return scene.EventResult{}
-					}
-					return scene.EventResult{Consumed: q.Handle(event.Input())}
-				},
-				Handle: func(event scene.Event) scene.EventResult {
-					mouse, ok := event.Input().(input.Mouse)
-					if !ok {
-						return scene.EventResult{}
-					}
-					if mouse.Action != input.MouseCancel && !event.CurrentLayout() {
-						q.press.cancel()
-						return scene.EventResult{Consumed: true}
-					}
-					consumed := q.handleMouse(mouse)
-					return scene.EventResult{Consumed: consumed, Capture: consumed && mouse.Action == input.MouseDown, Focus: consumed && mouse.Action == input.MouseDown}
-				},
-				Paint: q.Draw,
-				FocusChanged: func(has bool) {
-					if !has {
-						q.hovered = queueTarget{}
-						q.press.cancel()
-					}
-				},
-				Detached: func() { q.press.cancel() },
-			},
-			Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
-				if len(items) == 0 {
-					return nil
-				}
-				box := kit.Box{Theme: q.theme, Glyphs: q.glyphs, Padding: layout.Symmetric(0, 1)}
-				inner := box.InnerRect(space)
-				return []image.Rectangle{image.Rect(inner.Min.X, min(inner.Min.Y+1, inner.Max.Y), inner.Max.X, inner.Max.Y)}
-			},
-		})
-		q.syncElements()
-	}
-	return q.group.Element()
-}
+func (q *queueDrawer) Element() scene.Element { return q.group.Element() }
 
-func (q *queueDrawer) syncElements() {
-	if q.group == nil {
-		return
-	}
-	var items []scene.Item
-	if q.Editing() {
-		items = []scene.Item{{Element: q.editor.Element(), Size: layout.Flex(1)}}
-	}
-	if err := q.group.Set(items...); err != nil {
+func (q *queueDrawer) showBody(body scene.Element) {
+	if err := q.group.Set(scene.Item{Element: body}); err != nil {
 		panic(err)
+	}
+	if body.Alive() {
+		if err := body.RequestFocusFirst(); err != nil && !errors.Is(err, scene.ErrUnavailable) {
+			panic(err)
+		}
 	}
 }
 
 func (q *queueDrawer) Set(snapshot authoring.QueueSnapshot) {
-	q.hovered = queueTarget{}
-	q.press.cancel()
-	selected, hasSelected := q.selectedEntry()
 	entries := snapshot.Waiting()
-	editingIndex := -1
-	if q.Editing() {
-		editingIndex = queueEntryIndex(entries, q.editingEntry.ID)
-		if editingIndex >= 0 && entries[editingIndex].SessionID != q.editingEntry.SessionID {
-			editingIndex = -1
-		}
-	}
-	retainsEditor := editingIndex >= 0 && entries[editingIndex].Held &&
-		entries[editingIndex].CommandID == q.editingEntry.CommandID
-	if !retainsEditor {
-		q.Element().Invalidate()
-	}
-	q.entries = entries
-	if q.Editing() && editingIndex < 0 {
-		if err := q.releaseEdit(); err != nil && !errors.Is(err, authoring.ErrEntryNotFound) {
-			q.notice = err.Error()
-		}
-	}
-	if len(entries) == 0 {
-		q.selected = 0
-		q.scroll.ToTop()
+	q.list.SetItems(entries)
+	if !q.Editing() {
 		return
 	}
-	q.selected = min(q.selected, len(entries)-1)
-	if hasSelected {
-		if index := queueEntryIndex(entries, selected.ID); index >= 0 {
-			q.selected = index
+	for _, entry := range entries {
+		if entry.ID == q.editingEntry.ID && entry.SessionID == q.editingEntry.SessionID {
+			// A committed update releases the hold even if dispatch later fails.
+			if !entry.Held {
+				q.endEdit()
+			}
+			return
 		}
+	}
+	if err := q.releaseEdit(); err != nil && !errors.Is(err, authoring.ErrEntryNotFound) {
+		q.notice = err.Error()
 	}
 }
 
@@ -190,49 +113,23 @@ func (q *queueDrawer) ResetNotice() { q.notice = "" }
 
 func (q *queueDrawer) Editing() bool { return q.editingEntry != nil }
 
-func (q *queueDrawer) Handle(event input.Event) bool {
-	if key, ok := event.(input.Key); ok && key.Down() {
-		q.press.cancel()
-		return q.handleKey(key)
-	}
-	if mouse, ok := event.(input.Mouse); ok {
-		return q.handleMouse(mouse)
-	}
-	if q.Editing() {
-		return false
-	}
-	return false
-}
-
 func (q *queueDrawer) handleKey(key input.Key) bool {
 	if q.Editing() {
 		return q.handleEditKey(key)
 	}
 	if key.Is(input.Enter, input.Ctrl) {
-		q.sendSelected()
+		q.actOnSelection(queueSend)
 		return true
 	}
 	if key.Code == input.Character {
 		return q.handleCommandKey(key)
 	}
 	switch key.Code {
-	case input.Up:
-		q.moveSelection(-1)
-		return true
-	case input.Down:
-		q.moveSelection(1)
-		return true
-	case input.Home:
-		q.selectIndex(0)
-		return true
-	case input.End:
-		q.selectIndex(len(q.entries) - 1)
-		return true
 	case input.Delete, input.Backspace:
-		q.removeSelected()
+		q.actOnSelection(queueRemove)
 		return true
 	case input.Enter:
-		q.beginEdit()
+		q.actOnSelection(queueEdit)
 		return true
 	default:
 		return false
@@ -245,21 +142,21 @@ func (q *queueDrawer) handleCommandKey(key input.Key) bool {
 	}
 	switch key.Rune {
 	case 'q':
-		q.dismiss()
+		q.actions.Dismiss()
 	case 'j':
-		q.moveSelection(1)
+		q.list.Move(1)
 	case 'k':
-		q.moveSelection(-1)
+		q.list.Move(-1)
 	case 'J':
 		q.moveSelected(1)
 	case 'K':
 		q.moveSelected(-1)
 	case 'e':
-		q.beginEdit()
+		q.actOnSelection(queueEdit)
 	case 'x':
-		q.removeSelected()
+		q.actOnSelection(queueRemove)
 	case 's':
-		q.sendSelected()
+		q.actOnSelection(queueSend)
 	default:
 		return false
 	}
@@ -267,127 +164,60 @@ func (q *queueDrawer) handleCommandKey(key input.Key) bool {
 }
 
 func (q *queueDrawer) handleEditKey(key input.Key) bool {
-	if key.Code == input.Esc {
-		q.cancelEdit()
-		return true
-	}
-	action, _ := q.keys.Action(key.Chord())
-	if action == cancelRun && q.editor.Controller().Empty() {
-		q.cancelEdit()
-		return true
-	}
-	if key.Code == input.Enter {
-		switch {
-		case key.Mods == input.Ctrl:
-			q.saveEdit(promoteNow)
-		case action == insertNewline || key.Mods == input.Shift || key.Mods == input.Alt:
-			q.editor.Controller().Insert("\n")
-		default:
-			q.saveEdit(stayQueued)
-		}
-		return true
-	}
-	return false
-}
-
-func (q *queueDrawer) handleMouse(mouse input.Mouse) bool {
-	if q.Editing() {
-		q.press.cancel()
+	if key.Code != input.Enter {
 		return false
 	}
-	switch mouse.Action {
-	case input.MouseCancel:
-		q.press.cancel()
-		return true
-	case input.MouseLeave:
-		q.hovered = queueTarget{}
-		return false
-	case input.WheelUp:
-		q.press.cancel()
-		q.moveSelection(-1)
-		return true
-	case input.WheelDown:
-		q.press.cancel()
-		q.moveSelection(1)
-		return true
-	}
-	return q.handlePointer(mouse, q.hitAt(mouse.Pos))
-}
-
-func (q *queueDrawer) handlePointer(mouse input.Mouse, target queueTarget) bool {
-	switch mouse.Action {
-	case input.MouseMove:
-		q.hovered = target
-	case input.MouseDown:
-		q.press.cancel()
-		if mouse.Button != input.ButtonLeft {
-			return false
-		}
-		q.hovered = target
-		if target.kind != queueTargetNone {
-			q.press.begin(target)
-		}
-	case input.MouseDrag:
-		pressed, held := q.press.pressed()
-		if !mouse.Drags(input.ButtonLeft) || !held {
-			q.press.cancel()
-			return false
-		}
-		if target != pressed {
-			q.press.drag()
-		}
-		q.hovered = target
-	case input.MouseUp:
-		if !mouse.Releases(input.ButtonLeft) {
-			q.press.cancel()
-			return false
-		}
-		pressed, click := q.press.release()
-		q.hovered = target
-		if click && target == pressed {
-			q.activate(target)
-		}
+	action, _ := q.keys.ActionFor(key)
+	switch {
+	case key.Mods == input.Ctrl:
+		q.saveEdit(promoteNow)
+	case action == insertNewline || key.Mods == input.Shift || key.Mods == input.Alt:
+		q.editor.Controller().Insert("\n")
+	default:
+		q.saveEdit(stayQueued)
 	}
 	return true
 }
 
-func (q *queueDrawer) Closed() {
-	_ = q.releaseEdit()
-	q.hovered = queueTarget{}
-	q.press.cancel()
+func (q *queueDrawer) actOnSelection(action keymap.Action) {
+	if entry, ok := q.list.Current(); ok {
+		q.perform(entry, action)
+	}
 }
 
-func (q *queueDrawer) selectedEntry() (authoring.QueueEntry, bool) {
-	if q.selected < 0 || q.selected >= len(q.entries) {
-		return authoring.QueueEntry{}, false
+func (q *queueDrawer) perform(entry authoring.QueueEntry, action keymap.Action) {
+	switch action {
+	case queueEdit:
+		q.beginEdit(entry)
+	case queueSend:
+		if err := q.actions.SendNow(entry.ID); err != nil {
+			q.notice = err.Error()
+			return
+		}
+		q.notice = promoteNow.notice()
+	case queueRemove:
+		if err := q.actions.Remove(entry.ID); err != nil {
+			q.notice = err.Error()
+			return
+		}
+		q.notice = "queued prompt removed"
 	}
-	return q.entries[q.selected], true
 }
 
-func (q *queueDrawer) selectIndex(index int) {
-	if len(q.entries) == 0 {
-		return
-	}
-	q.selected = min(max(index, 0), len(q.entries)-1)
-	q.hovered = queueTarget{}
-}
-
-func (q *queueDrawer) moveSelection(delta int) { q.selectIndex(q.selected + delta) }
-
-func (q *queueDrawer) beginEdit() {
-	entry, ok := q.selectedEntry()
-	if !ok {
-		return
-	}
+func (q *queueDrawer) beginEdit(entry authoring.QueueEntry) {
 	if err := q.actions.BeginEdit(entry); err != nil {
 		q.notice = err.Error()
 		return
 	}
 	q.editingEntry = new(entry)
-	q.editingMessage = entry.Message.Clone()
-	q.editor.Controller().SetText(entry.Message.Text)
-	q.syncElements()
-	_ = q.editor.Element().RequestFocusFirst()
+	q.editor = kit.NewEditor(kit.EditorConfig{
+		Behavior: base.EditorConfig{
+			Initial: entry.Message.Text, MaxRows: queueEditorMaxRows,
+			Keys: q.keys, Clipboard: q.clipboard, Placeholder: "Edit queued prompt",
+		},
+		Scope: q.theme.Scope(), Glyphs: q.glyphs, Prompt: q.glyphs.Marker + " ",
+	})
+	q.showBody(q.editor.Element())
 	q.notice = ""
 }
 
@@ -404,16 +234,14 @@ func (q *queueDrawer) releaseEdit() error {
 		return nil
 	}
 	entry := *q.editingEntry
-	q.cancelEditState()
+	q.endEdit()
 	return q.actions.CancelEdit(entry)
 }
 
-func (q *queueDrawer) cancelEditState() {
+func (q *queueDrawer) endEdit() {
 	q.editingEntry = nil
-	q.editingMessage = authoring.Message{}
-	q.editor.Controller().Clear()
-	q.syncElements()
-	_ = q.Element().RequestFocus()
+	q.editor = nil
+	q.showBody(q.list.Element())
 }
 
 type queuedEditDisposition uint8
@@ -435,30 +263,17 @@ func (q *queueDrawer) saveEdit(disposition queuedEditDisposition) {
 		return
 	}
 	entry := *q.editingEntry
-	message := q.editingMessage.Clone()
+	message := entry.Message.Clone()
 	message.Text = q.editor.Controller().Text()
 	if err := q.actions.SaveEdit(entry, message, disposition); err != nil {
 		q.notice = err.Error()
 		return
 	}
-	q.cancelEditState()
 	q.notice = disposition.notice()
 }
 
-func (q *queueDrawer) removeSelected() {
-	entry, ok := q.selectedEntry()
-	if !ok {
-		return
-	}
-	if err := q.actions.Remove(entry.ID); err != nil {
-		q.notice = err.Error()
-		return
-	}
-	q.notice = "queued prompt removed"
-}
-
 func (q *queueDrawer) moveSelected(offset int) {
-	entry, ok := q.selectedEntry()
+	entry, ok := q.list.Current()
 	if !ok {
 		return
 	}
@@ -469,58 +284,4 @@ func (q *queueDrawer) moveSelected(offset int) {
 		return
 	}
 	q.notice = "queued prompt reordered"
-}
-
-func (q *queueDrawer) sendSelected() {
-	entry, ok := q.selectedEntry()
-	if ok {
-		q.send(entry.ID)
-	}
-}
-
-func (q *queueDrawer) send(id authoring.QueueEntryID) {
-	if err := q.actions.SendNow(id); err != nil {
-		q.notice = err.Error()
-		return
-	}
-	q.notice = "queued prompt promoted for immediate send"
-}
-
-func (q *queueDrawer) dismiss() { q.actions.Dismiss() }
-
-func (q *queueDrawer) activate(target queueTarget) {
-	if queueEntryIndex(q.entries, target.id) < 0 {
-		return
-	}
-	q.selectID(target.id)
-	switch target.kind {
-	case queueTargetRow:
-	case queueTargetSend:
-		q.sendSelected()
-	case queueTargetEdit:
-		q.beginEdit()
-	case queueTargetRemove:
-		q.removeSelected()
-	case queueTargetNone:
-	}
-}
-
-func (q *queueDrawer) selectID(id authoring.QueueEntryID) {
-	if index := queueEntryIndex(q.entries, id); index >= 0 {
-		q.selectIndex(index)
-	}
-}
-
-func (q *queueDrawer) hitAt(point image.Point) queueTarget {
-	hits := q.presentation.Value().hits
-	for _, hit := range slices.Backward(hits) {
-		if point.In(hit.area) {
-			return hit.target
-		}
-	}
-	return queueTarget{}
-}
-
-func queueEntryIndex(entries []authoring.QueueEntry, id authoring.QueueEntryID) int {
-	return slices.IndexFunc(entries, func(entry authoring.QueueEntry) bool { return entry.ID == id })
 }

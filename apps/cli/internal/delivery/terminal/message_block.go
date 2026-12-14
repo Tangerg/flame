@@ -2,13 +2,13 @@ package terminal
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/extensions/latex"
 	"github.com/Tangerg/oolong/extensions/markdown"
+	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -48,36 +48,20 @@ func newUserMessageBlock(theme kit.Theme, speaker, body string) *userMessageBloc
 	}
 }
 
-func (u *userMessageBlock) HeightForWidth(width int) int {
-	innerWidth, _ := u.geometry(width)
-	return u.message.HeightForWidth(innerWidth)
+func (u *userMessageBlock) view(width int) kit.Framed {
+	box := u.box
+	if width <= box.Overhead().X {
+		box.Padding = layout.Inset{}
+	}
+	return kit.Framed{Box: box, Body: u.message}
 }
 
+func (u *userMessageBlock) HeightForWidth(width int) int { return u.view(width).HeightForWidth(width) }
 func (u *userMessageBlock) Draw(view grid.View) {
 	width, _ := view.Size()
-	if _, inset := u.geometry(width); inset == 0 {
-		u.message.Draw(view)
-		return
-	}
-	u.message.Draw(u.box.Draw(view))
+	u.view(width).Draw(view)
 }
-
-func (u *userMessageBlock) Rows(width int) []text.Row {
-	innerWidth, inset := u.geometry(width)
-	rows := u.message.Rows(innerWidth)
-	for index := range rows {
-		rows[index].Offset += inset
-	}
-	return rows
-}
-
-func (u *userMessageBlock) geometry(width int) (innerWidth, inset int) {
-	overhead := u.box.Overhead().X
-	if width <= overhead {
-		return max(width, 1), 0
-	}
-	return width - overhead, userMessageInset
-}
+func (u *userMessageBlock) Rows(width int) []text.Row { return u.view(width).Rows(width) }
 
 type markdownBlock struct {
 	theme      kit.Theme
@@ -85,10 +69,8 @@ type markdownBlock struct {
 	details    entryDisclosure
 	doc        *markdown.Snapshot
 	source     string
-	look       markdown.Look
-	diagnostic *text.Block
-	cancel     func()
-	images     []*terminalImageBlock
+	render     content.Renderer
+	diagnostic kit.Stack
 }
 
 func newMarkdownBlock(theme kit.Theme, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
@@ -97,12 +79,31 @@ func newMarkdownBlock(theme kit.Theme, look markdown.Look, speaker string, kind 
 		details = disclosureExpanded
 		look.Text, look.Strong = theme.Muted, theme.Subtle
 	}
-	return &markdownBlock{theme: theme, speaker: speaker, look: look, details: details}
+	return &markdownBlock{theme: theme, speaker: speaker, render: look.Renderer(), details: details}
 }
 
 func (m *markdownBlock) setSource(ctx context.Context, source string) {
+	if m.doc != nil && source == m.source {
+		return
+	}
 	m.source = source
-	m.setSnapshot(markdown.Render(ctx, source, m.look))
+	var earlier grid.Drawable
+	if m.doc != nil {
+		earlier = m.doc
+	}
+	body, err := m.render(ctx, source, earlier)
+	m.doc = nil
+	if body != nil {
+		snapshot, ok := body.(*markdown.Snapshot)
+		if !ok {
+			panic("terminal: markdown renderer returned a foreign body")
+		}
+		m.doc = snapshot
+	}
+	m.diagnostic = nil
+	if err != nil {
+		m.report(err)
+	}
 }
 
 func (m *markdownBlock) heading() text.Line {
@@ -115,75 +116,32 @@ func (m *markdownBlock) heading() text.Line {
 	return text.Of(m.speaker, m.theme.Strong)
 }
 
-func (m *markdownBlock) setSnapshot(snapshot *markdown.Snapshot, err error) {
-	m.doc = snapshot
-	m.diagnostic = nil
-	if err != nil {
-		var lines []text.Line
-		for line := range strings.SplitSeq(err.Error(), "\n") {
-			lines = append(lines, text.Of(line, m.theme.Danger))
-		}
-		m.diagnostic = text.NewBlock(text.BlockConfig{Lines: lines, Wrap: true})
+func (m *markdownBlock) report(err error) {
+	var lines []text.Line
+	for line := range strings.SplitSeq(err.Error(), "\n") {
+		lines = append(lines, text.Of(line, m.theme.Danger))
 	}
+	m.diagnostic = append(m.diagnostic, text.NewBlock(text.BlockConfig{Lines: lines, Wrap: true}))
 }
 
-func (m *markdownBlock) Close() error {
-	if m.cancel != nil {
-		m.cancel()
-		m.cancel = nil
-	}
-	m.doc = nil
-	var err error
-	for _, image := range m.images {
-		err = errors.Join(err, image.Close())
-	}
-	m.images = nil
-	return err
-}
-
-func (m *markdownBlock) HeightForWidth(width int) int {
+func (m *markdownBlock) view() kit.Stack {
+	heading := kit.Split{Start: m.heading()}
 	if m.details == disclosureCollapsed {
-		return 1
+		return kit.Stack{heading}
 	}
-	innerWidth := max(width-2, 1)
-	rows := layout.Sum(1, m.doc.HeightForWidth(innerWidth), 1)
+	var blocks kit.Stack
+	if m.doc != nil {
+		blocks = append(blocks, m.doc)
+	}
 	if m.diagnostic != nil {
-		rows = layout.Sum(rows, m.diagnostic.HeightForWidth(innerWidth))
+		blocks = append(blocks, m.diagnostic)
 	}
-	return rows
+	return kit.Stack{heading, kit.Indent{Body: blocks, Left: 2}, kit.Gap(1)}
 }
 
-func (m *markdownBlock) Draw(view grid.View) {
-	width, height := view.Size()
-	if width <= 0 || height <= 0 {
-		return
-	}
-	m.heading().Draw(view, 0, 0)
-	if m.details == disclosureCollapsed {
-		return
-	}
-	m.doc.Draw(view.Sub(grid.Area(2, 1, max(width-2, 0), max(height-2, 0))))
-	if m.diagnostic != nil {
-		y := 1 + m.doc.HeightForWidth(max(width-2, 1))
-		m.diagnostic.Draw(view.Sub(grid.Area(2, y, max(width-2, 0), max(height-y-1, 0))))
-	}
-}
-
-func (m *markdownBlock) Rows(width int) []text.Row {
-	rows := []text.Row{{Content: m.heading()}}
-	if m.details == disclosureCollapsed {
-		return rows
-	}
-	body := m.doc.Rows(max(width-2, 1))
-	if m.diagnostic != nil {
-		body = append(body, m.diagnostic.Rows(max(width-2, 1))...)
-	}
-	for _, row := range body {
-		row.Offset += 2
-		rows = append(rows, row)
-	}
-	return append(rows, text.Row{})
-}
+func (m *markdownBlock) HeightForWidth(width int) int { return m.view().HeightForWidth(width) }
+func (m *markdownBlock) Draw(view grid.View)          { m.view().Draw(view) }
+func (m *markdownBlock) Rows(width int) []text.Row    { return m.view().Rows(width) }
 
 func markdownLook(theme kit.Theme, locale string, syntax highlight.Renderer) markdown.Look {
 	look := markdown.Look{
@@ -194,7 +152,7 @@ func markdownLook(theme kit.Theme, locale string, syntax highlight.Renderer) mar
 		Marker: theme.Accent, Rule: theme.Divider,
 		Glyphs: markdown.GlyphsFor(locale),
 	}
-	look.RenderCode = markdownFences(syntax, nil)
+	look.RenderCode = markdownFences(syntax)
 	look.RenderMath = func(_ context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
 		formula := latex.Render(source, latex.Look{Text: theme.Text, Rule: theme.Subtle, Error: theme.Danger, Glyphs: latex.GlyphsFor(locale)})
 		return formula, formula.Err()

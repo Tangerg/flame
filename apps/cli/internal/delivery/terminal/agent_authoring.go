@@ -61,9 +61,27 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 	current := a.agentDraftCurrent(d)
 	slot := latestSlot()
 	const title = "Attach local file"
-	chooser := newPickerDialog(pickerDialogConfig[attachment.PathMatch]{
+	var chooser *pickerDialog[attachment.PathMatch]
+	search := func(query string) {
+		chooser.picker.SetItems(nil)
+		chooser.dialog.SetTitle(title + " · searching")
+		a.tasks.session(slot, func(ctx context.Context) ([]attachment.PathMatch, error) {
+			return resolver.Complete(ctx, query)
+		}, func(matches []attachment.PathMatch, err error) {
+			if !chooser.dialog.Open() {
+				return
+			}
+			if err != nil {
+				chooser.dialog.SetTitle(title + " · " + statusLineText(err.Error()))
+				return
+			}
+			chooser.dialog.SetTitle(title)
+			chooser.picker.SetItems(matches)
+		})
+	}
+	chooser = newPickerDialog(pickerDialogConfig[attachment.PathMatch]{
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
-		title: title, search: "search local files",
+		title: title, search: "search local files", queryChanged: search,
 		where:     layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		label:     func(match attachment.PathMatch) string { return match.Path },
 		detail:    func(match attachment.PathMatch) string { return match.Detail },
@@ -79,25 +97,8 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 			}
 		},
 	})
-	chooser.picker.search = func(query string) {
-		chooser.picker.SetItems(nil)
-		chooser.dialog.Controller().SetTitle(title + " · searching")
-		a.tasks.session(slot, func(ctx context.Context) ([]attachment.PathMatch, error) {
-			return resolver.Complete(ctx, query)
-		}, func(matches []attachment.PathMatch, err error) {
-			if !chooser.dialog.Open() {
-				return
-			}
-			if err != nil {
-				chooser.dialog.Controller().SetTitle(title + " · " + statusLineText(err.Error()))
-				return
-			}
-			chooser.dialog.Controller().SetTitle(title)
-			chooser.picker.SetItems(matches)
-		})
-	}
 	d.inputDialog = chooser.dialog
 	chooser.show(nil)
-	chooser.picker.search("")
+	search("")
 	return nil
 }

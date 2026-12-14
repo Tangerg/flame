@@ -9,9 +9,9 @@ require (
 	github.com/Tangerg/frame v0.19.0
 	github.com/Tangerg/oolong/extensions/highlight v0.28.0
 	github.com/Tangerg/oolong/extensions/latex v0.31.1
-	github.com/Tangerg/oolong/extensions/markdown v0.32.2
+	github.com/Tangerg/oolong/extensions/markdown v0.33.0
 	github.com/Tangerg/oolong/extensions/mermaid v0.30.0
-	github.com/Tangerg/oolong/ui v0.35.0
+	github.com/Tangerg/oolong/ui v0.36.0
 	github.com/Tangerg/scope/httpguard v0.71.0
 	github.com/Tangerg/scope/tools v0.71.0
 	github.com/mattn/go-shellwords v1.0.17

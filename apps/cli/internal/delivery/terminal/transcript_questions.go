@@ -4,11 +4,12 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/oolong/ui/base"
 )
 
 type trackedQuestion struct {
 	runID string
-	id    transcriptEntryID
+	id    base.BlockID
 	block *questionBlock
 }
 
@@ -20,7 +21,7 @@ func (t *transcriptView) revealAnsweredQuestion(block conversation.Block) bool {
 	}
 	tracked.block.setQuestion(*block.Question)
 	t.projectEntry(tracked.id)
-	t.settleEntry(tracked.id)
+	t.content.Complete(tracked.id)
 	delete(t.pendingQuestions, key)
 	return true
 }
@@ -30,7 +31,7 @@ func (t *transcriptView) finishPendingQuestions(runID string) {
 		if runID != "" && question.runID != runID {
 			continue
 		}
-		t.settleEntry(question.id)
+		t.content.Complete(question.id)
 		delete(t.pendingQuestions, key)
 	}
 }
@@ -52,7 +53,7 @@ func (t *transcriptView) reconcilePendingQuestions(interrupts []conversation.Int
 		if _, remainsOpen := open[key]; remainsOpen {
 			continue
 		}
-		t.settleEntry(question.id)
+		t.content.Complete(question.id)
 		delete(t.pendingQuestions, key)
 	}
 	return nil

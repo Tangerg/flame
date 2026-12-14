@@ -3,13 +3,13 @@ package terminal
 import (
 	"errors"
 	"fmt"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -371,7 +371,7 @@ func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields ques
 		return candidate
 	}
 	form.Behavior.Check = func() error { candidate := collect(); _, err := candidate.values(); return err }
-	var dialog *presentationDialog
+	var dialog *base.Dialog
 	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
 		if p.questionnaire == review && p.questionDialog == dialog {
 			*response = collect()
@@ -383,7 +383,7 @@ func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields ques
 	leave := func() {
 		if p.questionnaire == review && p.questionDialog == dialog {
 			if !p.canGoBack() {
-				p.park(dialog, dressed)
+				p.park(dialog)
 				return
 			}
 			*response = collect()
@@ -397,10 +397,10 @@ func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields ques
 	if response.field.Kind != conversation.QuestionSingle {
 		title += " · empty skips"
 	}
-	dialog = newPresentationDialog(p.stack, kit.DialogConfig{
+	dialog = p.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   title,
-			Content: formNavigation(dressed.Element(), leave),
+			Content: dressed.Element(), CloseRequest: leave,
 		},
 		Scope:  p.theme.Scope(),
 		Glyphs: p.glyphs,

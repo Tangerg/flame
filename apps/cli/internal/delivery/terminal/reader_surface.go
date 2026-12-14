@@ -31,8 +31,8 @@ func followsTopic(topics ...protocol.RuntimeTopic) func(changefeed.Event) bool {
 
 type readerSurface struct {
 	pane         *readerPane
-	dialog       *presentationDialog
-	searchDialog *presentationDialog
+	dialog       *base.Dialog
+	searchDialog *base.Dialog
 	searchField  *base.Text
 	shown        *readerQuery
 	source       *toolBlock
@@ -56,16 +56,15 @@ type readerSurfaceConfig struct {
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message}
 	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.loop.Clipboard())
-	r.dialog = newPresentationDialog(cfg.stack, kit.DialogConfig{
+	r.dialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Reader",
-			Content: r.pane.Element(),
+			Content: r.pane.Element(), Dismissed: r.releaseDocument,
 		},
 		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
 		Where:  layout.Placement{},
 	})
-	r.pane.dismiss = r.dismiss
 	r.pane.openSearch = func() {
 		if r.dialog.Open() {
 			r.searchField.SetText("")
@@ -94,10 +93,10 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	}
 
 	dressed := kit.NewForm(form)
-	r.searchDialog = newPresentationDialog(cfg.stack, kit.DialogConfig{
+	r.searchDialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Search reader",
-			Content: formNavigation(dressed.Element(), func() { r.searchDialog.Dismiss() }),
+			Content: dressed.Element(),
 		},
 		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
@@ -108,8 +107,11 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 }
 
 func (r *readerSurface) listenForSearch() {
-	r.tasks.operations.Go(readerSearchOperation, func(ctx context.Context, lease *operationLease) {
-		r.pane.search.listen(ctx, r.tasks, lease, func() *base.Transcript { return r.pane.content }, r.pane.acceptSearch)
+	r.tasks.watchSearch(readerSearchOperation, &r.pane.search, func() *base.Transcript { return r.pane.content }, func(update base.SearchUpdate) {
+		r.pane.problem = ""
+		if update.Err != nil {
+			r.pane.problem = "search: " + update.Err.Error()
+		}
 	})
 }
 
@@ -162,7 +164,7 @@ func (r *readerSurface) observe(tool *toolBlock) {
 	}
 	r.source = tool
 	tool.onChange = func() {
-		r.replace(tool.readerDocument(), r.pane.refreshPlacement())
+		r.replace(tool.readerDocument(), readerKeepsPlace)
 	}
 }
 
@@ -175,12 +177,12 @@ func (r *readerSurface) restoreSource(tool *toolBlock) {
 		return
 	}
 	r.observe(tool)
-	r.replace(tool.readerDocument(), r.pane.refreshPlacement())
+	r.replace(tool.readerDocument(), readerKeepsPlace)
 }
 
 func (r *readerSurface) replace(document readerDocument, placement readerPlacement) {
 	r.pane.replace(document, placement)
-	r.dialog.Controller().SetDescription(r.pane.title)
+	r.dialog.SetDescription(r.pane.title)
 }
 
 func (r *readerSurface) showing(query *readerQuery) bool {
@@ -189,7 +191,7 @@ func (r *readerSurface) showing(query *readerQuery) bool {
 
 func (r *readerSurface) update(query *readerQuery, document readerDocument) {
 	if r.showing(query) {
-		r.replace(document, r.pane.refreshPlacement())
+		r.replace(document, readerKeepsPlace)
 	}
 }
 
@@ -228,11 +230,10 @@ func (r *readerSurface) releaseDocument() {
 		r.source.onChange = nil
 		r.source = nil
 	}
-	r.pane.interruptSelectionGesture()
+	r.pane.selection.Done()
 }
 
 func (r *readerSurface) dismiss() {
-	r.releaseDocument()
 	r.searchDialog.Dismiss()
 	r.dialog.Dismiss()
 }
