@@ -253,7 +253,7 @@ export function createVisualRuntimeTransport(
     TransportRequest["id"],
     { topics: RuntimeSubscribeRequest["topics"]; signal?: AbortSignal }
   >();
-  const eventStreamMetadata = { eventStream: { cursor: undefined } };
+  const eventStreamMetadata = { eventStream: { cursor: undefined, idSet: false } };
   let sequence = 0;
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
   const publish = (type: "plugins.dataChanged" | "files.changed") => {

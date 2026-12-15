@@ -15,7 +15,10 @@ export interface TransportResponseMetadata {
 }
 
 export interface TransportMessageMetadata extends TransportResponseMetadata {
-  readonly eventStream?: { readonly cursor: string | undefined };
+  readonly eventStream?: {
+    readonly cursor: string | undefined;
+    readonly idSet: boolean;
+  };
 }
 
 export type TransportEvent =

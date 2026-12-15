@@ -143,16 +143,25 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     let readFailure: { error: unknown } | undefined;
     let parsedEvent: TransportEvent | undefined;
     let consumption: Promise<void> | undefined;
+    let cursor: string | undefined;
     const parser = createParser({
+      onId(id) {
+        cursor = id;
+      },
       onEvent(event) {
-        const msg = admitStreamFrame(event, maximumEventStreamFrameBytes, metadata.requestId);
+        const msg = admitStreamFrame(
+          event,
+          cursor,
+          maximumEventStreamFrameBytes,
+          metadata.requestId,
+        );
         const consumed = method === "plugins.stream" ? Promise.withResolvers<void>() : undefined;
         consumption = consumed?.promise;
         parsedEvent = {
           type: "message",
           message: msg,
           requestRpcId: requestId,
-          metadata: { ...metadata, eventStream: { cursor: event.id } },
+          metadata: { ...metadata, eventStream: { cursor, idSet: event.id !== undefined } },
           ...(consumed
             ? {
                 consumed: (delivery: Promise<void>) => {

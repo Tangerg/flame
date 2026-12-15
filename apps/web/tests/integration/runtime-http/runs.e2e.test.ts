@@ -272,8 +272,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         const event = frame.message.params as RunEvent;
         if (runEventIsReplayable(event.event.type)) committed = event.eventId;
         else {
-          expect(committed).toBeTruthy();
-          expect(frame.metadata?.eventStream?.cursor).toBe(committed);
+          // Drain the Run so session deletion cannot mask a cursor failure.
+          expect.soft(committed).toBeTruthy();
+          expect.soft(frame.metadata?.eventStream?.cursor).toBe(committed);
+          expect.soft(frame.metadata?.eventStream?.idSet).toBe(false);
           previews++;
         }
       }
@@ -378,6 +380,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       fault: "an omitted replay cursor",
       path: "$.id",
       change: (frame: string) => frame.replace(sseCursorLine, ""),
+    },
+    {
+      fault: "a matching cursor carried only by a preceding control block",
+      path: "$.id",
+      change: (frame: string) => frame.replace(sseCursorLine, "$&\n"),
     },
     {
       fault: "a different event name",

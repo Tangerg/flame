@@ -181,7 +181,11 @@ export function streamRunEvents(options: RunEventStreamOptions = {}) {
             return;
           }
           const frame = metadata?.eventStream;
-          if (frame && runEventIsReplayable(event.event.type) && frame.cursor !== event.eventId) {
+          if (
+            frame &&
+            runEventIsReplayable(event.event.type) &&
+            (!frame.idSet || frame.cursor !== event.eventId)
+          ) {
             stream.fail(
               new RpcProtocolError(
                 "event-stream frame",

@@ -113,7 +113,9 @@ and limits on creation. Use HTTPS for bearer credentials outside loopback.
 `maximumEventStreamFrameBytes` limits each SSE JSON-RPC envelope, excluding
 field prefixes and delimiters. Replayable events must carry their matching
 SSE IDs. Custom transports mark stream frames with
-`TransportMessageMetadata.eventStream`.
+`TransportMessageMetadata.eventStream`. Its `cursor` is the effective last
+event ID, including one inherited from an earlier block. Set `idSet` only
+when this block carried a valid ID field, including an explicit reset.
 
 Cancellation preserves the signal reason as the cause of `RpcCancellationError`.
 Await `client.close()` to release streams and join transport and consumer work.

@@ -11,6 +11,7 @@ const sseMessageEvent = "message";
 
 export function admitStreamFrame(
   event: EventSourceMessage,
+  cursor: string | undefined,
   maximumFrameBytes: number | undefined,
   requestId: string | undefined,
 ): RpcMessage {
@@ -29,7 +30,6 @@ export function admitStreamFrame(
     throw invalid("$.event", "must use the default event name");
   const message = parseRpcMessage(event.data);
   if (!message) throw invalid("$", "must contain a valid JSON-RPC envelope");
-  const cursor = event.id;
   if (cursor && isResponse(message)) throw invalid("$.id", "is only valid on event notifications");
   return message;
 }
