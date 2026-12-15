@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
@@ -19,8 +20,8 @@ var (
 	errIDRequired           = errors.New("schedule: id is required")
 	ErrRevisionRequired     = errors.New("schedule: expected revision is required")
 	ErrInstructionsRequired = errors.New("schedule: instructions is required")
-	ErrInvalidProject       = errors.New("schedule: invalid project")
-	ErrInvalidCron          = errors.New("schedule: invalid cron")
+	ErrInvalidProject       = errkind.New("schedule: invalid project")
+	ErrInvalidCron          = errkind.New("schedule: invalid cron")
 )
 
 type Draft struct {

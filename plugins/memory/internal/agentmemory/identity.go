@@ -2,11 +2,11 @@ package agentmemory
 
 import (
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
 
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -23,7 +23,7 @@ var itemIDPattern = fmt.Sprintf(
 	itemIDHexCharacters,
 )
 
-var errInvalidItemID = errors.New("agentmemory: invalid Item identity")
+var errInvalidItemID = errkind.New("agentmemory: invalid Item identity")
 
 type ItemID struct{ text string }
 
@@ -37,7 +37,7 @@ func ParseItemID(raw string) (ItemID, error) {
 		return ItemID{}, fmt.Errorf("%w: identity is not framed with %q", errInvalidItemID, ItemIDPrefix)
 	}
 	if err := identity.ValidateLowercaseHex(digest, itemIDHexCharacters); err != nil {
-		return ItemID{}, fmt.Errorf("%w: identity %w", errInvalidItemID, err)
+		return ItemID{}, errInvalidItemID.Wrap(err)
 	}
 	return ItemID{text: raw}, nil
 }

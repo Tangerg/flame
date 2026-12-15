@@ -19,7 +19,7 @@ import (
 func prepareFeedback(in extension.FeedbackDraft) (framevalue.JSON, error) {
 	var draft observation.Draft
 	if err := in.Payload.Decode(&draft); err != nil {
-		return framevalue.JSON{}, errors.Join(observation.ErrInvalid, err)
+		return framevalue.JSON{}, observation.ErrInvalid.Wrap(err)
 	}
 	if err := draft.Validate(); err != nil {
 		return framevalue.JSON{}, err

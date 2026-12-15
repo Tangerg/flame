@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -24,7 +23,7 @@ func (s *ScheduleStore) ListPage(ctx context.Context, projectID, cursor string, 
 	if projectID != "" {
 		project, err := identity.ParseProject(projectID)
 		if err != nil {
-			return empty, fmt.Errorf("%w: %w", schedule.ErrInvalidProject, err)
+			return empty, schedule.ErrInvalidProject.Wrap(err)
 		}
 		scope = []string{project.String()}
 		predicates = append(predicates, "project_id = ?")

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Tangerg/flame/sdk/go/errkind"
 )
 
 const (
@@ -64,7 +66,7 @@ func Digest(content string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-var ErrInvalidFacts = errors.New("agentmemory: invalid facts")
+var ErrInvalidFacts = errkind.New("agentmemory: invalid facts")
 
 var ErrNotFound = errors.New("agentmemory: item not found")
 

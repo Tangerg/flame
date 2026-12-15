@@ -56,7 +56,7 @@ func NewObservation(capture Capture) (Observation, error) {
 		return Observation{}, ErrInvalid
 	}
 	if err := extension.ValidateInvocation(capture.Invocation); err != nil {
-		return Observation{}, errors.Join(ErrInvalid, err)
+		return Observation{}, ErrInvalid.Wrap(err)
 	}
 	if capture.Invocation.Origin != extension.Automatic || capture.Invocation.Parent != "" || capture.Invocation.Target.Scope != extension.ScopeInstallation {
 		return Observation{}, ErrInvalid

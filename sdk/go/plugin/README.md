@@ -120,6 +120,11 @@ command conflict. An interrupted call or an unclassified
 failure, including storage, commit and cancellation errors, leaves the outcome
 unknown. Callers never resend a possibly committed command automatically.
 
+When one validation error has both a category and a diagnostic cause, declare
+the category with `errkind.New` from `sdk/go/errkind` and return
+`category.Wrap(cause)`. A classifier can match the category with `errors.Is`.
+Use `errors.Join` for independent failures, such as a write and its cleanup.
+
 The backend owns its business database and command receipts. The same identity
 and input return the original outcome; a changed input under that identity is
 `frame.ErrConflict`. `EncodeReply` seals a success or refusal for storage and

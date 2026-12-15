@@ -1,10 +1,10 @@
 package observation
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -13,7 +13,7 @@ const (
 	Negative = "negative"
 )
 
-var ErrInvalid = errors.New("feedback: invalid observation")
+var ErrInvalid = errkind.New("feedback: invalid observation")
 
 type Draft struct {
 	Rating   string            `json:"rating,omitempty"`

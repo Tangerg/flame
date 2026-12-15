@@ -152,7 +152,7 @@ func buildMemoryTools(coordinator *coordination.Coordinator, db framesqlite.Data
 func memoryToolContext(ctx context.Context) (coordination.Location, string, error) {
 	scope, err := pluginsdk.ToolContextFromContext(ctx)
 	if err != nil {
-		return coordination.Location{}, "", errors.Join(coordination.ErrWorkspaceUnavailable, err)
+		return coordination.Location{}, "", coordination.ErrWorkspaceUnavailable.Wrap(err)
 	}
 	return coordination.Location{CWD: scope.WorkspaceCWD, Project: scope.Project}, scope.EmbeddingSpace, nil
 }

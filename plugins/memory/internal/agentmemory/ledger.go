@@ -93,7 +93,7 @@ func normalizeFactList(input []string, maximum int, collection string) ([]string
 		var err error
 		fact, err = normalizeContent(fact)
 		if err != nil {
-			return nil, fmt.Errorf("%w: invalid %s item: %w", ErrInvalidFacts, collection, err)
+			return nil, ErrInvalidFacts.Wrap(fmt.Errorf("invalid %s item: %w", collection, err))
 		}
 		if _, duplicate := seen[fact]; duplicate {
 			continue

@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/samber/lo"
 )
 
-var ErrWorkspaceUnavailable = errors.New("schedules: workspace is unavailable")
+var ErrWorkspaceUnavailable = errkind.New("schedules: workspace is unavailable")
 
 type ManagementStore interface {
 	Get(ctx context.Context, id string) (schedule.Schedule, error)
@@ -140,7 +141,7 @@ func (c *Coordinator) resolveCWD(cwd string) (string, error) {
 	}
 	resolved, err := c.paths.ResolveExistingDir(cwd)
 	if err != nil {
-		return "", fmt.Errorf("%w: resolve %q: %w", ErrWorkspaceUnavailable, cwd, err)
+		return "", ErrWorkspaceUnavailable.Wrap(fmt.Errorf("resolve %q: %w", cwd, err))
 	}
 	return resolved, nil
 }

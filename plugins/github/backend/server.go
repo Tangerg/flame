@@ -114,7 +114,7 @@ func toolQuery[P, R any](config pluginsdk.ToolConfig, call func(context.Context,
 	config.Effect = tool.EffectSafe
 	return pluginsdk.NewTool(config, func(ctx context.Context, input P) (R, error) {
 		result, err := call(ctx, input)
-		if _, refused := classify(err); err == nil || !refused {
+		if _, refused := frame.RefusalOf(pluginsdk.Refuse(err, classify)); !refused {
 			return result, err
 		}
 		return result, tool.FailureFromCause(tool.FailureKindRejected, err)

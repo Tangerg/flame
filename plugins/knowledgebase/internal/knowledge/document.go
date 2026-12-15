@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/scope/jsonschema"
@@ -30,7 +31,7 @@ const (
 )
 
 var (
-	ErrInvalidDocument  = errors.New("knowledge base: invalid document")
+	ErrInvalidDocument  = errkind.New("knowledge base: invalid document")
 	ErrRevisionConflict = errors.New("knowledge base: document revision changed")
 	ErrCapacity         = errors.New("knowledge base: document capacity reached")
 	ErrNotFound         = errors.New("knowledge base: document not found")
@@ -107,7 +108,7 @@ func validateContent(content Content) error {
 		}
 	}
 	if _, err := identity.ParseOptionalProject(content.Project); err != nil {
-		return errors.Join(ErrInvalidDocument, err)
+		return ErrInvalidDocument.Wrap(err)
 	}
 	return nil
 }

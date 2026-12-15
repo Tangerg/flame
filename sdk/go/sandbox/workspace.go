@@ -8,13 +8,14 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 
 var (
 	ErrShutdown    = errors.New("sandbox: workspace is shut down")
-	ErrUnavailable = errors.New("sandbox: command isolation is unavailable on this platform")
+	ErrUnavailable = errkind.New("sandbox: command isolation is unavailable on this platform")
 )
 
 type Config struct {

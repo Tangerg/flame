@@ -28,7 +28,7 @@ const (
 
 func checkBackend() error {
 	if _, err := os.Stat(sandboxExecPath); err != nil {
-		return fmt.Errorf("%w: %s: %w", ErrUnavailable, sandboxExecPath, err)
+		return ErrUnavailable.Wrap(fmt.Errorf("%s: %w", sandboxExecPath, err))
 	}
 	return nil
 }

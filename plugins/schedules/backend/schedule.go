@@ -86,7 +86,7 @@ func (in createScheduleArgs) draft(hostTimeZone func() (string, error)) (schedul
 	timeZone := in.TimeZone
 	if timeZone == "" {
 		if timeZone, err = hostTimeZone(); err != nil {
-			return schedule.Draft{}, fmt.Errorf("%s: %w: %w; set time_zone", createScheduleTool, schedule.ErrInvalidTimeZone, err)
+			return schedule.Draft{}, fmt.Errorf("%s: %w; set time_zone", createScheduleTool, schedule.ErrInvalidTimeZone.Wrap(err))
 		}
 	}
 	return schedule.Draft{

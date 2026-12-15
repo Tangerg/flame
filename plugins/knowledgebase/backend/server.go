@@ -244,7 +244,7 @@ func runProject(ctx context.Context) (string, error) {
 }
 
 func modelResult[T any](value T, err error) (T, error) {
-	if _, refused := classify(err); err == nil || !refused {
+	if _, refused := frame.RefusalOf(pluginsdk.Refuse(err, classify)); !refused {
 		return value, err
 	}
 	return value, tool.FailureFromCause(tool.FailureKindRejected, err)

@@ -10,12 +10,13 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-var ErrInvalidCursor = errors.New("pagination: cursor cannot continue this query")
+var ErrInvalidCursor = errkind.New("pagination: cursor cannot continue this query")
 
-var ErrInvalidCursorMaterial = errors.New("pagination: cursor material is invalid")
+var ErrInvalidCursorMaterial = errkind.New("pagination: cursor material is invalid")
 
 var ErrCursorTooLarge = errors.New("pagination: cursor exceeds maximum size")
 
@@ -52,7 +53,7 @@ func Encode(namespace string, filters []string, key []string) (string, error) {
 		if errors.Is(err, ErrTokenTooLarge) {
 			return "", ErrCursorTooLarge
 		}
-		return "", fmt.Errorf("%w: encode: %w", ErrInvalidCursorMaterial, err)
+		return "", ErrInvalidCursorMaterial.Wrap(fmt.Errorf("encode: %w", err))
 	}
 	return encoded, nil
 }
@@ -65,7 +66,7 @@ func Decode(cursor, namespace string, filters []string) ([]string, error) {
 		return nil, nil
 	}
 	if len(cursor) > identity.MaximumCursorCharacters {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidCursor, ErrCursorTooLarge)
+		return nil, ErrInvalidCursor.Wrap(ErrCursorTooLarge)
 	}
 	var decoded token
 	if err := DecodeToken(cursor, identity.MaximumCursorCharacters, &decoded); err != nil {

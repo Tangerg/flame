@@ -63,7 +63,7 @@ func (m *MemoryConsolidator) Prepare(ctx context.Context, sessionID identity.Ses
 		return nil, nil
 	}
 	if err := agentmemory.ValidateTarget(agentmemory.ScopeProject, project); err != nil {
-		return nil, errors.Join(ErrInvalidInput, err)
+		return nil, ErrInvalidInput.Wrap(err)
 	}
 	now := time.Now()
 	if messages.MessageCount >= minExtractionMessages {

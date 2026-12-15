@@ -3,13 +3,14 @@ package routing
 import (
 	"errors"
 
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/jsonschema"
 )
 
 var (
-	ErrInvalidPolicy    = errors.New("model router: invalid policy")
+	ErrInvalidPolicy    = errkind.New("model router: invalid policy")
 	ErrRevisionConflict = errors.New("model router: policy revision changed")
 	ErrRevisionLimit    = errors.New("model router: policy revision exhausted")
 )
@@ -50,14 +51,14 @@ func Restore(snapshot Snapshot) (Policy, error) {
 			return Policy{}, ErrInvalidPolicy
 		}
 		if err := rule.Use.Validate(); err != nil {
-			return Policy{}, errors.Join(ErrInvalidPolicy, err)
+			return Policy{}, ErrInvalidPolicy.Wrap(err)
 		}
 		if err := rule.Selection.ValidateExact(); err != nil {
-			return Policy{}, errors.Join(ErrInvalidPolicy, err)
+			return Policy{}, ErrInvalidPolicy.Wrap(err)
 		}
 		if rule.Ceiling != nil {
 			if err := (model.SelectionContext{Use: rule.Use, Limits: rule.Ceiling}).Validate(); err != nil {
-				return Policy{}, errors.Join(ErrInvalidPolicy, err)
+				return Policy{}, ErrInvalidPolicy.Wrap(err)
 			}
 		}
 		seen[rule.Use] = true

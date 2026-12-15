@@ -1,9 +1,7 @@
 package model
 
 import (
-	"errors"
-	"fmt"
-
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -14,9 +12,9 @@ const (
 )
 
 var (
-	ErrProviderIdentity        = errors.New("model selection: invalid provider identity")
-	ErrModelIdentity           = errors.New("model selection: invalid model identity")
-	ErrReasoningEffortIdentity = errors.New("model selection: invalid reasoning effort identity")
+	ErrProviderIdentity        = errkind.New("model selection: invalid provider identity")
+	ErrModelIdentity           = errkind.New("model selection: invalid model identity")
+	ErrReasoningEffortIdentity = errkind.New("model selection: invalid reasoning effort identity")
 )
 
 type ProviderIdentity struct{ value string }
@@ -86,9 +84,9 @@ func ValidateSelection(provider, model, reasoningEffort string) error {
 	return nil
 }
 
-func validateIdentity(value string, maximumCharacters int, identityError error) error {
+func validateIdentity(value string, maximumCharacters int, identityError *errkind.Kind) error {
 	if err := identity.ValidateText(value, maximumCharacters); err != nil {
-		return fmt.Errorf("%w: %w", identityError, err)
+		return identityError.Wrap(err)
 	}
 	return nil
 }

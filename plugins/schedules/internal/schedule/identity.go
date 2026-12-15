@@ -1,16 +1,15 @@
 package schedule
 
 import (
-	"errors"
-	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 const IDPrefix = "sch_"
 
-var ErrInvalidID = errors.New("schedule: invalid id")
+var ErrInvalidID = errkind.New("schedule: invalid id")
 
 type scheduleIdentity struct{ text string }
 
@@ -25,7 +24,7 @@ func (i scheduleIdentity) validate() error {
 
 func parseScheduleID(text string) (scheduleIdentity, error) {
 	if err := identity.ValidateResource("schedule", text, identity.MaximumResourceCharacters); err != nil {
-		return scheduleIdentity{}, fmt.Errorf("%w: %w", ErrInvalidID, err)
+		return scheduleIdentity{}, ErrInvalidID.Wrap(err)
 	}
 	if suffix, ok := strings.CutPrefix(text, IDPrefix); !ok || suffix == "" {
 		return scheduleIdentity{}, ErrInvalidID

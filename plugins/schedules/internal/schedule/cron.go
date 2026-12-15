@@ -1,17 +1,17 @@
 package schedule
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/robfig/cron/v3"
 )
 
 var fiveFieldCron = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)
 
-var ErrInvalidTimeZone = errors.New("schedule: invalid time zone")
+var ErrInvalidTimeZone = errkind.New("schedule: invalid time zone")
 
 const durableTimePrecision = time.Millisecond
 
@@ -36,14 +36,14 @@ func newRecurrence(spec, timeZone string) (Recurrence, error) {
 	}
 	schedule, err := fiveFieldCron.Parse(spec)
 	if err != nil {
-		return Recurrence{}, fmt.Errorf("%w %q: %w", ErrInvalidCron, spec, err)
+		return Recurrence{}, ErrInvalidCron.Wrap(fmt.Errorf("%q: %w", spec, err))
 	}
 	if timeZone == "" || timeZone == "Local" {
 		return Recurrence{}, fmt.Errorf("%w %q: an IANA zone name is required", ErrInvalidTimeZone, timeZone)
 	}
 	zone, err := time.LoadLocation(timeZone)
 	if err != nil {
-		return Recurrence{}, fmt.Errorf("%w %q: %w", ErrInvalidTimeZone, timeZone, err)
+		return Recurrence{}, ErrInvalidTimeZone.Wrap(fmt.Errorf("%q: %w", timeZone, err))
 	}
 	return Recurrence{cron: spec, zone: zone, schedule: schedule}, nil
 }

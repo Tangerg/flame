@@ -44,7 +44,7 @@ func (m memoryServer) prepareMaintenance(ctx context.Context, input rpc.Maintena
 	}
 	sessionID, err := identity.ParseOptionalSession(input.SessionID)
 	if err != nil {
-		return nil, errors.Join(coordination.ErrInvalidInput, err)
+		return nil, coordination.ErrInvalidInput.Wrap(err)
 	}
 	consolidator, err := coordination.NewMemoryConsolidator(m.store, remoteModels{host: m.host})
 	if err != nil {

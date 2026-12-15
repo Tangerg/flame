@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/model"
@@ -22,7 +23,7 @@ const (
 )
 
 var (
-	ErrInvalid  = errors.New("filewatch: invalid trigger")
+	ErrInvalid  = errkind.New("filewatch: invalid trigger")
 	ErrRevision = errors.New("filewatch: configuration revision differs")
 	ErrCapacity = errors.New("filewatch: pending observation capacity reached")
 	ErrNotFound = errors.New("filewatch: observation not found")
@@ -53,7 +54,7 @@ type Trigger struct{ draft Draft }
 
 func newTrigger(draft Draft) (Trigger, error) {
 	if _, err := identity.ParseOptionalProject(draft.ProjectID); err != nil {
-		return Trigger{}, errors.Join(ErrInvalid, err)
+		return Trigger{}, ErrInvalid.Wrap(err)
 	}
 	if !boundedText(draft.Title, maxTitleLength) || !boundedText(draft.Instructions, maxInstructionsLength) ||
 		!boundedText(draft.Workspace, maxWorkspaceLength) || !filepath.IsAbs(draft.Workspace) || filepath.Clean(draft.Workspace) != draft.Workspace ||
@@ -62,7 +63,7 @@ func newTrigger(draft Draft) (Trigger, error) {
 	}
 	if draft.TargetSessionID != "" {
 		if _, err := identity.ParseSession(draft.TargetSessionID); err != nil {
-			return Trigger{}, errors.Join(ErrInvalid, err)
+			return Trigger{}, ErrInvalid.Wrap(err)
 		}
 		if draft.Provider != "" || draft.Model != "" || draft.ReasoningEffort != "" {
 			return Trigger{}, ErrInvalid
@@ -70,7 +71,7 @@ func newTrigger(draft Draft) (Trigger, error) {
 	} else {
 		selection, err := model.NewWithReasoningEffort(draft.Provider, draft.Model, draft.ReasoningEffort)
 		if err != nil || selection.ValidateExact() != nil {
-			return Trigger{}, errors.Join(ErrInvalid, err)
+			return Trigger{}, ErrInvalid.Wrap(err)
 		}
 	}
 	seen := make(map[string]bool, len(draft.Paths))
