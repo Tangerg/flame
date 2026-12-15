@@ -28,7 +28,11 @@ func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, 
 		}
 	}()
 	searchTools := newRuntimeSearchTools(cwd, files)
-	readTool, err := newRuntimeReadTool(fsExec)
+	var reader fs.Reader = fsExec
+	if tracker != nil {
+		reader = trackedReader{next: fsExec, tracker: tracker, root: root}
+	}
+	readTool, err := newRuntimeReadTool(reader)
 	if err != nil {
 		return cwdTools{}, err
 	}
@@ -58,7 +62,7 @@ func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, 
 
 	families := cwdTools{
 		readSearch: []toolcontract.Tool{
-			withPathLock(withReadTracking(readTool, tracker, root), readPath, locker, root),
+			withPathLock(readTool, readPath, locker, root),
 			withWorkspacePath(searchTools.glob, root),
 			withWorkspacePath(searchTools.grep, root),
 		},

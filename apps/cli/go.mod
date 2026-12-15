@@ -6,19 +6,19 @@ require (
 	github.com/Tangerg/acp v0.7.0
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.19.0
+	github.com/Tangerg/frame v0.20.0
 	github.com/Tangerg/oolong/extensions/highlight v0.28.0
 	github.com/Tangerg/oolong/extensions/latex v0.31.1
 	github.com/Tangerg/oolong/extensions/markdown v0.34.0
 	github.com/Tangerg/oolong/extensions/mermaid v0.30.0
-	github.com/Tangerg/oolong/ui v0.38.0
-	github.com/Tangerg/scope/httpguard v0.71.0
-	github.com/Tangerg/scope/tools v0.71.0
+	github.com/Tangerg/oolong/ui v0.38.1
+	github.com/Tangerg/scope/httpguard v0.73.0
+	github.com/Tangerg/scope/tools v0.73.0
 	github.com/mattn/go-shellwords v1.0.17
 	github.com/muesli/cancelreader v0.2.2
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/fileflow v0.4.0
-	github.com/spf13/pathologize v1.1.0
+	github.com/spf13/fileflow v0.6.1
+	github.com/spf13/pathologize v1.1.1
 	github.com/spf13/pflag v1.1.0
 	github.com/spf13/viper v1.21.0
 	modernc.org/sqlite v1.64.0
@@ -26,10 +26,10 @@ require (
 
 require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
-	github.com/Tangerg/go-sdk v1.9.1-scope.2 // indirect
-	github.com/Tangerg/scope/core v0.71.0 // indirect
-	github.com/Tangerg/scope/jsonschema v0.71.0 // indirect
-	github.com/Tangerg/sse v0.2.0 // indirect
+	github.com/Tangerg/go-sdk v1.9.1-scope.4 // indirect
+	github.com/Tangerg/scope/core v0.73.0 // indirect
+	github.com/Tangerg/scope/jsonschema v0.73.0 // indirect
+	github.com/Tangerg/sse v0.3.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
@@ -67,7 +67,7 @@ require (
 	github.com/yuin/goldmark v1.8.7 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/image v0.49.0 // indirect
-	golang.org/x/mod v0.43.0 // indirect
+	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/term v0.49.0 // indirect

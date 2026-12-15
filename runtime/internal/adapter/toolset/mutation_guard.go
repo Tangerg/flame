@@ -23,42 +23,43 @@ import (
 
 const readBufferBytes = 64 << 10
 
-func withReadTracking(inner toolcontract.Tool, tr *readTracker, root *filesystemRoot) toolcontract.Tool {
-	if tr == nil {
-		return inner
+type trackedReader struct {
+	next    fs.Reader
+	tracker *readTracker
+	root    *filesystemRoot
+}
+
+func (r trackedReader) Read(ctx context.Context, input fs.ReadInput) (fs.ReadOutput, error) {
+	path, err := resolveRootPath(r.root, input.Path)
+	if err != nil {
+		return fs.ReadOutput{}, definiteFailure(ctx, fmt.Errorf("track read path: %w", err))
 	}
-	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
-		request, decodeErr := decodeToolArguments[fs.ReadRequest](invocation)
-		if decodeErr != nil {
-			return toolcontract.Result{}, definiteFailure(ctx, fmt.Errorf("track read arguments: %w", decodeErr))
-		}
-		path, pathErr := resolveRootPath(root, request.Path)
-		if pathErr != nil {
-			return toolcontract.Result{}, definiteFailure(ctx, fmt.Errorf("track read path: %w", pathErr))
-		}
-		abs := filepath.Join(root.identity, path)
-		before, existedBefore, err := observeFingerprintExistingFile(ctx, root, path)
-		if err != nil {
-			return toolcontract.Result{}, definiteFailure(ctx, fmt.Errorf("track read %s: %w", request.Path, err))
-		}
-		out, err := next.Call(ctx, invocation)
-		if err != nil {
-			return out, err
-		}
-		after, existsAfter, err := observeFingerprintExistingFile(ctx, root, path)
-		if err != nil {
-			tr.forget(executionctx.SessionID(ctx), abs)
-			return toolcontract.Result{}, definiteFailure(ctx, fmt.Errorf("track read %s: %w", request.Path, err))
-		}
-		if !existedBefore || !existsAfter || !sameFingerprintObservation(before, after) {
-			tr.forget(executionctx.SessionID(ctx), abs)
-			return toolcontract.Result{}, definiteFailure(ctx, fmt.Errorf("track read %s: file changed while reading; read it again", request.Path))
-		}
-		if !readAuthorityWithheld(ctx) {
-			tr.record(executionctx.SessionID(ctx), abs, after.fingerprint)
-		}
-		return out, nil
-	})
+	before, err := statReadableFile(r.root, path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fs.ReadOutput{}, definiteFailure(ctx, fmt.Errorf("track read %s: %w", input.Path, err))
+	}
+	result, err := r.next.Read(ctx, input)
+	if err != nil {
+		return fs.ReadOutput{}, err
+	}
+	session := executionctx.SessionID(ctx)
+	target := filepath.Join(r.root.identity, path)
+	after, exists, err := observeFile(ctx, r.root, path)
+	if err != nil {
+		r.tracker.forget(session, target)
+		return fs.ReadOutput{}, definiteFailure(ctx, fmt.Errorf("track read %s: %w", input.Path, err))
+	}
+	// Matching path observations alone miss a replacement restored before
+	// this check. Only the actual read can identify the bytes it consumed.
+	read := contentFingerprint(result.SourceSHA256)
+	if !exists || !filesystem.SameVersion(before, after.info) || read != after.fingerprint {
+		r.tracker.forget(session, target)
+		return fs.ReadOutput{}, definiteFailure(ctx, fmt.Errorf("track read %s: file changed while reading; read it again", input.Path))
+	}
+	if !readAuthorityWithheld(ctx) {
+		r.tracker.record(session, target, read)
+	}
+	return result, nil
 }
 
 func withMutationGuard(inner toolcontract.Tool, tr *readTracker, root *filesystemRoot) toolcontract.Tool {
@@ -110,7 +111,7 @@ func admitMutationPaths(ctx context.Context, tr *readTracker, root *filesystemRo
 		}
 		target := filepath.Join(root.identity, relative)
 		targets = append(targets, target)
-		fingerprint, exists, err := fingerprintExistingFile(ctx, root, relative)
+		observation, exists, err := observeFile(ctx, root, relative)
 		if errors.Is(err, errRuntimeReadFileTooLarge) {
 			return nil, unreadableMutationMessage(path), nil
 		}
@@ -120,7 +121,7 @@ func admitMutationPaths(ctx context.Context, tr *readTracker, root *filesystemRo
 		if !exists {
 			continue
 		}
-		if verdict := tr.check(sessionID, target, fingerprint); !verdict.allowed() {
+		if verdict := tr.check(sessionID, target, observation.fingerprint); !verdict.allowed() {
 			return nil, mutationGuardMessage(verdict, path), nil
 		}
 	}
@@ -143,32 +144,35 @@ func unreadableMutationMessage(path string) string {
 	)
 }
 
-func fingerprintExistingFile(ctx context.Context, root *filesystemRoot, path string) (contentFingerprint, bool, error) {
-	observation, exists, err := observeFingerprintExistingFile(ctx, root, path)
-	return observation.fingerprint, exists, err
-}
-
 type fingerprintObservation struct {
 	fingerprint contentFingerprint
 	info        os.FileInfo
 }
 
-func observeFingerprintExistingFile(ctx context.Context, root *filesystemRoot, path string) (_ fingerprintObservation, exists bool, err error) {
+func statReadableFile(root *filesystemRoot, path string) (os.FileInfo, error) {
+	info, err := root.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("unsupported file mode %s", info.Mode().Type())
+	}
+	if info.Size() > maxRuntimeReadFileBytes {
+		return nil, fmt.Errorf("%w: file uses %d bytes", errRuntimeReadFileTooLarge, info.Size())
+	}
+	return info, nil
+}
+
+func observeFile(ctx context.Context, root *filesystemRoot, path string) (_ fingerprintObservation, exists bool, err error) {
 	if cause := frame.ContextError(ctx); cause != nil {
 		return fingerprintObservation{}, false, cause
 	}
-	preflight, err := root.Stat(path)
+	preflight, err := statReadableFile(root, path)
 	if errors.Is(err, os.ErrNotExist) {
 		return fingerprintObservation{}, false, nil
 	}
 	if err != nil {
 		return fingerprintObservation{}, false, err
-	}
-	if !preflight.Mode().IsRegular() {
-		return fingerprintObservation{}, false, fmt.Errorf("unsupported file mode %s", preflight.Mode().Type())
-	}
-	if preflight.Size() > maxRuntimeReadFileBytes {
-		return fingerprintObservation{}, false, fmt.Errorf("%w: file uses %d bytes", errRuntimeReadFileTooLarge, preflight.Size())
 	}
 	file, before, err := filesystem.OpenFileAtExpected(root.Root, path, preflight, maxRuntimeReadFileBytes)
 	if err != nil {
@@ -214,8 +218,4 @@ func fingerprintContent(ctx context.Context, file io.Reader) (contentFingerprint
 	var fingerprint contentFingerprint
 	copy(fingerprint[:], hash.Sum(nil))
 	return fingerprint, nil
-}
-
-func sameFingerprintObservation(left, right fingerprintObservation) bool {
-	return left.fingerprint == right.fingerprint && filesystem.SameVersion(left.info, right.info)
 }

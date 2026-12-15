@@ -42,7 +42,7 @@ func (r *research) searchWeb(ctx context.Context, input web.SearchRequest) (wire
 	}
 	prepared, err := input.Prepare()
 	if err != nil {
-		return wire.SearchResponse{}, errors.Join(&frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "web: invalid search request"}, err)
+		return wire.SearchResponse{}, &invalidRequest{operation: "search", cause: err}
 	}
 	results, err := r.search(ctx, prepared)
 	if err != nil {
@@ -72,7 +72,7 @@ func (r *research) searchWeb(ctx context.Context, input web.SearchRequest) (wire
 func (r *research) fetchPage(ctx context.Context, input web.FetchRequest) (capture.Page, error) {
 	prepared, err := input.Prepare()
 	if err != nil {
-		return capture.Page{}, errors.Join(&frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "web: invalid fetch request"}, err)
+		return capture.Page{}, &invalidRequest{operation: "fetch", cause: err}
 	}
 	if err := capture.ValidateURL(prepared.URL); err != nil {
 		return capture.Page{}, err

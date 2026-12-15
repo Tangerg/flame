@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/go-sdk/auth"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -41,7 +42,7 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeSeconds.Duration(), nil)
 }
 
-func reusableOAuth(current, candidate mcpserver.Server, handler oauthAuthorization) oauthAuthorization {
+func reusableOAuth(current, candidate mcpserver.Server, handler auth.OAuthHandler) auth.OAuthHandler {
 	currentTarget, currentOK := current.OAuthTarget()
 	candidateTarget, candidateOK := candidate.OAuthTarget()
 	if handler == nil || !currentOK || !candidateOK || currentTarget.Fingerprint() != candidateTarget.Fingerprint() {

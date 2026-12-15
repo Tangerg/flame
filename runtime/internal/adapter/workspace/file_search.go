@@ -177,7 +177,7 @@ func grepFile(
 	resultBytes int,
 ) (grepFileResult, error) {
 	result := grepFileResult{matches: []workspaceapp.GrepMatch{}}
-	counter := &fileScanInput{reader: reader}
+	counter := &searchByteCounter{reader: reader}
 	err := textread.VisitLines(ctx, counter, textread.Limits{
 		InputBytes: inputBytes,
 		LineBytes:  workspaceapp.MaxGrepLineBytes,
@@ -204,31 +204,26 @@ func grepFile(
 	if errors.Is(err, textread.ErrInputTooLarge) {
 		err = errors.Join(workspaceapp.ErrGrepResultTooLarge, err)
 	}
-	if inputErr := errors.Join(counter.readErr, frame.ContextError(ctx)); inputErr != nil {
-		return result, fmt.Errorf("workspace: scan search file %q: %w", path, errors.Join(err, inputErr))
+	if canceled := frame.ContextError(ctx); canceled != nil {
+		return result, fmt.Errorf("workspace: scan search file %q: %w", path, errors.Join(err, canceled))
 	}
-	switch {
-	case errors.Is(err, textread.ErrInvalidText), errors.Is(err, textread.ErrLineTooLarge):
-		// Exclude the entire file only after ruling out input failure: the
-		// parser may diagnose buffered text before reaching a reader error.
-		return grepFileResult{sourceBytes: counter.bytes, skipped: true}, nil
-	case err != nil:
+	if err != nil {
+		_, failed := errors.AsType[*textread.SourceError](err)
+		if !failed && (errors.Is(err, textread.ErrInvalidText) || errors.Is(err, textread.ErrLineTooLarge)) {
+			return grepFileResult{sourceBytes: result.sourceBytes, skipped: true}, nil
+		}
 		return result, fmt.Errorf("workspace: scan search file %q: %w", path, err)
 	}
 	return result, nil
 }
 
-type fileScanInput struct {
-	reader  io.Reader
-	bytes   int64
-	readErr error
+type searchByteCounter struct {
+	reader io.Reader
+	bytes  int64
 }
 
-func (s *fileScanInput) Read(buffer []byte) (int, error) {
+func (s *searchByteCounter) Read(buffer []byte) (int, error) {
 	read, err := s.reader.Read(buffer)
 	s.bytes += int64(read)
-	if err != nil && err != io.EOF {
-		s.readErr = errors.Join(s.readErr, err)
-	}
 	return read, err
 }

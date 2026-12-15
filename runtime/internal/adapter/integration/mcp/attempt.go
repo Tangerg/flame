@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/go-sdk/auth"
 )
 
 var errSourceWithdrawn = errors.New("mcp: connection source withdrawn")
@@ -27,7 +28,7 @@ type launchSource func(context.Context, mcpserver.ID) (*launch, error)
 
 type launch struct {
 	server mcpserver.Server
-	oauth  oauthAuthorization
+	oauth  auth.OAuthHandler
 }
 
 type connectionPlan struct {

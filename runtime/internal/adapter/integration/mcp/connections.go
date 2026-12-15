@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/go-sdk/auth"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -25,7 +26,7 @@ type server struct {
 	failure                mcpserver.ConnectionFailure
 	cause                  error
 
-	oauth oauthAuthorization
+	oauth auth.OAuthHandler
 
 	attempt *attempt
 	// Every successor must join the same retirement, including after supersession.

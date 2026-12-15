@@ -1,9 +1,6 @@
 import { Refusal, validName } from "@frame/sdk";
 import { exactFields } from "@frame/sdk/node";
 
-// Frame's refusal of a command identity reused for another request.
-export const commandConflictCode = "command_conflict";
-
 // A retained reply is the original value or the original refusal, the same
 // envelope the Go SDK's EncodeReply writes.
 export type CommandReply =

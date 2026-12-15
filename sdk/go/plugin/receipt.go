@@ -80,10 +80,11 @@ const InvalidInputCode = "invalid_input"
 type Classifier func(err error) (code string, refused bool)
 
 func Refuse(err error, classify Classifier) error {
-	if err == nil || errors.Is(err, frame.ErrOutcomeUnknown) {
+	cause := frame.RefusalCause(err)
+	if cause == nil {
 		return err
 	}
-	if _, refused := frame.RefusalOf(err); refused {
+	if _, refused := cause.(*frame.Refusal); refused {
 		return err
 	}
 	code, refused := frame.ConflictCode, errors.Is(err, frame.ErrConflict)

@@ -168,11 +168,6 @@ func (o *oauthFlow) close(ctx context.Context) error {
 	return nil
 }
 
-type oauthAuthorization interface {
-	token(context.Context) (*oauth2.Token, error)
-	authorize(context.Context, *http.Request, *http.Response) error
-}
-
 type authorizationAttemptHandler struct {
 	handler  *auth.AuthorizationCodeHandler
 	attempt  context.Context
@@ -181,15 +176,29 @@ type authorizationAttemptHandler struct {
 	mu       sync.Mutex
 }
 
-func (h *authorizationAttemptHandler) token(ctx context.Context) (*oauth2.Token, error) {
+func (h *authorizationAttemptHandler) TokenSource(ctx context.Context) (oauth2.TokenSource, error) {
+	selected, err := h.selectedSource(ctx)
+	if err != nil || selected == nil {
+		return nil, err
+	}
+	return selected.TokenSource(ctx)
+}
+
+// Only the source selected by the SDK after a successful exchange can
+// supply requests or commit the grant. The factory below owns its type.
+func (h *authorizationAttemptHandler) selectedSource(ctx context.Context) (*sessionTokenSource, error) {
 	source, err := h.handler.TokenSource(ctx)
 	if err != nil || source == nil {
 		return nil, err
 	}
-	return source.(*sessionTokenSource).token(ctx)
+	selected, ok := source.(*sessionTokenSource)
+	if !ok || selected == nil {
+		return nil, errors.New("mcp oauth: unexpected token source")
+	}
+	return selected, nil
 }
 
-func (h *authorizationAttemptHandler) authorize(ctx context.Context, request *http.Request, response *http.Response) error {
+func (h *authorizationAttemptHandler) Authorize(ctx context.Context, request *http.Request, response *http.Response) error {
 	// A simultaneous challenge could replace the browser callback or the SDK's selected token.
 	if !h.mu.TryLock() {
 		return rejectAuthorizationChallenge(response)
@@ -211,11 +220,11 @@ func (h *authorizationAttemptHandler) admit(ctx context.Context) error {
 		return errors.New("mcp oauth: a challenge is still in progress")
 	}
 	defer h.mu.Unlock()
-	source, err := h.handler.TokenSource(ctx)
+	source, err := h.selectedSource(ctx)
 	if err != nil || source == nil {
 		return err
 	}
-	return source.(*sessionTokenSource).admit(ctx, h.exchange)
+	return source.admit(ctx, h.exchange)
 }
 
 func newOAuthHandler(

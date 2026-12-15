@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -60,18 +59,27 @@ func newAgent(spec agentSpec) (agent, error) {
 	if !agentName.MatchString(spec.Name) || !utf8.ValidString(spec.Description) || len(spec.Description) > maxAgentDescriptionBytes {
 		return agent{}, errors.New("a2a: invalid agent name or description")
 	}
-	u, origin, err := parseEndpoint(spec.CardURL)
+	if !boundedEndpoint(spec.CardURL) {
+		return agent{}, errors.New("a2a: invalid card URL")
+	}
+	card, err := httpguard.ParseEndpoint(spec.CardURL)
 	if err != nil {
-		return agent{}, err
+		return agent{}, fmt.Errorf("a2a: invalid card URL: %w", err)
+	}
+	if card.HasFragment() {
+		return agent{}, errors.New("a2a: card URL must not include a fragment")
 	}
 	if len(spec.AllowedRPCOrigins) > maxAgentRPCOrigins {
 		return agent{}, fmt.Errorf("a2a: at most %d RPC origins may be configured per agent", maxAgentRPCOrigins)
 	}
-	origins := []string{origin.String()}
+	origins := []string{card.Origin().String()}
 	for _, raw := range spec.AllowedRPCOrigins {
-		u, origin, err := parseEndpoint(raw)
-		if err != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery {
-			return agent{}, errors.New("a2a: RPC origins must contain only scheme and authority")
+		if !boundedEndpoint(raw) {
+			return agent{}, errors.New("a2a: invalid RPC origin")
+		}
+		origin, err := httpguard.ParseOrigin(raw)
+		if err != nil {
+			return agent{}, fmt.Errorf("a2a: invalid RPC origin: %w", err)
 		}
 		origins = append(origins, origin.String())
 	}
@@ -81,24 +89,13 @@ func newAgent(spec agentSpec) (agent, error) {
 	client.Timeout = rpcTimeout
 	return agent{
 		info:      wire.Agent{Name: spec.Name, Description: spec.Description},
-		endpoint:  scopea2a.Endpoint{CardURL: u.String(), AllowedRPCOrigins: origins, HTTPClient: client, CardTimeout: discoveryTimeout},
-		authority: identity.DigestStrings(append([]string{u.String()}, origins...)...),
+		endpoint:  scopea2a.Endpoint{CardURL: card.String(), AllowedRPCOrigins: origins, HTTPClient: client, CardTimeout: discoveryTimeout},
+		authority: identity.DigestStrings(append([]string{card.String()}, origins...)...),
 	}, nil
 }
 
 const maxEndpointBytes = 8192
 
-func parseEndpoint(raw string) (*url.URL, httpguard.Origin, error) {
-	if len(raw) == 0 || len(raw) > maxEndpointBytes || strings.TrimSpace(raw) != raw {
-		return nil, httpguard.Origin{}, errors.New("a2a: invalid endpoint URL")
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Fragment != "" {
-		return nil, httpguard.Origin{}, errors.New("a2a: invalid endpoint URL")
-	}
-	origin, err := httpguard.NewOrigin(u)
-	if err != nil {
-		return nil, httpguard.Origin{}, errors.New("a2a: endpoint requires an HTTP(S) origin without URL credentials")
-	}
-	return u, origin, nil
+func boundedEndpoint(raw string) bool {
+	return len(raw) > 0 && len(raw) <= maxEndpointBytes && strings.TrimSpace(raw) == raw
 }

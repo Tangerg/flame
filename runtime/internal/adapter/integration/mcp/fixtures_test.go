@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/go-sdk/auth"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"golang.org/x/oauth2"
 )
@@ -93,7 +94,7 @@ func oauthStoreFixture(t *testing.T, target mcpserver.OAuthTarget) oauthSessionS
 	return stores.MCPAuthorization()
 }
 
-func dialOAuthFixture(t *testing.T, target mcpserver.OAuthTarget, handler oauthAuthorization) (*sdk.ClientSession, error) {
+func dialOAuthFixture(t *testing.T, target mcpserver.OAuthTarget, handler auth.OAuthHandler) (*sdk.ClientSession, error) {
 	t.Helper()
 	cfg := mcpserver.Server{
 		Source: target.Source, Name: target.Name, Enabled: true,

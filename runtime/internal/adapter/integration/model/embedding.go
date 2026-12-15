@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -91,7 +90,7 @@ func (e *Embedder) Embed(ctx context.Context, texts []string) ([][]float32, erro
 	calling, cause := endpointContext(ctx, invocation)
 	var response *embedding.Response
 	if cause == nil {
-		response, cause = e.model.Call(calling, cloneEmbeddingRequest(request))
+		response, cause = e.model.Call(calling, request.Clone())
 	} else {
 		cause = &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: cause}
 	}
@@ -164,8 +163,4 @@ func (e *Embedder) finish(ctx context.Context, invocation modelref.EndpointInvoc
 		outcome.Response = modelref.EmbeddingEndpointResponse{Embedding: response}
 	}
 	return recordEndpointOutcome(ctx, e.journal, invocation, outcome, cause, pricingErr)
-}
-
-func cloneEmbeddingRequest(r *embedding.Request) *embedding.Request {
-	return &embedding.Request{Texts: slices.Clone(r.Texts), Options: r.Options.Clone()}
 }

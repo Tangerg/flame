@@ -30,28 +30,24 @@ func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.S
 	}
 	server := descriptor.ID()
 	source := scopemcp.ToolSource{Name: descriptor.Name.String(), Session: session}
-	tools, err := scopemcp.DiscoverTools(ctx, []scopemcp.ToolSource{source}, scopemcp.ToolDiscoveryConfig{
+	tools := scopemcp.DiscoverTools(ctx, []scopemcp.ToolSource{source}, scopemcp.ToolDiscoveryConfig{
 		// An external server's annotation is an untrusted hint.
 		EffectPolicy: func(string, string, sdk.ToolAnnotations) toolcontract.Effect {
 			return toolcontract.EffectUnsafe
 		},
 		ConcurrencyPolicy: scopemcp.AnnotatedReadOnlyConcurrencyPolicy,
 	})
-	if err != nil {
-		return nil, err
-	}
-	if err := mcpserver.ValidateRemoteToolCount(len(tools)); err != nil {
-		return nil, fmt.Errorf("mcp: validate tools from server %q: %w", server, err)
-	}
 	captured := descriptor.Clone()
 	summary := serverSummary(session)
-	result := make([]Executable, 0, len(tools))
-	for _, executable := range tools {
-		identity, ok := executable.(interface{ MCPToolIdentity() (string, string) })
-		if !ok {
-			return nil, fmt.Errorf("mcp: tool from server %q has no remote identity", server)
+	var result []Executable
+	for executable, err := range tools {
+		if err != nil {
+			return nil, authorizationFailure(descriptor, err)
 		}
-		_, name := identity.MCPToolIdentity()
+		if err := mcpserver.ValidateRemoteToolCount(len(result) + 1); err != nil {
+			return nil, fmt.Errorf("mcp: validate tools from server %q: %w", server, err)
+		}
+		_, name := executable.Identity()
 		remote, err := mcpserver.ParseRemoteToolName(name)
 		if err != nil {
 			return nil, fmt.Errorf("mcp: validate tool from server %q: %w", server, err)

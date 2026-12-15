@@ -360,39 +360,21 @@ func (i *interactionSession) toolResultsChanged(history scoperun.Log, records []
 			if record.Failure != nil || record.Outcome.Status() != scoperun.SettlementStatusSucceeded {
 				continue
 			}
-			intent, found := declaredIntent(history, record.ID)
+			reference, found := capturedProgram(history, record.ID.Process)
 			if !found {
 				continue
 			}
-			if intent.Effect.Target() != scoperun.EffectTargetDispatcher {
-				return true, nil
-			}
-			program, found := capturedProgram(history, intent.ID.Process)
-			if _, owned := i.state.deployments.interactions[program]; !found || !owned {
+			program, owned := i.state.deployments.interactions[reference]
+			if !owned {
 				continue
 			}
-			_, tool, err := interaction.ToolCallFromEffect(intent.Effect)
+			_, tool, err := program.history.ToolAttribution(history, record.ID)
 			if err != nil || tool {
 				return tool, err
 			}
 		}
 	}
 	return false, nil
-}
-
-func declaredIntent(history scoperun.Log, id scoperun.EffectID) (scoperun.EffectIntent, bool) {
-	for _, entry := range slices.Backward(history.Entries) {
-		stepped, found := entry.Record.(scoperun.Stepped)
-		if !found || stepped.Process != id.Process || stepped.Step != id.Step {
-			continue
-		}
-		intents := stepped.Intents()
-		if int(id.Index) >= len(intents) {
-			return scoperun.EffectIntent{}, false
-		}
-		return intents[id.Index], true
-	}
-	return scoperun.EffectIntent{}, false
 }
 
 func capturedProgram(history scoperun.Log, process scoperun.ProcessID) (scoperun.ProgramRef, bool) {

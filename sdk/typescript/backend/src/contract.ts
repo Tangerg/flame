@@ -61,7 +61,7 @@ export class Capability {
     });
     this.identity = digestJSON({
       ...this.descriptor,
-      methods: methods.map((method) => ({ ...method, description: "" })),
+      methods: this.portable.identityModel.methods,
     });
     Object.freeze(this);
   }

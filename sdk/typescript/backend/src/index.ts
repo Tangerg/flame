@@ -30,12 +30,7 @@ export {
   type Method,
   type MethodDescriptor,
 } from "./contract.ts";
-export {
-  admitReply,
-  commandConflictCode,
-  decodeReply,
-  type CommandReply,
-} from "./reply.ts";
+export { admitReply, decodeReply, type CommandReply } from "./reply.ts";
 export { Refusal, validName } from "@frame/sdk";
 export { digestJSON, identifyJSON, validCommandID } from "@frame/sdk/node";
 export {

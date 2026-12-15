@@ -226,7 +226,8 @@ function embeddedResourcePart(
 ): ToolContent {
   const resource = content.resource;
   const text = Object.hasOwn(resource, "text");
-  if (!resource.uri || text === Object.hasOwn(resource, "blob"))
+  absoluteURI(resource.uri);
+  if (text === Object.hasOwn(resource, "blob"))
     throw new Error(
       "computer: embedded resource requires one text or blob payload",
     );
@@ -242,7 +243,7 @@ function embeddedResourcePart(
   const value = string(record(resource).text);
   if (!value)
     throw new Error("computer: embedded resource text cannot be empty");
-  if (resource.mimeType) origin.mimeType = resource.mimeType;
+  if (resource.mimeType) origin.mimeType = mime(resource.mimeType);
   return { kind: "text", text: value };
 }
 

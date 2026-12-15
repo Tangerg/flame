@@ -1,9 +1,9 @@
+import { CONFLICT_CODE } from "@frame/sdk/node";
 import type { SQLOutputValue } from "node:sqlite";
 import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { isAbsolute } from "node:path";
 import {
   Refusal,
-  commandConflictCode,
   parseJSON,
   canonicalJSON,
   admitReply,
@@ -124,7 +124,7 @@ function encodeReply(reply: CommandReply): string {
 
 function conflict(): never {
   throw new Refusal(
-    commandConflictCode,
+    CONFLICT_CODE,
     "original command identity binds different evidence",
   );
 }

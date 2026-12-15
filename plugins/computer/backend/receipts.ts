@@ -1,3 +1,4 @@
+import { CONFLICT_CODE } from "@frame/sdk/node";
 import type { SQLOutputValue } from "node:sqlite";
 import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { isAbsolute } from "node:path";
@@ -5,7 +6,6 @@ import {
   Refusal,
   admitReply,
   refusedTool,
-  commandConflictCode,
   type CommandReply,
   type Receipt,
   InvocationScope,
@@ -86,7 +86,7 @@ const columns =
 
 function conflict(): never {
   throw new Refusal(
-    commandConflictCode,
+    CONFLICT_CODE,
     "original computer command identity binds different evidence",
   );
 }

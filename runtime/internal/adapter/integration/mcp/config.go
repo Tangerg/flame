@@ -14,9 +14,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/go-sdk/auth"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/httpguard"
-	"golang.org/x/oauth2"
 )
 
 func dial(
@@ -24,7 +24,7 @@ func dial(
 	lifetime context.Context,
 	client *sdk.Client,
 	server mcpserver.Server,
-	oauth oauthAuthorization,
+	oauth auth.OAuthHandler,
 	handshake time.Duration,
 ) (*sdk.ClientSession, sessionCleanup, error) {
 	if err := server.Validate(); err != nil {
@@ -47,7 +47,7 @@ func dial(
 type dialedConnection struct {
 	client  *sdk.Client
 	server  mcpserver.Server
-	oauth   oauthAuthorization
+	oauth   auth.OAuthHandler
 	command *exec.Cmd
 }
 
@@ -55,17 +55,18 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 	cfg := d.server
 	switch connection := cfg.Connection.(type) {
 	case mcpserver.HTTPConnection:
-		httpClient, err := endpointHTTPClient(ctx, connection, d.oauth)
+		httpClient, err := endpointHTTPClient(ctx, connection)
 		if err != nil {
 			return nil, fmt.Errorf("mcp server %q: build HTTP client: %w", cfg.ID(), err)
 		}
-		_, interactive := cfg.OAuthTarget()
 		transport := &sdk.StreamableClientTransport{
 			Endpoint:     connection.URL,
 			HTTPClient:   httpClient,
-			OAuthHandler: authorizationChallenge{oauth: d.oauth, interactive: interactive},
+			OAuthHandler: d.oauth,
+			MaxEventSize: maxMCPResponseFrameBytes,
 		}
-		return d.client.Connect(ctx, transport, nil)
+		session, err := d.client.Connect(ctx, transport, nil)
+		return session, authorizationFailure(cfg, err)
 	case mcpserver.StdioConnection:
 		cmd := exec.CommandContext(ctx, connection.Command, connection.Args...)
 		cmd.Env = connection.Environment()
@@ -146,32 +147,28 @@ var (
 	errMCPResponseFrameTooLarge = errors.New("mcp: response frame too large")
 )
 
-func endpointHTTPClient(lifetime context.Context, connection mcpserver.HTTPConnection, oauth oauthAuthorization) (*http.Client, error) {
+func endpointHTTPClient(lifetime context.Context, connection mcpserver.HTTPConnection) (*http.Client, error) {
 	endpoint, err := httpguard.ParseEndpoint(connection.URL)
 	if err != nil {
 		return nil, err
 	}
 	origin := endpoint.Origin()
 	transport := &headerRoundTripper{
-		lifetime:              lifetime,
-		origin:                origin,
-		authorization:         connection.Authorization,
-		oauth:                 oauth,
-		headers:               maps.Clone(connection.Headers),
-		base:                  http.DefaultTransport,
-		maxResponseFrameBytes: maxMCPResponseFrameBytes,
+		lifetime:      lifetime,
+		origin:        origin,
+		authorization: connection.Authorization,
+		headers:       maps.Clone(connection.Headers),
+		base:          http.DefaultTransport,
 	}
 	return &http.Client{Transport: transport, CheckRedirect: checkRedirect}, nil
 }
 
 type headerRoundTripper struct {
-	lifetime              context.Context
-	origin                httpguard.Origin
-	authorization         string
-	oauth                 oauthAuthorization
-	headers               map[string]string
-	base                  http.RoundTripper
-	maxResponseFrameBytes int64
+	lifetime      context.Context
+	origin        httpguard.Origin
+	authorization string
+	headers       map[string]string
+	base          http.RoundTripper
 }
 
 func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -184,7 +181,7 @@ func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error
 	}
 	response, err := h.base.RoundTrip(request)
 	if response != nil {
-		httpguard.FrameLimit{MaxBytes: h.maxResponseFrameBytes, TooLarge: errMCPResponseFrameTooLarge}.Limit(response, httpguard.BodyDocumentOrEvents)
+		httpguard.FrameLimit{MaxBytes: maxMCPResponseFrameBytes, TooLarge: errMCPResponseFrameTooLarge}.Limit(response, httpguard.BodyDocumentOrEvents)
 	}
 	return response, err
 }
@@ -193,34 +190,18 @@ func (h *headerRoundTripper) bindRequest(req *http.Request) (*http.Request, erro
 	if err := h.validateTarget(req.URL); err != nil {
 		return nil, err
 	}
-	authCtx := req.Context()
 	// The SDK detaches its cancellation notification. Only DELETE owns a
 	// separate teardown lifetime after the Runtime retires the session.
 	if req.Method != http.MethodDelete {
 		if err := h.lifetime.Err(); err != nil {
 			return nil, err
 		}
-		if h.oauth != nil {
-			var cancel context.CancelFunc
-			authCtx, cancel = context.WithCancel(authCtx)
-			defer cancel()
-			stop := context.AfterFunc(h.lifetime, cancel)
-			defer stop()
-		}
 	}
 	r := req.Clone(req.Context())
 	for k, v := range h.headers {
 		r.Header.Set(k, v)
 	}
-	if h.oauth != nil {
-		token, err := h.oauth.token(authCtx)
-		if err != nil {
-			return nil, err
-		}
-		if token != nil {
-			r.Header.Set("Authorization", "Bearer "+token.AccessToken)
-		}
-	} else if h.authorization != "" {
+	if h.authorization != "" {
 		r.Header.Set("Authorization", h.authorization)
 	}
 	return r, nil
@@ -228,31 +209,12 @@ func (h *headerRoundTripper) bindRequest(req *http.Request) (*http.Request, erro
 
 var errStaticAuthorizationRejected = errors.New("mcp: static authorization was rejected")
 
-// The SDK hands Authorize the exact refused request and response while its own
-// status error carries only text, so a 401 marks only the request it answered.
-// Without an OAuth handler the challenge fails the request instead of letting the
-// SDK retry.
-type authorizationChallenge struct {
-	oauth       oauthAuthorization
-	interactive bool
-}
-
-func (authorizationChallenge) TokenSource(context.Context) (oauth2.TokenSource, error) {
-	// The SDK holds its connection lock here. RoundTrip binds the token using the request context.
-	return nil, nil
-}
-
-func (a authorizationChallenge) Authorize(ctx context.Context, request *http.Request, response *http.Response) error {
-	var err error
-	if a.oauth == nil {
-		err = rejectAuthorizationChallenge(response)
-	} else {
-		err = a.oauth.authorize(ctx, request, response)
-	}
-	if err == nil || response.StatusCode != http.StatusUnauthorized {
+func authorizationFailure(server mcpserver.Server, err error) error {
+	status, ok := errors.AsType[*sdk.HTTPError](err)
+	if !ok || status.StatusCode != http.StatusUnauthorized {
 		return err
 	}
-	if a.interactive {
+	if _, interactive := server.OAuthTarget(); interactive {
 		return errors.Join(mcpserver.ErrAuthorizationRequired, err)
 	}
 	return errors.Join(errStaticAuthorizationRejected, err)

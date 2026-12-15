@@ -1,10 +1,10 @@
+import { CONFLICT_CODE } from "@frame/sdk/node";
 import { METHODS } from "../contracts/methods";
 import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { Temporal } from "@js-temporal/polyfill";
 import {
   Capability,
   Refusal,
-  commandConflictCode,
   canonicalJSON,
   admitReply,
   decodeReply,
@@ -128,7 +128,7 @@ function admitHeader(value: unknown): void {
 }
 function conflict(): never {
   throw new Refusal(
-    commandConflictCode,
+    CONFLICT_CODE,
     "original command identity binds different input",
   );
 }

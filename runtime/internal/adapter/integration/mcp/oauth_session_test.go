@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/go-sdk/auth"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"golang.org/x/oauth2"
 )
@@ -162,16 +163,20 @@ func TestRefreshGatewayFailurePreservesOAuthGrant(t *testing.T) {
 	target := mcpserver.OAuthTarget{Source: mcpserver.UserSource(), Name: testsupport.ServerName("remote"), URL: issuer.URL + "/mcp"}
 	token := &oauth2.Token{AccessToken: "expired", RefreshToken: originalRefresh, Expiry: time.Unix(1, 0)}
 	handler, store := restoredSessionFixture(t, target, issuer.URL+"/token", token)
-	if _, err := handler.token(t.Context()); err == nil || errors.Is(err, mcpserver.ErrAuthorizationRequired) {
+	if _, err := handler.TokenSource(t.Context()); err == nil || errors.Is(err, mcpserver.ErrAuthorizationRequired) {
 		t.Fatalf("gateway failure settled the credential: %v", err)
 	}
 	saveErr := errors.New("fixture persistence unavailable")
 	store.saveErr = saveErr
-	if delivered, err := handler.token(t.Context()); delivered != nil || !errors.Is(err, saveErr) {
+	if delivered, err := handler.TokenSource(t.Context()); delivered != nil || !errors.Is(err, saveErr) {
 		t.Fatalf("refresh reached a caller before persistence: delivered=%t err=%v", delivered != nil, err)
 	}
 	store.saveErr = nil
-	updated, err := handler.token(t.Context())
+	issued, err := handler.TokenSource(t.Context())
+	if err != nil || issued == nil {
+		t.Fatalf("no refreshed token source: %v", err)
+	}
+	updated, err := issued.Token()
 	if err != nil || updated.RefreshToken != replacementRefresh || requests.Load() != 2 {
 		t.Fatalf("original grant could not refresh after recovery: requests=%d err=%v", requests.Load(), err)
 	}
@@ -198,7 +203,7 @@ func TestTokenIssuerRejectionRetiresOAuthGrant(t *testing.T) {
 	token := &oauth2.Token{AccessToken: "expired", RefreshToken: "retired-refresh-fixture", Expiry: time.Unix(1, 0)}
 	handler, store := restoredSessionFixture(t, target, issuer.URL+"/token", token)
 	for range 2 {
-		if _, err := handler.token(t.Context()); !errors.Is(err, mcpserver.ErrAuthorizationRequired) {
+		if _, err := handler.TokenSource(t.Context()); !errors.Is(err, mcpserver.ErrAuthorizationRequired) {
 			t.Fatalf("missing authorization refusal: %v", err)
 		}
 	}
@@ -223,7 +228,7 @@ func TestExpiredGrantWithoutRefreshRequiresSignIn(t *testing.T) {
 	}
 }
 
-func restoredSessionFixture(t *testing.T, target mcpserver.OAuthTarget, tokenURL string, token *oauth2.Token) (oauthAuthorization, *memoryOAuthStore) {
+func restoredSessionFixture(t *testing.T, target mcpserver.OAuthTarget, tokenURL string, token *oauth2.Token) (auth.OAuthHandler, *memoryOAuthStore) {
 	t.Helper()
 	cfg, _ := oauthSessionFixture(t, token)
 	cfg.Endpoint.TokenURL = tokenURL

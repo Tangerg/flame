@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/go-sdk/auth"
 	"github.com/Tangerg/scope/httpguard"
 	"golang.org/x/oauth2"
 )
@@ -326,12 +327,16 @@ func oauthCredentialRejected(err error) bool {
 
 // Boot never starts an interactive browser flow; an explicit authorization attempt
 // owns user interaction.
-type restoredOAuthHandler struct {
-	*sessionTokenSource
+func (*sessionTokenSource) Authorize(_ context.Context, _ *http.Request, response *http.Response) error {
+	return rejectAuthorizationChallenge(response)
 }
 
-func (*restoredOAuthHandler) authorize(_ context.Context, _ *http.Request, response *http.Response) error {
-	return rejectAuthorizationChallenge(response)
+func (s *sessionTokenSource) TokenSource(ctx context.Context) (oauth2.TokenSource, error) {
+	token, err := s.token(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return oauth2.StaticTokenSource(token), nil
 }
 
 func restoreOAuthHandler(
@@ -339,7 +344,7 @@ func restoreOAuthHandler(
 	lifetime context.Context,
 	store oauthGrantStore,
 	target mcpserver.OAuthTarget,
-) (oauthAuthorization, error) {
+) (auth.OAuthHandler, error) {
 	if lifetime == nil {
 		return nil, errors.New("mcp oauth: lifetime is required")
 	}
@@ -356,5 +361,5 @@ func restoreOAuthHandler(
 	}
 	session := &oauthSession{store: store, server: target.ID(), binding: binding}
 	refresh := context.WithValue(lifetime, oauth2.HTTPClient, oauthHTTPClient())
-	return &restoredOAuthHandler{session.tokenSource(refresh, cfg, token)}, nil
+	return session.tokenSource(refresh, cfg, token), nil
 }

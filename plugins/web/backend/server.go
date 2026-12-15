@@ -29,10 +29,8 @@ func readTool[P, R any](config pluginsdk.ToolConfig, read func(context.Context, 
 			return result, errors.Join(err, frame.ContextError(ctx))
 		}
 		kind, message := tool.FailureKindFailed, "web: read failed"
-		if refusal, known := frame.RefusalOf(err); known {
+		if refusal, known := frame.RefusalOf(pluginsdk.Refuse(err, classify)); known {
 			kind, message = tool.FailureKindRejected, refusal.Message
-		} else if _, refused := classify(err); refused {
-			kind, message = tool.FailureKindRejected, err.Error()
 		}
 		failure, failureErr := tool.NewFailure(tool.FailureConfig{Kind: kind, Output: tool.NewTextOutput(message), Cause: err})
 		return result, errors.Join(failure, failureErr)

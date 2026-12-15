@@ -33,8 +33,8 @@ require (
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/mod v0.44.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	modernc.org/libc v1.83.0 // indirect
@@ -45,20 +45,20 @@ require (
 require (
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.19.0
-	github.com/Tangerg/go-sdk v1.9.1-scope.2
-	github.com/Tangerg/scope/agent v0.71.0
-	github.com/Tangerg/scope/core v0.71.0
-	github.com/Tangerg/scope/httpguard v0.71.0
-	github.com/Tangerg/scope/jsonschema v0.71.0
-	github.com/Tangerg/scope/mcp v0.71.0
-	github.com/Tangerg/scope/models/catalog v0.71.0
-	github.com/Tangerg/scope/otel v0.71.0
-	github.com/Tangerg/scope/otel/agent v0.71.0
-	github.com/Tangerg/scope/skills v0.71.0
-	github.com/Tangerg/scope/tools v0.71.0
-	github.com/Tangerg/scope/tools/skills v0.71.0
-	github.com/Tangerg/sse v0.2.0
+	github.com/Tangerg/frame v0.20.0
+	github.com/Tangerg/go-sdk v1.9.1-scope.4
+	github.com/Tangerg/scope/agent v0.73.0
+	github.com/Tangerg/scope/core v0.73.0
+	github.com/Tangerg/scope/httpguard v0.73.0
+	github.com/Tangerg/scope/jsonschema v0.73.0
+	github.com/Tangerg/scope/mcp v0.73.0
+	github.com/Tangerg/scope/models/catalog v0.73.0
+	github.com/Tangerg/scope/otel v0.73.0
+	github.com/Tangerg/scope/otel/agent v0.73.0
+	github.com/Tangerg/scope/skills v0.73.0
+	github.com/Tangerg/scope/tools v0.73.0
+	github.com/Tangerg/scope/tools/skills v0.73.0
+	github.com/Tangerg/sse v0.3.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-chi/cors v1.2.2
@@ -75,8 +75,8 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/oauth2 v0.38.0
-	golang.org/x/sys v0.50.0
-	golang.org/x/text v0.44.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.64.0
 )
 

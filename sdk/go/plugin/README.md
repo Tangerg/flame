@@ -115,7 +115,8 @@ title and Session Markdown contracts.
 Use `frame.RefusalOf(err)` to recognize a definite business refusal. A second
 cause leaves the outcome unknown even when one cause is a refusal.
 `plugin.Refuse(err, classify)`
-turns an error its owner's `Classifier` names into one; every unclassified
+checks `frame.RefusalCause` before the owner classifies a failure or maps a
+command conflict. An interrupted call or an unclassified
 failure, including storage, commit and cancellation errors, leaves the outcome
 unknown. Callers never resend a possibly committed command automatically.
 

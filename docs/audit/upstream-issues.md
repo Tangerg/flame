@@ -9,13 +9,17 @@ and the condition for removing the workaround.
 Scope, Frame and Flame use `Tangerg/go-sdk`, upstream
 `modelcontextprotocol/go-sdk` with local patches for elicitation content, exact form
 values and numeric bounds, the received `CallToolResult`, metadata encoding,
-schema number precision, frame budgets, cancellation across shutdown and the
-exported `jsonrpc.ErrRejected`. Return to the released SDK when upstream
-supports these guarantees and the MCP integration checks pass.
+schema number precision, frame budgets and cancellation across shutdown.
+The transport also distinguishes local pre-send rejection from a lost reply,
+reports HTTP status, scopes OAuth token acquisition to each request and
+rejects repeated pagination cursors. The JSON-RPC decoder checks envelope
+shape and required error fields before decoding payloads. Return to the
+released SDK when upstream supports these guarantees and the MCP integration
+checks pass.
 
 ## A2UI parser dependency
 
-The locked `@a2ui/react` and `@a2ui/web_core` 0.17.0 packages still resolve
+The locked `@a2ui/react@0.17.1` and `@a2ui/web_core@0.18.0` still resolve
 `zod@3.25.76`. A2UI needs to move its parser and React peer dependency to
 a release covered by the fix for [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 

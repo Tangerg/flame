@@ -49,6 +49,9 @@ func openFailure(path string, err error) error {
 }
 
 func scanFailure(path string, err error) error {
+	if _, failed := errors.AsType[*textread.SourceError](err); failed {
+		return fmt.Errorf("workspace: scan %s: %w", path, err)
+	}
 	switch {
 	case errors.Is(err, textread.ErrInputTooLarge):
 		return fmt.Errorf("%w: %s grew while reading: %w", workspaceapp.ErrFileReadTooLarge, path, err)
@@ -112,9 +115,9 @@ func (FileBrowser) Read(ctx context.Context, root string, input workspaceapp.Fil
 		}
 	}
 	digest := sha256.New()
-	source := &fileScanInput{reader: io.TeeReader(file, digest)}
+	source := io.TeeReader(file, digest)
 	result, err := scanFileWindow(ctx, source, input, start, lines)
-	err = errors.Join(err, source.readErr, frame.ContextError(ctx))
+	err = errors.Join(err, frame.ContextError(ctx))
 	if err != nil {
 		return workspaceapp.FileReadResult{}, scanFailure(input.Path, err)
 	}

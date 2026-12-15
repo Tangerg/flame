@@ -68,7 +68,6 @@ func serveStream(w http.ResponseWriter, r *http.Request, resp *jsonrpc.Response,
 		<-settled
 	}()
 
-	var lastEventID string
 	ticker := time.NewTicker(heartbeatInterval)
 	defer ticker.Stop()
 
@@ -79,10 +78,7 @@ func serveStream(w http.ResponseWriter, r *http.Request, resp *jsonrpc.Response,
 				return
 			}
 			setWriteDeadline()
-			if delivery.frame.SSEID != "" {
-				lastEventID = delivery.frame.SSEID
-			}
-			if err := writeSSEMessage(sw, lastEventID, delivery.frame.Notification); err != nil {
+			if err := writeSSEMessage(sw, delivery.frame.SSEID, delivery.frame.Notification); err != nil {
 				return
 			}
 			close(delivery.written)
@@ -115,5 +111,9 @@ func writeSSEMessage(sw *sse.Writer, eventID string, message jsonrpc.Message) er
 	if err != nil {
 		return err
 	}
-	return sw.Write(sse.Message{ID: eventID, Data: body})
+	event := sse.Message{Data: body}
+	if eventID != "" {
+		event.ID = &eventID
+	}
+	return sw.Write(event)
 }

@@ -97,6 +97,15 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 		t.Fatal("installed search tool is missing")
 	}
 	makeRequest := installedCapabilityRequests(t, installed, "web-operations", testsupport.WebCapabilityJSON)
+	for _, invalid := range []protocol.CallPluginRequest{
+		makeRequest(testsupport.WebSearchV1Method, testsupport.WebSearchV1Input{Query: "   "}),
+		makeRequest(testsupport.WebFetchV1Method, testsupport.WebFetchV1Input{Url: "abc"}),
+	} {
+		response := r.must(delivery.PluginsCall, invalid, "").(*protocol.CallPluginResponse)
+		if response.Failure == nil || response.Failure.Code != "invalid_input" {
+			t.Fatalf("invalid Web input did not produce a definite refusal: %+v", response)
+		}
+	}
 	request := makeRequest(testsupport.WebSearchV1Method, testsupport.WebSearchV1Input{Query: "fixture query", MaxResults: generatedNumber(t, "1")})
 	typed := r.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
 	if typed.Failure == nil || typed.Failure.Code != "search_not_configured" {
