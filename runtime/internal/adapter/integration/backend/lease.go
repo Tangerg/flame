@@ -2,7 +2,6 @@ package backend
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"slices"
 	"sync"
@@ -250,15 +249,14 @@ func (l *Lease) Receipt(ctx context.Context, method frame.Method, input frameval
 	if err != nil || !receipt.Found {
 		return framevalue.JSON{}, false, err
 	}
-	reply, err := pluginsdk.DecodeReply[jsontext.Value](receipt.Reply)
+	reply, err := pluginsdk.DecodeReply[framevalue.JSON](receipt.Reply)
 	if err != nil {
 		return framevalue.JSON{}, true, err
 	}
-	if err := method.ValidateOutput(reply); err != nil {
+	if err := method.ValidateOutput(reply.Bytes()); err != nil {
 		return framevalue.JSON{}, true, errors.Join(frame.ErrContractMismatch, err)
 	}
-	value, err := framevalue.ParseJSON(reply)
-	return value, true, err
+	return reply, true, nil
 }
 
 // Invoke uses the captured invocation for both the grant and the contribution's

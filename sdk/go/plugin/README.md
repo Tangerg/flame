@@ -128,7 +128,13 @@ Use `errors.Join` for independent failures, such as a write and its cleanup.
 The backend owns its business database and command receipts. The same identity
 and input return the original outcome; a changed input under that identity is
 `frame.ErrConflict`. `EncodeReply` seals a success or refusal for storage and
-`DecodeReply` reads it back. `Prepared.Receipts` answers the `receipts` export's
+`DecodeReply` reads exactly one `value` or `failure` through the Frame wire
+model. A refusal needs both a code and a string message. Use `framevalue.JSON`
+for nullable output. A pointer denotes omission, and a missing required field
+cannot become a zero value during replay. An invalid stored reply leaves the
+outcome unknown. Preserve the evidence and do not repeat the effect.
+
+`Prepared.Receipts` answers the `receipts` export's
 lookup by original command identity, method and input digest; without it a lost
 reply stays unknown. [`plugin/sqlite`](sqlite/README.md) implements both sides
 against a private SQLite file.
@@ -235,5 +241,12 @@ Installation advertises a selection role per provider. A credential-bearing
 operation requires an explicit selection for that provider. `modelprovider`
 captures one immutable client per open receipt; reopening after a restart builds
 a fresh handle from that receipt and never rereads credentials.
+
+Profiles and chat handles carry Scope catalog models with explicit pricing
+rates. Embedding calls use Scope's typed request and response. A response
+may accompany a provider failure. Rebuild the adapter and host together
+when the method schemas change. Complete waiting runs on the installation
+that captured them before switching to the new contract.
+
 [`model`](../model/README.md) owns the provider/model/reasoning choice shared
 with Runtime.

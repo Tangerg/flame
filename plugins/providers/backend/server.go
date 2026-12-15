@@ -69,7 +69,7 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 			return execute(ctx, store, invocation, request, modelprovider.ChatRequest.Validate, store.count)
 		})),
 		implement(embed.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request modelprovider.EmbeddingRequest) (modelprovider.EmbeddingResult, error) {
-			return execute(ctx, store, invocation, request, func(input modelprovider.EmbeddingRequest) error { _, err := input.Native(); return err }, store.embed)
+			return execute(ctx, store, invocation, request, modelprovider.EmbeddingRequest.Validate, store.embed)
 		})),
 		implement(stream.ImplementInvocation(store.stream)),
 	}

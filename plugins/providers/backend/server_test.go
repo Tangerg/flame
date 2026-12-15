@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -21,6 +22,7 @@ import (
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/embedding"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
@@ -232,8 +234,17 @@ func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				input := embedding.Request{Texts: []string{"hello"}, Options: embedding.Options{Model: "model-test"}}
 				exchange = func(id string) (*modelprovider.Failure, error) {
-					reply, err := method.Command(ctx, owner.service, id, modelprovider.EmbeddingRequest{Handle: handle.Handle, Request: []byte(`{"texts":["hello"],"options":{"model":"model-test"}}`)})
+					reply, err := method.Command(ctx, owner.service, id, modelprovider.EmbeddingRequest{Handle: handle.Handle, Request: input})
+					if err == nil && reply.Failure == nil {
+						if err := reply.Response.ValidateFor(&input); err != nil {
+							t.Fatal(err)
+						}
+						if !slices.Equal(reply.Response.Outputs[0].Embedding, []float64{1, 0}) {
+							t.Fatalf("%s: unexpected embedding %v", id, reply.Response.Outputs[0].Embedding)
+						}
+					}
 					return reply.Failure, err
 				}
 			} else {

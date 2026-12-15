@@ -1646,6 +1646,9 @@
       "description": "Execute one original embedding exchange and preserve the complete provider response.",
       "input": {
         "$defs": {
+          "Extensions": {
+            "$ref": "#/$defs/Map"
+          },
           "Handle": {
             "additionalProperties": false,
             "properties": {
@@ -1658,6 +1661,57 @@
               "id"
             ],
             "type": "object"
+          },
+          "Map": {
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "Options": {
+            "$ref": "#/$defs/wireOptions"
+          },
+          "Request": {
+            "$ref": "#/$defs/wireRequest"
+          },
+          "wireOptions": {
+            "additionalProperties": false,
+            "properties": {
+              "dimensions": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "extensions": {
+                "$ref": "#/$defs/Extensions"
+              },
+              "model": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "model"
+            ],
+            "type": "object"
+          },
+          "wireRequest": {
+            "additionalProperties": false,
+            "properties": {
+              "options": {
+                "$ref": "#/$defs/Options"
+              },
+              "texts": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1666,7 +1720,9 @@
           "handle": {
             "$ref": "#/$defs/Handle"
           },
-          "request": true
+          "request": {
+            "$ref": "#/$defs/Request"
+          }
         },
         "required": [
           "handle",
@@ -1678,6 +1734,14 @@
       "name": "flame.model-provider/embed.v1",
       "output": {
         "$defs": {
+          "Coordinates_float64": {
+            "items": {
+              "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+              "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+              "type": "number"
+            },
+            "type": "array"
+          },
           "Failure": {
             "additionalProperties": false,
             "properties": {
@@ -1707,6 +1771,94 @@
               "execution"
             ],
             "type": "object"
+          },
+          "Map": {
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "Output": {
+            "$ref": "#/$defs/wireOutput"
+          },
+          "Response": {
+            "$ref": "#/$defs/wireResponse"
+          },
+          "ResponseMetadata": {
+            "$ref": "#/$defs/wireResponseMetadata"
+          },
+          "Usage": {
+            "$ref": "#/$defs/wireUsage"
+          },
+          "wireOutput": {
+            "additionalProperties": false,
+            "properties": {
+              "embedding": {
+                "$ref": "#/$defs/Coordinates_float64"
+              },
+              "metadata": {
+                "$ref": "#/$defs/Map"
+              }
+            },
+            "required": [
+              "embedding"
+            ],
+            "type": "object"
+          },
+          "wireResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "metadata": {
+                "$ref": "#/$defs/ResponseMetadata"
+              },
+              "outputs": {
+                "items": {
+                  "$ref": "#/$defs/Output"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "wireResponseMetadata": {
+            "additionalProperties": false,
+            "properties": {
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "extra": {
+                "$ref": "#/$defs/Map"
+              },
+              "model": {
+                "type": "string"
+              },
+              "usage": {
+                "$ref": "#/$defs/Usage"
+              }
+            },
+            "required": [
+              "model"
+            ],
+            "type": "object"
+          },
+          "wireUsage": {
+            "additionalProperties": false,
+            "properties": {
+              "input_tokens": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "input_tokens"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1715,7 +1867,9 @@
           "failure": {
             "$ref": "#/$defs/Failure"
           },
-          "response": true
+          "response": {
+            "$ref": "#/$defs/Response"
+          }
         },
         "type": "object"
       },
@@ -1763,6 +1917,154 @@
       "kind": "command",
       "name": "flame.model-provider/open-chat.v1",
       "output": {
+        "$defs": {
+          "Limits": {
+            "additionalProperties": false,
+            "properties": {
+              "context_window": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "max_input_tokens": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "max_output_tokens": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "Modalities": {
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "output": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "Model": {
+            "additionalProperties": false,
+            "properties": {
+              "deprecated": {
+                "type": "boolean"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "knowledge_cutoff": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "last_updated": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "limits": {
+                "$ref": "#/$defs/Limits"
+              },
+              "modalities": {
+                "$ref": "#/$defs/Modalities"
+              },
+              "pricing": {
+                "$ref": "#/$defs/PricingSchedule"
+              },
+              "reasoning": {
+                "$ref": "#/$defs/Reasoning"
+              },
+              "release_date": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "structured_output": {
+                "type": "boolean"
+              },
+              "tool_call": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "Pricing": {
+            "$ref": "#/$defs/pricingJSON"
+          },
+          "PricingSchedule": {
+            "items": {
+              "$ref": "#/$defs/Pricing"
+            },
+            "type": "array"
+          },
+          "Reasoning": {
+            "additionalProperties": false,
+            "properties": {
+              "default_level": {
+                "type": "string"
+              },
+              "levels": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "supported": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "pricingJSON": {
+            "additionalProperties": false,
+            "properties": {
+              "cache_read_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "cache_write_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "input_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "output_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "threshold": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "input_per_1m",
+              "output_per_1m"
+            ],
+            "type": "object"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -1770,7 +2072,9 @@
             "pattern": "^[a-f0-9]{64}$",
             "type": "string"
           },
-          "metadata": true,
+          "metadata": {
+            "$ref": "#/$defs/Model"
+          },
           "model": {
             "type": "string"
           },
@@ -1910,10 +2214,100 @@
             ],
             "type": "object"
           },
-          "Profile": {
-            "$ref": "#/$defs/profileProjection"
+          "Limits": {
+            "additionalProperties": false,
+            "properties": {
+              "context_window": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "max_input_tokens": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "max_output_tokens": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              }
+            },
+            "type": "object"
           },
-          "profileProjection": {
+          "Modalities": {
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "output": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "Model": {
+            "additionalProperties": false,
+            "properties": {
+              "deprecated": {
+                "type": "boolean"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "knowledge_cutoff": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "last_updated": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "limits": {
+                "$ref": "#/$defs/Limits"
+              },
+              "modalities": {
+                "$ref": "#/$defs/Modalities"
+              },
+              "pricing": {
+                "$ref": "#/$defs/PricingSchedule"
+              },
+              "reasoning": {
+                "$ref": "#/$defs/Reasoning"
+              },
+              "release_date": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "structured_output": {
+                "type": "boolean"
+              },
+              "tool_call": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "Pricing": {
+            "$ref": "#/$defs/pricingJSON"
+          },
+          "PricingSchedule": {
+            "items": {
+              "$ref": "#/$defs/Pricing"
+            },
+            "type": "array"
+          },
+          "Profile": {
             "additionalProperties": false,
             "properties": {
               "authentication": {
@@ -1946,7 +2340,9 @@
                 "type": "string"
               },
               "models": {
-                "items": true,
+                "items": {
+                  "$ref": "#/$defs/Model"
+                },
                 "type": "array"
               }
             },
@@ -1956,6 +2352,59 @@
               "endpointRequired",
               "modelSource",
               "models"
+            ],
+            "type": "object"
+          },
+          "Reasoning": {
+            "additionalProperties": false,
+            "properties": {
+              "default_level": {
+                "type": "string"
+              },
+              "levels": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "supported": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "pricingJSON": {
+            "additionalProperties": false,
+            "properties": {
+              "cache_read_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "cache_write_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "input_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "output_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "threshold": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "input_per_1m",
+              "output_per_1m"
             ],
             "type": "object"
           }
@@ -2020,6 +2469,154 @@
       "kind": "command",
       "name": "flame.model-provider/reopen-chat.v1",
       "output": {
+        "$defs": {
+          "Limits": {
+            "additionalProperties": false,
+            "properties": {
+              "context_window": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "max_input_tokens": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "max_output_tokens": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "Modalities": {
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "output": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "Model": {
+            "additionalProperties": false,
+            "properties": {
+              "deprecated": {
+                "type": "boolean"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "knowledge_cutoff": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "last_updated": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "limits": {
+                "$ref": "#/$defs/Limits"
+              },
+              "modalities": {
+                "$ref": "#/$defs/Modalities"
+              },
+              "pricing": {
+                "$ref": "#/$defs/PricingSchedule"
+              },
+              "reasoning": {
+                "$ref": "#/$defs/Reasoning"
+              },
+              "release_date": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "structured_output": {
+                "type": "boolean"
+              },
+              "tool_call": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "Pricing": {
+            "$ref": "#/$defs/pricingJSON"
+          },
+          "PricingSchedule": {
+            "items": {
+              "$ref": "#/$defs/Pricing"
+            },
+            "type": "array"
+          },
+          "Reasoning": {
+            "additionalProperties": false,
+            "properties": {
+              "default_level": {
+                "type": "string"
+              },
+              "levels": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "supported": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "pricingJSON": {
+            "additionalProperties": false,
+            "properties": {
+              "cache_read_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "cache_write_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "input_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "output_per_1m": {
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
+              },
+              "threshold": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "input_per_1m",
+              "output_per_1m"
+            ],
+            "type": "object"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -2027,7 +2624,9 @@
             "pattern": "^[a-f0-9]{64}$",
             "type": "string"
           },
-          "metadata": true,
+          "metadata": {
+            "$ref": "#/$defs/Model"
+          },
           "model": {
             "type": "string"
           },

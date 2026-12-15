@@ -104,6 +104,11 @@ distinguishes a local refusal from a failed engine result. Reusing the ID reads
 that evidence. Lost transport or cancellation after possible dispatch can leave
 an unconfirmed outcome. A later screenshot cannot resolve it.
 
+Tool results must be deliverable through the Scope content contract before
+settlement. A malformed MIME parameter, invalid URI or invalid citation after
+dispatch leaves the outcome unconfirmed. Replay applies the same checks to
+stored engine results and never resends the operation to repair a receipt.
+
 [Storage limits](contracts/limits.ts) reserve room for a human to stop the
 current operation or close the current lease. A full archive can refuse new
 work while its receipts remain readable. It never expires unknown outcomes

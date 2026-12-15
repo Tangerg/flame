@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"math"
@@ -90,28 +89,18 @@ func (s *store) count(ctx context.Context, request modelprovider.ChatRequest) (m
 }
 
 func (s *store) embed(ctx context.Context, request modelprovider.EmbeddingRequest) (modelprovider.EmbeddingResult, func(), error) {
-	input, err := request.Native()
-	if err != nil {
-		return modelprovider.EmbeddingResult{Failure: notExecuted(err)}, nil, nil
-	}
 	entry, leave, err := s.acquire(ctx, request.Handle, embeddingClient)
 	if err != nil {
 		return modelprovider.EmbeddingResult{Failure: notExecuted(err)}, nil, nil
 	}
-	if input.Options.Model != entry.modelID {
+	if request.Request.Options.Model != entry.modelID {
 		return modelprovider.EmbeddingResult{Failure: notExecuted(errors.New("model provider: captured model cannot change"))}, leave, nil
 	}
-	response, err := entry.embed.Call(ctx, input)
-	result := modelprovider.EmbeddingResult{Failure: failure(err)}
-	if response != nil {
-		result.Response, err = json.Marshal(response)
-		if err != nil {
-			return modelprovider.EmbeddingResult{}, leave, err
-		}
-	} else if err == nil {
-		result.Failure = failure(errors.New("model provider: missing embedding response"))
+	response, err := entry.embed.Call(ctx, request.Request.Clone())
+	if err == nil && response == nil {
+		err = errors.New("model provider: missing embedding response")
 	}
-	return result, leave, nil
+	return modelprovider.EmbeddingResult{Response: response, Failure: failure(err)}, leave, nil
 }
 
 func (s *store) stream(ctx context.Context, invocation frame.Invocation, request modelprovider.ChatRequest, send frame.Send[chat.ResponseDelta]) (modelprovider.StreamReceipt, error) {

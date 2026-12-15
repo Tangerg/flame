@@ -98,13 +98,17 @@ func constructClient(ctx context.Context, kind clientKind, input modelprovider.O
 
 // Commands never publish into the in-memory cache, so a close cannot be overtaken
 // by a late publication of the client it retired.
-func openClient[R any](ctx context.Context, s *store, kind clientKind, invocation frame.Invocation, project func(modelprovider.Handle, *client, modelprovider.Open) R) (R, error) {
+func openClient[R interface{ Validate() error }](ctx context.Context, s *store, kind clientKind, invocation frame.Invocation, project func(modelprovider.Handle, *client, modelprovider.Open) R) (R, error) {
 	return pluginstorage.Command(ctx, s.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil, func(ctx context.Context, input modelprovider.Open) (pluginstorage.CommandPlan[R], error) {
 		construction, err := prepareClient(ctx, kind, input)
 		if err != nil {
 			return pluginstorage.CommandPlan[R]{}, err
 		}
-		return pluginstorage.NewCommandPlan(project(construction.handle, construction.client, input), func(ctx context.Context) error {
+		result := project(construction.handle, construction.client, input)
+		if err := result.Validate(); err != nil {
+			return pluginstorage.CommandPlan[R]{}, err
+		}
+		return pluginstorage.NewCommandPlan(result, func(ctx context.Context) error {
 			return construction.insert(ctx, s.db)
 		})
 	})

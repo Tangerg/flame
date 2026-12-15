@@ -542,7 +542,7 @@
           "$ref": "#/$defs/CallV1OutputFailure"
         },
         "response": {
-          "$ref": "#/$defs/Response"
+          "$ref": "#/$defs/CallV1OutputResponse"
         }
       },
       "type": "object"
@@ -732,6 +732,18 @@
       "required": [
         "kind"
       ],
+      "type": "object"
+    },
+    "CallV1OutputResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/CallV1OutputResponseMetadata"
+        },
+        "output": {
+          "$ref": "#/$defs/ChatOutput"
+        }
+      },
       "type": "object"
     },
     "CallV1OutputResponseMetadata": {
@@ -925,6 +937,14 @@
       "additionalProperties": false,
       "properties": {},
       "type": "object"
+    },
+    "CoordinatesFloat64": {
+      "items": {
+        "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+        "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+        "type": "number"
+      },
+      "type": "array"
     },
     "CountV1Input": {
       "additionalProperties": false,
@@ -1514,13 +1534,18 @@
         "handle": {
           "$ref": "#/$defs/EmbedV1InputHandle"
         },
-        "request": true
+        "request": {
+          "$ref": "#/$defs/EmbedV1InputRequest"
+        }
       },
       "required": [
         "handle",
         "request"
       ],
       "type": "object"
+    },
+    "EmbedV1InputExtensions": {
+      "$ref": "#/$defs/EmbedV1InputMap"
     },
     "EmbedV1InputHandle": {
       "additionalProperties": false,
@@ -1535,13 +1560,60 @@
       ],
       "type": "object"
     },
+    "EmbedV1InputMap": {
+      "oneOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "EmbedV1InputOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "dimensions": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "extensions": {
+          "$ref": "#/$defs/EmbedV1InputExtensions"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model"
+      ],
+      "type": "object"
+    },
+    "EmbedV1InputRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "options": {
+          "$ref": "#/$defs/EmbedV1InputOptions"
+        },
+        "texts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "EmbedV1Output": {
       "additionalProperties": false,
       "properties": {
         "failure": {
           "$ref": "#/$defs/EmbedV1OutputFailure"
         },
-        "response": true
+        "response": {
+          "$ref": "#/$defs/EmbedV1OutputResponse"
+        }
       },
       "type": "object"
     },
@@ -1572,6 +1644,82 @@
       "required": [
         "kind",
         "execution"
+      ],
+      "type": "object"
+    },
+    "EmbedV1OutputMap": {
+      "oneOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "EmbedV1OutputOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "embedding": {
+          "$ref": "#/$defs/CoordinatesFloat64"
+        },
+        "metadata": {
+          "$ref": "#/$defs/EmbedV1OutputMap"
+        }
+      },
+      "required": [
+        "embedding"
+      ],
+      "type": "object"
+    },
+    "EmbedV1OutputResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/EmbedV1OutputResponseMetadata"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/EmbedV1OutputOutput"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "EmbedV1OutputResponseMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "extra": {
+          "$ref": "#/$defs/EmbedV1OutputMap"
+        },
+        "model": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/EmbedV1OutputUsage"
+        }
+      },
+      "required": [
+        "model"
+      ],
+      "type": "object"
+    },
+    "EmbedV1OutputUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input_tokens"
       ],
       "type": "object"
     },
@@ -1643,7 +1791,9 @@
           "pattern": "^[a-f0-9]{64}$",
           "type": "string"
         },
-        "metadata": true,
+        "metadata": {
+          "$ref": "#/$defs/OpenChatV1OutputModel"
+        },
         "model": {
           "type": "string"
         },
@@ -1670,6 +1820,149 @@
         "streaming",
         "tokenCounting"
       ],
+      "type": "object"
+    },
+    "OpenChatV1OutputLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "context_window": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "max_input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "max_output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "OpenChatV1OutputModalities": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "output": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "OpenChatV1OutputModel": {
+      "additionalProperties": false,
+      "properties": {
+        "deprecated": {
+          "type": "boolean"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "knowledge_cutoff": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_updated": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "limits": {
+          "$ref": "#/$defs/OpenChatV1OutputLimits"
+        },
+        "modalities": {
+          "$ref": "#/$defs/OpenChatV1OutputModalities"
+        },
+        "pricing": {
+          "$ref": "#/$defs/OpenChatV1OutputPricingSchedule"
+        },
+        "reasoning": {
+          "$ref": "#/$defs/OpenChatV1OutputReasoning"
+        },
+        "release_date": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "structured_output": {
+          "type": "boolean"
+        },
+        "tool_call": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "OpenChatV1OutputPricing": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "cache_write_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "input_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "output_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "threshold": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input_per_1m",
+        "output_per_1m"
+      ],
+      "type": "object"
+    },
+    "OpenChatV1OutputPricingSchedule": {
+      "items": {
+        "$ref": "#/$defs/OpenChatV1OutputPricing"
+      },
+      "type": "array"
+    },
+    "OpenChatV1OutputReasoning": {
+      "additionalProperties": false,
+      "properties": {
+        "default_level": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "supported": {
+          "type": "boolean"
+        }
+      },
       "type": "object"
     },
     "OpenEmbeddingV1Input": {
@@ -1804,7 +2097,9 @@
           "type": "string"
         },
         "models": {
-          "items": true,
+          "items": {
+            "$ref": "#/$defs/ProfilesV1OutputModel"
+          },
           "type": "array"
         }
       },
@@ -1827,6 +2122,149 @@
         "$ref": "#/$defs/Profile"
       },
       "type": "array"
+    },
+    "ProfilesV1OutputLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "context_window": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "max_input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "max_output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ProfilesV1OutputModalities": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "output": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ProfilesV1OutputModel": {
+      "additionalProperties": false,
+      "properties": {
+        "deprecated": {
+          "type": "boolean"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "knowledge_cutoff": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_updated": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "limits": {
+          "$ref": "#/$defs/ProfilesV1OutputLimits"
+        },
+        "modalities": {
+          "$ref": "#/$defs/ProfilesV1OutputModalities"
+        },
+        "pricing": {
+          "$ref": "#/$defs/ProfilesV1OutputPricingSchedule"
+        },
+        "reasoning": {
+          "$ref": "#/$defs/ProfilesV1OutputReasoning"
+        },
+        "release_date": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "structured_output": {
+          "type": "boolean"
+        },
+        "tool_call": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "ProfilesV1OutputPricing": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "cache_write_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "input_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "output_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "threshold": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input_per_1m",
+        "output_per_1m"
+      ],
+      "type": "object"
+    },
+    "ProfilesV1OutputPricingSchedule": {
+      "items": {
+        "$ref": "#/$defs/ProfilesV1OutputPricing"
+      },
+      "type": "array"
+    },
+    "ProfilesV1OutputReasoning": {
+      "additionalProperties": false,
+      "properties": {
+        "default_level": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "supported": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
     },
     "RemoteModelsV1Input": {
       "additionalProperties": false,
@@ -1873,7 +2311,9 @@
           "pattern": "^[a-f0-9]{64}$",
           "type": "string"
         },
-        "metadata": true,
+        "metadata": {
+          "$ref": "#/$defs/ReopenChatV1OutputModel"
+        },
         "model": {
           "type": "string"
         },
@@ -1902,14 +2342,145 @@
       ],
       "type": "object"
     },
-    "Response": {
+    "ReopenChatV1OutputLimits": {
       "additionalProperties": false,
       "properties": {
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputResponseMetadata"
+        "context_window": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "max_input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "max_output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ReopenChatV1OutputModalities": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "output": {
-          "$ref": "#/$defs/ChatOutput"
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ReopenChatV1OutputModel": {
+      "additionalProperties": false,
+      "properties": {
+        "deprecated": {
+          "type": "boolean"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "knowledge_cutoff": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_updated": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "limits": {
+          "$ref": "#/$defs/ReopenChatV1OutputLimits"
+        },
+        "modalities": {
+          "$ref": "#/$defs/ReopenChatV1OutputModalities"
+        },
+        "pricing": {
+          "$ref": "#/$defs/ReopenChatV1OutputPricingSchedule"
+        },
+        "reasoning": {
+          "$ref": "#/$defs/ReopenChatV1OutputReasoning"
+        },
+        "release_date": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "structured_output": {
+          "type": "boolean"
+        },
+        "tool_call": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "ReopenChatV1OutputPricing": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "cache_write_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "input_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "output_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "threshold": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input_per_1m",
+        "output_per_1m"
+      ],
+      "type": "object"
+    },
+    "ReopenChatV1OutputPricingSchedule": {
+      "items": {
+        "$ref": "#/$defs/ReopenChatV1OutputPricing"
+      },
+      "type": "array"
+    },
+    "ReopenChatV1OutputReasoning": {
+      "additionalProperties": false,
+      "properties": {
+        "default_level": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "supported": {
+          "type": "boolean"
         }
       },
       "type": "object"

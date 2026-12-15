@@ -27,7 +27,7 @@ func decodeWriteReply[R any](method frame.Method, reply []byte) (R, error) {
 	if err := method.ValidateOutput(raw); err != nil {
 		return result, err
 	}
-	err = json.Unmarshal(raw, &result, json.RejectUnknownMembers(true), framevalue.Numbers())
+	err = framevalue.DecodeValue(raw, &result, "github: retained write result")
 	return result, err
 }
 

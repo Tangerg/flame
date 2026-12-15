@@ -3,8 +3,6 @@ package modelprovider
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"regexp"
@@ -220,6 +218,9 @@ func (c Chat) Validate() error {
 // Reopening may replace the process handle. Every other published fact
 // belongs to the original construction, including optional catalog metadata.
 func (c Chat) ValidateReopen(reopened Chat) error {
+	if err := reopened.Validate(); err != nil {
+		return err
+	}
 	c.Handle = reopened.Handle
 	expected, err := framevalue.EncodeJSON(c)
 	if err != nil {
@@ -274,19 +275,12 @@ func (r ChatRequest) Validate() error {
 }
 
 type EmbeddingRequest struct {
-	Handle  Handle         `json:"handle"`
-	Request jsontext.Value `json:"request"`
+	Handle  Handle            `json:"handle"`
+	Request embedding.Request `json:"request"`
 }
 
-func (r EmbeddingRequest) Native() (*embedding.Request, error) {
-	if err := r.Handle.Validate(); err != nil {
-		return nil, err
-	}
-	var request embedding.Request
-	if err := json.Unmarshal(r.Request, &request, json.RejectUnknownMembers(true)); err != nil {
-		return nil, err
-	}
-	return &request, request.Validate()
+func (r EmbeddingRequest) Validate() error {
+	return errors.Join(r.Handle.Validate(), r.Request.Validate())
 }
 
 type FailureKind string
@@ -324,8 +318,8 @@ type ChatResult struct {
 }
 
 type EmbeddingResult struct {
-	Response jsontext.Value `json:"response,omitzero"`
-	Failure  *Failure       `json:"failure,omitzero"`
+	Response *embedding.Response `json:"response,omitzero"`
+	Failure  *Failure            `json:"failure,omitzero"`
 }
 
 type TokenCount struct {
@@ -344,25 +338,18 @@ func (r ChatResult) Validate() error {
 }
 
 func (r EmbeddingResult) Validate() error {
-	if r.Failure != nil {
-		return r.Failure.Validate()
-	}
-	if r.Response == nil {
+	if r.Failure == nil && r.Response == nil {
 		return errors.New("model provider: missing embedding outcome")
 	}
-	_, err := r.Native()
-	return err
-}
-
-func (r EmbeddingResult) Native() (*embedding.Response, error) {
-	if r.Response == nil {
-		return nil, nil
+	if r.Failure != nil {
+		if err := r.Failure.Validate(); err != nil {
+			return err
+		}
 	}
-	var response embedding.Response
-	if err := json.Unmarshal(r.Response, &response, json.RejectUnknownMembers(true)); err != nil {
-		return nil, err
+	if r.Response != nil {
+		return r.Response.Validate()
 	}
-	return &response, response.Validate()
+	return nil
 }
 
 func (r TokenCount) Validate() error {

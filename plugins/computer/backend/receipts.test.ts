@@ -59,7 +59,7 @@ function withReceipts(
   }
 }
 
-it("preserves refusals and engine failures with identical text across restart", () => {
+it("preserves refusals, engine failures and unconfirmed effects across restart", () => {
   const path = mkdtempSync(join(tmpdir(), "flame-computer-recovery-"));
   const database = join(path, "computer.db");
   const tool = (id: string): OriginalCommand => {
@@ -72,11 +72,23 @@ it("preserves refusals and engine failures with identical text across restart", 
   };
   const refused = tool("refused");
   const failed = tool("failed");
+  const malformed = tool("malformed");
   try {
     let receipts = new Receipts(database, limits);
     try {
       receipts.admit(refused);
       receipts.admit(failed);
+      receipts.admit(malformed);
+      receipts.markDispatched(malformed.id);
+      expect(() =>
+        receipts.settle(malformed, {
+          value: {
+            content: [
+              { type: "image", data: "Zg==", mimeType: "image/png;encoding" },
+            ],
+          },
+        }),
+      ).toThrow();
       expect(
         receipts.settle(refused, {
           failure: { code: "unavailable", message: "No session" },
@@ -99,6 +111,11 @@ it("preserves refusals and engine failures with identical text across restart", 
         "rejected",
       );
       expect(receipts.toolReceipt(failed).result?.failureKind).toBe("failed");
+      expect(receipts.toolReceipt(malformed)).toEqual({});
+      expect(receipts.admit(malformed)).toMatchObject({
+        fresh: false,
+        record: { state: "pending", dispatched: true },
+      });
     } finally {
       receipts.close();
     }

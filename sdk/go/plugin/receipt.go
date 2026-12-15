@@ -3,10 +3,8 @@ package plugin
 import (
 	"context"
 	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"reflect"
 	"sync"
 
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -102,7 +100,7 @@ func Refuse(err error, classify Classifier) error {
 }
 
 type replyEnvelope[T any] struct {
-	Value   *T             `json:"value,omitzero"`
+	Value   T              `json:"value,omitzero"`
 	Failure *frame.Refusal `json:"failure,omitzero"`
 }
 
@@ -114,18 +112,15 @@ func EncodeReply[T any](value T, err error, classify Classifier) (framevalue.JSO
 		if !refused {
 			return framevalue.JSON{}, err
 		}
-		return framevalue.EncodeJSON(replyEnvelope[T]{Failure: refusal})
+		return framevalue.EncodeJSON(replyEnvelope[*T]{Failure: refusal})
 	}
-	return framevalue.EncodeJSON(replyEnvelope[T]{Value: &value})
+	return framevalue.EncodeJSON(replyEnvelope[*T]{Value: &value})
 }
 
 func DecodeReply[T any](data []byte) (T, error) {
 	var zero T
-	var decoded struct {
-		Value   jsontext.Value `json:"value"`
-		Failure *frame.Refusal `json:"failure,omitzero"`
-	}
-	if err := json.Unmarshal(data, &decoded, json.RejectUnknownMembers(true)); err != nil {
+	var decoded replyEnvelope[jsontext.Value]
+	if err := framevalue.DecodeValue(data, &decoded, "plugin: reply"); err != nil {
 		return zero, err
 	}
 	if (len(decoded.Value) == 0) == (decoded.Failure == nil) {
@@ -137,20 +132,8 @@ func DecodeReply[T any](data []byte) (T, error) {
 		}
 		return zero, decoded.Failure
 	}
-	return decodeReplyValue[T](decoded.Value)
-}
-
-func decodeReplyValue[T any](data jsontext.Value) (T, error) {
 	var result T
-	if string(data) == "null" {
-		switch reflect.TypeFor[T]().Kind() {
-		case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface:
-		default:
-			return result, errors.New("plugin: reply value is not nullable")
-		}
-	}
-	if err := json.Unmarshal(data, &result, json.RejectUnknownMembers(true), framevalue.Numbers()); err != nil {
-		var zero T
+	if err := framevalue.DecodeValue(decoded.Value, &result, "plugin: reply value"); err != nil {
 		return zero, err
 	}
 	return result, nil

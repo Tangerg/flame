@@ -1,4 +1,3 @@
-import { MIMEType } from "node:util";
 import {
   type ToolCitation,
   type ToolOutput,
@@ -55,22 +54,55 @@ function string(value: unknown): string {
   return value;
 }
 
+// MIME tokens follow RFC 2045. The web MIME parser accepts broken
+// parameters and discards duplicates that the retained declaration keeps.
+const mimeToken = /[!#$%&'*+.^_`{|}~\w-]+/.source;
+const mimeEssence = new RegExp(`^${mimeToken}/${mimeToken}$`);
+const quotedParameter = /"(?:[^"\\\r\n]|\\[^\r\n])*"/.source;
+
 function mime(value: string): string {
-  new MIMEType(value);
+  const start = value.indexOf(";");
+  const essence = start < 0 ? value : value.slice(0, start);
+  if (!mimeEssence.test(essence.trim()))
+    throw new Error("computer: invalid MIME type");
+  if (start < 0) return value;
+
+  const parameter = new RegExp(
+    String.raw`;\s*(${mimeToken})\s*=\s*(${mimeToken}|${quotedParameter})\s*`,
+    "y",
+  );
+  const seen = new Map<string, string>();
+  parameter.lastIndex = start;
+  while (parameter.lastIndex < value.length) {
+    const offset = parameter.lastIndex;
+    const match = parameter.exec(value);
+    const key = match?.[1]?.toLowerCase();
+    const raw = match?.[2];
+    if (!key || !raw) {
+      if (value.slice(offset).trim() === ";") break;
+      throw new Error("computer: invalid MIME parameter");
+    }
+    const decoded = raw.startsWith('"')
+      ? raw.slice(1, -1).replace(/\\([()<>@,;:\\"/[\]?=])/g, "$1")
+      : raw;
+    if (seen.has(key) && seen.get(key) !== decoded)
+      throw new Error("computer: conflicting MIME parameters");
+    seen.set(key, decoded);
+  }
   return value;
 }
 
-function absoluteURI(value: string): URL {
+function absoluteURI(value: string): void {
+  // Check the target before URL normalization can invent a path for file://.
+  const target = /^[A-Za-z][A-Za-z0-9+.-]*:([^?#]*)/.exec(value)?.[1];
   if (
-    !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(value) ||
-    /[\p{Cc}]/u.test(value) ||
+    !target ||
+    target === "//" ||
+    /[\p{Cc}\p{White_Space}]/u.test(value) ||
     /%(?![A-Fa-f0-9]{2})/.test(value)
   )
     throw new Error("computer: tool media URI is invalid");
-  const uri = new URL(value);
-  if (!uri.host && !uri.pathname)
-    throw new Error("computer: tool media requires an absolute target URI");
-  return uri;
+  new URL(value);
 }
 
 function bytes(value: string, mimeType?: string): ToolMedia {
@@ -85,7 +117,7 @@ function bytes(value: string, mimeType?: string): ToolMedia {
     throw new Error("computer: tool media requires nonempty standard base64");
   return {
     metadata: {},
-    ...(mimeType ? { mime: mime(mimeType) } : {}),
+    ...(mimeType ? { mime: mimeType } : {}),
     source: {
       kind: "bytes",
       bytes: Buffer.from(encoded, "base64").toString("base64"),
@@ -98,24 +130,21 @@ function portableCitation(value: unknown): ToolCitation {
   fields(citation, ["source", "title", "quote"]);
   const source = record(citation.source);
   fields(source, ["kind", "value"]);
+  const kind = source.kind;
   const target = string(source.value);
   if (
     !target ||
     target.trim() !== target ||
-    !["uri", "reference"].includes(String(source.kind))
+    (kind !== "uri" && kind !== "reference")
   )
     throw new Error("computer: tool citation source is invalid");
-  if (source.kind === "uri") {
-    absoluteURI(target);
-    if (/\p{White_Space}/u.test(target))
-      throw new Error("computer: tool citation URI contains whitespace");
-  }
+  if (kind === "uri") absoluteURI(target);
   const title = citation.title === undefined ? "" : string(citation.title);
   const quote = citation.quote === undefined ? "" : string(citation.quote);
   if (title.trim() !== title)
     throw new Error("computer: tool citation title has surrounding whitespace");
   return {
-    source: source as ToolCitation["source"],
+    source: { kind, value: target },
     ...(title ? { title } : {}),
     ...(quote ? { quote } : {}),
   };
@@ -231,6 +260,7 @@ function embeddedResourcePart(
     throw new Error(
       "computer: embedded resource requires one text or blob payload",
     );
+  const mimeType = resource.mimeType ? mime(resource.mimeType) : undefined;
   const origin: JSONRecord = { uri: resource.uri };
   const resourceMeta = metadata(resource._meta);
   if (Object.keys(resourceMeta).length) origin._meta = resourceMeta;
@@ -238,12 +268,12 @@ function embeddedResourcePart(
   if (!text)
     return {
       kind: "media",
-      media: bytes(string(record(resource).blob), resource.mimeType),
+      media: bytes(string(record(resource).blob), mimeType),
     };
   const value = string(record(resource).text);
   if (!value)
     throw new Error("computer: embedded resource text cannot be empty");
-  if (resource.mimeType) origin.mimeType = mime(resource.mimeType);
+  if (mimeType) origin.mimeType = mimeType;
   return { kind: "text", text: value };
 }
 

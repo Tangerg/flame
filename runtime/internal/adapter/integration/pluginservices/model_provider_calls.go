@@ -2,7 +2,6 @@ package pluginservices
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"iter"
@@ -251,11 +250,7 @@ func (p *providerEmbedding) Call(ctx context.Context, request *embedding.Request
 	if err != nil {
 		return nil, err
 	}
-	encoded, err := json.Marshal(request)
-	if err != nil {
-		return nil, notExecuted(err)
-	}
-	input := modelprovider.EmbeddingRequest{Handle: p.use.handle, Request: encoded}
+	input := modelprovider.EmbeddingRequest{Handle: p.use.handle, Request: *request.Clone()}
 	result, err := providerMethod(ctx, p.use, method, caller.ID, input)
 	if err != nil {
 		return nil, exchangeFailure(err)
@@ -263,8 +258,7 @@ func (p *providerEmbedding) Call(ctx context.Context, request *embedding.Request
 	if err := result.Validate(); err != nil {
 		return nil, unconfirmedProvider(err)
 	}
-	response, err := result.Native()
-	return response, errors.Join(err, providerFailure(result.Failure))
+	return result.Response, providerFailure(result.Failure)
 }
 
 func providerFailure(failure *modelprovider.Failure) error {

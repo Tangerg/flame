@@ -80,14 +80,33 @@ func TestOriginalHookCommandReceiptSurvivesRestartWithoutRepeatingItsEffect(t *t
 	}
 
 	release()
-	_, hooks, _ = openHooks(t, path)
+	db, hooks, release = openHooks(t, path)
 	replayed, err := method.Command(hookContext(t), hooks, "original", request)
 	if err != nil || replayed.Decision.Reason != "policy" {
 		t.Fatalf("original receipt=%+v, %v", replayed, err)
 	}
-	request.Rules[0].Command = `printf y >> effect`
-	if _, err := method.Command(hookContext(t), hooks, "original", request); err == nil {
+	changed := request
+	changed.Rules = []hook.Hook{request.Rules[0]}
+	changed.Rules[0].Command = `printf y >> effect`
+	if _, err := method.Command(hookContext(t), hooks, "original", changed); err == nil {
 		t.Fatal("original command identity accepted changed input")
+	}
+
+	// Simulate an interrupted evaluation whose only rule receipt lacks
+	// exit status. The command already changed the filesystem.
+	if err := db.RunInTx(t.Context(), func(ctx context.Context) error {
+		_, err := db.Executor(ctx).ExecContext(ctx, `UPDATE commands SET reply =
+			CASE WHEN id = ? THEN NULL ELSE json_remove(reply, '$.value.exitCode') END
+			WHERE id = ? OR method = ?`, "original", "original", ruleCommandReceipt)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	release()
+	_, hooks, _ = openHooks(t, path)
+	_, err = method.Command(hookContext(t), hooks, "original", request)
+	if _, refused := frame.RefusalOf(err); err == nil || refused {
+		t.Fatalf("incomplete rule receipt settled the evaluation: %v", err)
 	}
 	bytes, err := os.ReadFile(filepath.Join(cwd, "effect"))
 	if err != nil || string(bytes) != "x" {

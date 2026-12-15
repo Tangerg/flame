@@ -8,6 +8,7 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const jsonNull = "null"
@@ -36,7 +37,7 @@ func decodeModelProvider(value jsontext.Value) (*modeladapter.ProviderCapture, e
 		return nil, nil
 	}
 	var wire modelProviderWire
-	if err := json.Unmarshal(value, &wire, json.RejectUnknownMembers(true)); err != nil {
+	if err := framevalue.DecodeValue(value, &wire, "execution: frozen model provider"); err != nil {
 		return nil, err
 	}
 	contract, err := modelprovider.Contract()
