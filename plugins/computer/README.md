@@ -105,9 +105,12 @@ that evidence. Lost transport or cancellation after possible dispatch can leave
 an unconfirmed outcome. A later screenshot cannot resolve it.
 
 Tool results must be deliverable through the Scope content contract before
-settlement. A malformed MIME parameter, invalid URI or invalid citation after
-dispatch leaves the outcome unconfirmed. Replay applies the same checks to
-stored engine results and never resends the operation to repair a receipt.
+settlement. Only complete engine results can settle a call. Pending input,
+an invalid URI or citation, a malformed MIME parameter or a link size that
+cannot be represented as an exact integer leaves a dispatched call
+unconfirmed. An explicit engine failure with empty output remains a failure
+with empty output. Replay applies the same checks to stored engine results
+and never resends the operation to repair a receipt.
 
 [Storage limits](contracts/limits.ts) reserve room for a human to stop the
 current operation or close the current lease. A full archive can refuse new

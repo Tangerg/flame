@@ -2,8 +2,6 @@ package execution
 
 import (
 	"context"
-	"maps"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -39,8 +37,11 @@ func (i *InteractionExecutor) bindInteractionToolGroup(ctx context.Context, mani
 	group.authority = scoperun.ComputeDigest(configuration).String()
 	// Scope requires a ToolSet Revision exactly when a Tool declares a concurrency policy.
 	var revision string
-	if slices.ContainsFunc(slices.Collect(maps.Values(observed)), func(tool *observedInteractionTool) bool { return tool.concurrent != nil }) {
-		revision = i.buildID.String() + ":" + group.authority
+	for _, observedTool := range observed {
+		if observedTool.concurrent != nil {
+			revision = i.buildID.String() + ":" + group.authority
+			break
+		}
 	}
 	entries := make([]interaction.ToolEntry, 0, len(visible)+len(deferred))
 	for _, executable := range visible {

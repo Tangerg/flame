@@ -1,6 +1,7 @@
 import {
+  type ToolBlock,
   type ToolCitation,
-  type ToolOutput,
+  type ToolMedia,
   type ToolResult,
 } from "@flame/backend-sdk";
 import {
@@ -15,20 +16,6 @@ type JSONRecord = Record<string, unknown>;
 // both carried in content metadata.
 const PORTABLE_CONTENT_KEY = "scope/content";
 const MCP_CONTENT_KEY = "mcp/content";
-interface ToolMedia {
-  mime?: string;
-  source: { kind: "bytes"; bytes: string } | { kind: "uri"; uri: string };
-  id?: string;
-  name?: string;
-  metadata: JSONRecord;
-}
-interface ToolContent {
-  kind: "text" | "media";
-  text?: string;
-  media?: ToolMedia;
-  metadata?: JSONRecord;
-  citations?: ToolCitation[];
-}
 
 function record(value: unknown): JSONRecord {
   if (value === null || typeof value !== "object" || Array.isArray(value))
@@ -102,6 +89,19 @@ function absoluteURI(value: string): void {
     /%(?![A-Fa-f0-9]{2})/.test(value)
   )
     throw new Error("computer: tool media URI is invalid");
+  // URL normalizes the authority before exposing it. The original URI
+  // must also survive the receiver's RFC 3986 parser.
+  if (target.startsWith("//")) {
+    const authority = target.slice(2).split("/", 1)[0] ?? "";
+    const separator = authority.lastIndexOf("@");
+    const host = authority.slice(separator + 1);
+    if (
+      (separator >= 0 &&
+        /[^A-Za-z0-9._~!$&'()*+,;=:%@-]/.test(authority.slice(0, separator))) ||
+      /[\\{}|^`<>"]|%(?!25)[0-7][a-f0-9]/i.test(host)
+    )
+      throw new Error("computer: invalid tool media authority");
+  }
   new URL(value);
 }
 
@@ -151,11 +151,11 @@ function portableCitation(value: unknown): ToolCitation {
 }
 
 function restorePortable(
-  part: ToolContent,
+  part: ToolBlock,
   content: ContentBlock,
   meta: JSONRecord,
-): void {
-  if (!Object.hasOwn(meta, PORTABLE_CONTENT_KEY)) return;
+): ToolBlock {
+  if (!Object.hasOwn(meta, PORTABLE_CONTENT_KEY)) return part;
   const portable = record(meta[PORTABLE_CONTENT_KEY]);
   fields(portable, [
     "metadata",
@@ -165,43 +165,42 @@ function restorePortable(
     "media_metadata",
   ]);
   delete meta[PORTABLE_CONTENT_KEY];
-  const restored = metadata(portable.metadata);
-  if (Object.hasOwn(restored, MCP_CONTENT_KEY))
+  const restored =
+    portable.metadata == null ? undefined : metadata(portable.metadata);
+  if (restored && Object.hasOwn(restored, MCP_CONTENT_KEY))
     throw new Error("computer: portable metadata cannot nest an MCP envelope");
-  if (Object.keys(restored).length) part.metadata = restored;
-  restoreMedia(part, content, portable);
-  restoreCitations(part, portable.citations);
-}
-
-function restoreMedia(
-  part: ToolContent,
-  content: ContentBlock,
-  portable: JSONRecord,
-): void {
+  const attributes = restored ? { metadata: restored } : {};
   const name = portable.name === undefined ? "" : string(portable.name);
   const id = portable.media_id === undefined ? "" : string(portable.media_id);
-  const mediaMetadata = metadata(portable.media_metadata);
-  const hasMetadata = Object.keys(mediaMetadata).length > 0;
-  if (!part.media) {
-    if (name || id || hasMetadata)
+  const mediaMetadata = metadata(portable.media_metadata ?? {});
+  const citations = portable.citations;
+  if (citations !== undefined && !Array.isArray(citations))
+    throw new Error("computer: tool citations must be an array");
+  if (part.kind === "text") {
+    if (name || id || Object.keys(mediaMetadata).length)
       throw new Error("computer: text cannot carry portable media attributes");
-    return;
+    return {
+      ...part,
+      ...attributes,
+      ...(citations?.length
+        ? { citations: citations.map(portableCitation) }
+        : {}),
+    };
   }
+  if (citations?.length)
+    throw new Error("computer: citations require text content");
   if (name && content.type === "resource_link")
     throw new Error("computer: portable metadata cannot replace the link name");
-  if (name) part.media.name = name;
-  if (id) part.media.id = id;
-  if (hasMetadata) part.media.metadata = mediaMetadata;
-}
-
-function restoreCitations(part: ToolContent, citations: unknown): void {
-  if (citations === undefined) return;
-  if (!Array.isArray(citations))
-    throw new Error("computer: tool citations must be an array");
-  if (!citations.length) return;
-  if (part.kind !== "text")
-    throw new Error("computer: citations require text content");
-  part.citations = citations.map(portableCitation);
+  return {
+    ...part,
+    ...attributes,
+    media: {
+      ...part.media,
+      ...(name ? { name } : {}),
+      ...(id ? { id } : {}),
+      metadata: mediaMetadata,
+    },
+  };
 }
 
 type ContentOf<T extends ContentBlock["type"]> = Extract<
@@ -226,11 +225,15 @@ function annotationEnvelope(
 function resourceLinkPart(
   content: ContentOf<"resource_link">,
   envelope: JSONRecord,
-): ToolContent {
+): ToolBlock {
   absoluteURI(content.uri);
   if (content.title) envelope.title = content.title;
   if (content.description) envelope.description = content.description;
-  if (content.size !== undefined) envelope.size = content.size;
+  if (content.size !== undefined) {
+    if (!Number.isSafeInteger(content.size))
+      throw new Error("computer: link size must be an exact integer");
+    envelope.size = content.size;
+  }
   if (content.icons?.length)
     envelope.icons = content.icons.map((icon) => ({
       src: icon.src,
@@ -252,7 +255,7 @@ function resourceLinkPart(
 function embeddedResourcePart(
   content: ContentOf<"resource">,
   envelope: JSONRecord,
-): ToolContent {
+): ToolBlock {
   const resource = content.resource;
   const text = Object.hasOwn(resource, "text");
   absoluteURI(resource.uri);
@@ -277,7 +280,7 @@ function embeddedResourcePart(
   return { kind: "text", text: value };
 }
 
-function contentPart(content: ContentBlock, envelope: JSONRecord): ToolContent {
+function contentPart(content: ContentBlock, envelope: JSONRecord): ToolBlock {
   switch (content.type) {
     case "text":
       return { kind: "text", text: content.text };
@@ -294,7 +297,7 @@ function contentPart(content: ContentBlock, envelope: JSONRecord): ToolContent {
   }
 }
 
-function projectContent(content: ContentBlock): ToolContent | undefined {
+function projectContent(content: ContentBlock): ToolBlock | undefined {
   const meta = metadata(content._meta);
   if (content.type === "text" && !content.text) {
     if (Object.keys(meta).length || content.annotations)
@@ -304,8 +307,7 @@ function projectContent(content: ContentBlock): ToolContent | undefined {
   const envelope: JSONRecord = { type: content.type };
   if (content.annotations)
     envelope.annotations = annotationEnvelope(content.annotations);
-  const part = contentPart(content, envelope);
-  restorePortable(part, content, meta);
+  const part = restorePortable(contentPart(content, envelope), content, meta);
   if (content._meta !== undefined) envelope._meta = meta;
   // Only plain text with nothing else to carry round-trips without the
   // original MCP envelope.
@@ -314,45 +316,39 @@ function projectContent(content: ContentBlock): ToolContent | undefined {
     Object.keys(meta).length ||
     content.annotations
   )
-    part.metadata = { ...part.metadata, [MCP_CONTENT_KEY]: envelope };
+    return {
+      ...part,
+      metadata: { ...part.metadata, [MCP_CONTENT_KEY]: envelope },
+    };
   return part;
 }
 
 function admitToolResult(value: unknown): asserts value is CallToolResult {
   CallToolResultSchema.parse(value);
   const result = record(value);
-  if (!Array.isArray(result.content) || result.resultType === "input_required")
+  if (
+    !Array.isArray(result.content) ||
+    (result.resultType !== undefined && result.resultType !== "complete") ||
+    result.inputRequests !== undefined ||
+    result.requestState !== undefined
+  )
     throw new Error("computer: a complete MCP tool result is required");
 }
 
-// Receipts retain the engine's admitted MCP result once; this is only its
-// Scope Tool result projection.
-export function toolResult(method: string, result: unknown): ToolResult {
+// The receipt owns the engine result. Project only what the engine supplied.
+export function toolResult(result: unknown): ToolResult {
   admitToolResult(result);
-  return {
-    output: projectToolOutput(method, result),
-    ...(result.isError ? { failureKind: "failed" } : {}),
-  };
-}
-
-function projectToolOutput(method: string, result: CallToolResult): ToolOutput {
   const content = result.content.flatMap((value) => {
     const projected = projectContent(value);
     return projected ? [projected] : [];
   });
-  if (
-    !content.length &&
-    result.structuredContent === undefined &&
-    result.isError
-  )
-    content.push({
-      kind: "text",
-      text: `mcp: tool ${JSON.stringify(method)} reported failure`,
-    });
   return {
-    ...(content.length ? { content } : {}),
-    ...(Object.hasOwn(result, "structuredContent")
-      ? { details: result.structuredContent }
-      : {}),
+    output: {
+      ...(content.length ? { content } : {}),
+      ...(Object.hasOwn(result, "structuredContent")
+        ? { details: result.structuredContent }
+        : {}),
+    },
+    ...(result.isError ? { failureKind: "failed" } : {}),
   };
 }

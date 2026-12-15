@@ -127,12 +127,14 @@ Use `errors.Join` for independent failures, such as a write and its cleanup.
 
 The backend owns its business database and command receipts. The same identity
 and input return the original outcome; a changed input under that identity is
-`frame.ErrConflict`. `EncodeReply` seals a success or refusal for storage and
-`DecodeReply` reads exactly one `value` or `failure` through the Frame wire
-model. A refusal needs both a code and a string message. Use `framevalue.JSON`
-for nullable output. A pointer denotes omission, and a missing required field
-cannot become a zero value during replay. An invalid stored reply leaves the
-outcome unknown. Preserve the evidence and do not repeat the effect.
+`frame.ErrConflict`. `EncodeReply` seals a success or refusal for storage.
+It verifies that a successful value can be read back as its declared type
+before the owner commits the effect. `DecodeReply` reads exactly one `value`
+or `failure` through the Frame wire model. A refusal needs both a code and a
+string message. Use `framevalue.JSON` for nullable output. A pointer denotes
+omission, and a missing required field cannot become a zero value during
+replay. An invalid stored reply leaves the outcome unknown. Preserve the
+evidence and do not repeat the effect.
 
 `Prepared.Receipts` answers the `receipts` export's
 lookup by original command identity, method and input digest; without it a lost
@@ -146,6 +148,11 @@ Tool a stable `Name`, a short action `Title` for people and a `Description`
 whose first line explains when to use it. The model sees arguments and
 results in snake_case. Published wire types keep their camelCase keys.
 `Prepared.Tools` and `ToolSummary` become the `tools` export.
+
+`ToolResult.FailureKind` uses Scope's `tool.FailureKind` directly. Retain
+the reported kind and output, even when the output is empty. A private
+diagnostic stays with the reporting process. A missing reply leaves the
+outcome unknown.
 
 Use `plugin.NewCommandTool` with `plugin.ToolCommand[P, R]` for retained commands.
 Its `Execute` callback has Frame's typed invocation signature. Use the supplied

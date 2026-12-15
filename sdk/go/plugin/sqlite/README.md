@@ -16,9 +16,11 @@ and promotion to a writer.
 Preparation validates the input, reads the current business state and asks the
 domain owner for its decision. A classified business refusal becomes the original
 receipt without any business write. A successful preparation calls
-`NewCommandPlan(result, apply)`; the constructor validates and encodes the result
-before `apply` can run. A nil `apply` represents a successful decision requiring no
-mutation. The plan does not retain a second mutable copy of the typed reply.
+`NewCommandPlan(result, apply)`. The plan accepts a reply only if the stored
+bytes decode as the declared result. An unreadable reply stops the command
+before `apply` and leaves no settled receipt. A nil `apply` represents a
+successful decision requiring no mutation. The plan does not retain a second
+mutable copy of the typed reply.
 
 After the read lease ends, the command applies the decided mutation and inserts
 its receipt in the same transaction. Repositories use the Frame

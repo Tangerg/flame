@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 
 	"github.com/Tangerg/go-sdk/auth"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
@@ -34,7 +33,7 @@ func probe(ctx context.Context, cfg mcpserver.Server, oauth auth.OAuthHandler) (
 		trace.WithAttributes(telemetry.MCPServerKey.String(cfg.ID().String())))
 	defer span.End()
 
-	client := sdk.NewClient(clientImplementation(), nil)
+	client := newClient(nil)
 	session, cleanupSession, err := dial(ctx, ctx, client, cfg, oauth, cfg.HandshakeSeconds.Duration())
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())

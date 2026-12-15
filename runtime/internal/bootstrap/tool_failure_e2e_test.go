@@ -2,10 +2,14 @@ package bootstrap
 
 import (
 	"context"
+	json "encoding/json/v2"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -28,12 +32,25 @@ func TestRuntimeFailedReadOnlyToolsReachTheModelAndTheRunCompletes(t *testing.T)
 			{ID: "unknown_root", Name: "grep", Arguments: `{"pattern":"x","path":"absent"}`},
 		})
 	})}
-	_, r, _, home := newSessionStateE2ERuntime(t, model)
+	stores, r, _, home := newSessionStateE2ERuntime(t, model)
+	writeHookSource(t, stores.DataDirectory, `{"hooks":[{"event":"PostToolUse","matcher":"read","command":"cat > read-outcome.json"}]}`)
+	activateHookProvider(t, r.api)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}, Title: "read-only failures"}, "session").(*protocol.Session)
 	run := r.runText(session.ID, "look around", "read")
 	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: run}, "").(*protocol.RunRef)
 	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("Run did not complete after the failed reads: %+v", finished.Outcome)
+	}
+	data, err := os.ReadFile(filepath.Join(home, "read-outcome.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var event hook.Input
+	if err := json.Unmarshal(data, &event); err != nil {
+		t.Fatal(err)
+	}
+	if event.Reason != "failed" || event.Tool == nil || !strings.Contains(event.Tool.Result, "missing.txt") {
+		t.Fatalf("post-tool hook lost the public failure: %s", data)
 	}
 	missing := map[string]string{
 		"missing":      "no such file or directory: missing.txt",

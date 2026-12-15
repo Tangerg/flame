@@ -100,7 +100,7 @@ func dialOAuthFixture(t *testing.T, target mcpserver.OAuthTarget, handler auth.O
 		Source: target.Source, Name: target.Name, Enabled: true,
 		Connection: mcpserver.HTTPConnection{URL: target.URL},
 	}
-	client := sdk.NewClient(clientImplementation(), nil)
+	client := newClient(nil)
 	session, cleanup, err := dial(t.Context(), t.Context(), client, cfg, handler, cfg.HandshakeSeconds.Duration())
 	if err == nil {
 		t.Cleanup(func() {

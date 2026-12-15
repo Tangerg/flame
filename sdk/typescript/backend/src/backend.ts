@@ -127,17 +127,26 @@ export interface ToolMedia {
   readonly metadata?: Readonly<Record<string, unknown>>;
   readonly source:
     | { readonly kind: "bytes"; readonly bytes: string }
-    | { readonly kind: "uri"; readonly uri: string };
+    | { readonly kind: "uri"; readonly uri: string }
+    | { readonly kind: "reference"; readonly ref: string };
 }
 
-// Scope's portable content block: text, or media with its source.
-export interface ToolBlock {
-  readonly kind: "text" | "media";
-  readonly text?: string;
-  readonly media?: ToolMedia;
+export type ToolBlock = {
   readonly metadata?: Readonly<Record<string, unknown>>;
-  readonly citations?: readonly ToolCitation[];
-}
+} & (
+  | {
+      readonly kind: "text";
+      readonly text: string;
+      readonly citations?: readonly ToolCitation[];
+      readonly media?: never;
+    }
+  | {
+      readonly kind: "media";
+      readonly media: ToolMedia;
+      readonly text?: never;
+      readonly citations?: never;
+    }
+);
 
 export interface ToolOutput {
   readonly content?: readonly ToolBlock[];

@@ -39,8 +39,7 @@ func (t authorizedTool) Call(ctx context.Context, invocation toolcontract.Invoca
 	if !t.pool.inner.admitsUserTool(t.source, invocation) {
 		return toolcontract.Result{}, rejected("the captured tool is unavailable from its original connection")
 	}
-	// Scope binds an input continuation to the executable that issued it.
-	return t.source.Tool.Call(ctx, invocation)
+	return t.source.Call(ctx, invocation)
 }
 
 func (t authorizedTool) verifySource(ctx context.Context) error {

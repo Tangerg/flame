@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 // Resolution must not execute a Tool or call a model. A successful resolution
@@ -122,7 +123,7 @@ type InteractionToolHookInput struct {
 	ToolName     string
 	Arguments    tool.Arguments
 	Result       string
-	CallError    error
+	FailureKind  toolcontract.FailureKind
 }
 
 type InteractionToolHookDecision struct {

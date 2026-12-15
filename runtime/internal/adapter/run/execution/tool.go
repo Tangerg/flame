@@ -183,7 +183,7 @@ func (o *observedInteractionTool) settle(ctx context.Context, member runs.Execut
 	outcomeCtx, cancelOutcome := context.WithTimeout(context.WithoutCancel(ctx), auxiliaryOperationTimeout)
 	o.projectToolOutcome(outcomeCtx, member, start.ToolName, projection.failure == nil)
 	cancelOutcome()
-	o.runAfterToolUseHook(ctx, start.CallID, start.ToolName, arguments, projection.output, projection.failure.Cause())
+	o.runAfterToolUseHook(ctx, start.CallID, start.ToolName, arguments, projection.output, projection.failure.Kind())
 	return nil
 }
 
@@ -316,7 +316,7 @@ func (o *observedInteractionTool) runAfterToolUseHook(
 	name string,
 	arguments tool.Arguments,
 	output toolcontract.Output,
-	callErr error,
+	failureKind toolcontract.FailureKind,
 ) {
 	hookCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auxiliaryOperationTimeout)
 	defer cancel()
@@ -324,7 +324,7 @@ func (o *observedInteractionTool) runAfterToolUseHook(
 	if err == nil {
 		err = o.hooks.AfterToolUse(hookCtx, InteractionToolHookInput{
 			SessionID: o.start.SessionID, CWD: o.start.CWD, WorkspaceCWD: o.start.WorkspaceCWD,
-			ToolName: name, Arguments: arguments, Result: result, CallError: callErr,
+			ToolName: name, Arguments: arguments, Result: result, FailureKind: failureKind,
 		})
 	}
 	if err != nil {

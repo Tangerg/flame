@@ -30,6 +30,10 @@
             "additionalProperties": false,
             "properties": {
               "kind": {
+                "enum": [
+                  "uri",
+                  "reference"
+                ],
                 "type": "string"
               },
               "value": {
@@ -78,7 +82,29 @@
             "$ref": "#/$defs/wireMessage"
           },
           "Options": {
-            "$ref": "#/$defs/wireOptions"
+            "$ref": "#/$defs/wireOptions",
+            "allOf": [
+              {
+                "properties": {
+                  "frequency_penalty": {
+                    "maximum": 2,
+                    "minimum": -2
+                  },
+                  "presence_penalty": {
+                    "maximum": 2,
+                    "minimum": -2
+                  },
+                  "temperature": {
+                    "maximum": 2,
+                    "minimum": 0
+                  },
+                  "top_p": {
+                    "maximum": 1,
+                    "minimum": 0
+                  }
+                }
+              }
+            ]
           },
           "Output": {
             "$ref": "#/$defs/wireOutput"
@@ -100,6 +126,11 @@
                 "type": "string"
               },
               "kind": {
+                "enum": [
+                  "bytes",
+                  "uri",
+                  "reference"
+                ],
                 "type": "string"
               },
               "ref": {
@@ -137,12 +168,23 @@
             "additionalProperties": false,
             "properties": {
               "mode": {
+                "enum": [
+                  "auto",
+                  "none",
+                  "required",
+                  "named"
+                ],
                 "type": "string"
               },
               "name": {
                 "type": "string"
               },
               "parallelism": {
+                "enum": [
+                  "",
+                  "allow",
+                  "single"
+                ],
                 "type": "string"
               }
             },
@@ -158,6 +200,7 @@
                 "items": {
                   "$ref": "#/$defs/Definition"
                 },
+                "minItems": 1,
                 "type": "array"
               },
               "groups": {
@@ -167,6 +210,10 @@
                 "type": "array"
               },
               "mode": {
+                "enum": [
+                  "hosted",
+                  "client"
+                ],
                 "type": "string"
               }
             },
@@ -183,6 +230,10 @@
                 "type": "boolean"
               },
               "kind": {
+                "enum": [
+                  "call",
+                  "output"
+                ],
                 "type": "string"
               },
               "loaded": {
@@ -234,6 +285,7 @@
                 "items": {
                   "type": "string"
                 },
+                "minItems": 1,
                 "type": "array"
               }
             },
@@ -280,6 +332,10 @@
                 "type": "array"
               },
               "kind": {
+                "enum": [
+                  "text",
+                  "media"
+                ],
                 "type": "string"
               },
               "media": {
@@ -304,6 +360,11 @@
                 "type": "string"
               },
               "effect": {
+                "enum": [
+                  "",
+                  "idempotent",
+                  "safe"
+                ],
                 "type": "string"
               },
               "input_schema": {
@@ -376,6 +437,12 @@
                 "type": "array"
               },
               "role": {
+                "enum": [
+                  "system",
+                  "user",
+                  "assistant",
+                  "tool"
+                ],
                 "type": "string"
               }
             },
@@ -398,7 +465,7 @@
               },
               "max_output_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 1,
                 "type": "integer"
               },
               "model": {
@@ -428,7 +495,7 @@
               },
               "top_k": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 1,
                 "type": "integer"
               },
               "top_p": {
@@ -472,6 +539,11 @@
                 ]
               },
               "type": {
+                "enum": [
+                  "text",
+                  "json",
+                  "json_schema"
+                ],
                 "type": "string"
               }
             },
@@ -490,6 +562,15 @@
                 "type": "array"
               },
               "kind": {
+                "enum": [
+                  "text",
+                  "media",
+                  "reasoning",
+                  "tool_call",
+                  "tool_result",
+                  "tool_discovery",
+                  "refusal"
+                ],
                 "type": "string"
               },
               "media": {
@@ -527,6 +608,7 @@
                 "items": {
                   "$ref": "#/$defs/Message"
                 },
+                "minItems": 1,
                 "type": "array"
               },
               "options": {
@@ -596,6 +678,10 @@
             "additionalProperties": false,
             "properties": {
               "kind": {
+                "enum": [
+                  "uri",
+                  "reference"
+                ],
                 "type": "string"
               },
               "value": {
@@ -671,6 +757,11 @@
                 "type": "string"
               },
               "kind": {
+                "enum": [
+                  "bytes",
+                  "uri",
+                  "reference"
+                ],
                 "type": "string"
               },
               "ref": {
@@ -711,6 +802,10 @@
                 "type": "boolean"
               },
               "kind": {
+                "enum": [
+                  "call",
+                  "output"
+                ],
                 "type": "string"
               },
               "loaded": {
@@ -779,12 +874,23 @@
             "additionalProperties": false,
             "properties": {
               "finish_reason": {
+                "enum": [
+                  "stop",
+                  "length",
+                  "tool_calls",
+                  "content_filter",
+                  "refusal",
+                  "other"
+                ],
                 "type": "string"
               },
               "message": {
                 "$ref": "#/$defs/Message"
               }
             },
+            "required": [
+              "finish_reason"
+            ],
             "type": "object"
           },
           "tool.Output": {
@@ -813,6 +919,10 @@
                 "type": "array"
               },
               "kind": {
+                "enum": [
+                  "text",
+                  "media"
+                ],
                 "type": "string"
               },
               "media": {
@@ -867,6 +977,12 @@
                 "type": "array"
               },
               "role": {
+                "enum": [
+                  "system",
+                  "user",
+                  "assistant",
+                  "tool"
+                ],
                 "type": "string"
               }
             },
@@ -886,6 +1002,15 @@
                 "type": "array"
               },
               "kind": {
+                "enum": [
+                  "text",
+                  "media",
+                  "reasoning",
+                  "tool_call",
+                  "tool_result",
+                  "tool_discovery",
+                  "refusal"
+                ],
                 "type": "string"
               },
               "media": {
@@ -926,6 +1051,9 @@
                 "$ref": "#/$defs/chat.Output"
               }
             },
+            "required": [
+              "output"
+            ],
             "type": "object"
           },
           "wireResponseMetadata": {
@@ -958,27 +1086,27 @@
             "properties": {
               "cache_read_input_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "cache_write_input_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "input_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "output_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "reasoning_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               }
             },
@@ -1054,6 +1182,10 @@
             "additionalProperties": false,
             "properties": {
               "kind": {
+                "enum": [
+                  "uri",
+                  "reference"
+                ],
                 "type": "string"
               },
               "value": {
@@ -1102,7 +1234,29 @@
             "$ref": "#/$defs/wireMessage"
           },
           "Options": {
-            "$ref": "#/$defs/wireOptions"
+            "$ref": "#/$defs/wireOptions",
+            "allOf": [
+              {
+                "properties": {
+                  "frequency_penalty": {
+                    "maximum": 2,
+                    "minimum": -2
+                  },
+                  "presence_penalty": {
+                    "maximum": 2,
+                    "minimum": -2
+                  },
+                  "temperature": {
+                    "maximum": 2,
+                    "minimum": 0
+                  },
+                  "top_p": {
+                    "maximum": 1,
+                    "minimum": 0
+                  }
+                }
+              }
+            ]
           },
           "Output": {
             "$ref": "#/$defs/wireOutput"
@@ -1124,6 +1278,11 @@
                 "type": "string"
               },
               "kind": {
+                "enum": [
+                  "bytes",
+                  "uri",
+                  "reference"
+                ],
                 "type": "string"
               },
               "ref": {
@@ -1161,12 +1320,23 @@
             "additionalProperties": false,
             "properties": {
               "mode": {
+                "enum": [
+                  "auto",
+                  "none",
+                  "required",
+                  "named"
+                ],
                 "type": "string"
               },
               "name": {
                 "type": "string"
               },
               "parallelism": {
+                "enum": [
+                  "",
+                  "allow",
+                  "single"
+                ],
                 "type": "string"
               }
             },
@@ -1182,6 +1352,7 @@
                 "items": {
                   "$ref": "#/$defs/Definition"
                 },
+                "minItems": 1,
                 "type": "array"
               },
               "groups": {
@@ -1191,6 +1362,10 @@
                 "type": "array"
               },
               "mode": {
+                "enum": [
+                  "hosted",
+                  "client"
+                ],
                 "type": "string"
               }
             },
@@ -1207,6 +1382,10 @@
                 "type": "boolean"
               },
               "kind": {
+                "enum": [
+                  "call",
+                  "output"
+                ],
                 "type": "string"
               },
               "loaded": {
@@ -1258,6 +1437,7 @@
                 "items": {
                   "type": "string"
                 },
+                "minItems": 1,
                 "type": "array"
               }
             },
@@ -1304,6 +1484,10 @@
                 "type": "array"
               },
               "kind": {
+                "enum": [
+                  "text",
+                  "media"
+                ],
                 "type": "string"
               },
               "media": {
@@ -1328,6 +1512,11 @@
                 "type": "string"
               },
               "effect": {
+                "enum": [
+                  "",
+                  "idempotent",
+                  "safe"
+                ],
                 "type": "string"
               },
               "input_schema": {
@@ -1400,6 +1589,12 @@
                 "type": "array"
               },
               "role": {
+                "enum": [
+                  "system",
+                  "user",
+                  "assistant",
+                  "tool"
+                ],
                 "type": "string"
               }
             },
@@ -1422,7 +1617,7 @@
               },
               "max_output_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 1,
                 "type": "integer"
               },
               "model": {
@@ -1452,7 +1647,7 @@
               },
               "top_k": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 1,
                 "type": "integer"
               },
               "top_p": {
@@ -1496,6 +1691,11 @@
                 ]
               },
               "type": {
+                "enum": [
+                  "text",
+                  "json",
+                  "json_schema"
+                ],
                 "type": "string"
               }
             },
@@ -1514,6 +1714,15 @@
                 "type": "array"
               },
               "kind": {
+                "enum": [
+                  "text",
+                  "media",
+                  "reasoning",
+                  "tool_call",
+                  "tool_result",
+                  "tool_discovery",
+                  "refusal"
+                ],
                 "type": "string"
               },
               "media": {
@@ -1551,6 +1760,7 @@
                 "items": {
                   "$ref": "#/$defs/Message"
                 },
+                "minItems": 1,
                 "type": "array"
               },
               "options": {
@@ -1683,7 +1893,7 @@
             "properties": {
               "dimensions": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 1,
                 "type": "integer"
               },
               "extensions": {
@@ -1708,9 +1918,13 @@
                 "items": {
                   "type": "string"
                 },
+                "minItems": 1,
                 "type": "array"
               }
             },
+            "required": [
+              "texts"
+            ],
             "type": "object"
           }
         },
@@ -1740,6 +1954,7 @@
               "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
               "type": "number"
             },
+            "minItems": 1,
             "type": "array"
           },
           "Failure": {
@@ -1819,9 +2034,13 @@
                 "items": {
                   "$ref": "#/$defs/Output"
                 },
+                "minItems": 1,
                 "type": "array"
               }
             },
+            "required": [
+              "outputs"
+            ],
             "type": "object"
           },
           "wireResponseMetadata": {
@@ -1851,7 +2070,7 @@
             "properties": {
               "input_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               }
             },
@@ -1923,17 +2142,17 @@
             "properties": {
               "context_window": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "max_input_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "max_output_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               }
             },
@@ -1944,12 +2163,26 @@
             "properties": {
               "input": {
                 "items": {
+                  "enum": [
+                    "text",
+                    "image",
+                    "audio",
+                    "video",
+                    "pdf"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
               },
               "output": {
                 "items": {
+                  "enum": [
+                    "text",
+                    "image",
+                    "audio",
+                    "video",
+                    "pdf"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -1958,6 +2191,36 @@
             "type": "object"
           },
           "Model": {
+            "$ref": "#/$defs/modelJSON"
+          },
+          "Pricing": {
+            "$ref": "#/$defs/pricingJSON"
+          },
+          "PricingSchedule": {
+            "items": {
+              "$ref": "#/$defs/Pricing"
+            },
+            "type": "array"
+          },
+          "Reasoning": {
+            "additionalProperties": false,
+            "properties": {
+              "default_level": {
+                "type": "string"
+              },
+              "levels": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "supported": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "modelJSON": {
             "additionalProperties": false,
             "properties": {
               "deprecated": {
@@ -1967,6 +2230,7 @@
                 "type": "string"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "knowledge_cutoff": {
@@ -2000,33 +2264,9 @@
                 "type": "boolean"
               }
             },
-            "type": "object"
-          },
-          "Pricing": {
-            "$ref": "#/$defs/pricingJSON"
-          },
-          "PricingSchedule": {
-            "items": {
-              "$ref": "#/$defs/Pricing"
-            },
-            "type": "array"
-          },
-          "Reasoning": {
-            "additionalProperties": false,
-            "properties": {
-              "default_level": {
-                "type": "string"
-              },
-              "levels": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "supported": {
-                "type": "boolean"
-              }
-            },
+            "required": [
+              "id"
+            ],
             "type": "object"
           },
           "pricingJSON": {
@@ -2034,27 +2274,27 @@
             "properties": {
               "cache_read_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "cache_write_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "input_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "output_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "threshold": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               }
             },
@@ -2219,17 +2459,17 @@
             "properties": {
               "context_window": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "max_input_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "max_output_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               }
             },
@@ -2240,12 +2480,26 @@
             "properties": {
               "input": {
                 "items": {
+                  "enum": [
+                    "text",
+                    "image",
+                    "audio",
+                    "video",
+                    "pdf"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
               },
               "output": {
                 "items": {
+                  "enum": [
+                    "text",
+                    "image",
+                    "audio",
+                    "video",
+                    "pdf"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -2254,49 +2508,7 @@
             "type": "object"
           },
           "Model": {
-            "additionalProperties": false,
-            "properties": {
-              "deprecated": {
-                "type": "boolean"
-              },
-              "display_name": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "knowledge_cutoff": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "last_updated": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "limits": {
-                "$ref": "#/$defs/Limits"
-              },
-              "modalities": {
-                "$ref": "#/$defs/Modalities"
-              },
-              "pricing": {
-                "$ref": "#/$defs/PricingSchedule"
-              },
-              "reasoning": {
-                "$ref": "#/$defs/Reasoning"
-              },
-              "release_date": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "structured_output": {
-                "type": "boolean"
-              },
-              "tool_call": {
-                "type": "boolean"
-              }
-            },
-            "type": "object"
+            "$ref": "#/$defs/modelJSON"
           },
           "Pricing": {
             "$ref": "#/$defs/pricingJSON"
@@ -2373,32 +2585,81 @@
             },
             "type": "object"
           },
+          "modelJSON": {
+            "additionalProperties": false,
+            "properties": {
+              "deprecated": {
+                "type": "boolean"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "knowledge_cutoff": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "last_updated": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "limits": {
+                "$ref": "#/$defs/Limits"
+              },
+              "modalities": {
+                "$ref": "#/$defs/Modalities"
+              },
+              "pricing": {
+                "$ref": "#/$defs/PricingSchedule"
+              },
+              "reasoning": {
+                "$ref": "#/$defs/Reasoning"
+              },
+              "release_date": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "structured_output": {
+                "type": "boolean"
+              },
+              "tool_call": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
           "pricingJSON": {
             "additionalProperties": false,
             "properties": {
               "cache_read_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "cache_write_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "input_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "output_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "threshold": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               }
             },
@@ -2475,17 +2736,17 @@
             "properties": {
               "context_window": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "max_input_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "max_output_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               }
             },
@@ -2496,12 +2757,26 @@
             "properties": {
               "input": {
                 "items": {
+                  "enum": [
+                    "text",
+                    "image",
+                    "audio",
+                    "video",
+                    "pdf"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
               },
               "output": {
                 "items": {
+                  "enum": [
+                    "text",
+                    "image",
+                    "audio",
+                    "video",
+                    "pdf"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -2510,6 +2785,36 @@
             "type": "object"
           },
           "Model": {
+            "$ref": "#/$defs/modelJSON"
+          },
+          "Pricing": {
+            "$ref": "#/$defs/pricingJSON"
+          },
+          "PricingSchedule": {
+            "items": {
+              "$ref": "#/$defs/Pricing"
+            },
+            "type": "array"
+          },
+          "Reasoning": {
+            "additionalProperties": false,
+            "properties": {
+              "default_level": {
+                "type": "string"
+              },
+              "levels": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "supported": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "modelJSON": {
             "additionalProperties": false,
             "properties": {
               "deprecated": {
@@ -2519,6 +2824,7 @@
                 "type": "string"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "knowledge_cutoff": {
@@ -2552,33 +2858,9 @@
                 "type": "boolean"
               }
             },
-            "type": "object"
-          },
-          "Pricing": {
-            "$ref": "#/$defs/pricingJSON"
-          },
-          "PricingSchedule": {
-            "items": {
-              "$ref": "#/$defs/Pricing"
-            },
-            "type": "array"
-          },
-          "Reasoning": {
-            "additionalProperties": false,
-            "properties": {
-              "default_level": {
-                "type": "string"
-              },
-              "levels": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "supported": {
-                "type": "boolean"
-              }
-            },
+            "required": [
+              "id"
+            ],
             "type": "object"
           },
           "pricingJSON": {
@@ -2586,27 +2868,27 @@
             "properties": {
               "cache_read_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "cache_write_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "input_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "output_per_1m": {
                 "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": 0,
                 "type": "number"
               },
               "threshold": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               }
             },
@@ -2686,6 +2968,10 @@
             "additionalProperties": false,
             "properties": {
               "kind": {
+                "enum": [
+                  "uri",
+                  "reference"
+                ],
                 "type": "string"
               },
               "value": {
@@ -2734,7 +3020,29 @@
             "$ref": "#/$defs/wireMessage"
           },
           "Options": {
-            "$ref": "#/$defs/wireOptions"
+            "$ref": "#/$defs/wireOptions",
+            "allOf": [
+              {
+                "properties": {
+                  "frequency_penalty": {
+                    "maximum": 2,
+                    "minimum": -2
+                  },
+                  "presence_penalty": {
+                    "maximum": 2,
+                    "minimum": -2
+                  },
+                  "temperature": {
+                    "maximum": 2,
+                    "minimum": 0
+                  },
+                  "top_p": {
+                    "maximum": 1,
+                    "minimum": 0
+                  }
+                }
+              }
+            ]
           },
           "Output": {
             "$ref": "#/$defs/wireOutput"
@@ -2756,6 +3064,11 @@
                 "type": "string"
               },
               "kind": {
+                "enum": [
+                  "bytes",
+                  "uri",
+                  "reference"
+                ],
                 "type": "string"
               },
               "ref": {
@@ -2793,12 +3106,23 @@
             "additionalProperties": false,
             "properties": {
               "mode": {
+                "enum": [
+                  "auto",
+                  "none",
+                  "required",
+                  "named"
+                ],
                 "type": "string"
               },
               "name": {
                 "type": "string"
               },
               "parallelism": {
+                "enum": [
+                  "",
+                  "allow",
+                  "single"
+                ],
                 "type": "string"
               }
             },
@@ -2814,6 +3138,7 @@
                 "items": {
                   "$ref": "#/$defs/Definition"
                 },
+                "minItems": 1,
                 "type": "array"
               },
               "groups": {
@@ -2823,6 +3148,10 @@
                 "type": "array"
               },
               "mode": {
+                "enum": [
+                  "hosted",
+                  "client"
+                ],
                 "type": "string"
               }
             },
@@ -2839,6 +3168,10 @@
                 "type": "boolean"
               },
               "kind": {
+                "enum": [
+                  "call",
+                  "output"
+                ],
                 "type": "string"
               },
               "loaded": {
@@ -2890,6 +3223,7 @@
                 "items": {
                   "type": "string"
                 },
+                "minItems": 1,
                 "type": "array"
               }
             },
@@ -2936,6 +3270,10 @@
                 "type": "array"
               },
               "kind": {
+                "enum": [
+                  "text",
+                  "media"
+                ],
                 "type": "string"
               },
               "media": {
@@ -2960,6 +3298,11 @@
                 "type": "string"
               },
               "effect": {
+                "enum": [
+                  "",
+                  "idempotent",
+                  "safe"
+                ],
                 "type": "string"
               },
               "input_schema": {
@@ -3032,6 +3375,12 @@
                 "type": "array"
               },
               "role": {
+                "enum": [
+                  "system",
+                  "user",
+                  "assistant",
+                  "tool"
+                ],
                 "type": "string"
               }
             },
@@ -3054,7 +3403,7 @@
               },
               "max_output_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 1,
                 "type": "integer"
               },
               "model": {
@@ -3084,7 +3433,7 @@
               },
               "top_k": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 1,
                 "type": "integer"
               },
               "top_p": {
@@ -3128,6 +3477,11 @@
                 ]
               },
               "type": {
+                "enum": [
+                  "text",
+                  "json",
+                  "json_schema"
+                ],
                 "type": "string"
               }
             },
@@ -3146,6 +3500,15 @@
                 "type": "array"
               },
               "kind": {
+                "enum": [
+                  "text",
+                  "media",
+                  "reasoning",
+                  "tool_call",
+                  "tool_result",
+                  "tool_discovery",
+                  "refusal"
+                ],
                 "type": "string"
               },
               "media": {
@@ -3183,6 +3546,7 @@
                 "items": {
                   "$ref": "#/$defs/Message"
                 },
+                "minItems": 1,
                 "type": "array"
               },
               "options": {
@@ -3298,6 +3662,10 @@
             "additionalProperties": false,
             "properties": {
               "kind": {
+                "enum": [
+                  "uri",
+                  "reference"
+                ],
                 "type": "string"
               },
               "value": {
@@ -3337,6 +3705,11 @@
                 "type": "string"
               },
               "kind": {
+                "enum": [
+                  "bytes",
+                  "uri",
+                  "reference"
+                ],
                 "type": "string"
               },
               "ref": {
@@ -3377,6 +3750,10 @@
                 "type": "boolean"
               },
               "kind": {
+                "enum": [
+                  "call",
+                  "output"
+                ],
                 "type": "string"
               },
               "loaded": {
@@ -3436,6 +3813,15 @@
                 "type": "integer"
               },
               "kind": {
+                "enum": [
+                  "text",
+                  "media",
+                  "reasoning",
+                  "tool_call",
+                  "tool_discovery",
+                  "citation",
+                  "refusal"
+                ],
                 "type": "string"
               },
               "media": {
@@ -3493,27 +3879,27 @@
             "properties": {
               "cache_read_input_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "cache_write_input_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "input_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "output_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "reasoning_tokens": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               }
             },
@@ -3524,6 +3910,14 @@
         "additionalProperties": false,
         "properties": {
           "finish_reason": {
+            "enum": [
+              "stop",
+              "length",
+              "tool_calls",
+              "content_filter",
+              "refusal",
+              "other"
+            ],
             "type": "string"
           },
           "message_metadata": {

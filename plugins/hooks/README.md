@@ -24,6 +24,10 @@ The default `"advisory"` reports these failures and continues. In either
 mode a valid deny or approval request still applies. Declarative injections
 and observe-only events reject `"required"`.
 
+`PostToolUse` receives the public Tool result in `tool.result`. A failed
+call sets `reason` to `"failed"` even when it supplies no text. A successful
+call omits `reason`. Private diagnostics stay with the Tool owner.
+
 ## Execution and recovery
 
 Runtime originates trusted events, bounds their material and enforces Tool

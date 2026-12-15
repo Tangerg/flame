@@ -131,14 +131,14 @@ func (c *connections) setToolSink(sink func([]Executable, []mcpserver.ID)) {
 	c.publishToolsLocked()
 }
 
-func clientImplementation() *sdk.Implementation {
-	return &sdk.Implementation{Name: identity.ProductName, Version: clientProtocolVersion}
-}
-
 const clientProtocolVersion = "v0.1.0"
 
 func newClient(changed func(context.Context, *sdk.ToolListChangedRequest)) *sdk.Client {
-	return sdk.NewClient(clientImplementation(), &sdk.ClientOptions{ToolListChangedHandler: changed})
+	// One admitted external invocation permits one call, including under load shedding.
+	return sdk.NewClient(&sdk.Implementation{Name: identity.ProductName, Version: clientProtocolVersion}, &sdk.ClientOptions{
+		ToolListChangedHandler: changed,
+		MultiRoundTrip:         &sdk.MultiRoundTripOptions{Disabled: true},
+	})
 }
 
 func (c *connections) find(name mcpserver.ID) *server {

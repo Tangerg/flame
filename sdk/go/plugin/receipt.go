@@ -114,27 +114,35 @@ func EncodeReply[T any](value T, err error, classify Classifier) (framevalue.JSO
 		}
 		return framevalue.EncodeJSON(replyEnvelope[*T]{Failure: refusal})
 	}
-	return framevalue.EncodeJSON(replyEnvelope[*T]{Value: &value})
+	reply, err := framevalue.EncodeJSON(replyEnvelope[*T]{Value: &value})
+	if err != nil {
+		return framevalue.JSON{}, errors.Join(frame.ErrOutcomeUnknown, err)
+	}
+	// A custom codec may emit a value its own reader cannot recover.
+	if _, err := DecodeReply[T](reply.Bytes()); err != nil {
+		return framevalue.JSON{}, err
+	}
+	return reply, nil
 }
 
 func DecodeReply[T any](data []byte) (T, error) {
 	var zero T
 	var decoded replyEnvelope[jsontext.Value]
 	if err := framevalue.DecodeValue(data, &decoded, "plugin: reply"); err != nil {
-		return zero, err
+		return zero, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
 	if (len(decoded.Value) == 0) == (decoded.Failure == nil) {
-		return zero, errors.New("plugin: reply requires exactly one value or failure")
+		return zero, fmt.Errorf("%w: plugin: reply requires exactly one value or failure", frame.ErrOutcomeUnknown)
 	}
 	if decoded.Failure != nil {
 		if err := decoded.Failure.Validate(); err != nil {
-			return zero, fmt.Errorf("plugin: invalid retained refusal: %w", err)
+			return zero, fmt.Errorf("%w: plugin: invalid retained refusal: %w", frame.ErrOutcomeUnknown, err)
 		}
 		return zero, decoded.Failure
 	}
 	var result T
 	if err := framevalue.DecodeValue(decoded.Value, &result, "plugin: reply value"); err != nil {
-		return zero, err
+		return zero, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
 	return result, nil
 }

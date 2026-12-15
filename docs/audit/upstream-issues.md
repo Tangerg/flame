@@ -8,8 +8,11 @@ and the condition for removing the workaround.
 
 Scope, Frame and Flame use `Tangerg/go-sdk`, upstream
 `modelcontextprotocol/go-sdk` with local patches for elicitation content, exact form
-values and numeric bounds, the received `CallToolResult`, metadata encoding,
-schema number precision, frame budgets and cancellation across shutdown.
+values and numeric bounds, schema number precision, frame budgets and
+cancellation across shutdown. The fork retains the received `CallToolResult`,
+validates result states and required content fields, preserves precise
+metadata and annotations, and distinguishes missing payloads from empty
+strings and structured null.
 The transport also distinguishes local pre-send rejection from a lost reply,
 reports HTTP status, scopes OAuth token acquisition to each request and
 rejects repeated pagination cursors. Its SSE reader preserves committed

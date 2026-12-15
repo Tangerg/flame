@@ -107,6 +107,15 @@ type Executable struct {
 	catalogVersion uint64
 }
 
+func (t Executable) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
+	result, err := t.Tool.Call(ctx, invocation)
+	// External clients advertise no form support. Run prompts have a different continuation contract.
+	if err == nil && result.InputRequest != nil {
+		return toolcontract.Result{}, scopemcp.ErrIncompleteResult
+	}
+	return result, err
+}
+
 func (t Executable) Current() bool {
 	return t.owner != nil && t.owner.current(t.server.ID(), t.session, t.catalogVersion)
 }

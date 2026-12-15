@@ -297,6 +297,10 @@ grants, Tool approval and execution evidence. See [portable packages](../plugins
 [Tool authority](../docs/decisions/tool-identity-and-policy-ownership.md) and
 [MCP configuration](../plugins/mcp/README.md).
 
+An external MCP call that asks for more input remains incomplete. Runtime
+does not advertise external form support, convert a remote form into a Run
+prompt or repeat the call on the server's request for load shedding.
+
 Browser realm creation and component acquisition use Frame's original
 operation ID. Seal a realm using its issued credential, including after loss of
 the seal reply. Plugin-command retirement uses the captured namespace and key

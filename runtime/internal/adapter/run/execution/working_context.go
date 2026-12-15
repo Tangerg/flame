@@ -215,10 +215,6 @@ func (w *WorkingContextComposer) AfterToolUse(
 		return fmt.Errorf("execution: resolve post-Tool hooks: %w", err)
 	}
 	defer func() { returned = errors.Join(returned, bound.Close()) }()
-	reason := ""
-	if input.CallError != nil {
-		reason = input.CallError.Error()
-	}
 	_, err = bound.Run(ctx, hookdata.Input{
 		Event:     hookdata.PostToolUse,
 		SessionID: input.SessionID.String(),
@@ -228,7 +224,7 @@ func (w *WorkingContextComposer) AfterToolUse(
 			Arguments: input.Arguments.Canonical(),
 			Result:    input.Result,
 		},
-		Reason: reason,
+		Reason: string(input.FailureKind),
 	})
 	return err
 }

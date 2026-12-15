@@ -60,7 +60,12 @@ A successful Tool returns `{ output }`. A refused invocation carries
 `failureKind: "rejected"`. Use `refusedTool(reply.failure)` to publish a
 stored refusal with the same message as a live refusal. Use `failureKind: "failed"` for a definite unsuccessful outcome, including a reported engine
 failure. Return the same output and kind when reading a Tool receipt. Only
-public feedback belongs in the output.
+public feedback belongs in the output. A failed engine with no feedback
+returns `{ output: {}, failureKind: "failed" }`.
+
+`ToolBlock` uses `kind` to distinguish text with optional citations from
+media. A media source contains bytes, an absolute URI or an owner-defined
+reference (`{ kind: "reference", ref }`).
 
 `@flame/backend-sdk/sqlite` supplies `Database` for synchronous private SQLite
 transactions. A file receives the declared objects it lacks, in the same

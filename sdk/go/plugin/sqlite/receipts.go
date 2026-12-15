@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"reflect"
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
@@ -27,12 +26,9 @@ type CommandPlan[R any] struct {
 }
 
 func NewCommandPlan[R any](result R, apply func(context.Context) error) (CommandPlan[R], error) {
-	if err := framevalue.ValidateType(reflect.TypeFor[R]()); err != nil {
-		return CommandPlan[R]{}, errors.Join(frame.ErrOutcomeUnknown, err)
-	}
 	reply, err := pluginsdk.EncodeReply(result, nil, nil)
 	if err != nil {
-		return CommandPlan[R]{}, errors.Join(frame.ErrOutcomeUnknown, err)
+		return CommandPlan[R]{}, err
 	}
 	return CommandPlan[R]{reply: reply, apply: apply}, nil
 }

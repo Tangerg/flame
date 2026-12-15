@@ -59,70 +59,81 @@ function withReceipts(
   }
 }
 
-it("preserves refusals, engine failures and unconfirmed effects across restart", () => {
-  const path = mkdtempSync(join(tmpdir(), "flame-computer-recovery-"));
-  const database = join(path, "computer.db");
-  const tool = (id: string): OriginalCommand => {
-    const original = command(id, "js");
-    return {
-      ...original,
-      kind: "tool",
-      invocation: { ...original.invocation, origin: InvocationOrigin.Model },
+it.each([
+  {
+    scenario: "malformed media",
+    invalid: {
+      content: [
+        { type: "image", data: "Zg==", mimeType: "image/png;encoding" },
+      ],
+    },
+    content: [{ type: "text", text: "unavailable: No session" }],
+    output: { content: [{ kind: "text", text: "unavailable: No session" }] },
+  },
+  {
+    scenario: "pending input",
+    invalid: { content: [], requestState: "pending", inputRequests: {} },
+    content: [],
+    output: {},
+  },
+])(
+  "keeps $scenario unconfirmed and preserves refusals and failures across restart",
+  ({ invalid, content, output }) => {
+    const path = mkdtempSync(join(tmpdir(), "flame-computer-recovery-"));
+    const database = join(path, "computer.db");
+    const tool = (id: string): OriginalCommand => {
+      const original = command(id, "js");
+      return {
+        ...original,
+        kind: "tool",
+        invocation: { ...original.invocation, origin: InvocationOrigin.Model },
+      };
     };
-  };
-  const refused = tool("refused");
-  const failed = tool("failed");
-  const malformed = tool("malformed");
-  try {
-    let receipts = new Receipts(database, limits);
+    const refused = tool("refused");
+    const failed = tool("failed");
+    const malformed = tool("malformed");
     try {
-      receipts.admit(refused);
-      receipts.admit(failed);
-      receipts.admit(malformed);
-      receipts.markDispatched(malformed.id);
-      expect(() =>
-        receipts.settle(malformed, {
-          value: {
-            content: [
-              { type: "image", data: "Zg==", mimeType: "image/png;encoding" },
-            ],
-          },
-        }),
-      ).toThrow();
-      expect(
-        receipts.settle(refused, {
-          failure: { code: "unavailable", message: "No session" },
-        }),
-      ).toMatchObject({ result: { failureKind: "rejected" } });
-      expect(
-        receipts.settle(failed, {
-          value: {
-            isError: true,
-            content: [{ type: "text", text: "unavailable: No session" }],
-          },
-        }),
-      ).toMatchObject({ result: { failureKind: "failed" } });
+      let receipts = new Receipts(database, limits);
+      try {
+        receipts.admit(refused);
+        receipts.admit(failed);
+        receipts.admit(malformed);
+        receipts.markDispatched(malformed.id);
+        expect(() => receipts.settle(malformed, { value: invalid })).toThrow();
+        expect(
+          receipts.settle(refused, {
+            failure: { code: "unavailable", message: "No session" },
+          }),
+        ).toMatchObject({ result: { failureKind: "rejected" } });
+        expect(
+          receipts.settle(failed, {
+            value: { isError: true, content },
+          }),
+        ).toMatchObject({ result: { failureKind: "failed" } });
+      } finally {
+        receipts.close();
+      }
+      receipts = new Receipts(database, limits);
+      try {
+        expect(receipts.toolReceipt(refused).result?.failureKind).toBe(
+          "rejected",
+        );
+        expect(receipts.toolReceipt(failed)).toEqual({
+          result: { output, failureKind: "failed" },
+        });
+        expect(receipts.toolReceipt(malformed)).toEqual({});
+        expect(receipts.admit(malformed)).toMatchObject({
+          fresh: false,
+          record: { state: "pending", dispatched: true },
+        });
+      } finally {
+        receipts.close();
+      }
     } finally {
-      receipts.close();
+      rmSync(path, { recursive: true });
     }
-    receipts = new Receipts(database, limits);
-    try {
-      expect(receipts.toolReceipt(refused).result?.failureKind).toBe(
-        "rejected",
-      );
-      expect(receipts.toolReceipt(failed).result?.failureKind).toBe("failed");
-      expect(receipts.toolReceipt(malformed)).toEqual({});
-      expect(receipts.admit(malformed)).toMatchObject({
-        fresh: false,
-        record: { state: "pending", dispatched: true },
-      });
-    } finally {
-      receipts.close();
-    }
-  } finally {
-    rmSync(path, { recursive: true });
-  }
-});
+  },
+);
 
 it("keeps the last record available for revocation and preserves replays", () => {
   withReceipts({ ...limits, maxRecords: 2 }, (receipts) => {

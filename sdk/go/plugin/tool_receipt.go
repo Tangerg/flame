@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"context"
-	"errors"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -13,17 +12,9 @@ type ToolReceipt struct {
 	Result *ToolResult `json:"result,omitzero"`
 }
 
-// ToolFailureKind projects Scope's definite failures into the portable schema.
-// An unknown outcome cannot cross the wire as a ToolResult.
-type ToolFailureKind tool.FailureKind
-
-func (ToolFailureKind) JSONSchemaEnum() []string {
-	return []string{string(tool.FailureKindRejected), string(tool.FailureKindFailed)}
-}
-
 type ToolResult struct {
-	Output      tool.Output     `json:"output"`
-	FailureKind ToolFailureKind `json:"failureKind,omitzero"`
+	Output      tool.Output      `json:"output"`
+	FailureKind tool.FailureKind `json:"failureKind,omitzero"`
 }
 
 // ToolOutcome is the Scope result of a served Tool call.
@@ -31,11 +22,7 @@ func (r ToolResult) ToolOutcome() (tool.Result, error) {
 	if r.FailureKind == "" {
 		return tool.Result{Output: r.Output}, nil
 	}
-	config := tool.FailureConfig{Kind: tool.FailureKind(r.FailureKind), Output: r.Output}
-	if config.Kind == tool.FailureKindFailed {
-		config.Cause = errors.New("plugin: Tool failed")
-	}
-	failure, err := tool.NewFailure(config)
+	failure, err := tool.NewFailure(tool.FailureConfig{Kind: r.FailureKind, Output: r.Output})
 	if err != nil {
 		return tool.Result{}, err
 	}

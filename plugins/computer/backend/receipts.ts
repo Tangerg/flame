@@ -52,9 +52,7 @@ function outcome(original: OriginalCommand, encoded: string): Outcome {
   return {
     kind: "tool",
     result:
-      "failure" in reply
-        ? refusedTool(reply.failure)
-        : toolResult(original.method, reply.value),
+      "failure" in reply ? refusedTool(reply.failure) : toolResult(reply.value),
   };
 }
 

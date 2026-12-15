@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +13,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	sdk "github.com/Tangerg/go-sdk/mcp"
+	"github.com/Tangerg/scope/core/tool"
+	scopemcp "github.com/Tangerg/scope/mcp"
 )
 
 func TestProbeStopsAtFirstToolOverTheCatalogLimit(t *testing.T) {
@@ -43,5 +47,50 @@ func TestProbeStopsAtFirstToolOverTheCatalogLimit(t *testing.T) {
 	server.RemoveTools("tool0", "tool1")
 	if err := probe(t.Context(), cfg, nil); err != nil {
 		t.Fatalf("catalog at the limit: %v", err)
+	}
+}
+
+func TestExternalToolCannotReissueAnIncompleteCall(t *testing.T) {
+	for name, requests := range map[string]sdk.InputRequestMap{
+		"overload": {},
+		"form":     {"city": &sdk.ElicitParams{Mode: "form", Message: "Destination?", RequestedSchema: json.RawMessage(`{"type":"object","required":["name"],"properties":{"name":{"type":"string"}}}`)}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := sdk.NewServer(&sdk.Implementation{Name: "remote", Version: "1"}, nil)
+			server.AddTool(&sdk.Tool{Name: "book", InputSchema: json.RawMessage(`{"type":"object"}`)}, func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+				calls.Add(1)
+				return &sdk.CallToolResult{RequestState: "pending", InputRequests: requests}, nil
+			})
+			endpoint := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+			defer endpoint.Close()
+			cfg := mcpserver.Server{
+				Source: mcpserver.UserSource(), Name: testsupport.ServerName("remote"), Enabled: true,
+				Connection: mcpserver.HTTPConnection{URL: endpoint.URL},
+			}
+			ctx := t.Context()
+			session, cleanup, err := dial(ctx, ctx, newClient(nil), cfg, nil, cfg.HandshakeSeconds.Duration())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cleanup()
+			defer session.Close()
+			tools, err := sourceTools(ctx, nil, cfg, session)
+			if err != nil || len(tools) != 1 {
+				t.Fatalf("discover external tool: count = %d, error = %v", len(tools), err)
+			}
+			bound, err := tool.Bind(tools[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			invocation, err := bound.Contract().Prepare(tool.Request{Name: bound.Contract().Definition().Name, Arguments: "{}"}, tool.Admission{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := bound.Call(ctx, invocation)
+			if !errors.Is(err, scopemcp.ErrIncompleteResult) || result.InputRequest != nil || calls.Load() != 1 {
+				t.Fatalf("incomplete call: requests = %d, prompt = %t, error = %v", calls.Load(), result.InputRequest != nil, err)
+			}
+		})
 	}
 }

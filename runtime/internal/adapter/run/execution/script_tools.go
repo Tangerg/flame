@@ -121,8 +121,8 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 	arguments = admitted.call.arguments
 	settled.Arguments = &arguments
 	if admitted.call.failure != nil {
-		settled.Settlement, err = scriptSettlement(toolcontract.Output{}, admitted.call.failure)
-		return settled, err
+		settled.Settlement, _ = scriptFailure(admitted.call.failure)
+		return settled, nil
 	}
 	if admitted.prompt != nil && (admitted.forced || !s.approved) {
 		message := fmt.Sprintf("%s needs the user's approval, which this script did not receive; call it directly instead", call.Tool)
@@ -138,27 +138,38 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 			Message: fmt.Sprintf("%s asks for input, which a script cannot give", call.Tool)}
 		return settled, nil
 	}
-	settled.Settlement, err = scriptSettlement(result.Output, callErr)
-	if err == nil && settled.Settlement.Status != builtincontract.ScriptCallRejected {
-		target.runAfterToolUseHook(ctx, id.String(), call.Tool, arguments, result.Output, callErr)
+	var failureKind toolcontract.FailureKind
+	if callErr != nil {
+		settled.Settlement, result.Output = scriptFailure(callErr)
+		if settled.Settlement.Status == builtincontract.ScriptCallRejected {
+			return settled, nil
+		}
+		failureKind = toolcontract.FailureKindFailed
+	} else {
+		settled.Settlement, err = scriptSuccess(result.Output)
+		if err != nil {
+			return settled, err
+		}
 	}
-	return settled, err
+	target.runAfterToolUseHook(ctx, id.String(), call.Tool, arguments, result.Output, failureKind)
+	return settled, nil
 }
 
-func scriptSettlement(output toolcontract.Output, callErr error) (codemode.Settlement, error) {
-	if callErr != nil {
-		status := builtincontract.ScriptCallFailed
-		message := run.Diagnostic(callErr)
-		if failure, known := toolcontract.ClassifyFailure(callErr); known {
-			if failure.Kind() == toolcontract.FailureKindRejected {
-				status = builtincontract.ScriptCallRejected
-			}
-			if text, textual := failure.Output().Text(); textual && text != "" {
-				message = text
-			}
-		}
-		return codemode.Settlement{Status: status, Message: message}, nil
+func scriptFailure(callErr error) (codemode.Settlement, toolcontract.Output) {
+	failure, known := toolcontract.ClassifyFailure(callErr)
+	if !known {
+		return codemode.Settlement{Status: builtincontract.ScriptCallFailed, Message: run.Diagnostic(callErr)}, toolcontract.Output{}
 	}
+	status := builtincontract.ScriptCallFailed
+	if failure.Kind() == toolcontract.FailureKindRejected {
+		status = builtincontract.ScriptCallRejected
+	}
+	output := failure.Output()
+	message, _ := output.Text()
+	return codemode.Settlement{Status: status, Message: message}, output
+}
+
+func scriptSuccess(output toolcontract.Output) (codemode.Settlement, error) {
 	var value jsontext.Value
 	var err error
 	switch text, textual := output.Text(); {
