@@ -141,7 +141,9 @@ func (c *Coordinator) reconcileSources(ctx context.Context, origin mcpserver.Ori
 		c.connections.ConfirmExternalDirectory()
 	}
 	write.unlock()
-	if len(servers) != 0 {
+	// An empty restored directory resolves pending bindings too. The earlier
+	// connector notification can arrive before recovery may inspect the directory.
+	if origin == mcpserver.OriginUser || len(servers) != 0 {
 		c.invalidations.Notify(invalidation.ForMCP(servers...))
 	}
 	return result
