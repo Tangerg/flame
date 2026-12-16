@@ -38,19 +38,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("lost response became a definite result: %+v", result)
 	}
-	encoded, err := os.ReadFile(evidence)
-	if err != nil {
-		t.Fatalf("backend did not commit before response loss: %v", err)
-	}
-	var captured struct {
-		Response struct {
-			Result jsontext.Value `json:"result"`
-		} `json:"response"`
-	}
-	if err := json.Unmarshal(encoded, &captured); err != nil {
-		t.Fatal(err)
-	}
-	expected, err := framevalue.ParseJSON(captured.Response.Result)
+	expected, err := framevalue.ParseJSON(withheldResult[jsontext.Value](t, evidence))
 	if err != nil {
 		t.Fatal(err)
 	}

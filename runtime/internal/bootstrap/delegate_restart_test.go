@@ -212,30 +212,6 @@ func assertPartialRoundAfterCancellation(t *testing.T, artifact *protocol.Sessio
 	}
 }
 
-func waitForProtocolRunTerminal(t *testing.T, ctx context.Context, api *delivery.Handler, runID string) *protocol.RunRef {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(ctx, lifecycleWaitBudget(t))
-	defer cancel()
-	_, changes, err := api.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicRunsChanged}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	next, stop := iter.Pull2(changes)
-	defer stop()
-	for {
-		value, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if value.Status == protocol.RunStatusFinished {
-			return value
-		}
-		if _, err, ok := next(); !ok || err != nil {
-			t.Fatalf("Run %s did not finish before observation ended: %v (last status %s)", runID, err, value.Status)
-		}
-	}
-}
-
 // siblingRestartScript is the parent and child model of the sibling restart
 // scenario: the parent delegates both siblings, A asks a question once the test
 // releases it, B completes at once, and the parent continues only with both

@@ -2,15 +2,12 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -59,40 +56,14 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
 	r.poMCPTools(server, scheduleToolsReady)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeSubscribe, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicPluginDataChanged}}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if subscription.Failure != nil {
-		t.Fatal(subscription.Failure)
-	}
-	changed := make(chan error, 1)
-	go func() {
-		for event, err := range subscription.Events {
-			if err != nil {
-				changed <- err
-				return
-			}
-			if event.(protocol.RuntimeEvent).Type == protocol.RuntimePluginDataChanged {
-				changed <- nil
-				return
-			}
-		}
-		changed <- errors.New("schedule subscription ended before invalidation")
-	}()
+	waitForChange := watchPluginData(r)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Schedule from model"}, "session").(*protocol.Session)
 	r.runText(session.ID, "Create a recurring progress inspection.", "schedule-tool-start")
 	page := readSchedulePage(r)
 	if len(page.Rows) != 1 || page.Rows[0].Title != "model-owned schedule" {
 		t.Fatalf("model Tool did not reach the human fact owner: %+v", page.Rows)
 	}
-	select {
-	case err := <-changed:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(lifecycleWaitBudget(t)):
-		t.Fatal("model Tool left human Schedule reads stale")
-	}
+	waitForChange()
 }
 
 func TestMemoryServiceHasOneSelectedOwnerAndReenableRetainsItsPrivateFacts(t *testing.T) {
@@ -213,22 +184,22 @@ func TestMemoryCommittedReplyLossReplaysFromItsSingleOwner(t *testing.T) {
 	}
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
 	r.poMCPTools(&server, memoryToolsReady)
-	changed := managedServiceChange(t, r, protocol.TopicPluginDataChanged)
+	waitForChange := watchPluginData(r)
 	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "committed before transport loss"})
-	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	lost := r.invoke(delivery.PluginsCall, request, "lost")
 	if lost.Failure == nil {
 		t.Fatal("withheld reply appeared successful")
 	}
 	if _, err := os.Stat(evidence); err != nil {
 		t.Fatalf("backend did not commit before response loss: %v", err)
 	}
-	requireManagedServiceChange(t, changed)
+	waitForChange()
 	installed = stageCommandReplacement(t, r, installed, source)
 	assertUnresolvedInstallationIsHeld(t, r, installed)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-memory")
 	r = reopenPluginRuntime(t, r, &cfg)
 	assertUnresolvedInstallationIsHeld(t, r, installed)
-	pending := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	pending := r.invoke(delivery.PluginsCall, request, "lost")
 	if !errors.Is(pending.Failure, protocol.ErrInternalError) {
 		t.Fatalf("disabled original command became a definite result: %v", pending.Failure)
 	}
@@ -251,7 +222,7 @@ func assertUnresolvedInstallationIsHeld(t *testing.T, r *poMCPRuntime, installed
 		t.Fatal("command fixture has no declared backend")
 	}
 	unchanged := protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: installed.Selected.Digest}
-	result := r.Endpoint().Invoke(t.Context(), delivery.PluginsConfigure, unchanged, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	result := r.invoke(delivery.PluginsConfigure, unchanged, "")
 	if result.Failure != nil {
 		t.Fatalf("unchanged configuration replaced the retained binding: %v", result.Failure)
 	}
@@ -267,54 +238,42 @@ func assertUnresolvedInstallationIsHeld(t *testing.T, r *poMCPRuntime, installed
 		{delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}},
 		{delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: installed.Selected.Digest, ServerChanges: map[string]protocol.PluginComponentChange{server: change}}},
 	} {
-		result := r.Endpoint().Invoke(t.Context(), action.method, action.input, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.invoke(action.method, action.input, "")
 		if !errors.Is(result.Failure, protocol.ErrPluginInUse) {
 			t.Fatalf("unresolved command did not pin its installation for %s: %v", action.method, result.Failure)
 		}
 	}
 	if installed.Staged != nil {
-		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.invoke(delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, "")
 		if !errors.Is(result.Failure, protocol.ErrPluginInUse) {
 			t.Fatalf("unresolved command did not pin its release: %v", result.Failure)
 		}
 	}
 }
 
-func managedServiceChange(t *testing.T, r *poMCPRuntime, topic protocol.RuntimeTopic) <-chan error {
+func watchPluginData(r *poMCPRuntime) func() {
+	t := r.t
 	t.Helper()
-	ctx, cancel := context.WithCancel(t.Context())
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	t.Cleanup(cancel)
-	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeSubscribe, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{topic}}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeSubscribe, protocol.RuntimeSubscribeRequest{
+		Topics: []protocol.RuntimeTopic{protocol.TopicPluginDataChanged},
+	}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if subscription.Failure != nil {
 		t.Fatal(subscription.Failure)
 	}
-	changed := make(chan error, 1)
-	go func() {
+	return func() {
+		t.Helper()
+		defer cancel()
 		for event, err := range subscription.Events {
 			if err != nil {
-				changed <- err
-				return
+				t.Fatal(err)
 			}
-			value := event.(protocol.RuntimeEvent)
-			if topic == protocol.TopicPluginDataChanged && value.Type == protocol.RuntimePluginDataChanged {
-				changed <- nil
+			if event.(protocol.RuntimeEvent).Type == protocol.RuntimePluginDataChanged {
 				return
 			}
 		}
-		changed <- errors.New("service subscription ended before invalidation")
-	}()
-	return changed
-}
-
-func requireManagedServiceChange(t *testing.T, changed <-chan error) {
-	t.Helper()
-	select {
-	case err := <-changed:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(lifecycleWaitBudget(t)):
-		t.Fatal("committed reply loss left human reads stale")
+		t.Fatalf("plugin subscription ended before invalidation: %v", ctx.Err())
 	}
 }
 
@@ -325,30 +284,14 @@ func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
 	installed := poMCPActivate(r, source)
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
 	r.poMCPTools(server, scheduleToolsReady)
-	changed := managedServiceChange(t, r, protocol.TopicPluginDataChanged)
+	waitForChange := watchPluginData(r)
 	request := scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured schedule", Instructions: "inspect captured work", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath})
-	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-create", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	lost := r.invoke(delivery.PluginsCall, request, "lost-create")
 	if lost.Failure == nil {
 		t.Fatal("withheld create reply appeared successful")
 	}
-	requireManagedServiceChange(t, changed)
-	raw, err := os.ReadFile(evidence)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var captured struct {
-		Response struct {
-			Result jsontext.Value `json:"result"`
-		} `json:"response"`
-	}
-	if err := json.Unmarshal(raw, &captured); err != nil {
-		t.Fatal(err)
-	}
-	var committed testsupport.SchedulesCreateV2Output
-	err = json.Unmarshal(captured.Response.Result, &committed)
-	if err != nil {
-		t.Fatalf("create did not commit before response loss: %v", err)
-	}
+	waitForChange()
+	committed := withheldResult[testsupport.SchedulesCreateV2Output](t, evidence)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "reenable")
@@ -360,6 +303,20 @@ func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
 	}
 }
 
+func loseManualScheduleReply(r *poMCPRuntime, request protocol.CallPluginRequest, evidence string) testsupport.SchedulesRunNowV2Output {
+	t := r.t
+	t.Helper()
+	if lost := r.invoke(delivery.PluginsCall, request, "lost-manual"); lost.Failure == nil {
+		t.Fatal("withheld manual reply appeared successful")
+	}
+	accepted := withheldResult[testsupport.SchedulesRunNowV2Output](t, evidence)
+	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunId}, "").(*protocol.RunRef)
+	if run.SessionID != accepted.SessionId {
+		t.Fatalf("the withheld reply did not identify the admitted Run: %+v", run)
+	}
+	return accepted
+}
+
 func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(t *testing.T) {
 	source, evidence := probeFirstParty(t, "schedules", messageFault{method: testsupport.SchedulesRunNowV2Method, mode: "response"})
 	cfg := testRuntimeConfig(t)
@@ -369,27 +326,7 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 	r.poMCPTools(server, scheduleToolsReady)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), "create")
 	request := scheduleRunRequest(r, saved.Id)
-	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-manual", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if lost.Failure == nil {
-		t.Fatal("withheld manual result appeared successful")
-	}
-	raw, err := os.ReadFile(evidence)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var captured struct {
-		Response struct {
-			Result jsontext.Value `json:"result"`
-		} `json:"response"`
-	}
-	if err := json.Unmarshal(raw, &captured); err != nil {
-		t.Fatal(err)
-	}
-	var accepted testsupport.SchedulesRunNowV2Output
-	err = json.Unmarshal(captured.Response.Result, &accepted)
-	if err != nil {
-		t.Fatalf("manual acceptance did not commit before response loss: %v", err)
-	}
+	accepted := loseManualScheduleReply(r, request, evidence)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
 	waitForProtocolRunTerminal(t, t.Context(), r.api, accepted.RunId)
 	r = reopenPluginRuntime(t, r, &cfg)
@@ -422,52 +359,22 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	r.poMCPTools(&server, scheduleToolsReady)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), "create")
 	request := scheduleRunRequest(r, saved.Id)
-	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-manual", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if lost.Failure == nil {
-		t.Fatal("withheld manual reply appeared successful")
-	}
-	raw, err := os.ReadFile(evidence)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var captured struct {
-		Response struct {
-			Result jsontext.Value `json:"result"`
-		} `json:"response"`
-	}
-	if err := json.Unmarshal(raw, &captured); err != nil {
-		t.Fatal(err)
-	}
-	var pending testsupport.SchedulesRunNowV2Output
-	err = json.Unmarshal(captured.Response.Result, &pending)
-	if err != nil {
-		t.Fatalf("manual acceptance did not commit: %v", err)
-	}
+	accepted := loseManualScheduleReply(r, request, evidence)
 	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: server}, "reconnect")
 	r.poMCPTools(&server, scheduleToolsReady)
 	title, instructions := "edited title", "edited instructions"
 	r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{Id: saved.Id, ExpectedRevision: generatedNumber(t, strconv.FormatUint(generatedInteger(t, saved.Revision)+1, 10)), Title: &title, Instructions: &instructions}), "edit-after-capture")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(&server, scheduleToolsReady)
-	workerCtx, cancelWorkers := context.WithCancel(t.Context())
-	joins := r.application.startWorkers(workerCtx)
-	t.Cleanup(func() { cancelWorkers(); <-joins })
-	deadline := time.Now().Add(lifecycleWaitBudget(t))
-	for {
-		result := r.Endpoint().Invoke(t.Context(), delivery.RunsGet, protocol.GetRunRequest{RunID: pending.RunId}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if result.Failure == nil {
-			break
-		}
-		if !errors.Is(result.Failure, protocol.ErrRunNotFound) || time.Now().After(deadline) {
-			t.Fatalf("startup did not recover private pending work: %v", result.Failure)
-		}
-		time.Sleep(10 * time.Millisecond)
+	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunId}, "").(*protocol.RunRef)
+	if run.SessionID != accepted.SessionId {
+		t.Fatalf("startup changed the accepted Run's Session: %+v", run)
 	}
-	session := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: pending.SessionId}, "").(*protocol.Session)
+	session := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: accepted.SessionId}, "").(*protocol.Session)
 	if session.Title != saved.Title {
 		t.Fatalf("startup rewrote captured execution: %+v", session)
 	}
-	trajectory := r.must(delivery.SessionsTrajectory, protocol.ListSessionTrajectoryRequest{SessionID: pending.SessionId}, "").(*protocol.Page[protocol.TrajectoryEntry])
+	trajectory := r.must(delivery.SessionsTrajectory, protocol.ListSessionTrajectoryRequest{SessionID: accepted.SessionId}, "").(*protocol.Page[protocol.TrajectoryEntry])
 	capturedInput := false
 	for _, entry := range trajectory.Data {
 		if entry.Item == nil || entry.Item.Type != protocol.ItemTypeUserMessage {
@@ -482,7 +389,7 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 		t.Fatal("startup opening omitted captured instructions")
 	}
 	replay := readScheduleRun(r, request, "lost-manual")
-	if replay.RunId != pending.RunId || replay.SessionId != pending.SessionId {
+	if *replay != accepted {
 		t.Fatalf("startup recovery repeated admission: %+v", replay)
 	}
 	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.Session])

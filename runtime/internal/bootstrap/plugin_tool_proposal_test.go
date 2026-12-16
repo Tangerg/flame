@@ -156,11 +156,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 					lost := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 					if lost.Status != protocol.RunStatusFinished {
 						// A contributor still connecting at startup fails later; recovery learns it from the source change.
-						waitForRunOutcomeAfter(t, t.Context(), r.api, runID, runoutcome.Lost, func() {
-							workerCtx, cancel := context.WithCancel(t.Context())
-							joins := r.application.startWorkers(workerCtx)
-							t.Cleanup(func() { cancel(); <-joins })
-						})
+						waitForRunOutcomeAfter(t, t.Context(), r.api, runID, runoutcome.Lost, r.startWorkers)
 						lost = r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
 					}
 					if lost.Outcome == nil || lost.Outcome.Type != runoutcome.Lost {

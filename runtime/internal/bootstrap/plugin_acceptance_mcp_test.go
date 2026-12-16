@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"iter"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -234,34 +233,10 @@ func (r *poMCPRuntime) userServerTarget(id protocol.MCPServerID) protocol.MCPDir
 	return protocol.MCPDirectoryTarget{}
 }
 
-func awaitMCP[T any](t *testing.T, parent context.Context, api *delivery.Handler, target string, read func(context.Context) (T, error), ready func(T) bool) T {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(parent, lifecycleWaitBudget(t))
-	defer cancel()
-	_, changes, err := api.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicMCPChanged}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	next, stop := iter.Pull2(changes)
-	defer stop()
-	for {
-		current, err := read(ctx)
-		if err != nil {
-			t.Fatalf("read %s: %v", target, err)
-		}
-		if ready(current) {
-			return current
-		}
-		if _, err, ok := next(); err != nil || !ok {
-			t.Fatalf("MCP observation for %s ended at %+v: %v", target, current, errors.Join(err, context.Cause(ctx)))
-		}
-	}
-}
-
 func (r *poMCPRuntime) waitServerState(ctx context.Context, origin protocol.MCPOrigin, name string, states ...protocol.MCPServerStateType) protocol.MCPServerState {
 	r.t.Helper()
 	ready := func(status protocol.MCPServerState) bool { return slices.Contains(states, status.Type) }
-	return awaitMCP(r.t, ctx, r.api, fmt.Sprintf("%v/%s to reach %v", origin, name, states), func(ctx context.Context) (protocol.MCPServerState, error) {
+	return awaitRuntimeState(r.t, ctx, r.api, protocol.TopicMCPChanged, fmt.Sprintf("%v/%s to reach %v", origin, name, states), func(ctx context.Context) (protocol.MCPServerState, error) {
 		catalog, err := r.api.ListMCPServers(ctx)
 		var status protocol.MCPServerState
 		if err != nil {
@@ -281,7 +256,7 @@ func (r *poMCPRuntime) waitServerState(ctx context.Context, origin protocol.MCPO
 
 func (r *poMCPRuntime) poMCPTools(server *protocol.MCPServerID, ready func([]protocol.MCPTool) bool) []protocol.MCPTool {
 	r.t.Helper()
-	return awaitMCP(r.t, r.t.Context(), r.api, fmt.Sprintf("tools for %v", server), func(ctx context.Context) ([]protocol.MCPTool, error) {
+	return awaitRuntimeState(r.t, r.t.Context(), r.api, protocol.TopicMCPChanged, fmt.Sprintf("tools for %v", server), func(ctx context.Context) ([]protocol.MCPTool, error) {
 		page, err := r.api.ListMCPTools(ctx, protocol.MCPListToolsRequest{Server: server})
 		if err != nil {
 			return nil, err

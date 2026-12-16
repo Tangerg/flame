@@ -77,9 +77,9 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 		if _, err := db.ExecContext(ctx, "UPDATE schedules SET next_run_at = ? WHERE id = ?", due.UnixMilli(), saved.Id); err != nil {
 			t.Fatal(err)
 		}
-		scanned := managedServiceChange(t, r, protocol.TopicPluginDataChanged)
+		waitForChange := watchPluginData(r)
 		setEnabled(true, key)
-		requireManagedServiceChange(t, scanned)
+		waitForChange()
 		if err := db.QueryRowContext(ctx, `SELECT state, run_id, cwd FROM schedule_firings WHERE schedule_id = ? AND due_at = ?`, saved.Id, due.UnixMilli()).Scan(&state, &runID, &cwd); err != nil {
 			t.Fatalf("missing firing at %v: %v", due, err)
 		}
@@ -157,9 +157,9 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	}
 	activate := func(key string) {
 		t.Helper()
-		scanned := managedServiceChange(t, r, protocol.TopicPluginDataChanged)
+		waitForChange := watchPluginData(r)
 		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, key)
-		requireManagedServiceChange(t, scanned)
+		waitForChange()
 	}
 	activate("scan-due-occurrence")
 

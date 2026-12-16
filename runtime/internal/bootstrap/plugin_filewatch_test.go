@@ -104,7 +104,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	initial := makeRequest(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "1"), Trigger: &draft})
 	configured := r.mustPluginCall(initial, "configure-source")
 	wait(func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseWatching, 2) })
-	changed := managedServiceChange(t, r, protocol.TopicPluginDataChanged)
+	waitForChange := watchPluginData(r)
 	if err := os.WriteFile(path, []byte("external source edit"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("external file edit did not reach canonical Run admission")
 	}
-	requireManagedServiceChange(t, changed)
+	waitForChange()
 	var original *testsupport.FilewatchCapture
 	wait(func() bool {
 		values := events()

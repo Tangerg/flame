@@ -6,7 +6,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
@@ -114,31 +113,21 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 	changed := runtime.application.admissions.Changes()
 	allowGoal()
 	waitForSignal(t, changed, "Goal to release its conflicting admission")
+	requireActive := func() {
+		t.Helper()
+		current, err := runtime.api.GetGoal(ctx, protocol.GetGoalRequest{SessionID: session.ID})
+		if err != nil || current == nil || current.Status != protocol.GoalActive {
+			t.Fatalf("Goal = %+v, %v, want active across the admission conflict", current, err)
+		}
+	}
+	requireActive()
 	if _, err := runtime.api.CancelRun(ctx, protocol.CancelRunRequest{RunID: manual.RunID}); err != nil {
 		t.Fatal(err)
 	}
-	awaitGoalOwnedModel(t, ctx, runtime, session.ID, model.resumedCallStarted)
+	waitForSignal(t, model.resumedCallStarted, "Goal to claim the released admission")
+	requireActive()
 	if err := runtime.api.StopGoal(ctx, started.GoalTarget); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func awaitGoalOwnedModel(t *testing.T, ctx context.Context, runtime *poMCPRuntime, sessionID string, called <-chan struct{}) {
-	t.Helper()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-called:
-			return
-		case <-ctx.Done():
-			t.Fatalf("Goal did not claim the released admission: %v", ctx.Err())
-		case <-ticker.C:
-			current, err := runtime.api.GetGoal(ctx, protocol.GetGoalRequest{SessionID: sessionID})
-			if err != nil || current == nil || current.Status != protocol.GoalActive {
-				t.Fatalf("Goal = %+v, %v, want an active Goal waiting for admission", current, err)
-			}
-		}
 	}
 }
 

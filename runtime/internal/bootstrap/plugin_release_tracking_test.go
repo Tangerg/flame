@@ -139,7 +139,7 @@ func publisherRelease(t *testing.T, version string) (string, catalogAsset) {
 
 func startTrackedRuntime(t *testing.T, r *poMCPRuntime) {
 	t.Helper()
-	r.lifetime.workersDone = r.application.startWorkers(r.lifetime.context)
+	r.startWorkers()
 }
 
 func watchInstallationChanges(t *testing.T, r *poMCPRuntime) func(string, string, string) {

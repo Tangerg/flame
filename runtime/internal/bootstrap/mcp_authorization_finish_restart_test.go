@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"path/filepath"
@@ -44,34 +45,40 @@ func TestMCPAuthorizationDeliversRecordedOutcomeBeforeRetiringItsEpoch(t *testin
 		t.Fatal(err)
 	}
 	defer runtimeStore.Close()
-	awaitAuthorizationOutcome(t, runtimeStore, `SELECT outcome FROM pending_mcp_authorization_finishes WHERE attempt=?`, ref.AttemptID, mcpconnector.Succeeded)
+	awaitPrivateAuthorizationSuccess(t, runtimeStore, `SELECT outcome FROM pending_mcp_authorization_finishes WHERE attempt=?`, ref.AttemptID)
 	r.close()
 	if _, err := owner.ExecContext(t.Context(), "DROP TRIGGER postpone_test_authorization_finish"); err != nil {
 		t.Fatal(err)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	awaitAuthorizationOutcome(t, owner, `SELECT status FROM attempts WHERE id=?`, ref.AttemptID, mcpconnector.Succeeded)
+	awaitPrivateAuthorizationSuccess(t, owner, `SELECT status FROM attempts WHERE id=?`, ref.AttemptID)
 	attempt, err := r.api.GetMCPAuthorizationAttempt(t.Context(), ref.AttemptID)
 	if err != nil || attempt.Status.Type != protocol.MCPAuthorizationAttemptSucceeded {
 		t.Fatalf("recorded result after restart = %+v, %v", attempt, err)
 	}
 }
 
-func awaitAuthorizationOutcome(t *testing.T, db *sql.DB, query, id string, want mcpconnector.Outcome) {
+// Prove delivery or durable capture before any public attempt read.
+func awaitPrivateAuthorizationSuccess(t *testing.T, db *sql.DB, query, id string) {
 	t.Helper()
-	var outcome mcpconnector.Outcome
-	for deadline := time.Now().Add(8 * time.Second); time.Now().Before(deadline); {
-		err := db.QueryRowContext(t.Context(), query, id).Scan(&outcome)
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	for {
+		var outcome mcpconnector.Outcome
+		err := db.QueryRowContext(ctx, query, id).Scan(&outcome)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			t.Fatal(err)
 		}
-		if outcome == want {
+		if err == nil && outcome != mcpconnector.Pending {
+			if outcome != mcpconnector.Succeeded {
+				t.Fatalf("authorization %s recorded %q, want success", id, outcome)
+			}
 			return
 		}
-		if outcome != "" && outcome != mcpconnector.Pending {
-			break
+		select {
+		case <-ctx.Done():
+			t.Fatalf("authorization %s at %q: %v", id, outcome, ctx.Err())
+		case <-time.After(20 * time.Millisecond):
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatalf("attempt %s recorded outcome %q, want %q", id, outcome, want)
 }

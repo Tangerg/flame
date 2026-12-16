@@ -133,7 +133,7 @@ func (h *Instance) start(ctx context.Context, serverInfo protocol.ServerInfo, va
 	if err := h.application.recoverUncertainExecutions(ctx); err != nil && !startupRecoveryDeferred(err) {
 		return err
 	}
-	h.lifetime.workersDone = h.application.startWorkers(h.lifetime.context)
+	h.startWorkers()
 	h.serverInfo = serverInfo
 	return nil
 }

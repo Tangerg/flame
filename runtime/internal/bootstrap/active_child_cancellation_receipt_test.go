@@ -250,28 +250,16 @@ func TestActiveChildCancellationKeepsReceiptWithItsSpawningItem(t *testing.T) {
 	if pending := endpoint.Invoke(ctx, delivery.RunsCancel, request, options); !errors.Is(pending.Failure, protocol.ErrIdempotencyInProgress) {
 		t.Fatalf("the first request replaced the pending child cancellation: %+v", pending)
 	}
-	questionCrashDatabase(t, home, "DROP TRIGGER refuse_active_child_cancel_receipt")
-	ctx, cancel := context.WithTimeout(ctx, lifecycleWaitBudget(t))
-	defer cancel()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		result := endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
-		if result.Failure == nil {
-			reply := result.Value.(*protocol.CancelRunResponse)
-			if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
-				reply.RootRun == nil || reply.RootRun.ID != child.RootRunID || reply.RootRun.Status != protocol.RunStatusRunning {
-				t.Fatalf("unexpected original child or parent snapshot after retry: %+v", reply)
-			}
-			return
-		}
-		if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
-			t.Fatal(result.Failure)
-		}
-		select {
-		case <-ticker.C:
-		case <-ctx.Done():
-			t.Fatal("the original child cancellation did not settle after SQLite accepted its receipt")
-		}
+	waitForRunOutcomeAfter(t, ctx, api, child.ID, runoutcome.Canceled, func() {
+		questionCrashDatabase(t, home, "DROP TRIGGER refuse_active_child_cancel_receipt")
+	})
+	result := endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
+	if result.Failure != nil {
+		t.Fatal(result.Failure)
+	}
+	reply := result.Value.(*protocol.CancelRunResponse)
+	if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
+		reply.RootRun == nil || reply.RootRun.ID != child.RootRunID || reply.RootRun.Status != protocol.RunStatusRunning {
+		t.Fatalf("unexpected original child or parent snapshot after retry: %+v", reply)
 	}
 }

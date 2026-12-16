@@ -275,12 +275,19 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				if maintenanceCalls.Load() != 0 {
 					t.Fatal("maintenance was dispatched before the original Runtime exited")
 				}
-				host.lifetime.workersDone = host.application.startWorkers(host.lifetime.context)
+				resumed := make(chan struct{})
+				resume := host.application.workers.resumeMaintenance
+				host.application.workers.resumeMaintenance = func(ctx context.Context) {
+					resume(ctx)
+					close(resumed)
+				}
+				host.startWorkers()
 				select {
 				case event := <-maintenance:
 					if event.Run.RunID != original.RunID || event.Run.SessionID != run.SessionID {
 						t.Fatalf("recovered maintenance changed the original target: %+v", event.Run)
 					}
+					waitForSignal(t, resumed, "the maintenance recovery pass to finish")
 					assertMaintenanceObserved(t, stores, event.ID, testsupport.MustRunID(original.RunID))
 				case <-time.After(lifecycleWaitBudget(t)):
 					t.Fatal("restart did not dispatch the captured maintainer")
@@ -306,22 +313,14 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 
 func assertMaintenanceObserved(t *testing.T, stores *persistence.Bundle, commandID string, runID identity.RunID) {
 	t.Helper()
-	deadline := time.Now().Add(lifecycleWaitBudget(t))
-	for time.Now().Before(deadline) {
-		_, pending, err := stores.Runs.PendingMaintenance(t.Context(), runID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !pending {
-			command, found, err := stores.PluginCommands.Get(t.Context(), commandID)
-			if err != nil || !found || command.Snapshot().Phase != plugin.CommandObserved {
-				t.Fatalf("original maintenance command was not observed: %v, %v, %v", command, found, err)
-			}
-			return
-		}
-		time.Sleep(time.Millisecond)
+	_, pending, err := stores.Runs.PendingMaintenance(t.Context(), runID)
+	if err != nil || pending {
+		t.Fatalf("recovered maintenance pending = %t, %v", pending, err)
 	}
-	t.Fatal("recovered maintenance remained pending")
+	command, found, err := stores.PluginCommands.Get(t.Context(), commandID)
+	if err != nil || !found || command.Snapshot().Phase != plugin.CommandObserved {
+		t.Fatalf("original maintenance command was not observed: %v, %v, %v", command, found, err)
+	}
 }
 
 func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.StartRunResponse, cut string) runs.ModelInvocationCommit {

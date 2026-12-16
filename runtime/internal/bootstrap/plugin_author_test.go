@@ -221,6 +221,26 @@ func probeBackend(t *testing.T, source string, fault messageFault) string {
 	return evidence
 }
 
+func withheldResult[T any](t *testing.T, evidence string) T {
+	t.Helper()
+	raw, err := os.ReadFile(evidence)
+	if err != nil {
+		t.Fatalf("backend did not reply before transport loss: %v", err)
+	}
+	var captured struct {
+		Response struct {
+			Result *T `json:"result"`
+		} `json:"response"`
+	}
+	if err := json.Unmarshal(raw, &captured); err != nil {
+		t.Fatal(err)
+	}
+	if captured.Response.Result == nil {
+		t.Fatal("withheld response contained no result")
+	}
+	return *captured.Response.Result
+}
+
 func probeFirstParty(t *testing.T, name string, fault messageFault) (string, string) {
 	t.Helper()
 	source := filepath.Join(t.TempDir(), name)

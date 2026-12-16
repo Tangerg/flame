@@ -79,8 +79,10 @@ func (i *Instance) publishHostServices() error {
 	return i.application.hostUnits.Publish(i.Endpoint(), i.application.publishedServices...)
 }
 
-func (h *runtimeApplication) startWorkers(ctx context.Context) <-chan struct{} {
+func (i *Instance) startWorkers() {
+	h, ctx := i.application, i.lifetime.context
 	done := make(chan struct{})
+	i.lifetime.workersDone = done
 	go func() {
 		defer close(done)
 		select {
@@ -93,7 +95,6 @@ func (h *runtimeApplication) startWorkers(ctx context.Context) <-chan struct{} {
 		workers.Go(func() { h.workers.followReleases(ctx) })
 		workers.Wait()
 	}()
-	return done
 }
 
 func (h *runtimeApplication) runRecovery(ctx context.Context) {

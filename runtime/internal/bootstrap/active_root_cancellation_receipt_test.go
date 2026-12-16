@@ -223,24 +223,11 @@ func testActiveRootCancellationReceiptRefusal(t *testing.T, waitForTimeout bool)
 			t.Fatalf("the first request replaced the pending operation with a reply: %+v", pending)
 		}
 	}
-	questionCrashDatabase(t, home, "DROP TRIGGER refuse_live_cancel_receipt")
+	waitForRunOutcomeAfter(t, ctx, api, request.RunID, runoutcome.Canceled, func() {
+		questionCrashDatabase(t, home, "DROP TRIGGER refuse_live_cancel_receipt")
+	})
 	if waitForTimeout {
-		go func() {
-			ticker := time.NewTicker(10 * time.Millisecond)
-			defer ticker.Stop()
-			for ctx.Err() == nil {
-				reply := endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
-				if !errors.Is(reply.Failure, protocol.ErrIdempotencyInProgress) {
-					result <- reply
-					return
-				}
-				select {
-				case <-ticker.C:
-				case <-ctx.Done():
-					return
-				}
-			}
-		}()
+		result <- endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
 	}
 	select {
 	case reply := <-result:

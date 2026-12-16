@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
@@ -17,12 +16,9 @@ import (
 
 func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 	var attempts atomic.Int32
-	retried := make(chan struct{})
 	if err := modernsqlite.RegisterScalarFunction("test_count_goal_retirement", 0,
 		func(*modernsqlite.FunctionContext, []driver.Value) (driver.Value, error) {
-			if attempts.Add(1) == 2 {
-				close(retried)
-			}
+			attempts.Add(1)
 			return nil, nil
 		}); err != nil {
 		t.Fatal(err)
@@ -60,13 +56,32 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 	if err != nil || !pending || attempts.Swap(0) != 1 {
 		t.Fatalf("original cleanup did not leave a retirement: pending=%t, %v", pending, err)
 	}
+	_, changes, err := runtime.api.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicGoalsChanged}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	started, err := runtime.api.StartGoal(ctx, protocol.StartGoalRequest{
 		SessionID: session.ID, Objective: "Continue after cleanup is available.",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRetirementPause(t, ctx, runtime, session.ID, retried)
+	var goal *protocol.Goal
+	for _, err := range changes {
+		if err != nil {
+			t.Fatal(err)
+		}
+		goal, err = runtime.api.GetGoal(ctx, protocol.GetGoalRequest{SessionID: session.ID})
+		if err != nil || goal == nil {
+			t.Fatalf("read Goal after failed admission: %+v, %v", goal, err)
+		}
+		if goal.Status != protocol.GoalActive {
+			break
+		}
+	}
+	if goal == nil || goal.Status != protocol.GoalPaused || goal.Reason == nil || goal.Reason.Code != goalworkflow.GoalReasonRunStartFailed {
+		t.Fatalf("Goal did not pause for the failed admission: %+v, %v", goal, ctx.Err())
+	}
 	current, pending, err := cfg.stores.ResourceRetirements.Lookup(ctx, id)
 	if err != nil || !pending || current != original || attempts.Load() != 1 {
 		t.Fatalf("failed admission changed the original retirement: attempts=%d, pending=%t, %v", attempts.Load(), pending, err)
@@ -86,27 +101,5 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 	}
 	if err := runtime.api.StopGoal(ctx, started.GoalTarget); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func waitForRetirementPause(t *testing.T, ctx context.Context, runtime *poMCPRuntime, sessionID string, retried <-chan struct{}) {
-	t.Helper()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-retried:
-			t.Fatal("Goal retried the failed retirement instead of pausing")
-		case <-ctx.Done():
-			t.Fatalf("Goal did not settle its failed admission: %v", ctx.Err())
-		case <-ticker.C:
-			current, err := runtime.api.GetGoal(ctx, protocol.GetGoalRequest{SessionID: sessionID})
-			if err != nil || current == nil {
-				t.Fatalf("read Goal after failed admission: %+v, %v", current, err)
-			}
-			if current.Status == protocol.GoalPaused && current.Reason != nil && current.Reason.Code == goalworkflow.GoalReasonRunStartFailed {
-				return
-			}
-		}
 	}
 }

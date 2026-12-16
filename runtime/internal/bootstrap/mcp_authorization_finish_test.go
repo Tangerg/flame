@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -33,7 +32,7 @@ func TestMCPAuthorizationFinishesWithoutAnObserver(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	awaitAuthorizationOutcome(t, db, "SELECT status FROM attempts WHERE id=?", ref.AttemptID, mcpconnector.Succeeded)
+	awaitPrivateAuthorizationSuccess(t, db, "SELECT status FROM attempts WHERE id=?", ref.AttemptID)
 	if _, err := os.Stat(withheld); err != nil {
 		t.Fatalf("the original finish request was not withheld: %v", err)
 	}

@@ -63,7 +63,7 @@ func TestMCPAuthorizationReadsTheOriginalConnector(t *testing.T) {
 
 func awaitMCPAuthorization(t *testing.T, r *poMCPRuntime, id string) *protocol.MCPAuthorizationAttempt {
 	t.Helper()
-	return awaitMCP(t, t.Context(), r.api, "authorization "+id, func(ctx context.Context) (*protocol.MCPAuthorizationAttempt, error) {
+	return awaitRuntimeState(t, t.Context(), r.api, protocol.TopicMCPChanged, "authorization "+id, func(ctx context.Context) (*protocol.MCPAuthorizationAttempt, error) {
 		return r.api.GetMCPAuthorizationAttempt(ctx, id)
 	}, func(attempt *protocol.MCPAuthorizationAttempt) bool {
 		return attempt.Status.Type != protocol.MCPAuthorizationAttemptPending

@@ -77,17 +77,13 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 		r.must(delivery.SessionsDelete, protocol.DeleteSessionRequest{SessionID: session.ID}, "delete-original-tool-session")
 		r = reopenPluginRuntime(t, r, &cfg)
 		r.poMCPTools(server, scheduleToolsReady)
-		deadline := time.Now().Add(5 * time.Second)
-		for {
-			page := readSchedulePage(r)
-			if len(page.Rows) == 1 && page.Rows[0].LatestRun != nil {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("original model manual capture did not reconcile after restart: %+v", page)
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
+		ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
+		defer stop()
+		awaitRuntimeState(t, ctx, r.api, protocol.TopicPluginDataChanged, "recovered manual schedule", func(context.Context) (*testsupport.SchedulesListV2Output, error) {
+			return readSchedulePage(r), nil
+		}, func(page *testsupport.SchedulesListV2Output) bool {
+			return len(page.Rows) == 1 && page.Rows[0].LatestRun != nil
+		})
 	} else {
 		var received struct {
 			RunID     string `json:"run_id"`
@@ -110,7 +106,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 		t.Fatalf("omitted schedule workspace did not use Runtime's default: %+v", createdSession)
 	}
 	if !lost {
-		verifyScheduledRunTitle(r, createdSession, session.ID)
+		verifyScheduledRunTitle(r, createdSession.ID, session.ID)
 	}
 	page := readSchedulePage(r)
 	if len(page.Rows) != 1 || page.Rows[0].Id != definition.Id || page.Rows[0].LatestRun == nil {
@@ -118,21 +114,12 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	}
 }
 
-func verifyScheduledRunTitle(r *poMCPRuntime, scheduled *protocol.Session, initiatingSessionID string) {
+func verifyScheduledRunTitle(r *poMCPRuntime, scheduledID, initiatingSessionID string) {
 	t := r.t
 	t.Helper()
-	ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
-	defer stop()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	for scheduled.Title == "" {
-		select {
-		case <-ctx.Done():
-			t.Fatalf("scheduled Session never received a title: %v", ctx.Err())
-		case <-ticker.C:
-		}
-		scheduled = r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: scheduled.ID}, "").(*protocol.Session)
-	}
+	scheduled := awaitRuntimeState(t, t.Context(), r.api, protocol.TopicSessionsChanged, "title for "+scheduledID, func(ctx context.Context) (*protocol.Session, error) {
+		return r.api.GetSession(ctx, scheduledID)
+	}, func(session *protocol.Session) bool { return session.Title != "" })
 	if scheduled.Title != scheduledRunTitle {
 		t.Fatalf("scheduled Session title = %q, want generated title %q", scheduled.Title, scheduledRunTitle)
 	}

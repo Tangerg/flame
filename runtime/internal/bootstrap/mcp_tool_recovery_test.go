@@ -165,11 +165,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 					t.Fatal(err)
 				}
 				if result.Status != protocol.RunStatusFinished {
-					waitForRunOutcomeAfter(t, ctx, r.api, original, runoutcome.Lost, func() {
-						workerCtx, cancel := context.WithCancel(t.Context())
-						joins := r.application.startWorkers(workerCtx)
-						t.Cleanup(func() { cancel(); <-joins })
-					})
+					waitForRunOutcomeAfter(t, ctx, r.api, original, runoutcome.Lost, r.startWorkers)
 					result, err = r.api.GetRun(ctx, protocol.GetRunRequest{RunID: original})
 				}
 				if err != nil || result.Outcome == nil || result.Outcome.Type != runoutcome.Lost || result.Outcome.Loss == nil || result.Outcome.Loss.Reason != protocol.LossConfigurationChanged {
