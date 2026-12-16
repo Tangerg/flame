@@ -2,7 +2,7 @@ import {
   ASYNC_OWNERSHIP_RETIRED as ABORTED,
   disposeAsyncIterable,
   drainUntilAbort,
-  settleBeforeAbort,
+  settleBeforeDeadline,
 } from "@/lib/asyncOwnership";
 import { delayUntilAborted } from "@/lib/abortableDelay";
 import { cappedExponentialBackoffMs } from "@/lib/backoff";
@@ -33,7 +33,6 @@ interface WorkspaceEventLoopDeps {
   invalidateAll(): void;
   reportDisconnect(connectionGeneration: RuntimeConnectionGeneration, error?: unknown): void;
   reportWatchFailure(error: unknown): void;
-  openingTimeoutMs?: number;
 }
 
 export interface WorkspaceFileWatch {
@@ -110,7 +109,7 @@ async function observeRuntime(
   if (signal.aborted) return;
   let failure: unknown;
   try {
-    const events = await settleOpening(deps.subscribeRuntime, signal, deps.openingTimeoutMs);
+    const events = await settleOpening(deps.subscribeRuntime, signal);
     if (events === ABORTED) return;
     if (!signal.aborted) deps.invalidateAll();
     await drainUntilAbort(events, signal, receive);
@@ -158,17 +157,13 @@ async function observeFileWatch(
   for (let failureIndex = 0; !signal.aborted; failureIndex += 1) {
     try {
       let scopes: readonly WorkspaceWatchScope[] = [];
-      const events = await settleOpening(
-        async (attemptSignal) => {
-          const watch = await deps.resolveWatch(target, attemptSignal);
-          attemptSignal.throwIfAborted();
-          scopes = watch?.scopes ?? [];
-          publishScopes(scopes);
-          return watch?.subscribe(attemptSignal);
-        },
-        signal,
-        deps.openingTimeoutMs,
-      );
+      const events = await settleOpening(async (attemptSignal) => {
+        const watch = await deps.resolveWatch(target, attemptSignal);
+        attemptSignal.throwIfAborted();
+        scopes = watch?.scopes ?? [];
+        publishScopes(scopes);
+        return watch?.subscribe(attemptSignal);
+      }, signal);
       if (events === ABORTED || events === undefined) return;
       if (!signal.aborted)
         receive({
@@ -198,36 +193,14 @@ async function observeFileWatch(
 function settleOpening<T extends AsyncIterable<WorkspaceInvalidationEvent> | undefined>(
   open: (signal: AbortSignal) => Promise<T>,
   lifetime: AbortSignal,
-  timeoutMs = EVENT_OPENING_TIMEOUT_MS,
 ): Promise<T | typeof ABORTED> {
-  const controller = new AbortController();
-  const signal = AbortSignal.any([lifetime, controller.signal]);
-  const operation = open(signal);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let deadlineSettled = false;
-  let releaseDeadline!: () => void;
-  const deadline = new Promise<never>((_resolve, reject) => {
-    releaseDeadline = () => {
-      if (deadlineSettled) return;
-      deadlineSettled = true;
-      reject();
-    };
-    timer = setTimeout(() => {
-      timer = undefined;
-      deadlineSettled = true;
-      const error = new WorkspaceEventOpeningTimeoutError();
-      reject(error);
-      controller.abort(error);
-    }, timeoutMs);
-  });
-  return Promise.race([
-    settleBeforeAbort(operation, signal, (late) => {
+  return settleBeforeDeadline(
+    lifetime,
+    EVENT_OPENING_TIMEOUT_MS,
+    new WorkspaceEventOpeningTimeoutError(),
+    open,
+    (late) => {
       if (late) void disposeAsyncIterable(late);
-    }),
-    deadline,
-  ]).finally(() => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-    releaseDeadline();
-  });
+    },
+  );
 }

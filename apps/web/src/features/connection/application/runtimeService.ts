@@ -1,4 +1,5 @@
 import { RpcTransportError, type WireFeature } from "@flame/runtime-client";
+import { ASYNC_OWNERSHIP_RETIRED, settleBeforeDeadline } from "@/lib/asyncOwnership";
 import { cappedExponentialBackoffMs } from "@/lib/backoff";
 export type RuntimeServiceHealth = "ready" | "degraded" | "unhealthy";
 
@@ -36,7 +37,6 @@ export function isRuntimeAuthenticationFailure(error: unknown): boolean {
 }
 
 export interface RuntimeServiceController {
-  start(): void;
   refresh(): Promise<void>;
   replace(): Promise<void>;
   recover(): void;
@@ -55,14 +55,14 @@ export function createRuntimeServiceController<Capabilities>(
   inspector: RuntimeConnectionInspector<Capabilities>,
   sink: RuntimeServiceSink<Capabilities>,
 ): RuntimeServiceController {
+  type InspectionPresence = "announce" | "quiet";
+
   let active = true;
-  let monitoring = false;
   let failures = 0;
   let scheduled: ReturnType<typeof setTimeout> | undefined;
   let attempt: {
     controller: AbortController;
     promise: Promise<void>;
-    releaseDeadline: () => void;
   } | null = null;
 
   const clearSchedule = () => {
@@ -71,7 +71,7 @@ export function createRuntimeServiceController<Capabilities>(
   };
 
   const scheduleNext = (kind: "poll" | "retry") => {
-    if (!active || !monitoring) return;
+    if (!active) return;
     clearSchedule();
     const delay =
       kind === "poll"
@@ -88,69 +88,48 @@ export function createRuntimeServiceController<Capabilities>(
     }, delay);
   };
 
-  const inspect = (presence: "announce" | "quiet"): Promise<void> => {
+  const runInspection = async (signal: AbortSignal, presence: InspectionPresence) => {
+    const timeout = new Error("runtime_service_inspection_timeout");
+    let succeeded = false;
+    try {
+      if (presence === "announce") sink.checking();
+      const result = await settleBeforeDeadline(
+        signal,
+        RUNTIME_SERVICE_INSPECTION_TIMEOUT_MS,
+        timeout,
+        (current) => inspector.inspect(current),
+      );
+      if (result === ASYNC_OWNERSHIP_RETIRED || signal.aborted) return;
+      sink.replace(result);
+      succeeded = true;
+    } catch (error) {
+      if (signal.aborted) return;
+      failures += 1;
+      if (error === timeout) sink.unavailable({ reason: "timeout" });
+      else if (isRuntimeAuthenticationFailure(error))
+        sink.unavailable({ reason: "unauthenticated" });
+      else
+        sink.unavailable({
+          reason: "failed",
+          detail: error instanceof Error ? error.message : String(error),
+        });
+    } finally {
+      if (attempt?.controller.signal === signal) {
+        attempt = null;
+        scheduleNext(succeeded ? "poll" : "retry");
+      }
+    }
+  };
+
+  const inspect = (presence: InspectionPresence): Promise<void> => {
     if (!active) return Promise.resolve();
     if (attempt) return attempt.promise;
     clearSchedule();
-
+    // Checking and the inspector can synchronously trigger refresh or replacement.
     const controller = new AbortController();
-    const timeoutError = new Error("runtime_service_inspection_timeout");
-    let deadlineSettled = false;
-    let resolveDeadline!: () => void;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<never>((resolve, reject) => {
-      resolveDeadline = () => resolve(undefined as never);
-      timeout = setTimeout(() => {
-        timeout = undefined;
-        deadlineSettled = true;
-        reject(timeoutError);
-        controller.abort();
-      }, RUNTIME_SERVICE_INSPECTION_TIMEOUT_MS);
-    });
-    const releaseDeadline = () => {
-      if (timeout !== undefined) clearTimeout(timeout);
-      timeout = undefined;
-      if (deadlineSettled) return;
-      deadlineSettled = true;
-      resolveDeadline();
-    };
-    if (presence === "announce") sink.checking();
-    let inspection: Promise<RuntimeConnectionInspection<Capabilities>>;
-    try {
-      inspection = inspector.inspect(controller.signal);
-    } catch (error) {
-      inspection = Promise.reject(error);
-    }
-    let succeeded = false;
-    const promise = Promise.race([inspection, deadline])
-      .then((result) => {
-        if (!active || controller.signal.aborted) return;
-        succeeded = true;
-        sink.replace(result);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        if (error === timeoutError) {
-          failures += 1;
-          sink.unavailable({ reason: "timeout" });
-          return;
-        }
-        if (controller.signal.aborted) return;
-        failures += 1;
-        sink.unavailable(
-          isRuntimeAuthenticationFailure(error)
-            ? { reason: "unauthenticated" }
-            : { reason: "failed", detail: error instanceof Error ? error.message : String(error) },
-        );
-      })
-      .finally(() => {
-        releaseDeadline();
-        const ownsAttempt = attempt?.controller === controller;
-        if (ownsAttempt) attempt = null;
-        if (!active || !monitoring || !ownsAttempt) return;
-        scheduleNext(succeeded ? "poll" : "retry");
-      });
-    attempt = { controller, promise, releaseDeadline };
+    const { promise, resolve } = Promise.withResolvers<void>();
+    attempt = { controller, promise };
+    resolve(runInspection(controller.signal, presence));
     return promise;
   };
 
@@ -159,15 +138,9 @@ export function createRuntimeServiceController<Capabilities>(
     const predecessor = attempt;
     attempt = null;
     predecessor?.controller.abort();
-    predecessor?.releaseDeadline();
   };
 
   return {
-    start() {
-      if (!active || monitoring) return;
-      monitoring = true;
-      void inspect("announce");
-    },
     refresh() {
       return inspect("announce");
     },
@@ -186,7 +159,6 @@ export function createRuntimeServiceController<Capabilities>(
     dispose() {
       if (!active) return;
       active = false;
-      monitoring = false;
       retireInspection();
     },
   };

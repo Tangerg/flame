@@ -77,7 +77,6 @@ export function createRuntimeConnectionProjection() {
     readonly #controller: RuntimeServiceController;
 
     readonly #serverReplacementListeners = new Set<() => void>();
-    #disposed = false;
 
     constructor(inspector: RuntimeConnectionInspector<ServerCapabilities>) {
       this.#controller = createRuntimeServiceController(inspector, {
@@ -89,11 +88,6 @@ export function createRuntimeConnectionProjection() {
 
     refresh(): Promise<void> {
       return this.#ownsGeneration() ? this.#controller.refresh() : Promise.resolve();
-    }
-
-    start(): void {
-      if (!this.#ownsGeneration()) return;
-      this.#controller.start();
     }
 
     connectionGeneration(): RuntimeConnectionGeneration | null {
@@ -138,14 +132,12 @@ export function createRuntimeConnectionProjection() {
     }
 
     dispose(): void {
-      if (this.#disposed) return;
-      const ownsGeneration = runtimeConnectionPublication.owns(this);
-      this.#disposed = true;
-      this.#controller.dispose();
+      const withdrawn = runtimeConnectionPublication.withdraw(this);
       this.#serverReplacementListeners.clear();
-      if (!ownsGeneration) return;
-      runtimeConnectionPublication.withdraw(this);
-      useRuntimeConnectionStore.setState(initialConnectionState(), true);
+      this.#controller.dispose();
+      if (withdrawn && !runtimeConnectionPublication.current()) {
+        useRuntimeConnectionStore.setState(initialConnectionState(), true);
+      }
     }
 
     replaceEndpoint(commit: () => void): Promise<void> {
@@ -170,7 +162,7 @@ export function createRuntimeConnectionProjection() {
     }
 
     #ownsGeneration(): boolean {
-      return !this.#disposed && runtimeConnectionPublication.owns(this);
+      return runtimeConnectionPublication.owns(this);
     }
 
     #checking(): void {
@@ -229,13 +221,12 @@ export function createRuntimeConnectionProjection() {
     const owner = new RuntimeConnectionOwnerImplementation(inspector);
     runtimeConnectionPublication.publish(owner, (predecessor) => predecessor.dispose());
     useRuntimeConnectionStore.setState(initialConnectionState(), true);
-    owner.start();
+    void owner.refresh();
     return owner;
   }
 
   function dispose(): void {
     runtimeConnectionPublication.current()?.dispose();
-    useRuntimeConnectionStore.setState(initialConnectionState(), true);
   }
 
   const status = {

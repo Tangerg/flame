@@ -399,6 +399,39 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     );
   }, 30_000);
 
+  it("shares one Runtime inspection with a refresh triggered by checking", async () => {
+    let requests = 0;
+    const client = fixture.createSharedClient((input, init) => {
+      requests += 1;
+      return fetch(input, init);
+    });
+    const connection = createRuntimeConnectionProjection();
+    const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
+    onTestFinished(async () => {
+      connection.dispose();
+      await client.close();
+    });
+    connection.start(
+      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
+    );
+    await connection.status.refresh();
+    const initial = connection.stream.connectionGeneration();
+    expect(initial).not.toBeNull();
+
+    requests = 0;
+    let nested: Promise<void> | undefined;
+    const stop = connection.store.subscribe(({ service }) => {
+      if (service.phase !== "checking") return;
+      stop();
+      nested = connection.status.refresh();
+    });
+    const refresh = connection.status.refresh();
+    await Promise.all([refresh, nested]);
+    expect(nested).toBeDefined();
+    expect(requests).toBe(1);
+    expect(connection.stream.connectionGeneration()).toBe(initial);
+  });
+
   it("retires an approval policy read that completes after reconnection", async () => {
     const received = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();

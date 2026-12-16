@@ -48,6 +48,27 @@ export function settleBeforeAbort<T>(
   });
 }
 
+// The timer owns only opening. An admitted stream keeps its parent's signal.
+export async function settleBeforeDeadline<T>(
+  lifetime: AbortSignal,
+  timeoutMs: number,
+  timeoutError: Error,
+  start: (signal: AbortSignal) => Promise<T>,
+  disposeLateValue?: (value: T) => void,
+): Promise<T | typeof ASYNC_OWNERSHIP_RETIRED> {
+  if (lifetime.aborted) return ASYNC_OWNERSHIP_RETIRED;
+  const deadline = new AbortController();
+  const signal = AbortSignal.any([lifetime, deadline.signal]);
+  const timer = setTimeout(() => deadline.abort(timeoutError), timeoutMs);
+  try {
+    const result = await settleBeforeAbort(start(signal), signal, disposeLateValue);
+    if (result === ASYNC_OWNERSHIP_RETIRED && signal.reason === timeoutError) throw timeoutError;
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 type NextTaskSettlement<T> =
   { status: "fulfilled"; value: T } | { status: "rejected" } | { status: "pending" };
 
