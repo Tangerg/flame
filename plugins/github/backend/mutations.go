@@ -33,7 +33,7 @@ func decodeWriteReply[R any](method frame.Method, reply []byte) (R, error) {
 
 func mutate[P, R any](ctx context.Context, c *connector, method frame.Method, invocation frame.Invocation, input P, call func(context.Context, P) (R, error)) (R, error) {
 	var zero R
-	prepared, original, err := pluginstorage.AdmitCommand(ctx, c.store.db, method.Name(), invocation.CommandID(), invocation.Input(), func(ctx context.Context) error {
+	prepared, err := pluginstorage.AdmitCommand[R](ctx, c.store.db, method.Name(), invocation.CommandID(), invocation.Input(), func(ctx context.Context) error {
 		// Invalidation joins admission so a lost acknowledgement cannot preserve a
 		// pre-write cache.
 		_, err := c.store.db.Executor(ctx).ExecContext(ctx, `DELETE FROM responses`)
@@ -42,17 +42,14 @@ func mutate[P, R any](ctx context.Context, c *connector, method frame.Method, in
 	if err != nil {
 		return zero, err
 	}
-	if prepared == nil {
-		return decodeWriteReply[R](method, original)
-	}
 	if !prepared.NewlyAdmitted() {
-		return zero, pluginstorage.ErrCommandUnconfirmed
+		return prepared.ReplayWith(func(reply []byte) (R, error) { return decodeWriteReply[R](method, reply) })
 	}
 	value, outcomeErr := call(ctx, input)
 	return settleWriteReply(ctx, prepared, method, value, outcomeErr)
 }
 
-func settleWriteReply[R any](ctx context.Context, command *pluginstorage.PreparedCommand, method frame.Method, value R, outcomeErr error) (R, error) {
+func settleWriteReply[R any](ctx context.Context, command *pluginstorage.Admission[R], method frame.Method, value R, outcomeErr error) (R, error) {
 	var zero R
 	reply, err := pluginsdk.EncodeReply(value, outcomeErr, classify)
 	if err != nil {
@@ -62,7 +59,7 @@ func settleWriteReply[R any](ctx context.Context, command *pluginstorage.Prepare
 	if outcomeErr == nil && replyErr != nil {
 		return zero, replyErr
 	}
-	if err := command.SettleExternal(ctx, reply.Bytes(), nil); err != nil {
+	if err := command.SettleExternal(ctx, reply, nil); err != nil {
 		return zero, err
 	}
 	return result, replyErr

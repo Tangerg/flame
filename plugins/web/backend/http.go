@@ -43,22 +43,19 @@ func newRequests(db sqlite.Database, config httpreq.ClientConfig) (*requests, er
 
 func (r *requests) execute(ctx context.Context, command frame.Invocation, request httpreq.Request) (httpreq.Response, error) {
 	method, id, input := command.Member(), command.CommandID(), command.Input()
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, input, nil)
+	prepared, err := pluginstorage.AdmitCommand[httpreq.Response](ctx, r.db, method, id, input, nil)
 	if err != nil {
 		return httpreq.Response{}, err
 	}
-	if prepared == nil {
-		return pluginsdk.DecodeReply[httpreq.Response](reply)
-	}
 	if !prepared.NewlyAdmitted() {
-		return httpreq.Response{}, pluginstorage.ErrCommandUnconfirmed
+		return prepared.Replay()
 	}
 	response, callErr := r.perform(ctx, request)
 	encoded, err := pluginsdk.EncodeReply(response, callErr, nil)
 	if err != nil {
 		return httpreq.Response{}, err
 	}
-	if err := prepared.SettleExternal(ctx, encoded.Bytes(), nil); err != nil {
+	if err := prepared.SettleExternal(ctx, encoded, nil); err != nil {
 		return httpreq.Response{}, err
 	}
 	return pluginsdk.DecodeReply[httpreq.Response](encoded.Bytes())

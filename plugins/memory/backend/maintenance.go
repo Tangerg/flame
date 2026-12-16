@@ -14,7 +14,7 @@ import (
 )
 
 func (m memoryServer) maintain(ctx context.Context, invocation frame.Invocation, input rpc.MaintenanceInput) (rpc.MaintenanceResult, error) {
-	prepared, original, err := pluginstorage.AdmitCommand(ctx, m.db, rpc.Maintain, invocation.CommandID(), invocation.Input(), func(context.Context) error {
+	prepared, err := pluginstorage.AdmitCommand[rpc.MaintenanceResult](ctx, m.db, rpc.Maintain, invocation.CommandID(), invocation.Input(), func(context.Context) error {
 		if input.Compacted && m.host == nil {
 			return errors.New("memory: the Runtime host is required")
 		}
@@ -23,11 +23,8 @@ func (m memoryServer) maintain(ctx context.Context, invocation frame.Invocation,
 	if err != nil {
 		return rpc.MaintenanceResult{}, err
 	}
-	if prepared == nil {
-		return pluginsdk.DecodeReply[rpc.MaintenanceResult](original)
-	}
 	if !prepared.NewlyAdmitted() {
-		return rpc.MaintenanceResult{}, pluginstorage.ErrCommandUnconfirmed
+		return prepared.Replay()
 	}
 	publication, err := m.prepareMaintenance(ctx, input)
 	if err != nil {
@@ -53,7 +50,7 @@ func (m memoryServer) prepareMaintenance(ctx context.Context, input rpc.Maintena
 	return consolidator.Prepare(ctx, sessionID, input.Project, coordination.Conversation(input.Conversation))
 }
 
-func (m memoryServer) commitMaintenance(ctx context.Context, command *pluginstorage.PreparedCommand, publication *agentmemory.Publication) (rpc.MaintenanceResult, error) {
+func (m memoryServer) commitMaintenance(ctx context.Context, command *pluginstorage.Admission[rpc.MaintenanceResult], publication *agentmemory.Publication) (rpc.MaintenanceResult, error) {
 	var result rpc.MaintenanceResult
 	err := m.db.RunInTx(ctx, func(ctx context.Context) error {
 		if publication != nil {
@@ -67,7 +64,7 @@ func (m memoryServer) commitMaintenance(ctx context.Context, command *pluginstor
 		if err != nil {
 			return err
 		}
-		return command.Complete(ctx, reply.Bytes())
+		return command.Complete(ctx, reply)
 	})
 	if err != nil {
 		return rpc.MaintenanceResult{}, errors.Join(frame.ErrOutcomeUnknown, err)

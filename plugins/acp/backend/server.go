@@ -109,12 +109,12 @@ func externalCommand[P any](c *connector, method frame.TypedMethod[P, wire.Sessi
 func externalSession[P any](ctx context.Context, c *connector, invocation frame.Invocation, input P, replayable bool, dispatch func(context.Context, P) (nativeCreation, error)) (wire.Session, error) {
 	c.actions.Lock()
 	defer c.actions.Unlock()
-	prepared, original, err := pluginstorage.AdmitCommand(ctx, c.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil)
+	prepared, err := pluginstorage.AdmitCommand[wire.Session](ctx, c.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil)
 	if err != nil {
 		return wire.Session{}, err
 	}
-	if prepared == nil {
-		return pluginsdk.DecodeReply[wire.Session](original)
+	if prepared.Settled() {
+		return prepared.Replay()
 	}
 	if !prepared.NewlyAdmitted() && !replayable {
 		return wire.Session{}, frame.ErrOutcomeUnknown

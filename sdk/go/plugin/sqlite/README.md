@@ -53,11 +53,26 @@ matching error strings or importing Runtime internals.
 
 ## Commands with external work
 
-`AdmitCommand` retains the original input before external I/O. Only
-`PreparedCommand.NewlyAdmitted` permits the first external attempt.
-`ResumeCommand` reads an existing admission without creating work. A pending
-admission after restart requires evidence from the original external owner; it
-cannot be dispatched again merely because its final reply is absent.
+`AdmitCommand[R]` captures the exact input before external I/O. It returns an
+`Admission[R]` and an error. Only `NewlyAdmitted()` authorizes the first external
+attempt. A repeated command usually needs just one branch.
+
+```go
+admission, err := pluginsqlite.AdmitCommand[Result](ctx, db, method, id, input, nil)
+if err != nil {
+	return Result{}, err
+}
+if !admission.NewlyAdmitted() {
+	return admission.Replay()
+}
+```
+
+`Replay` decodes a settled success or refusal and returns `ErrCommandUnconfirmed`
+when no receipt was observed. Use `ReplayWith` for a Tool's stricter result decoder.
+`ResumeCommand[R]` reads an existing admission without creating work. Recovery can
+inspect `Input()` and `Settled()` before reconciling pending work against the
+original external owner. Each admission describes the instant it was read.
+A later settlement is visible through a new read.
 
 Use `CompleteCommand` when external work produces a proposal that still needs a
 local decision. Its preparation and mutation use the same read-then-write protocol
@@ -73,12 +88,13 @@ original request and bounds settlement with the package's single external
 settlement timeout. The caller supplies the same preparation callback and does not
 recreate the cancellation policy.
 
-`PreparedCommand.Complete` attaches an already encoded, authoritative result to an
-existing local transaction. It performs no business classification.
-`PreparedCommand.SettleExternal` independently persists an already encoded external
-acknowledgement, with optional associated business evidence, under the same bounded
-cancellation policy. Repeated settlement must match the original reply byte for
-byte and never repeats the evidence callback.
+`Admission.Complete` attaches an authoritative result to an existing local
+transaction. `Admission.SettleExternal` independently persists an external
+acknowledgement and optional business evidence under the same bounded cancellation
+policy. Pass the immutable JSON returned by `plugin.EncodeReply` directly.
+Both operations require a valid refusal or a value decodable as `R` before
+committing any associated writes. Repeated settlement must match the original
+reply byte for byte and never repeats the evidence callback.
 
 Private schemas include `CommandsSchema` and use Frame's `OpenSchema` for admission.
 The package does not own a raw SQL pool, transaction or savepoint. Incompatible

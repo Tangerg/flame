@@ -12,7 +12,7 @@ import (
 type storedCommand struct {
 	method string
 	input  string
-	reply  []byte
+	reply  *string
 }
 
 type commandRowReader interface {

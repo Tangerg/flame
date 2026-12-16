@@ -65,15 +65,12 @@ func (c *connector) list(context.Context, struct{}) (wire.Agents, error) {
 
 func (c *connector) send(ctx context.Context, command frame.Invocation, request wire.SendRequest) (_ wire.Result, err error) {
 	method, id, input := command.Member(), command.CommandID(), command.Input()
-	previous, retained, reply, err := pluginstorage.ResumeCommand(ctx, c.db, method, id)
+	previous, err := pluginstorage.ResumeCommand[wire.Result](ctx, c.db, method, id)
 	if err == nil {
-		if retained.String() != input.String() {
+		if previous.Input() != input {
 			return wire.Result{}, frame.ErrConflict
 		}
-		if previous != nil {
-			return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
-		}
-		return pluginsdk.DecodeReply[wire.Result](reply)
+		return previous.Replay()
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return wire.Result{}, err
@@ -94,15 +91,12 @@ func (c *connector) send(ctx context.Context, command frame.Invocation, request 
 		Message: a2a.NewMessage(a2a.MessageRoleUser, a2a.NewTextPart(request.Message)),
 		Config:  &a2a.SendMessageConfig{ReturnImmediately: true},
 	}
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, c.db, method, id, input, nil)
+	prepared, err := pluginstorage.AdmitCommand[wire.Result](ctx, c.db, method, id, input, nil)
 	if err != nil {
 		return wire.Result{}, err
 	}
-	if prepared == nil {
-		return pluginsdk.DecodeReply[wire.Result](reply)
-	}
 	if !prepared.NewlyAdmitted() {
-		return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
+		return prepared.Replay()
 	}
 	remote, err := client.SendMessage(ctx, message)
 	if err != nil {
@@ -116,7 +110,7 @@ func (c *connector) send(ctx context.Context, command frame.Invocation, request 
 	if err != nil {
 		return wire.Result{}, err
 	}
-	err = prepared.SettleExternal(ctx, encoded.Bytes(), func(ctx context.Context) error {
+	err = prepared.SettleExternal(ctx, encoded, func(ctx context.Context) error {
 		if result.TaskID == "" {
 			return nil
 		}
@@ -169,15 +163,12 @@ func (c *connector) status(ctx context.Context, request wire.TaskRequest) (_ wir
 
 func (c *connector) cancel(ctx context.Context, command frame.Invocation, request wire.TaskRequest) (_ wire.Result, err error) {
 	method, id, input := command.Member(), command.CommandID(), command.Input()
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, c.db, method, id, input, nil)
+	prepared, err := pluginstorage.AdmitCommand[wire.Result](ctx, c.db, method, id, input, nil)
 	if err != nil {
 		return wire.Result{}, err
 	}
-	if prepared == nil {
-		return pluginsdk.DecodeReply[wire.Result](reply)
-	}
 	if !prepared.NewlyAdmitted() {
-		return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
+		return prepared.Replay()
 	}
 	binding, selected, err := c.binding(ctx, request.RequestID)
 	if err != nil {
@@ -264,12 +255,12 @@ func project(id, agent string, remote a2a.SendMessageResult) (wire.Result, error
 	return result, nil
 }
 
-func complete(ctx context.Context, prepared *pluginstorage.PreparedCommand, result wire.Result, operationErr error) (wire.Result, error) {
+func complete(ctx context.Context, prepared *pluginstorage.Admission[wire.Result], result wire.Result, operationErr error) (wire.Result, error) {
 	encoded, err := pluginsdk.EncodeReply(result, operationErr, nil)
 	if err != nil {
 		return wire.Result{}, err
 	}
-	if err := prepared.SettleExternal(ctx, encoded.Bytes(), nil); err != nil {
+	if err := prepared.SettleExternal(ctx, encoded, nil); err != nil {
 		return wire.Result{}, err
 	}
 	return pluginsdk.DecodeReply[wire.Result](encoded.Bytes())

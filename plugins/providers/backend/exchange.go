@@ -23,7 +23,7 @@ import (
 func execute[P, R any](ctx context.Context, s *store, invocation frame.Invocation, request P, validate func(P) error, call func(context.Context, P) (R, func(), error)) (R, error) {
 	var zero R
 	input := invocation.Input()
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, s.db, invocation.Member(), invocation.CommandID(), input, func(context.Context) error {
+	prepared, err := pluginstorage.AdmitCommand[R](ctx, s.db, invocation.Member(), invocation.CommandID(), input, func(context.Context) error {
 		if err := validate(request); err != nil {
 			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "model provider: invalid request"}
 		}
@@ -32,11 +32,8 @@ func execute[P, R any](ctx context.Context, s *store, invocation frame.Invocatio
 	if err != nil {
 		return zero, err
 	}
-	if len(reply) != 0 {
-		return pluginsdk.DecodeReply[R](reply)
-	}
 	if !prepared.NewlyAdmitted() {
-		return zero, pluginstorage.ErrCommandUnconfirmed
+		return prepared.Replay()
 	}
 	result, release, err := call(ctx, request)
 	if release != nil {
@@ -49,7 +46,7 @@ func execute[P, R any](ctx context.Context, s *store, invocation frame.Invocatio
 	if err != nil {
 		return zero, err
 	}
-	if err := prepared.SettleExternal(ctx, encoded.Bytes(), nil); err != nil {
+	if err := prepared.SettleExternal(ctx, encoded, nil); err != nil {
 		return zero, err
 	}
 	return result, nil

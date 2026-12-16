@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"log/slog"
 	"time"
 
@@ -112,19 +111,19 @@ func resumeCaptured(ctx context.Context, db framesqlite.Database, store store, h
 }
 
 func resumeManual(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.ManualRun) (schedule.RunReference, error) {
-	prepared, input, original, err := pluginstorage.ResumeCommand(ctx, db, wire.RunNow, request.CommandID())
+	prepared, err := pluginstorage.ResumeCommand[schedule.RunReference](ctx, db, wire.RunNow, request.CommandID())
 	if err != nil {
 		return schedule.RunReference{}, err
 	}
 	var item wire.ItemInput
-	if err := input.Decode(&item); err != nil {
+	if err := prepared.Input().Decode(&item); err != nil {
 		return schedule.RunReference{}, err
 	}
 	if item.ID != request.ScheduleID() {
 		return schedule.RunReference{}, errors.New("schedules: original manual input differs from capture")
 	}
-	if prepared == nil {
-		reference, err := pluginsdk.DecodeReply[schedule.RunReference](original)
+	if prepared.Settled() {
+		reference, err := prepared.ReplayWith(decodeRunReference)
 		if err == nil && reference != schedule.NewRunReference(request) {
 			err = errors.New("schedules: original manual receipt differs from capture")
 		}

@@ -54,15 +54,12 @@ func (r *runner) limits() wire.Limits {
 
 func (r *runner) execute(ctx context.Context, command frame.Invocation, input wire.ExecuteInput) (sandbox.Result, error) {
 	method, id, original := command.Member(), command.CommandID(), command.Input()
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, original, nil)
+	prepared, err := pluginstorage.AdmitCommand[sandbox.Result](ctx, r.db, method, id, original, nil)
 	if err != nil {
 		return sandbox.Result{}, err
 	}
-	if prepared == nil {
-		return readOutcome(reply)
-	}
 	if !prepared.NewlyAdmitted() {
-		return sandbox.Result{}, pluginstorage.ErrCommandUnconfirmed
+		return prepared.ReplayWith(readOutcome)
 	}
 	program, err := sandbox.NewProgram(input.Script, input.TimeoutMillis)
 	if err != nil {
@@ -101,7 +98,7 @@ func (r *runner) run(ctx context.Context, program sandbox.Program) (result sandb
 	return sandbox.Result{Status: status, ExitCode: output.ExitCode, DurationMillis: output.Duration.Milliseconds(), Stdout: sandbox.Capture(output.Stdout), Stderr: sandbox.Capture(output.Stderr)}, nil
 }
 
-func (r *runner) complete(ctx context.Context, prepared *pluginstorage.PreparedCommand, result sandbox.Result, operationErr error) (sandbox.Result, error) {
+func (r *runner) complete(ctx context.Context, prepared *pluginstorage.Admission[sandbox.Result], result sandbox.Result, operationErr error) (sandbox.Result, error) {
 	if operationErr == nil {
 		if err := result.Validate(); err != nil {
 			return sandbox.Result{}, err
@@ -111,11 +108,10 @@ func (r *runner) complete(ctx context.Context, prepared *pluginstorage.PreparedC
 	if err != nil {
 		return sandbox.Result{}, err
 	}
-	encoded := reply.Bytes()
-	if err := prepared.SettleExternal(ctx, encoded, nil); err != nil {
+	if err := prepared.SettleExternal(ctx, reply, nil); err != nil {
 		return sandbox.Result{}, err
 	}
-	return readOutcome(encoded)
+	return readOutcome(reply.Bytes())
 }
 
 func readOutcome(encoded []byte) (sandbox.Result, error) {

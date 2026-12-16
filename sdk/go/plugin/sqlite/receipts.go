@@ -63,30 +63,31 @@ func command[R any](ctx context.Context, db framesqlite.Database, method, id str
 	if err := admitted.Validate(); err != nil {
 		return zero, err
 	}
-	var reply []byte
+	var reply string
 	err := db.RunIndependentTx(ctx, func(ctx context.Context) error {
 		connection := db.Executor(ctx)
 		stored, err := readStoredCommand(ctx, connection, id)
 		if err == nil {
 			if !stored.admits(method, admitted) {
 				conflict, err := pluginsdk.EncodeReply(zero, frame.ErrConflict, nil)
-				reply = conflict.Bytes()
+				reply = conflict.String()
 				return err
 			}
-			reply = stored.reply
-			if len(reply) == 0 {
+			if stored.reply == nil {
 				return ErrCommandUnconfirmed
 			}
+			reply = *stored.reply
 			return nil
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		reply, err = executeCommandPlan(ctx, db, classify, prepare)
+		decision, err := executeCommandPlan(ctx, db, classify, prepare)
 		if err != nil {
 			return err
 		}
-		_, err = connection.ExecContext(ctx, `INSERT INTO commands(id,method,business_input_json,reply) VALUES(?,?,?,?)`, id, method, admitted.String(), string(reply))
+		reply = decision.String()
+		_, err = connection.ExecContext(ctx, `INSERT INTO commands(id,method,business_input_json,reply) VALUES(?,?,?,?)`, id, method, admitted.String(), reply)
 		return err
 	})
 	if err != nil {
@@ -95,32 +96,31 @@ func command[R any](ctx context.Context, db framesqlite.Database, method, id str
 		}
 		return zero, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
-	return pluginsdk.DecodeReply[R](reply)
+	return pluginsdk.DecodeReply[R]([]byte(reply))
 }
 
-func executeCommandPlan[R any](ctx context.Context, db framesqlite.Database, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) ([]byte, error) {
+func executeCommandPlan[R any](ctx context.Context, db framesqlite.Database, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (framevalue.JSON, error) {
 	var plan CommandPlan[R]
 	var decisionErr error
 	if err := db.RunReadSnapshot(ctx, func(ctx context.Context) error {
 		plan, decisionErr = prepare(ctx)
 		return nil
 	}); err != nil {
-		return nil, err
+		return framevalue.JSON{}, err
 	}
 	if decisionErr != nil {
 		var zero R
-		outcome, err := pluginsdk.EncodeReply(zero, decisionErr, classify)
-		return outcome.Bytes(), err
+		return pluginsdk.EncodeReply(zero, decisionErr, classify)
 	}
 	if err := plan.reply.Validate(); err != nil {
-		return nil, fmt.Errorf("managed plugin: invalid command plan: %w", err)
+		return framevalue.JSON{}, fmt.Errorf("managed plugin: invalid command plan: %w", err)
 	}
 	if plan.apply != nil {
 		if err := plan.apply(ctx); err != nil {
-			return nil, err
+			return framevalue.JSON{}, err
 		}
 	}
-	return plan.reply.Bytes(), nil
+	return plan.reply, nil
 }
 
 func CommandTool[P, R any](db framesqlite.Database, config pluginsdk.ToolConfig, method string, classify pluginsdk.Classifier, prepare func(context.Context, P) (CommandPlan[R], error)) (tool.Tool, error) {
@@ -194,7 +194,10 @@ func ReadReceipt(ctx context.Context, db framesqlite.Database, input pluginsdk.R
 	if stored.method != input.Method || admitted.Digest() != input.InputDigest {
 		return pluginsdk.Receipt{}, frame.ErrConflict
 	}
-	return pluginsdk.Receipt{Found: len(stored.reply) != 0, Reply: stored.reply}, nil
+	if stored.reply == nil {
+		return pluginsdk.Receipt{}, nil
+	}
+	return pluginsdk.Receipt{Found: true, Reply: []byte(*stored.reply)}, nil
 }
 
 func Receipts(db framesqlite.Database) pluginsdk.ReceiptReader {

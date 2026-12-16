@@ -16,7 +16,7 @@ import (
 type dispatchCommit struct {
 	store   scheduling.DispatchStore
 	db      framesqlite.Database
-	command *pluginstorage.PreparedCommand
+	command *pluginstorage.Admission[schedule.RunReference]
 }
 
 func (s dispatchCommit) AcceptRun(ctx context.Context, request schedule.RunRequest) error {
@@ -28,7 +28,7 @@ func (s dispatchCommit) AcceptRun(ctx context.Context, request schedule.RunReque
 		if err != nil {
 			return err
 		}
-		return s.command.Complete(ctx, result.Bytes())
+		return s.command.Complete(ctx, result)
 	})
 	if err != nil {
 		return errors.Join(frame.ErrOutcomeUnknown, err)

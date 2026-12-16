@@ -83,7 +83,7 @@ func (l *library) reindexDocument(ctx context.Context, method, id string, admitt
 
 func (l *library) indexDocument(ctx context.Context, method, id string, admitted framevalue.JSON, prepare func(context.Context) (knowledge.Draft, int64, error)) (knowledge.Header, error) {
 	var embedDocument embed
-	prepared, original, err := pluginstorage.AdmitCommand(ctx, l.store.db, method, id, admitted, func(ctx context.Context) error {
+	prepared, err := pluginstorage.AdmitCommand[knowledge.Header](ctx, l.store.db, method, id, admitted, func(ctx context.Context) error {
 		var err error
 		embedDocument, err = l.resolve(ctx)
 		return err
@@ -91,11 +91,8 @@ func (l *library) indexDocument(ctx context.Context, method, id string, admitted
 	if err != nil {
 		return knowledge.Header{}, err
 	}
-	if prepared == nil {
-		return pluginsdk.DecodeReply[knowledge.Header](original)
-	}
 	if !prepared.NewlyAdmitted() {
-		return knowledge.Header{}, pluginstorage.ErrCommandUnconfirmed
+		return prepared.Replay()
 	}
 	var indexed knowledge.IndexedDraft
 	draft, expectedRevision, err := prepare(ctx)

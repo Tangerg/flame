@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -51,15 +50,12 @@ func callArtifact[Input, Output any](ctx context.Context, l *library, installati
 }
 
 func (l *library) acceptWork(ctx context.Context, invocation frame.Invocation, input wire.WorkAccept) (wire.WorkReceipt, error) {
-	prepared, receipt, err := storage.AdmitCommand(ctx, l.store.db, wire.AcceptWork, invocation.CommandID(), invocation.Input(), nil)
+	prepared, err := storage.AdmitCommand[wire.WorkReceipt](ctx, l.store.db, wire.AcceptWork, invocation.CommandID(), invocation.Input(), nil)
 	if err != nil {
 		return wire.WorkReceipt{}, err
 	}
-	if prepared == nil {
-		return pluginsdk.DecodeReply[wire.WorkReceipt](receipt)
-	}
 	if !prepared.NewlyAdmitted() {
-		return wire.WorkReceipt{}, storage.ErrCommandUnconfirmed
+		return prepared.Replay()
 	}
 	digest, err := l.reviewWorkArtifact(ctx, input)
 	return storage.CompleteExternalCommand(ctx, prepared, classify, func(tx context.Context) (storage.CommandPlan[wire.WorkReceipt], error) {

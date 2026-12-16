@@ -32,6 +32,18 @@ func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 			return err
 		})
 	})
+	external, err := pluginsqlite.AdmitCommand[*int](ctx, db, "record", "two", input, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrongType, err := plugin.EncodeReply("not an integer", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settlementErr := external.SettleExternal(ctx, wrongType, func(ctx context.Context) error {
+		_, err := db.Executor(ctx).ExecContext(ctx, "INSERT INTO effects VALUES ('two')")
+		return err
+	})
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -49,6 +61,16 @@ func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 	receipt, err := pluginsqlite.ReadReceipt(ctx, db, plugin.ReceiptRequest{ID: "one", Method: "record", InputDigest: input.Digest()})
 	if err != nil {
 		t.Fatal(err)
+	}
+	recovered, err := pluginsqlite.ResumeCommand[*int](ctx, db, "record", "two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := recovered.Replay(); !errors.Is(err, pluginsqlite.ErrCommandUnconfirmed) || recovered.NewlyAdmitted() || recovered.Settled() {
+		t.Errorf("external command was redispatched or settled after restart: %v", err)
+	}
+	if !errors.Is(settlementErr, frame.ErrOutcomeUnknown) {
+		t.Errorf("external settlement accepted an unreadable result: %v", settlementErr)
 	}
 	if !errors.Is(callErr, frame.ErrOutcomeUnknown) || effects != 0 || receipt.Found {
 		t.Fatalf("unreadable reply after restart: error = %v, effects = %d, retained = %t", callErr, effects, receipt.Found)

@@ -84,7 +84,7 @@ func newUnit(learning *learner) (backend.Unit, error) {
 func learningCommand[P, R any](ctx context.Context, l *learner, invocation frame.Invocation, request P, validate func(P) error, execute func(context.Context, P) (R, error), prepareRecord func(context.Context, P, R) (func(context.Context) error, error)) (R, error) {
 	var zero R
 	input := invocation.Input()
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, l.db, invocation.Member(), invocation.CommandID(), input, func(context.Context) error {
+	prepared, err := pluginstorage.AdmitCommand[R](ctx, l.db, invocation.Member(), invocation.CommandID(), input, func(context.Context) error {
 		if err := validate(request); err != nil {
 			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
 		}
@@ -93,11 +93,8 @@ func learningCommand[P, R any](ctx context.Context, l *learner, invocation frame
 	if err != nil {
 		return zero, err
 	}
-	if len(reply) != 0 {
-		return pluginsdk.DecodeReply[R](reply)
-	}
 	if !prepared.NewlyAdmitted() {
-		return zero, pluginstorage.ErrCommandUnconfirmed
+		return prepared.Replay()
 	}
 	value, err := execute(ctx, request)
 	if errors.Is(err, errInvalidSkillDraft) {

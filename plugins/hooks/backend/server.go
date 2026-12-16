@@ -61,7 +61,7 @@ func newUnit(db sqlite.Database) (backend.Unit, error) {
 const contribution = "hook-provider"
 
 func evaluateEvent(ctx context.Context, db sqlite.Database, invocation frame.Invocation, evaluation hookprovider.Evaluation) (hookprovider.Advice, error) {
-	receipt, reply, err := pluginstorage.AdmitCommand(ctx, db, invocation.Member(), invocation.CommandID(), invocation.Input(), func(context.Context) error {
+	receipt, err := pluginstorage.AdmitCommand[hookprovider.Advice](ctx, db, invocation.Member(), invocation.CommandID(), invocation.Input(), func(context.Context) error {
 		if err := evaluation.Validate(); err != nil {
 			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
 		}
@@ -70,8 +70,8 @@ func evaluateEvent(ctx context.Context, db sqlite.Database, invocation frame.Inv
 	if err != nil {
 		return hookprovider.Advice{}, err
 	}
-	if len(reply) != 0 {
-		return pluginsdk.DecodeReply[hookprovider.Advice](reply)
+	if receipt.Settled() {
+		return receipt.Replay()
 	}
 	advice := hookprovider.Advice{Diagnostics: []hookprovider.Diagnostic{}}
 	executor := &eventCommands{db: db, eventID: invocation.CommandID(), reconcileOnly: !receipt.NewlyAdmitted()}
@@ -97,7 +97,7 @@ func evaluateEvent(ctx context.Context, db sqlite.Database, invocation frame.Inv
 	if err != nil {
 		return hookprovider.Advice{}, err
 	}
-	if err := receipt.Complete(context.WithoutCancel(ctx), encoded.Bytes()); err != nil {
+	if err := receipt.SettleExternal(ctx, encoded, nil); err != nil {
 		return hookprovider.Advice{}, err
 	}
 	return advice, nil
@@ -140,22 +140,19 @@ func (e *eventCommands) rule(ctx context.Context, id string, request hookprovide
 		return hookprovider.Result{}, err
 	}
 	if e.reconcileOnly {
-		_, original, reply, err := pluginstorage.ResumeCommand(ctx, e.db, ruleCommandReceipt, id)
+		original, err := pluginstorage.ResumeCommand[hookprovider.Result](ctx, e.db, ruleCommandReceipt, id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return hookprovider.Result{}, pluginstorage.ErrCommandUnconfirmed
 		}
 		if err != nil {
 			return hookprovider.Result{}, err
 		}
-		if original != input {
+		if original.Input() != input {
 			return hookprovider.Result{}, frame.ErrConflict
 		}
-		if len(reply) == 0 {
-			return hookprovider.Result{}, pluginstorage.ErrCommandUnconfirmed
-		}
-		return pluginsdk.DecodeReply[hookprovider.Result](reply)
+		return original.Replay()
 	}
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, e.db, ruleCommandReceipt, id, input, func(context.Context) error {
+	prepared, err := pluginstorage.AdmitCommand[hookprovider.Result](ctx, e.db, ruleCommandReceipt, id, input, func(context.Context) error {
 		if err := request.Validate(); err != nil {
 			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
 		}
@@ -164,11 +161,8 @@ func (e *eventCommands) rule(ctx context.Context, id string, request hookprovide
 	if err != nil {
 		return hookprovider.Result{}, err
 	}
-	if len(reply) != 0 {
-		return pluginsdk.DecodeReply[hookprovider.Result](reply)
-	}
 	if !prepared.NewlyAdmitted() {
-		return hookprovider.Result{}, pluginstorage.ErrCommandUnconfirmed
+		return prepared.Replay()
 	}
 	result := (Shell{}).RunHookCommand(ctx, commandRequest{Command: request.Command, CWD: request.CWD, Input: request.Input, Timeout: time.Duration(request.TimeoutMillis) * time.Millisecond}).project()
 	if err := result.Validate(); err != nil {
@@ -178,7 +172,7 @@ func (e *eventCommands) rule(ctx context.Context, id string, request hookprovide
 	if err != nil {
 		return hookprovider.Result{}, err
 	}
-	if err := prepared.Complete(context.WithoutCancel(ctx), encoded.Bytes()); err != nil {
+	if err := prepared.SettleExternal(ctx, encoded, nil); err != nil {
 		return hookprovider.Result{}, err
 	}
 	return result, nil

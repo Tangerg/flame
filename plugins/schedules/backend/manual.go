@@ -56,8 +56,11 @@ func captureManual(ctx context.Context, db framesqlite.Database, store store, ru
 	if err := db.RunInTx(ctx, func(ctx context.Context) error { return admission.admit(ctx, db) }); err != nil {
 		return result, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
-	if admission.prepared == nil {
-		return decodeRunReference(admission.original)
+	if admission.refusal != nil {
+		return result, admission.refusal
+	}
+	if admission.prepared.Settled() {
+		return admission.prepared.ReplayWith(decodeRunReference)
 	}
 	captured := admission.captured
 	if captured.Invocation() != invocation || captured.CommandID() != command.CommandID() || captured.ScheduleID() != input.ID || captured.SessionID() != sessionID {
@@ -90,20 +93,22 @@ type manualAdmission struct {
 	runID      identity.RunID
 
 	captured schedule.ManualRun
-	prepared *pluginstorage.PreparedCommand
-	original []byte
+	prepared *pluginstorage.Admission[schedule.RunReference]
+	refusal  error
 }
 
 func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) error {
-	prepared, original, err := pluginstorage.AdmitCommand(ctx, db, m.command.Member(), m.command.CommandID(), m.command.Input(), nil)
-	m.prepared, m.original = prepared, original
+	prepared, err := pluginstorage.AdmitCommand[schedule.RunReference](ctx, db, m.command.Member(), m.command.CommandID(), m.command.Input(), nil)
 	if errors.Is(err, frame.ErrConflict) {
-		conflict, encodeErr := pluginsdk.EncodeReply(schedule.RunReference{}, frame.ErrConflict, nil)
-		m.original, m.prepared = conflict.Bytes(), nil
-		return encodeErr
+		m.refusal = pluginsdk.Refuse(err, nil)
+		return nil
 	}
-	if err != nil || prepared == nil {
+	if err != nil {
 		return err
+	}
+	m.prepared = prepared
+	if prepared.Settled() {
+		return nil
 	}
 	if !prepared.NewlyAdmitted() {
 		m.captured, err = m.store.CapturedManual(ctx, m.runID)
@@ -120,16 +125,12 @@ func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) er
 }
 
 func (m *manualAdmission) refuse(ctx context.Context, refusal error) error {
-	reply, err := pluginsdk.EncodeReply(schedule.RunReference{}, refusal, classify)
+	m.refusal = pluginsdk.Refuse(refusal, classify)
+	reply, err := pluginsdk.EncodeReply(schedule.RunReference{}, m.refusal, nil)
 	if err != nil {
 		return err
 	}
-	m.original = reply.Bytes()
-	if err := m.prepared.Complete(ctx, m.original); err != nil {
-		return err
-	}
-	m.prepared = nil
-	return nil
+	return m.prepared.Complete(ctx, reply)
 }
 
 func decodeRunReference(reply []byte) (schedule.RunReference, error) {

@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
@@ -45,7 +44,7 @@ func TestMiningCrashAtomicallyPreservesProposalAndOriginalReceipt(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd, _, err := pluginstorage.AdmitCommand(t.Context(), l.db, method.Method().Name(), id, input, nil)
+		cmd, err := pluginstorage.AdmitCommand[skilllearning.MineResult](t.Context(), l.db, method.Method().Name(), id, input, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,17 +87,17 @@ func TestMiningCrashAtomicallyPreservesProposalAndOriginalReceipt(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			command, reply, err := pluginstorage.AdmitCommand(t.Context(), l.db, method.Method().Name(), id, input, func(context.Context) error { t.Fatal("recovery repeated mining admission"); return nil })
+			command, err := pluginstorage.AdmitCommand[skilllearning.MineResult](t.Context(), l.db, method.Method().Name(), id, input, func(context.Context) error { t.Fatal("recovery repeated mining admission"); return nil })
 			if err != nil {
 				t.Fatal(err)
 			}
 			if phase == crashBeforeMiningCommit {
-				if len(reply) != 0 || command == nil || command.NewlyAdmitted() || len(pending.Proposals) != 0 {
+				if command.Settled() || command.NewlyAdmitted() || len(pending.Proposals) != 0 {
 					t.Fatal("uncommitted mining exposed a proposal or authorized a second model call")
 				}
 				return
 			}
-			got, err := pluginsdk.DecodeReply[skilllearning.MineResult](reply)
+			got, err := command.Replay()
 			if err != nil || got.Proposal == nil || *got.Proposal != *result.Proposal || len(pending.Proposals) != 1 || pending.Proposals[0].Command != id {
 				t.Fatalf("original receipt and queue diverged: %+v %+v %v", pending, got, err)
 			}
