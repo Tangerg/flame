@@ -3,10 +3,6 @@ import { type EventSourceMessage } from "eventsource-parser";
 import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
 import { isResponse, parseRpcMessage, type RpcMessage } from "../rpcMessage";
 
-interface EventStreamTextParser {
-  feed(chunk: string): void;
-}
-
 const sseMessageEvent = "message";
 
 export function admitStreamFrame(
@@ -51,27 +47,19 @@ export function utf8StreamDecoder(requestId: string | undefined): (chunk?: Uint8
   };
 }
 
+// The SSE parser dispatches synchronously. Feed at most one line at a time so a
+// second frame in the same read cannot outrun the previous consumer.
 export async function feedEventStreamText(
-  parser: EventStreamTextParser,
   text: string,
-  afterLine: () => Promise<boolean> | undefined,
+  feedLine: (line: string) => Promise<boolean> | undefined,
 ): Promise<boolean> {
+  const newline = /\r\n|[\r\n]/g;
   let start = 0;
   while (start < text.length) {
-    let lineEnd = start;
-    while (lineEnd < text.length && text[lineEnd] !== "\n" && text[lineEnd] !== "\r") {
-      lineEnd++;
-    }
-    if (lineEnd === text.length) {
-      parser.feed(text.slice(start));
-      const delivery = afterLine();
-      return delivery === undefined ? true : delivery;
-    }
-    if (text[lineEnd] === "\r" && text[lineEnd + 1] === "\n") lineEnd++;
-    parser.feed(text.slice(start, lineEnd + 1));
-    const delivery = afterLine();
+    const end = newline.test(text) ? newline.lastIndex : text.length;
+    const delivery = feedLine(text.slice(start, end));
     if (delivery !== undefined && !(await delivery)) return false;
-    start = lineEnd + 1;
+    start = end;
   }
   return true;
 }

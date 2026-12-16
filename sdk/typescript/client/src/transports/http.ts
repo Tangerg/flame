@@ -15,7 +15,7 @@ import {
   SpanStatusCode,
   trace,
 } from "@opentelemetry/api";
-import { createParser } from "eventsource-parser";
+import { createParser, type EventSourceMessage } from "eventsource-parser";
 import { createPushPullChannel } from "../channel";
 import { stringifyJSON } from "@frame/sdk/json";
 import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
@@ -141,35 +141,33 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
   ): Promise<void> {
     let streamError: Error | undefined;
     let readFailure: { error: unknown } | undefined;
-    let parsedEvent: TransportEvent | undefined;
-    let consumption: Promise<void> | undefined;
     let cursor: string | undefined;
+    let delivery: Promise<boolean> | undefined;
+    const deliver = async (event: EventSourceMessage) => {
+      const message = admitStreamFrame(
+        event,
+        cursor,
+        maximumEventStreamFrameBytes,
+        metadata.requestId,
+      );
+      const consumed = method === "plugins.stream" ? Promise.withResolvers<void>() : undefined;
+      const accepted = await channel.send({
+        type: "message",
+        message,
+        requestRpcId: requestId,
+        metadata: { ...metadata, eventStream: { cursor, idSet: event.id !== undefined } },
+        ...(consumed ? { consumed: consumed.resolve } : {}),
+      });
+      if (!accepted) return false;
+      if (consumed && !(await consumedBeforeAbort(consumed.promise, signal))) return false;
+      return signal?.aborted !== true;
+    };
     const parser = createParser({
       onId(id) {
         cursor = id;
       },
       onEvent(event) {
-        const msg = admitStreamFrame(
-          event,
-          cursor,
-          maximumEventStreamFrameBytes,
-          metadata.requestId,
-        );
-        const consumed = method === "plugins.stream" ? Promise.withResolvers<void>() : undefined;
-        consumption = consumed?.promise;
-        parsedEvent = {
-          type: "message",
-          message: msg,
-          requestRpcId: requestId,
-          metadata: { ...metadata, eventStream: { cursor, idSet: event.id !== undefined } },
-          ...(consumed
-            ? {
-                consumed: (delivery: Promise<void>) => {
-                  void delivery.then(consumed.resolve, consumed.reject);
-                },
-              }
-            : {}),
-        };
+        delivery = deliver(event);
       },
       onError(error) {
         if (error.type !== "max-buffer-size-exceeded") return;
@@ -181,19 +179,11 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       },
       maxBufferSize: maximumEventStreamFrameCharacters,
     });
-    const deliverParsedEvent = (): Promise<boolean> | undefined => {
-      if (parsedEvent === undefined) return undefined;
-      const event = parsedEvent;
-      parsedEvent = undefined;
-      return (async () => {
-        if (!(await channel.send(event))) return false;
-        if (consumption) {
-          const delivery = consumption;
-          consumption = undefined;
-          if (!(await consumedBeforeAbort(delivery, signal))) return false;
-        }
-        return signal?.aborted !== true;
-      })();
+    const feedLine = (line: string) => {
+      parser.feed(line);
+      const pending = delivery;
+      delivery = undefined;
+      return pending;
     };
     const reader = body.getReader();
     const cancellation = bodyCancellation(reader, signal);
@@ -208,11 +198,11 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
           bodyComplete = true;
           break;
         }
-        if (!(await feedEventStreamText(parser, decodeChunk(value), deliverParsedEvent))) {
+        if (!(await feedEventStreamText(decodeChunk(value), feedLine))) {
           return;
         }
       }
-      if (!(await feedEventStreamText(parser, decodeChunk(), deliverParsedEvent))) return;
+      if (!(await feedEventStreamText(decodeChunk(), feedLine))) return;
     } catch (err) {
       readFailure = { error: err };
       streamError = streamReadError(err, signal, metadata.requestId);

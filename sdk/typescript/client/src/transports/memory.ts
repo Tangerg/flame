@@ -24,6 +24,9 @@ export function createMemoryTransport(): MemoryTransport {
     capacity: "unbounded",
   });
   let outbound = Promise.withResolvers<void>();
+  const deliver = (event: TransportEvent) => {
+    if (!channel.tryPush(event)) throw new Error("transport closed");
+  };
 
   return {
     async send(msg) {
@@ -38,12 +41,11 @@ export function createMemoryTransport(): MemoryTransport {
       outbound.resolve();
     },
     inject(msg, metadata, requestRpcId) {
-      if (channel.closed) throw new Error("transport closed");
       const owner = requestRpcId ?? (isResponse(msg) ? msg.id : undefined);
       if (owner === undefined) {
         throw new Error("notification injection requires its owning request RPC id");
       }
-      channel.push({
+      deliver({
         type: "message",
         message: msg,
         requestRpcId: owner,
@@ -51,8 +53,7 @@ export function createMemoryTransport(): MemoryTransport {
       });
     },
     endStream(requestRpcId) {
-      if (channel.closed) throw new Error("transport closed");
-      channel.push({ type: "streamEnd", requestRpcId });
+      deliver({ type: "streamEnd", requestRpcId });
     },
     outbox() {
       return [...sent];

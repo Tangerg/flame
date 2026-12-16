@@ -1,6 +1,5 @@
 export interface PushPullChannel<T> {
   tryPush(value: T, bufferLimit?: number): boolean;
-  push(value: T): void;
   send(value: T): Promise<boolean>;
   close(): void;
   cancel(): void;
@@ -45,22 +44,9 @@ export function createPushPullChannel<T>(options: PushPullChannelOptions): PushP
     return false;
   }
 
-  function push(value: T): void {
-    if (tryPush(value) || state.kind !== "open") return;
-    throw new Error("bounded channel is full; use send() to apply producer backpressure");
-  }
-
   function send(value: T): Promise<boolean> {
+    if (tryPush(value)) return Promise.resolve(true);
     if (state.kind !== "open") return Promise.resolve(false);
-    const waiter = waiters.shift();
-    if (waiter) {
-      waiter.resolve({ value, done: false });
-      return Promise.resolve(true);
-    }
-    if (producers.length === 0 && buffer.length < capacity) {
-      buffer.push(value);
-      return Promise.resolve(true);
-    }
     return new Promise<boolean>((resolve, reject) => {
       producers.push({ value, resolve, reject });
     });
@@ -94,7 +80,6 @@ export function createPushPullChannel<T>(options: PushPullChannelOptions): PushP
 
   return {
     tryPush,
-    push,
     send,
     close: () => terminate({ kind: "closed" }),
     cancel: () => terminate({ kind: "canceled" }),
