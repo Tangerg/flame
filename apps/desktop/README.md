@@ -49,11 +49,14 @@ on macOS or Linux. `make check-generated` checks for drift.
 ## File exports
 
 The native save panel starts one [exclusive transfer](export_transfer.go).
-Each chunk must start at the current offset. Finish requires the declared
+Each chunk must start at the staged file's current length. A rejected chunk
+revokes that transfer. A late message from a previous transfer cannot cancel
+its successor. Finish requires the actual file length to equal the declared
 byte count, including zero for an empty file. Creation is exclusive. A
 replacement rechecks the selected version immediately before rename and
 requires a new selection if the destination changed.
 
 Cancellation, main-frame navigation, shutdown or failure discards staged
-bytes. A cleanup failure stays visible and blocks the next export until the
-staging file is removed.
+bytes. Publication and cleanup both verify the identity of the staged file
+so a replacement at the same path is left untouched. A cleanup failure
+stays visible and blocks the next export until the staging file is removed.

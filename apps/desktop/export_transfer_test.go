@@ -14,6 +14,21 @@ func (p selectedExportDestination) ChooseFileDestination(string) (string, error)
 	return string(p), nil
 }
 
+func beginExport(t *testing.T, destination string, size int) (*DesktopHost, string) {
+	t.Helper()
+	host := &DesktopHost{shell: &nativeShell{exports: selectedExportDestination(destination)}}
+	t.Cleanup(func() {
+		if err := host.transfer.abort(); err != nil {
+			t.Error(err)
+		}
+	})
+	id, err := host.BeginFileSave(filepath.Base(destination), size)
+	if err != nil || id == "" {
+		t.Fatalf("begin export = %q, %v", id, err)
+	}
+	return host, id
+}
+
 func TestExportPublishesCompleteFilesUnderOneTransfer(t *testing.T) {
 	for _, test := range []struct {
 		name, content string
@@ -33,22 +48,14 @@ func TestExportPublishesCompleteFilesUnderOneTransfer(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			host := DesktopHost{shell: &nativeShell{exports: selectedExportDestination(destination)}}
-			t.Cleanup(func() {
-				if err := host.transfer.abort(); err != nil {
-					t.Error(err)
-				}
-			})
-			id, err := host.BeginFileSave(filename, len(test.content))
-			if err != nil || id == "" {
-				t.Fatalf("begin export = %q, %v", id, err)
-			}
+			host, id := beginExport(t, destination, len(test.content))
 			if _, err := host.BeginFileSave(filename, 1); err == nil {
 				t.Fatal("admitted another export during the first transfer")
 			}
-			if test.content != "" {
-				encoded := base64.StdEncoding.EncodeToString([]byte(test.content))
-				if err := host.AppendFileSave(id, 0, encoded); err != nil {
+			for offset := 0; offset < len(test.content); offset += 4 {
+				chunk := test.content[offset:min(offset+4, len(test.content))]
+				encoded := base64.StdEncoding.EncodeToString([]byte(chunk))
+				if err := host.AppendFileSave(id, offset, encoded); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -90,16 +97,7 @@ func TestExportKeepsDestinationChangedDuringTransfer(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			host := DesktopHost{shell: &nativeShell{exports: selectedExportDestination(destination)}}
-			t.Cleanup(func() {
-				if err := host.transfer.abort(); err != nil {
-					t.Error(err)
-				}
-			})
-			id, err := host.BeginFileSave(filename, len(contents))
-			if err != nil || id == "" {
-				t.Fatalf("begin export = %q, %v", id, err)
-			}
+			host, id := beginExport(t, destination, len(contents))
 			encoded := base64.StdEncoding.EncodeToString([]byte(contents))
 			if err := host.AppendFileSave(id, 0, encoded); err != nil {
 				t.Fatal(err)
@@ -117,6 +115,118 @@ func TestExportKeepsDestinationChangedDuringTransfer(t *testing.T) {
 			entries, err := os.ReadDir(directory)
 			if err != nil || len(entries) != 1 {
 				t.Fatalf("export directory = %v, %v, want only the edited file", entries, err)
+			}
+		})
+	}
+}
+
+func TestRejectedChunkRevokesOnlyItsOwnFileSave(t *testing.T) {
+	const name = "export.txt"
+	const original = "previous export"
+	const valid = "eA=="
+	for _, test := range []struct {
+		name   string
+		offset int
+		data   string
+	}{
+		{"repeated offset", 0, valid},
+		{"corrupt data", 1, "bad!"},
+		{"empty chunk", 1, ""},
+		{"excess bytes", 1, valid},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			directory := t.TempDir()
+			destination := filepath.Join(directory, name)
+			if err := os.WriteFile(destination, []byte(original), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			host, id := beginExport(t, destination, 1)
+			if err := host.AppendFileSave(id, 0, valid); err != nil {
+				t.Fatal(err)
+			}
+			if err := host.AppendFileSave(id, test.offset, test.data); err == nil {
+				t.Fatal("unexpected chunk accepted after the last byte")
+			}
+			if err := host.FinishFileSave(id); !errors.Is(err, errUnownedExport) {
+				t.Errorf("failed transfer could publish its staged bytes: %v", err)
+			}
+			if data, err := os.ReadFile(destination); err != nil || string(data) != original {
+				t.Fatalf("failed export changed destination to %q: %v", data, err)
+			}
+			if entries, err := os.ReadDir(directory); err != nil || len(entries) != 1 {
+				t.Fatalf("staged bytes after rejection: %v, %v", entries, err)
+			}
+			next, err := host.BeginFileSave(name, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := host.AppendFileSave(id, 0, valid); !errors.Is(err, errUnownedExport) {
+				t.Fatalf("stale chunk: %v", err)
+			}
+			if err := host.FinishFileSave(next); err != nil {
+				t.Fatalf("stale chunk interrupted new export: %v", err)
+			}
+		})
+	}
+}
+
+func TestExportDoesNotPublishATruncatedStagingFile(t *testing.T) {
+	directory := t.TempDir()
+	const name = "export.txt"
+	destination := filepath.Join(directory, name)
+	host, id := beginExport(t, destination, 2)
+	if err := host.AppendFileSave(id, 0, "eHk="); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(directory)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("staged export: %v, %v", entries, err)
+	}
+	if err := os.Truncate(filepath.Join(directory, entries[0].Name()), 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.FinishFileSave(id); err == nil {
+		t.Error("published fewer bytes than declared")
+	}
+	if entries, err := os.ReadDir(directory); err != nil || len(entries) != 0 {
+		t.Fatalf("incomplete export: %v, %v", entries, err)
+	}
+}
+
+func TestFileSaveLeavesReplacementAtStagingPathUntouched(t *testing.T) {
+	for _, action := range []string{"finish", "cancel"} {
+		t.Run(action, func(t *testing.T) {
+			directory := t.TempDir()
+			const name = "export.txt"
+			destination := filepath.Join(directory, name)
+			host, id := beginExport(t, destination, 1)
+			if err := host.AppendFileSave(id, 0, "eA=="); err != nil {
+				t.Fatal(err)
+			}
+			files, err := os.ReadDir(directory)
+			if err != nil || len(files) != 1 {
+				t.Fatalf("staged export: %v, %v", files, err)
+			}
+			stage := filepath.Join(directory, files[0].Name())
+			replacement := filepath.Join(directory, "replacement")
+			if err := os.WriteFile(replacement, []byte("y"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(replacement, stage); err != nil {
+				t.Fatal(err)
+			}
+			if action == "finish" {
+				if err := host.FinishFileSave(id); err == nil {
+					t.Error("published a different file")
+				}
+			} else if err := host.CancelFileSave(id); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Lstat(destination); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("unexpected destination: %v", err)
+			}
+			if data, err := os.ReadFile(stage); err != nil || string(data) != "y" {
+				t.Fatalf("replacement was moved or discarded: %q, %v", data, err)
 			}
 		})
 	}

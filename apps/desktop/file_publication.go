@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
@@ -12,14 +11,16 @@ import (
 
 type exportFile struct {
 	file            *os.File
+	size            int
 	destination     string
 	selectedVersion os.FileInfo
 	stagingPath     string
+	stagedVersion   os.FileInfo
 }
 
 var errExportDestinationChanged = errors.New("export destination changed since it was selected")
 
-func prepareExport(destination string) (*exportFile, error) {
+func prepareExport(destination string, size int) (*exportFile, error) {
 	selectedVersion, err := os.Lstat(destination)
 	switch {
 	case err == nil && !selectedVersion.Mode().IsRegular():
@@ -31,38 +32,64 @@ func prepareExport(destination string) (*exportFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &exportFile{file: file, destination: destination, selectedVersion: selectedVersion, stagingPath: file.Name()}, nil
+	return &exportFile{
+		file: file, size: size, destination: destination,
+		selectedVersion: selectedVersion, stagingPath: file.Name(),
+	}, nil
 }
 
-func (f *exportFile) Write(contents []byte) (int, error) {
-	if f.file == nil {
-		return 0, os.ErrClosed
+func (f *exportFile) appendChunk(offset int, contents []byte) error {
+	info, err := f.file.Stat()
+	if err != nil {
+		return err
 	}
-	return f.file.Write(contents)
-}
-
-func (f *exportFile) position() (int64, error) {
-	if f.file == nil {
-		return 0, os.ErrClosed
+	if int64(offset) != info.Size() {
+		return errors.New("export offset does not match written bytes")
 	}
-	return f.file.Seek(0, io.SeekCurrent)
+	if len(contents) == 0 || len(contents) > f.size-offset {
+		return errors.New("export chunk exceeds remaining bytes")
+	}
+	_, err = f.file.WriteAt(contents, info.Size())
+	return err
 }
 
 func (f *exportFile) close() error {
 	if f.file == nil {
 		return nil
 	}
+	info, err := f.file.Stat()
+	if err != nil {
+		return err
+	}
 	file := f.file
+	f.stagedVersion = info
 	f.file = nil
 	return file.Close()
 }
 
 func (f *exportFile) ownsStagingFile() bool { return f.stagingPath != "" }
 
+// A path can change hands during a transfer. Only the file closed by
+// this transfer may be published or removed.
+func (f *exportFile) checkStagingPath() error {
+	current, err := os.Lstat(f.stagingPath)
+	if errors.Is(err, os.ErrNotExist) || err == nil && !os.SameFile(f.stagedVersion, current) {
+		f.stagingPath = ""
+		return nil
+	}
+	return err
+}
+
 func (f *exportFile) discard() error {
-	closed := f.close()
 	if !f.ownsStagingFile() {
+		return nil
+	}
+	closed := f.close()
+	if f.stagedVersion == nil {
 		return closed
+	}
+	if err := f.checkStagingPath(); err != nil || !f.ownsStagingFile() {
+		return errors.Join(closed, err)
 	}
 	removed := os.Remove(f.stagingPath)
 	if removed == nil || errors.Is(removed, os.ErrNotExist) {
@@ -85,6 +112,15 @@ func (f *exportFile) publish() error {
 	}
 	if err := errors.Join(f.file.Sync(), f.close()); err != nil {
 		return err
+	}
+	if f.stagedVersion.Size() != int64(f.size) {
+		return errors.New("export is incomplete")
+	}
+	if err := f.checkStagingPath(); err != nil {
+		return err
+	}
+	if !f.ownsStagingFile() {
+		return errors.New("export staging file changed during transfer")
 	}
 	if err := f.publishStagedFile(); err != nil {
 		return fmt.Errorf("publish export: %w", err)

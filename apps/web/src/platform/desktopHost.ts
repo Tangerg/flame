@@ -35,15 +35,6 @@ async function readAuthorization(
   return parsed.data;
 }
 
-function encodeExportChunk(bytes: Uint8Array): string {
-  let binary = "";
-  const batchSize = 0x8000;
-  for (let offset = 0; offset < bytes.byteLength; offset += batchSize) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + batchSize));
-  }
-  return btoa(binary);
-}
-
 async function saveExport(
   binding: DesktopHostBinding,
   filename: string,
@@ -57,9 +48,7 @@ async function saveExport(
   if (!transfer) return "canceled";
   try {
     for (let offset = 0; offset < snapshot.byteLength; offset += MAXIMUM_EXPORT_CHUNK_BYTES) {
-      const encoded = encodeExportChunk(
-        snapshot.subarray(offset, offset + MAXIMUM_EXPORT_CHUNK_BYTES),
-      );
+      const encoded = snapshot.subarray(offset, offset + MAXIMUM_EXPORT_CHUNK_BYTES).toBase64();
       await callDesktop(binding, "AppendFileSave", transfer, offset, encoded);
     }
     await callDesktop(binding, "FinishFileSave", transfer);

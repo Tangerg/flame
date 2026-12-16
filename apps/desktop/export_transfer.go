@@ -17,7 +17,6 @@ type exportTransfer struct {
 
 type exportAttempt struct {
 	id   string
-	size int
 	file *exportFile
 }
 
@@ -53,7 +52,7 @@ func (s *exportTransfer) begin(name string, size int, picker exportDestinationPi
 		s.mu.Unlock()
 		return "", errors.New("another file export is in progress")
 	}
-	attempt := &exportAttempt{id: rand.Text(), size: size}
+	attempt := &exportAttempt{id: rand.Text()}
 	s.current = attempt
 	s.mu.Unlock()
 	// Navigation can revoke the originating document while the native picker is open.
@@ -67,7 +66,7 @@ func (s *exportTransfer) begin(name string, size int, picker exportDestinationPi
 		s.current = nil
 		return "", err
 	}
-	attempt.file, err = prepareExport(destination)
+	attempt.file, err = prepareExport(destination, size)
 	if err != nil {
 		s.current = nil
 		return "", err
@@ -75,9 +74,9 @@ func (s *exportTransfer) begin(name string, size int, picker exportDestinationPi
 	return attempt.id, nil
 }
 
-func (s *exportTransfer) stagedAttempt(id string) *exportAttempt {
-	if s.current != nil && s.current.id == id && s.current.file != nil {
-		return s.current
+func (s *exportTransfer) stagedFile(id string) *exportFile {
+	if s.current != nil && s.current.id == id {
+		return s.current.file
 	}
 	return nil
 }
@@ -85,52 +84,35 @@ func (s *exportTransfer) stagedAttempt(id string) *exportAttempt {
 func (s *exportTransfer) appendChunk(id string, offset int, encoded string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	attempt := s.stagedAttempt(id)
-	if attempt == nil {
+	file := s.stagedFile(id)
+	if file == nil {
 		return errUnownedExport
 	}
-	position, err := attempt.file.position()
-	if err != nil {
-		return errors.Join(err, s.discard())
-	}
-	if int64(offset) != position {
-		return errors.New("export offset does not match written bytes")
-	}
 	contents, err := bridge.DecodeExportChunk(encoded)
+	if err == nil {
+		err = file.appendChunk(offset, contents)
+	}
 	if err != nil {
-		return err
-	}
-	if len(contents) == 0 || len(contents) > attempt.size-offset {
-		return errors.New("export chunk exceeds remaining bytes")
-	}
-	if _, err := attempt.file.Write(contents); err != nil {
 		return errors.Join(err, s.discard())
 	}
 	return nil
 }
 
-func (s *exportTransfer) finish(id string) (returned error) {
+func (s *exportTransfer) finish(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	attempt := s.stagedAttempt(id)
-	if attempt == nil {
+	file := s.stagedFile(id)
+	if file == nil {
 		return errUnownedExport
 	}
-	defer func() { returned = errors.Join(returned, s.discard()) }()
-	position, err := attempt.file.position()
-	if err != nil {
-		return err
-	}
-	if position != int64(attempt.size) {
-		return errors.New("export is incomplete")
-	}
-	return attempt.file.publish()
+	err := file.publish()
+	return errors.Join(err, s.discard())
 }
 
 func (s *exportTransfer) cancel(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.stagedAttempt(id) != nil {
+	if s.stagedFile(id) != nil {
 		return s.discard()
 	}
 	return nil
