@@ -1144,7 +1144,10 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 	writeTerminalInput(t, session, "\t\x1b[H")
 	waitForVisibleTerminalText(t, session, "tab review", "Approval ·", "Question ·")
 	writeTerminalInput(t, session, "\t")
-	waitForVisibleTerminalText(t, session, "enter submit", "esc dashboard")
+	form := waitForVisibleTerminalText(t, session, "enter submit", "esc dashboard")
+	if strings.Contains(strings.Join(form.Rows(), "\n"), "tab review") {
+		t.Fatal("the dashboard still offers Tab to open a review while the form owns the keyboard")
+	}
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "1 waiting", "tab review")
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})

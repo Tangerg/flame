@@ -122,7 +122,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			return
 		}
 		if !command && session.Status == protocol.SessionStatusWaiting {
-			d.notice("return to the list and press Tab to review pending decisions")
+			d.notice("return to the list to review pending decisions")
 			return
 		}
 	}
@@ -161,7 +161,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 	case editing && action == insertNewline:
 		return d.editor.Controller().Do(action)
 	case editing && (action == sendPrompt || action == agentOpenAfterSend):
-		if !editing || !d.completion.popup.Submit(d.completion.readyToRun()) {
+		if !d.completion.popup.Submit(d.completion.readyToRun()) {
 			s.submitAgentInput(action == agentOpenAfterSend)
 		}
 	case action == agentSwitch:
@@ -357,7 +357,7 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 					panel.Title += " · " + shortIdentity(session.ID)
 				}
 				if session.Status == protocol.SessionStatusWaiting {
-					panel.Title = "Decision pending · " + firstKey(d.keys, agentSwitch) + " review · enter open"
+					panel.Title = "Decision pending"
 				}
 				if n := d.queue.WaitingCount(session.ID); n > 0 {
 					panel.Footer = fmt.Sprintf("%d queued", n)
@@ -417,7 +417,7 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 			return
 		}
 		hint(newSession, "new")
-		if len(d.waiting) > 0 {
+		if selected, ok := s.picker.Current(); ok && selected.Status == protocol.SessionStatusWaiting {
 			hint(agentSwitch, "review")
 		} else {
 			hint(agentSwitch, "reply")

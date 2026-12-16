@@ -160,6 +160,9 @@ func (s *sessionCenterPane) Element() scene.Element {
 		}})
 		preview := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { s.drawPreview(frame.View) }})
 		help := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
+			if !s.Element().FocusedWithin() {
+				return
+			}
 			if s.dashboard != nil {
 				s.drawDashboardHelp(frame.View)
 				return
