@@ -7,8 +7,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 )
 
 type ChildFileTarget struct {
@@ -108,15 +106,15 @@ func scanChildFileDirectory(
 	roots *observationRoots,
 	paths map[string]struct{},
 ) (childFileSnapshot, error) {
-	entries, overflow, err := readChildFileEntries(directory, info, candidate.maxEntries)
+	entries, err := directory.readDirectory(info, candidate.maxEntries)
 	if err != nil {
 		return childFileSnapshot{}, fmt.Errorf("observe child files: scan %q: %w", physical, err)
 	}
-	snapshot := childFileSnapshot{files: make(map[string]fingerprint), overflow: overflow}
 	paths[physical] = struct{}{}
-	if overflow {
-		return snapshot, nil
+	if len(entries) > candidate.maxEntries {
+		return childFileSnapshot{overflow: true}, nil
 	}
+	snapshot := childFileSnapshot{files: make(map[string]fingerprint)}
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -162,32 +160,6 @@ func observeImmediateChildFile(
 		return "", fingerprint{}, false, err
 	}
 	return logical, observed, true, nil
-}
-
-func readChildFileEntries(
-	observed observedName,
-	info os.FileInfo,
-	maxEntries int,
-) ([]os.DirEntry, bool, error) {
-	directory, _, err := observed.openDirectory(info)
-	if err != nil {
-		return nil, false, err
-	}
-	entries, readErr := directory.ReadDir(maxEntries + 1)
-	if errors.Is(readErr, io.EOF) {
-		readErr = nil
-	}
-	closeErr := directory.Close()
-	if readErr != nil || closeErr != nil {
-		return nil, false, errors.Join(readErr, closeErr)
-	}
-	if len(entries) > maxEntries {
-		return nil, true, nil
-	}
-	slices.SortFunc(entries, func(left, right os.DirEntry) int {
-		return strings.Compare(left.Name(), right.Name())
-	})
-	return entries, false, nil
 }
 
 func fingerprintChildFile(

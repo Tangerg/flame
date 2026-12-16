@@ -6,8 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 )
 
 type Target struct {
@@ -131,23 +129,20 @@ func fingerprintOf(candidate target, roots *observationRoots, paths map[string]s
 	return encoder.sum(), nil
 }
 
-func fingerprintDirectory(encoder *fingerprintEncoder, observed observedName, physical string, info os.FileInfo, limit int, paths map[string]struct{}) (err error) {
-	directory, _, err := observed.openDirectory(info)
+func fingerprintDirectory(encoder *fingerprintEncoder, observed observedName, physical string, info os.FileInfo, limit int, paths map[string]struct{}) error {
+	entries, err := observed.readDirectory(info, limit)
 	if err != nil {
-		return fmt.Errorf("observe files: open directory: %w", err)
-	}
-	defer func() { err = errors.Join(err, directory.Close()) }()
-	entries, err := directory.ReadDir(limit + 1)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return fmt.Errorf("observe files: read directory: %w", err)
+		return fmt.Errorf("observe files: read directory %q: %w", physical, err)
 	}
 	if len(entries) > limit {
 		return fmt.Errorf("observe files: directory exceeds %d immediate entries", limit)
 	}
 	paths[physical] = struct{}{}
-	slices.SortFunc(entries, func(a, b os.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
 	for _, entry := range entries {
 		info, err := observed.child(entry.Name()).lstat()
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("observe files: inspect directory entry: %w", err)
 		}

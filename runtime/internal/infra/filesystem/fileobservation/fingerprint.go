@@ -31,6 +31,7 @@ const (
 	fingerprintStateOutsideBoundary fingerprintState = "outside-boundary"
 	fingerprintStateMissingTarget   fingerprintState = "missing-target"
 	fingerprintStateTooLarge        fingerprintState = "too-large"
+	fingerprintStateChanging        fingerprintState = "changing"
 )
 
 // Length framing keeps arbitrary path bytes distinct from field boundaries.
@@ -58,31 +59,40 @@ func (e *fingerprintEncoder) fileInfo(scope fingerprintField, info os.FileInfo) 
 	e.frame([]byte(strconv.FormatInt(info.ModTime().UnixNano(), 10)))
 }
 
-func (e *fingerprintEncoder) content(reader io.Reader, expectedSize int64) error {
-	if expectedSize < 0 || expectedSize == math.MaxInt64 {
-		return fmt.Errorf("invalid observed content size %d", expectedSize)
+func (e *fingerprintEncoder) fileContent(target observedName, info os.FileInfo, maxBytes int64) (err error) {
+	file, opened, err := target.openFile(info, maxBytes)
+	if err != nil {
+		return e.versionConflict(err)
 	}
-	contentDigest := sha256.New()
-	written, err := io.Copy(contentDigest, io.LimitReader(reader, expectedSize+1))
+	defer func() { err = errors.Join(err, file.Close()) }()
+
+	size := opened.Size()
+	if size < 0 || size == math.MaxInt64 {
+		return fmt.Errorf("invalid observed content size %d", size)
+	}
+	digest := sha256.New()
+	n, err := io.Copy(digest, io.LimitReader(file, size+1))
 	if err != nil {
 		return err
 	}
-	if written != expectedSize {
-		return fmt.Errorf("observed content size changed: read %d bytes, expected %d", written, expectedSize)
+	if err := target.verifyFile(file, opened); err != nil {
+		return e.versionConflict(err)
+	}
+	if n != size {
+		return fmt.Errorf("observed content size differs: read %d bytes, expected %d", n, size)
 	}
 	e.frame([]byte(fingerprintFieldContent))
-	e.frame(contentDigest.Sum(nil))
+	e.frame(digest.Sum(nil))
 	return nil
 }
 
-func (e *fingerprintEncoder) fileContent(target observedName, info os.FileInfo, maxBytes int64) error {
-	file, opened, err := target.openFile(info, maxBytes)
-	if err != nil {
+// An edit during sampling signals a change without publishing a torn digest.
+func (e *fingerprintEncoder) versionConflict(err error) error {
+	if !changedDuringObservation(err) {
 		return err
 	}
-	readErr := e.content(file, opened.Size())
-	verifyErr := target.verifyFile(file, opened)
-	return errors.Join(readErr, verifyErr, file.Close())
+	e.state(fingerprintStateChanging)
+	return nil
 }
 
 func (e *fingerprintEncoder) sum() fingerprint {

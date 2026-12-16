@@ -3,9 +3,11 @@ package fileobservation
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -128,6 +130,38 @@ func (n observedName) openDirectory(expected os.FileInfo) (*os.File, os.FileInfo
 		return filesystem.OpenDirectoryAtExpected(n.root, n.name, expected)
 	}
 	return filesystem.OpenDirectoryExpected(n.name, expected)
+}
+
+// A name can disappear or point to a new version between stat and open.
+// Verification can also wrap a failed stat in ErrChanged. Preserve the cause
+// when the underlying error is more than a missing name.
+func changedDuringObservation(err error) bool {
+	if pathErr, ok := errors.AsType[*os.PathError](err); ok {
+		return errors.Is(pathErr, os.ErrNotExist)
+	}
+	return errors.Is(err, filesystem.ErrChanged)
+}
+
+func (n observedName) readDirectory(info os.FileInfo, limit int) ([]os.DirEntry, error) {
+	directory, _, err := n.openDirectory(info)
+	if err != nil {
+		if changedDuringObservation(err) {
+			// The old directory no longer has children at this name.
+			return nil, nil
+		}
+		return nil, err
+	}
+	entries, readErr := directory.ReadDir(limit + 1)
+	if errors.Is(readErr, io.EOF) {
+		readErr = nil
+	}
+	if err := errors.Join(readErr, directory.Close()); err != nil {
+		return nil, err
+	}
+	if len(entries) <= limit {
+		slices.SortFunc(entries, func(a, b os.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+	}
+	return entries, nil
 }
 
 func (n observedName) child(entry string) observedName {
