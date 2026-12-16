@@ -1,7 +1,8 @@
 import { type ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
-import { type AnyPlugin, type Host } from "dougong";
+import { createCancellation, type AnyPlugin, type Host } from "dougong";
+
 interface Props {
   children: ReactNode;
   plugins: AnyPlugin[];
@@ -18,28 +19,25 @@ export function PluginProvider({ children, plugins }: Props) {
   >(null);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const retirement = new Promise<void>((resolve) => {
-      controller.signal.addEventListener("abort", () => resolve(), { once: true });
-    });
+    const { signal, abort } = createCancellation();
     const previous = predecessor.current;
     const lifetime = (async () => {
       await previous;
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       let host: Host;
       try {
-        host = await startKernel(installation.plugins, controller.signal);
+        host = await startKernel(installation.plugins, signal);
       } catch (error) {
-        if (controller.signal.aborted && error === controller.signal.reason) return;
+        if (signal.aborted && error === signal.reason) return;
         throw error;
       }
-      if (!controller.signal.aborted) setOutcome({ installation, status: "ready" });
-      await retirement;
+      if (!signal.aborted) setOutcome({ installation, status: "ready" });
+      await new Promise<void>((resolve) => signal.onAbort(() => resolve()));
       await stopKernel(host);
     })();
     predecessor.current = lifetime;
     void lifetime.catch((error: unknown) => {
-      if (controller.signal.aborted) console.error("[plugin] kernel retirement failed:", error);
+      if (signal.aborted) console.error("[plugin] kernel retirement failed:", error);
       else
         setOutcome({
           installation,
@@ -48,9 +46,7 @@ export function PluginProvider({ children, plugins }: Props) {
         });
     });
 
-    return () => {
-      controller.abort();
-    };
+    return () => abort();
   }, [installation]);
 
   if (outcome?.installation !== installation) return null;

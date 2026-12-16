@@ -364,7 +364,7 @@ class ComponentInstance {
   private capture(): ComponentContext {
     const signal = AbortSignal.any([
       this.controller.signal,
-      this.sources.lifetime.lifetime.signal,
+      this.sources.lifetime.abortSignal,
       this.sources.resources,
     ]);
     const track: ComponentContext["track"] = (operation) =>

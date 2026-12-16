@@ -3,25 +3,32 @@ import {
   disposeSymbol,
   retainContributions,
   type Host,
-  type HostSnapshot,
+  type SnapshotView,
   type RetainedContribution,
   type RetainedContributions,
 } from "dougong";
-import { SnapshotPublisher } from "dougong/advanced";
+import { batchSnapshotNotifications, SnapshotPublisher } from "dougong/advanced";
 import type { ExtensionPoint } from "@/extensions/contracts";
 import { reportPluginError } from "@/extensions/errors";
-const NOTHING: ReadonlyArray<RetainedContribution<never>> = Object.freeze([]);
 
+const NOTHING: ReadonlyArray<RetainedContribution<never>> = Object.freeze([]);
 const EMPTY_NAMES: ReadonlyArray<string> = Object.freeze([]);
 
 let host: Host | undefined;
 
-let installations: { source: HostSnapshot; names: ReadonlyArray<string> } | undefined;
+function report(error: unknown): void {
+  reportPluginError("kernel", "events", error);
+}
 
-const publication = new SnapshotPublisher(
-  () => host,
-  (error) => reportPluginError("kernel", "events", error),
-);
+const publication = new SnapshotPublisher(() => host, report);
+const installedNames = new SnapshotPublisher<ReadonlyArray<string>>((previous) => {
+  if (!host) return EMPTY_NAMES;
+  const entries = host.diagnostics.get().installations;
+  const names = [...new Set(entries.map((entry) => entry.plugin.name))].sort();
+  return previous?.length === names.length && previous.every((name, index) => name === names[index])
+    ? previous
+    : Object.freeze(names);
+}, report);
 
 const views = new Map<string, RetainedContributions<unknown>>();
 let diagnostics: Disposable | undefined;
@@ -30,31 +37,24 @@ function announce(): void {
   publication.invalidate();
 }
 
-function retractViews(): void {
+function publish(next: Host | undefined): void {
   diagnostics?.[disposeSymbol]();
-  diagnostics = undefined;
   for (const view of views.values()) view[disposeSymbol]();
   views.clear();
-  installations = undefined;
+  host = next;
+  diagnostics = next?.diagnostics.subscribe(() => installedNames.invalidate());
+  batchSnapshotNotifications(() => {
+    installedNames.invalidate();
+    announce();
+  });
 }
 
 export function publishKernel(next: Host): void {
-  retractViews();
-  host = next;
-  installedSnapshot();
-  diagnostics = next.diagnostics.subscribe(() => {
-    const previous = installations?.names;
-    if (installedSnapshot() !== previous) announce();
-  });
-  announce();
+  publish(next);
 }
 
-// Leases are released synchronously, so a retracted Host has no remaining readers.
 export function retractKernel(owner: Host): void {
-  if (host !== owner) return;
-  retractViews();
-  host = undefined;
-  announce();
+  if (host === owner) publish(undefined);
 }
 
 function sortKey(entry: RetainedContribution<unknown>): number {
@@ -91,30 +91,18 @@ export function contributionsTo<T>(
   return view.get();
 }
 
-export function subscribeContributions(onChange: () => void): () => void {
-  const subscription = publication.view.subscribe(onChange);
-  return () => subscription[disposeSymbol]();
+function subscribeTo(view: SnapshotView<unknown>) {
+  return (onChange: () => void) => {
+    const subscription = view.subscribe(onChange);
+    return () => subscription[disposeSymbol]();
+  };
 }
 
-function installedSnapshot(): ReadonlyArray<string> {
-  const source = host?.diagnostics.get();
-  if (!source) return EMPTY_NAMES;
-  if (installations?.source !== source) {
-    const names = [...new Set(source.installations.map((entry) => entry.plugin.name))].sort();
-    const prior = installations?.names;
-    installations = {
-      source,
-      names:
-        prior?.length === names.length && prior.every((name, index) => name === names[index])
-          ? prior
-          : Object.freeze(names),
-    };
-  }
-  return installations.names;
-}
+export const subscribeContributions = subscribeTo(publication.view);
+const subscribeNames = subscribeTo(installedNames.view);
 
 export function useLoadedPluginNames(): ReadonlyArray<string> {
-  return useSyncExternalStore(subscribeContributions, installedSnapshot, () => EMPTY_NAMES);
+  return useSyncExternalStore(subscribeNames, installedNames.view.get, () => EMPTY_NAMES);
 }
 
 export function useContributions<T>(

@@ -3,6 +3,7 @@ import {
   isRestoredCancellation,
   createHost,
   type AnyPlugin,
+  type CancellationSignal,
   type Host,
 } from "dougong";
 import { reportPluginError } from "@/extensions/errors";
@@ -11,7 +12,7 @@ import { publishKernel, retainPoint, retractKernel } from "@/extensions/kernel";
 import { READY_HANDLER } from "@/extensions/lifecycle";
 export async function startKernel(
   plugins: ReadonlyArray<AnyPlugin>,
-  signal?: AbortSignal,
+  signal?: CancellationSignal,
 ): Promise<Host> {
   const host = createHost({
     name: "flame",

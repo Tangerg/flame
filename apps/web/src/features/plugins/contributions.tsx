@@ -6,7 +6,6 @@ import { type ThemeAccess } from "@/features/theme/public/theme";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import { componentFailureScope } from "@/features/plugins/ui/InstalledComponent";
 import { asyncDisposeSymbol, isCancellationReason } from "dougong";
-import { onAbort } from "dougong/advanced";
 import { type FlameClient } from "@flame/runtime-client";
 import { type PluginInstallation } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
@@ -24,7 +23,6 @@ import { ProviderSelectionCommands } from "@/features/plugins/adapters/providerS
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
 import {
   type InstalledPackageState,
-  type PackageOperations,
   type PackageRealizationFailure,
   type PackageRealizationOutcome,
   type PackageRealizationSettlement,
@@ -48,7 +46,7 @@ function createPackageReconciler(
   saveFile: ComponentContext["saveFile"],
 ): (installations: PluginInstallation[]) => Promise<void> {
   const compositions = new ComponentCompositions(client, modules, generation, moduleScope);
-  const resources = new Map<string, { signature: string; lifetime: ContributionScope }>();
+  const resources = new Map<string, { signature: string; lifetime: AsyncDisposable }>();
   const reconcileLocales = createLocaleReconciler(scope, (error) =>
     reportPluginError(INSTALLED_PLUGIN_LOADER, "setup", error),
   );
@@ -160,8 +158,7 @@ export function registerPackageContributions(
     id: "installed-shared-effects",
     component: SharedEffects,
   });
-  const signal = scope.lifetime.signal;
-  const track: PackageOperations["track"] = (operation) => scope.lifetime.track(operation);
+  const { abortSignal: signal, lifetime, track } = scope;
   const {
     commands: _commands,
     commandsVersion: _commandsVersion,
@@ -176,23 +173,20 @@ export function registerPackageContributions(
     retry: (original) => track((owned) => original.retry({ signal: owned })),
     refreshCatalog: () => void replaceCachedRead({ queryKey: [PROVIDERS_KEY] }),
   });
-  scope.lifetime.defer(
-    onAbort(
+  lifetime.signal.onAbort(
+    packages.publishOperations({
+      ...pluginOperations,
       signal,
-      packages.publishOperations({
-        ...pluginOperations,
-        signal,
-        track,
-        providerSelections,
-        pendingCommands,
-      }),
-    ),
+      track,
+      providerSelections,
+      pendingCommands,
+    }),
   );
-  const fetcher = async (_params?: unknown, signal?: AbortSignal) =>
-    (await scope.lifetime.run((owned) => client.plugins.list(owned), signal)).data;
+  const fetcher = async (_params?: unknown, caller?: AbortSignal) =>
+    (await track((owned) => client.plugins.list(owned), caller)).data;
   scope.add(DATA_PROVIDER, { key: PACKAGES_KEY, fetcher });
-  const fetchProviders = async (_params?: unknown, signal?: AbortSignal) =>
-    (await scope.lifetime.run((owned) => client.plugins.listProviders(owned), signal)).data;
+  const fetchProviders = async (_params?: unknown, caller?: AbortSignal) =>
+    (await track((owned) => client.plugins.listProviders(owned), caller)).data;
   scope.add(DATA_PROVIDER, { key: PROVIDERS_KEY, fetcher: fetchProviders });
 
   let settlement: PackageRealizationSettlement | null = null;
@@ -205,7 +199,7 @@ export function registerPackageContributions(
     settlement = null;
     if (previous) packages.withdrawSettlement(previous);
   };
-  scope.lifetime.defer(withdrawSettlement);
+  lifetime.defer(withdrawSettlement);
   const realize = () => {
     withdrawSettlement();
     const contributions = scope.child("package-realization");
@@ -221,10 +215,10 @@ export function registerPackageContributions(
       saveFile,
     );
     // The generation owns the task so it can join its contribution scope on failure.
-    scope.lifetime.spawn(async (signal) => {
+    lifetime.spawn(async () => {
       const refresh = async () => {
         // Cache cancellation cannot retire the generation's presentation resources.
-        const rows = await fetcher(undefined, signal);
+        const rows = await fetcher();
         if (signal.aborted) return;
         // Missing views must be explained by the release used to settle the registry.
         withdrawSettlement();
@@ -233,7 +227,7 @@ export function registerPackageContributions(
         publishSettlement({ installations: rows, failure: null });
         const authors = workflowAuthors(rows);
         try {
-          const choices = await fetchProviders(undefined, signal);
+          const choices = await fetchProviders();
           if (!signal.aborted) packages.workflows.publish(authors, choices);
         } catch {
           if (!signal.aborted) packages.workflows.publish(authors, []);
@@ -268,7 +262,9 @@ export function registerPackageContributions(
           reasons.push(cleanupError);
         }
         if (signal.aborted) {
-          const unexpected = reasons.filter((cause) => !isCancellationReason(signal, cause));
+          const unexpected = reasons.filter(
+            (cause) => !isCancellationReason(lifetime.signal, cause),
+          );
           if (unexpected.length === 1) throw unexpected[0];
           if (unexpected.length > 1)
             throw new AggregateError(unexpected, "Package realization retirement failed");
@@ -278,7 +274,7 @@ export function registerPackageContributions(
           reason: reasons.map(failureMessage).join("; "),
           retry: released
             ? () => {
-                if (settlement?.failure === failed && !scope.lifetime.signal.aborted) realize();
+                if (settlement?.failure === failed && !lifetime.signal.aborted) realize();
               }
             : undefined,
         };

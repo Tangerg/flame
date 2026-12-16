@@ -1,7 +1,7 @@
 import {
   asyncDisposeSymbol,
   disposeSymbol,
-  type ChildLifetime,
+  type CancellationSignal,
   type ContributionOperations,
   type LifetimeContext,
 } from "dougong";
@@ -37,14 +37,41 @@ interface ExtensionContribution<T> {
   [disposeSymbol](): void;
 }
 
+// Native consumers share the owner's whole lifetime. Dougong releases this
+// one-way subscription when it delivers cancellation, including late binding.
+export function lifetimeAbortSignal(owner: CancellationSignal): AbortSignal {
+  const controller = new AbortController();
+  owner.onAbort((reason) => controller.abort(reason));
+  return controller.signal;
+}
+
 export class ContributionScope {
+  #abortSignal?: AbortSignal;
+
   constructor(
-    readonly lifetime: LifetimeContext | ChildLifetime,
+    readonly lifetime: LifetimeContext,
     private readonly operations: ContributionOperations,
   ) {}
 
-  child(label: string): ContributionScope {
-    return new ContributionScope(this.lifetime.child(label), this.operations);
+  get abortSignal(): AbortSignal {
+    return this.#abortSignal ??= lifetimeAbortSignal(this.lifetime.signal);
+  }
+
+  readonly track = <P extends Promise<unknown>>(
+    start: (signal: AbortSignal) => P,
+    caller?: AbortSignal,
+  ): P => {
+    caller?.throwIfAborted();
+    return this.lifetime.track(() =>
+      start(caller ? AbortSignal.any([this.abortSignal, caller]) : this.abortSignal),
+    );
+  };
+
+  child(label: string) {
+    const child = this.lifetime.child(label);
+    return Object.assign(new ContributionScope(child, this.operations), {
+      [asyncDisposeSymbol]: () => child[asyncDisposeSymbol](),
+    });
   }
 
   add<T>(
@@ -68,10 +95,5 @@ export class ContributionScope {
       },
       [disposeSymbol]: () => contribution[disposeSymbol](),
     };
-  }
-
-  [asyncDisposeSymbol](): Promise<void> {
-    if (asyncDisposeSymbol in this.lifetime) return this.lifetime[asyncDisposeSymbol]();
-    return Promise.reject(new Error("the host owns the root contribution scope"));
   }
 }

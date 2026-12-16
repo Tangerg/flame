@@ -91,8 +91,11 @@ reader outside the Session.
   state from Runtime.
 - Register resources with the Dougong lifetime as they are acquired. A package
   attempt owns its views, themes and event iterator together. Join the old
-  installation before starting another. Report unresolved cleanup and keep the
-  affected host quarantined until release is confirmed.
+  installation before starting another. Keep cancellation in Dougong until
+  native I/O. A contribution scope shares one browser `AbortSignal` across
+  its consumers. `scope.track` joins the original promise and can combine
+  a query's cancellation without withdrawing the scope. Report unresolved
+  cleanup and keep the affected host quarantined until release is confirmed.
 - Resolve installed views and renderers through the captured release and
   recorded tool source. An unknown tool uses the generic inspector. A matching
   name alone grants no built-in action or installed capability.

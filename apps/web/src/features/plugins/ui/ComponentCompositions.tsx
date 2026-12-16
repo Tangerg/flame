@@ -116,7 +116,7 @@ export class ComponentCompositions {
     lifetime: ContributionScope,
     ancestry: readonly ComponentReference[],
   ): Promise<LoadedContribution[]> {
-    const signal = AbortSignal.any([context.signal, lifetime.lifetime.signal]);
+    const signal = AbortSignal.any([context.signal, lifetime.abortSignal]);
     const page = await lifetime.lifetime.track(() =>
       this.client.plugins.resolvePoint(request, signal),
     );
@@ -218,13 +218,13 @@ type CompositionSnapshot =
       status: "ready";
       signature: string;
       entries: ResolvedComponent[];
-      lifetime: ContributionScope;
+      lifetime: ContributionScope & AsyncDisposable;
     };
 
 class CompositionInstance {
   private snapshot: CompositionSnapshot = { status: "loading" };
   private readonly listeners = new Set<() => void>();
-  private readonly reads = new Map<ContributionScope, Promise<void>>();
+  private readonly reads = new Map<AsyncDisposable, Promise<void>>();
   private retiring = Promise.resolve();
 
   constructor(
@@ -261,7 +261,7 @@ class CompositionInstance {
   refresh(rows: PluginInstallation[], predecessor: Promise<void>): () => void {
     if (this.lifetime.lifetime.signal.aborted || this.context.signal.aborted) return () => {};
     const read = this.lifetime.child("component-point-read");
-    const signal = AbortSignal.any([this.context.signal, read.lifetime.signal]);
+    const signal = AbortSignal.any([this.context.signal, read.abortSignal]);
     if (
       this.snapshot.status === "ready" &&
       this.snapshot.entries.some(

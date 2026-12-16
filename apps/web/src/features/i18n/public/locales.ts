@@ -12,7 +12,7 @@ interface LocaleSource {
 }
 
 function contributeLocale(
-  scope: Pick<ContributionScope, "lifetime" | "add">,
+  scope: ContributionScope,
   spec: Omit<LocaleSpec, "activate"> & {
     source: string;
     load(signal: AbortSignal): Promise<Record<string, string>>;
@@ -24,7 +24,7 @@ function contributeLocale(
     if (!activation) {
       const attempt = scope.lifetime
         .spawn(async (signal) => {
-          const dictionary = await spec.load(signal);
+          const dictionary = await spec.load(scope.abortSignal);
           signal.throwIfAborted();
           scope.lifetime.defer(mountLocaleBundle(spec.id, spec.source, dictionary));
         })
@@ -44,7 +44,7 @@ export function createLocaleReconciler(
   scope: ContributionScope,
   report: (error: Error) => void,
 ): (sources: readonly LocaleSource[], offered: ReadonlySet<string>) => Promise<void> {
-  const current = new Map<string, { signature: string; lifetime: ContributionScope }>();
+  const current = new Map<string, { signature: string; lifetime: AsyncDisposable }>();
   return async (sources, offered) => {
     const byTag = new Map<string, LocaleSource[]>();
     for (const source of sources) {

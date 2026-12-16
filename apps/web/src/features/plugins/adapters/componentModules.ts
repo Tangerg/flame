@@ -386,7 +386,7 @@ export class ComponentModules {
                 signal,
               );
             },
-            AbortSignal.any([owner, scope.lifetime.signal]),
+            AbortSignal.any([owner, scope.abortSignal]),
           ),
         )
         .catch((error: unknown) => {
@@ -429,7 +429,7 @@ export class ComponentModules {
       if (!constructed) {
         const controller = new AbortController();
         const signal = AbortSignal.any([
-          scope.lifetime.signal,
+          scope.abortSignal,
           this.#bootstrap.signal,
           resources,
           controller.signal,
@@ -476,7 +476,7 @@ export class ComponentModules {
         wrap: this.#wrap,
         report: this.report,
       });
-    return { component, signal: scope.lifetime.signal, reload: () => this.reload() };
+    return { component, signal: scope.abortSignal, reload: () => this.reload() };
   }
 
   close(): Promise<void> {

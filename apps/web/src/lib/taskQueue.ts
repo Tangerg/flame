@@ -1,9 +1,9 @@
+import { createCancellation, type CancellationSignal } from "dougong";
 import { SerialQueue, waitForResult } from "dougong/advanced";
-import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
 
 // Remote work can outlive its view. Each identity has one queue until its last caller leaves.
 export class RetirableTaskCohort {
-  readonly #lifetime = new AbortController();
+  readonly #lifetime = createCancellation();
   readonly #queues = new Map<string, { readonly queue: SerialQueue }>();
 
   constructor(private readonly retiredError: Error) {}
@@ -17,14 +17,12 @@ export class RetirableTaskCohort {
   }
 
   // Already-started work still needs an observer if it retired the view before handoff.
-  async settle<T>(operation: Promise<T>): Promise<T> {
-    const result = await settleBeforeAbort(operation, this.#lifetime.signal);
-    if (result === ASYNC_OWNERSHIP_RETIRED) throw this.retiredError;
-    this.assertCurrent();
-    return result;
+  settle<T>(operation: Promise<T>): Promise<T> {
+    if (this.retired) void operation.catch(() => {});
+    return this.run(() => operation);
   }
 
-  async run<T>(operation: (signal: AbortSignal) => PromiseLike<T>): Promise<T> {
+  async run<T>(operation: (signal: CancellationSignal) => PromiseLike<T>): Promise<T> {
     const value = await waitForResult(this.#lifetime.signal, operation);
     this.assertCurrent();
     return value;

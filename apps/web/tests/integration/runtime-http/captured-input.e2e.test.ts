@@ -274,8 +274,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         client,
         (id, input, signal) => submitCapturedAgentInput(web.agent.dependencies, id, input, signal),
         { runId: seed.result.runId, itemId: tool.item.id },
-        scope.lifetime.signal,
-        (operation) => scope.lifetime.track(operation),
+        scope.abortSignal,
+        scope.track,
       );
       const refresh = web.agent.dependencies.view.getSession(sessionId)?.synchronize;
       if (!refresh) throw new Error("session command binding was not installed");
