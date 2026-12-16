@@ -616,14 +616,19 @@ export async function watchRuntimeTopics(
   changed: (event?: RuntimeEvent) => void,
 ): Promise<void> {
   const subscription = await runtime.runtimeEvents.subscribe(request, signal);
-  if (signal.aborted) return;
-  changed();
-  const topics = new Set<string>(request.topics);
-  for await (const event of subscription.events) {
+  const events = subscription.events[Symbol.asyncIterator]();
+  try {
     if (signal.aborted) return;
-    if (event.type === "resync" || topics.has(event.type)) changed(event);
+    changed();
+    while (!signal.aborted) {
+      const event = await events.next();
+      if (signal.aborted) return;
+      if (event.done) throw new Error("Runtime observation ended unexpectedly");
+      changed(event.value);
+    }
+  } finally {
+    await events.return?.();
   }
-  if (!signal.aborted) throw new Error("Runtime observation ended unexpectedly");
 }
 
 // A readable catalog can still show a snapshot when live updates are unavailable.

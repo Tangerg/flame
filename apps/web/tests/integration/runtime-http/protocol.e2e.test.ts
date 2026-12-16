@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { isCancellationReason } from "dougong";
+import { watchRuntimeTopics } from "@flame/component-sdk";
 import {
   createFlameClient,
   type FlameClient,
@@ -33,6 +34,7 @@ import {
   collectRunEvents,
   collectSessionRuntimeEvents,
   nextSingleSessionChange,
+  observeRuntimeEvent,
   watchRuntimeEvents,
   within,
 } from "./observation";
@@ -454,6 +456,45 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     } finally {
       await client.close();
       for (const id of createdIds) await fixture.client.sessions.delete(asSessionId(id));
+    }
+  });
+
+  it("keeps session IDs independent across shared Runtime subscribers", async () => {
+    const topic = "sessions.changed";
+    const first = await watchRuntimeEvents(fixture.client, { topics: [topic] });
+    const second = await watchRuntimeEvents(fixture.client, { topics: [topic] });
+    const session = await fixture.client.sessions.create({ title: "two independent observers" });
+    const change = await nextSingleSessionChange(first.events, topic, session.id);
+    if (change.type !== topic || !change.sessionIds) throw new Error("missing Session IDs");
+    change.sessionIds.pop();
+
+    const buffered = await observeRuntimeEvent(second.events, "same Session change", (event) =>
+      event.sequence === change.sequence ? event : undefined,
+    );
+    expect(buffered).toMatchObject({ type: topic, sessionIds: [session.id] });
+  });
+
+  it("releases a component subscription when the initial read throws", async () => {
+    let openings = 0;
+    const client = fixture.createRuntimeClient((input, init) => {
+      openings++;
+      return fetch(input, init);
+    });
+    const controller = new AbortController();
+    const request: RuntimeSubscribeRequest = { topics: ["sessions.changed"] };
+    const failure = new Error("initial read failed");
+    try {
+      await expect(
+        watchRuntimeTopics(client, request, controller.signal, () => {
+          throw failure;
+        }),
+      ).rejects.toBe(failure);
+      const replacement = await watchRuntimeEvents(client, request);
+      expect(openings).toBe(2);
+      await replacement.close();
+    } finally {
+      controller.abort();
+      await client.close();
     }
   });
 

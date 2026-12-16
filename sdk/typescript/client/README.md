@@ -47,6 +47,7 @@ in the Flame repository to change generated contracts.
 - Keep a visual diff's baseline, patch, manifest, truncation and budget
   together. An empty truncated manifest can mean no complete file fit.
 - `runtimeEvents.subscribe` can share a connection for negotiated topics.
+  Each subscriber receives its own event data, including nested resource IDs.
   Filtered events retain their source sequence numbers, so gaps can be
   expected. The client verifies continuity before filtering. File watches
   have dedicated connections. Abort or return the iterator to unsubscribe.

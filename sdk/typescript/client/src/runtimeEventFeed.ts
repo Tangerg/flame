@@ -69,16 +69,15 @@ class Subscriber {
   };
 
   deliver(event: RuntimeEvent): boolean {
-    const routed = this.#route(event);
-    return routed === undefined || this.#channel.tryPush({ ...routed });
-  }
-
-  #route(event: RuntimeEvent): RuntimeEvent | undefined {
-    if (event.type !== "resync") return this.topics.has(event.type) ? event : undefined;
-    const missed = event.topics.filter((topic) => this.topics.has(topic));
-    return missed.length > 0
-      ? { type: "resync", sequence: event.sequence, topics: missed }
-      : undefined;
+    if (event.type === "resync") {
+      const topics = event.topics.filter((topic) => this.topics.has(topic));
+      return (
+        topics.length === 0 ||
+        this.#channel.tryPush({ type: "resync", sequence: event.sequence, topics })
+      );
+    }
+    // Each observer owns its event, including nested IDs and resource scopes.
+    return !this.topics.has(event.type) || this.#channel.tryPush(structuredClone(event));
   }
 }
 

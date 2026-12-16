@@ -73,7 +73,9 @@ Use `locale` with `useTranslator` and formatters for mounted content.
 - `observeRuntimeSnapshot(context, request, read, failed)` subscribes before
   reading. Return its disposer from the effect. If opening fails, it still
   requests a read and reports the subscription error separately. Use
-  `watchRuntimeTopics` when work requires a live subscription. Use one
+  `watchRuntimeTopics` when work requires a live subscription. The client
+  selects the topics at subscription time. If the initial callback throws,
+  the observer releases its subscription before propagating the error. Use one
   `CursorPager` per captured query, `move` for navigation and `refresh` for
   invalidation.
 
