@@ -259,10 +259,10 @@ func (e *Effects) reconcileEventCommit(
 	ctx context.Context,
 	commit runs.EventCommit,
 ) (bool, error) {
-	if publication := commit.ResultPublication; publication != nil {
+	if receipt, ok := commit.ResultReceipt(); ok {
 		reconcileCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), runCommitReconciliationTimeout)
 		defer cancel()
-		return e.runState.ResultPublicationCommitted(reconcileCtx, commit.SessionID, commit.RunID, commit.SegmentID, publication.ID, publication.Digest)
+		return e.runState.ResultPublicationCommitted(reconcileCtx, commit.SessionID, commit.RunID, commit.SegmentID, receipt)
 	}
 
 	return e.reconcileRunCommit(

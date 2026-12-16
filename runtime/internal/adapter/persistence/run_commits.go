@@ -2,15 +2,12 @@ package persistence
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 func (r *RunStore) RecordRunCommit(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, commitID runs.CommitID) error {
@@ -130,91 +127,4 @@ func validateWaitingRunCommitIdentity(sessionID identity.SessionID, runID identi
 		return fmt.Errorf("sqlite: verify waiting Run commit: %w", err)
 	}
 	return nil
-}
-
-func (r *RunStore) ResultPublicationCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, publicationID, digest string) (bool, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) (bool, error) {
-		if err := r.RequireActiveSegment(ctx, sessionID, runID, segmentID); err != nil {
-			return false, err
-		}
-		var storedSession identity.SessionID
-		var storedSegment, storedDigest string
-		var storedRun identity.RunID
-		err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT session_id, run_id, segment_id, digest FROM result_publications WHERE publication_id = ?`, publicationID).Scan(&storedSession, &storedRun, &storedSegment, &storedDigest)
-		if errors.Is(err, sql.ErrNoRows) {
-			return false, nil
-		}
-		if err != nil {
-			return false, fmt.Errorf("sqlite: read result publication: %w", err)
-		}
-		if storedSession != sessionID || storedRun != runID || storedSegment != segmentID.String() || storedDigest != digest {
-			return false, errors.New("sqlite: result publication identity conflicts with stored content or owner")
-		}
-		return true, nil
-	})
-}
-
-func (r *RunStore) RecordResultPublication(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, publicationID, digest string, results []chat.ToolResult) error {
-	return r.db.write(ctx, func(ctx context.Context) error {
-		if err := r.RequireActiveSegment(ctx, sessionID, runID, segmentID); err != nil {
-			return err
-		}
-		if err := runs.ValidateInvocation(publicationID); err != nil {
-			return err
-		}
-		if digest == "" {
-			return errors.New("sqlite: result publication digest is required")
-		}
-		for _, result := range results {
-			if err := result.Validate(); err != nil {
-				return fmt.Errorf("sqlite: exact tool result: %w", err)
-			}
-		}
-		encoded, err := encodeStoredJSON(results)
-		if err != nil {
-			return fmt.Errorf("sqlite: encode exact tool results: %w", err)
-		}
-		_, err = r.db.connection(ctx).ExecContext(ctx, `INSERT INTO result_publications(publication_id, digest, session_id, run_id, segment_id, source_message_seq, model_results)
- VALUES (?, ?, ?, ?, ?, (SELECT max(seq) FROM messages WHERE session_id = ?), ?)`, publicationID, digest, sessionID, runID, segmentID, sessionID, string(encoded))
-		if err != nil {
-			return fmt.Errorf("sqlite: record result publication: %w", err)
-		}
-		return nil
-	})
-}
-
-func (r *RunStore) UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]chat.ToolResult, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]chat.ToolResult, error) {
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `SELECT model_results FROM result_publications
- WHERE session_id = ? AND run_id = ? AND (model_results IS NULL OR source_message_seq = (SELECT max(seq) FROM messages WHERE session_id = ?))
- ORDER BY publication_id`, sessionID, runID, sessionID)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: read unpublished tool results: %w", err)
-		}
-		defer rows.Close()
-		var results []chat.ToolResult
-		for rows.Next() {
-			var encoded sql.NullString
-			if err := rows.Scan(&encoded); err != nil {
-				return nil, fmt.Errorf("sqlite: scan unpublished tool results: %w", err)
-			}
-			if !encoded.Valid {
-				return nil, errors.New("sqlite: run has publication receipts without exact tool result evidence; terminal conversation cannot be reconstructed")
-			}
-			var batch []chat.ToolResult
-			if err := decodeStoredJSON([]byte(encoded.String), &batch); err != nil {
-				return nil, fmt.Errorf("sqlite: decode unpublished tool results: %w", err)
-			}
-			for _, result := range batch {
-				if err := result.Validate(); err != nil {
-					return nil, fmt.Errorf("sqlite: stored unpublished tool result: %w", err)
-				}
-			}
-			results = append(results, batch...)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: iterate unpublished tool results: %w", err)
-		}
-		return results, nil
-	})
 }

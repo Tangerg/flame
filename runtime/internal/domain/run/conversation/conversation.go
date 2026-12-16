@@ -14,10 +14,6 @@ var (
 	ErrNotEmpty = errors.New("conversation: seed requires an empty conversation")
 )
 
-type Conversation struct {
-	messages []chat.Message
-}
-
 func ValidateMessages(messages []chat.Message) error {
 	for index, message := range messages {
 		if err := message.Validate(); err != nil {
@@ -27,87 +23,25 @@ func ValidateMessages(messages []chat.Message) error {
 	return nil
 }
 
-func New(messages []chat.Message) (Conversation, error) {
-	if err := ValidateMessages(messages); err != nil {
-		return Conversation{}, err
-	}
-	owned := make([]chat.Message, len(messages))
-	for index, message := range messages {
-		owned[index] = message.Clone()
-	}
-	return Conversation{messages: owned}, nil
-}
-
-func (c Conversation) Messages() []chat.Message {
-	out := make([]chat.Message, len(c.messages))
-	for index, message := range c.messages {
-		out[index] = message.Clone()
-	}
-	return out
-}
-
-func (c Conversation) Count() int { return len(c.messages) }
-
-func (c Conversation) Append(messages ...chat.Message) (Conversation, error) {
-	addition, err := New(messages)
-	if err != nil {
-		return Conversation{}, err
-	}
-	combined := make([]chat.Message, 0, len(c.messages)+len(addition.messages))
-	combined = append(combined, c.messages...)
-	combined = append(combined, addition.messages...)
-	return Conversation{messages: combined}, nil
-}
-
-func (c Conversation) HasOpenToolCalls() bool { return !indexOpenToolCalls(c.messages).empty() }
-
-func (c Conversation) CloseOpenToolCalls(result string) (Conversation, []chat.Message, error) {
-	return c.CloseOpenToolCallsWithResults(result, nil)
-}
-
-func (c Conversation) CloseOpenToolCallsWithResults(
-	result string,
-	completed []chat.ToolResult,
-) (Conversation, []chat.Message, error) {
-	openCalls := indexOpenToolCalls(c.messages)
-	knownResults, err := newCompletedToolResults(completed)
-	if err != nil {
-		return Conversation{}, nil, err
-	}
-	if openCalls.empty() && knownResults.empty() {
-		return c, nil, nil
-	}
-	results, err := openCalls.close(result, knownResults)
-	if err != nil {
-		return Conversation{}, nil, err
-	}
-	if len(results) == 0 {
-		return c, nil, nil
-	}
-	appended := []chat.Message{chat.NewToolMessage(results...)}
-	closed, err := c.Append(appended...)
-	if err != nil {
-		return Conversation{}, nil, err
-	}
-	return closed, appended, nil
-}
-
-type openToolCalls struct {
+type OpenToolCalls struct {
 	ordered []chat.ToolCall
 	current map[string]int
 }
 
-func indexOpenToolCalls(messages []chat.Message) *openToolCalls {
-	calls := &openToolCalls{current: make(map[string]int)}
+func FindOpenToolCalls(messages []chat.Message) (*OpenToolCalls, error) {
+	if err := ValidateMessages(messages); err != nil {
+		return nil, err
+	}
+	calls := &OpenToolCalls{current: make(map[string]int)}
 	for _, message := range messages {
 		for _, part := range message.Parts {
 			calls.observe(part)
 		}
 	}
-	return calls
+	return calls, nil
 }
 
-func (calls *openToolCalls) observe(part chat.Part) {
+func (calls *OpenToolCalls) observe(part chat.Part) {
 	if call := part.ToolCall; call != nil {
 		calls.open(*call)
 	}
@@ -116,7 +50,7 @@ func (calls *openToolCalls) observe(part chat.Part) {
 	}
 }
 
-func (calls *openToolCalls) open(call chat.ToolCall) {
+func (calls *OpenToolCalls) open(call chat.ToolCall) {
 	if _, alreadyOpen := calls.current[call.ID]; alreadyOpen {
 		return
 	}
@@ -124,12 +58,13 @@ func (calls *openToolCalls) open(call chat.ToolCall) {
 	calls.ordered = append(calls.ordered, call)
 }
 
-func (calls *openToolCalls) empty() bool { return len(calls.current) == 0 }
+func (calls *OpenToolCalls) Empty() bool { return len(calls.current) == 0 }
 
-func (calls *openToolCalls) close(
-	fallback string,
-	completed completedToolResults,
-) ([]chat.ToolResult, error) {
+func (calls *OpenToolCalls) Close(fallback string, resultsFromTools []chat.ToolResult) ([]chat.Message, error) {
+	completed, err := newCompletedToolResults(resultsFromTools)
+	if err != nil {
+		return nil, err
+	}
 	results := make([]chat.ToolResult, 0, len(calls.current))
 	for position, unresolved := range calls.ordered {
 		if opened, present := calls.current[unresolved.ID]; !present || opened != position {
@@ -141,14 +76,21 @@ func (calls *openToolCalls) close(
 		}
 		results = append(results, result)
 	}
-	if id, unexpected := completed.first(); unexpected {
+	for id := range completed {
 		return nil, fmt.Errorf(
 			"%w: completed ToolResult %q has no unresolved ToolCall",
 			errInvalid,
 			id,
 		)
 	}
-	return results, nil
+	if len(results) == 0 {
+		return nil, nil
+	}
+	message := chat.NewToolMessage(results...)
+	if err := message.Validate(); err != nil {
+		return nil, fmt.Errorf("%w: closing Tool message: %w", errInvalid, err)
+	}
+	return []chat.Message{message}, nil
 }
 
 type completedToolResults map[string]chat.ToolResult
@@ -167,8 +109,6 @@ func newCompletedToolResults(results []chat.ToolResult) (completedToolResults, e
 	}
 	return completed, nil
 }
-
-func (results completedToolResults) empty() bool { return len(results) == 0 }
 
 func (results completedToolResults) resolve(
 	call chat.ToolCall,
@@ -191,11 +131,4 @@ func (results completedToolResults) resolve(
 		ID: call.ID, Name: call.Name,
 		Output: toolcontract.NewTextOutput(fallback), IsError: true,
 	}, nil
-}
-
-func (results completedToolResults) first() (string, bool) {
-	for id := range results {
-		return id, true
-	}
-	return "", false
 }

@@ -10,25 +10,25 @@ import (
 )
 
 func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) error {
-	if err := e.runState.RequireActiveSegment(ctx, commit.SessionID, commit.RunID, commit.SegmentID); err != nil {
+	if receipt, ok := commit.ResultReceipt(); ok {
+		applied, err := e.runState.ResultPublicationCommitted(ctx, commit.SessionID, commit.RunID, commit.SegmentID, receipt)
+		if err != nil || applied {
+			return err
+		}
+	} else if err := e.runState.RequireActiveSegment(ctx, commit.SessionID, commit.RunID, commit.SegmentID); err != nil {
 		return fmt.Errorf("segment: require active event Segment: %w", err)
-	}
-	if applied, err := e.resultPublicationApplied(ctx, commit); err != nil || applied {
-		return err
 	}
 	commit, err := e.closeTerminalConversation(ctx, commit)
 	if err != nil {
 		return err
 	}
-	// One transaction writes these in order; later steps read what earlier
-	// ones wrote.
+	// The Tool result must capture the source message before the round appends its feedback.
 	for _, apply := range []func(context.Context, runs.EventCommit) error{
-		e.recordResultPublication,
 		e.applyCompaction,
 		e.applyItems,
+		e.applyToolInvocations,
 		e.applyConversation,
 		e.applyModelInvocations,
-		e.applyToolInvocations,
 		e.applyProgress,
 		e.applyState,
 		recordChildCancellation,
@@ -39,14 +39,6 @@ func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) erro
 		}
 	}
 	return nil
-}
-
-func (e *Effects) resultPublicationApplied(ctx context.Context, commit runs.EventCommit) (bool, error) {
-	publication := commit.ResultPublication
-	if publication == nil {
-		return false, nil
-	}
-	return e.runState.ResultPublicationCommitted(ctx, commit.SessionID, commit.RunID, commit.SegmentID, publication.ID, publication.Digest)
 }
 
 func (e *Effects) closeTerminalConversation(ctx context.Context, commit runs.EventCommit) (runs.EventCommit, error) {
@@ -67,14 +59,6 @@ func (e *Effects) closeTerminalConversation(ctx context.Context, commit runs.Eve
 	}
 	commit.ConversationMessages = append(commit.ConversationMessages, closure...)
 	return commit, nil
-}
-
-func (e *Effects) recordResultPublication(ctx context.Context, commit runs.EventCommit) error {
-	publication := commit.ResultPublication
-	if publication == nil {
-		return nil
-	}
-	return e.runState.RecordResultPublication(ctx, commit.SessionID, commit.RunID, commit.SegmentID, publication.ID, publication.Digest, commit.ToolResults)
 }
 
 func (e *Effects) applyCompaction(ctx context.Context, commit runs.EventCommit) error {

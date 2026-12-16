@@ -111,9 +111,9 @@ func (r *runTreeOwner) finishChildCancellationLocked(attempt *childCancellation)
 func (r *runTreeOwner) classifyChildCancellationTool(
 	parentRunID identity.RunID,
 	itemID identity.ItemID,
-	event ToolCallFinished,
+	event ToolPresentation,
 	prior []EventCommit,
-) ToolCallFinished {
+) ToolPresentation {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	attempt := r.childCancel

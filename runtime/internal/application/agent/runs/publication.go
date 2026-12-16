@@ -294,13 +294,6 @@ func combineAuthoritativeCommit(route *executorRoute, sessionID identity.Session
 			}
 			combined.Compaction = reduced.Commit.Compaction
 		}
-		if reduced.Commit.ResultPublication != nil {
-			if combined.ResultPublication != nil {
-				return EventCommit{}, errors.New("runs: repeated result publication")
-			}
-			combined.ResultPublication = new(*reduced.Commit.ResultPublication)
-			combined.ToolResults = cloneToolResults(reduced.Commit.ToolResults)
-		}
 		if reduced.Commit.ExecutionContext != nil {
 			if combined.ExecutionContext != nil {
 				return EventCommit{}, errors.New("runs: repeated execution context")

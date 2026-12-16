@@ -276,7 +276,7 @@ func (i *interactionSession) projectSettledToolResults(ctx context.Context, tree
 		if len(projections) > 0 && round.Complete() {
 			last := &projections[len(projections)-1]
 			for _, entry := range round.Entries() {
-				last.committed.ModelResults = append(last.committed.ModelResults, entry.Result.Clone())
+				last.committed.RoundResults = append(last.committed.RoundResults, entry.Result.Clone())
 			}
 		}
 		for _, projection := range projections {
@@ -290,22 +290,12 @@ func (i *interactionSession) projectSettledRound(ctx context.Context, tree scope
 	var projections []toolResultFact
 	var retired []runs.InvocationID
 	for _, entry := range round.Entries() {
-		identity, err := logicalToolCallID(round.ProcessID(), round.ModelCallSequence(), entry.ToolCallIndex, entry.Call.ID, entry.Call.Name)
+		projection, id, err := i.pendingToolResult(ctx, round.ProcessID(), round.ModelCallSequence(), entry)
 		if err != nil {
 			return nil, nil, err
 		}
-		// Durable receipts precede metadata lookup: overlapping cuts may
-		// contain results whose presentation data was already retired.
-		publication, err := resultPublication(identity, entry)
-		if err != nil {
-			return nil, nil, err
-		}
-		committed, err := i.executionTrees.ExecutionResultCommitted(ctx, i.start.SessionID, publication)
-		if err != nil {
-			return nil, nil, err
-		}
-		retired = append(retired, identity)
-		if committed {
+		retired = append(retired, id)
+		if projection == nil {
 			continue
 		}
 		failedChild, failed, err := i.failedChildPublication(tree, round.ProcessID(), round.ModelCallSequence(), entry.Call)
@@ -315,11 +305,7 @@ func (i *interactionSession) projectSettledRound(ctx context.Context, tree scope
 		if failed {
 			fact.Children = append(fact.Children, failedChild)
 		}
-		projection, err := i.toolResultProjection(round.ProcessID(), round.ModelCallSequence(), entry)
-		if err != nil {
-			return nil, nil, err
-		}
-		projections = append(projections, projection)
+		projections = append(projections, *projection)
 	}
 	return projections, retired, nil
 }
@@ -341,7 +327,7 @@ func orderExecutionFacts(tree scoperun.Log, facts []runs.ExecutorEvent) {
 		}
 		rank := func(payload any) int {
 			switch payload.(type) {
-			case runs.ToolResultsCommitted:
+			case runs.ToolResultCommitted:
 				return 0
 			default:
 				return 1

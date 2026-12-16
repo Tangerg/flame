@@ -247,21 +247,21 @@ func (r *reducer) admitToolStart(e ToolCallStarted) error {
 	return nil
 }
 
-func (r *reducer) toolStart(e ToolCallStarted) ([]reduction, error) {
+func (r *reducer) toolStart(e ToolCallStarted) (*openTool, []reduction, error) {
 	if err := r.admitToolStart(e); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// The step number previews the Run's accounting, so it counts the same thing
 	// the committed metrics do. Reporting the segment's own count would make a
 	// resumed Run appear to start over at step 1.
 	metrics, err := r.metrics()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	invocation := transcript.ToolInvocation{Name: e.ToolName, Title: e.Title, Source: e.Source, Input: e.Input}
 	item, reused, err := r.reuseOrCreateToolItem(e.CallID, invocation, e.SafetyClass)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	step := metrics.Steps()
 	out := []reduction{{Event: SegmentProgressed{Progress: Progress{
@@ -283,21 +283,21 @@ func (r *reducer) toolStart(e ToolCallStarted) ([]reduction, error) {
 	if !reused {
 		start, err := newToolItemStart(ref.item)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		out = append(out, reduction{Event: ItemStarted{Item: start}})
 	}
 	if _, rejected := e.Input.Rejected(); !rejected {
 		delta, err := newToolArgumentsItemDelta(e.Input.Arguments().Canonical())
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		out = append(out, reduction{Event: ItemChanged{
 			ItemID: ref.item.ID(),
 			Delta:  delta,
 		}})
 	}
-	return out, nil
+	return ref, out, nil
 }
 
 func (r *reducer) openToolItemID(callID string) (flameidentity.ItemID, bool) {
@@ -328,40 +328,7 @@ func (r *reducer) spawningItem(sourceCallID string) (transcript.Item, error) {
 	return match.item, nil
 }
 
-func (r *reducer) toolEnd(e ToolCallFinished) ([]reduction, []ToolInvocationCommit, error) {
-	if err := ValidateInvocation(e.CallID); err != nil {
-		return nil, nil, err
-	}
-	ref, ok := r.tools.get(e.CallID)
-	if !ok {
-		return nil, nil, fmt.Errorf("tool call %q ended without an open start", e.CallID)
-	}
-	if ref.modelCallSequence > 0 {
-		if e.ModelResult == nil {
-			return nil, nil, errors.New("model-attributed Tool completion requires its exact model result")
-		}
-		if err := e.ModelResult.Validate(); err != nil {
-			return nil, nil, err
-		}
-		call, _ := ref.item.ToolCall()
-		if e.ModelResult.ID != ref.sourceCallID || e.ModelResult.Name != call.Invocation.Name {
-			return nil, nil, errors.New("model-attributed Tool result differs from its source call")
-		}
-	}
-	r.endToolAttempt(ref)
-	events, err := r.completeTool(ref, e)
-	if err != nil {
-		return nil, nil, err
-	}
-	r.tools.remove(ref.callID)
-	var invocations []ToolInvocationCommit
-	if ref.modelCallSequence > 0 {
-		invocations = []ToolInvocationCommit{{CallID: ref.callID, ItemID: ref.item.ID(), SegmentID: r.cfg.Opened.ActiveSegmentID(), State: ToolInvocationCompleted, StartedAt: ref.attemptStartedAt, FinishedAt: ref.finishedAt}}
-	}
-	return events, invocations, nil
-}
-
-func (r *reducer) completeTool(ref *openTool, e ToolCallFinished) ([]reduction, error) {
+func (r *reducer) completeTool(ref *openTool, e ToolPresentation) ([]reduction, error) {
 	var out []reduction
 	if e.OutputText != "" {
 		delta, err := newToolOutputItemDelta(e.OutputText)

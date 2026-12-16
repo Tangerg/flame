@@ -31,22 +31,23 @@ func TestProtocolContinuesWaitingTreeBesideCompletedSiblingAfterRestart(t *testi
 	completed := chat.ToolCall{ID: "delegate_b", Name: "delegate_task", Arguments: `{"summary":"B","instructions":"completed sibling B"}`}
 	separator := chat.ToolCall{ID: "read_between_batches", Name: "get_goal", Arguments: `{}`}
 	for _, test := range []struct {
-		name          string
-		calls         []chat.ToolCall
-		cancelWaiting bool
+		name         string
+		calls        []chat.ToolCall
+		cancelTarget string
 	}{
+		{name: "cancel root after a partial round", calls: []chat.ToolCall{waiting, completed}, cancelTarget: "root"},
 		{name: "answer with completed successor", calls: []chat.ToolCall{waiting, completed}},
 		{name: "answer with completed predecessor", calls: []chat.ToolCall{completed, waiting}},
 		{name: "answer with completed earlier batch", calls: []chat.ToolCall{completed, separator, waiting}},
-		{name: "cancel with completed earlier batch", calls: []chat.ToolCall{completed, separator, waiting}, cancelWaiting: true},
-		{name: "cancel with completed successor", calls: []chat.ToolCall{waiting, completed}, cancelWaiting: true},
-		{name: "cancel with completed predecessor", calls: []chat.ToolCall{completed, waiting}, cancelWaiting: true},
+		{name: "cancel with completed earlier batch", calls: []chat.ToolCall{completed, separator, waiting}, cancelTarget: "child"},
+		{name: "cancel with completed successor", calls: []chat.ToolCall{waiting, completed}, cancelTarget: "child"},
+		{name: "cancel with completed predecessor", calls: []chat.ToolCall{completed, waiting}, cancelTarget: "child"},
 	} {
-		t.Run(test.name, func(t *testing.T) { testProtocolSiblingRestart(t, test.calls, test.cancelWaiting) })
+		t.Run(test.name, func(t *testing.T) { testProtocolSiblingRestart(t, test.calls, test.cancelTarget) })
 	}
 }
 
-func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, cancelWaiting bool) {
+func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, cancelTarget string) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	releaseA := make(chan struct{})
@@ -117,14 +118,26 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	}
 	wantCalls := int32(5)
 	canceledRunID := ""
-	if cancelWaiting {
+	switch cancelTarget {
+	case "root":
+		if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: started.RunID, Reason: "stop the tree"}); err != nil {
+			t.Fatal(err)
+		}
+		archive, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertPartialRoundAfterCancellation(t, archive.Artifact, expectedResults)
+		canceledRunID = pending.Data[0].Interrupts[0].RunID
+		wantCalls = 3
+	case "child":
 		canceledRunID = pending.Data[0].Interrupts[0].RunID
 		if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: canceledRunID, Reason: "skip sibling A"}); err != nil {
 			t.Fatal(err)
 		}
 		waitForProtocolRunTerminal(t, ctx, api, started.RunID)
 		wantCalls = 4
-	} else {
+	case "":
 		_, resumedEvents, err := api.ResumeRun(ctx, protocol.ResumeRunRequest{
 			RunID: started.RunID,
 			Responses: []protocol.InterruptResponse{{
@@ -140,6 +153,8 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 				t.Fatalf("completed sibling B emitted a new event after restart: %+v", event)
 			}
 		}
+	default:
+		t.Fatalf("unknown cancellation target %q", cancelTarget)
 	}
 	finished, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, IncludeDescendants: true})
 	if err != nil {
@@ -150,7 +165,7 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	}
 	for _, value := range finished.Data {
 		wantOutcome := runoutcome.Completed
-		if value.ID == canceledRunID {
+		if value.ID == canceledRunID || (cancelTarget == "root" && value.ID == started.RunID) {
 			wantOutcome = runoutcome.Canceled
 		}
 		if value.Status != protocol.RunStatusFinished || value.Outcome == nil || value.Outcome.Type != wantOutcome {
@@ -171,6 +186,29 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	pending, err = api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 0 {
 		t.Fatalf("completed tree still has pending input: %+v, %v", pending, err)
+	}
+}
+
+func assertPartialRoundAfterCancellation(t *testing.T, artifact *protocol.SessionArtifact, expected []string) {
+	t.Helper()
+	var results []chat.ToolResult
+	for _, raw := range artifact.Messages {
+		var message chat.Message
+		if err := json.Unmarshal(raw, &message); err != nil {
+			t.Fatal(err)
+		}
+		for _, part := range message.Parts {
+			if part.ToolResult != nil {
+				results = append(results, *part.ToolResult)
+			}
+		}
+	}
+	if len(results) != 2 || results[0].ID != expected[0] || !results[0].IsError || results[1].ID != expected[1] || results[1].IsError {
+		t.Fatalf("root cancellation lost or duplicated the ordered Tool results: %+v", results)
+	}
+	text, _ := results[1].Output.Text()
+	if !strings.Contains(text, "sibling B completed") {
+		t.Fatalf("root cancellation replaced the completed sibling's result: %q", text)
 	}
 }
 

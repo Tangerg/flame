@@ -272,11 +272,11 @@ func (i *interactionSession) verifySettledTools(ctx context.Context, tree scoper
 			if _, required := unverified[identity.String()]; !required {
 				continue
 			}
-			publication, err := resultPublication(identity, entry)
+			receipt, err := resultReceipt(identity, entry)
 			if err != nil {
 				return err
 			}
-			committed, err := i.executionTrees.ExecutionResultCommitted(ctx, i.scope.SessionID, publication)
+			committed, err := i.executionTrees.ExecutionResultCommitted(ctx, i.scope.SessionID, receipt)
 			if err != nil {
 				return err
 			}

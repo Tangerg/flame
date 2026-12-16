@@ -158,9 +158,7 @@ func (t ToolCallStarted) MatchesCapturedRef(ref tool.Ref) bool {
 	return ref.MatchesPublishedName(t.ToolName) && (t.Source == (tool.Ref{}) || t.Source == ref)
 }
 
-type ToolCallFinished struct {
-	CallID       string
-	ModelResult  *corechat.ToolResult
+type ToolPresentation struct {
 	Result       *tool.Result
 	Offload      *transcript.ToolResultOffload
 	OutputText   string
@@ -308,10 +306,7 @@ type UserInputsApplied struct {
 	Inputs []AppliedUserInput
 }
 
-func (t ToolCallFinished) clone() ToolCallFinished {
-	if t.ModelResult != nil {
-		t.ModelResult = new(t.ModelResult.Clone())
-	}
+func (t ToolPresentation) clone() ToolPresentation {
 	if t.Result != nil {
 		t.Result = new(*t.Result)
 	}

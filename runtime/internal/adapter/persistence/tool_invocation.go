@@ -103,14 +103,25 @@ func (t *ToolInvocationStore) complete(ctx context.Context, sessionID identity.S
 		if err := instant.Validate(invocation.StartedAt, invocation.FinishedAt); err != nil {
 			return fmt.Errorf("sqlite: Tool invocation times: %w", err)
 		}
+		publication := invocation.Publication
+		encoded, err := encodeStoredJSON(publication.ModelResult)
+		if err != nil {
+			return fmt.Errorf("sqlite: encode exact Tool result: %w", err)
+		}
 		result, err := t.db.connection(ctx).ExecContext(ctx, `
-		INSERT INTO tool_invocations(call_id, item_id, session_id, run_id, segment_id, state, started_at, finished_at)
-		SELECT ?, ?, session_id, run_id, ?, ?, ?, ? FROM runs
-		WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?
-		ON CONFLICT(call_id, segment_id) DO UPDATE SET state = excluded.state, finished_at = excluded.finished_at
+		INSERT INTO tool_invocations(call_id, item_id, session_id, run_id, segment_id, state, started_at, finished_at,
+			result_digest, model_result, source_message_seq)
+		SELECT ?, ?, session_id, run_id, ?, ?, ?, ?, ?, ?,
+			(SELECT max(seq) FROM messages WHERE messages.session_id = runs.session_id)
+		FROM runs WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?
+		ON CONFLICT(call_id, segment_id) DO UPDATE SET
+			state = excluded.state, finished_at = excluded.finished_at,
+			result_digest = excluded.result_digest, model_result = excluded.model_result,
+			source_message_seq = excluded.source_message_seq
 		WHERE tool_invocations.state = ? AND tool_invocations.item_id = excluded.item_id
 		AND tool_invocations.session_id = excluded.session_id AND tool_invocations.run_id = excluded.run_id
-		AND tool_invocations.started_at = excluded.started_at`, invocation.CallID, invocation.ItemID, invocation.SegmentID, string(runs.ToolInvocationCompleted), invocation.StartedAt.UTC().UnixNano(), invocation.FinishedAt.UTC().UnixNano(), sessionID, runID, string(rundomain.Running), invocation.SegmentID, string(runs.ToolInvocationStarted))
+		AND tool_invocations.started_at = excluded.started_at`, invocation.CallID, invocation.ItemID, invocation.SegmentID, string(runs.ToolInvocationCompleted), invocation.StartedAt.UTC().UnixNano(), invocation.FinishedAt.UTC().UnixNano(),
+			publication.Digest.String(), string(encoded), sessionID, runID, string(rundomain.Running), invocation.SegmentID, string(runs.ToolInvocationStarted))
 		if err != nil {
 			return fmt.Errorf("sqlite: complete Tool invocation %q: %w", invocation.CallID, err)
 		}

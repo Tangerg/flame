@@ -22,19 +22,18 @@ func TerminalConversation(
 	messages []corechat.Message,
 	ending run.Ending,
 ) ([]corechat.Message, error) {
-	history, err := conversation.New(messages)
+	open, err := conversation.FindOpenToolCalls(messages)
 	if err != nil {
 		return nil, err
 	}
-	if !history.HasOpenToolCalls() {
+	if open.Empty() {
 		return nil, nil
 	}
 	completed, err := publications.UnpublishedToolResults(ctx, sessionID, runID)
 	if err != nil {
 		return nil, fmt.Errorf("runs: read exact Tool results for terminal Run %q: %w", runID, err)
 	}
-	_, appended, err := history.CloseOpenToolCallsWithResults(terminalToolResult(ending), completed)
-	return appended, err
+	return open.Close(terminalToolResult(ending), completed)
 }
 
 func terminalToolResult(ending run.Ending) string {

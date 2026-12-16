@@ -11,7 +11,7 @@ type Compaction struct {
 	expectedCount int
 	cutoff        int
 	prefixAfter   int
-	replacement   Conversation
+	replacement   []chat.Message
 }
 
 func NewCompaction(expectedCount, cutoff, prefixAfter int, messages []chat.Message) (Compaction, error) {
@@ -27,22 +27,21 @@ func NewCompaction(expectedCount, cutoff, prefixAfter int, messages []chat.Messa
 	case cutoff > 0 && prefixAfter == 0:
 		return Compaction{}, errors.New("conversation: folded compaction requires a replacement prefix")
 	}
-	replacement, err := New(messages)
-	if err != nil {
+	if err := ValidateMessages(messages); err != nil {
 		return Compaction{}, err
 	}
 	wantCount := prefixAfter + expectedCount - cutoff
-	if replacement.Count() != wantCount {
+	if len(messages) != wantCount {
 		return Compaction{}, fmt.Errorf(
 			"conversation: compaction replacement has %d messages, want %d",
-			replacement.Count(), wantCount,
+			len(messages), wantCount,
 		)
 	}
 	return Compaction{
 		expectedCount: expectedCount,
 		cutoff:        cutoff,
 		prefixAfter:   prefixAfter,
-		replacement:   replacement,
+		replacement:   cloneMessages(messages),
 	}, nil
 }
 
@@ -65,4 +64,12 @@ func (c Compaction) RebaseMessageMark(mark int) (int, error) {
 func (c Compaction) ExpectedCount() int       { return c.expectedCount }
 func (c Compaction) Cutoff() int              { return c.cutoff }
 func (c Compaction) PrefixAfter() int         { return c.prefixAfter }
-func (c Compaction) Messages() []chat.Message { return c.replacement.Messages() }
+func (c Compaction) Messages() []chat.Message { return cloneMessages(c.replacement) }
+
+func cloneMessages(messages []chat.Message) []chat.Message {
+	cloned := make([]chat.Message, len(messages))
+	for index, message := range messages {
+		cloned[index] = message.Clone()
+	}
+	return cloned
+}

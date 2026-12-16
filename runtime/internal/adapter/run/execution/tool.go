@@ -218,7 +218,7 @@ func (o *observedInteractionTool) capturePreparedTool(ctx context.Context, invoc
 
 type projectedToolResult struct {
 	output       toolcontract.Output
-	presentation toolResultPresentation
+	presentation runs.ToolPresentation
 	failure      *toolcontract.Failure
 }
 
@@ -235,16 +235,16 @@ func (o *observedInteractionTool) projectToolResult(toolName string, output tool
 	}
 	output = modeladapter.WithoutToolResultReferences(output)
 	modelOutput := output
-	presentation := toolResultPresentation{mutatedPaths: mutatedPaths}
+	presentation := runs.ToolPresentation{MutatedPaths: mutatedPaths}
 	if failure == nil || failure.Kind() == toolcontract.FailureKindFailed {
 		var err error
-		modelOutput, presentation.offload, err = o.offloadPolicy.project(toolName, output)
+		modelOutput, presentation.Offload, err = o.offloadPolicy.project(toolName, output)
 		if err != nil {
 			return projectedToolResult{}, fmt.Errorf("execution: project offloaded Tool result: %w", err)
 		}
 	}
 	structuredOutput := modelOutput
-	if presentation.offload != nil && presentation.offload.Ref.ModelOnly {
+	if presentation.Offload != nil && presentation.Offload.Ref.ModelOnly {
 		structuredOutput = output
 	}
 	parsed, present, err := runtimeToolResult(structuredOutput)
@@ -252,8 +252,8 @@ func (o *observedInteractionTool) projectToolResult(toolName string, output tool
 		return projectedToolResult{}, err
 	}
 	if present {
-		parsed, presentation.outputText = o.presenter.Present(o.ref, parsed)
-		presentation.result = &parsed
+		parsed, presentation.OutputText = o.presenter.Present(o.ref, parsed)
+		presentation.Result = &parsed
 	}
 	if failure != nil {
 		// Scope settles a failure from Failure.Output, so the projection goes there.

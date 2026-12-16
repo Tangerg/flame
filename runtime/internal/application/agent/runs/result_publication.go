@@ -1,67 +1,41 @@
 package runs
 
 import (
-	"errors"
-	"fmt"
-
 	scoperun "github.com/Tangerg/scope/agent/run"
-
 	"github.com/Tangerg/scope/core/chat"
 )
 
+type ResultReceipt struct {
+	CallID string
+	Digest scoperun.Digest
+}
+
 type ResultPublication struct {
-	ID     string
-	Digest string
+	Digest      scoperun.Digest
+	ModelResult chat.ToolResult
 }
 
-func (r ResultPublication) Validate() error {
-	if err := ValidateInvocation(r.ID); err != nil {
-		return err
-	}
-	if _, err := scoperun.ParseDigest(r.Digest); err != nil {
-		return fmt.Errorf("runs: result publication digest: %w", err)
-	}
-	return nil
+func (p ResultPublication) clone() ResultPublication {
+	p.ModelResult = p.ModelResult.Clone()
+	return p
 }
 
-type ToolResultsCommitted struct {
+type ToolResultCommitted struct {
 	executionFactBase
+	Start        ToolCallStarted
+	Presentation ToolPresentation
 	Publication  ResultPublication
-	Starts       []ToolCallStarted
-	Results      []ToolCallFinished
-	ModelResults []chat.ToolResult
+	// Only the last new result of a complete round carries its ordered model feedback.
+	RoundResults []chat.ToolResult
 }
 
-func (b ToolResultsCommitted) validate() error {
-	if err := b.Publication.Validate(); err != nil {
-		return err
+func (t ToolResultCommitted) clone() ToolResultCommitted {
+	t.Presentation = t.Presentation.clone()
+	t.Publication = t.Publication.clone()
+	round := make([]chat.ToolResult, len(t.RoundResults))
+	for index, result := range t.RoundResults {
+		round[index] = result.Clone()
 	}
-	if len(b.Results) == 0 || len(b.Starts) != len(b.Results) {
-		return errors.New("runs: result publication requires its complete call set")
-	}
-	sequence := b.Starts[0].ModelCallSequence
-	if sequence == 0 {
-		return errors.New("runs: result publication requires model attribution")
-	}
-	for index, start := range b.Starts {
-		ordered := index == 0 || start.ToolCallIndex > b.Starts[index-1].ToolCallIndex
-		if start.ModelCallSequence != sequence || !ordered || start.CallID != b.Results[index].CallID {
-			return errors.New("runs: result publication call set is not in declared order")
-		}
-	}
-	return nil
-}
-
-func (t ToolResultsCommitted) clone() ToolResultsCommitted {
-	t.Starts = append([]ToolCallStarted(nil), t.Starts...)
-	results := make([]ToolCallFinished, len(t.Results))
-	for index, result := range t.Results {
-		results[index] = result.clone()
-	}
-	t.Results = results
-	t.ModelResults = append([]chat.ToolResult(nil), t.ModelResults...)
-	for index := range t.ModelResults {
-		t.ModelResults[index] = t.ModelResults[index].Clone()
-	}
+	t.RoundResults = round
 	return t
 }

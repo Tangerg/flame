@@ -28,7 +28,7 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 	}
 	for index, result := range pending {
 		if index == len(pending)-1 {
-			result.committed.ModelResults = modelResults
+			result.committed.RoundResults = modelResults
 		}
 		if err := i.commitFact(ctx, result.member, result.committed); err != nil {
 			return err
@@ -88,16 +88,12 @@ func (i *interactionSession) rejectedFeedback(
 			return nil, nil, errors.New("execution: unexecuted Tool proposal has successful feedback")
 		}
 		entry := interaction.ResultEntry{ToolCallIndex: uint32(index), Call: call, Result: result, Disposition: interaction.ResultRejected}
-		projection, err := i.toolResultProjection(process, sequence, entry)
+		projection, _, err := i.pendingToolResult(ctx, process, sequence, entry)
 		if err != nil {
 			return nil, nil, err
 		}
-		committed, err := i.executionTrees.ExecutionResultCommitted(ctx, i.start.SessionID, projection.committed.Publication)
-		if err != nil {
-			return nil, nil, err
-		}
-		if !committed {
-			pending = append(pending, projection)
+		if projection != nil {
+			pending = append(pending, *projection)
 		}
 	}
 	return pending, modelResults, nil

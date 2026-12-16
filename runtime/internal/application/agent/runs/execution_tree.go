@@ -63,7 +63,7 @@ func (u ExecutionTreeUpdate) Admit(current ExecutionTreeHead, recorded bool) (re
 }
 
 type ExecutionTreeStore interface {
-	ExecutionResultCommitted(context.Context, identity.SessionID, ResultPublication) (bool, error)
+	ExecutionResultCommitted(context.Context, identity.SessionID, ResultReceipt) (bool, error)
 	LoadExecutionTree(context.Context, identity.SessionID, string) (ExecutionTreeHead, bool, error)
 	ReadExecutionEntries(context.Context, ExecutionTreeHead, scoperun.LSN) ([]scoperun.Entry, error)
 	SaveExecutionTree(context.Context, ExecutionTreeUpdate) error
@@ -160,7 +160,7 @@ func (e ExecutionTreeSettled) clone() (ExecutionTreeSettled, bool) {
 	for index := range e.Facts {
 		var fact ExecutionFact
 		switch value := e.Facts[index].Payload.(type) {
-		case ToolResultsCommitted:
+		case ToolResultCommitted:
 			fact = value
 		case SegmentEnded:
 			fact = value

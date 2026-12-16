@@ -174,8 +174,8 @@ func (r *reducer) reduceFact(ev ExecutionFact) (factReduction, error) {
 		return r.startToolCall(e)
 	case ToolCallPrepared:
 		return r.prepareToolCall(e)
-	case ToolResultsCommitted:
-		return r.finishToolResults(e)
+	case ToolResultCommitted:
+		return r.finishToolResult(e)
 	case UserInputsApplied:
 		return r.applyUserInputs(e)
 	case PlanUpdated:

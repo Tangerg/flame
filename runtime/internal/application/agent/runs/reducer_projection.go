@@ -23,8 +23,6 @@ type reductionBatch struct {
 
 type factReduction struct {
 	executionContext     *ExecutorCheckpoint
-	resultPublication    *ResultPublication
-	toolResults          []corechat.ToolResult
 	events               []reduction
 	items                []transcript.Item
 	parkCommit           *EventCommit
@@ -62,7 +60,7 @@ func (r *reducer) settleItem(settlement transcript.Replacement, paths []string) 
 
 func (r *reducer) projectFact(fact factReduction) (reductionBatch, error) {
 	batch := reductionBatch{events: r.fenceFinalPlan(fact.events), parkCommit: fact.parkCommit}
-	ordinary := len(fact.items) != 0 || fact.resultPublication != nil || fact.executionContext != nil
+	ordinary := len(fact.items) != 0 || fact.executionContext != nil
 	observed := len(fact.conversationMessages) != 0 || len(fact.modelInvocations) != 0 || len(fact.toolInvocations) != 0 || fact.progress != nil
 	if ordinary || observed {
 		if len(batch.events) == 0 || (ordinary && batch.parkCommit != nil) {
@@ -82,8 +80,6 @@ func (r *reducer) projectFact(fact factReduction) (reductionBatch, error) {
 		commit.ConversationMessages = appendClonedMessages(commit.ConversationMessages, fact.conversationMessages...)
 		commit.Progress = fact.progress
 		commit.ExecutionContext = fact.executionContext
-		commit.ResultPublication = fact.resultPublication
-		commit.ToolResults = fact.toolResults
 	}
 	if err := validateReductionBatch(batch); err != nil {
 		return reductionBatch{}, err

@@ -129,7 +129,7 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 		s.fail(errors.New("runs: durable compaction requires a commit receipt"))
 		return false
 	}
-	if _, unacknowledged := executionFact.(ToolResultsCommitted); unacknowledged {
+	if _, unacknowledged := executionFact.(ToolResultCommitted); unacknowledged {
 		s.fail(errors.New("runs: Tool result publication requires a commit receipt"))
 		return false
 	}
@@ -355,14 +355,11 @@ func (s *segmentPump) classifyChildCancellationFact(
 	if route == nil || route.reducer == nil {
 		return fact
 	}
-	if batch, ok := fact.(ToolResultsCommitted); ok {
-		batch = batch.clone()
-		for index, result := range batch.Results {
-			if itemID, open := route.reducer.openToolItemID(result.CallID); open {
-				batch.Results[index] = s.owner.classifyChildCancellationTool(route.runID, itemID, result, prior)
-			}
+	if result, ok := fact.(ToolResultCommitted); ok {
+		if itemID, open := route.reducer.openToolItemID(result.Start.CallID); open {
+			result.Presentation = s.owner.classifyChildCancellationTool(route.runID, itemID, result.Presentation, prior)
 		}
-		return batch
+		return result
 	}
 	return fact
 }

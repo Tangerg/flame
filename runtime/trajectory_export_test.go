@@ -21,7 +21,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
@@ -97,10 +99,18 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		}
 	}
 	for index, state := range []string{"incomplete", "completed"} {
+		var digest, result any
+		if state == "completed" {
+			encoded := testsupport.Must(json.Marshal(chat.ToolResult{
+				ID: "delegate", Name: "delegate_task", IsError: true, Output: toolcontract.NewTextOutput("child canceled"),
+			}))
+			digest, result = scoperun.ComputeDigest(encoded).String(), string(encoded)
+		}
 		if _, err := db.ExecContext(t.Context(), `INSERT INTO tool_invocations
-			(call_id,item_id,session_id,run_id,segment_id,state,started_at,finished_at) VALUES(?,?,?,?,?,?,?,?)`,
+			(call_id,item_id,session_id,run_id,segment_id,state,started_at,finished_at,result_digest,model_result)
+			VALUES(?,?,?,?,?,?,?,?,?,?)`,
 			"tool:export:1", "item_export_spawn", sessionID.String(), root.ID(), fmt.Sprintf("seg_tool_%d", index), state,
-			at.Add(time.Duration(index)*time.Second).UnixNano(), at.Add(time.Duration(index+1)*time.Second).UnixNano(),
+			at.Add(time.Duration(index)*time.Second).UnixNano(), at.Add(time.Duration(index+1)*time.Second).UnixNano(), digest, result,
 		); err != nil {
 			t.Fatal(err)
 		}

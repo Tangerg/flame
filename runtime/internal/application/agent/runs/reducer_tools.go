@@ -70,43 +70,34 @@ func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OpenToolInvo
 		attempt.SessionID != r.cfg.Opened.SessionID() || started.ModelCallSequence == 0 {
 		return fmt.Errorf("%w: restored Tool attempt %q differs from its durable Item", errExecutorContract, started.CallID)
 	}
-	if _, err := r.toolStart(started); err != nil {
+	ref, _, err := r.toolStart(started)
+	if err != nil {
 		return err
 	}
-	ref, _ := r.tools.get(started.CallID)
 	ref.attemptStartedAt = attempt.StartedAt
 	delete(r.restoredToolAttempts, started.CallID)
 	return nil
 }
 
 func (r *reducer) startToolCall(started ToolCallStarted) (factReduction, error) {
-	events, err := r.toolStart(started)
+	ref, events, err := r.toolStart(started)
 	if err != nil {
 		return factReduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
-	}
-	ref, _ := r.tools.get(started.CallID)
-	if ref == nil {
-		return factReduction{}, fmt.Errorf("%w: started Tool %q has no open projection", errReducerInvariant, started.CallID)
 	}
 	reduced := factReduction{events: events, items: []transcript.Item{ref.item}}
 	if ref.modelCallSequence > 0 {
 		reduced.toolInvocations = []ToolInvocationCommit{{
-			CallID: ref.callID, ItemID: ref.item.ID(), SegmentID: r.cfg.Opened.ActiveSegmentID(),
-			State: ToolInvocationStarted, StartedAt: ref.attemptStartedAt,
+			ToolAttempt: ref.attempt(r.cfg.Opened.ActiveSegmentID(), ToolInvocationStarted),
 		}}
 	}
 	return reduced, nil
 }
 
-func (r *reducer) finishToolCall(finished ToolCallFinished) (factReduction, error) {
-	events, invocations, err := r.toolEnd(finished)
-	if err != nil {
-		return factReduction{}, fmt.Errorf("%w: tool call end: %w", errExecutorContract, err)
+func (t *openTool) attempt(segmentID identity.SegmentID, state ToolInvocationState) ToolAttempt {
+	return ToolAttempt{
+		CallID: t.callID, ItemID: t.item.ID(), SegmentID: segmentID,
+		State: state, StartedAt: t.attemptStartedAt, FinishedAt: t.finishedAt,
 	}
-	return factReduction{
-		events:          events,
-		toolInvocations: invocations,
-	}, nil
 }
 
 func closedToolInvocationCommits(segmentID identity.SegmentID, tools []*openTool) []ToolInvocationCommit {
@@ -115,11 +106,7 @@ func closedToolInvocationCommits(segmentID identity.SegmentID, tools []*openTool
 		if ref == nil || ref.modelCallSequence == 0 || ref.finishedAt.IsZero() {
 			continue
 		}
-		state := ToolInvocationIncomplete
-		commits = append(commits, ToolInvocationCommit{
-			CallID: ref.callID, ItemID: ref.item.ID(), SegmentID: segmentID,
-			State: state, StartedAt: ref.attemptStartedAt, FinishedAt: ref.finishedAt,
-		})
+		commits = append(commits, ToolInvocationCommit{ToolAttempt: ref.attempt(segmentID, ToolInvocationIncomplete)})
 	}
 	return commits
 }
@@ -147,39 +134,43 @@ func (r *reducer) abandonUnconsumedResumeTools() ([]reduction, error) {
 	return events, nil
 }
 
-func (r *reducer) finishToolResults(batch ToolResultsCommitted) (factReduction, error) {
-	if err := batch.validate(); err != nil {
-		return factReduction{}, err
+func (r *reducer) finishToolResult(result ToolResultCommitted) (factReduction, error) {
+	start := result.Start
+	if start.ModelCallSequence == 0 {
+		return factReduction{}, errors.New("runs: result publication requires model attribution")
 	}
+	exact := result.Publication.ModelResult
+	if exact.ID != start.SourceCallID || exact.Name != start.ToolName {
+		return factReduction{}, errors.New("runs: model-attributed Tool result differs from its source call")
+	}
+
 	var reduced factReduction
-	for _, start := range batch.Starts {
-		if ref, open := r.tools.get(start.CallID); open {
-			if !ref.startedAs(start) {
-				return factReduction{}, errors.New("runs: result publication differs from its open call")
-			}
-			continue
+	ref, open := r.tools.get(start.CallID)
+	if open {
+		if !ref.startedAs(start) {
+			return factReduction{}, errors.New("runs: result publication differs from its open call")
 		}
-		started, err := r.startToolCall(start)
+	} else {
+		// Rejected calls can settle without a separate dispatch admission.
+		var err error
+		ref, reduced.events, err = r.toolStart(start)
 		if err != nil {
-			return factReduction{}, err
+			return factReduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
 		}
-		reduced.events = append(reduced.events, started.events...)
 	}
-	for _, result := range batch.Results {
-		finished, err := r.finishToolCall(result)
-		if err != nil {
-			return factReduction{}, err
-		}
-		reduced.toolResults = append(reduced.toolResults, result.ModelResult.Clone())
-		reduced.events = append(reduced.events, finished.events...)
-		reduced.toolInvocations = append(reduced.toolInvocations, finished.toolInvocations...)
+	r.endToolAttempt(ref)
+	events, err := r.completeTool(ref, result.Presentation)
+	if err != nil {
+		return factReduction{}, fmt.Errorf("%w: tool call end: %w", errExecutorContract, err)
 	}
-	if len(reduced.toolInvocations) != len(batch.Results) {
-		return factReduction{}, errors.New("runs: result publication did not settle its entire call set")
+	r.tools.remove(ref.callID)
+	reduced.events = append(reduced.events, events...)
+	reduced.toolInvocations = []ToolInvocationCommit{{
+		ToolAttempt: ref.attempt(r.cfg.Opened.ActiveSegmentID(), ToolInvocationCompleted),
+		Publication: &result.Publication,
+	}}
+	if len(result.RoundResults) > 0 {
+		reduced.conversationMessages = r.rootConversationMessages(corechat.NewToolMessage(result.RoundResults...))
 	}
-	if len(batch.ModelResults) > 0 {
-		reduced.conversationMessages = r.rootConversationMessages(corechat.NewToolMessage(batch.ModelResults...))
-	}
-	reduced.resultPublication = new(batch.Publication)
 	return reduced, nil
 }

@@ -69,7 +69,7 @@ func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 		return value, true
 	case ExecutionTreeSettled:
 		return value.clone()
-	case ToolResultsCommitted:
+	case ToolResultCommitted:
 		return value.clone(), true
 	case CompactionBoundary:
 		if value.Rewrite != nil {

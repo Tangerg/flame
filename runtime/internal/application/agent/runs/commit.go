@@ -61,7 +61,12 @@ func (t ToolInvocationState) String() string {
 }
 
 type ToolInvocationCommit struct {
-	Caller     *plugin.ToolCaller
+	ToolAttempt
+	Publication *ResultPublication
+	Caller      *plugin.ToolCaller
+}
+
+type ToolAttempt struct {
 	CallID     string
 	ItemID     identity.ItemID
 	SegmentID  identity.SegmentID
@@ -71,6 +76,17 @@ type ToolInvocationCommit struct {
 }
 
 func (t ToolInvocationCommit) Validate() error {
+	if (t.State == ToolInvocationCompleted) != (t.Publication != nil) {
+		return errors.New("runs: only a completed Tool invocation carries its exact result")
+	}
+	if t.Publication != nil {
+		if !t.Publication.Digest.Valid() {
+			return errors.New("runs: invalid Tool result digest")
+		}
+		if err := t.Publication.ModelResult.Validate(); err != nil {
+			return fmt.Errorf("runs: exact Tool result: %w", err)
+		}
+	}
 	if t.Caller != nil {
 		if t.State != ToolInvocationStarted {
 			return errors.New("runs: only Tool dispatch admission may capture a caller")
@@ -82,6 +98,10 @@ func (t ToolInvocationCommit) Validate() error {
 			return plugin.ErrCommandConflict
 		}
 	}
+	return t.ToolAttempt.Validate()
+}
+
+func (t ToolAttempt) Validate() error {
 	if err := ValidateInvocation(t.CallID); err != nil {
 		return fmt.Errorf("runs: Tool invocation: %w", err)
 	}
@@ -164,13 +184,11 @@ func (m ModelInvocationCommit) ReportedUsage() *corechat.Usage {
 }
 
 type EventCommit struct {
-	Compaction        *ConversationCompactionPlan
-	ExecutionContext  *ExecutorCheckpoint
-	ResultPublication *ResultPublication
-	ToolResults       []corechat.ToolResult
-	RunID             identity.RunID
-	SessionID         identity.SessionID
-	SegmentID         identity.SegmentID
+	Compaction       *ConversationCompactionPlan
+	ExecutionContext *ExecutorCheckpoint
+	RunID            identity.RunID
+	SessionID        identity.SessionID
+	SegmentID        identity.SegmentID
 	// Nested opening and tree-barrier projections leave it empty: their parent commit
 	// owns the transaction identity.
 	CommitID                 CommitID
@@ -194,10 +212,6 @@ func (e EventCommit) clone() EventCommit {
 	if e.ExecutionContext != nil {
 		e.ExecutionContext = new(e.ExecutionContext.Clone())
 	}
-	if e.ResultPublication != nil {
-		e.ResultPublication = new(*e.ResultPublication)
-	}
-	e.ToolResults = cloneToolResults(e.ToolResults)
 	e.Items = slices.Clone(e.Items)
 	e.ConversationMessages = cloneCommitMessages(e.ConversationMessages)
 	e.ModelInvocations = slices.Clone(e.ModelInvocations)
@@ -213,6 +227,9 @@ func (e EventCommit) clone() EventCommit {
 	}
 	e.ToolInvocations = slices.Clone(e.ToolInvocations)
 	for index := range e.ToolInvocations {
+		if publication := e.ToolInvocations[index].Publication; publication != nil {
+			e.ToolInvocations[index].Publication = new(publication.clone())
+		}
 		if e.ToolInvocations[index].Caller != nil {
 			e.ToolInvocations[index].Caller = new(*e.ToolInvocations[index].Caller)
 		}
@@ -226,14 +243,6 @@ func (e EventCommit) clone() EventCommit {
 	return e
 }
 
-func cloneToolResults(results []corechat.ToolResult) []corechat.ToolResult {
-	owned := make([]corechat.ToolResult, len(results))
-	for index, result := range results {
-		owned[index] = result.Clone()
-	}
-	return owned
-}
-
 func cloneCommitMessages(messages []corechat.Message) []corechat.Message {
 	owned := make([]corechat.Message, len(messages))
 	for index, message := range messages {
@@ -244,9 +253,7 @@ func cloneCommitMessages(messages []corechat.Message) []corechat.Message {
 
 func (e EventCommit) Validate() error {
 	for _, validate := range []func() error{
-		e.validateToolResults,
 		e.validateCompaction,
-		e.validateResultPublication,
 		e.validateEnvelope,
 		e.validateCancellationEvidence,
 		e.validateItems,
@@ -263,16 +270,12 @@ func (e EventCommit) Validate() error {
 	return nil
 }
 
-func (e EventCommit) validateToolResults() error {
-	if len(e.ToolResults) > 0 && e.ResultPublication == nil {
-		return errors.New("runs: exact Tool results require a publication receipt")
+func (e EventCommit) ResultReceipt() (ResultReceipt, bool) {
+	if len(e.ToolInvocations) != 1 || e.ToolInvocations[0].Publication == nil {
+		return ResultReceipt{}, false
 	}
-	for index, result := range e.ToolResults {
-		if err := result.Validate(); err != nil {
-			return fmt.Errorf("runs: exact Tool result[%d]: %w", index, err)
-		}
-	}
-	return nil
+	call := e.ToolInvocations[0]
+	return ResultReceipt{CallID: call.CallID, Digest: call.Publication.Digest}, true
 }
 
 func (e EventCommit) validateCompaction() error {
@@ -287,19 +290,6 @@ func (e EventCommit) validateCompaction() error {
 	}
 	if e.State != StateUnchanged || len(e.Items) != 1 || e.Items[0].Item().Kind() != transcript.Compaction || len(e.ConversationMessages) != 0 {
 		return errors.New("runs: compaction requires one Compaction Item in its history transaction")
-	}
-	return nil
-}
-
-func (e EventCommit) validateResultPublication() error {
-	if e.ResultPublication == nil {
-		return nil
-	}
-	if err := e.ResultPublication.Validate(); err != nil {
-		return err
-	}
-	if e.State != StateUnchanged || len(e.ToolInvocations) == 0 || len(e.ToolResults) != len(e.ToolInvocations) {
-		return errors.New("runs: result publication requires a Tool result transaction")
 	}
 	return nil
 }
@@ -423,6 +413,9 @@ func (e EventCommit) validateToolInvocations(items map[identity.ItemID]transcrip
 		if err := invocation.Validate(); err != nil {
 			return fmt.Errorf("runs: event commit Tool invocation[%d]: %w", index, err)
 		}
+		if invocation.Publication != nil && (e.State != StateUnchanged || len(e.ToolInvocations) != 1) {
+			return errors.New("runs: a Tool result must settle exactly one invocation in its own commit")
+		}
 		if _, duplicate := seenTools[invocation.CallID]; duplicate {
 			return fmt.Errorf("runs: event commit repeats Tool invocation %q", invocation.CallID)
 		}
@@ -525,10 +518,10 @@ func (e EventCommit) ChargesGoal() bool {
 }
 
 func (e EventCommit) isEmpty() bool {
-	return e.ExecutionContext == nil && len(e.ToolResults) == 0 && len(e.Items) == 0 &&
+	return e.ExecutionContext == nil && len(e.Items) == 0 &&
 		len(e.ConversationMessages) == 0 &&
 		len(e.ModelInvocations) == 0 &&
-		len(e.ToolInvocations) == 0 && e.ResultPublication == nil &&
+		len(e.ToolInvocations) == 0 &&
 		e.Progress == nil &&
 		e.Run == nil &&
 		e.rootCancellation == nil &&

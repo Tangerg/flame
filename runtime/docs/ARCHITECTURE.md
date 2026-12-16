@@ -88,6 +88,13 @@ separate when tracing a retry or computing [usage](../internal/domain/run/accoun
   captured model response and its usage must likewise be accounted for once.
   An interrupted endpoint alone cannot prove the provider returned a result.
 
+A completed Tool attempt owns one exact model result and its publication
+digest. The invocation and its Item settle together. Only one attempt per
+logical call can publish, even across resumed Segments. The last result
+of a complete round adds the ordered feedback to the conversation. Until
+then, terminal recovery uses results attached to the current source
+message. Compaction can retire that message without losing the receipt.
+
 ### Session history ownership
 
 A Session owns its Runs, conversation, execution state, Plan, Goal and

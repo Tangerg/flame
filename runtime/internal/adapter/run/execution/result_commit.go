@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"context"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -60,14 +61,7 @@ func (w toolCallCaptureWire) capture() toolCallCapture {
 
 type toolCallMetadata struct {
 	toolCallCapture
-	presentation *toolResultPresentation
-}
-
-type toolResultPresentation struct {
-	result       *tool.Result
-	offload      *transcript.ToolResultOffload
-	outputText   string
-	mutatedPaths []string
+	presentation *runs.ToolPresentation
 }
 
 type toolReceiptEvidence struct {
@@ -138,53 +132,61 @@ func (i *interactionSession) rememberToolMetadata(metadata toolCallMetadata) err
 
 type toolResultFact struct {
 	member    runs.ExecutorMember
-	committed runs.ToolResultsCommitted
+	committed runs.ToolResultCommitted
 }
 
 func (f toolResultFact) event() runs.ExecutorEvent {
 	return runs.ExecutorEvent{Member: f.member, Payload: f.committed}
 }
 
-func (i *interactionSession) toolResultProjection(relation scoperun.ProcessID, sequence uint64, entry interaction.ResultEntry) (toolResultFact, error) {
+func (i *interactionSession) pendingToolResult(ctx context.Context, process scoperun.ProcessID, sequence uint64, entry interaction.ResultEntry) (*toolResultFact, runs.InvocationID, error) {
+	id, err := logicalToolCallID(process, sequence, entry.ToolCallIndex, entry.Call.ID, entry.Call.Name)
+	if err != nil {
+		return nil, id, err
+	}
+	receipt, err := resultReceipt(id, entry)
+	if err != nil {
+		return nil, id, err
+	}
+	// Overlapping cuts may include calls whose presentation has already been retired.
+	committed, err := i.executionTrees.ExecutionResultCommitted(ctx, i.start.SessionID, receipt)
+	if err != nil || committed {
+		return nil, id, err
+	}
+	projection, err := i.toolResultProjection(process, sequence, entry, receipt)
+	return projection, id, err
+}
+
+func (i *interactionSession) toolResultProjection(relation scoperun.ProcessID, sequence uint64, entry interaction.ResultEntry, receipt runs.ResultReceipt) (*toolResultFact, error) {
 	member := i.executorMember(relation)
-	identity, err := logicalToolCallID(relation, sequence, entry.ToolCallIndex, entry.Call.ID, entry.Call.Name)
-	if err != nil {
-		return toolResultFact{}, err
-	}
-	publication, err := resultPublication(identity, entry)
-	if err != nil {
-		return toolResultFact{}, err
-	}
-	fact := runs.ToolResultsCommitted{Publication: publication}
 	i.state.mu.Lock()
-	metadata, prepared := i.state.toolMetadata[identity.String()]
+	metadata, prepared := i.state.toolMetadata[receipt.CallID]
 	i.state.mu.Unlock()
 	start := runs.ToolCallStarted{
-		CallID: identity.String(), SourceCallID: entry.Call.ID, ModelCallSequence: sequence,
+		CallID: receipt.CallID, SourceCallID: entry.Call.ID, ModelCallSequence: sequence,
 		ToolCallIndex: entry.ToolCallIndex, ToolName: entry.Call.Name, Input: transcript.RejectedInput(entry.Call.Arguments),
 	}
-	end := runs.ToolCallFinished{CallID: identity.String(), ModelResult: new(entry.Result.Clone())}
+	var presentation runs.ToolPresentation
 	if prepared {
 		if metadata.MemberID != member.MemberID || metadata.ProcessID != relation {
-			return toolResultFact{}, errors.New("execution: result metadata belongs to another member")
+			return nil, errors.New("execution: result metadata belongs to another member")
 		}
 		start = metadata.Start
-		if presentation := metadata.presentation; presentation != nil {
-			end.Result, end.Offload = presentation.result, presentation.offload
-			end.OutputText, end.MutatedPaths = presentation.outputText, presentation.mutatedPaths
+		if metadata.presentation != nil {
+			presentation = *metadata.presentation
 		} else if metadata.Receipt != nil {
-			return toolResultFact{}, errors.New("execution: captured Tool settled without its presentation")
+			return nil, errors.New("execution: captured Tool settled without its presentation")
 		}
 	} else if entry.Disposition != interaction.ResultRejected {
-		return toolResultFact{}, fmt.Errorf("execution: known Tool result %q lost its product metadata", entry.Call.ID)
+		return nil, fmt.Errorf("execution: known Tool result %q lost its product metadata", entry.Call.ID)
 	}
-	if end.Result == nil {
+	if metadata.presentation == nil {
 		result, present, err := runtimeToolResult(entry.Result.Output)
 		if err != nil {
-			return toolResultFact{}, err
+			return nil, err
 		}
 		if present {
-			end.Result = &result
+			presentation.Result = &result
 		}
 	}
 	// Scope settles some calls directly, including canceled delegates. Only
@@ -192,14 +194,16 @@ func (i *interactionSession) toolResultProjection(relation scoperun.ProcessID, s
 	switch entry.Disposition {
 	case interaction.ResultRejected:
 		detail, _ := entry.Result.Output.Text()
-		end.Failure = &tool.Failure{Kind: tool.FailureRejected, Detail: detail}
+		presentation.Failure = &tool.Failure{Kind: tool.FailureRejected, Detail: detail}
 	case interaction.ResultFailed:
 		detail, _ := entry.Result.Output.Text()
-		end.Failure = &tool.Failure{Kind: tool.FailureExecution, Detail: detail}
+		presentation.Failure = &tool.Failure{Kind: tool.FailureExecution, Detail: detail}
 	}
-	fact.Starts = append(fact.Starts, start)
-	fact.Results = append(fact.Results, end)
-	return toolResultFact{member: member, committed: fact}, nil
+	return &toolResultFact{member: member, committed: runs.ToolResultCommitted{
+		Start:        start,
+		Presentation: presentation,
+		Publication:  runs.ResultPublication{Digest: receipt.Digest, ModelResult: entry.Result.Clone()},
+	}}, nil
 }
 
 func (i *interactionSession) retirePublishedToolMetadata(identities []runs.InvocationID) {
@@ -259,7 +263,7 @@ func decodeToolCalls(values []toolCallCaptureWire, processes map[scoperun.Proces
 	return metadata, nil
 }
 
-func resultPublication(identity runs.InvocationID, entry interaction.ResultEntry) (runs.ResultPublication, error) {
+func resultReceipt(identity runs.InvocationID, entry interaction.ResultEntry) (runs.ResultReceipt, error) {
 	data, err := json.Marshal(struct {
 		Reference   string                        `json:"reference,omitempty"`
 		Index       uint32                        `json:"index"`
@@ -268,7 +272,7 @@ func resultPublication(identity runs.InvocationID, entry interaction.ResultEntry
 		Disposition interaction.ResultDisposition `json:"disposition"`
 	}{entry.Reference.String(), entry.ToolCallIndex, entry.Call, entry.Result, entry.Disposition}, json.Deterministic(true))
 	if err != nil {
-		return runs.ResultPublication{}, err
+		return runs.ResultReceipt{}, err
 	}
-	return runs.ResultPublication{ID: identity.String(), Digest: scoperun.ComputeDigest(data).String()}, nil
+	return runs.ResultReceipt{CallID: identity.String(), Digest: scoperun.ComputeDigest(data)}, nil
 }

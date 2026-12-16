@@ -22,7 +22,7 @@ var ErrExportTooLarge = errors.New("sessions: trajectory export exceeds resource
 
 type RecordedToolAttempt struct {
 	RunID      identity.RunID
-	Invocation runs.ToolInvocationCommit
+	Invocation runs.ToolAttempt
 }
 
 type TrajectoryEvidence struct {

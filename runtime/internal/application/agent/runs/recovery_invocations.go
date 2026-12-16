@@ -155,8 +155,8 @@ type ToolInvocationRecovery struct {
 }
 
 func (t ToolInvocationRecovery) Transition() ToolInvocationCommit {
-	return ToolInvocationCommit{
+	return ToolInvocationCommit{ToolAttempt: ToolAttempt{
 		CallID: t.CallID, ItemID: t.ItemID, SegmentID: t.SegmentID,
 		State: ToolInvocationIncomplete, StartedAt: t.StartedAt, FinishedAt: t.FinishedAt,
-	}
+	}}
 }

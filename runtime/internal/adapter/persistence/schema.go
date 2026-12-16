@@ -52,9 +52,6 @@ func modelInvocationLatencyColumn() string {
 		" AND first_output_latency_millis >= 0))"
 }
 
-const resultPublicationSourceColumn = "source_message_seq INTEGER REFERENCES messages(seq) ON DELETE SET NULL"
-const resultPublicationResultsColumn = "model_results TEXT CHECK (model_results IS NULL OR json_valid(model_results))"
-
 func currentSchema() []string {
 	firstExactInteger := exactint.First().Value()
 	stmts := []string{
@@ -259,8 +256,16 @@ func currentSchema() []string {
 			state       TEXT    NOT NULL,
 			started_at  INTEGER NOT NULL,
 			finished_at INTEGER,
+			result_digest TEXT,
+			model_result TEXT,
+			source_message_seq INTEGER REFERENCES messages(seq) ON DELETE SET NULL,
 			FOREIGN KEY (run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE,
 			CHECK (state IN ('%[1]s', '%[2]s', '%[3]s')),
+			CHECK (
+				(state = '%[2]s' AND result_digest IS NOT NULL AND result_digest != '' AND
+				 model_result IS NOT NULL AND json_valid(model_result) AND json_type(model_result) = 'object') OR
+				(state != '%[2]s' AND result_digest IS NULL AND model_result IS NULL AND source_message_seq IS NULL)
+			),
 			CHECK (
 				(state = '%[1]s' AND finished_at IS NULL) OR
 				(state != '%[1]s' AND finished_at IS NOT NULL AND finished_at >= started_at)
@@ -278,20 +283,10 @@ func currentSchema() []string {
 			ON tool_invocations(run_id, segment_id)`,
 		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_tool_invocations_open
 			ON tool_invocations(state) WHERE state = '%s'`, string(runs.ToolInvocationStarted)),
-		`CREATE TABLE IF NOT EXISTS result_publications (
-			publication_id TEXT PRIMARY KEY,
-			digest TEXT NOT NULL,
-			session_id TEXT NOT NULL,
-			run_id TEXT NOT NULL,
-			segment_id TEXT NOT NULL,
-			` + resultPublicationSourceColumn + `,
-			` + resultPublicationResultsColumn + `,
-			FOREIGN KEY (run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_result_publications_run
-			ON result_publications(run_id, source_message_seq)`,
-		`CREATE INDEX IF NOT EXISTS idx_result_publications_message
-			ON result_publications(source_message_seq) WHERE source_message_seq IS NOT NULL`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_tool_invocations_result
+			ON tool_invocations(call_id) WHERE result_digest IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_message
+			ON tool_invocations(source_message_seq) WHERE source_message_seq IS NOT NULL`,
 		fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS require_settled_model_invocations
 			BEFORE UPDATE OF outcome ON runs
 			WHEN OLD.outcome = '' AND NEW.outcome != ''

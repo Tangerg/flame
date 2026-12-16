@@ -12,26 +12,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-var errResultPublicationConflict = errors.New("sqlite: result publication belongs to another Session or content")
-
-func (s *ExecutorCheckpointStore) ExecutionResultCommitted(ctx context.Context, sessionID identity.SessionID, publication runs.ResultPublication) (bool, error) {
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) (bool, error) {
-		var owner identity.SessionID
-		var stored string
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT session_id,digest FROM result_publications WHERE publication_id = ?`, publication.ID).Scan(&owner, &stored)
-		if errors.Is(err, sql.ErrNoRows) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		if owner != sessionID || stored != publication.Digest {
-			return false, errResultPublicationConflict
-		}
-		return true, nil
-	})
-}
-
 func (s *ExecutorCheckpointStore) LoadExecutionTree(ctx context.Context, sessionID identity.SessionID, rootID string) (runs.ExecutionTreeHead, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (runs.ExecutionTreeHead, bool, error) {
 		head := runs.ExecutionTreeHead{SessionID: sessionID, RootID: rootID}

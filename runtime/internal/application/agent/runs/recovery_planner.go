@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -217,12 +216,12 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 		}
 		loss = resumption.Loss()
 	}
-	history, err := r.conversation(root.SessionID())
+	history, err := r.store.ReadMessages(r.ctx, root.SessionID())
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("runs: load recovery conversation for Session %q: %w", root.SessionID(), err)
 	}
 	ending := rundomain.Lost{Loss: rundomain.Loss{Reason: loss}}
-	messages, err := TerminalConversation(r.ctx, r.store, root.SessionID(), root.ID(), history.Messages(), ending)
+	messages, err := TerminalConversation(r.ctx, r.store, root.SessionID(), root.ID(), history, ending)
 	if err != nil {
 		return nil, fmt.Errorf(
 			"runs: close recovery conversation for root Run %q: %w",
@@ -230,7 +229,7 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 			err,
 		)
 	}
-	closure := recoveryConversationClosure{previousCount: history.Count(), messages: messages}
+	closure := recoveryConversationClosure{previousCount: len(history), messages: messages}
 	return recoverLostTree(tree, items, closure, r.finishedAt, ending, r.commit.modelInvocations, r.independent)
 }
 
@@ -262,24 +261,4 @@ func (r *recoveryPlanner) session(sessionID identity.SessionID) (session.Session
 		return session.Session{}, fmt.Errorf("runs: load recovery Session %q: %w", sessionID, err)
 	}
 	return sess, nil
-}
-
-func (r *recoveryPlanner) conversation(sessionID identity.SessionID) (conversation.Conversation, error) {
-	messages, err := r.store.ReadMessages(r.ctx, sessionID)
-	if err != nil {
-		return conversation.Conversation{}, fmt.Errorf(
-			"runs: load recovery conversation for Session %q: %w",
-			sessionID,
-			err,
-		)
-	}
-	history, err := conversation.New(messages)
-	if err != nil {
-		return conversation.Conversation{}, fmt.Errorf(
-			"runs: validate recovery conversation for Session %q: %w",
-			sessionID,
-			err,
-		)
-	}
-	return history, nil
 }

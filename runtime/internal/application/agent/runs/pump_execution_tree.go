@@ -167,7 +167,7 @@ func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[strin
 		}
 	}
 	switch fact := event.Payload.(type) {
-	case ToolResultsCommitted:
+	case ToolResultCommitted:
 	case SegmentEnded:
 		if !fact.cancellation.IsZero() {
 			canceled, ok := fact.Ending.(run.Canceled)

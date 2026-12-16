@@ -284,7 +284,7 @@ func (i *interactionSession) commitFact(
 ) error {
 	owner := i.lifetime.execution
 	switch fact.(type) {
-	case runs.ModelCallCompleted, runs.ModelCallFailed, runs.ToolResultsCommitted, runs.ExecutionTreeSettled,
+	case runs.ModelCallCompleted, runs.ModelCallFailed, runs.ToolResultCommitted, runs.ExecutionTreeSettled,
 		runs.SegmentEnded:
 		owner = i.lifetime.releasing
 	}

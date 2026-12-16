@@ -107,7 +107,7 @@ func (e *Effects) reconcileExecutionTreeEvents(readCtx context.Context, commits 
 		last[commit.RunID] = commit
 	}
 	for _, commit := range last {
-		if commit.ResultPublication != nil {
+		if _, ok := commit.ResultReceipt(); ok {
 			continue
 		}
 		confirmed, lookupErr := e.runState.RunCommitCommitted(readCtx, commit.SessionID, commit.RunID, commit.SegmentID, commit.CommitID)
@@ -116,15 +116,16 @@ func (e *Effects) reconcileExecutionTreeEvents(readCtx context.Context, commits 
 		}
 	}
 	for _, commit := range commits {
-		if commit.ResultPublication == nil {
+		receipt, ok := commit.ResultReceipt()
+		if !ok {
 			continue
 		}
 		var confirmed bool
 		var lookupErr error
 		if last[commit.RunID].State == runs.StateTerminalize {
-			confirmed, lookupErr = e.executionTrees.ExecutionResultCommitted(readCtx, commit.SessionID, *commit.ResultPublication)
+			confirmed, lookupErr = e.executionTrees.ExecutionResultCommitted(readCtx, commit.SessionID, receipt)
 		} else {
-			confirmed, lookupErr = e.runState.ResultPublicationCommitted(readCtx, commit.SessionID, commit.RunID, commit.SegmentID, commit.ResultPublication.ID, commit.ResultPublication.Digest)
+			confirmed, lookupErr = e.runState.ResultPublicationCommitted(readCtx, commit.SessionID, commit.RunID, commit.SegmentID, receipt)
 		}
 		if lookupErr != nil || !confirmed {
 			return errors.Join(err, lookupErr)
