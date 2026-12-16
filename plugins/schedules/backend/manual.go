@@ -44,7 +44,7 @@ func (t toolCommands) captureManual(ctx context.Context, invocation framecall.In
 	if err != nil {
 		return result, err
 	}
-	if receipt.Found {
+	if receipt.HasReply() {
 		return decodeRunReference(receipt.Reply)
 	}
 	sessionID, runID, err := manualRunIdentity(invocation, command.CommandID())

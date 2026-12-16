@@ -48,11 +48,12 @@ func (r ReceiptRequest) Validate() error {
 	return nil
 }
 
-// Reply holds the encoded EncodeReply envelope of the original command.
+// Receipt carries the original EncodeReply envelope. An absent reply leaves the outcome unknown.
 type Receipt struct {
-	Found bool           `json:"found"`
 	Reply jsontext.Value `json:"reply,omitzero"`
 }
+
+func (r Receipt) HasReply() bool { return len(r.Reply) != 0 }
 
 type ReceiptReader func(context.Context, ReceiptRequest) (Receipt, error)
 

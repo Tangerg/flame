@@ -221,7 +221,7 @@ func githubReceipt[P, R any](t *testing.T, b *githubBackend, method frame.TypedM
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !receipt.Found {
+	if !receipt.HasReply() {
 		return zero, false
 	}
 	value, err := pluginsdk.DecodeReply[R](receipt.Reply)

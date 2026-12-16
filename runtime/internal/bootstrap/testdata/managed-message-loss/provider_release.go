@@ -44,7 +44,7 @@ func (p *probe) interruptProviderRelease(original jsontext.Value, line []byte) (
 			return line, nil
 		}
 		receipt, err := decodeResult[pluginsdk.Receipt](line)
-		if err != nil || !receipt.Found {
+		if err != nil || !receipt.HasReply() {
 			return nil, errors.Join(errors.New("provider release receipt was not committed"), err)
 		}
 		if p.providerRelease.withheldRead {

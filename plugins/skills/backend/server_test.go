@@ -111,8 +111,8 @@ func mineReceipt(ctx context.Context, b learningBackend, id string, run skilllea
 		return skilllearning.MineResult{}, false, err
 	}
 	receipt, err := read.Query(ctx, b.exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: mine.Method().Name(), InputDigest: admitted.Digest()})
-	if err != nil || !receipt.Found {
-		return skilllearning.MineResult{}, receipt.Found, err
+	if err != nil || !receipt.HasReply() {
+		return skilllearning.MineResult{}, receipt.HasReply(), err
 	}
 	result, err := pluginsdk.DecodeReply[skilllearning.MineResult](receipt.Reply)
 	return result, true, err

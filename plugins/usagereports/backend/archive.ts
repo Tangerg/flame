@@ -18,7 +18,6 @@ import {
   type CommandEvidence,
   type ReceiptRequest,
   type Method,
-  type Receipt,
 } from "@flame/backend-sdk";
 import { validateWire } from "@flame/runtime-client/validation";
 import { LIMITS } from "../contracts/limits";
@@ -412,16 +411,15 @@ export class Archive {
       }),
     ) as ReportRemoval;
   }
-  receipt(request: ReceiptRequest): Receipt {
+  receipt(request: ReceiptRequest): CommandReply | undefined {
     const original = this.#command(request.id);
-    if (!original) return { found: false };
+    if (!original) return undefined;
     if (
       original.method !== request.method ||
       original.digest !== request.inputDigest
     )
       conflict();
-    if (original.reply === null) return { found: false };
-    return { found: true, reply: original.reply };
+    return original.reply ?? undefined;
   }
   close(): void {
     this.#db.close();

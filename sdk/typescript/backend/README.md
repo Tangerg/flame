@@ -56,8 +56,10 @@ to require it. Its `id`, `kind`, published `method`, canonical `input` and
 `inputDigest` identify the request before application decoding or argument
 rewrites. Queries never acquire command evidence. Register `receipts` and
 `toolReceipts` to return retained outcomes after a lost reply. Return `{}` for
-an unknown Tool outcome and `{ found: false }` for a missing command. A
-settled command requires `{ found: true, reply }`. Use `admitReply` at the
+an unknown Tool outcome. A command reader returns the original `CommandReply`
+or `undefined` when there is no retained outcome. The SDK encodes the receipt
+for Runtime. Rebuild backends with the current SDK when upgrading the
+receipt contract. Use `admitReply` at the
 storage boundary and `decodeReply` to return its value or throw the retained
 refusal. The application decides what to retain and when to settle.
 

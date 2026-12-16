@@ -104,9 +104,9 @@ function receiptRequest(input: unknown): ReceiptRequest {
   return request;
 }
 
-export type Receipt =
-  | { readonly found: false }
-  | { readonly found: true; readonly reply: CommandReply };
+type ReceiptReader = (
+  request: ReceiptRequest,
+) => Awaitable<CommandReply | undefined>;
 
 export type ToolResult = ReadonlyWire<MethodOutputs["call"]>;
 export type ToolOutput = ToolResult["output"];
@@ -224,7 +224,7 @@ export class Backend {
   readonly #requirements = new Map<string, Capability>();
   readonly #methods = new Map<string, Bound>();
   readonly #tools = new Map<string, BoundTool>();
-  #receipts?: (request: ReceiptRequest) => Awaitable<Receipt>;
+  #receipts?: ReceiptReader;
   #toolReceipts?: (request: ReceiptRequest) => Awaitable<ToolReceipt>;
   #setup?: (context: SetupContext) => Awaitable<void>;
   #served = false;
@@ -333,7 +333,7 @@ export class Backend {
   }
 
   // Without receipts a lost reply stays unknown.
-  receipts(handler: (request: ReceiptRequest) => Awaitable<Receipt>): void {
+  receipts(handler: ReceiptReader): void {
     this.#assertOpen();
     this.#receipts = handler;
   }
@@ -447,10 +447,11 @@ export class Backend {
   #receiptHandlers() {
     const receipts = this.#receipts;
     return receiptsContract.implement({
-      get: (request) => {
+      get: async (request) => {
         if (!receipts)
           throw new Error("plugin: backend retains no command outcome");
-        return receipts(receiptRequest(request));
+        const reply = await receipts(receiptRequest(request));
+        return reply === undefined ? {} : { reply };
       },
     });
   }

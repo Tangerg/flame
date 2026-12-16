@@ -117,7 +117,7 @@ func ServeTools(summary string, tools []tool.Tool, read ReceiptReader) (frame.Se
 		}
 		request.Method = entry.receipt.method
 		stored, err := read(ctx, request)
-		if err != nil || !stored.Found {
+		if err != nil || !stored.HasReply() {
 			return ToolReceipt{}, err
 		}
 		result, err := entry.receipt.decode(stored.Reply)

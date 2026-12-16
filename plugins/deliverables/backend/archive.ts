@@ -9,7 +9,6 @@ import {
   admitReply,
   decodeReply,
   type CommandReply,
-  type Receipt,
   type CommandEvidence,
   type ReceiptRequest,
   type Invocation,
@@ -304,19 +303,21 @@ export class Archive {
       );
   }
 
-  receipt(request: ReceiptRequest, kind: Original["kind"]): Receipt {
+  receipt(
+    request: ReceiptRequest,
+    kind: Original["kind"],
+  ): CommandReply | undefined {
     const row = this.#db
       .prepare("SELECT * FROM commands WHERE id=?")
       .get(request.id);
-    if (!row) return { found: false };
+    if (!row) return undefined;
     if (
       row.method !== request.method ||
       row.kind !== kind ||
       row.digest !== request.inputDigest
     )
       conflict();
-    const reply = this.#reply(row);
-    return reply ? { found: true, reply } : { found: false };
+    return this.#reply(row);
   }
 
   document(id: string): Document {

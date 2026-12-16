@@ -95,7 +95,7 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 	}
 	for _, id := range priorIDs {
 		retained, err := store.receipt(t.Context(), pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: contracts.Update.Method().Name(), InputDigest: admitted.Digest()}, contracts.Update.Method().Name())
-		if err != nil || !retained.Found {
+		if err != nil || !retained.HasReply() {
 			t.Fatalf("original private receipt lost: %+v, %v", retained, err)
 		}
 		result, err := pluginsdk.DecodeReply[reviews.UpdateResult](retained.Reply)

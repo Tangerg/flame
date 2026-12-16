@@ -197,7 +197,7 @@ func ReadReceipt(ctx context.Context, db framesqlite.Database, input pluginsdk.R
 	if stored.reply == nil {
 		return pluginsdk.Receipt{}, nil
 	}
-	return pluginsdk.Receipt{Found: true, Reply: []byte(*stored.reply)}, nil
+	return pluginsdk.Receipt{Reply: []byte(*stored.reply)}, nil
 }
 
 func Receipts(db framesqlite.Database) pluginsdk.ReceiptReader {

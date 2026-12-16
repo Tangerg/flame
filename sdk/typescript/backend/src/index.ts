@@ -10,7 +10,6 @@ export {
   type CommandEvidence,
   type Invocation,
   type Provider,
-  type Receipt,
   type ReceiptRequest,
   type RuntimeClient,
   type SetupContext,

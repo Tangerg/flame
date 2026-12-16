@@ -246,7 +246,7 @@ func (l *Lease) Receipt(ctx context.Context, method frame.Method, input frameval
 		receipt, err = read.Query(ctx, receipts, request)
 		return err
 	})
-	if err != nil || !receipt.Found {
+	if err != nil || !receipt.HasReply() {
 		return framevalue.JSON{}, false, err
 	}
 	reply, err := pluginsdk.DecodeReply[framevalue.JSON](receipt.Reply)

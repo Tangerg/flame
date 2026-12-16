@@ -108,7 +108,7 @@ func TestImportPublishesItsOnlyReceiptAndNeverRepeatsAnUnconfirmedEmbedding(t *t
 		t.Fatalf("pending work repeated its external exchange: %v", err)
 	}
 	receipt, err := pluginstorage.ReadReceipt(t.Context(), reopened.db, pluginsdk.ReceiptRequest{ID: "unknown", Method: contracts.Import.Method().Name(), InputDigest: admitted.Digest()})
-	if err != nil || receipt.Found {
+	if err != nil || receipt.HasReply() {
 		t.Fatalf("uncertainty invented a receipt: %+v, %v", receipt, err)
 	}
 	if summaries, err := reopened.summaries(t.Context(), ""); err != nil || len(summaries) != 1 || summaries[0].Header != first {

@@ -72,7 +72,7 @@ func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 	if !errors.Is(settlementErr, frame.ErrOutcomeUnknown) {
 		t.Errorf("external settlement accepted an unreadable result: %v", settlementErr)
 	}
-	if !errors.Is(callErr, frame.ErrOutcomeUnknown) || effects != 0 || receipt.Found {
-		t.Fatalf("unreadable reply after restart: error = %v, effects = %d, retained = %t", callErr, effects, receipt.Found)
+	if !errors.Is(callErr, frame.ErrOutcomeUnknown) || effects != 0 || receipt.HasReply() {
+		t.Fatalf("unreadable reply after restart: error = %v, effects = %d, retained = %t", callErr, effects, receipt.HasReply())
 	}
 }

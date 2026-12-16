@@ -8,7 +8,6 @@ import {
   admitReply,
   refusedTool,
   type CommandReply,
-  type Receipt,
   InvocationScope,
   canonicalJSON,
   identifyJSON,
@@ -332,13 +331,11 @@ export class Receipts {
     return original;
   }
 
-  receipt(request: ReceiptRequest): Receipt {
+  receipt(request: ReceiptRequest): CommandReply | undefined {
     const original = this.#original(request);
-    if (!original) return { found: false };
+    if (!original) return undefined;
     if (original.kind !== "command") conflict();
-    return original.state === "settled"
-      ? { found: true, reply: original.reply }
-      : { found: false };
+    return original.state === "settled" ? original.reply : undefined;
   }
 
   toolReceipt(request: ReceiptRequest): ToolReceipt {

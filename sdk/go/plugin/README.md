@@ -137,9 +137,12 @@ replay. An invalid stored reply leaves the outcome unknown. Preserve the
 evidence and do not repeat the effect.
 
 `Prepared.Receipts` answers the `receipts` export's
-lookup by original command identity, method and input digest; without it a lost
-reply stays unknown. [`plugin/sqlite`](sqlite/README.md) implements both sides
-against a private SQLite file.
+lookup by original command identity, method and input digest. Return
+`plugin.Receipt{Reply: reply.Bytes()}` for a retained outcome and
+`plugin.Receipt{}` when the outcome is unknown. Readers use `HasReply()`
+before decoding. [`plugin/sqlite`](sqlite/README.md) implements both sides
+against a private SQLite file. Rebuild installed backends with the current
+receipt contract when updating Runtime.
 
 ## Tools
 

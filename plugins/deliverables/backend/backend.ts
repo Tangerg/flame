@@ -200,9 +200,8 @@ export function createBackend(
   );
   backend.receipts((request) => archive.receipt(request, "command"));
   backend.toolReceipts((request) => {
-    const receipt = archive.receipt(request, "tool");
-    if (!receipt.found) return {};
-    const reply = receipt.reply;
+    const reply = archive.receipt(request, "tool");
+    if (!reply) return {};
     return {
       result: toolResult(
         reply,

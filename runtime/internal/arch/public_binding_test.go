@@ -139,7 +139,7 @@ func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
   if err != nil || !value { t.Fatalf("owned command = %v, %v", value, err) }
  }
  receipt, err := pluginstorage.ReadReceipt(t.Context(), db, pluginsdk.ReceiptRequest{ID: "original", Method: "records.update", InputDigest: input.Digest()})
- if err != nil || !receipt.Found { t.Fatalf("public owner read = %+v, %v", receipt, err) }
+ if err != nil || !receipt.HasReply() { t.Fatalf("public owner read = %+v, %v", receipt, err) }
  value, err := pluginsdk.DecodeReply[bool](receipt.Reply)
  if err != nil || !value { t.Fatalf("original owner value = %v, %v", value, err) }
  command, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: "update_record", Title: "Update a record", Description: "Update a record in the database."}, "records.update", nil, func(context.Context, struct{}) (pluginstorage.CommandPlan[bool], error) {

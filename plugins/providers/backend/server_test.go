@@ -79,8 +79,8 @@ func providerReceipt[P, R any](ctx context.Context, b providerBackend, method fr
 		return zero, false, err
 	}
 	receipt, err := read.Query(ctx, b.exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method.Method().Name(), InputDigest: admitted.Digest()})
-	if err != nil || !receipt.Found {
-		return zero, receipt.Found, err
+	if err != nil || !receipt.HasReply() {
+		return zero, receipt.HasReply(), err
 	}
 	value, err := pluginsdk.DecodeReply[R](receipt.Reply)
 	return value, true, err

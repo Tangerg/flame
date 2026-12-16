@@ -118,7 +118,7 @@ func (s *store) receipt(ctx context.Context, request pluginsdk.ReceiptRequest, u
 	if err != nil {
 		return pluginsdk.Receipt{}, err
 	}
-	return pluginsdk.Receipt{Found: true, Reply: reply.Bytes()}, nil
+	return pluginsdk.Receipt{Reply: reply.Bytes()}, nil
 }
 
 func (s *store) decodeUpdate(admitted framevalue.JSON) (reviews.Update, error) {
