@@ -7,6 +7,7 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/schedules/internal/contract"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
+	"github.com/Tangerg/flame/plugins/schedules/internal/sqlite"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -22,20 +23,10 @@ import (
 	"github.com/google/uuid"
 )
 
-type store interface {
-	scheduling.ManagementStore
-	ListPage(ctx context.Context, projectID, cursor string, limit pagination.RequestedLimit) (pagination.Page[schedule.Schedule], error)
-	scheduling.WorkerStore
-	scheduling.ManualQueue
-	scheduling.DispatchStore
-	RefuseOccurrence(context.Context, schedule.Occurrence, string) error
-	QueueManual(context.Context, schedule.ManualRun) error
-	CapturedManual(context.Context, identity.RunID) (schedule.ManualRun, error)
-}
-
 const contribution = "schedules-provider"
 
-func newUnit(db framesqlite.Database, store store, paths scheduling.CWDResolver) (backend.Unit, error) {
+func newUnit(db framesqlite.Database, paths scheduling.CWDResolver) (backend.Unit, error) {
+	store := sqlite.NewScheduleStore(db)
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
@@ -44,7 +35,7 @@ func newUnit(db framesqlite.Database, store store, paths scheduling.CWDResolver)
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	scanner, err := scheduling.NewScanner(store, store, newRunIdentity)
+	scanner, err := scheduling.NewScanner(store, newRunIdentity)
 	if err != nil {
 		return backend.Unit{}, err
 	}
@@ -64,12 +55,13 @@ func newUnit(db framesqlite.Database, store store, paths scheduling.CWDResolver)
 		Name:          "schedules",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			modelTools, err := buildSchedules(toolCommands{coordinator: coordinator, db: db, store: store, runtime: setup.Runtime})
+			commands := toolCommands{coordinator: coordinator, db: db, store: store, runtime: setup.Runtime}
+			modelTools, err := buildSchedules(commands)
 			if err != nil {
 				return backend.Prepared{}, err
 			}
 			runNowCommand, err := contracts.RunNow.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input wire.ItemInput) (schedule.RunReference, error) {
-				reference, err := runNow(ctx, db, store, setup.Runtime, invocation, input)
+				reference, err := commands.runNow(ctx, invocation, input)
 				return reference, pluginsdk.Refuse(err, classify)
 			})
 			if err != nil {
@@ -90,11 +82,11 @@ func newUnit(db framesqlite.Database, store store, paths scheduling.CWDResolver)
 
 type scheduleServer struct {
 	db      framesqlite.Database
-	store   store
+	store   *sqlite.ScheduleStore
 	scanner *scheduling.Scanner
 }
 
-func listSchedules(ctx context.Context, store store, input wire.ListInput) (wire.Page, error) {
+func listSchedules(ctx context.Context, store *sqlite.ScheduleStore, input wire.ListInput) (wire.Page, error) {
 	limit, err := pagination.ParseLimit(input.Limit)
 	if err != nil {
 		return wire.Page{}, err
@@ -122,7 +114,7 @@ func (s scheduleServer) activate(ctx context.Context, setup backend.Setup) error
 	if err != nil {
 		return err
 	}
-	scanner, err := newScheduleScanner(s.db, s.store, s.scanner, host, setup)
+	scanner, err := newScheduleScanner(s, host, setup)
 	if err != nil {
 		return err
 	}
@@ -132,7 +124,7 @@ func (s scheduleServer) activate(ctx context.Context, setup backend.Setup) error
 type toolCommands struct {
 	coordinator *scheduling.Coordinator
 	db          framesqlite.Database
-	store       store
+	store       *sqlite.ScheduleStore
 	runtime     *runtimeclient.Client
 }
 
@@ -154,10 +146,6 @@ func (t toolCommands) create(ctx context.Context, input createScheduleArgs) (plu
 
 func (t toolCommands) update(ctx context.Context, input scheduling.UpdateCommand) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
 	return definitionPlan(t.coordinator.PrepareUpdate(ctx, input))
-}
-
-func (t toolCommands) run(ctx context.Context, command frame.Invocation, input wire.ItemInput) (schedule.RunReference, error) {
-	return captureManual(ctx, t.db, t.store, t.runtime, command, input)
 }
 
 func (t toolCommands) delete(ctx context.Context, input wire.DeleteInput) (pluginstorage.CommandPlan[wire.DeleteResult], error) {

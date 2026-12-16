@@ -71,7 +71,9 @@ if !admission.NewlyAdmitted() {
 when no receipt was observed. Use `ReplayWith` for a Tool's stricter result decoder.
 `ResumeCommand[R]` reads an existing admission without creating work. Recovery can
 inspect `Input()` and `Settled()` before reconciling pending work against the
-original external owner. Each admission describes the instant it was read.
+original external owner. When a captured request and its admission arrive
+separately, `BelongsTo` checks the database handle, method and command ID
+before settlement. Each admission describes the instant it was read.
 A later settlement is visible through a new read.
 
 Use `CompleteCommand` when external work produces a proposal that still needs a

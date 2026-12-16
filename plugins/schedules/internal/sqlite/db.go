@@ -76,7 +76,7 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 		 BEGIN SELECT RAISE(ABORT,'captured invocation is immutable'); END`,
 		`CREATE TRIGGER IF NOT EXISTS immutable_manual_request BEFORE UPDATE OF run_id,captured_request_json ON manual_firings
 		 BEGIN SELECT RAISE(ABORT,'captured request is immutable'); END`,
-		`CREATE INDEX IF NOT EXISTS idx_manual_firings_pending ON manual_firings(run_id) WHERE ` + pendingFiring,
+		`CREATE INDEX IF NOT EXISTS idx_pending_commands ON commands(id) WHERE reply IS NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_schedule_firings_pending
 			ON schedule_firings(` + occurrenceOrder + `) WHERE ` + pendingFiring,
 		// One pending occurrence prevents unavailable Run admission from accumulating a new firing on each cron tick.

@@ -2,7 +2,7 @@ package scheduling
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"sync"
 	"time"
 
@@ -17,31 +17,22 @@ type WorkerStore interface {
 	Due(context.Context, time.Time, int) ([]schedule.Schedule, error)
 	Claim(context.Context, schedule.Claim) (bool, error)
 	Pending(context.Context, schedule.OccurrenceKey, int) ([]schedule.Occurrence, error)
-}
-
-type ManualQueue interface {
-	PendingManual(context.Context, identity.RunID, int) ([]schedule.ManualRun, error)
+	PendingManual(context.Context, string, int) ([]schedule.ManualRun, error)
 }
 
 type Scanner struct {
 	mu              sync.Mutex
 	store           WorkerStore
-	manual          ManualQueue
-	afterManualID   identity.RunID
+	afterCommandID  string
 	newIdentity     func() (identity.SessionID, identity.RunID, error)
 	afterOccurrence schedule.OccurrenceKey
 }
 
-func NewScanner(store WorkerStore, manual ManualQueue, newIdentity func() (identity.SessionID, identity.RunID, error)) (*Scanner, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{{"due store", store}, {"manual queue", manual}, {"Run identity", newIdentity}} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("schedules: scanner %s is required", required.name)
-		}
+func NewScanner(store WorkerStore, newIdentity func() (identity.SessionID, identity.RunID, error)) (*Scanner, error) {
+	if lo.IsNil(store) || newIdentity == nil {
+		return nil, errors.New("schedules: scanner requires a firing store and Run identity generator")
 	}
-	return &Scanner{store: store, manual: manual, newIdentity: newIdentity}, nil
+	return &Scanner{store: store, newIdentity: newIdentity}, nil
 }
 
 // Manual retries and pending occurrences take bounded shares of each dispatch
@@ -60,14 +51,14 @@ func (s *Scanner) Scan(ctx context.Context, now time.Time, invocation framecall.
 	if err := extension.ValidateInvocation(invocation); err != nil {
 		return nil, err
 	}
-	manual, err := s.manual.PendingManual(ctx, s.afterManualID, manualBatch)
+	manual, err := s.store.PendingManual(ctx, s.afterCommandID, manualBatch)
 	if err != nil {
 		return nil, err
 	}
 	if len(manual) < manualBatch {
-		s.afterManualID = identity.RunID{}
+		s.afterCommandID = ""
 	} else {
-		s.afterManualID = manual[len(manual)-1].RunID()
+		s.afterCommandID = manual[len(manual)-1].CommandID()
 	}
 	pending, err := s.store.Pending(ctx, s.afterOccurrence, pendingBatch)
 	if err != nil {

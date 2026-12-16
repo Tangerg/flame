@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
@@ -37,7 +38,11 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	invocation := framecall.Invocation{ID: "catalog", Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "schedules"}}
-	capture := func(suffix string, firedAt time.Time) schedule.ManualRun {
+	input, err := framevalue.EncodeJSON(wire.ItemInput{ID: definition.ID()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	capture := func(suffix, commandID string, firedAt time.Time) schedule.ManualRun {
 		t.Helper()
 		sessionID, err := identity.NewSession(suffix)
 		if err != nil {
@@ -47,8 +52,11 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request, err := definition.ManualRun("manual-"+suffix, sessionID, runID, firedAt, invocation)
+		request, err := definition.ManualRun(commandID, sessionID, runID, firedAt, invocation)
 		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pluginstorage.AdmitCommand[schedule.RunReference](ctx, db, wire.RunNow, request.CommandID(), input, nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.QueueManual(ctx, request); err != nil {
@@ -56,12 +64,23 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 		}
 		return request
 	}
-	first := capture("zz", now)
-	second := capture("aa", now)
-	late := capture("late", now.Add(-time.Second))
-	accept := func(request schedule.RunRequest) {
+	first := capture("zz", "manual-one", now)
+	second := capture("bb", "manual-two", now)
+	late := capture("aa-late", "manual-unsettled", now.Add(-time.Second))
+	admissionFor := func(request schedule.ManualRun) *pluginstorage.Admission[schedule.RunReference] {
 		t.Helper()
-		if err := store.AcceptRun(ctx, request); err != nil {
+		command, err := pluginstorage.ResumeCommand[schedule.RunReference](ctx, db, wire.RunNow, request.CommandID())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return command
+	}
+	if err := store.AcceptManual(ctx, first, admissionFor(second)); err == nil {
+		t.Fatal("a different command acknowledged the first firing")
+	}
+	accept := func(request schedule.ManualRun) {
+		t.Helper()
+		if err := store.AcceptManual(ctx, request, admissionFor(request)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -78,6 +97,14 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 	}
 	accept(first)
 	assertLatest(first, 2)
+	pending, err := store.PendingManual(ctx, "", 1)
+	if err != nil || len(pending) != 1 || pending[0].CommandID() != second.CommandID() {
+		t.Fatalf("first outstanding command: %+v, %v", pending, err)
+	}
+	pending, err = store.PendingManual(ctx, pending[0].CommandID(), 1)
+	if err != nil || len(pending) != 1 || pending[0].CommandID() != late.CommandID() {
+		t.Fatalf("next outstanding command: %+v, %v", pending, err)
+	}
 	accept(second)
 	assertLatest(second, 3)
 	accept(late)
@@ -103,11 +130,15 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 	if err != nil || !claimed {
 		t.Fatalf("claim cron occurrence: %t, %v", claimed, err)
 	}
-	accept(claim.Occurrence())
+	if err := store.AcceptOccurrence(ctx, claim.Occurrence()); err != nil {
+		t.Fatal(err)
+	}
 	assertLatest(claim.Occurrence(), 6)
-	last := capture("after-cron", now)
+	last := capture("after-cron", "manual-last", now)
 	accept(last)
-	accept(claim.Occurrence())
+	if err := store.AcceptOccurrence(ctx, claim.Occurrence()); err != nil {
+		t.Fatal(err)
+	}
 	assertLatest(last, 7)
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
@@ -119,4 +150,7 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 	defer reopened.Close()
 	store = sqlite.NewScheduleStore(reopened)
 	assertLatest(last, 7)
+	if pending, err := store.PendingManual(ctx, "", 1); err != nil || len(pending) != 0 {
+		t.Fatalf("acknowledged commands returned to the dispatch queue: %+v, %v", pending, err)
+	}
 }

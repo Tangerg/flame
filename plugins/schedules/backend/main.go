@@ -19,7 +19,7 @@ func run(ctx context.Context, data string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	unit, err := newUnit(db, sqlite.NewScheduleStore(db), filesystem.DirectoryResolver{})
+	unit, err := newUnit(db, filesystem.DirectoryResolver{})
 	if err != nil {
 		return err
 	}

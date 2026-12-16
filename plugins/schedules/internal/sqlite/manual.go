@@ -7,17 +7,21 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
-var manualSchema = fmt.Sprintf(`CREATE TABLE IF NOT EXISTS manual_firings (
+const manualSchema = `CREATE TABLE IF NOT EXISTS manual_firings (
 	run_id TEXT PRIMARY KEY,
-	`+runtimeTargetReference+`,
+	` + runtimeTargetReference + `,
 	captured_request_json TEXT NOT NULL CHECK(json_valid(captured_request_json))
 		CHECK(json_type(captured_request_json,'$.commandId') IS 'text' AND length(json_extract(captured_request_json,'$.commandId')) > 0)
 		CHECK(json_type(captured_request_json,'$.firedAt') IS 'text'),
-	state TEXT NOT NULL CHECK(state IN ('%s','%s'))
-)`, firingPending, firingAccepted)
+	command_id TEXT GENERATED ALWAYS AS (json_extract(captured_request_json,'$.commandId')) VIRTUAL
+		NOT NULL UNIQUE REFERENCES commands(id)
+)`
 
 func (s *ScheduleStore) QueueManual(ctx context.Context, request schedule.ManualRun) error {
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
@@ -25,18 +29,34 @@ func (s *ScheduleStore) QueueManual(ctx context.Context, request schedule.Manual
 		if err != nil {
 			return err
 		}
-		_, err = s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO manual_firings(run_id,captured_request_json,state) VALUES(?,?,?)`, request.RunID(), string(encoded), firingPending)
+		_, err = s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO manual_firings(run_id,captured_request_json) VALUES(?,?)`, request.RunID(), string(encoded))
 		return err
 	})
 }
 
-func (s *ScheduleStore) PendingManual(ctx context.Context, afterID identity.RunID, limit int) ([]schedule.ManualRun, error) {
+// Only the transaction that first settles the original command may advance the catalog.
+func (s *ScheduleStore) AcceptManual(ctx context.Context, request schedule.ManualRun, command *pluginstorage.Admission[schedule.RunReference]) error {
+	if !command.BelongsTo(s.db, wire.RunNow, request.CommandID()) {
+		return errors.New("schedule: manual firing belongs to a different command")
+	}
+	reply, err := pluginsdk.EncodeReply(schedule.NewRunReference(request), nil, nil)
+	if err != nil {
+		return err
+	}
+	return command.SettleExternal(ctx, reply, func(ctx context.Context) error {
+		return s.recordAcceptedRun(ctx, request)
+	})
+}
+
+func (s *ScheduleStore) PendingManual(ctx context.Context, afterCommandID string, limit int) ([]schedule.ManualRun, error) {
 	var result []schedule.ManualRun
 	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
 		if limit <= 0 || limit > schedule.MaximumDispatchBatch {
 			return errors.New("schedule: invalid manual dispatch limit")
 		}
-		rows, err := s.db.Executor(ctx).QueryContext(ctx, `SELECT run_id,captured_request_json FROM manual_firings WHERE `+pendingFiring+` AND run_id>? ORDER BY run_id LIMIT ?`, afterID, limit)
+		rows, err := s.db.Executor(ctx).QueryContext(ctx, `SELECT f.run_id, f.captured_request_json
+			FROM commands c JOIN manual_firings f ON f.command_id = c.id
+			WHERE c.reply IS NULL AND c.id > ? ORDER BY c.id LIMIT ?`, afterCommandID, limit)
 		if err != nil {
 			return err
 		}

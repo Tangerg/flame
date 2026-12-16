@@ -7,31 +7,27 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 type scheduleScanner struct {
-	db      framesqlite.Database
-	store   store
-	scanner *scheduling.Scanner
-	host    remoteRuns
-	setup   backend.Setup
-	target  framecall.Target
+	server scheduleServer
+	host   remoteRuns
+	setup  backend.Setup
+	target framecall.Target
 }
 
-func newScheduleScanner(db framesqlite.Database, store store, scanner *scheduling.Scanner, host remoteRuns, setup backend.Setup) (*scheduleScanner, error) {
+func newScheduleScanner(server scheduleServer, host remoteRuns, setup backend.Setup) (*scheduleScanner, error) {
 	invocation, err := setup.BackgroundInvocation()
 	if err != nil {
 		return nil, err
 	}
-	return &scheduleScanner{db: db, store: store, scanner: scanner, host: host, setup: setup, target: invocation.Target}, nil
+	return &scheduleScanner{server: server, host: host, setup: setup, target: invocation.Target}, nil
 }
 
 func (b *scheduleScanner) run(ctx context.Context) {
@@ -59,7 +55,7 @@ func (b *scheduleScanner) scan(lifetime context.Context, now time.Time) {
 		report(lifetime, "caller admission", err)
 		return
 	}
-	requests, err := b.scanner.Scan(ctx, now, invocation)
+	requests, err := b.server.scanner.Scan(ctx, now, invocation)
 	if err != nil {
 		report(lifetime, "private scan", err)
 		return
@@ -81,7 +77,7 @@ func (b *scheduleScanner) scan(lifetime context.Context, now time.Time) {
 		}
 		calling, err := framecall.WithInvocation(lifetime, request.Invocation())
 		if err == nil {
-			_, err = resumeCaptured(calling, b.db, b.store, b.host, request)
+			err = b.resumeCaptured(calling, request)
 		}
 		if err != nil {
 			report(lifetime, "original Run admission", err)
@@ -95,39 +91,32 @@ func report(lifetime context.Context, stage string, err error) {
 	}
 }
 
-func resumeCaptured(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.RunRequest) (schedule.RunReference, error) {
-	invocation, found := framecall.InvocationFrom(ctx)
-	if !found || invocation != request.Invocation() {
-		return schedule.RunReference{}, errors.New("schedules: recovery caller differs from original capture")
-	}
-	if manual, ok := request.(schedule.ManualRun); ok {
-		return resumeManual(ctx, db, store, host, manual)
-	}
-	reference, err := scheduling.Dispatch(ctx, request, host, store)
-	if occurrence, ok := request.(schedule.Occurrence); ok && errors.Is(err, protocol.ErrWorkspaceUnavailable) {
-		err = errors.Join(err, store.RefuseOccurrence(ctx, occurrence, err.Error()))
-	}
-	return reference, err
-}
-
-func resumeManual(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.ManualRun) (schedule.RunReference, error) {
-	prepared, err := pluginstorage.ResumeCommand[schedule.RunReference](ctx, db, wire.RunNow, request.CommandID())
-	if err != nil {
-		return schedule.RunReference{}, err
-	}
-	var item wire.ItemInput
-	if err := prepared.Input().Decode(&item); err != nil {
-		return schedule.RunReference{}, err
-	}
-	if item.ID != request.ScheduleID() {
-		return schedule.RunReference{}, errors.New("schedules: original manual input differs from capture")
-	}
-	if prepared.Settled() {
-		reference, err := prepared.ReplayWith(decodeRunReference)
-		if err == nil && reference != schedule.NewRunReference(request) {
-			err = errors.New("schedules: original manual receipt differs from capture")
+func (b *scheduleScanner) resumeCaptured(ctx context.Context, request schedule.RunRequest) error {
+	switch run := request.(type) {
+	case schedule.ManualRun:
+		command, err := pluginstorage.ResumeCommand[schedule.RunReference](ctx, b.server.db, wire.RunNow, run.CommandID())
+		if err != nil {
+			return err
 		}
-		return reference, err
+		var item wire.ItemInput
+		if err := command.Input().Decode(&item); err != nil {
+			return err
+		}
+		if item.ID != run.ScheduleID() {
+			return errors.New("schedules: original manual input differs from capture")
+		}
+		_, err = b.host.dispatchManual(ctx, b.server.store, run, command)
+		return err
+	case schedule.Occurrence:
+		err := b.host.admit(ctx, run)
+		if errors.Is(err, protocol.ErrWorkspaceUnavailable) {
+			return errors.Join(err, b.server.store.RefuseOccurrence(ctx, run, err.Error()))
+		}
+		if err != nil {
+			return err
+		}
+		return b.server.store.AcceptOccurrence(ctx, run)
+	default:
+		return errors.New("schedules: unknown firing")
 	}
-	return scheduling.Dispatch(ctx, request, host, dispatchCommit{store: store, db: db, command: prepared})
 }

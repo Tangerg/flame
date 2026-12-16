@@ -86,6 +86,10 @@ func ResumeCommand[R any](ctx context.Context, db framesqlite.Database, method, 
 	return &Admission[R]{db: db, id: id, method: method, input: input, reply: stored.reply}, nil
 }
 
+func (c *Admission[R]) BelongsTo(db framesqlite.Database, method, id string) bool {
+	return c.db == db && c.method == method && c.id == id
+}
+
 func (c *Admission[R]) Input() framevalue.JSON { return c.input }
 
 func (c *Admission[R]) NewlyAdmitted() bool { return c.fresh }

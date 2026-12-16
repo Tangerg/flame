@@ -14,6 +14,8 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	sqlite3 "modernc.org/sqlite"
+	sqlite3lib "modernc.org/sqlite/lib"
 )
 
 // Activation binds the private database to the verified Runtime store; a manual
@@ -73,5 +75,11 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 	}
 	if namespace != cfg.stores.Idempotency.Namespace().String() || runID != accepted.RunId {
 		t.Fatalf("capture disagrees with its accepted Run: namespace=%q run=%q receipt=%+v", namespace, runID, accepted)
+	}
+	_, err = db.ExecContext(t.Context(), `DELETE FROM commands WHERE id = (
+		SELECT json_extract(captured_request_json, '$.commandId') FROM manual_firings WHERE run_id = ?
+	)`, runID)
+	if refusal, ok := errors.AsType[*sqlite3.Error](err); !ok || refusal.Code() != sqlite3lib.SQLITE_CONSTRAINT_FOREIGNKEY {
+		t.Fatalf("a manual firing could lose its original command receipt: %v", err)
 	}
 }

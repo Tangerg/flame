@@ -35,7 +35,7 @@ func connectRunHost(ctx context.Context, db framesqlite.Database, runtime *runti
 	return remoteRuns{client: runtime, namespace: namespace}, nil
 }
 
-func (h remoteRuns) Admit(ctx context.Context, request schedule.RunRequest) error {
+func (h remoteRuns) admit(ctx context.Context, request schedule.RunRequest) error {
 	execution := request.Execution()
 	selection := execution.ModelSelection()
 	start := protocol.StartRunRequest{

@@ -40,7 +40,9 @@ admissions. Re-enable the same installation to recover its private state.
 A cron occurrence uses the schedule ID and due time. A manual firing uses
 the original command. Both capture instructions, model selection, workspace,
 caller and stable execution identities before dispatch. Later edits cannot
-change an admitted firing.
+change an admitted firing. Each manual capture references one original
+command. The worker selects only captures with no command reply. Settling the
+reply updates the catalog in the same transaction, including after restart.
 
 Runtime accepts a Session and Run together and retains that acceptance after
 deletion. A lost response is reconciled against those same identities.
@@ -52,6 +54,6 @@ original occurrence pending. Do not create a replacement command to recover it.
 
 See the [operation reference](package/io.github.tangerg.flame/contracts/API_REFERENCE.md),
 [model Tools](backend/schedule.go), [schedule rules](internal/schedule) and
-[dispatch](backend/dispatch.go). Change the [contract source](contractgen)
+[manual dispatch](backend/manual.go). Change the [contract source](contractgen)
 and run `make generate` for schema changes. Use the
 [shared build workflow](../README.md#build-a-distribution).

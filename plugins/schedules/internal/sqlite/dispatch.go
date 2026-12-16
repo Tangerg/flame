@@ -7,15 +7,11 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 )
 
-func (s *ScheduleStore) AcceptRun(ctx context.Context, request schedule.RunRequest) error {
-	table := "schedule_firings"
-	if _, manual := request.(schedule.ManualRun); manual {
-		table = "manual_firings"
-	}
+func (s *ScheduleStore) AcceptOccurrence(ctx context.Context, request schedule.Occurrence) error {
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
 		connection := s.db.Executor(ctx)
 		var state string
-		err := connection.QueryRowContext(ctx, `SELECT state FROM `+table+` WHERE run_id = ?`, request.RunID()).Scan(&state)
+		err := connection.QueryRowContext(ctx, `SELECT state FROM schedule_firings WHERE run_id = ?`, request.RunID()).Scan(&state)
 		if err != nil {
 			return fmt.Errorf("sqlite: load captured firing %q: %w", request.RunID(), err)
 		}
@@ -26,7 +22,7 @@ func (s *ScheduleStore) AcceptRun(ctx context.Context, request schedule.RunReque
 		default:
 			return fmt.Errorf("sqlite: cannot accept captured firing %q in state %s", request.RunID(), state)
 		}
-		if _, err := connection.ExecContext(ctx, `UPDATE `+table+` SET state = ? WHERE run_id = ?`, firingAccepted, request.RunID()); err != nil {
+		if _, err := connection.ExecContext(ctx, `UPDATE schedule_firings SET state = ? WHERE run_id = ?`, firingAccepted, request.RunID()); err != nil {
 			return fmt.Errorf("sqlite: accept captured firing %q: %w", request.RunID(), err)
 		}
 		return s.recordAcceptedRun(ctx, request)
