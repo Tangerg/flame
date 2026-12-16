@@ -13,10 +13,9 @@ import (
 var writeProviderScopes = flag.Bool("write-provider-scopes", false, "regenerate the packaged model adapter scope resource")
 
 func TestPublishedProviderScopes(t *testing.T) {
-	profiles := providers.published()
-	ids := make([]string, 0, len(profiles))
-	for _, profile := range profiles {
-		ids = append(ids, profile.ID)
+	ids := make([]string, 0, len(providers.profiles))
+	for _, profile := range providers.profiles {
+		ids = append(ids, profile.metadata.ID)
 	}
 	slices.Sort(ids)
 	expected, err := json.Marshal(ids, jsontext.WithIndent("  "))

@@ -43,8 +43,8 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 		return implementation
 	}
 	implementations := []frame.Implementation{
-		implement(profiles.ImplementQuery(func(context.Context, struct{}) ([]modelprovider.Profile, error) {
-			return providers.published(), nil
+		implement(profiles.ImplementQuery(func(_ context.Context, request modelprovider.ProfilesRequest) ([]modelprovider.Profile, error) {
+			return providers.published(request.Providers), nil
 		})),
 		implement(remote.ImplementQuery(found.remoteModels)),
 		implement(verify.ImplementQuery(found.verify)),

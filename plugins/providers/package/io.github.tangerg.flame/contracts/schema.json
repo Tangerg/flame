@@ -3460,7 +3460,17 @@
     },
     "ProfilesV1Input": {
       "additionalProperties": false,
-      "properties": {},
+      "properties": {
+        "providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "providers"
+      ],
       "type": "object"
     },
     "ProfilesV1Output": {

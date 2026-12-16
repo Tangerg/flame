@@ -53,6 +53,12 @@ type EmbeddingProfile struct {
 	DefaultModel string `json:"defaultModel,omitempty"`
 }
 
+// ProfilesRequest selects the provider roles held by this installation.
+// Return each known requested provider once, in any order.
+type ProfilesRequest struct {
+	Providers []string `json:"providers"`
+}
+
 type Profile struct {
 	ID               string                    `json:"id"`
 	Authentication   Authentication            `json:"authentication"`
@@ -365,9 +371,9 @@ func (r TokenCount) Validate() error {
 	return nil
 }
 
-var profilesMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[struct{}, []Profile], frame.MethodConfig{Name: "flame.model-provider/profiles.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read this installed adapter's provider policies and published model facts."})
+var profilesMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ProfilesRequest, []Profile], frame.MethodConfig{Name: "flame.model-provider/profiles.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read policies and published model facts for the requested providers hosted by this adapter."})
 
-func ProfilesMethod() (frame.TypedMethod[struct{}, []Profile], error) { return profilesMethod() }
+func ProfilesMethod() (frame.TypedMethod[ProfilesRequest, []Profile], error) { return profilesMethod() }
 
 var remoteModelsMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Connection, []string], frame.MethodConfig{Name: "flame.model-provider/remote-models.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read model identities from the exact configured provider endpoint."})
 

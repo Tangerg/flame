@@ -109,6 +109,22 @@ func writeChatReply(w http.ResponseWriter) {
 	_, _ = fmt.Fprint(w, "data: "+`{"id":"reply","model":"served-model","choices":[{"index":0,"delta":{"content":"wer"},"finish_reason":"stop"}],"usage":{"prompt_tokens":7,"completion_tokens":3,"total_tokens":10}}`+"\n\ndata: [DONE]\n\n")
 }
 
+func TestProfilesOnlyPublishRequestedProviders(t *testing.T) {
+	b := openProvider(t, t.TempDir())
+	method, err := modelprovider.ProfilesMethod()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := string(providerOpenAICompatible)
+	profiles, err := method.Query(providerContext(t), b.service, modelprovider.ProfilesRequest{Providers: []string{id, "unknown", id}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(profiles) != 1 || profiles[0].ID != id || profiles[0].ModelSource != modelprovider.EndpointModels {
+		t.Fatalf("expected only the selected endpoint provider, got %d profiles", len(profiles))
+	}
+}
+
 func TestOriginalChatOutcomesAndCredentialSnapshotSurviveRestart(t *testing.T) {
 	for _, exchange := range []struct {
 		name string

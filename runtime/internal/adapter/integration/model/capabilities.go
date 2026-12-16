@@ -19,6 +19,7 @@ import (
 	"github.com/samber/lo"
 )
 
+// Profile lookups return validated catalog data for exactly the selected roles.
 type providerCapabilities interface {
 	Profiles(context.Context) ([]modelprovider.Profile, error)
 	Profile(context.Context, string) (modelprovider.Profile, error)
@@ -58,16 +59,10 @@ func (c *Capabilities) Profile(ctx context.Context, id string) (modelapp.Provide
 	if err != nil {
 		return modelapp.ProviderProfile{}, err
 	}
-	if profile.ID != id {
-		return modelapp.ProviderProfile{}, errors.New("model: adapter returned a different provider")
-	}
 	return projectProviderProfile(profile)
 }
 
 func projectProviderProfile(profile modelprovider.Profile) (modelapp.ProviderProfile, error) {
-	if err := profile.Validate(); err != nil {
-		return modelapp.ProviderProfile{}, err
-	}
 	meta, err := providerMetadata(profile)
 	if err != nil {
 		return modelapp.ProviderProfile{}, err
@@ -94,17 +89,10 @@ func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.
 		}
 		return err
 	}
-	if profile.ID != selection.Provider() {
-		return modelapp.ErrProviderUnsupported
-	}
-	if err := profile.Validate(); err != nil {
-		return err
-	}
 	var metadata *catalog.Model
-	for _, entry := range profile.Models {
-		if entry.ID == selection.Model() {
-			owned := entry.Clone()
-			metadata = &owned
+	for i := range profile.Models {
+		if profile.Models[i].ID == selection.Model() {
+			metadata = &profile.Models[i]
 			break
 		}
 	}

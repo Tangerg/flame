@@ -51,7 +51,7 @@
     "name": "flame.model-provider/profiles.v1",
     "kind": "query",
     "target": "installation",
-    "description": "Read this installed adapter's provider policies and published model facts.",
+    "description": "Read policies and published model facts for the requested providers hosted by this adapter.",
     "input": "schema.json#/$defs/ProfilesV1Input",
     "output": "schema.json#/$defs/ProfilesV1Output"
   },

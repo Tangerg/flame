@@ -5,6 +5,12 @@ profile owns its endpoints, catalog and implementation of chat, streaming,
 token counting and embeddings. Runtime owns selection, trust, request
 admission, accounting and execution recovery.
 
+The Runtime requests the selected provider IDs through
+`flame.model-provider/profiles.v1`. Each adapter returns each requested
+profile it hosts once. Opening a Session only needs its own provider.
+The Runtime checks the returned identities and catalog before admitting a
+selection.
+
 ## Configure a connection
 
 1. Select the contribution for `flame.model-provider.v1/<provider-id>` in

@@ -193,41 +193,35 @@ func (p *ModelProviders) selectedProfiles(ctx context.Context, source plugins.Co
 		return nil, err
 	}
 	defer func() { returned = errors.Join(returned, use.Close(ctx)) }()
-	profiles, err := use.profiles(ctx)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]modelprovider.Profile, 0, len(ids))
-	for _, id := range ids {
-		profile, found := profiles[id]
-		if !found {
-			return nil, fmt.Errorf("%w: selected adapter did not advertise provider %q", modelapp.ErrProviderUnsupported, id)
-		}
-		result = append(result, profile)
-	}
-	return result, nil
+	return use.profiles(ctx, ids)
 }
 
-func (u *providerUse) profiles(ctx context.Context) (map[string]modelprovider.Profile, error) {
+func (u *providerUse) profiles(ctx context.Context, ids []string) ([]modelprovider.Profile, error) {
 	method, err := modelprovider.ProfilesMethod()
 	if err != nil {
 		return nil, err
 	}
-	profiles, err := providerMethod(ctx, u, method, "", struct{}{})
+	profiles, err := providerMethod(ctx, u, method, "", modelprovider.ProfilesRequest{Providers: ids})
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[string]modelprovider.Profile, len(profiles))
+	missing := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		missing[id] = struct{}{}
+	}
 	for _, profile := range profiles {
+		if _, requested := missing[profile.ID]; !requested {
+			return nil, fmt.Errorf("model providers: unexpected or repeated provider %q", profile.ID)
+		}
 		if err := profile.Validate(); err != nil {
 			return nil, err
 		}
-		if _, duplicate := byID[profile.ID]; duplicate {
-			return nil, errors.New("model providers: repeated provider identity")
-		}
-		byID[profile.ID] = profile
+		delete(missing, profile.ID)
 	}
-	return byID, nil
+	for id := range missing {
+		return nil, fmt.Errorf("%w: selected adapter did not advertise provider %q", modelapp.ErrProviderUnsupported, id)
+	}
+	return profiles, nil
 }
 
 func (p *ModelProviders) Profile(ctx context.Context, id string) (_ modelprovider.Profile, returned error) {
@@ -240,15 +234,11 @@ func (p *ModelProviders) Profile(ctx context.Context, id string) (_ modelprovide
 }
 
 func (u *providerUse) profile(ctx context.Context, id string) (modelprovider.Profile, error) {
-	profiles, err := u.profiles(ctx)
+	profiles, err := u.profiles(ctx, []string{id})
 	if err != nil {
 		return modelprovider.Profile{}, err
 	}
-	profile, found := profiles[id]
-	if !found {
-		return modelprovider.Profile{}, modelapp.ErrProviderUnsupported
-	}
-	return profile, nil
+	return profiles[0], nil
 }
 
 func (p *ModelProviders) openUse(ctx context.Context, connection modelprovider.Connection) (_ *providerUse, _ modelprovider.Profile, returned error) {

@@ -88,10 +88,12 @@ func (c providerCatalog) lookup(id Provider) (providerProfile, bool) {
 	return c.profiles[i], true
 }
 
-func (c providerCatalog) published() []modelprovider.Profile {
-	result := make([]modelprovider.Profile, 0, len(c.profiles))
+func (c providerCatalog) published(ids []string) []modelprovider.Profile {
+	result := make([]modelprovider.Profile, 0, min(len(ids), len(c.profiles)))
 	for _, p := range c.profiles {
-		result = append(result, p.metadata)
+		if slices.Contains(ids, p.metadata.ID) {
+			result = append(result, p.metadata)
+		}
 	}
 	return result
 }

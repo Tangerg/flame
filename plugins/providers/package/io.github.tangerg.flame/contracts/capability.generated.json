@@ -3399,11 +3399,21 @@
       "target": "installation"
     },
     {
-      "description": "Read this installed adapter's provider policies and published model facts.",
+      "description": "Read policies and published model facts for the requested providers hosted by this adapter.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "providers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers"
+        ],
         "type": "object"
       },
       "kind": "query",
