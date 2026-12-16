@@ -121,7 +121,7 @@ func (s *trajectoryStore) source(ctx context.Context, sessionID identity.Session
 		}
 		return sessions.TrajectoryEndpoint{Observation: value}, nil
 	case sessions.TrajectoryKindItem:
-		return s.itemSource(ctx, sessionID, row.ID)
+		return s.itemSource(ctx, row.ID)
 	default:
 		return nil, fmt.Errorf("sqlite: unknown trajectory kind %q", row.Kind)
 	}
@@ -142,7 +142,7 @@ func (s *trajectoryStore) runSource(ctx context.Context, id string) (sessions.Tr
 	return sessions.TrajectoryRun{Run: value}, nil
 }
 
-func (s *trajectoryStore) itemSource(ctx context.Context, sessionID identity.SessionID, id string) (sessions.TrajectorySource, error) {
+func (s *trajectoryStore) itemSource(ctx context.Context, id string) (sessions.TrajectorySource, error) {
 	itemID, err := identity.ParseItem(id)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: trajectory Item: %w", err)
@@ -153,13 +153,6 @@ func (s *trajectoryStore) itemSource(ctx context.Context, sessionID identity.Ses
 	}
 	if !found {
 		return nil, errors.New("sqlite: trajectory Item vanished from its snapshot")
-	}
-	owner, found, err := s.runs.Run(ctx, value.RunID())
-	if err != nil {
-		return nil, err
-	}
-	if !found || owner.SessionID() != sessionID {
-		return nil, errors.New("sqlite: trajectory Item has no owning Session Run")
 	}
 	return sessions.TrajectoryItem{Item: value}, nil
 }

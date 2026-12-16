@@ -259,15 +259,3 @@ func (p *PlanStore) RestoreBoundaries(ctx context.Context, boundaries []sessions
 		return nil
 	})
 }
-
-func (p *PlanStore) DeleteSession(ctx context.Context, sessionID identity.SessionID) error {
-	return p.db.write(ctx, func(ctx context.Context) error {
-		if err := validateResource("delete Session Plan", sessionID); err != nil {
-			return err
-		}
-		if _, err := p.db.connection(ctx).ExecContext(ctx, `DELETE FROM session_plans WHERE session_id = ?`, sessionID); err != nil {
-			return fmt.Errorf("sqlite: delete session Plan: %w", err)
-		}
-		return nil
-	})
-}

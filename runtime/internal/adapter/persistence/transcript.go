@@ -173,34 +173,6 @@ func (t *TranscriptStore) Item(ctx context.Context, itemID identity.ItemID) (tra
 	})
 }
 
-func (t *TranscriptStore) DeleteRun(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) error {
-	if err := validateResource("delete history Run", sessionID); err != nil {
-		return err
-	}
-	if err := validateResource("delete history Run", runID); err != nil {
-		return err
-	}
-	return t.db.write(ctx, func(ctx context.Context) error {
-		if _, err := t.db.connection(ctx).ExecContext(ctx, `DELETE FROM history_items WHERE session_id = ? AND run_id = ?`, sessionID, runID); err != nil {
-			return fmt.Errorf("sqlite: delete run items: %w", err)
-		}
-		return nil
-	})
-}
-
-func (t *TranscriptStore) DeleteSession(ctx context.Context, sessionID identity.SessionID) error {
-	if err := validateResource("delete history Session", sessionID); err != nil {
-		return err
-	}
-	return t.db.write(ctx, func(ctx context.Context) error {
-		q := t.db.connection(ctx)
-		if _, err := q.ExecContext(ctx, `DELETE FROM history_items WHERE session_id = ?`, sessionID); err != nil {
-			return fmt.Errorf("sqlite: delete session items: %w", err)
-		}
-		return nil
-	})
-}
-
 func (t *TranscriptStore) List(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
 	out := make([]transcript.Item, 0)
 	err := t.WalkSessionItems(ctx, sessionID, transcript.OldestFirst, 0, 0, func(entry transcript.SequencedItem) (bool, error) {

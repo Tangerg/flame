@@ -269,18 +269,17 @@ func (s *SessionStores) ApplyRollback(ctx context.Context, rollback sessions.Rol
 		if err := s.republishRollbackState(ctx, rollback); err != nil {
 			return err
 		}
-		if err := s.deleteRolledBackRuns(ctx, sessionID, dropRunIDs); err != nil {
-			return err
+		for _, runID := range dropRunIDs {
+			if err := s.runs.Delete(ctx, sessionID, runID); err != nil {
+				return err
+			}
 		}
 		if len(checkpointRootIDs) > 0 {
 			if err := s.executorCheckpoints.DeleteCheckpoints(ctx, sessionID, checkpointRootIDs); err != nil {
 				return err
 			}
 		}
-		if err := s.deleteChildRunStarts(ctx, sessionID); err != nil {
-			return err
-		}
-		return nil
+		return s.deleteChildRunStarts(ctx, sessionID)
 	})
 }
 
@@ -298,21 +297,6 @@ func (s *SessionStores) republishRollbackState(ctx context.Context, rollback ses
 	return nil
 }
 
-func (s *SessionStores) deleteRolledBackRuns(ctx context.Context, sessionID identity.SessionID, runIDs []identity.RunID) error {
-	for _, runID := range runIDs {
-		if err := s.transcript.DeleteRun(ctx, sessionID, runID); err != nil {
-			return err
-		}
-		if err := s.runs.Delete(ctx, sessionID, runID); err != nil {
-			return err
-		}
-		if err := s.interrupts.Delete(ctx, runID); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.RestorePlan) (sessions.CatalogEntry, error) {
 	sessionReplacement := restore.SessionReplacement()
 	snapshot := restore.History()
@@ -323,10 +307,7 @@ func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.Resto
 		if err := s.requireAvailableResources(ctx, sessionID); err != nil {
 			return sessions.CatalogEntry{}, err
 		}
-		if err := s.saveSessionReplacement(ctx, sessionReplacement); err != nil {
-			return sessions.CatalogEntry{}, err
-		}
-		if err := s.clearSessionOwnedStateExceptPlan(ctx, sessionID); err != nil {
+		if err := s.prepareRestore(ctx, sessionReplacement); err != nil {
 			return sessions.CatalogEntry{}, err
 		}
 		if err := s.restorePlanAndHistory(ctx, sessionID, snapshot.Messages, planReplacement); err != nil {
@@ -345,16 +326,6 @@ func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.Resto
 		}
 		return s.sessions.entryFor(ctx, restoredSession)
 	})
-}
-
-func (s *SessionStores) saveSessionReplacement(
-	ctx context.Context,
-	replacement session.Replacement,
-) error {
-	if _, replacing := replacement.Expected(); !replacing {
-		return s.sessions.Insert(ctx, replacement.State())
-	}
-	return s.sessions.Save(ctx, replacement)
 }
 
 func (s *SessionStores) restorePlanAndHistory(
@@ -391,7 +362,7 @@ func (s *SessionStores) ApplyDelete(ctx context.Context, deletion sessions.Delet
 		if err := s.requireAvailableResources(ctx, sessionID); err != nil {
 			return err
 		}
-		if err := s.deleteSession(ctx, sessionID); err != nil {
+		if err := s.sessions.Delete(ctx, sessionID); err != nil {
 			return err
 		}
 		return s.resourceRetirements.record(ctx, deletion.Retirement())
@@ -409,28 +380,16 @@ func (s *SessionStores) requireAvailableResources(ctx context.Context, sessionID
 	return nil
 }
 
-func (s *SessionStores) deleteSession(ctx context.Context, sessionID identity.SessionID) error {
-	if err := s.clearSessionOwnedState(ctx, sessionID); err != nil {
+// Replacement retains the Session and its Plan revision until the new Plan is committed.
+func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.Replacement) error {
+	if _, replacing := replacement.Expected(); !replacing {
+		return s.sessions.Insert(ctx, replacement.State())
+	}
+	if err := s.sessions.Save(ctx, replacement); err != nil {
 		return err
 	}
-	return s.sessions.Delete(ctx, sessionID)
-}
-
-func (s *SessionStores) clearSessionOwnedState(ctx context.Context, sessionID identity.SessionID) error {
-	if err := s.clearSessionOwnedStateExceptPlan(ctx, sessionID); err != nil {
-		return err
-	}
-	return s.plan.DeleteSession(ctx, sessionID)
-}
-
-func (s *SessionStores) clearSessionOwnedStateExceptPlan(ctx context.Context, sessionID identity.SessionID) error {
-	if err := s.transcript.DeleteSession(ctx, sessionID); err != nil {
-		return err
-	}
+	sessionID := replacement.State().ID()
 	if err := s.history.Clear(ctx, sessionID); err != nil {
-		return err
-	}
-	if err := s.deleteInterrupts(ctx, sessionID); err != nil {
 		return err
 	}
 	if err := s.executorCheckpoints.DeleteSessionCheckpoints(ctx, sessionID); err != nil {
@@ -448,10 +407,7 @@ func (s *SessionStores) clearSessionOwnedStateExceptPlan(ctx context.Context, se
 	if err := s.goals.Clear(ctx, sessionID); err != nil {
 		return err
 	}
-	if err := s.deleteChildRunStarts(ctx, sessionID); err != nil {
-		return err
-	}
-	return nil
+	return s.deleteChildRunStarts(ctx, sessionID)
 }
 
 func (s *SessionStores) ApplyTerminal(ctx context.Context, terminal sessions.TerminalPlan, winningCancellationKey string) error {
@@ -546,19 +502,6 @@ func (s *SessionStores) terminalizeParkedRuns(ctx context.Context, runs []rundom
 			}
 		default:
 			return fmt.Errorf("persistence: unsupported parked terminal outcome %s", outcome)
-		}
-	}
-	return nil
-}
-
-func (s *SessionStores) deleteInterrupts(ctx context.Context, sessionID identity.SessionID) error {
-	pending, err := s.interrupts.List(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	for _, interrupt := range pending {
-		if err := s.interrupts.Delete(ctx, interrupt.Root().RunID); err != nil {
-			return err
 		}
 	}
 	return nil

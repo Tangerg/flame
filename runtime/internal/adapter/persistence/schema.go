@@ -82,9 +82,6 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_project_background_recent
 			ON project_background_runs (project_id, admitted_at DESC, run_id DESC)`,
 		`CREATE TABLE IF NOT EXISTS plugin_initialization (id INTEGER PRIMARY KEY CHECK (id = 1))`,
-		`CREATE TABLE IF NOT EXISTS execution_trees (root_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, writer TEXT NOT NULL, sequence INTEGER NOT NULL, commit_id TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS execution_tree_commits (root_id TEXT NOT NULL REFERENCES execution_trees(root_id) ON DELETE CASCADE, sequence INTEGER NOT NULL, commit_id TEXT NOT NULL, batch BLOB NOT NULL, PRIMARY KEY(root_id,sequence), UNIQUE(root_id,commit_id))`,
-		`CREATE INDEX IF NOT EXISTS idx_execution_trees_session ON execution_trees(session_id)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS projects (
 			id           TEXT    PRIMARY KEY,
 			name         TEXT    NOT NULL CHECK (name <> ''),
@@ -123,9 +120,12 @@ func currentSchema() []string {
 			ON sessions(project_id, ` + sessionCatalogOrder + `) WHERE project_id IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_sessions_workspace_catalog
 			ON sessions(workspace_path, ` + sessionCatalogOrder + `)`,
+		`CREATE TABLE IF NOT EXISTS execution_trees (root_id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, writer TEXT NOT NULL, sequence INTEGER NOT NULL, commit_id TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS execution_tree_commits (root_id TEXT NOT NULL REFERENCES execution_trees(root_id) ON DELETE CASCADE, sequence INTEGER NOT NULL, commit_id TEXT NOT NULL, batch BLOB NOT NULL, PRIMARY KEY(root_id,sequence), UNIQUE(root_id,commit_id))`,
+		`CREATE INDEX IF NOT EXISTS idx_execution_trees_session ON execution_trees(session_id)`,
 		`CREATE TABLE IF NOT EXISTS executor_checkpoints (
 			root_member_id TEXT    PRIMARY KEY,
-			session_id      TEXT    NOT NULL,
+			session_id      TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
 			build_id        TEXT    NOT NULL,
 			payload         BLOB    NOT NULL,
 			UNIQUE(root_member_id, session_id)
@@ -138,7 +138,7 @@ func currentSchema() []string {
 		// only writer, which keeps it frozen by construction.
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS runs (
 			run_id             TEXT    PRIMARY KEY,
-			session_id         TEXT    NOT NULL,
+			session_id         TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
 			spawned_by_item_id TEXT    NOT NULL DEFAULT '',
 			parent_run_id      TEXT    NOT NULL DEFAULT '',
 			root_run_id        TEXT    NOT NULL DEFAULT '',
@@ -274,6 +274,10 @@ func currentSchema() []string {
 		),
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_session
 			ON tool_invocations(session_id, started_at, call_id, segment_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_run
+			ON tool_invocations(run_id, segment_id)`,
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_tool_invocations_open
+			ON tool_invocations(state) WHERE state = '%s'`, string(runs.ToolInvocationStarted)),
 		`CREATE TABLE IF NOT EXISTS result_publications (
 			publication_id TEXT PRIMARY KEY,
 			digest TEXT NOT NULL,
@@ -284,10 +288,10 @@ func currentSchema() []string {
 			` + resultPublicationResultsColumn + `,
 			FOREIGN KEY (run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE
 		)`,
-		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_run
-			ON tool_invocations(run_id, segment_id)`,
-		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_tool_invocations_open
-			ON tool_invocations(state) WHERE state = '%s'`, string(runs.ToolInvocationStarted)),
+		`CREATE INDEX IF NOT EXISTS idx_result_publications_run
+			ON result_publications(run_id, source_message_seq)`,
+		`CREATE INDEX IF NOT EXISTS idx_result_publications_message
+			ON result_publications(source_message_seq) WHERE source_message_seq IS NOT NULL`,
 		fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS require_settled_model_invocations
 			BEFORE UPDATE OF outcome ON runs
 			WHEN OLD.outcome = '' AND NEW.outcome != ''
@@ -298,7 +302,7 @@ func currentSchema() []string {
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS child_run_start_reservations (
 			member_id  TEXT PRIMARY KEY,
 			run_id     TEXT NOT NULL UNIQUE,
-			session_id TEXT NOT NULL,
+			session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
 			payload    BLOB NOT NULL,
 			created_at INTEGER NOT NULL,
 			state      TEXT NOT NULL DEFAULT '%[1]s'
@@ -350,14 +354,17 @@ func currentSchema() []string {
 		`CREATE TABLE IF NOT EXISTS history_items (
 			seq         INTEGER PRIMARY KEY AUTOINCREMENT,
 			session_id  TEXT    NOT NULL,
-			run_id      TEXT    NOT NULL DEFAULT '',
+			run_id      TEXT    NOT NULL,
 			item_id     TEXT    NOT NULL UNIQUE,
 			occurred_at INTEGER NOT NULL,
 			payload     TEXT    NOT NULL,
-			UNIQUE (item_id, session_id)
+			UNIQUE (item_id, session_id),
+			FOREIGN KEY (run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_session
 			ON history_items(session_id, seq)`,
+		`CREATE INDEX IF NOT EXISTS idx_history_items_run
+			ON history_items(run_id, seq)`,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_tool_results
 			ON history_items(` + recordedToolSource + `, seq) WHERE ` + completedToolResult,
 		`CREATE TABLE IF NOT EXISTS providers (
@@ -510,7 +517,7 @@ func currentSchema() []string {
 		mcpOAuthSessionsSchema(),
 		`CREATE TABLE IF NOT EXISTS messages (
 			seq        INTEGER PRIMARY KEY AUTOINCREMENT,
-			session_id TEXT    NOT NULL,
+			session_id TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
 			message    TEXT    NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_messages_session
@@ -520,7 +527,7 @@ func currentSchema() []string {
 			steps TEXT NOT NULL
 		)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS session_plans (
-			session_id TEXT PRIMARY KEY,
+			session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
 			document TEXT NOT NULL REFERENCES plan_documents(digest),
 			source TEXT NOT NULL DEFAULT '{}',
 			revision INTEGER NOT NULL CHECK (revision BETWEEN %d AND %d),

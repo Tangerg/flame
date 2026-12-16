@@ -150,39 +150,12 @@ func (s *ExecutorCheckpointStore) DeleteSessionCheckpoints(ctx context.Context, 
 		return err
 	}
 	return s.db.write(ctx, func(ctx context.Context) error {
-		rootIDs, err := s.sessionCheckpointRootIDs(ctx, sessionID)
-		if err != nil {
-			return fmt.Errorf("sqlite: list executor checkpoints for Session %q: %w", sessionID, err)
+		q := s.db.connection(ctx)
+		if _, err := q.ExecContext(ctx, `DELETE FROM executor_checkpoints WHERE session_id = ?`, sessionID); err != nil {
+			return fmt.Errorf("sqlite: delete executor checkpoints for Session %q: %w", sessionID, err)
 		}
-		for _, rootID := range rootIDs {
-			if err := s.deleteOwnedCheckpoint(ctx, sessionID, rootID); err != nil {
-				return err
-			}
-		}
-		_, err = s.db.connection(ctx).ExecContext(ctx, `DELETE FROM execution_trees WHERE session_id = ?`, sessionID)
+		_, err := q.ExecContext(ctx, `DELETE FROM execution_trees WHERE session_id = ?`, sessionID)
 		return err
-	})
-}
-
-func (s *ExecutorCheckpointStore) sessionCheckpointRootIDs(ctx context.Context, sessionID identity.SessionID) ([]string, error) {
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]string, error) {
-		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT root_member_id FROM executor_checkpoints WHERE session_id = ? ORDER BY root_member_id`, sessionID)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		var rootIDs []string
-		for rows.Next() {
-			var rootID string
-			if err := rows.Scan(&rootID); err != nil {
-				return nil, fmt.Errorf("scan executor checkpoint root: %w", err)
-			}
-			rootIDs = append(rootIDs, rootID)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-		return rootIDs, nil
 	})
 }
 

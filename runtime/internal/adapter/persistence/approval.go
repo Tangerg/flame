@@ -38,7 +38,7 @@ func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.Sess
 		rows, err := a.db.connection(ctx).QueryContext(ctx, `SELECT r.id, r.scope, r.scope_key, r.tool_kind, r.tool_name, s.origin, s.installation_id, s.name,
 		        r.source_fingerprint, r.subject_type, r.subject, r.decision
 		   FROM approval_rules r LEFT JOIN mcp_sources s ON s.id = r.mcp_source
-		 WHERE (r.scope = 'session' AND r.scope_key = ?)
+		 WHERE r.session_id = ?
 		    OR (r.scope = 'workspace' AND ? <> '' AND r.scope_key = ?)
 		    OR r.scope = 'global'
 		 ORDER BY r.scope, r.scope_key, r.tool_kind, s.origin <> 'user', s.installation_id, s.name, r.tool_name, r.subject_type, r.subject, r.id
@@ -103,7 +103,7 @@ func (a *ApprovalRuleStore) DeleteSession(ctx context.Context, sessionID identit
 		if err := validateResource("delete Session approval rules", sessionID); err != nil {
 			return err
 		}
-		if _, err := a.db.connection(ctx).ExecContext(ctx, `DELETE FROM approval_rules WHERE scope = 'session' AND scope_key = ?`, sessionID); err != nil {
+		if _, err := a.db.connection(ctx).ExecContext(ctx, `DELETE FROM approval_rules WHERE session_id = ?`, sessionID); err != nil {
 			return fmt.Errorf("sqlite: delete session approval rules: %w", err)
 		}
 		return nil
@@ -119,6 +119,8 @@ func approvalRulesSchema() string {
  id TEXT PRIMARY KEY,
  scope TEXT NOT NULL CHECK (scope IN (%[1]s)),
  scope_key TEXT NOT NULL DEFAULT '',
+ session_id TEXT GENERATED ALWAYS AS (CASE WHEN scope = '%[5]s' THEN scope_key END)
+    VIRTUAL REFERENCES sessions(id) ON DELETE CASCADE,
  tool_kind TEXT NOT NULL CHECK (tool_kind IN (%[2]s)),
  tool_name TEXT NOT NULL CHECK (tool_name <> ''),
  mcp_source INTEGER REFERENCES mcp_sources(id) ON DELETE CASCADE,
@@ -129,7 +131,7 @@ func approvalRulesSchema() string {
  CHECK ((scope = '%[3]s') = (scope_key = '')),
  CHECK ((subject_type = 'all' AND subject = '') OR (subject_type <> 'all' AND subject <> '')),
  CHECK ((tool_kind = '%[4]s') = (mcp_source IS NOT NULL))
-)`, sqlValues(string(approval.ScopeSession), string(approval.ScopeWorkspace), string(approval.ScopeGlobal)), sqlValues(kinds...), approval.ScopeGlobal, tool.MCPKind)
+)`, sqlValues(string(approval.ScopeSession), string(approval.ScopeWorkspace), string(approval.ScopeGlobal)), sqlValues(kinds...), approval.ScopeGlobal, tool.MCPKind, approval.ScopeSession)
 }
 
 const putApprovalRuleSQL = `INSERT INTO approval_rules

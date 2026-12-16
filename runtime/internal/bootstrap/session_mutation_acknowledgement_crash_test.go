@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	modernsqlite "modernc.org/sqlite"
 )
@@ -119,6 +120,14 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	if err != nil || archive == nil || archive.Artifact == nil {
 		t.Fatalf("export original Session: %+v, %v", archive, err)
 	}
+	if err := api.SetApprovalRule(ctx, protocol.SetApprovalRuleRequest{
+		SessionID: original.ID, Scope: protocol.ApprovalRuleScopeSession,
+		Tool:     protocol.ToolRef{Type: protocol.ToolRefBuiltIn, Name: string(builtin.Shell)},
+		Subject:  protocol.ApprovalSubject{Type: protocol.ApprovalSubjectExact, Value: "printf original"},
+		Decision: protocol.ApprovalRuleDecisionAllow,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	request := sessionMutationCrashRequest(method, original, *archive.Artifact)
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
@@ -144,7 +153,15 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	restarted, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	endpoint := restarted.Endpoint()
 	meta := protocol.CallMetadata{IdempotencyKey: sessionMutationKey}
+	checkGrants := func(want int) {
+		t.Helper()
+		rules, err := api.ListApprovalRules(ctx, protocol.ListApprovalRulesRequest{SessionID: original.ID})
+		if err != nil || len(rules.Rules) != want {
+			t.Fatalf("Session grants after %s: %+v, %v, want %d", method, rules, err, want)
+		}
+	}
 	if cut == sessionAckWrite {
+		checkGrants(1)
 		current, err := api.GetSession(ctx, original.ID)
 		if err != nil || current.Title != original.Title || current.Revision != original.Revision {
 			t.Fatalf("mutation moved the Session before its receipt committed: %+v, %v", current, err)
@@ -175,6 +192,11 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+	if method == delivery.SessionsUpdate {
+		checkGrants(1)
+	} else {
+		checkGrants(0)
 	}
 	for range 2 {
 		expectSessionMutationReceipt(t, method, endpoint.Invoke(ctx, method, request, meta), original)

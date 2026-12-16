@@ -88,6 +88,20 @@ separate when tracing a retry or computing [usage](../internal/domain/run/accoun
   captured model response and its usage must likewise be accounted for once.
   An interrupted endpoint alone cannot prove the provider returned a result.
 
+### Session history ownership
+
+A Session owns its Runs, conversation, execution state, Plan, Goal and
+Session-scoped approval rules. Each transcript Item references its Run and
+Session together. The database rejects a mismatched pair and retires the
+Item, its offloaded body and the Run's other dependent records when the Run
+is deleted. A rollback removes the selected Runs. Deleting the Session
+cascades through the whole history in the acknowledgement transaction.
+
+Replacing a Session keeps its identity and compares the previous Plan
+revision. Runtime clears the superseded history before installing the new
+one. Command receipts and feedback have independent retention rules.
+Filesystem cleanup follows the committed resource retirement.
+
 ## Composition and lifecycle
 
 One serving Runtime holds the physical data-directory lease. [Assembly](../internal/bootstrap/assemble.go)
