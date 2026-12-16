@@ -127,9 +127,11 @@ Use `errors.Join` for independent failures, such as a write and its cleanup.
 
 The backend owns its business database and command receipts. The same identity
 and input return the original outcome; a changed input under that identity is
-`frame.ErrConflict`. `EncodeReply` seals a success or refusal for storage.
-It verifies that a successful value can be read back as its declared type
-before the owner commits the effect. `DecodeReply` reads exactly one `value`
+`frame.ErrConflict`. `EncodeReply` seals a success or refusal in an immutable
+`EncodedReply[T]`. It verifies that a successful value can be read back as
+`T` before the owner commits the effect. Pass this reply to SQLite directly.
+Use `reply.JSON()` for custom storage or `reply.Decode()` for the typed outcome.
+`DecodeReply[T]` reads retained bytes containing exactly one `value`
 or `failure` through the Frame wire model. A refusal needs both a code and a
 string message. Use `framevalue.JSON` for nullable output. A pointer denotes
 omission, and a missing required field cannot become a zero value during

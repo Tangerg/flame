@@ -36,11 +36,7 @@ func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wrongType, err := plugin.EncodeReply("not an integer", nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	settlementErr := external.SettleExternal(ctx, wrongType, func(ctx context.Context) error {
+	settlementErr := external.SettleExternal(ctx, plugin.EncodedReply[*int]{}, func(ctx context.Context) error {
 		_, err := db.Executor(ctx).ExecContext(ctx, "INSERT INTO effects VALUES ('two')")
 		return err
 	})

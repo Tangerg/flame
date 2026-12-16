@@ -21,7 +21,7 @@ var ErrCommandUnconfirmed = errors.New("managed plugin: command outcome is uncon
 
 // The callback only persists the decision; a write error cannot become a refusal.
 type CommandPlan[R any] struct {
-	reply framevalue.JSON
+	reply pluginsdk.EncodedReply[R]
 	apply func(context.Context) error
 }
 
@@ -34,7 +34,7 @@ func NewCommandPlan[R any](result R, apply func(context.Context) error) (Command
 }
 
 func (p CommandPlan[R]) validateOutput(method frame.Method) error {
-	value, err := pluginsdk.DecodeReply[framevalue.JSON](p.reply.Bytes())
+	value, err := pluginsdk.DecodeReply[framevalue.JSON](p.reply.JSON().Bytes())
 	if err != nil {
 		return err
 	}
@@ -70,7 +70,7 @@ func command[R any](ctx context.Context, db framesqlite.Database, method, id str
 		if err == nil {
 			if !stored.admits(method, admitted) {
 				conflict, err := pluginsdk.EncodeReply(zero, frame.ErrConflict, nil)
-				reply = conflict.String()
+				reply = conflict.JSON().String()
 				return err
 			}
 			if stored.reply == nil {
@@ -86,7 +86,7 @@ func command[R any](ctx context.Context, db framesqlite.Database, method, id str
 		if err != nil {
 			return err
 		}
-		reply = decision.String()
+		reply = decision.JSON().String()
 		_, err = connection.ExecContext(ctx, `INSERT INTO commands(id,method,business_input_json,reply) VALUES(?,?,?,?)`, id, method, admitted.String(), reply)
 		return err
 	})
@@ -99,25 +99,25 @@ func command[R any](ctx context.Context, db framesqlite.Database, method, id str
 	return pluginsdk.DecodeReply[R]([]byte(reply))
 }
 
-func executeCommandPlan[R any](ctx context.Context, db framesqlite.Database, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (framevalue.JSON, error) {
+func executeCommandPlan[R any](ctx context.Context, db framesqlite.Database, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (pluginsdk.EncodedReply[R], error) {
 	var plan CommandPlan[R]
 	var decisionErr error
 	if err := db.RunReadSnapshot(ctx, func(ctx context.Context) error {
 		plan, decisionErr = prepare(ctx)
 		return nil
 	}); err != nil {
-		return framevalue.JSON{}, err
+		return pluginsdk.EncodedReply[R]{}, err
 	}
 	if decisionErr != nil {
 		var zero R
 		return pluginsdk.EncodeReply(zero, decisionErr, classify)
 	}
-	if err := plan.reply.Validate(); err != nil {
-		return framevalue.JSON{}, fmt.Errorf("managed plugin: invalid command plan: %w", err)
+	if err := plan.reply.JSON().Validate(); err != nil {
+		return pluginsdk.EncodedReply[R]{}, fmt.Errorf("managed plugin: invalid command plan: %w", err)
 	}
 	if plan.apply != nil {
 		if err := plan.apply(ctx); err != nil {
-			return framevalue.JSON{}, err
+			return pluginsdk.EncodedReply[R]{}, err
 		}
 	}
 	return plan.reply, nil

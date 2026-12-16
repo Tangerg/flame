@@ -93,10 +93,10 @@ recreate the cancellation policy.
 `Admission.Complete` attaches an authoritative result to an existing local
 transaction. `Admission.SettleExternal` independently persists an external
 acknowledgement and optional business evidence under the same bounded cancellation
-policy. Pass the immutable JSON returned by `plugin.EncodeReply` directly.
-Both operations require a valid refusal or a value decodable as `R` before
-committing any associated writes. Repeated settlement must match the original
-reply byte for byte and never repeats the evidence callback.
+policy. Both operations require the `plugin.EncodedReply[R]` returned by
+`plugin.EncodeReply`. The result type must match the admission. A zero reply
+is refused before any evidence write. Repeated settlement must match the
+original reply byte for byte and never repeats the evidence callback.
 
 Private schemas include `CommandsSchema` and use Frame's `OpenSchema` for admission.
 The package does not own a raw SQL pool, transaction or savepoint. Incompatible

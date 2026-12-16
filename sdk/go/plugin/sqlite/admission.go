@@ -111,29 +111,27 @@ func (c *Admission[R]) ReplayWith(decode func([]byte) (R, error)) (R, error) {
 
 const externalSettlementTimeout = 10 * time.Second
 
-func (c *Admission[R]) SettleExternal(ctx context.Context, reply framevalue.JSON, record func(context.Context) error) error {
+func (c *Admission[R]) SettleExternal(ctx context.Context, reply pluginsdk.EncodedReply[R], record func(context.Context) error) error {
 	settlement, cancel := context.WithTimeout(context.WithoutCancel(ctx), externalSettlementTimeout)
 	defer cancel()
 	return c.complete(settlement, reply, record, framesqlite.Database.RunIndependentTx)
 }
 
-func (c *Admission[R]) Complete(ctx context.Context, reply framevalue.JSON) error {
+func (c *Admission[R]) Complete(ctx context.Context, reply pluginsdk.EncodedReply[R]) error {
 	return c.complete(ctx, reply, nil, framesqlite.Database.RunInTx)
 }
 
 type replyTransaction func(framesqlite.Database, context.Context, func(context.Context) error) error
 
-func (c *Admission[R]) complete(ctx context.Context, reply framevalue.JSON, record func(context.Context) error, transact replyTransaction) error {
+func (c *Admission[R]) complete(ctx context.Context, reply pluginsdk.EncodedReply[R], record func(context.Context) error, transact replyTransaction) error {
 	if c == nil {
 		return errors.New("managed plugin: command admission is required")
 	}
 	if err := validateCommandIdentity(c.db, c.method, c.id); err != nil {
 		return err
 	}
-	if _, err := pluginsdk.DecodeReply[R](reply.Bytes()); err != nil {
-		if _, known := frame.RefusalOf(err); !known {
-			return err
-		}
+	if err := reply.JSON().Validate(); err != nil {
+		return errors.Join(frame.ErrOutcomeUnknown, err)
 	}
 	err := transact(c.db, ctx, func(ctx context.Context) error {
 		original, err := c.readReply(ctx)
@@ -141,7 +139,7 @@ func (c *Admission[R]) complete(ctx context.Context, reply framevalue.JSON, reco
 			return err
 		}
 		if original != nil {
-			if *original != reply.String() {
+			if *original != reply.JSON().String() {
 				return frame.ErrConflict
 			}
 			return nil
@@ -170,8 +168,8 @@ func (c *Admission[R]) readReply(ctx context.Context) (*string, error) {
 	return stored.reply, nil
 }
 
-func (c *Admission[R]) storeReply(ctx context.Context, reply framevalue.JSON) error {
-	result, err := c.db.Executor(ctx).ExecContext(ctx, `UPDATE commands SET reply=? WHERE id=? AND reply IS NULL`, reply.String(), c.id)
+func (c *Admission[R]) storeReply(ctx context.Context, reply pluginsdk.EncodedReply[R]) error {
+	result, err := c.db.Executor(ctx).ExecContext(ctx, `UPDATE commands SET reply=? WHERE id=? AND reply IS NULL`, reply.JSON().String(), c.id)
 	if err != nil {
 		return err
 	}
@@ -213,7 +211,7 @@ func CompleteCommand[R any](ctx context.Context, command *Admission[R], classify
 		if err != nil {
 			return err
 		}
-		reply = decision.String()
+		reply = decision.JSON().String()
 		return command.storeReply(ctx, decision)
 	})
 	if err != nil {

@@ -105,23 +105,38 @@ type replyEnvelope[T any] struct {
 	Failure *frame.Refusal `json:"failure,omitzero"`
 }
 
+// EncodedReply holds only the immutable envelope validated for T.
+type EncodedReply[T any] struct {
+	// Make explicit conversions between different result types illegal too.
+	_        [0]*T
+	document framevalue.JSON
+}
+
+func (r EncodedReply[T]) JSON() framevalue.JSON { return r.document }
+
+func (r EncodedReply[T]) Decode() (T, error) { return DecodeReply[T](r.document.Bytes()) }
+
 // EncodeReply retains a settled outcome. Only a refusal is a definite failure;
 // encoding any other failure would claim a possibly committed effect did not happen.
-func EncodeReply[T any](value T, err error, classify Classifier) (framevalue.JSON, error) {
+func EncodeReply[T any](value T, err error, classify Classifier) (EncodedReply[T], error) {
+	envelope := replyEnvelope[*T]{Value: &value}
 	if err != nil {
 		refusal, refused := frame.RefusalOf(Refuse(err, classify))
 		if !refused {
-			return framevalue.JSON{}, err
+			return EncodedReply[T]{}, err
 		}
-		return framevalue.EncodeJSON(replyEnvelope[*T]{Failure: refusal})
+		envelope = replyEnvelope[*T]{Failure: refusal}
 	}
-	reply, err := framevalue.EncodeJSON(replyEnvelope[*T]{Value: &value})
+	document, err := framevalue.EncodeJSON(envelope)
 	if err != nil {
-		return framevalue.JSON{}, errors.Join(frame.ErrOutcomeUnknown, err)
+		return EncodedReply[T]{}, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
+	reply := EncodedReply[T]{document: document}
 	// A custom codec may emit a value its own reader cannot recover.
-	if _, err := DecodeReply[T](reply.Bytes()); err != nil {
-		return framevalue.JSON{}, err
+	if envelope.Value != nil {
+		if _, err := reply.Decode(); err != nil {
+			return EncodedReply[T]{}, err
+		}
 	}
 	return reply, nil
 }

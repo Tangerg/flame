@@ -58,7 +58,7 @@ func (r *requests) execute(ctx context.Context, command frame.Invocation, reques
 	if err := prepared.SettleExternal(ctx, encoded, nil); err != nil {
 		return httpreq.Response{}, err
 	}
-	return pluginsdk.DecodeReply[httpreq.Response](encoded.Bytes())
+	return encoded.Decode()
 }
 
 // perform refuses only a request the client never sent; any later failure may

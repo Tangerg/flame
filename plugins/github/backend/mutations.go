@@ -55,7 +55,7 @@ func settleWriteReply[R any](ctx context.Context, command *pluginstorage.Admissi
 	if err != nil {
 		return zero, err
 	}
-	result, replyErr := decodeWriteReply[R](method, reply.Bytes())
+	result, replyErr := decodeWriteReply[R](method, reply.JSON().Bytes())
 	if outcomeErr == nil && replyErr != nil {
 		return zero, replyErr
 	}

@@ -263,7 +263,7 @@ func complete(ctx context.Context, prepared *pluginstorage.Admission[wire.Result
 	if err := prepared.SettleExternal(ctx, encoded, nil); err != nil {
 		return wire.Result{}, err
 	}
-	return pluginsdk.DecodeReply[wire.Result](encoded.Bytes())
+	return encoded.Decode()
 }
 
 func invalidRequest() error {

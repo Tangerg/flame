@@ -111,7 +111,7 @@ func (r *runner) complete(ctx context.Context, prepared *pluginstorage.Admission
 	if err := prepared.SettleExternal(ctx, reply, nil); err != nil {
 		return sandbox.Result{}, err
 	}
-	return readOutcome(reply.Bytes())
+	return readOutcome(reply.JSON().Bytes())
 }
 
 func readOutcome(encoded []byte) (sandbox.Result, error) {
