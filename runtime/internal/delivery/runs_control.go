@@ -39,8 +39,6 @@ func wireCancellationError(err error) error {
 	switch {
 	case settlementFailed:
 		return protocol.NewFailure(protocol.ErrInternalError, "cancellation settlement could not be confirmed", err)
-	case errors.Is(err, runs.ErrRunNotFound):
-		return protocol.ErrRunNotFound
 	case errors.Is(err, runs.ErrRunFinished):
 		return protocol.ErrRunFinished
 	case errors.Is(err, rundomain.ErrSessionBusy):
@@ -51,13 +49,8 @@ func wireCancellationError(err error) error {
 		return wireOriginalSourcePending(err)
 	case errors.Is(err, runs.ErrInvalidCancellationReason):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-	case errors.Is(err, runs.ErrChildRunNotAllowed):
-		return newCapabilityGapError(protocol.CapabilityRequirement{
-			Type: protocol.RequirementFeature,
-			Name: protocol.FeatureChildRuns,
-		})
 	default:
-		return err
+		return wireRunAccessError(err)
 	}
 }
 

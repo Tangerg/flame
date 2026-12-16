@@ -49,22 +49,9 @@ func (s *Handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (
 	if err != nil {
 		return nil, err
 	}
-	scope, err := itemScopeFromWire(in.Scope)
+	scope, err := s.itemScopeFromWire(ctx, in.Scope)
 	if err != nil {
 		return nil, err
-	}
-	if runID, scoped := scope.RunID(); scoped {
-		run, found, runErr := s.queries.Run(ctx, runID)
-		switch {
-		case runErr != nil:
-			return nil, runErr
-		case !found:
-			return nil, protocol.ErrRunNotFound
-		case run.Lineage().IsChild():
-			if requireFeatureErr := s.requireFeature(ctx, protocol.FeatureChildRuns); requireFeatureErr != nil {
-				return nil, requireFeatureErr
-			}
-		}
 	}
 	order, err := sequenceOrderFromWire(in.Order)
 	if err != nil {
@@ -101,7 +88,7 @@ func (s *Handler) GetPlan(ctx context.Context, in protocol.GetPlanRequest) (*pro
 	return &snapshot, nil
 }
 
-func itemScopeFromWire(scope protocol.ItemListScope) (sessions.ItemScope, error) {
+func (s *Handler) itemScopeFromWire(ctx context.Context, scope protocol.ItemListScope) (sessions.ItemScope, error) {
 	switch scope.Type {
 	case protocol.ItemScopeSession:
 		sessionID, err := wireIdentity("scope.sessionId", scope.SessionID, identity.ParseSession)
@@ -114,10 +101,7 @@ func itemScopeFromWire(scope protocol.ItemListScope) (sessions.ItemScope, error)
 		if err != nil {
 			return sessions.ItemScope{}, err
 		}
-		if scope.IncludeDescendants {
-			return sessions.RunTreeItems(runID), nil
-		}
-		return sessions.RunItems(runID), nil
+		return sessions.RunItems(s.runQuery(ctx, runID), scope.IncludeDescendants), nil
 	case protocol.ItemScopeToolResults:
 		if scope.Tool == nil {
 			return sessions.ItemScope{}, protocol.NewFailure(protocol.ErrInvalidParams, "scope.tool is required")
@@ -144,12 +128,8 @@ func sequenceOrderFromWire(order protocol.ItemOrder) (transcript.SequenceOrder, 
 }
 
 func wireItemScopeError(err error) error {
-	switch {
-	case errors.Is(err, session.ErrNotFound):
+	if errors.Is(err, session.ErrNotFound) {
 		return protocol.ErrSessionNotFound
-	case errors.Is(err, transcript.ErrRunNotFound):
-		return protocol.ErrRunNotFound
-	default:
-		return err
 	}
+	return wireRunAccessError(err)
 }

@@ -27,7 +27,7 @@ var (
 	ErrRunAdmissionBusy         = fmt.Errorf("%w: run admission busy", run.ErrSessionBusy)
 	errIsolationUnavailable     = errors.New("runs: sandbox isolation unavailable")
 	ErrRunNotFound              = errors.New("runs: run not found")
-	ErrChildRunNotAllowed       = errors.New("runs: child run control is not allowed")
+	ErrChildRunNotAllowed       = errors.New("runs: child run access is not allowed")
 	ErrRunWaiting               = errors.New("runs: run is waiting for a response")
 	ErrRunFinished              = errors.New("runs: run has finished")
 	ErrStaleSegment             = errors.New("runs: run is executing a different segment")

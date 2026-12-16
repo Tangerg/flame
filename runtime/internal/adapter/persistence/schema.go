@@ -209,7 +209,7 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_runs_root
 			ON runs(root_run_id) WHERE root_run_id != ''`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_parent
-			ON runs(parent_run_id) WHERE parent_run_id != ''`,
+			ON runs(parent_run_id, spawned_by_item_id) WHERE parent_run_id != ''`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_commit
 			ON runs(commit_id) WHERE commit_id != ''`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS model_invocations (

@@ -87,11 +87,7 @@ func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID iden
 		if err != nil {
 			return err
 		}
-		failedChildren := make([]identity.RunID, len(entry.ChildFailures))
-		for i, failure := range entry.ChildFailures {
-			failedChildren[i] = failure.RunID
-		}
-		runs, err := s.runs.SessionRecoveryRuns(ctx, sessionID, page.ItemIDs(), failedChildren)
+		runs, err := s.recoveryRuns(ctx, entry, page.Items)
 		if err != nil {
 			return err
 		}
@@ -152,6 +148,30 @@ func (s *SessionStores) readSessionItems(ctx context.Context, sessionID identity
 	}
 	slices.Reverse(page.Items)
 	return page, nil
+}
+
+func (s *SessionStores) recoveryRuns(ctx context.Context, entry sessions.CatalogEntry, items []transcript.Item) ([]rundomain.Run, error) {
+	// The preceding root can provide a rollback checkpoint even outside the Item window.
+	const latestRootWithPredecessor = 2
+	seeds := `SELECT run_id FROM ` + nonTerminalRuns + ` AND session_id = ?
+		UNION ALL SELECT run_id FROM (
+			SELECT run_id FROM runs WHERE session_id = ? AND ` + rootRunPredicate + `
+			ORDER BY ` + runCatalogOrder + ` LIMIT ?
+		)`
+	args := []any{entry.Session.ID(), entry.Session.ID(), latestRootWithPredecessor}
+	// Failure links need receipts even if the delegation precedes the tail.
+	if len(entry.ChildFailures) != 0 {
+		seeds += " UNION ALL SELECT run_id FROM runs WHERE run_id IN (" + placeholders(len(entry.ChildFailures)) + ")"
+		for _, failure := range entry.ChildFailures {
+			args = append(args, failure.RunID)
+		}
+	}
+	if len(items) != 0 {
+		query, values := itemRunSeeds(items)
+		seeds += " UNION ALL " + query
+		args = append(args, values...)
+	}
+	return s.runs.runsWithAncestors(ctx, seeds, args)
 }
 
 func (s *SessionStores) ReadSnapshot(ctx context.Context, sessionID identity.SessionID) (sessions.Snapshot, error) {

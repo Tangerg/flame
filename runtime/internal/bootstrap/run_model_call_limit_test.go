@@ -182,6 +182,15 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 		snapshot.Session.ChildFailures[0] != failure {
 		t.Fatalf("the bounded snapshot lost the catalog failure: %+v, %v", snapshot, err)
 	}
+	items, err := api.ListItems(ctx, protocol.ListItemsRequest{
+		Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: ack.RunID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(items.Runs, func(run protocol.RunRef) bool { return run.ID == failure.RunID }) {
+		t.Fatalf("the launch Item lost its child before the first model call: %+v", items.Runs)
+	}
 	trajectory, err := api.ExportTrajectory(ctx, protocol.ExportTrajectoryRequest{SessionID: session.ID})
 	if err != nil {
 		t.Fatal(err)

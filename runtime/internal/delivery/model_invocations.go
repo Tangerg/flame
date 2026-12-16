@@ -12,9 +12,6 @@ import (
 )
 
 func (s *Handler) ListModelInvocations(ctx context.Context, in protocol.ListModelInvocationsRequest) (*protocol.Page[protocol.ModelInvocation], error) {
-	if _, err := s.GetRun(ctx, protocol.GetRunRequest{RunID: in.RunID}); err != nil {
-		return nil, err
-	}
 	limit, err := pagination.ParseLimit(in.Limit)
 	if err != nil {
 		return nil, wirePageError(err)
@@ -23,9 +20,9 @@ func (s *Handler) ListModelInvocations(ctx context.Context, in protocol.ListMode
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.queries.ListModelInvocationPage(ctx, runID, in.Cursor, limit)
+	page, err := s.queries.ListModelInvocationPage(ctx, s.runQuery(ctx, runID), in.Cursor, limit)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, wireRunAccessError(wirePageError(err))
 	}
 	rows := make([]protocol.ModelInvocation, len(page.Rows))
 	for index, row := range page.Rows {

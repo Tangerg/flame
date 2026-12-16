@@ -60,8 +60,7 @@ func (s *SessionStore) readRunOverviews(ctx context.Context, entries []sessions.
 		  ) FROM selected
 		)
 		SELECT DISTINCT session_id, state, '', '', 0 AS finished_at, '', '', 0
-		  FROM runs
-		 WHERE `+nonTerminalRunPredicate+` AND session_id IN (SELECT session_id FROM selected)
+		  FROM `+nonTerminalRuns+` AND session_id IN (SELECT session_id FROM selected)
 		UNION ALL
 		SELECT latest.session_id, latest.state, latest.run_id, latest.outcome, latest.finished_at, '', '', latest.updated_at
 		  FROM latest_roots JOIN runs AS latest ON latest.run_id = latest_roots.run_id
@@ -69,7 +68,7 @@ func (s *SessionStore) readRunOverviews(ctx context.Context, entries []sessions.
 		SELECT child.session_id, child.state, child.run_id, child.outcome, child.finished_at, child.root_run_id,
 			CASE WHEN json_type(launch.payload, '$.tool.arguments.summary') = 'text'
 			     THEN json_extract(launch.payload, '$.tool.arguments.summary') ELSE '' END, 0
-		  FROM latest_roots JOIN runs AS child ON child.root_run_id = latest_roots.run_id AND child.session_id = latest_roots.session_id
+		  FROM latest_roots CROSS JOIN runs AS child ON child.root_run_id = latest_roots.run_id AND child.session_id = latest_roots.session_id
 		  LEFT JOIN history_items AS launch ON launch.item_id = child.spawned_by_item_id
 		 WHERE child.root_run_id != '' AND child.outcome IN (?, ?, ?)
 		 ORDER BY finished_at DESC, 3 DESC`, append(args, runoutcome.Failed, runoutcome.TimedOut, runoutcome.Lost)...)

@@ -57,7 +57,7 @@ type QueryInterruptReader interface {
 
 type queryRunReader interface {
 	Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error)
-	RunsForItems(ctx context.Context, itemIDs []identity.ItemID) ([]run.Run, error)
+	RunsForItems(ctx context.Context, items []transcript.Item) ([]run.Run, error)
 	PageRuns(ctx context.Context, sessionID identity.SessionID, statuses []run.State, includeDescendants bool, before *run.PageAnchor, limit int) ([]run.Run, error)
 }
 
@@ -129,27 +129,22 @@ var errInvalidItemScope = errors.New("sessions: item query scope is invalid")
 type ItemScope struct {
 	kind               itemScopeKind
 	sessionID          identity.SessionID
-	runID              identity.RunID
+	run                RunQuery
 	tool               tool.Ref
 	includeDescendants bool
 }
 
-func (i ItemScope) RunID() (identity.RunID, bool) { return i.runID, i.kind == runItemScope }
+type RunQuery struct {
+	ID            identity.RunID
+	AllowChildRun bool
+}
 
 func Items(sessionID identity.SessionID) ItemScope {
 	return ItemScope{kind: sessionItemScope, sessionID: sessionID}
 }
 
-func RunItems(runID identity.RunID) ItemScope {
-	return ItemScope{kind: runItemScope, runID: runID}
-}
-
-func RunTreeItems(runID identity.RunID) ItemScope {
-	return ItemScope{
-		kind:               runItemScope,
-		runID:              runID,
-		includeDescendants: true,
-	}
+func RunItems(query RunQuery, includeDescendants bool) ItemScope {
+	return ItemScope{kind: runItemScope, run: query, includeDescendants: includeDescendants}
 }
 
 func ToolResults(ref tool.Ref, includeDescendants bool) ItemScope {
@@ -185,7 +180,7 @@ func (c *QueryCoordinator) ListItemPage(ctx context.Context, scope ItemScope, or
 			return err
 		}
 
-		runs, err := c.runs.RunsForItems(ctx, page.ItemIDs())
+		runs, err := c.runs.RunsForItems(ctx, page.Items)
 		if err != nil {
 			return err
 		}
@@ -200,39 +195,36 @@ func (c *QueryCoordinator) ListItemPage(ctx context.Context, scope ItemScope, or
 }
 
 func (c *QueryCoordinator) PlanState(ctx context.Context, sessionID identity.SessionID) (plan.Current, error) {
-	if parseErr := sessionID.Validate(); parseErr != nil {
-		return plan.Current{}, fmt.Errorf("sessions: query Plan: %w", parseErr)
-	}
+	var state plan.Current
+	err := c.readSnapshot(ctx, func(ctx context.Context) error {
+		if err := c.requireSession(ctx, sessionID); err != nil {
+			return err
+		}
+		var err error
+		state, err = c.plan.State(ctx, sessionID)
+		return err
+	})
+	return state, err
+}
+
+func (c *QueryCoordinator) requireSession(ctx context.Context, sessionID identity.SessionID) error {
 	found, err := c.sessions.Exists(ctx, sessionID)
 	if err != nil {
-		return plan.Current{}, err
+		return err
 	}
 	if !found {
-		return plan.Current{}, session.ErrNotFound
+		return session.ErrNotFound
 	}
-	return c.plan.State(ctx, sessionID)
+	return nil
 }
 
 func (c *QueryCoordinator) requireScope(ctx context.Context, scope ItemScope) error {
 	switch scope.kind {
 	case runItemScope:
-		_, found, err := c.runs.Run(ctx, scope.runID)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return transcript.ErrRunNotFound
-		}
-		return nil
+		_, err := c.Run(ctx, scope.run)
+		return err
 	case sessionItemScope:
-		found, err := c.sessions.Exists(ctx, scope.sessionID)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return session.ErrNotFound
-		}
-		return nil
+		return c.requireSession(ctx, scope.sessionID)
 	case toolResultScope:
 		return nil
 	default:
@@ -244,9 +236,9 @@ func (c *QueryCoordinator) walkScope(ctx context.Context, scope ItemScope, order
 	switch scope.kind {
 	case runItemScope:
 		if scope.includeDescendants {
-			return c.transcript.WalkRunTreeItems(ctx, scope.runID, order, fromSequence, limit, visit)
+			return c.transcript.WalkRunTreeItems(ctx, scope.run.ID, order, fromSequence, limit, visit)
 		}
-		return c.transcript.WalkRunItems(ctx, scope.runID, order, fromSequence, limit, visit)
+		return c.transcript.WalkRunItems(ctx, scope.run.ID, order, fromSequence, limit, visit)
 	case sessionItemScope:
 		return c.transcript.WalkSessionItems(ctx, scope.sessionID, order, fromSequence, limit, visit)
 	case toolResultScope:
@@ -264,10 +256,10 @@ func (i ItemScope) cursorFilters(order transcript.SequenceOrder) ([]string, erro
 		}
 		return []string{i.sessionID.String(), "", strconv.FormatBool(false), order.String()}, nil
 	case runItemScope:
-		if err := i.runID.Validate(); err != nil {
+		if err := i.run.ID.Validate(); err != nil {
 			return nil, fmt.Errorf("%w: %w", errInvalidItemScope, err)
 		}
-		return []string{"", i.runID.String(), strconv.FormatBool(i.includeDescendants), order.String()}, nil
+		return []string{"", i.run.ID.String(), strconv.FormatBool(i.includeDescendants), order.String()}, nil
 	case toolResultScope:
 		if err := i.tool.Validate(); err != nil {
 			return nil, fmt.Errorf("%w: %w", errInvalidItemScope, err)
@@ -276,14 +268,6 @@ func (i ItemScope) cursorFilters(order transcript.SequenceOrder) ([]string, erro
 	default:
 		return nil, errInvalidItemScope
 	}
-}
-
-func (p ItemPage) ItemIDs() []identity.ItemID {
-	out := make([]identity.ItemID, 0, len(p.Items))
-	for _, item := range p.Items {
-		out = append(out, item.ID())
-	}
-	return out
 }
 
 func sequenceAnchor(anchor []string) (int64, error) {
@@ -297,14 +281,17 @@ func sequenceAnchor(anchor []string) (int64, error) {
 	return sequence, nil
 }
 
-func (c *QueryCoordinator) Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error) {
-	if runID.IsZero() {
-		return run.Run{}, false, nil
+func (c *QueryCoordinator) Run(ctx context.Context, query RunQuery) (run.Run, error) {
+	value, found, err := c.runs.Run(ctx, query.ID)
+	switch {
+	case err != nil:
+		return run.Run{}, err
+	case !found:
+		return run.Run{}, runs.ErrRunNotFound
+	case value.Lineage().IsChild() && !query.AllowChildRun:
+		return run.Run{}, runs.ErrChildRunNotAllowed
 	}
-	if err := runID.Validate(); err != nil {
-		return run.Run{}, false, fmt.Errorf("sessions: query Run: %w", err)
-	}
-	return c.runs.Run(ctx, runID)
+	return value, nil
 }
 
 type RunPageFilter struct {

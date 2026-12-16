@@ -77,7 +77,7 @@ func (s *InterruptStore) ListPage(ctx context.Context, sessionID identity.Sessio
 		var conditions []string
 		var args []any
 		if !sessionID.IsZero() {
-			conditions = append(conditions, `root_run_id IN (SELECT run_id FROM runs WHERE session_id = ?)`)
+			conditions = append(conditions, `EXISTS (SELECT 1 FROM runs WHERE run_id = interrupts.root_run_id AND session_id = ?)`)
 			args = append(args, sessionID)
 		}
 		if !rootRunID.IsZero() {

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +31,9 @@ const runCatalogOrder = "created_at DESC, run_id DESC"
 const rootRunPredicate = `root_run_id = ''`
 const nonTerminalRunPredicate = `state != '` + string(rundomain.Finished) + `'`
 const activeRootRunPredicate = nonTerminalRunPredicate + ` AND ` + rootRunPredicate
+
+// SQLite can otherwise choose the full Session history index for the generated state column.
+const nonTerminalRuns = `runs INDEXED BY idx_runs_session_non_terminal WHERE ` + nonTerminalRunPredicate
 
 func (r *RunStore) HasRootRun(ctx context.Context, sessionID identity.SessionID) (bool, error) {
 	if err := validateResource("check Session for root Runs", sessionID); err != nil {
@@ -236,10 +238,9 @@ func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restricti
 		     WHERE run_id = ?
 		 )
 		 SELECT `+runColumns+`
-		 FROM runs AS r
-		 CROSS JOIN target
+		 FROM target CROSS JOIN runs AS r
 		 `+runReadJoins+`
-		 WHERE (r.run_id = target.tree_root_id OR r.root_run_id = target.tree_root_id)`+restriction, runID)
+		 WHERE (r.run_id = target.tree_root_id OR (r.root_run_id != '' AND r.root_run_id = target.tree_root_id))`+restriction, runID)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: read tree containing run %q: %w", runID, err)
 		}
@@ -259,56 +260,38 @@ func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restricti
 	})
 }
 
-func (r *RunStore) RunsForItems(ctx context.Context, itemIDs []identity.ItemID) ([]rundomain.Run, error) {
-	if len(itemIDs) == 0 {
+func (r *RunStore) RunsForItems(ctx context.Context, items []transcript.Item) ([]rundomain.Run, error) {
+	if len(items) == 0 {
 		return nil, nil
 	}
-	filter, args := itemRunFilter(itemIDs)
-	return r.runsWithAncestors(ctx, filter, args)
+	seeds, args := itemRunSeeds(items)
+	return r.runsWithAncestors(ctx, seeds, args)
 }
 
-func (r *RunStore) SessionRecoveryRuns(ctx context.Context, sessionID identity.SessionID, itemIDs []identity.ItemID, failedChildren []identity.RunID) ([]rundomain.Run, error) {
-	// The preceding root can provide a rollback checkpoint even when its Items are outside the window.
-	const latestRootWithPredecessor = 2
-	filter := `session_id = ? AND (state != ? OR run_id IN (
-		SELECT run_id FROM runs WHERE session_id = ? AND ` + rootRunPredicate + `
-		ORDER BY ` + runCatalogOrder + ` LIMIT ?
-	)`
-	args := []any{sessionID, rundomain.Finished, sessionID, latestRootWithPredecessor}
-	// A failure link needs its receipt even if the delegation's items precede the tail.
-	if len(failedChildren) != 0 {
-		filter += " OR run_id IN (" + placeholders(len(failedChildren)) + ")"
-		for _, id := range failedChildren {
-			args = append(args, id)
-		}
+func itemRunSeeds(items []transcript.Item) (string, []any) {
+	args := make([]any, 0, 2*len(items))
+	for _, item := range items {
+		args = append(args, item.RunID(), item.ID())
 	}
-	if len(itemIDs) != 0 {
-		items, values := itemRunFilter(itemIDs)
-		filter += " OR (" + items + ")"
-		args = append(args, values...)
-	}
-	return r.runsWithAncestors(ctx, filter+")", args)
+	pairs := strings.TrimSuffix(strings.Repeat("(?, ?), ", len(items)), ", ")
+	return `SELECT run_id FROM (
+		WITH page(run_id, item_id) AS (VALUES ` + pairs + `)
+		SELECT run_id FROM page
+		UNION ALL
+		SELECT child.run_id FROM page CROSS JOIN runs AS child
+		 WHERE child.parent_run_id != '' AND child.parent_run_id = page.run_id
+		   AND child.spawned_by_item_id = page.item_id
+	)`, args
 }
 
-func itemRunFilter(items []identity.ItemID) (string, []any) {
-	values := placeholders(len(items))
-	args := make([]any, len(items))
-	for index, item := range items {
-		args[index] = item
-	}
-	return `run_id IN (SELECT run_id FROM history_items WHERE item_id IN (` + values + `))
-		OR spawned_by_item_id IN (` + values + `)`, slices.Concat(args, args)
-}
-
-func (r *RunStore) runsWithAncestors(ctx context.Context, filter string, args []any) ([]rundomain.Run, error) {
+func (r *RunStore) runsWithAncestors(ctx context.Context, seeds string, args []any) ([]rundomain.Run, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]rundomain.Run, error) {
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH RECURSIVE lineage(run_id, parent_run_id) AS (
-			SELECT run_id, parent_run_id FROM runs
-			 WHERE `+filter+`
+		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH RECURSIVE lineage(run_id) AS (
+			`+seeds+`
 			UNION
-			SELECT parent.run_id, parent.parent_run_id
-			  FROM runs AS parent
-			  JOIN lineage AS child ON child.parent_run_id = parent.run_id
+			SELECT child.parent_run_id
+			  FROM lineage JOIN runs AS child ON child.run_id = lineage.run_id
+			 WHERE child.parent_run_id != ''
 		)
 		 SELECT `+runColumns+`
 		 FROM runs AS r

@@ -2,7 +2,9 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"iter"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -66,7 +68,27 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 		if value.ID == rootRunID {
 			want = "all done"
 		}
-		persistedAnswers := committedAnswers(t, value.ID, read.Value.(*protocol.ListItemsResponse).Data, want)
+		page := read.Value.(*protocol.ListItemsResponse)
+		for _, related := range finished.Data {
+			inPage := slices.ContainsFunc(page.Runs, func(run protocol.RunRef) bool { return run.ID == related.ID })
+			wantRelated := value.ID == rootRunID || related.ID == rootRunID || related.ID == value.ID
+			if inPage != wantRelated {
+				t.Fatalf("Items for Run %q include Run %q = %t, want %t", value.ID, related.ID, inPage, wantRelated)
+			}
+		}
+		if value.ID != rootRunID {
+			limited := protocol.CallMetadata{}
+			for _, reply := range []protocol.OperationResult{
+				endpoint.Invoke(ctx, delivery.RunsGet, protocol.GetRunRequest{RunID: value.ID}, limited),
+				endpoint.Invoke(ctx, delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: value.ID}}, limited),
+				endpoint.Invoke(ctx, delivery.Name("modelInvocations.list"), protocol.ListModelInvocationsRequest{RunID: value.ID}, limited),
+			} {
+				if !errors.Is(reply.Failure, protocol.ErrCapabilityNotNeg) {
+					t.Fatalf("child history without negotiated access: %+v", reply)
+				}
+			}
+		}
+		persistedAnswers := committedAnswers(t, value.ID, page.Data, want)
 		if persistedAnswers != 1 || answers[value.ID] != 1 {
 			t.Fatalf("Run %s has %d durable and %d streamed answers, want one each", value.ID, persistedAnswers, answers[value.ID])
 		}

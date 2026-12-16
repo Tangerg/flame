@@ -244,6 +244,7 @@ func (t *TranscriptStore) WalkRunTreeItems(ctx context.Context, runID identity.R
 			SELECT child.run_id
 			  FROM runs AS child
 			  JOIN subtree AS parent ON child.parent_run_id = parent.run_id
+			 WHERE child.parent_run_id != ''
 		)
 		SELECT run_id FROM subtree
 	)`, []any{runID}, order, fromSequence, limit, visit)

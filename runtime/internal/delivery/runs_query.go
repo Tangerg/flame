@@ -19,22 +19,29 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func (s *Handler) runQuery(ctx context.Context, id identity.RunID) sessions.RunQuery {
+	return sessions.RunQuery{ID: id, AllowChildRun: s.requestCanUseFeature(ctx, protocol.FeatureChildRuns)}
+}
+
+func wireRunAccessError(err error) error {
+	switch {
+	case errors.Is(err, runs.ErrRunNotFound):
+		return protocol.ErrRunNotFound
+	case errors.Is(err, runs.ErrChildRunNotAllowed):
+		return capabilityGap(run.Capabilities{ChildRuns: true})
+	default:
+		return err
+	}
+}
+
 func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*protocol.RunRef, error) {
 	runID, err := runParameter(in.RunID)
 	if err != nil {
 		return nil, err
 	}
-	run, found, err := s.queries.Run(ctx, runID)
-	switch {
-	case err != nil:
-		return nil, err
-	case !found:
-		return nil, protocol.ErrRunNotFound
-	}
-	if run.Lineage().IsChild() {
-		if err := s.requireFeature(ctx, protocol.FeatureChildRuns); err != nil {
-			return nil, err
-		}
+	run, err := s.queries.Run(ctx, s.runQuery(ctx, runID))
+	if err != nil {
+		return nil, wireRunAccessError(err)
 	}
 	ref := presentRun(run)
 	return &ref, nil

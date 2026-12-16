@@ -13,12 +13,9 @@ type queryModelInvocationReader interface {
 	PageModelInvocations(context.Context, identity.RunID, int64, string, int) ([]runs.ModelInvocationCommit, error)
 }
 
-func (c *QueryCoordinator) ListModelInvocationPage(ctx context.Context, runID identity.RunID, cursor string, limit pagination.RequestedLimit) (pagination.Page[runs.ModelInvocationCommit], error) {
+func (c *QueryCoordinator) ListModelInvocationPage(ctx context.Context, query RunQuery, cursor string, limit pagination.RequestedLimit) (pagination.Page[runs.ModelInvocationCommit], error) {
 	const namespace = "model-invocations"
-	if err := runID.Validate(); err != nil {
-		return pagination.Page[runs.ModelInvocationCommit]{}, err
-	}
-	filters := []string{runID.String()}
+	filters := []string{query.ID.String()}
 	anchor, err := pagination.Decode(cursor, namespace, filters)
 	if err != nil {
 		return pagination.Page[runs.ModelInvocationCommit]{}, err
@@ -39,7 +36,15 @@ func (c *QueryCoordinator) ListModelInvocationPage(ctx context.Context, runID id
 	if err != nil {
 		return pagination.Page[runs.ModelInvocationCommit]{}, err
 	}
-	rows, err := c.modelInvocations.PageModelInvocations(ctx, runID, beforeStartedAt, beforeCallID, size+1)
+	var rows []runs.ModelInvocationCommit
+	err = c.readSnapshot(ctx, func(ctx context.Context) error {
+		if _, err := c.Run(ctx, query); err != nil {
+			return err
+		}
+		var err error
+		rows, err = c.modelInvocations.PageModelInvocations(ctx, query.ID, beforeStartedAt, beforeCallID, size+1)
+		return err
+	})
 	if err != nil {
 		return pagination.Page[runs.ModelInvocationCommit]{}, err
 	}
