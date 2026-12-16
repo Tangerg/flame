@@ -137,12 +137,46 @@ native.each(["docx", "xlsx", "pptx"] as const)(
 );
 
 native(
+  "previews PDFs even when the configured Office installation is missing",
+  async () => {
+    const data = await mkdtemp(
+      join(await realpath(tmpdir()), "flame-deliverables-native-"),
+    );
+    const engine = new Engine(
+      { ...process.env, FLAME_DELIVERABLES_OFFICE: join(data, "missing") },
+      data,
+    );
+    try {
+      const original = await readFile(
+        new URL("./testdata/research-quote.pdf", import.meta.url),
+      );
+      const result = await engine.render(
+        "pdf",
+        original,
+        new AbortController().signal,
+      );
+      expect(result.report.pages).toHaveLength(3);
+      expect(result.report.extractedText).toContain(
+        "Embedded specification A-108",
+      );
+    } finally {
+      await engine.close();
+      await rm(data, { recursive: true, force: true });
+    }
+  },
+  LIMITS.processMs + 10_000,
+);
+
+native(
   "recalculates a stale catalog workbook in manual calculation mode",
   async () => {
     const data = await mkdtemp(
       join(await realpath(tmpdir()), "flame-deliverables-native-"),
     );
-    const engine = new Engine(process.env, data);
+    const engine = new Engine(
+      { ...process.env, FLAME_DELIVERABLES_PDFINFO: join(data, "missing") },
+      data,
+    );
     try {
       const example = catalog().formats.find(
         (entry) => entry.format === "xlsx",

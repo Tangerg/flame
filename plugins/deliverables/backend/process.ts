@@ -32,7 +32,7 @@ function groupExists(pid: number): boolean {
   }
 }
 
-function residentBytes(pid: number): Promise<number> {
+function residentBytes(pid: number): Promise<number | undefined> {
   return new Promise((resolve, reject) => {
     execFile(
       "/bin/ps",
@@ -45,12 +45,11 @@ function residentBytes(pid: number): Promise<number> {
         maxBuffer: 1024,
       },
       (error, stdout, stderr) => {
-        if (error)
-          return reject(
-            error.code === 1 && stdout.trim() === "" && stderr === ""
-              ? Object.assign(error, { code: "ESRCH" })
-              : error,
-          );
+        if (error) {
+          if (error.code === 1 && stdout.trim() === "" && stderr === "")
+            return resolve(undefined);
+          return reject(error);
+        }
         const value = stdout.trim();
         const bytes = Number(value) * 1024;
         if (!/^\d+$/.test(value) || !Number.isSafeInteger(bytes))
@@ -104,6 +103,10 @@ async function watchResidentMemory(
     while (!signal.aborted) {
       const bytes = await residentBytes(pid);
       if (signal.aborted) return;
+      if (bytes === undefined) {
+        report.exited();
+        return;
+      }
       if (bytes > limit)
         throw refusal(
           "process_memory_limit",
@@ -113,19 +116,12 @@ async function watchResidentMemory(
     }
   } catch (cause) {
     if (signal.aborted) return;
-    if (missing(cause)) {
-      report.exited();
-      return;
-    }
     report.failed(
       cause instanceof Refusal
         ? cause
-        : Object.assign(
-            refusal(
-              "process_resources_unavailable",
-              "The confined process memory could not be measured.",
-            ),
-            { cause },
+        : refusal(
+            "process_resources_unavailable",
+            "The confined process memory could not be measured.",
           ),
     );
   }
@@ -218,13 +214,10 @@ export async function runProcess(
   child.stdout!.on("data", (chunk: Buffer) => capture("stdout", chunk));
   child.stderr!.on("data", (chunk: Buffer) => capture("stderr", chunk));
   for (const stream of [child.stdout!, child.stderr!])
-    stream.once("error", (cause: unknown) => {
-      failure ??= Object.assign(
-        refusal(
-          "process_output_failed",
-          "The confined process output could not be read completely.",
-        ),
-        { cause },
+    stream.once("error", () => {
+      failure ??= refusal(
+        "process_output_failed",
+        "The confined process output could not be read completely.",
       );
       stop();
     });
@@ -274,14 +267,11 @@ export async function runProcess(
   });
   if (signal.aborted) stop();
   if (input !== undefined) {
-    child.stdin!.once("error", (cause: unknown) => {
+    child.stdin!.once("error", () => {
       if (signal.aborted || exited) return;
-      failure ??= Object.assign(
-        refusal(
-          "process_input_failed",
-          "The confined process did not accept its complete input.",
-        ),
-        { cause },
+      failure ??= refusal(
+        "process_input_failed",
+        "The confined process did not accept its complete input.",
       );
       stop();
     });

@@ -299,6 +299,48 @@ it.runIf(process.platform === "darwin")(
   20_000,
 );
 
+native(
+  "refuses a broken input stream and joins the worker that closed it",
+  async () => {
+    const root = await mkdtemp(
+      join(await realpath(tmpdir()), "flame-process-input-"),
+    );
+    let retain = false;
+    try {
+      const directory = await createInvocation(root);
+      const executable = await realpath(process.execPath);
+      const plan = confinedPlan(
+        process.platform as "darwin" | "linux",
+        directory,
+        [dirname(executable)],
+        executable,
+        [
+          "--disable-wasm-trap-handler",
+          "-e",
+          'require("node:fs").closeSync(0); setInterval(() => {}, 1000)',
+        ],
+        {
+          memoryBytes: LIMITS.formatMemoryBytes,
+          cpuSeconds: LIMITS.formatCpuSeconds,
+          maximumFileBytes: 0,
+          writable: false,
+        },
+      );
+      await expect(
+        runProcess(plan, AbortSignal.timeout(10_000), {
+          input: Buffer.alloc(LIMITS.inputBytes),
+        }),
+      ).rejects.toMatchObject({ code: "process_input_failed" });
+    } catch (cause) {
+      retain = cause instanceof UnconfirmedProcessExit;
+      throw cause;
+    } finally {
+      if (!retain) await rm(root, { recursive: true, force: true });
+    }
+  },
+  20_000,
+);
+
 it.runIf(process.platform === "darwin")(
   "terminates and joins a real process exceeding its resident-memory threshold",
   async () => {

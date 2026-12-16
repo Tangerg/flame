@@ -82,6 +82,12 @@ through installation inputs. The `engines` catalog section reports availability.
 | `tesseract-data-directory`  | `FLAME_DELIVERABLES_TESSDATA`   | Absolute admitted directory containing `eng.traineddata`                                      |
 | `tool-installation-roots` | `FLAME_DELIVERABLES_TOOL_ROOTS` | JSON array of specific read-only installation directories when system roots are insufficient |
 
+Each operation verifies the executables it uses. PDF previews do not require
+Office, and workbook recalculation does not require Poppler. Tesseract and its
+trained data are checked when a PDF page needs OCR. All configured read roots
+are checked on every operation because every child can read those directories.
+A deadline during execution identifies the stalled tool in the refusal.
+
 Only admit specific read-only installation roots. Broad home, workspace and
 filesystem roots and overlaps with plugin data are refused. Provide fonts
 through the admitted installation. The private Office profile disables macros

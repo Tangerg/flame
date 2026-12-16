@@ -24,6 +24,7 @@ const PROFILE = `<?xml version="1.0" encoding="UTF-8"?>
 </oor:items>`;
 
 export class Office {
+  readonly name = "office";
   readonly executable: string;
   readonly identity?: { name: string; version: string };
   readonly recalculation =
@@ -42,7 +43,7 @@ export class Office {
 
   static async load(
     executable: string,
-    roots: string[],
+    roots: readonly string[],
     signal: AbortSignal,
   ): Promise<Office> {
     if (process.platform !== "darwin") return new Office(executable);

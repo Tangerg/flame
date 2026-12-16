@@ -1,18 +1,11 @@
 import { constants } from "node:fs";
 import { access, lstat, realpath } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { DARWIN_SHELL } from "./confinement";
-import { Office } from "./office";
 import { refusal } from "./refusal";
 
-export type Tool =
-  "office" | "pdfinfo" | "pdftoppm" | "pdftotext" | "tesseract";
 export const TESSDATA = "FLAME_DELIVERABLES_TESSDATA";
-
-export type InstalledTools = Omit<Record<Tool, string>, "office"> & {
-  office?: Office;
-  tessdata: string;
-};
+export type Tool = keyof typeof SETTINGS;
 
 export interface Configuration {
   tools: Record<Tool, string>;
@@ -21,7 +14,7 @@ export interface Configuration {
   issues: string[];
 }
 
-export const SETTINGS: Record<Tool, string> = {
+export const SETTINGS = {
   office: "FLAME_DELIVERABLES_OFFICE",
   pdfinfo: "FLAME_DELIVERABLES_PDFINFO",
   pdftoppm: "FLAME_DELIVERABLES_PDFTOPPM",
@@ -119,9 +112,21 @@ export function hasErrorCode(cause: unknown, ...codes: string[]): boolean {
 }
 
 export async function installedExecutable(
-  configured: string,
+  name: Tool,
+  configuration: Configuration,
   roots: readonly string[],
-): Promise<string | undefined> {
+): Promise<string> {
+  const configured = configuration.tools[name];
+  if (!configured)
+    throw refusal(
+      "engine_not_configured",
+      `${SETTINGS[name]} is required for this operation.`,
+    );
+  const invalid = () =>
+    refusal(
+      "engine_configuration",
+      `${SETTINGS[name]} must identify an executable inside an admitted installation root.`,
+    );
   try {
     const path = await realpath(configured);
     const info = await lstat(path);
@@ -130,12 +135,36 @@ export async function installedExecutable(
       info.isSymbolicLink() ||
       !roots.some((root) => within(root, path))
     )
-      return undefined;
+      throw invalid();
     await access(path, constants.X_OK);
     return path;
-  } catch {
-    return undefined;
+  } catch (cause) {
+    if (hasErrorCode(cause, "ENOENT", "ENOTDIR", "ELOOP", "EACCES", "EPERM"))
+      throw invalid();
+    throw cause;
   }
+}
+
+export async function requireTessdata(
+  tessdata: string,
+  roots: readonly string[],
+): Promise<void> {
+  const trained = join(tessdata, "eng.traineddata");
+  let admitted = false;
+  if (roots.some((root) => within(root, tessdata))) {
+    try {
+      admitted =
+        (await realpath(tessdata)) === tessdata &&
+        (await lstat(trained)).isFile();
+    } catch (cause) {
+      if (!hasErrorCode(cause, "ENOENT", "ENOTDIR")) throw cause;
+    }
+  }
+  if (!admitted)
+    throw refusal(
+      "engine_configuration",
+      `${TESSDATA} must identify an admitted directory containing eng.traineddata.`,
+    );
 }
 
 export async function requireConfinement(): Promise<void> {
