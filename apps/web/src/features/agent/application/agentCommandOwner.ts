@@ -47,8 +47,8 @@ export function createAgentCommands() {
       this.#cohort.assertCurrent();
     }
 
-    settle<T>(operation: Promise<T>): Promise<T> {
-      return this.#cohort.settle(operation);
+    run<T>(start: () => T | PromiseLike<T>): Promise<T> {
+      return this.#cohort.run(start);
     }
 
     runSessionCreate<T>(key: string | null, execute: () => Promise<T>): Promise<T> {

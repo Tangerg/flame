@@ -1,4 +1,5 @@
 import type { InputBlock } from "@flame/runtime-client/wire";
+import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { t } from "@/lib/i18n/index";
 import { describeRpcError } from "@/lib/rpcErrors";
@@ -15,6 +16,7 @@ import {
   type AgentInputSettlement,
   type AgentOpeningAcceptance,
 } from "@/features/agent/application/input/inputSubmission";
+
 export function steerRunningTurn(
   agentAccess: AgentDependencies,
   {
@@ -30,7 +32,7 @@ export function steerRunningTurn(
   },
 ): Promise<AgentInputSettlement> | null {
   if (input.length === 0) return null;
-  agentAccess.commands.current().assertCurrent();
+  const owner = agentAccess.commands.current();
   let submission: AgentSteerSubmission;
   try {
     submission = agentAccess.runtime.steerRun(runId, segmentId, input);
@@ -40,28 +42,7 @@ export function steerRunningTurn(
     });
     return null;
   }
-  return observeSteer(
-    agentAccess,
-    sessionId,
-    {
-      runId,
-      input,
-      idempotencyKey: submission.idempotencyKey,
-      messageId: steerMessageId(submission.idempotencyKey),
-      open: () => submission,
-    },
-    "deliver",
-  );
-}
-
-function unresolvedSteer(command: AgentUnresolvedSteer): ObservedSteer {
-  return {
-    runId: command.runId,
-    input: command.input,
-    idempotencyKey: command.idempotencyKey,
-    messageId: steerMessageId(command.idempotencyKey),
-    open: command.retry,
-  };
+  return observeSteer(agentAccess, owner, sessionId, { runId, input, submission });
 }
 
 export function restoreUnresolvedSteers(
@@ -69,91 +50,57 @@ export function restoreUnresolvedSteers(
   sessionId: string,
   commands: AgentUnresolvedSteer[],
 ): void {
+  const owner = agentAccess.commands.current();
   for (const command of commands) {
-    const steer = unresolvedSteer(command);
-    if (
-      agentAccess.view
-        .getSession(sessionId)
-        ?.view.messages.some((message) => message.id === steer.messageId)
-    )
-      continue;
-    void observeSteer(agentAccess, sessionId, steer, "awaitRetry");
+    if (!owner.isCurrent()) return;
+    observeSteer(agentAccess, owner, sessionId, command);
   }
 }
 
-interface ObservedSteer {
-  runId: string;
-  input: InputBlock[];
-  idempotencyKey: string;
-  messageId: string;
-  open: () => AgentSteerSubmission;
-}
+type Steer =
+  | AgentUnresolvedSteer
+  | {
+      runId: string;
+      input: InputBlock[];
+      submission: AgentSteerSubmission;
+    };
 
-// A restored steer's delivery stays unknown until the user retries it.
 function observeSteer(
   agentAccess: AgentDependencies,
+  owner: AgentCommandOwner,
   sessionId: string,
-  { runId, input, idempotencyKey, messageId, open }: ObservedSteer,
-  start: "deliver" | "awaitRetry",
-): Promise<AgentInputSettlement> {
-  const owner = agentAccess.commands.current();
-  const runtime = agentAccess.runtime;
-  const view = agentAccess.view;
-  const prepared = structuredClone(input);
-  const localId = messageId;
-  if (!view.getSession(sessionId)?.view.messages.some((message) => message.id === localId))
-    view.appendSteerInput(sessionId, localId, prepared, {
-      runId,
-      delivery: start === "deliver" ? "pending" : "unknown",
-    });
-  const clearProvisional = () => {
-    const message = view
-      .getSession(sessionId)
-      ?.view.messages.find((message) => message.id === localId);
+  steer: Steer,
+): Promise<AgentInputSettlement> | null {
+  const { runId } = steer;
+  const { runtime, view } = agentAccess;
+  const { idempotencyKey } = "submission" in steer ? steer.submission : steer;
+  const localId = steerMessageId(idempotencyKey);
+  const localMessage = () =>
+    view.getSession(sessionId)?.view.messages.find((message) => message.id === localId);
+  if (!("submission" in steer) && localMessage()) return null;
+  const prepared = structuredClone(steer.input);
+
+  function clearProvisional() {
+    const message = localMessage();
     if (!message?.steer?.delivery) return;
     if (message.runId === null && !message.steer.receipt) view.dropMessage(sessionId, localId);
     else view.projectSteerDelivery(sessionId, localId, { runId, delivery: undefined });
-  };
-  const effect = owner.trackEffect(clearProvisional);
-
-  function retainUnknown(submission: AgentSteerSubmission): void {
-    view.projectSteerDelivery(sessionId, localId, { runId, delivery: "unknown" });
-    owner.retainSteerRetry(localId, () => attempt(() => submission.retry(), submission));
-    const current = view.getSession(sessionId)?.view;
-    const message = current?.messages.find((input) => input.id === localId);
-    if (message && steerInputFeedback(message) === "unknown")
-      agentAccess.notifications.notify("info", t("agent.command.unknown"), { source: "session" });
   }
 
-  function attempt(
-    open: () => AgentSteerSubmission,
-    previous?: AgentSteerSubmission,
-  ): Promise<AgentInputSettlement> {
+  // Publishing a message can synchronously replace the owner. Register rollback and
+  // receipt observation before a subscriber can see the pending input.
+  const effect = owner.trackEffect(clearProvisional);
+
+  function attempt(open: () => AgentSteerSubmission): Promise<AgentInputSettlement> {
     owner.assertCurrent();
-    view.projectSteerDelivery(sessionId, localId, { runId, delivery: "pending" });
-    let submission: AgentSteerSubmission;
-    try {
-      submission = open();
-    } catch (error) {
-      if (previous && runtime.isInputReceiptUnknown(error)) {
-        retainUnknown(previous);
-        return Promise.resolve({
-          status: "unknown",
-          idempotencyKey: previous.idempotencyKey,
-          recover: () => attempt(() => previous.retry(), previous),
-        });
-      }
-      effect.rollback();
-      agentAccess.notifications.notify(
-        "error",
-        describeRpcError(error) ?? t("session.error.steer"),
-        { source: "session" },
-      );
-      const rejected = Promise.reject<AgentInputSettlement>(error);
-      void rejected.catch(() => {});
-      return rejected;
-    }
-    const acceptance = owner.settle(submission).then(
+    let retry = open;
+    const recover = () => attempt(retry);
+    const observation = owner.run(() => {
+      const submission = open();
+      retry = () => submission.retry();
+      return submission;
+    });
+    const acceptance = observation.then(
       (result): AgentOpeningAcceptance => {
         const accepted: AgentOpeningAcceptance = {
           status: result.type,
@@ -162,14 +109,15 @@ function observeSteer(
           userItemId: result.userItemId,
         };
         if (!owner.isCurrent()) return accepted;
+        effect.settle();
         if (result.type === "retired") {
           clearProvisional();
+          if (!owner.isCurrent()) return accepted;
           view.appendRetiredSteer(sessionId, {
             runId,
             userItemId: result.userItemId,
             input: prepared,
           });
-          effect.settle();
         } else {
           const messages = view.getSession(sessionId)?.view.messages;
           if (
@@ -186,8 +134,8 @@ function observeSteer(
               receipt: "accepted",
             });
           }
-          effect.settle();
         }
+        if (!owner.isCurrent()) return accepted;
         void view
           .getSession(sessionId)
           ?.synchronize?.("after-live")
@@ -197,37 +145,44 @@ function observeSteer(
         return accepted;
       },
       (error: unknown) => {
-        if (owner.isCurrent()) {
-          if (runtime.isInputReceiptUnknown(error)) retainUnknown(submission);
-          else {
-            effect.rollback();
+        if (!owner.isCurrent()) throw error;
+        if (runtime.isInputReceiptUnknown(error)) {
+          owner.retainSteerRetry(localId, recover);
+          view.projectSteerDelivery(sessionId, localId, { runId, delivery: "unknown" });
+          const message = localMessage();
+          if (owner.isCurrent() && message && steerInputFeedback(message) === "unknown")
+            agentAccess.notifications.notify("info", t("agent.command.unknown"), {
+              source: "session",
+            });
+        } else {
+          effect.rollback();
+          if (owner.isCurrent())
             agentAccess.notifications.notify(
               "error",
               describeRpcError(error) ?? t("session.error.steer"),
               { source: "session" },
             );
-          }
         }
         throw error;
       },
     );
-    return settleAgentInput(acceptance, {
-      key: () => submission.idempotencyKey,
+    const result = settleAgentInput(acceptance, {
+      key: () => idempotencyKey,
       isUnknown: (error) => runtime.isInputReceiptUnknown(error),
-      recover: () => attempt(() => submission.retry(), submission),
+      recover,
     });
+    if (owner.isCurrent()) {
+      if (localMessage())
+        view.projectSteerDelivery(sessionId, localId, { runId, delivery: "pending" });
+      else view.appendSteerInput(sessionId, localId, prepared, { runId, delivery: "pending" });
+    }
+    return result;
   }
 
-  if (start === "awaitRetry") {
-    view.projectSteerDelivery(sessionId, localId, { runId, delivery: "unknown" });
-    owner.retainSteerRetry(localId, () => attempt(open));
-    return Promise.resolve({
-      status: "unknown",
-      idempotencyKey,
-      recover: () => attempt(open),
-    });
-  }
-  return attempt(open);
+  if ("submission" in steer) return attempt(() => steer.submission);
+  owner.retainSteerRetry(localId, () => attempt(() => steer.retry()));
+  view.appendSteerInput(sessionId, localId, prepared, { runId, delivery: "unknown" });
+  return null;
 }
 
 export function retrySteerInput(agentAccess: AgentDependencies, messageId: string): boolean {

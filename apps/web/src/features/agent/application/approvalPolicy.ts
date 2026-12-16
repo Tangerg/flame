@@ -30,7 +30,7 @@ function changeMode<T>(agentAccess: ApprovalActions, execute: () => Promise<T>):
   const owner = agentAccess.commands.current();
   return owner.serializeApprovalMode(async () => {
     try {
-      return await owner.settle(execute());
+      return await owner.run(execute);
     } finally {
       await Promise.all([
         refreshPolicy(owner, APPROVAL_MODE_KEY),
@@ -49,7 +49,7 @@ export function forgetRules(
   return owner.serializeApprovalRules(async () => {
     try {
       for (const { id, decision } of rules) {
-        await owner.settle(runtime.forgetApprovalRule(id, decision));
+        await owner.run(() => runtime.forgetApprovalRule(id, decision));
         owner.assertCurrent();
       }
     } finally {

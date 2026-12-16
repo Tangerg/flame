@@ -16,13 +16,7 @@ export class RetirableTaskCohort {
     this.#lifetime.signal.throwIfAborted();
   }
 
-  // Already-started work still needs an observer if it retired the view before handoff.
-  settle<T>(operation: Promise<T>): Promise<T> {
-    if (this.retired) void operation.catch(() => {});
-    return this.run(() => operation);
-  }
-
-  async run<T>(operation: (signal: CancellationSignal) => PromiseLike<T>): Promise<T> {
+  async run<T>(operation: (signal: CancellationSignal) => T | PromiseLike<T>): Promise<T> {
     const value = await waitForResult(this.#lifetime.signal, operation);
     this.assertCurrent();
     return value;

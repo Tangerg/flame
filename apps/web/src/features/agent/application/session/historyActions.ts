@@ -67,10 +67,10 @@ export function regenerateSessionRun(
     if (!refreshed || !session?.send) return unsent;
     const root = selectCurrentRootRun(session.view);
     if (root && root.status !== "finished") return unsent;
-    const opening = session.send(userInput);
-    if (!opening) return unsent;
+    const send = session.send;
     try {
-      await owner.settle(opening);
+      const opening = await owner.run(() => send(userInput));
+      if (!opening) return unsent;
     } catch (error) {
       owner.assertCurrent();
       return { ...unsent, refusal: { error } };
@@ -108,14 +108,14 @@ async function rollbackBeforeRun(
   openingItemId?: string,
 ): Promise<SessionRollbackResult> {
   const runtime = agentAccess.runtime;
-  const material = await owner.settle(runtime.loadSessionSnapshot(sessionId));
+  const material = await owner.run(() => runtime.loadSessionSnapshot(sessionId));
   owner.assertCurrent();
   if (!material) return { status: "unavailable" };
-  const boundary = await owner.settle(runtime.loadRollbackBoundary(sessionId, runId));
+  const boundary = await owner.run(() => runtime.loadRollbackBoundary(sessionId, runId));
   owner.assertCurrent();
   if (!boundary) return { status: "unavailable" };
   if (openingItemId !== undefined) {
-    const opening = await owner.settle(runtime.loadOpeningItemId(runId));
+    const opening = await owner.run(() => runtime.loadOpeningItemId(runId));
     owner.assertCurrent();
     if (opening !== openingItemId) return { status: "unavailable" };
   }
@@ -127,7 +127,7 @@ async function rollbackBeforeRun(
     });
     return { status: "unavailable" };
   }
-  const result = await owner.settle(
+  const result = await owner.run(() =>
     runtime.rollbackSession({
       sessionId,
       ...material.rollbackBasis,
@@ -146,7 +146,7 @@ async function refreshAfterRollback(
   sessionId: string,
 ): Promise<boolean> {
   try {
-    return await owner.settle(synchronizeRewrittenSessionView(agentAccess, sessionId));
+    return await owner.run(() => synchronizeRewrittenSessionView(agentAccess, sessionId));
   } catch (error) {
     if (owner.isCurrent()) {
       console.error("[session] rollback view could not be refreshed:", error);

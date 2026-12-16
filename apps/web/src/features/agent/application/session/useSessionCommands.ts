@@ -18,14 +18,14 @@ export function useSessionFork() {
     preview: useCallback(
       (id: string, signal?: AbortSignal) => {
         const owner = agent.commands.current();
-        return owner.settle(agent.runtime.previewSessionFork(id, signal));
+        return owner.run(() => agent.runtime.previewSessionFork(id, signal));
       },
       [agent],
     ),
     listWorktrees: useCallback(
       (cwd: string, signal?: AbortSignal) => {
         const owner = agent.commands.current();
-        return owner.settle(agent.runtime.listAvailableTaskWorktrees(cwd, signal));
+        return owner.run(() => agent.runtime.listAvailableTaskWorktrees(cwd, signal));
       },
       [agent],
     ),

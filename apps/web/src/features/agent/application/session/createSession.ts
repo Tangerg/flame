@@ -24,7 +24,7 @@ function observeSessionCreation(
 ): Promise<string | null> {
   return owner
     .runSessionCreate(key, async () => {
-      const outcome = await owner.settle(observe());
+      const outcome = await owner.run(observe);
       owner.assertCurrent();
       if (outcome.type === "confirmed") {
         beforeSelect?.(outcome.sessionId);
@@ -90,11 +90,12 @@ export async function createSession(
   try {
     let cwd: string | undefined;
     if (projectId) {
-      cwd = await owner.settle(agentAccess.runtime.loadProjectWorkspace(projectId));
+      const requested = projectId;
+      cwd = await owner.run(() => agentAccess.runtime.loadProjectWorkspace(requested));
       owner.assertCurrent();
       if (agentAccess.state.getActiveSessionId() !== sessionId) return { kind: "notSelected" };
     } else {
-      const active = await owner.settle(agentAccess.runtime.loadSessionSummary(sessionId));
+      const active = await owner.run(() => agentAccess.runtime.loadSessionSummary(sessionId));
       owner.assertCurrent();
       if (agentAccess.state.getActiveSessionId() !== sessionId) return { kind: "notSelected" };
       projectId = active?.projectId;

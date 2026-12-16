@@ -17,6 +17,7 @@ import { captureToolInteraction } from "@/features/plugins/adapters/toolInteract
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
 import { useRuntimeFixture } from "./fixture";
+import { createProviderGate } from "./fakeProvider";
 import {
   collectRunEvents,
   observeRuntimeEvent,
@@ -38,6 +39,84 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("withdraws a pending Steer when its first observer replaces the command owner", async () => {
+    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
+    const sessionId = asSessionId(session.id);
+    const gate = createProviderGate("E2E_STEER_RETIREMENT");
+    fixture.providerGate = gate;
+    const instruction = "Include this instruction.";
+    const acknowledged = Promise.withResolvers<void>();
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.steer")
+        acknowledged.resolve();
+      return response;
+    });
+    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const { commands, view } = web.agent.dependencies;
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      () => {},
+    );
+    try {
+      const started = await fixture.client.runs.start({
+        sessionId,
+        input: [{ type: "text", text: "E2E_STEER_RETIREMENT hold this turn." }],
+      });
+      await within(gate.arrived.promise, "the held model request");
+      await web.agent.access.synchronizeRewrittenSessionView(sessionId);
+      const stop = view.subscribeSessions((sessions) => {
+        if (sessions[sessionId]?.view.messages.some((msg) => msg.steer?.delivery === "pending")) {
+          stop();
+          commands.replace();
+        }
+      });
+      try {
+        const submission = submitCapturedAgentInput(
+          web.agent.dependencies,
+          sessionId,
+          [{ type: "text", text: instruction }],
+          new AbortController().signal,
+        );
+        const result = await within(submission, "the original Steer observation to retire");
+        if (result.status !== "unknown") throw new Error("expected the original Steer key");
+        expect(view.getCurrentView().messages.some((msg) => msg.steer?.delivery)).toBe(false);
+        await within(acknowledged.promise, "the original Steer acknowledgement");
+        const receipt = await fixture.client.runs.getAcceptance({
+          namespace: fixture.negotiated.limits.idempotency.namespace,
+          operation: "steer",
+          key: result.idempotencyKey,
+        });
+        gate.release.resolve();
+        const events = await collectRunEvents(originalOpeningEvents(started));
+        const applied = events.flatMap(({ event }) =>
+          event.type === "item.completed" &&
+          event.item.type === "userMessage" &&
+          event.item.input.some((block) => block.type === "text" && block.text === instruction)
+            ? [event.item.id]
+            : [],
+        );
+        expect(applied).toHaveLength(1);
+        expect(receipt).toMatchObject({
+          type: "accepted",
+          runId: started.result.runId,
+          userItemId: applied[0],
+        });
+      } finally {
+        stop();
+      }
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+      unbind();
+      web.dispose();
+      await client.close();
+      await fixture.client.sessions.delete(sessionId);
+    }
   });
 
   it.each([

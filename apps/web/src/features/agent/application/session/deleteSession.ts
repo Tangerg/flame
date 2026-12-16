@@ -13,7 +13,7 @@ export function useDeleteSession(): (id: string) => Promise<void> {
       const runtime = agentAccess.runtime;
       const state = agentAccess.state;
       try {
-        await owner.settle(runtime.deleteSession(id));
+        await owner.run(() => runtime.deleteSession(id));
         owner.assertCurrent();
         state.deleteSession(id);
         invalidateAgentSessions([id]);
