@@ -271,7 +271,7 @@ func (s *SkillGovernance) admitted(ctx context.Context, root string, ref skills.
 	if doc.review().Ref != ref {
 		return doc, skills.ErrProposalChanged
 	}
-	caller, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: doc.source.InstallationID.String()})
+	caller, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: doc.source.InstallationID().String()})
 	if err != nil || caller.Origin != extension.Human {
 		return doc, plugin.ErrInvalid
 	}

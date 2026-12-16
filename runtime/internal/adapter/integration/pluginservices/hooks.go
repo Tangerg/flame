@@ -24,11 +24,11 @@ func (c *CommandCalls) AcquireHooks(ctx context.Context) (adapterhooks.Use, erro
 	if err != nil || !found {
 		return nil, err
 	}
-	activation, err := c.backends.Activation(ctx, binding.ServerID)
+	activation, err := c.backends.Activation(ctx, binding.ServerID())
 	if err != nil {
 		return nil, err
 	}
-	activation, err = plugins.OriginalActivation([]plugin.Activation{activation}, binding.InstallationID, binding.Digest, binding.ServerName)
+	activation, err = plugins.OriginalActivation([]plugin.Activation{activation}, binding.ServerID(), binding.Digest)
 	if err != nil {
 		return nil, err
 	}

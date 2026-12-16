@@ -89,11 +89,7 @@ func (c *CommandCalls) resolveContribution(ctx context.Context, r plugins.CallRe
 	if !snapshot.Installation.ServerEnabled(contribution.Server) {
 		return plugins.ContributionBinding{}, plugin.ErrDisabled
 	}
-	id, err := snapshot.Installation.ServerID(contribution.Server)
-	if err != nil {
-		return plugins.ContributionBinding{}, err
-	}
-	return plugins.ContributionBinding{InstallationID: r.Installation, Digest: r.Digest, ContributionID: contribution.ID, ServerID: id, ServerName: contribution.Server, Contract: contribution.Contract}, nil
+	return plugins.BindContribution(snapshot, contribution)
 }
 
 func (c *installedCall) accepts(record plugin.CommandBinding) error {
@@ -163,7 +159,7 @@ func (c *installedCall) openQuery(ctx context.Context) (context.Context, openedQ
 	if ctx, err = framecall.WithInvocation(ctx, invocation); err != nil {
 		return ctx, openedQuery{}, err
 	}
-	lease, err := c.calls.backends.Borrow(ctx, location.ServerID)
+	lease, err := c.calls.backends.Borrow(ctx, location.ServerID())
 	if err != nil {
 		return ctx, openedQuery{}, err
 	}

@@ -293,9 +293,8 @@ func (b *Backends) RestoreInstalledTools(ctx context.Context, refs []domaintool.
 		if !found || !server.Enabled {
 			return nil, nil, fmt.Errorf("%w: original backend %s was withdrawn", plugin.ErrStale, source)
 		}
-		installation, _ := source.Origin().Installation()
 		release, _, _ := server.Source.Release()
-		activation, err := plugins.OriginalActivation(activations, installation, release, source.Name())
+		activation, err := plugins.OriginalActivation(activations, source, release)
 		if err != nil {
 			return nil, nil, err
 		}

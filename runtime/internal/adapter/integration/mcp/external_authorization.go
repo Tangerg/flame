@@ -73,7 +73,7 @@ func (c *ExternalConnector) prepareAuthorizationStart(ctx context.Context, u *co
 		return mcpapp.AuthorizationIntent{}, mcpapp.ErrAuthorizationUnsupported
 	}
 	command := operation.Bind(ctx, c.methods.Start.Method().Name(), operation.Identity(ctx))
-	invocation, err := operation.Capture(command, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID.String()})
+	invocation, err := operation.Capture(command, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID().String()})
 	if err != nil {
 		return mcpapp.AuthorizationIntent{}, err
 	}

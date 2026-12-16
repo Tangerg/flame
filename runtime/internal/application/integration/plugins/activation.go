@@ -6,14 +6,17 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func OriginalActivation(activations []plugin.Activation, installation identity.InstallationID, release framevalue.Digest, server mcpserver.ServerName) (plugin.Activation, error) {
-	source := framehost.UnitRef{InstallationID: installation.Host(), Release: release, UnitID: BackendUnit(server)}
+func OriginalActivation(activations []plugin.Activation, server mcpserver.ID, release framevalue.Digest) (plugin.Activation, error) {
+	installation, installed := server.Origin().Installation()
+	if !installed {
+		return plugin.Activation{}, plugin.ErrInvalid
+	}
+	source := framehost.UnitRef{InstallationID: installation.Host(), Release: release, UnitID: BackendUnit(server.Name())}
 	var selected plugin.Activation
 	for _, activation := range activations {
 		if err := activation.Validate(); err != nil {
@@ -36,7 +39,7 @@ func OriginalActivation(activations []plugin.Activation, installation identity.I
 func BindActivations(bindings []ContributionBinding, activations []plugin.Activation) ([]ContributionBinding, error) {
 	result := slices.Clone(bindings)
 	for index, binding := range result {
-		activation, err := OriginalActivation(activations, binding.InstallationID, binding.Digest, binding.ServerName)
+		activation, err := OriginalActivation(activations, binding.ServerID(), binding.Digest)
 		if err != nil {
 			return nil, err
 		}

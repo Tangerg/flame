@@ -55,7 +55,7 @@ func (o *CallComposition) admitBinding(ctx context.Context, binding plugins.Cont
 	if err != nil {
 		return err
 	}
-	location, err := o.calls.resolveContribution(ctx, plugins.CallRequest{Installation: binding.InstallationID, Digest: binding.Digest, Contribution: binding.ContributionID, Contract: contract})
+	location, err := o.calls.resolveContribution(ctx, plugins.CallRequest{Installation: binding.InstallationID(), Digest: binding.Digest, Contribution: binding.ContributionID, Contract: contract})
 	if err != nil {
 		return err
 	}

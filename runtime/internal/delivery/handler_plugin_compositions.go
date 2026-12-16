@@ -18,11 +18,7 @@ func (s *Handler) ResolvePluginComposition(ctx context.Context, in protocol.Reso
 	if err != nil {
 		return nil, wirePluginError(err)
 	}
-	rows := make([]protocol.PluginOperationBinding, len(bindings))
-	for index, binding := range bindings {
-		rows[index] = protocol.PluginOperationBinding{InstallationID: binding.InstallationID.String(), Digest: binding.Digest.String(), Contribution: binding.ContributionID.String(), Contract: string(binding.Contract.Bytes())}
-	}
-	return protocol.NewList(rows), nil
+	return protocol.NewList(presentOperationBindings(bindings)), nil
 }
 
 func presentComposition(value plugin.OrderedComposition) *protocol.PluginComposition {

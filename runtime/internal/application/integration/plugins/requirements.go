@@ -92,17 +92,9 @@ func readRequirementCatalog(ctx context.Context, store Store, selections Selecti
 	return catalog, nil
 }
 
-func (c requirementCatalog) binding(snapshot plugin.Snapshot, declaration plugin.Contribution) (ContributionBinding, error) {
-	id, err := snapshot.Installation.ServerID(declaration.Server)
-	if err != nil {
-		return ContributionBinding{}, err
-	}
-	return ContributionBinding{InstallationID: snapshot.Installation.ID(), ContributionID: declaration.ID, Digest: snapshot.Selected.Digest(), ServerID: id, ServerName: declaration.Server, Contract: declaration.Contract}, nil
-}
-
 func compareBindings(a, b ContributionBinding) int {
 	return cmp.Or(
-		strings.Compare(a.InstallationID.String(), b.InstallationID.String()),
+		strings.Compare(a.InstallationID().String(), b.InstallationID().String()),
 		strings.Compare(a.ContributionID.String(), b.ContributionID.String()),
 	)
 }
@@ -122,7 +114,7 @@ func (c requirementCatalog) candidates(required plugin.Requirement) ([]Contribut
 			if !c.implements(snapshot, declaration, contract) {
 				continue
 			}
-			binding, err := c.binding(snapshot, declaration)
+			binding, err := BindContribution(snapshot, declaration)
 			if err != nil {
 				return nil, err
 			}
@@ -222,11 +214,11 @@ func (c requirementCatalog) capturedProvider(provider framehost.ExportRef, requi
 	if !found || BackendUnit(contribution.Server) != provider.UnitID || contribution.Contract != required.Contract {
 		return ContributionBinding{}, plugin.ErrUnavailable
 	}
-	actual, err := c.binding(snapshot, contribution)
+	actual, err := BindContribution(snapshot, contribution)
 	if err != nil {
 		return ContributionBinding{}, err
 	}
-	source, err := ContributionSource(actual)
+	source, err := actual.exportRef()
 	if err != nil || source != provider {
 		return ContributionBinding{}, fmt.Errorf("%w: captured provider contract differs", plugin.ErrInvalid)
 	}
@@ -275,7 +267,7 @@ func (c requirementCatalog) plan(ctx context.Context, host framehost.Host, root 
 					return framehost.BindingPlan{}, fmt.Errorf("%s: %w", path, err)
 				}
 				for _, provider := range providers {
-					source, err := ContributionSource(provider)
+					source, err := provider.exportRef()
 					if err != nil {
 						return framehost.BindingPlan{}, err
 					}
@@ -332,7 +324,7 @@ func backendExports(root plugin.Snapshot, server mcpserver.ServerName) ([]frameh
 		if contribution.Server != server {
 			continue
 		}
-		ref, err := ContributionSource(ContributionBinding{InstallationID: root.Installation.ID(), Digest: root.Selected.Digest(), ServerName: server, ContributionID: contribution.ID, Contract: contribution.Contract})
+		ref, err := contributionExport(source, contribution.ID, contribution.Contract)
 		if err != nil {
 			return nil, err
 		}

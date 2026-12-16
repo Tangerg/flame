@@ -158,30 +158,32 @@ func ComponentContract() (framehost.Contract[any], error) {
 	return framehost.NewContract[any]("io.github.tangerg.flame/component", "1")
 }
 
-func capabilityContract(contract *plugincontract.Capability) (framehost.Contract[any], error) {
-	if contract == nil {
-		return framehost.Contract[any]{}, plugin.ErrInvalid
+func capabilityDeclarations(encoded framevalue.JSON) (framehost.Point[framevalue.JSON, any], framehost.Contract[any], error) {
+	var point framehost.Point[framevalue.JSON, any]
+	contract, err := plugincontract.ParseCapability(encoded.Bytes())
+	if err != nil {
+		return point, framehost.Contract[any]{}, err
 	}
-	return framehost.NewPortableContract[any]("1", contract.Service())
+	value, err := framehost.NewPortableContract[any]("1", contract.Service())
+	if err != nil {
+		return point, value, err
+	}
+	point, err = framehost.NewPortablePoint[framevalue.JSON](contract.Config().Reference, "1", []byte(`{"type":"null"}`), value)
+	return point, value, err
 }
 
-func capabilityPoint(contract *plugincontract.Capability) (framehost.Point[framevalue.JSON, any], error) {
-	value, err := capabilityContract(contract)
-	if err != nil {
-		return framehost.Point[framevalue.JSON, any]{}, err
-	}
-	return framehost.NewPortablePoint[framevalue.JSON](contract.Config().Reference, "1", []byte(`{"type":"null"}`), value)
-}
-
-func portableDataPoint(contract *plugincontract.Point) (framehost.Point[framevalue.JSON, framevalue.JSON], error) {
+func dataPointDeclarations(contract *plugincontract.Point) (framehost.Point[framevalue.JSON, framevalue.JSON], framehost.Contract[framevalue.JSON], error) {
+	var point framehost.Point[framevalue.JSON, framevalue.JSON]
 	if contract == nil {
-		return framehost.Point[framevalue.JSON, framevalue.JSON]{}, plugin.ErrInvalid
+		return point, framehost.Contract[framevalue.JSON]{}, plugin.ErrInvalid
 	}
-	value, err := framehost.NewDescriptorContract[framevalue.JSON](contract.Definition().Reference, "1", contract.Identity().Bytes())
+	definition := contract.Definition()
+	value, err := framehost.NewDescriptorContract[framevalue.JSON](definition.Reference, "1", contract.Identity().Bytes())
 	if err != nil {
-		return framehost.Point[framevalue.JSON, framevalue.JSON]{}, err
+		return point, value, err
 	}
-	return framehost.NewPortablePoint[framevalue.JSON](contract.Definition().Reference, "1", contract.Definition().Value, value)
+	point, err = framehost.NewPortablePoint[framevalue.JSON](definition.Reference, "1", definition.Value, value)
+	return point, value, err
 }
 
 type FrameworkDefinition struct {
@@ -230,15 +232,7 @@ type frameworkProjection struct {
 }
 
 func (p frameworkProjection) capability(encoded framevalue.JSON) (framehost.ContractRef, error) {
-	contract, err := plugincontract.ParseCapability(encoded.Bytes())
-	if err != nil {
-		return framehost.ContractRef{}, err
-	}
-	value, err := capabilityContract(contract)
-	if err != nil {
-		return framehost.ContractRef{}, err
-	}
-	point, err := capabilityPoint(contract)
+	point, value, err := capabilityDeclarations(encoded)
 	if err != nil {
 		return framehost.ContractRef{}, err
 	}
@@ -248,7 +242,11 @@ func (p frameworkProjection) capability(encoded framevalue.JSON) (framehost.Cont
 }
 
 func (p frameworkProjection) dataPoint(encoded framevalue.JSON) (framehost.Point[framevalue.JSON, framevalue.JSON], error) {
-	point, value, err := dataPointDeclarations(encoded)
+	contract, err := plugincontract.ParsePoint(encoded.Bytes())
+	if err != nil {
+		return framehost.Point[framevalue.JSON, framevalue.JSON]{}, err
+	}
+	point, value, err := dataPointDeclarations(contract)
 	if err != nil {
 		return point, err
 	}
@@ -354,31 +352,17 @@ func (p frameworkProjection) sortedContracts() []framehost.Declaration {
 	return contracts
 }
 
-func dataPointDeclarations(encoded framevalue.JSON) (framehost.Point[framevalue.JSON, framevalue.JSON], framehost.Contract[framevalue.JSON], error) {
-	var point framehost.Point[framevalue.JSON, framevalue.JSON]
-	var value framehost.Contract[framevalue.JSON]
-	contract, err := plugincontract.ParsePoint(encoded.Bytes())
-	if err != nil {
-		return point, value, err
-	}
-	point, err = portableDataPoint(contract)
-	if err != nil {
-		return point, value, err
-	}
-	value, err = framehost.BindContract[framevalue.JSON](point.ValueContract(), contract.Identity().Bytes())
-	return point, value, err
+func (b ContributionBinding) exportRef() (framehost.ExportRef, error) {
+	unit := framehost.UnitRef{InstallationID: b.InstallationID().Host(), Release: b.Digest, UnitID: BackendUnit(b.server.Name())}
+	return contributionExport(unit, b.ContributionID, b.Contract)
 }
 
-func ContributionSource(binding ContributionBinding) (framehost.ExportRef, error) {
-	contract, err := plugincontract.ParseCapability(binding.Contract.Bytes())
+func contributionExport(unit framehost.UnitRef, id plugin.ContributionID, encoded framevalue.JSON) (framehost.ExportRef, error) {
+	point, _, err := capabilityDeclarations(encoded)
 	if err != nil {
 		return framehost.ExportRef{}, err
 	}
-	point, err := capabilityPoint(contract)
-	if err != nil {
-		return framehost.ExportRef{}, err
-	}
-	return framehost.ExportRef{InstallationID: binding.InstallationID.Host(), Release: binding.Digest, UnitID: BackendUnit(binding.ServerName), Export: binding.ContributionID.String(), Contract: point.Ref()}, nil
+	return unit.Export(id.String(), point.Ref()), nil
 }
 
 func FrameworkError(err error) error {

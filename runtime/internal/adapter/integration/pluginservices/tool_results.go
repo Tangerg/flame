@@ -40,7 +40,7 @@ func (s *ToolResults) toolSource(ctx context.Context, ref tool.Ref, release fram
 	if !managed {
 		return zero, false, nil
 	}
-	if _, err := plugins.OriginalActivation([]plugin.Activation{activation}, installation, release, server.Name()); err != nil {
+	if _, err := plugins.OriginalActivation([]plugin.Activation{activation}, server, release); err != nil {
 		return zero, false, err
 	}
 	snapshot, found, err := s.installations.Get(ctx, installation)

@@ -158,11 +158,11 @@ func (c *Commands) Bind(ctx context.Context, id, method string, input framevalue
 			return plugin.ErrInvalid
 		}
 		binding := admitted.Binding
-		invocation, err := capture(binding.InstallationID)
+		invocation, err := capture(binding.InstallationID())
 		if err != nil {
 			return err
 		}
-		command, err = plugin.NewCommand(plugin.CommandBinding{ID: id, Method: method, Input: input, Contract: binding.Contract, Contribution: binding.ContributionID, Provider: plugin.Dependency{InstallationID: binding.InstallationID, Digest: binding.Digest}, Activation: admitted.Activation, Server: binding.ServerName, Invocation: invocation})
+		command, err = plugin.NewCommand(plugin.CommandBinding{ID: id, Method: method, Input: input, Contract: binding.Contract, Contribution: binding.ContributionID, Provider: binding.Dependency(), Activation: admitted.Activation, Server: binding.ServerID().Name(), Invocation: invocation})
 		if err != nil {
 			return err
 		}

@@ -117,11 +117,11 @@ func resolveCompositionMembers(composition plugin.OrderedComposition, snapshotFo
 		if !found || contribution.Contract != contract || !snapshot.Installation.ServerEnabled(contribution.Server) {
 			return nil, fmt.Errorf("%w: composition member is not admitted", plugin.ErrUnavailable)
 		}
-		id, err := snapshot.Installation.ServerID(contribution.Server)
+		binding, err := BindContribution(snapshot, contribution)
 		if err != nil {
 			return nil, err
 		}
-		bindings = append(bindings, ContributionBinding{InstallationID: member.Installation, ContributionID: member.Contribution, Digest: snapshot.Selected.Digest(), ServerID: id, ServerName: contribution.Server, Contract: contribution.Contract})
+		bindings = append(bindings, binding)
 	}
 	return bindings, nil
 }

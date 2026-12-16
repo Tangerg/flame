@@ -26,9 +26,9 @@ func (c *CommandCalls) ResolveScriptTool(ctx context.Context, source extension.C
 		binding, found, err = plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
 		if err == nil && found {
 			var activation plugin.Activation
-			activation, err = c.backends.Activation(ctx, binding.ServerID)
+			activation, err = c.backends.Activation(ctx, binding.ServerID())
 			if err == nil {
-				binding.Activation, err = plugins.OriginalActivation([]plugin.Activation{activation}, binding.InstallationID, binding.Digest, binding.ServerName)
+				binding.Activation, err = plugins.OriginalActivation([]plugin.Activation{activation}, binding.ServerID(), binding.Digest)
 			}
 		}
 		if errors.Is(err, plugin.ErrUnavailable) {
@@ -40,7 +40,7 @@ func (c *CommandCalls) ResolveScriptTool(ctx context.Context, source extension.C
 			return toolset.ScriptTool{}, errors.Join(plugin.ErrStale, err)
 		}
 		if err == nil {
-			binding.Activation, err = plugins.OriginalActivation(activations, binding.InstallationID, binding.Digest, binding.ServerName)
+			binding.Activation, err = plugins.OriginalActivation(activations, binding.ServerID(), binding.Digest)
 		}
 	}
 	if err != nil || !found {

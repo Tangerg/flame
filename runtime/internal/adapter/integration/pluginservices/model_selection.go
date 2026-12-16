@@ -35,7 +35,7 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	if !chosen {
 		return proposal.Proposed, nil
 	}
-	live, err := o.calls.resolveContribution(ctx, plugins.CallRequest{Installation: binding.InstallationID, Digest: binding.Digest, Contribution: binding.ContributionID, Contract: contract})
+	live, err := o.calls.resolveContribution(ctx, plugins.CallRequest{Installation: binding.InstallationID(), Digest: binding.Digest, Contribution: binding.ContributionID, Contract: contract})
 	if err != nil {
 		return flamemodel.Selection{}, err
 	}

@@ -123,11 +123,11 @@ func (c *ExternalConnector) acquireCaptured(ctx context.Context, source extensio
 }
 
 func (c *ExternalConnector) acquireBinding(ctx context.Context, b plugins.ContributionBinding) (*connectorUse, error) {
-	lease, err := c.backends.Borrow(ctx, b.ServerID)
+	lease, err := c.backends.Borrow(ctx, b.ServerID())
 	if err != nil {
 		return nil, err
 	}
-	if _, err := plugins.OriginalActivation([]plugin.Activation{lease.Activation()}, b.InstallationID, b.Digest, b.ServerName); err != nil {
+	if _, err := plugins.OriginalActivation([]plugin.Activation{lease.Activation()}, b.ServerID(), b.Digest); err != nil {
 		return nil, errors.Join(err, lease.Close())
 	}
 	return &connectorUse{epoch: *c.epoch.Load(), source: b, lease: lease}, nil
@@ -138,7 +138,7 @@ func connectorCall[P, R any](ctx context.Context, u *connectorUse, m frame.Typed
 	if operation.Identity(ctx) == "" {
 		ctx = operation.Start(ctx, extension.Automatic, m.Method().Name(), "")
 	}
-	invocation, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID.String()})
+	invocation, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID().String()})
 	if err != nil {
 		return zero, err
 	}
@@ -176,7 +176,7 @@ func (c *ExternalConnector) materialize(ctx context.Context, u *connectorUse, e 
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
-	grant, found, err := c.vault.OpenGrant(ctx, u.source.InstallationID, name, e.LaunchGrant)
+	grant, found, err := c.vault.OpenGrant(ctx, u.source.InstallationID(), name, e.LaunchGrant)
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
@@ -188,7 +188,7 @@ func (c *ExternalConnector) materialize(ctx context.Context, u *connectorUse, e 
 			return mcpserver.Server{}, err
 		}
 	}
-	source, err := mcpserver.ConnectorSource(u.source.InstallationID)
+	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
 	if err != nil {
 		return mcpserver.Server{}, err
 	}

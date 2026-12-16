@@ -16,13 +16,37 @@ import (
 )
 
 type ContributionBinding struct {
-	InstallationID identity.InstallationID
+	server         mcpserver.ID
 	ContributionID plugin.ContributionID
 	Digest         framevalue.Digest
-	ServerID       mcpserver.ID
-	ServerName     mcpserver.ServerName
 	Contract       framevalue.JSON
 	Activation     plugin.Activation
+}
+
+func BindContribution(snapshot plugin.Snapshot, declaration plugin.Contribution) (ContributionBinding, error) {
+	server, err := snapshot.Installation.ServerID(declaration.Server)
+	if err != nil {
+		return ContributionBinding{}, err
+	}
+	return NewContributionBinding(server, snapshot.Selected.Digest(), declaration.ID, declaration.Contract)
+}
+
+func NewContributionBinding(server mcpserver.ID, release framevalue.Digest, id plugin.ContributionID, contract framevalue.JSON) (ContributionBinding, error) {
+	if _, installed := server.Origin().Installation(); !installed {
+		return ContributionBinding{}, fmt.Errorf("%w: contribution requires an installed server", plugin.ErrInvalid)
+	}
+	return ContributionBinding{server: server, ContributionID: id, Digest: release, Contract: contract}, nil
+}
+
+func (b ContributionBinding) ServerID() mcpserver.ID { return b.server }
+
+func (b ContributionBinding) InstallationID() identity.InstallationID {
+	id, _ := b.server.Origin().Installation()
+	return id
+}
+
+func (b ContributionBinding) Dependency() plugin.Dependency {
+	return plugin.Dependency{InstallationID: b.InstallationID(), Digest: b.Digest}
 }
 
 func (b ContributionBinding) SameContribution(other ContributionBinding) bool {
@@ -79,7 +103,7 @@ func CapturedContribution(ctx context.Context, host framehost.Host, store Store,
 }
 
 func (b ContributionBinding) ContributionSource() extension.ContributionSource {
-	return extension.ContributionSource{InstallationID: b.InstallationID.String(), Release: b.Digest.String(), Contribution: b.ContributionID.String()}
+	return extension.ContributionSource{InstallationID: b.InstallationID().String(), Release: b.Digest.String(), Contribution: b.ContributionID.String()}
 }
 
 func resolveContribution(ctx context.Context, host framehost.Host, store Store, required *plugincontract.Capability, record plugin.SelectionRecord, release framevalue.Digest) (ContributionBinding, bool, error) {
@@ -97,17 +121,11 @@ func resolveContribution(ctx context.Context, host framehost.Host, store Store, 
 	if contribution.Contract != required.Identity() || !slices.Contains(contribution.SelectionRoles(), record.Role) {
 		return ContributionBinding{}, false, fmt.Errorf("%w: selected contribution contract differs from the consumer requirement", plugin.ErrUnavailable)
 	}
-	id, err := snapshot.Installation.ServerID(contribution.Server)
+	binding, err := BindContribution(snapshot, contribution)
 	if err != nil {
 		return ContributionBinding{}, false, err
 	}
-	binding := ContributionBinding{InstallationID: record.Installation, ContributionID: contribution.ID, Digest: snapshot.Selected.Digest(), ServerID: id, ServerName: contribution.Server, Contract: contribution.Contract}
-	source, err := ContributionSource(binding)
-	if err != nil {
-		return ContributionBinding{}, false, err
-	}
-	installed, found := host.Installation(source.InstallationID)
-	if !found || !installed.Enabled || installed.Release != source.Release {
+	if !ReleaseEnabled(host, binding.Dependency()) {
 		return ContributionBinding{}, false, plugin.ErrUnavailable
 	}
 	return binding, true, nil

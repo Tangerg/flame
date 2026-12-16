@@ -194,13 +194,9 @@ func (m *RunMaintenance) invoke(ctx context.Context, source runs.Maintainer, pla
 	if !found || !installed.Installation.ServerEnabled(contribution.Server) {
 		return plugin.ErrUnavailable
 	}
-	server, err := installed.Installation.ServerID(contribution.Server)
+	binding, err := plugins.BindContribution(installed, contribution)
 	if err != nil {
 		return err
-	}
-	binding := plugins.ContributionBinding{
-		InstallationID: id, Digest: source.Release.Digest, ContributionID: source.Contribution,
-		Contract: contribution.Contract, ServerID: server, ServerName: contribution.Server,
 	}
 	handler, found := m.handlers[binding.Contract]
 	if !found {
@@ -219,5 +215,5 @@ func selectedMaintainer(id identity.InstallationID, contribution plugin.Contribu
 
 func maintenanceInvocation(ctx context.Context, method string, plan runs.MaintenancePlan, source plugins.ContributionBinding) context.Context {
 	return operation.Start(ctx, extension.Automatic, method,
-		plan.RunID.String()+"/"+source.InstallationID.String()+"/"+source.ContributionID.String())
+		plan.RunID.String()+"/"+source.InstallationID().String()+"/"+source.ContributionID.String())
 }

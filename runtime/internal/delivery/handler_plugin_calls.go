@@ -39,10 +39,10 @@ func (s *Handler) GetPluginCommand(ctx context.Context, in protocol.PluginComman
 	return &protocol.CallPluginRequest{
 		Route: protocol.PluginCallRoute{
 			InstallationID: record.Provider.InstallationID.String(), Digest: record.Provider.Digest.String(),
-			Contribution: record.Contribution.String(), Contract: string(record.Contract.Bytes()),
+			Contribution: record.Contribution.String(), Contract: record.Contract.String(),
 			Method: record.Method, Target: record.Invocation.Target,
 		},
-		Input: string(record.Input.Bytes()),
+		Input: record.Input.String(),
 	}, nil
 }
 
@@ -77,7 +77,7 @@ func (s *Handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePlu
 	}
 	result := make([]protocol.PluginPointBinding, 0, len(values))
 	for _, value := range values {
-		result = append(result, protocol.PluginPointBinding{InstallationID: value.Reference.Installation.String(), Digest: value.Digest.String(), Contribution: value.Reference.Contribution.String(), Value: string(value.Value.Bytes())})
+		result = append(result, protocol.PluginPointBinding{InstallationID: value.Reference.Installation.String(), Digest: value.Digest.String(), Contribution: value.Reference.Contribution.String(), Value: value.Value.String()})
 	}
 	return protocol.NewList(result), nil
 }
@@ -97,10 +97,7 @@ func (s *Handler) ResolvePluginRequirements(ctx context.Context, in protocol.Res
 	}
 	values := make([]protocol.PluginCollaborator, 0, len(resolved))
 	for _, collaborator := range resolved {
-		value := protocol.PluginCollaborator{ID: collaborator.ID.String(), Bindings: []protocol.PluginOperationBinding{}}
-		for _, binding := range collaborator.Bindings {
-			value.Bindings = append(value.Bindings, protocol.PluginOperationBinding{InstallationID: binding.InstallationID.String(), Digest: binding.Digest.String(), Contribution: binding.ContributionID.String(), Contract: string(binding.Contract.Bytes())})
-		}
+		value := protocol.PluginCollaborator{ID: collaborator.ID.String(), Bindings: presentOperationBindings(collaborator.Bindings)}
 		values = append(values, value)
 	}
 	return protocol.NewList(values), nil
@@ -128,7 +125,7 @@ func invokePlugin(ctx context.Context, call plugins.Call, send frame.Send[framev
 	if err != nil {
 		return nil, wirePluginError(err)
 	}
-	return &protocol.CallPluginResponse{Output: string(output.Bytes())}, nil
+	return &protocol.CallPluginResponse{Output: output.String()}, nil
 }
 
 func parsePluginCall(in protocol.CallPluginRequest) (plugins.CallRequest, error) {
@@ -165,7 +162,7 @@ func (s *Handler) PreparePluginStream(ctx context.Context, in protocol.CallPlugi
 		return struct{}{}, func(yield func(protocol.PluginStreamEvent, error) bool) {
 			stopped := false
 			response, err := invokePlugin(ctx, call, func(_ context.Context, chunk framevalue.JSON) error {
-				if stopped || !yield(protocol.PluginStreamEvent{Kind: protocol.PluginStreamChunk, Value: string(chunk.Bytes())}, nil) {
+				if stopped || !yield(protocol.PluginStreamEvent{Kind: protocol.PluginStreamChunk, Value: chunk.String()}, nil) {
 					stopped = true
 					return context.Canceled
 				}

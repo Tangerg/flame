@@ -59,11 +59,11 @@ func workflowSession(ctx context.Context, c *CommandCalls, contract *plugincontr
 }
 
 func awaitContributionSession(ctx context.Context, backends *backend.Backends, binding plugins.ContributionBinding) (plugins.ContributionBinding, *backend.Lease, error) {
-	activation, err := backends.Activation(ctx, binding.ServerID)
+	activation, err := backends.Activation(ctx, binding.ServerID())
 	if err != nil {
 		return binding, nil, err
 	}
-	original, err := plugins.OriginalActivation([]plugin.Activation{activation}, binding.InstallationID, binding.Digest, binding.ServerName)
+	original, err := plugins.OriginalActivation([]plugin.Activation{activation}, binding.ServerID(), binding.Digest)
 	if err != nil {
 		return binding, nil, errors.Join(plugin.ErrUnavailable, err)
 	}
@@ -90,7 +90,7 @@ func queryContext(ctx context.Context, location plugins.ContributionBinding) (co
 	if operation.Identity(ctx) == "" {
 		ctx = operation.Bind(ctx, "plugins.query", "")
 	}
-	invocation, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: location.InstallationID.String()})
+	invocation, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: location.InstallationID().String()})
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +118,7 @@ func callContribution[P, R any](ctx context.Context, backends *backend.Backends,
 
 func borrowContribution(ctx context.Context, backends *backend.Backends, binding plugins.ContributionBinding) (*backend.Lease, error) {
 	if binding.Activation.Valid() {
-		return backends.BorrowActivation(ctx, binding.ServerID, binding.Activation)
+		return backends.BorrowActivation(ctx, binding.ServerID(), binding.Activation)
 	}
-	return backends.Borrow(ctx, binding.ServerID)
+	return backends.Borrow(ctx, binding.ServerID())
 }

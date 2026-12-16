@@ -9,6 +9,11 @@ import (
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
 
+func ReleaseEnabled(host framehost.Host, source plugin.Dependency) bool {
+	record, found := host.Installation(source.InstallationID.Host())
+	return found && record.Enabled && record.Release == source.Digest
+}
+
 func ValidateExecutionSourcesUnder(
 	ctx context.Context,
 	host framehost.Host,
@@ -31,8 +36,7 @@ func ValidateExecutionSourcesUnder(
 		if err := dependency.Validate(); err != nil {
 			return err
 		}
-		record, found := host.Installation(dependency.InstallationID.Host())
-		if !found || !record.Enabled || record.Release != dependency.Digest {
+		if !ReleaseEnabled(host, dependency) {
 			return fmt.Errorf("%w: captured package resource is no longer available", framehost.ErrStaleBinding)
 		}
 	}

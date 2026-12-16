@@ -32,7 +32,7 @@ func (c ProviderCapture) Validate() error {
 	if c.Binding.Contract != contract.Identity() {
 		return errors.New("model: exact installed provider binding is required")
 	}
-	_, err = plugins.OriginalActivation([]plugin.Activation{c.Binding.Activation}, c.Binding.InstallationID, c.Binding.Digest, c.Binding.ServerName)
+	_, err = plugins.OriginalActivation([]plugin.Activation{c.Binding.Activation}, c.Binding.ServerID(), c.Binding.Digest)
 	return err
 }
 

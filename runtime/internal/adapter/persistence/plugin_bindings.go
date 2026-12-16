@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
@@ -77,8 +78,7 @@ func validateAddedReferences(ctx context.Context, host framehost.Host, previous,
 		if slices.Contains(previous.Resources, resource) {
 			continue
 		}
-		installation, exists := host.Installation(resource.InstallationID.Host())
-		if !exists || !installation.Enabled || installation.Release != resource.Digest {
+		if !plugins.ReleaseEnabled(host, resource) {
 			return fmt.Errorf("%w: retained content source changed", framehost.ErrStaleBinding)
 		}
 	}

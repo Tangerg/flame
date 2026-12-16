@@ -41,13 +41,13 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 		}
 	}()
 	if server.DirectoryRevision != "" {
-		source, err := mcpserver.ConnectorSource(u.source.InstallationID)
+		source, err := mcpserver.ConnectorSource(u.source.InstallationID())
 		if err != nil || source != server.Source {
 			return nil, errors.Join(plugin.ErrStale, err)
 		}
 	}
 	command := operation.Start(ctx, extension.Automatic, c.methods.Change.Method().Name(), "")
-	invocation, err := operation.Capture(command, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID.String()})
+	invocation, err := operation.Capture(command, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID().String()})
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
-	source, err := mcpserver.ConnectorSource(u.source.InstallationID)
+	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}

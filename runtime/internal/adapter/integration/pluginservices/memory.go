@@ -89,7 +89,7 @@ func (m *Memory) Context(ctx context.Context, project, text string) (_ execution
 	if err != nil {
 		return execution.MemoryContext{}, err
 	}
-	owner := location.InstallationID.String() + "/" + location.Digest.String() + "/" + location.ContributionID.String() + "/"
+	owner := location.InstallationID().String() + "/" + location.Digest.String() + "/" + location.ContributionID.String() + "/"
 	return execution.MemoryContext{
 		Pinned:   memorySection(owner, result.Pinned),
 		Recalled: memorySection(owner, result.Recalled),

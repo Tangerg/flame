@@ -107,11 +107,11 @@ func (p *ModelProviders) acquireSelected(ctx context.Context, provider string) (
 
 func (p *ModelProviders) acquire(ctx context.Context, binding plugins.ContributionBinding) (*providerUse, error) {
 	if !binding.Activation.Valid() {
-		activation, err := p.config.Backends.Activation(ctx, binding.ServerID)
+		activation, err := p.config.Backends.Activation(ctx, binding.ServerID())
 		if err != nil {
 			return nil, err
 		}
-		activation, err = plugins.OriginalActivation([]plugin.Activation{activation}, binding.InstallationID, binding.Digest, binding.ServerName)
+		activation, err = plugins.OriginalActivation([]plugin.Activation{activation}, binding.ServerID(), binding.Digest)
 		if err != nil {
 			return nil, err
 		}
@@ -404,7 +404,7 @@ func providerContext(ctx context.Context, binding plugins.ContributionBinding, i
 			ctx = operation.Bind(ctx, "models.provider", "")
 		}
 		var err error
-		caller, err = operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID.String()})
+		caller, err = operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID().String()})
 		if err != nil {
 			return nil, err
 		}
@@ -416,5 +416,5 @@ func providerContext(ctx context.Context, binding plugins.ContributionBinding, i
 	if parent == id {
 		parent = caller.Parent
 	}
-	return framecall.WithInvocation(ctx, framecall.Invocation{ID: id, Origin: caller.Origin, Parent: parent, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID.String()}})
+	return framecall.WithInvocation(ctx, framecall.Invocation{ID: id, Origin: caller.Origin, Parent: parent, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID().String()}})
 }

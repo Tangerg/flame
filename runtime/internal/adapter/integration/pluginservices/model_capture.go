@@ -107,12 +107,12 @@ func (o *CallComposition) resolveActivations(ctx context.Context, bindings []plu
 			// Starting a backend enters Frame admission. Recheck the selected
 			// activation under that boundary once startup is complete.
 			var err error
-			activation, err = o.calls.backends.Activation(ctx, binding.ServerID)
+			activation, err = o.calls.backends.Activation(ctx, binding.ServerID())
 			if err != nil {
 				return nil, err
 			}
 		}
-		original, err := plugins.OriginalActivation([]plugin.Activation{activation}, binding.InstallationID, binding.Digest, binding.ServerName)
+		original, err := plugins.OriginalActivation([]plugin.Activation{activation}, binding.ServerID(), binding.Digest)
 		if err != nil {
 			return nil, err
 		}
@@ -134,7 +134,7 @@ func (o *CallComposition) validateActivationsUnder(ctx context.Context, activati
 
 func (o *CallComposition) Pending(bindings []plugins.ContributionBinding) bool {
 	for _, status := range o.calls.backends.Statuses() {
-		if status.State == mcpserver.ConnectionConnecting && slices.ContainsFunc(bindings, func(binding plugins.ContributionBinding) bool { return binding.ServerID == status.Server }) {
+		if status.State == mcpserver.ConnectionConnecting && slices.ContainsFunc(bindings, func(binding plugins.ContributionBinding) bool { return binding.ServerID() == status.Server }) {
 			return true
 		}
 	}

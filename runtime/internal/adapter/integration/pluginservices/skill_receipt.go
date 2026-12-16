@@ -29,7 +29,7 @@ func originalSkillReceipt[R any](ctx context.Context, calls *CommandCalls, recor
 	if err != nil {
 		return value, err
 	}
-	connection, err := calls.backends.BorrowActivation(ctx, source.ServerID, record.Activation)
+	connection, err := calls.backends.BorrowActivation(ctx, source.ServerID(), record.Activation)
 	if err != nil {
 		return value, err
 	}

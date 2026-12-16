@@ -10,6 +10,17 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func presentOperationBindings(bindings []plugins.ContributionBinding) []protocol.PluginOperationBinding {
+	rows := make([]protocol.PluginOperationBinding, len(bindings))
+	for i, binding := range bindings {
+		rows[i] = protocol.PluginOperationBinding{
+			InstallationID: binding.InstallationID().String(), Digest: binding.Digest.String(),
+			Contribution: binding.ContributionID.String(), Contract: binding.Contract.String(),
+		}
+	}
+	return rows
+}
+
 func presentPluginInput(v plugin.Input) protocol.PluginInput {
 	return protocol.PluginInput{ID: v.ID, Secret: v.Secret, Required: v.Required, Server: v.Server.String(), Key: v.Key}
 }
@@ -79,10 +90,10 @@ func presentPluginRelease(release plugin.Release) (protocol.PluginRelease, error
 		Components:    presentAll(v.Components, presentClientComponent),
 		TerminalViews: presentAll(v.TerminalViews, presentTerminalView),
 		Points: presentAll(v.Points, func(value plugin.Point) protocol.PluginPoint {
-			return protocol.PluginPoint{ID: value.ID.String(), Contract: string(value.Contract.Bytes())}
+			return protocol.PluginPoint{ID: value.ID.String(), Contract: value.Contract.String()}
 		}),
 		PointValues: presentAll(v.PointValues, func(value plugin.PointValue) protocol.PluginPointValue {
-			return protocol.PluginPointValue{ID: value.ID.String(), Contract: string(value.Contract.Bytes()), Value: string(value.Value.Bytes())}
+			return protocol.PluginPointValue{ID: value.ID.String(), Contract: value.Contract.String(), Value: value.Value.String()}
 		}),
 		Contributions: presentAll(v.Contributions, presentContribution),
 		Servers:       presentAll(v.Servers, presentPluginServerDeclaration),
@@ -125,9 +136,9 @@ func presentClientComponent(value plugin.ClientComponent) protocol.PluginClientC
 }
 
 func presentContribution(value plugin.Contribution) protocol.PluginContribution {
-	presented := protocol.PluginContribution{SelectionRoles: value.SelectionRoles(), Background: value.Background, AfterRun: value.AfterRun, ID: value.ID.String(), Server: value.Server.String(), Contract: string(value.Contract.Bytes()), Requires: []protocol.PluginRequirement{}}
+	presented := protocol.PluginContribution{SelectionRoles: value.SelectionRoles(), Background: value.Background, AfterRun: value.AfterRun, ID: value.ID.String(), Server: value.Server.String(), Contract: value.Contract.String(), Requires: []protocol.PluginRequirement{}}
 	for _, requirement := range value.Requires {
-		presented.Requires = append(presented.Requires, protocol.PluginRequirement{ID: requirement.ID.String(), Contract: string(requirement.Contract.Bytes()), Optional: requirement.Optional})
+		presented.Requires = append(presented.Requires, protocol.PluginRequirement{ID: requirement.ID.String(), Contract: requirement.Contract.String(), Optional: requirement.Optional})
 	}
 	return presented
 }
@@ -249,7 +260,7 @@ func presentTerminalInputs(inputs []plugin.InputBinding) []protocol.PluginTermin
 func presentTerminalBinding(binding plugin.Binding) protocol.PluginTerminalBinding {
 	presented := protocol.PluginTerminalBinding{Source: binding.Source, Field: binding.Field, Context: binding.Context}
 	if binding.Source == extension.TerminalBindingValue {
-		presented.Value = string(binding.Literal.Bytes())
+		presented.Value = binding.Literal.String()
 	}
 	if binding.Form != nil {
 		form := &protocol.PluginTerminalFormField{Title: binding.Form.Title, Kind: binding.Form.Kind, Options: slices.Clone(binding.Form.Options)}

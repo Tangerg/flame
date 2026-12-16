@@ -52,15 +52,11 @@ func (c *CommandCalls) original(ctx context.Context, record plugin.CommandBindin
 	if !found || snapshot.Selected.Digest() != record.Provider.Digest || !snapshot.Installation.ServerEnabled(record.Server) {
 		return plugins.ContributionBinding{}, plugin.ErrUnavailable
 	}
-	id, err := snapshot.Installation.ServerID(record.Server)
-	if err != nil {
-		return plugins.ContributionBinding{}, err
-	}
 	contribution, found := snapshot.Selected.Contribution(record.Contribution)
 	if !found || contribution.Server != record.Server || contribution.Contract != record.Contract {
 		return plugins.ContributionBinding{}, plugin.ErrUnavailable
 	}
-	return plugins.ContributionBinding{InstallationID: record.Provider.InstallationID, ContributionID: record.Contribution, Digest: record.Provider.Digest, ServerName: record.Server, ServerID: id, Contract: record.Contract}, nil
+	return plugins.BindContribution(snapshot, contribution)
 }
 
 func invokeResolvedCommand[P, R any](ctx context.Context, c *CommandCalls, method string, input P, validate func(R) error, resolve func(context.Context) (plugins.ContributionBinding, error), scoped ...frame.Implementation) (commandReply[R], error) {
@@ -142,7 +138,7 @@ func (c *CommandCalls) openCommand(ctx context.Context, route commandRoute) (con
 	if err != nil {
 		return fail(err)
 	}
-	lease, err := c.backends.BorrowActivation(ctx, binding.ServerID, record.Activation)
+	lease, err := c.backends.BorrowActivation(ctx, binding.ServerID(), record.Activation)
 	if err != nil {
 		return fail(err)
 	}
@@ -313,7 +309,7 @@ func (c *CommandCalls) bindCommandRoute(ctx context.Context, id string, route co
 		if !current.SameContribution(candidate) {
 			return plugins.CommandAdmission{}, plugin.ErrUnavailable
 		}
-		if _, err := c.original(ctx, plugin.CommandBinding{Provider: plugin.Dependency{InstallationID: candidate.InstallationID, Digest: candidate.Digest}, Server: candidate.ServerName, Contribution: candidate.ContributionID, Contract: candidate.Contract}); err != nil {
+		if _, err := c.original(ctx, plugin.CommandBinding{Provider: candidate.Dependency(), Server: candidate.ServerID().Name(), Contribution: candidate.ContributionID, Contract: candidate.Contract}); err != nil {
 			return plugins.CommandAdmission{}, err
 		}
 		if err := c.framework.ValidateBindingUnder(ctx, activation.Binding()); err != nil {

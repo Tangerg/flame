@@ -55,8 +55,8 @@ type contributionBindingWire struct {
 
 func frozenContribution(binding plugins.ContributionBinding) contributionBindingWire {
 	return contributionBindingWire{
-		Installation: binding.InstallationID.String(), Digest: binding.Digest,
-		Contribution: binding.ContributionID.String(), Server: binding.ServerName.String(),
+		Installation: binding.InstallationID().String(), Digest: binding.Digest,
+		Contribution: binding.ContributionID.String(), Server: binding.ServerID().Name().String(),
 		ContractDigest: binding.Contract.Digest(),
 	}
 }
@@ -96,10 +96,7 @@ func (w contributionBindingWire) binding(contract framevalue.JSON) (plugins.Cont
 	if err != nil {
 		return plugins.ContributionBinding{}, err
 	}
-	return plugins.ContributionBinding{
-		InstallationID: installation, Digest: w.Digest, ContributionID: contribution,
-		ServerName: server, ServerID: id, Contract: contract,
-	}, nil
+	return plugins.NewContributionBinding(id, w.Digest, contribution, contract)
 }
 
 func decodeContributionBindings(values []contributionBindingWire, contract framevalue.JSON) ([]plugins.ContributionBinding, error) {
@@ -110,7 +107,7 @@ func decodeContributionBindings(values []contributionBindingWire, contract frame
 		if err != nil {
 			return nil, err
 		}
-		member := plugin.CompositionMember{Installation: binding.InstallationID, Contribution: binding.ContributionID}
+		member := plugin.CompositionMember{Installation: binding.InstallationID(), Contribution: binding.ContributionID}
 		if seen[member] {
 			return nil, errors.New("execution: duplicate model contribution binding")
 		}

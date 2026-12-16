@@ -69,7 +69,7 @@ func ResolvePoint(ctx context.Context, host framehost.Host, store Store, contrac
 }
 
 func capturePointComposition(ctx context.Context, host framehost.Host, contract *plugincontract.Point, order []PointReference) ([]PointBinding, framehost.BindingPlan, error) {
-	point, err := portableDataPoint(contract)
+	point, _, err := dataPointDeclarations(contract)
 	if err != nil {
 		return nil, framehost.BindingPlan{}, err
 	}

@@ -30,7 +30,7 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 		if !found {
 			return binding, plugin.ErrUnavailable
 		}
-		if expected := input.Source; expected != nil && (binding.InstallationID.String() != expected.InstallationID || binding.Digest.String() != expected.Release || binding.ContributionID.String() != expected.Contribution) {
+		if expected := input.Source; expected != nil && binding.ContributionSource() != *expected {
 			return binding, plugin.ErrStale
 		}
 		return binding, nil
@@ -41,6 +41,6 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 		}
 		return extension.AnnotationSource{}, framevalue.JSON{}, err
 	}
-	source := extension.AnnotationSource{ContributionSource: extension.ContributionSource{InstallationID: reply.binding.InstallationID.String(), Release: reply.binding.Digest.String(), Contribution: reply.binding.ContributionID.String()}, ContractReference: contract.Config().Reference}
+	source := extension.AnnotationSource{ContributionSource: reply.binding.ContributionSource(), ContractReference: contract.Config().Reference}
 	return source, reply.value, nil
 }

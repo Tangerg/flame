@@ -164,9 +164,8 @@ func (i *interactionSession) publishToolReceipt(ctx context.Context, request sco
 
 func originalToolActivation(ref tool.Ref, release framevalue.Digest, bindings []plugin.Activation) (plugin.Activation, error) {
 	server, _, found := ref.MCP()
-	installation, installed := server.Origin().Installation()
-	if !found || !installed {
+	if !found {
 		return plugin.Activation{}, plugin.ErrInvalid
 	}
-	return plugins.OriginalActivation(bindings, installation, release, server.Name())
+	return plugins.OriginalActivation(bindings, server, release)
 }
