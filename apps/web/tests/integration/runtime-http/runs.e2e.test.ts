@@ -679,10 +679,30 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         input: [{ type: "text", text: "E2E_BUFFERED_PREVIEWS stream the answer in small pieces." }],
       });
       await within(gate.arrived.promise, "the provider to start the preview burst");
+      const live = await fixture.client.runs.subscribe({
+        runId: asRunId(opening.result.runId),
+        segmentId: asSegmentId(opening.result.segmentId),
+      });
       gate.release.resolve();
+
+      // Start the drain deadline at the live tail, after the provider has generated the burst.
+      const committed: string[] = [];
+      let livePreviews = 0;
+      for await (const { event, eventId } of live.events) {
+        if (event.type === "item.delta") livePreviews++;
+        if (runEventIsReplayable(event.type)) committed.push(eventId);
+      }
       await within(settled.promise, "the SDK to finish its unread Run observation");
 
       const events = await collectRunEvents(originalOpeningEvents(opening));
+      const head = events.findIndex(({ eventId }) => eventId === live.result.headEventId);
+      expect(head).toBeGreaterThanOrEqual(0);
+      const tail = events.slice(head + 1);
+      const bufferedPreviews = tail.filter(({ event }) => event.type === "item.delta").length;
+      expect(bufferedPreviews).toBeLessThan(livePreviews);
+      expect(
+        tail.filter(({ event }) => runEventIsReplayable(event.type)).map(({ eventId }) => eventId),
+      ).toEqual(committed);
       expect(events.at(-1)?.event).toMatchObject({
         type: "segment.finished",
         run: { status: "finished", outcome: { type: "completed" } },
