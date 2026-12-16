@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/frame/sdk/go/contractgen"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -34,19 +35,19 @@ type backendProtocolConstants struct {
 func runBackendProtocol(args []string) error {
 	flags := flag.NewFlagSet("flame-sdk backend-protocol", flag.ContinueOnError)
 	nodeRelease := flags.String("node-release", "", "managed Node release manifest")
-	out := flags.String("out", "", "protocol JSON output file")
+	directory := flags.String("directory", "", "backend protocol and Tool declarations output directory")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *nodeRelease == "" || *out == "" {
-		return fmt.Errorf("node-release and out are required")
+	if flags.NArg() != 0 || *nodeRelease == "" || *directory == "" {
+		return fmt.Errorf("node-release and directory are required")
 	}
-	return generateBackendProtocol(*nodeRelease, *out)
+	return generateBackendProtocol(*nodeRelease, *directory)
 }
 
 // generateBackendProtocol projects the Go-owned backend unit shape so a
 // TypeScript backend declares the same imports and exports Runtime plans.
-func generateBackendProtocol(nodeReleasePath, output string) error {
+func generateBackendProtocol(nodeReleasePath, directory string) error {
 	nodeRelease, err := os.ReadFile(nodeReleasePath)
 	if err != nil {
 		return err
@@ -93,7 +94,14 @@ func generateBackendProtocol(nodeReleasePath, output string) error {
 	if err != nil {
 		return err
 	}
-	return writeProjection(output, append(data, '\n'))
+	declarations, err := contractgen.TypeScriptDeclarations(tools)
+	if err != nil {
+		return err
+	}
+	if err := writeProjection(filepath.Join(directory, "protocol.generated.json"), append(data, '\n')); err != nil {
+		return err
+	}
+	return writeProjection(filepath.Join(directory, "tools.generated.ts"), declarations)
 }
 
 func writeProjection(output string, data []byte) error {

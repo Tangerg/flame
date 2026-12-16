@@ -4,6 +4,7 @@ import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { isAbsolute } from "node:path";
 import {
   Refusal,
+  admitInvocation,
   admitReply,
   refusedTool,
   type CommandReply,
@@ -106,10 +107,10 @@ function evidence(
 }
 
 function storedOriginal(row: ReceiptRow): OriginalCommand {
-  const invocation = parseJSON(row.invocation) as unknown as Invocation;
+  const invocation = admitInvocation(parseJSON(row.invocation));
   const input = identifyJSON(parseJSON(row.input));
   if (
-    invocation?.target?.scope !== InvocationScope.Installation ||
+    invocation.target.scope !== InvocationScope.Installation ||
     canonicalJSON(invocation) !== row.invocation ||
     !validCommandID(row.id) ||
     !validName(row.method) ||

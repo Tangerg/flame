@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
 import {
   canonicalJSON,
@@ -134,6 +135,56 @@ it.each([
     }
   },
 );
+
+it("withholds settled replies when stored caller evidence is invalid after restart", () => {
+  const path = mkdtempSync(join(tmpdir(), "flame-computer-identity-"));
+  const database = join(path, "computer.db");
+  const original = command("original", METHODS.stop);
+  const other = command("other", METHODS.close);
+  try {
+    const receipts = new Receipts(database, limits);
+    try {
+      for (const request of [original, other]) {
+        receipts.admit(request);
+        receipts.settle(request, { value: {} });
+      }
+    } finally {
+      receipts.close();
+    }
+
+    const db = new DatabaseSync(database);
+    try {
+      const update = db.prepare("UPDATE commands SET invocation=? WHERE id=?");
+      update.run(
+        canonicalJSON({
+          ...original.invocation,
+          parent: original.invocation.id,
+        }),
+        original.id,
+      );
+      update.run(
+        canonicalJSON({ ...other.invocation, origin: "unrecognized" }),
+        other.id,
+      );
+    } finally {
+      db.close();
+    }
+
+    const reopened = new Receipts(database, limits);
+    try {
+      expect(() => reopened.receipt(original)).toThrow(
+        "invalid calling-owner evidence",
+      );
+      expect(() => reopened.receipt(other)).toThrow(
+        "unknown invocation origin",
+      );
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    rmSync(path, { recursive: true });
+  }
+});
 
 it("keeps the last record available for revocation and preserves replays", () => {
   withReceipts({ ...limits, maxRecords: 2 }, (receipts) => {

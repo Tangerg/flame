@@ -96,8 +96,17 @@ await buildBackend({
 });
 ```
 
-`src/protocol.generated.json` projects the Runtime, host, receipt and Tool
-contracts and the unit constants from the Go SDK. Use `compileSchema` from
+Run `make generate` after changing a Go contract. The compiled
+`flame-sdk backend-protocol` command takes `--node-release` and `--directory`
+and writes both files to that directory. `src/protocol.generated.json` projects
+the Runtime, host, receipt and Tool contracts and unit constants from the Go SDK.
+The same admitted Tool descriptor supplies the request and result types in
+`src/tools.generated.ts`. Rebuild and rebind providers when a digest changes.
+Use `admitInvocation` to recover persisted caller evidence before interpreting
+it. Frame checks the wire shape and the backend SDK checks the Runtime origin.
+The receiving backend still enforces the target scope and access policy.
+
+Use `compileSchema` from
 `@frame/sdk/node` to validate standalone Tool inputs and outputs.
 `Capability.portable` holds the generic Frame contract. `Capability.identity`
 also binds the Flame composition and scope. Backends pass the value Frame

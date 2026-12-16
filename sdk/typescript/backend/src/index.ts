@@ -1,5 +1,6 @@
 export {
   Backend,
+  admitInvocation,
   InvocationOrigin,
   InvocationScope,
   requirementSlot,

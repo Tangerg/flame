@@ -18,35 +18,38 @@
       "type": "object"
     },
     "CallV1InputBlock": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CallV1InputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1InputMap"
-        },
-        "text": {
-          "type": "string"
+      "$ref": "#/$defs/CallV1InputWireBlock",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "text": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            }
+          ]
         }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
+      ]
     },
     "CallV1InputCitation": {
       "additionalProperties": false,
@@ -77,6 +80,7 @@
           "type": "string"
         },
         "value": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -250,86 +254,193 @@
       "type": "object"
     },
     "CallV1InputOutputFormat": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "schema": {
-          "oneOf": [
+      "$ref": "#/$defs/CallV1InputWireOutputFormat",
+      "allOf": [
+        {
+          "anyOf": [
             {
-              "type": "boolean"
+              "properties": {
+                "description": false,
+                "name": false,
+                "schema": false,
+                "type": {
+                  "const": "text"
+                }
+              },
+              "required": [
+                "type"
+              ]
             },
             {
-              "type": "object"
+              "properties": {
+                "description": false,
+                "name": false,
+                "schema": false,
+                "type": {
+                  "const": "json"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "json_schema"
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "schema"
+              ]
             }
           ]
-        },
-        "type": {
-          "enum": [
-            "text",
-            "json",
-            "json_schema"
-          ],
-          "type": "string"
         }
-      },
-      "required": [
-        "type"
-      ],
-      "type": "object"
+      ]
     },
     "CallV1InputPart": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media",
-            "reasoning",
-            "tool_call",
-            "tool_result",
-            "tool_discovery",
-            "refusal"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CallV1InputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1InputMap"
-        },
-        "reasoning_state": {
-          "contentEncoding": "base64",
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/CallV1InputToolCall"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/CallV1InputToolDiscoveryItem"
-        },
-        "tool_result": {
-          "$ref": "#/$defs/CallV1InputToolResult"
+      "$ref": "#/$defs/CallV1InputWirePart",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "reasoning_state"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_call"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_call"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_result"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "tool_result"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_discovery"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_discovery"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "refusal"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            }
+          ]
         }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
+      ]
     },
     "CallV1InputRequest": {
       "additionalProperties": false,
@@ -364,9 +475,55 @@
     },
     "CallV1InputSource": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "bytes"
+                },
+                "ref": false,
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "bytes"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "uri"
+                },
+                "ref": false
+              },
+              "required": [
+                "kind",
+                "uri"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "reference"
+                },
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "ref"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "bytes": {
           "contentEncoding": "base64",
+          "minLength": 1,
           "type": "string"
         },
         "kind": {
@@ -378,9 +535,11 @@
           "type": "string"
         },
         "ref": {
+          "minLength": 1,
           "type": "string"
         },
         "uri": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -396,9 +555,11 @@
           "type": "string"
         },
         "id": {
+          "minLength": 1,
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -410,6 +571,57 @@
     },
     "CallV1InputToolChoice": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "mode": {
+                  "const": "auto"
+                },
+                "name": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "none"
+                },
+                "name": false,
+                "parallelism": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "required"
+                },
+                "name": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "named"
+                }
+              },
+              "required": [
+                "mode",
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "mode": {
           "enum": [
@@ -421,6 +633,7 @@
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         },
         "parallelism": {
@@ -547,12 +760,14 @@
           "$ref": "#/$defs/CallV1InputToolDiscoveryResult"
         },
         "id": {
+          "minLength": 1,
           "type": "string"
         },
         "is_error": {
           "type": "boolean"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         },
         "output": {
@@ -563,6 +778,38 @@
         "id",
         "name",
         "output"
+      ],
+      "type": "object"
+    },
+    "CallV1InputWireBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CallV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CallV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CallV1InputMap"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
       ],
       "type": "object"
     },
@@ -620,6 +867,91 @@
       },
       "type": "object"
     },
+    "CallV1InputWireOutputFormat": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "type": {
+          "enum": [
+            "text",
+            "json",
+            "json_schema"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "CallV1InputWirePart": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CallV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media",
+            "reasoning",
+            "tool_call",
+            "tool_result",
+            "tool_discovery",
+            "refusal"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CallV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CallV1InputMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/CallV1InputToolCall"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/CallV1InputToolDiscoveryItem"
+        },
+        "tool_result": {
+          "$ref": "#/$defs/CallV1InputToolResult"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
     "CallV1Output": {
       "additionalProperties": false,
       "properties": {
@@ -633,35 +965,38 @@
       "type": "object"
     },
     "CallV1OutputBlock": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CallV1OutputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputMap"
-        },
-        "text": {
-          "type": "string"
+      "$ref": "#/$defs/CallV1OutputWireBlock",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "text": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            }
+          ]
         }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
+      ]
     },
     "CallV1OutputCitation": {
       "additionalProperties": false,
@@ -692,6 +1027,7 @@
           "type": "string"
         },
         "value": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -794,53 +1130,146 @@
       "type": "object"
     },
     "CallV1OutputPart": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media",
-            "reasoning",
-            "tool_call",
-            "tool_result",
-            "tool_discovery",
-            "refusal"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CallV1OutputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputMap"
-        },
-        "reasoning_state": {
-          "contentEncoding": "base64",
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/CallV1OutputToolCall"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/CallV1OutputToolDiscoveryItem"
-        },
-        "tool_result": {
-          "$ref": "#/$defs/CallV1OutputToolResult"
+      "$ref": "#/$defs/CallV1OutputWirePart",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "reasoning_state"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_call"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_call"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_result"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "tool_result"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_discovery"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_discovery"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "refusal"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            }
+          ]
         }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
+      ]
     },
     "CallV1OutputResponse": {
       "additionalProperties": false,
@@ -884,9 +1313,55 @@
     },
     "CallV1OutputSource": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "bytes"
+                },
+                "ref": false,
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "bytes"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "uri"
+                },
+                "ref": false
+              },
+              "required": [
+                "kind",
+                "uri"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "reference"
+                },
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "ref"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "bytes": {
           "contentEncoding": "base64",
+          "minLength": 1,
           "type": "string"
         },
         "kind": {
@@ -898,9 +1373,11 @@
           "type": "string"
         },
         "ref": {
+          "minLength": 1,
           "type": "string"
         },
         "uri": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -916,9 +1393,11 @@
           "type": "string"
         },
         "id": {
+          "minLength": 1,
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -978,12 +1457,14 @@
           "$ref": "#/$defs/CallV1OutputToolDiscoveryResult"
         },
         "id": {
+          "minLength": 1,
           "type": "string"
         },
         "is_error": {
           "type": "boolean"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         },
         "output": {
@@ -1026,6 +1507,89 @@
           "type": "integer"
         }
       },
+      "type": "object"
+    },
+    "CallV1OutputWireBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CallV1OutputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CallV1OutputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CallV1OutputMap"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CallV1OutputWirePart": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CallV1OutputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media",
+            "reasoning",
+            "tool_call",
+            "tool_result",
+            "tool_discovery",
+            "refusal"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CallV1OutputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CallV1OutputMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/CallV1OutputToolCall"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/CallV1OutputToolDiscoveryItem"
+        },
+        "tool_result": {
+          "$ref": "#/$defs/CallV1OutputToolResult"
+        }
+      },
+      "required": [
+        "kind"
+      ],
       "type": "object"
     },
     "ChatOutput": {
@@ -1095,35 +1659,38 @@
       "type": "object"
     },
     "CountV1InputBlock": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CountV1InputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CountV1InputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CountV1InputMap"
-        },
-        "text": {
-          "type": "string"
+      "$ref": "#/$defs/CountV1InputWireBlock",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "text": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            }
+          ]
         }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
+      ]
     },
     "CountV1InputCitation": {
       "additionalProperties": false,
@@ -1154,6 +1721,7 @@
           "type": "string"
         },
         "value": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -1327,86 +1895,193 @@
       "type": "object"
     },
     "CountV1InputOutputFormat": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "schema": {
-          "oneOf": [
+      "$ref": "#/$defs/CountV1InputWireOutputFormat",
+      "allOf": [
+        {
+          "anyOf": [
             {
-              "type": "boolean"
+              "properties": {
+                "description": false,
+                "name": false,
+                "schema": false,
+                "type": {
+                  "const": "text"
+                }
+              },
+              "required": [
+                "type"
+              ]
             },
             {
-              "type": "object"
+              "properties": {
+                "description": false,
+                "name": false,
+                "schema": false,
+                "type": {
+                  "const": "json"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "json_schema"
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "schema"
+              ]
             }
           ]
-        },
-        "type": {
-          "enum": [
-            "text",
-            "json",
-            "json_schema"
-          ],
-          "type": "string"
         }
-      },
-      "required": [
-        "type"
-      ],
-      "type": "object"
+      ]
     },
     "CountV1InputPart": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CountV1InputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media",
-            "reasoning",
-            "tool_call",
-            "tool_result",
-            "tool_discovery",
-            "refusal"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CountV1InputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CountV1InputMap"
-        },
-        "reasoning_state": {
-          "contentEncoding": "base64",
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/CountV1InputToolCall"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/CountV1InputToolDiscoveryItem"
-        },
-        "tool_result": {
-          "$ref": "#/$defs/CountV1InputToolResult"
+      "$ref": "#/$defs/CountV1InputWirePart",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "reasoning_state"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_call"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_call"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_result"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "tool_result"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_discovery"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_discovery"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "refusal"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            }
+          ]
         }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
+      ]
     },
     "CountV1InputRequest": {
       "additionalProperties": false,
@@ -1441,9 +2116,55 @@
     },
     "CountV1InputSource": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "bytes"
+                },
+                "ref": false,
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "bytes"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "uri"
+                },
+                "ref": false
+              },
+              "required": [
+                "kind",
+                "uri"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "reference"
+                },
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "ref"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "bytes": {
           "contentEncoding": "base64",
+          "minLength": 1,
           "type": "string"
         },
         "kind": {
@@ -1455,9 +2176,11 @@
           "type": "string"
         },
         "ref": {
+          "minLength": 1,
           "type": "string"
         },
         "uri": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -1473,9 +2196,11 @@
           "type": "string"
         },
         "id": {
+          "minLength": 1,
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -1487,6 +2212,57 @@
     },
     "CountV1InputToolChoice": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "mode": {
+                  "const": "auto"
+                },
+                "name": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "none"
+                },
+                "name": false,
+                "parallelism": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "required"
+                },
+                "name": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "named"
+                }
+              },
+              "required": [
+                "mode",
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "mode": {
           "enum": [
@@ -1498,6 +2274,7 @@
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         },
         "parallelism": {
@@ -1624,12 +2401,14 @@
           "$ref": "#/$defs/CountV1InputToolDiscoveryResult"
         },
         "id": {
+          "minLength": 1,
           "type": "string"
         },
         "is_error": {
           "type": "boolean"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         },
         "output": {
@@ -1640,6 +2419,38 @@
         "id",
         "name",
         "output"
+      ],
+      "type": "object"
+    },
+    "CountV1InputWireBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CountV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CountV1InputMap"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
       ],
       "type": "object"
     },
@@ -1695,6 +2506,91 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "CountV1InputWireOutputFormat": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "type": {
+          "enum": [
+            "text",
+            "json",
+            "json_schema"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "CountV1InputWirePart": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media",
+            "reasoning",
+            "tool_call",
+            "tool_result",
+            "tool_discovery",
+            "refusal"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CountV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CountV1InputMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/CountV1InputToolCall"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/CountV1InputToolDiscoveryItem"
+        },
+        "tool_result": {
+          "$ref": "#/$defs/CountV1InputToolResult"
+        }
+      },
+      "required": [
+        "kind"
+      ],
       "type": "object"
     },
     "CountV1Output": {
@@ -2269,52 +3165,139 @@
       "type": "object"
     },
     "PartDelta": {
-      "additionalProperties": false,
-      "properties": {
-        "citation": {
-          "$ref": "#/$defs/StreamV1ChunkCitation"
-        },
-        "index": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media",
-            "reasoning",
-            "tool_call",
-            "tool_discovery",
-            "citation",
-            "refusal"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/StreamV1ChunkMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/StreamV1ChunkMap"
-        },
-        "reasoning_state": {
-          "contentEncoding": "base64",
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/ToolCallDelta"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/StreamV1ChunkToolDiscoveryItem"
+      "$ref": "#/$defs/WirePartDelta",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "text"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "media"
+                },
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "reasoning_state"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "tool_call"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "tool_call"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "tool_discovery"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false
+              },
+              "required": [
+                "kind",
+                "tool_discovery"
+              ]
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "citation"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "citation"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "refusal"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            }
+          ]
         }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
+      ]
     },
     "Profile": {
       "additionalProperties": false,
@@ -2831,6 +3814,7 @@
           "type": "string"
         },
         "value": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -2901,9 +3885,55 @@
     },
     "StreamV1ChunkSource": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "bytes"
+                },
+                "ref": false,
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "bytes"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "uri"
+                },
+                "ref": false
+              },
+              "required": [
+                "kind",
+                "uri"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "reference"
+                },
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "ref"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "bytes": {
           "contentEncoding": "base64",
+          "minLength": 1,
           "type": "string"
         },
         "kind": {
@@ -2915,9 +3945,11 @@
           "type": "string"
         },
         "ref": {
+          "minLength": 1,
           "type": "string"
         },
         "uri": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -3005,35 +4037,38 @@
       "type": "object"
     },
     "StreamV1InputBlock": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/StreamV1InputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/StreamV1InputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/StreamV1InputMap"
-        },
-        "text": {
-          "type": "string"
+      "$ref": "#/$defs/StreamV1InputWireBlock",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "text": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            }
+          ]
         }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
+      ]
     },
     "StreamV1InputCitation": {
       "additionalProperties": false,
@@ -3064,6 +4099,7 @@
           "type": "string"
         },
         "value": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -3237,86 +4273,193 @@
       "type": "object"
     },
     "StreamV1InputOutputFormat": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "schema": {
-          "oneOf": [
+      "$ref": "#/$defs/StreamV1InputWireOutputFormat",
+      "allOf": [
+        {
+          "anyOf": [
             {
-              "type": "boolean"
+              "properties": {
+                "description": false,
+                "name": false,
+                "schema": false,
+                "type": {
+                  "const": "text"
+                }
+              },
+              "required": [
+                "type"
+              ]
             },
             {
-              "type": "object"
+              "properties": {
+                "description": false,
+                "name": false,
+                "schema": false,
+                "type": {
+                  "const": "json"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "json_schema"
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "schema"
+              ]
             }
           ]
-        },
-        "type": {
-          "enum": [
-            "text",
-            "json",
-            "json_schema"
-          ],
-          "type": "string"
         }
-      },
-      "required": [
-        "type"
-      ],
-      "type": "object"
+      ]
     },
     "StreamV1InputPart": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/StreamV1InputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media",
-            "reasoning",
-            "tool_call",
-            "tool_result",
-            "tool_discovery",
-            "refusal"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/StreamV1InputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/StreamV1InputMap"
-        },
-        "reasoning_state": {
-          "contentEncoding": "base64",
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/StreamV1InputToolCall"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/StreamV1InputToolDiscoveryItem"
-        },
-        "tool_result": {
-          "$ref": "#/$defs/StreamV1InputToolResult"
+      "$ref": "#/$defs/StreamV1InputWirePart",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "reasoning_state"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_call"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_call"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_result"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "tool_result"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_discovery"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_discovery"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "refusal"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            }
+          ]
         }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
+      ]
     },
     "StreamV1InputRequest": {
       "additionalProperties": false,
@@ -3351,9 +4494,55 @@
     },
     "StreamV1InputSource": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "bytes"
+                },
+                "ref": false,
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "bytes"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "uri"
+                },
+                "ref": false
+              },
+              "required": [
+                "kind",
+                "uri"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "reference"
+                },
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "ref"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "bytes": {
           "contentEncoding": "base64",
+          "minLength": 1,
           "type": "string"
         },
         "kind": {
@@ -3365,9 +4554,11 @@
           "type": "string"
         },
         "ref": {
+          "minLength": 1,
           "type": "string"
         },
         "uri": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -3383,9 +4574,11 @@
           "type": "string"
         },
         "id": {
+          "minLength": 1,
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -3397,6 +4590,57 @@
     },
     "StreamV1InputToolChoice": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "mode": {
+                  "const": "auto"
+                },
+                "name": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "none"
+                },
+                "name": false,
+                "parallelism": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "required"
+                },
+                "name": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "named"
+                }
+              },
+              "required": [
+                "mode",
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "mode": {
           "enum": [
@@ -3408,6 +4652,7 @@
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         },
         "parallelism": {
@@ -3534,12 +4779,14 @@
           "$ref": "#/$defs/StreamV1InputToolDiscoveryResult"
         },
         "id": {
+          "minLength": 1,
           "type": "string"
         },
         "is_error": {
           "type": "boolean"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         },
         "output": {
@@ -3550,6 +4797,38 @@
         "id",
         "name",
         "output"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputWireBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/StreamV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1InputMap"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
       ],
       "type": "object"
     },
@@ -3607,6 +4886,91 @@
       },
       "type": "object"
     },
+    "StreamV1InputWireOutputFormat": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "type": {
+          "enum": [
+            "text",
+            "json",
+            "json_schema"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputWirePart": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media",
+            "reasoning",
+            "tool_call",
+            "tool_result",
+            "tool_discovery",
+            "refusal"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/StreamV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1InputMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/StreamV1InputToolCall"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1InputToolDiscoveryItem"
+        },
+        "tool_result": {
+          "$ref": "#/$defs/StreamV1InputToolResult"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
     "StreamV1Output": {
       "additionalProperties": false,
       "properties": {
@@ -3656,9 +5020,11 @@
           "type": "string"
         },
         "id": {
+          "minLength": 1,
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -3702,6 +5068,56 @@
     "VerifyV1Output": {
       "additionalProperties": false,
       "properties": {},
+      "type": "object"
+    },
+    "WirePartDelta": {
+      "additionalProperties": false,
+      "properties": {
+        "citation": {
+          "$ref": "#/$defs/StreamV1ChunkCitation"
+        },
+        "index": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media",
+            "reasoning",
+            "tool_call",
+            "tool_discovery",
+            "citation",
+            "refusal"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/StreamV1ChunkMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1ChunkMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/ToolCallDelta"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1ChunkToolDiscoveryItem"
+        }
+      },
+      "required": [
+        "kind"
+      ],
       "type": "object"
     }
   }

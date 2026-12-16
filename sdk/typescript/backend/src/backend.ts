@@ -7,22 +7,29 @@ import {
   type Cleanup,
   type Release,
 } from "@frame/sdk";
-import { freezeJSON, parseJSON } from "@frame/sdk/json";
+import { freezeJSON } from "@frame/sdk/json";
 import {
   Capability as PortableCapability,
+  admitCallerInvocation,
   collection,
   compileSchema,
   identifyJSON,
   optional,
   serve,
   type CallContext as FrameCallContext,
-  type CapabilityDescriptor,
   type Client,
+  type Handlers,
   type Invocation as FrameInvocation,
   type Provider,
 } from "@frame/sdk/node";
 import type { Capability, Method } from "./contract.ts";
 import type { CommandReply } from "./reply.ts";
+import type {
+  CallOutputCitation,
+  CallOutputMedia,
+  MethodInputs,
+  MethodOutputs,
+} from "./tools.generated.ts";
 import wire from "./protocol.generated.json";
 
 export type { Provider };
@@ -44,12 +51,14 @@ const invocationOrigins: ReadonlySet<string> = new Set(
 );
 
 // Runtime relays only its own origins, so any other is not a Flame call.
-function flameInvocation(
-  invocation: FrameInvocation | undefined,
-): Invocation | undefined {
-  if (invocation && !invocationOrigins.has(invocation.origin))
-    throw new Error(`plugin: unknown invocation origin ${invocation.origin}`);
-  return invocation as Invocation | undefined;
+function flameInvocation(invocation: FrameInvocation): Invocation {
+  if (!invocationOrigins.has(invocation.origin))
+    throw new Error("plugin: unknown invocation origin");
+  return invocation as Invocation;
+}
+
+export function admitInvocation(value: unknown): Invocation {
+  return flameInvocation(admitCallerInvocation(value));
 }
 
 export const InvocationScope = {
@@ -57,30 +66,19 @@ export const InvocationScope = {
   Installation: "installation",
 } as const;
 
-// Descriptors are JSON text so their numbers parse exactly.
-const runtimeContract = new PortableCapability<CapabilityDescriptor>(
-  parseJSON(wire.capabilities.runtime) as never,
-);
-const hostContract = new PortableCapability<CapabilityDescriptor>(
-  parseJSON(wire.capabilities.host) as never,
-);
-const receiptsContract = new PortableCapability<CapabilityDescriptor>(
-  parseJSON(wire.capabilities.receipts) as never,
-);
-const toolsContract = new PortableCapability<CapabilityDescriptor>(
-  parseJSON(wire.capabilities.tools) as never,
-);
+const runtimeContract = new PortableCapability(wire.capabilities.runtime);
+const hostContract = new PortableCapability(wire.capabilities.host);
+const receiptsContract = new PortableCapability(wire.capabilities.receipts);
+const toolsContract = new PortableCapability(wire.capabilities.tools);
 
 export type RuntimeClient = Client<typeof runtimeContract>;
 
-// The calling Run's scope on a model Tool call; project is absent when the
-// Run's Session belongs to none.
-export interface ToolContext {
-  readonly cwd: string;
-  readonly workspaceCwd?: string;
-  readonly project?: string;
-  readonly embeddingSpace?: string;
-}
+type ReadonlyWire<T> = T extends object
+  ? { readonly [K in keyof T]: ReadonlyWire<T[K]> }
+  : T;
+
+// The calling Run's scope on a model Tool call.
+export type ToolContext = ReadonlyWire<MethodInputs["call"]["context"]>;
 
 export interface CallContext {
   readonly signal: AbortSignal;
@@ -95,13 +93,11 @@ export interface CommandEvidence extends ReceiptRequest {
   readonly input: string;
 }
 
-export interface ReceiptRequest {
-  readonly id: string;
-  readonly method: string;
-  readonly inputDigest: string;
-}
+export type ReceiptRequest = ReadonlyWire<MethodInputs["receipt"]>;
 
-function receiptRequest(request: ReceiptRequest): ReceiptRequest {
+// Frame admits these values against the same descriptors that produce the types.
+function receiptRequest(input: unknown): ReceiptRequest {
+  const request = input as ReceiptRequest;
   if (!validName(request.method))
     throw new Error("plugin: invalid receipt method");
   return request;
@@ -111,57 +107,14 @@ export type Receipt =
   | { readonly found: false }
   | { readonly found: true; readonly reply: CommandReply };
 
-export interface ToolCitation {
-  readonly source: {
-    readonly kind: "uri" | "reference";
-    readonly value: string;
-  };
-  readonly title?: string;
-  readonly quote?: string;
-}
-
-export interface ToolMedia {
-  readonly mime?: string;
-  readonly id?: string;
-  readonly name?: string;
-  readonly metadata?: Readonly<Record<string, unknown>>;
-  readonly source:
-    | { readonly kind: "bytes"; readonly bytes: string }
-    | { readonly kind: "uri"; readonly uri: string }
-    | { readonly kind: "reference"; readonly ref: string };
-}
-
-export type ToolBlock = {
-  readonly metadata?: Readonly<Record<string, unknown>>;
-} & (
-  | {
-      readonly kind: "text";
-      readonly text: string;
-      readonly citations?: readonly ToolCitation[];
-      readonly media?: never;
-    }
-  | {
-      readonly kind: "media";
-      readonly media: ToolMedia;
-      readonly text?: never;
-      readonly citations?: never;
-    }
-);
-
-export interface ToolOutput {
-  readonly content?: readonly ToolBlock[];
-  readonly details?: unknown;
-}
-
-export interface ToolResult {
-  readonly output: ToolOutput;
-  readonly failureKind?: "rejected" | "failed";
-}
+export type ToolResult = ReadonlyWire<MethodOutputs["call"]>;
+export type ToolOutput = ToolResult["output"];
+export type ToolBlock = NonNullable<ToolOutput["content"]>[number];
+export type ToolCitation = ReadonlyWire<CallOutputCitation>;
+export type ToolMedia = ReadonlyWire<CallOutputMedia>;
 
 // An absent result means the backend retains no outcome for the call.
-export interface ToolReceipt {
-  readonly result?: ToolResult;
-}
+export type ToolReceipt = ReadonlyWire<MethodOutputs["receipt"]>;
 
 // A JSON Schema whose instances are objects, as Scope requires of Tool input.
 export interface ObjectSchema {
@@ -230,7 +183,7 @@ function callContext(
   toolContext?: ToolContext,
 ): CallContext {
   const { signal, commandID: id } = frame;
-  const invocation = flameInvocation(frame.invocation);
+  const invocation = frame.invocation && flameInvocation(frame.invocation);
   if (id === undefined) return Object.freeze({ signal, invocation });
   const { canonical, digest } = identifyJSON(input);
   const command: CommandEvidence = Object.freeze({
@@ -409,7 +362,7 @@ export class Backend {
         throw new Error(`plugin: contribution method ${name} is unimplemented`);
       handlers[name] = (input, frame) => this.#invoke(bound, input, frame);
     }
-    return contract.portable.implement(handlers as never);
+    return contract.portable.implement(handlers);
   }
 
   async #invoke(
@@ -436,11 +389,7 @@ export class Backend {
     input: unknown,
     frame: FrameCallContext<unknown>,
   ): Promise<ToolResult> {
-    const call = input as {
-      name: string;
-      arguments: unknown;
-      context: ToolContext;
-    };
+    const call = input as MethodInputs["call"];
     const bound = this.#tools.get(call.name);
     if (!bound) throw new Refusal("unknown_tool", "plugin: unknown Tool");
     let admitted: unknown;
@@ -485,25 +434,24 @@ export class Backend {
     const receipts = this.#toolReceipts;
     return toolsContract.implement({
       list: () => catalog,
-      call: (input: unknown, frame: FrameCallContext<unknown>) =>
-        this.#callTool(input, frame),
-      receipt: (request: ReceiptRequest) => {
+      call: (input, frame) => this.#callTool(input, frame),
+      receipt: (request) => {
         if (!receipts)
           throw new Error("plugin: backend retains no Tool outcome");
         return receipts(receiptRequest(request));
       },
-    } as never);
+    });
   }
 
   #receiptHandlers() {
     const receipts = this.#receipts;
     return receiptsContract.implement({
-      get: (request: ReceiptRequest) => {
+      get: (request) => {
         if (!receipts)
           throw new Error("plugin: backend retains no command outcome");
         return receipts(receiptRequest(request));
       },
-    } as never);
+    });
   }
 
   serve(options: { input?: Readable; output?: Writable } = {}): Promise<void> {
@@ -549,13 +497,13 @@ export class Backend {
                 lifetime.cleanup(cleanup),
             }),
           );
-          const handlers: Record<string, unknown> = {
+          const handlers: Record<string, Handlers<PortableCapability>> = {
             [wire.constants.receiptsExport]: this.#receiptHandlers(),
             [wire.constants.toolsExport]: this.#toolHandlers(),
           };
           for (const [id, contract] of this.#contributions)
             handlers[id] = this.#implement(contract);
-          return handlers as never;
+          return handlers;
         },
       },
       options,

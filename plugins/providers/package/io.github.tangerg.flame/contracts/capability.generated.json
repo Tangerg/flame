@@ -6,7 +6,38 @@
       "input": {
         "$defs": {
           "Block": {
-            "$ref": "#/$defs/wireBlock"
+            "$ref": "#/$defs/wireBlock",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "text"
+                      },
+                      "media": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "media"
+                      },
+                      "text": false
+                    },
+                    "required": [
+                      "kind",
+                      "media"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Citation": {
             "additionalProperties": false,
@@ -37,6 +68,7 @@
                 "type": "string"
               },
               "value": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -110,19 +142,248 @@
             "$ref": "#/$defs/wireOutput"
           },
           "OutputFormat": {
-            "$ref": "#/$defs/wireOutputFormat"
+            "$ref": "#/$defs/wireOutputFormat",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "description": false,
+                      "name": false,
+                      "schema": false,
+                      "type": {
+                        "const": "text"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "description": false,
+                      "name": false,
+                      "schema": false,
+                      "type": {
+                        "const": "json"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "type": {
+                        "const": "json_schema"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "name",
+                      "schema"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Part": {
-            "$ref": "#/$defs/wirePart"
+            "$ref": "#/$defs/wirePart",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "text"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "media"
+                      },
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "media"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "reasoning"
+                      },
+                      "media": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "reasoning"
+                      },
+                      "media": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "reasoning_state"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_call"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_call"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_result"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_result"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_discovery"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_discovery"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "refusal"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Request": {
             "$ref": "#/$defs/wireRequest"
           },
           "Source": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "bytes"
+                      },
+                      "ref": false,
+                      "uri": false
+                    },
+                    "required": [
+                      "kind",
+                      "bytes"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "bytes": false,
+                      "kind": {
+                        "const": "uri"
+                      },
+                      "ref": false
+                    },
+                    "required": [
+                      "kind",
+                      "uri"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "bytes": false,
+                      "kind": {
+                        "const": "reference"
+                      },
+                      "uri": false
+                    },
+                    "required": [
+                      "kind",
+                      "ref"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "bytes": {
                 "contentEncoding": "base64",
+                "minLength": 1,
                 "type": "string"
               },
               "kind": {
@@ -134,9 +395,11 @@
                 "type": "string"
               },
               "ref": {
+                "minLength": 1,
                 "type": "string"
               },
               "uri": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -152,9 +415,11 @@
                 "type": "string"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -166,6 +431,57 @@
           },
           "ToolChoice": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "auto"
+                      },
+                      "name": false
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "none"
+                      },
+                      "name": false,
+                      "parallelism": false
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "required"
+                      },
+                      "name": false
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "named"
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "name"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "mode": {
                 "enum": [
@@ -177,6 +493,7 @@
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               },
               "parallelism": {
@@ -303,12 +620,14 @@
                 "$ref": "#/$defs/ToolDiscoveryResult"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "is_error": {
                 "type": "boolean"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               },
               "output": {
@@ -345,6 +664,7 @@
                 "$ref": "#/$defs/Map"
               },
               "text": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -526,6 +846,7 @@
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               },
               "schema": {
@@ -581,9 +902,11 @@
               },
               "reasoning_state": {
                 "contentEncoding": "base64",
+                "minLength": 1,
                 "type": "string"
               },
               "text": {
+                "minLength": 1,
                 "type": "string"
               },
               "tool_call": {
@@ -654,7 +977,38 @@
       "output": {
         "$defs": {
           "Block": {
-            "$ref": "#/$defs/wireBlock"
+            "$ref": "#/$defs/wireBlock",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "text"
+                      },
+                      "media": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "media"
+                      },
+                      "text": false
+                    },
+                    "required": [
+                      "kind",
+                      "media"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Citation": {
             "additionalProperties": false,
@@ -685,6 +1039,7 @@
                 "type": "string"
               },
               "value": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -741,7 +1096,146 @@
             "$ref": "#/$defs/wireMessage"
           },
           "Part": {
-            "$ref": "#/$defs/wirePart"
+            "$ref": "#/$defs/wirePart",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "text"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "media"
+                      },
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "media"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "reasoning"
+                      },
+                      "media": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "reasoning"
+                      },
+                      "media": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "reasoning_state"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_call"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_call"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_result"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_result"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_discovery"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_discovery"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "refusal"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Response": {
             "$ref": "#/$defs/wireResponse"
@@ -751,9 +1245,55 @@
           },
           "Source": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "bytes"
+                      },
+                      "ref": false,
+                      "uri": false
+                    },
+                    "required": [
+                      "kind",
+                      "bytes"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "bytes": false,
+                      "kind": {
+                        "const": "uri"
+                      },
+                      "ref": false
+                    },
+                    "required": [
+                      "kind",
+                      "uri"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "bytes": false,
+                      "kind": {
+                        "const": "reference"
+                      },
+                      "uri": false
+                    },
+                    "required": [
+                      "kind",
+                      "ref"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "bytes": {
                 "contentEncoding": "base64",
+                "minLength": 1,
                 "type": "string"
               },
               "kind": {
@@ -765,9 +1305,11 @@
                 "type": "string"
               },
               "ref": {
+                "minLength": 1,
                 "type": "string"
               },
               "uri": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -783,9 +1325,11 @@
                 "type": "string"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -845,12 +1389,14 @@
                 "$ref": "#/$defs/ToolDiscoveryResult"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "is_error": {
                 "type": "boolean"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               },
               "output": {
@@ -932,6 +1478,7 @@
                 "$ref": "#/$defs/Map"
               },
               "text": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -1021,9 +1568,11 @@
               },
               "reasoning_state": {
                 "contentEncoding": "base64",
+                "minLength": 1,
                 "type": "string"
               },
               "text": {
+                "minLength": 1,
                 "type": "string"
               },
               "tool_call": {
@@ -1158,7 +1707,38 @@
       "input": {
         "$defs": {
           "Block": {
-            "$ref": "#/$defs/wireBlock"
+            "$ref": "#/$defs/wireBlock",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "text"
+                      },
+                      "media": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "media"
+                      },
+                      "text": false
+                    },
+                    "required": [
+                      "kind",
+                      "media"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Citation": {
             "additionalProperties": false,
@@ -1189,6 +1769,7 @@
                 "type": "string"
               },
               "value": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -1262,19 +1843,248 @@
             "$ref": "#/$defs/wireOutput"
           },
           "OutputFormat": {
-            "$ref": "#/$defs/wireOutputFormat"
+            "$ref": "#/$defs/wireOutputFormat",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "description": false,
+                      "name": false,
+                      "schema": false,
+                      "type": {
+                        "const": "text"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "description": false,
+                      "name": false,
+                      "schema": false,
+                      "type": {
+                        "const": "json"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "type": {
+                        "const": "json_schema"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "name",
+                      "schema"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Part": {
-            "$ref": "#/$defs/wirePart"
+            "$ref": "#/$defs/wirePart",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "text"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "media"
+                      },
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "media"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "reasoning"
+                      },
+                      "media": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "reasoning"
+                      },
+                      "media": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "reasoning_state"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_call"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_call"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_result"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_result"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_discovery"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_discovery"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "refusal"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Request": {
             "$ref": "#/$defs/wireRequest"
           },
           "Source": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "bytes"
+                      },
+                      "ref": false,
+                      "uri": false
+                    },
+                    "required": [
+                      "kind",
+                      "bytes"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "bytes": false,
+                      "kind": {
+                        "const": "uri"
+                      },
+                      "ref": false
+                    },
+                    "required": [
+                      "kind",
+                      "uri"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "bytes": false,
+                      "kind": {
+                        "const": "reference"
+                      },
+                      "uri": false
+                    },
+                    "required": [
+                      "kind",
+                      "ref"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "bytes": {
                 "contentEncoding": "base64",
+                "minLength": 1,
                 "type": "string"
               },
               "kind": {
@@ -1286,9 +2096,11 @@
                 "type": "string"
               },
               "ref": {
+                "minLength": 1,
                 "type": "string"
               },
               "uri": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -1304,9 +2116,11 @@
                 "type": "string"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -1318,6 +2132,57 @@
           },
           "ToolChoice": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "auto"
+                      },
+                      "name": false
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "none"
+                      },
+                      "name": false,
+                      "parallelism": false
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "required"
+                      },
+                      "name": false
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "named"
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "name"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "mode": {
                 "enum": [
@@ -1329,6 +2194,7 @@
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               },
               "parallelism": {
@@ -1455,12 +2321,14 @@
                 "$ref": "#/$defs/ToolDiscoveryResult"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "is_error": {
                 "type": "boolean"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               },
               "output": {
@@ -1497,6 +2365,7 @@
                 "$ref": "#/$defs/Map"
               },
               "text": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -1678,6 +2547,7 @@
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               },
               "schema": {
@@ -1733,9 +2603,11 @@
               },
               "reasoning_state": {
                 "contentEncoding": "base64",
+                "minLength": 1,
                 "type": "string"
               },
               "text": {
+                "minLength": 1,
                 "type": "string"
               },
               "tool_call": {
@@ -2944,7 +3816,38 @@
       "input": {
         "$defs": {
           "Block": {
-            "$ref": "#/$defs/wireBlock"
+            "$ref": "#/$defs/wireBlock",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "text"
+                      },
+                      "media": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "media"
+                      },
+                      "text": false
+                    },
+                    "required": [
+                      "kind",
+                      "media"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Citation": {
             "additionalProperties": false,
@@ -2975,6 +3878,7 @@
                 "type": "string"
               },
               "value": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -3048,19 +3952,248 @@
             "$ref": "#/$defs/wireOutput"
           },
           "OutputFormat": {
-            "$ref": "#/$defs/wireOutputFormat"
+            "$ref": "#/$defs/wireOutputFormat",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "description": false,
+                      "name": false,
+                      "schema": false,
+                      "type": {
+                        "const": "text"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "description": false,
+                      "name": false,
+                      "schema": false,
+                      "type": {
+                        "const": "json"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "type": {
+                        "const": "json_schema"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "name",
+                      "schema"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Part": {
-            "$ref": "#/$defs/wirePart"
+            "$ref": "#/$defs/wirePart",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "text"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "media"
+                      },
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "media"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "reasoning"
+                      },
+                      "media": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "reasoning"
+                      },
+                      "media": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "reasoning_state"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_call"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_call"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_result"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_result"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "tool_discovery"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_discovery"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citations": false,
+                      "kind": {
+                        "const": "refusal"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "tool_call": false,
+                      "tool_discovery": false,
+                      "tool_result": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "Request": {
             "$ref": "#/$defs/wireRequest"
           },
           "Source": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "bytes"
+                      },
+                      "ref": false,
+                      "uri": false
+                    },
+                    "required": [
+                      "kind",
+                      "bytes"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "bytes": false,
+                      "kind": {
+                        "const": "uri"
+                      },
+                      "ref": false
+                    },
+                    "required": [
+                      "kind",
+                      "uri"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "bytes": false,
+                      "kind": {
+                        "const": "reference"
+                      },
+                      "uri": false
+                    },
+                    "required": [
+                      "kind",
+                      "ref"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "bytes": {
                 "contentEncoding": "base64",
+                "minLength": 1,
                 "type": "string"
               },
               "kind": {
@@ -3072,9 +4205,11 @@
                 "type": "string"
               },
               "ref": {
+                "minLength": 1,
                 "type": "string"
               },
               "uri": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -3090,9 +4225,11 @@
                 "type": "string"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -3104,6 +4241,57 @@
           },
           "ToolChoice": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "auto"
+                      },
+                      "name": false
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "none"
+                      },
+                      "name": false,
+                      "parallelism": false
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "required"
+                      },
+                      "name": false
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "mode": {
+                        "const": "named"
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "name"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "mode": {
                 "enum": [
@@ -3115,6 +4303,7 @@
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               },
               "parallelism": {
@@ -3241,12 +4430,14 @@
                 "$ref": "#/$defs/ToolDiscoveryResult"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "is_error": {
                 "type": "boolean"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               },
               "output": {
@@ -3283,6 +4474,7 @@
                 "$ref": "#/$defs/Map"
               },
               "text": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -3464,6 +4656,7 @@
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               },
               "schema": {
@@ -3519,9 +4712,11 @@
               },
               "reasoning_state": {
                 "contentEncoding": "base64",
+                "minLength": 1,
                 "type": "string"
               },
               "text": {
+                "minLength": 1,
                 "type": "string"
               },
               "tool_call": {
@@ -3669,6 +4864,7 @@
                 "type": "string"
               },
               "value": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -3692,16 +4888,194 @@
             "$ref": "#/$defs/wireMedia"
           },
           "PartDelta": {
-            "$ref": "#/$defs/wirePartDelta"
+            "$ref": "#/$defs/wirePartDelta",
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "citation": false,
+                      "kind": {
+                        "const": "text"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "tool_call": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citation": false,
+                      "kind": {
+                        "const": "media"
+                      },
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "media"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citation": false,
+                      "kind": {
+                        "const": "reasoning"
+                      },
+                      "media": false,
+                      "tool_call": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citation": false,
+                      "kind": {
+                        "const": "reasoning"
+                      },
+                      "media": false,
+                      "tool_call": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "reasoning_state"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citation": false,
+                      "kind": {
+                        "const": "tool_call"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_call"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citation": false,
+                      "kind": {
+                        "const": "tool_discovery"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false
+                    },
+                    "required": [
+                      "kind",
+                      "tool_discovery"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "citation"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "text": false,
+                      "tool_call": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "citation"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "citation": false,
+                      "kind": {
+                        "const": "refusal"
+                      },
+                      "media": false,
+                      "reasoning_state": false,
+                      "tool_call": false,
+                      "tool_discovery": false
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "ResponseMetadata": {
             "$ref": "#/$defs/wireResponseMetadata"
           },
           "Source": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "bytes"
+                      },
+                      "ref": false,
+                      "uri": false
+                    },
+                    "required": [
+                      "kind",
+                      "bytes"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "bytes": false,
+                      "kind": {
+                        "const": "uri"
+                      },
+                      "ref": false
+                    },
+                    "required": [
+                      "kind",
+                      "uri"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "bytes": false,
+                      "kind": {
+                        "const": "reference"
+                      },
+                      "uri": false
+                    },
+                    "required": [
+                      "kind",
+                      "ref"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "bytes": {
                 "contentEncoding": "base64",
+                "minLength": 1,
                 "type": "string"
               },
               "kind": {
@@ -3713,9 +5087,11 @@
                 "type": "string"
               },
               "ref": {
+                "minLength": 1,
                 "type": "string"
               },
               "uri": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -3731,9 +5107,11 @@
                 "type": "string"
               },
               "id": {
+                "minLength": 1,
                 "type": "string"
               },
               "name": {
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -3809,7 +5187,7 @@
               },
               "index": {
                 "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
+                "minimum": 0,
                 "type": "integer"
               },
               "kind": {
@@ -3832,9 +5210,11 @@
               },
               "reasoning_state": {
                 "contentEncoding": "base64",
+                "minLength": 1,
                 "type": "string"
               },
               "text": {
+                "minLength": 1,
                 "type": "string"
               },
               "tool_call": {

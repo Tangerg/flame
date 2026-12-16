@@ -12,11 +12,11 @@ import (
 func TestCompiledBackendProjectionDoesNotRequireSDKSources(t *testing.T) {
 	directory := t.TempDir()
 	release := filepath.Join(directory, "node-release.json")
-	expected := filepath.Join(directory, "expected.json")
+	expected := filepath.Join(directory, "expected")
 	if err := os.WriteFile(release, []byte(`{"version":"24.22.1"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := runBackendProtocol([]string{"--node-release", release, "--out", expected}); err != nil {
+	if err := runBackendProtocol([]string{"--node-release", release, "--directory", expected}); err != nil {
 		t.Fatal(err)
 	}
 	name := "flame-sdk"
@@ -28,24 +28,26 @@ func TestCompiledBackendProjectionDoesNotRequireSDKSources(t *testing.T) {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build standalone protocol tool: %v\n%s", err, output)
 	}
-	actual := filepath.Join(directory, "actual.json")
-	command := exec.CommandContext(t.Context(), executable, "backend-protocol", "--node-release", release, "--out", actual)
+	actual := filepath.Join(directory, "actual")
+	command := exec.CommandContext(t.Context(), executable, "backend-protocol", "--node-release", release, "--directory", actual)
 	command.Dir = directory
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("project without SDK sources: %v\n%s", err, output)
 	}
-	want, err := os.ReadFile(expected)
-	if err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"protocol.generated.json", "tools.generated.ts"} {
+		want, err := os.ReadFile(filepath.Join(expected, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(filepath.Join(actual, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Fatalf("standalone %s differs from its compiled SDK", name)
+		}
 	}
-	got, err := os.ReadFile(actual)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want) {
-		t.Fatal("standalone protocol projection differs from its compiled SDK")
-	}
-	if err := runBackendProtocol([]string{"--source", directory, "--node-release", release, "--out", actual}); err == nil {
+	if err := runBackendProtocol([]string{"--source", directory, "--node-release", release, "--directory", actual}); err == nil {
 		t.Fatal("a second checkout became a source of protocol facts")
 	}
 }

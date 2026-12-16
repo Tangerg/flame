@@ -6,14 +6,14 @@ require (
 	github.com/Tangerg/acp v0.7.0
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.20.0
+	github.com/Tangerg/frame v0.21.0
 	github.com/Tangerg/oolong/extensions/highlight v0.28.0
 	github.com/Tangerg/oolong/extensions/latex v0.31.1
 	github.com/Tangerg/oolong/extensions/markdown v0.34.0
 	github.com/Tangerg/oolong/extensions/mermaid v0.30.0
 	github.com/Tangerg/oolong/ui v0.38.1
-	github.com/Tangerg/scope/httpguard v0.75.0
-	github.com/Tangerg/scope/tools v0.75.0
+	github.com/Tangerg/scope/httpguard v0.76.0
+	github.com/Tangerg/scope/tools v0.76.0
 	github.com/mattn/go-shellwords v1.0.17
 	github.com/muesli/cancelreader v0.2.2
 	github.com/spf13/cobra v1.10.2
@@ -26,9 +26,9 @@ require (
 
 require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
-	github.com/Tangerg/go-sdk v1.9.1-scope.8 // indirect
-	github.com/Tangerg/scope/core v0.75.0 // indirect
-	github.com/Tangerg/scope/jsonschema v0.75.0 // indirect
+	github.com/Tangerg/go-sdk v1.9.1-scope.10 // indirect
+	github.com/Tangerg/scope/core v0.76.0 // indirect
+	github.com/Tangerg/scope/jsonschema v0.76.0 // indirect
 	github.com/Tangerg/sse v0.4.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect

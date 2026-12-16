@@ -70,8 +70,8 @@ async function generateRuntimeContract(repository, env) {
         "backend-protocol",
         "--node-release",
         join(sourceRoot, "packages/local-runtime/node-release.json"),
-        "--out",
-        join(typescriptSDK, "backend/src/protocol.generated.json"),
+        "--directory",
+        join(typescriptSDK, "backend/src"),
       ],
       "sdk/go",
     );
