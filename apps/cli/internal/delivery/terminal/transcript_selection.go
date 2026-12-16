@@ -21,6 +21,8 @@ const (
 	disclosureExpanded
 	// Streaming reasoning stays open until it settles or the reader chooses a fold.
 	disclosureStreaming
+	// Search releases only folds that it opened itself.
+	disclosureSearching
 )
 
 func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
@@ -134,10 +136,9 @@ func (t *transcriptView) setSelectedExpanded(expanded bool) bool {
 	return true
 }
 
-func (t *transcriptView) copyMetadata() {
-	entry := t.entries[t.selectedID()]
+func (entry *transcriptEntry) metadata() string {
 	if entry == nil {
-		return
+		return ""
 	}
 	if tools, ok := entry.content.(*toolBlock); ok {
 		var lines []string
@@ -145,10 +146,9 @@ func (t *transcriptView) copyMetadata() {
 			call := row.call
 			lines = append(lines, cmp.Or(call.Command, call.Path, call.Query, call.Summary, call.Name))
 		}
-		t.copy(printableSource(strings.Join(lines, "\n")))
-		return
+		return printableSource(strings.Join(lines, "\n"))
 	}
-	t.copy(printableSource(strings.TrimSpace(entry.origin.run + " " + entry.origin.block)))
+	return printableSource(strings.TrimSpace(entry.origin.run + " " + entry.origin.block))
 }
 
 func (a *app) quoteSelection() {
@@ -159,6 +159,10 @@ func (a *app) quoteSelection() {
 		a.message("could not read selection: " + err.Error())
 		return
 	}
+	a.insertQuote(value)
+}
+
+func (a *app) insertQuote(value string) {
 	value = strings.TrimRight(value, "\n")
 	if strings.TrimSpace(value) == "" {
 		a.message("select text or a message to quote")
@@ -177,7 +181,7 @@ func (a *app) quoteSelection() {
 		quote = "\n" + quote
 	}
 	editor.Insert(quote)
-	t.selection.Clear()
+	a.transcript.selection.Clear()
 }
 
 func (t *transcriptView) copySelected() bool {
@@ -224,12 +228,23 @@ func (t *transcriptView) copy(value string) {
 	}
 }
 
-func (t *transcriptView) readerTargetForSelected() readerTarget {
-	entry := t.entries[t.selectedID()]
+func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTarget {
 	if entry == nil || entry.content == nil {
 		return nil
 	}
-	return readerTargetForBlock(entry.content, t.readerWidth())
+	switch block := entry.content.(type) {
+	case *markdownBlock:
+		if mode == readerMarkdown {
+			return readerDocument{
+				Title:    block.speaker + " · Markdown",
+				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
+			}
+		}
+		return readerDocument{Title: block.speaker + " · Rendered", body: block.body()}
+	case *userMessageBlock:
+		return readerDocument{Title: block.speaker, Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
+	}
+	return readerTargetForBlock(entry.content, width)
 }
 
 func (t *transcriptView) readerWidth() int {

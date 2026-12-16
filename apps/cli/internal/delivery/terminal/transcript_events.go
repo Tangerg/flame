@@ -109,6 +109,9 @@ func (live *liveText) prepare(snapshot content.SourceSnapshot) error {
 		return err
 	}
 	*live.block = next
+	if live.onChange != nil {
+		live.onChange()
+	}
 	return nil
 }
 
@@ -150,8 +153,10 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 	}
 	if live.block.details == disclosureStreaming {
 		live.block.details = disclosureCollapsed
-		if t.keepsSelection() || t.search.Query() != "" || block.Status == conversation.BlockStatusIncomplete {
+		if t.keepsSelection() || block.Status == conversation.BlockStatusIncomplete {
 			live.block.details = disclosureExpanded
+		} else if t.search.Query() != "" {
+			live.block.details = disclosureSearching
 		}
 	}
 	if err := live.prepare(live.document.Snapshot()); err != nil {

@@ -85,6 +85,9 @@ Both `/` and the command palette show the configured shortcuts.
 | --- | --- |
 | Send a prompt, or queue a follow-up during a Run | `Enter` |
 | Insert a newline | `Shift+Enter` or `Alt+Enter` |
+| Select text | Hold `Shift` with the arrows, `Home` or `End`. Add `Alt` to `Shift+Left` or `Shift+Right` to select by word. `Alt+A` selects the whole draft. |
+| Edit a selection in the main composer | Type, paste or press `Enter` to replace the selection. `Enter` inserts a newline and leaves the draft unsent. `Left` and `Right` move to either edge. `Esc` clears the selection. |
+| Copy, paste and undo | `Alt+C` copies the selection, `Ctrl+V` or `Alt+V` pastes clipboard text and `Ctrl+_` undoes an edit. |
 | Toggle multiline editing | `F2`, `/multiline` or `/ml` exchanges the send and newline bindings in the main composer. With the defaults, `Enter` now inserts a newline and `Shift+Enter` or `Alt+Enter` sends. |
 | Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the running segment. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
@@ -102,6 +105,11 @@ Both `/` and the command palette show the configured shortcuts.
 
 Click the approval mode, model, attachment control, Multiline label or latest hint on
 the bottom edge of the composer to use that action.
+Terminals that forward the Super modifier also support macOS-style `Cmd+A`,
+`Cmd+C`, `Cmd+X`, `Cmd+V`, `Cmd+Z` and `Cmd+Shift+Z` for select all, copy,
+cut, paste, undo and redo. `Cmd+Left` and `Cmd+Right` move to the start
+and end of the line. Add `Shift` to extend a selection.
+
 The model chooser marks the current provider and model and previews the
 selected catalog entry when there is room.
 
@@ -157,6 +165,8 @@ An automatically discovered workspace file cannot bind voice input.
 Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
 On taller terminals the picker previews the question, latest reply and tool
 call count for the highlighted turn.
+When you scroll past a prompt, the header shows its first line. Click that
+line to return to the start of the turn.
 At 120 columns and 17 rows or more, the sidebar shows the plan and recent
 turns. Click a prompt to read it, or click the heading to search. Toggle
 the sidebar with `F6` or `/sidebar`. Click the plan in either layout, press
@@ -185,10 +195,32 @@ Sent prompts over six lines start folded. Reasoning opens during streaming
 and folds on completion unless you are reading, searching or have chosen
 the fold state. The full reader and copy action include the entire entry.
 Collapsed tools can show the latest output while running or a failure detail.
-`Ctrl+F` opens search and reveals folded prompts and reasoning.
-`F3` and `Shift+F3` move between matches and show the current
-position. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
+`Ctrl+F` opens search and temporarily reveals folded prompts and reasoning.
+`F3` and `Shift+F3` or the controls above the draft move between matches
+and select the matching entry. Reopen search to edit the query. `Esc` or
+the clear control ends the search and restores folds you left untouched.
+`PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 `Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
+
+#### Full reader
+
+Open the matching entry with `v` to continue a search in the reader.
+The reader follows incoming text and tool output. Scroll up to read earlier
+lines and press `End` to follow the end again. While text is selected,
+new output waits behind a `paused` indicator. Clear the selection to catch up.
+The footer offers clickable actions. These keys work with either navigation mode.
+
+| Action | Keys |
+| --- | --- |
+| Scroll or jump | `Up` / `Down` or `k` / `j`, `PageUp` / `PageDown`, `Home` / `End` or `g` / `G` |
+| Switch between rendered text and Markdown for a reply or reasoning | `r` or `Alt+M` reveals the current match in the new view. |
+| Find text and step through matches | `/` or `Ctrl+F`, then `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
+| Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
+| Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry. Undo the entire quote with `Ctrl+_`. A parked decision keeps the draft unavailable. |
+| Copy the selection or the full text | `y` or `Alt+C`. Use `Y` or `Alt+Y` for a transcript command, path or entry IDs. |
+| Clear a selection, then close | `Esc` or `q` |
+
+#### Vim navigation
 
 Toggle Vim navigation with `/vim-mode` or start with `--vim-mode` or
 `ui.vim-mode: true`. The composer stays in ordinary text mode. Press `Tab`
@@ -275,6 +307,7 @@ it closes that layer and leaves the approval pending.
 
 At the first approval or question, `Esc` lets you read the conversation while
 the decision stays pending. Press `Tab` or `Space` to resume the same field.
+Submitting the decision resumes following the latest output.
 Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active.
 `Ctrl+C` clears an ordinary draft to history first. With an empty composer it
 requests cancellation. When idle, pressing `Esc` twice stashes the draft or

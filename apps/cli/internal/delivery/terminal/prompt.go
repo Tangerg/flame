@@ -128,12 +128,15 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	}
 	parked := p.interrupts.parked()
 	queued := len(p.queue.snapshot.Waiting())
+	showSearch := false
 	switch {
 	case box.Title != "":
 	case p.notice != "":
 		box.Title = p.notice
 	case parked != nil:
 		box.Title, box.Theme.Border = "Waiting for you", p.theme.Warning
+	case p.transcript.search.Query() != "":
+		showSearch = true
 	case p.transcript.Focused() && p.transcript.selectedID() != 0:
 		t := p.transcript
 		box.Title = fmt.Sprintf("Reading %d/%d", t.content.BlockIndex(t.selectedID())+1, t.content.Len())
@@ -147,7 +150,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	case p.completion.popup.Pending():
 		box.Title = "Finding files"
 	}
-	if box.Title == "" && p.composer.Controller().Empty() {
+	if !showSearch && box.Title == "" && p.composer.Controller().Empty() {
 		if count := p.composer.workbench.StashCount(); count > 0 {
 			box.Title = fmt.Sprintf("%d stashed · %s restore", count, firstKey(p.keys, stashPrompt))
 		}
@@ -156,7 +159,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		box.Title = " " + box.Title + " "
 	}
 	inner := box.Draw(frame.View.Sub(grid.Area(0, 0, width, height-1)))
-	p.drawFooter(frame)
+	p.drawFooter(frame, showSearch)
 	if parked != nil {
 		label := p.interrupts.approvalPane.title
 		if parked == p.interrupts.questionDialog {
@@ -167,17 +170,18 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	}
 }
 
-type promptControl struct {
+type footerControl struct {
 	action keymap.Action
 	area   image.Rectangle
 }
 
 type promptFooter struct {
 	entry    *transcriptEntry
-	controls []promptControl
+	query    string
+	controls []footerControl
 }
 
-func (p *promptView) drawFooter(frame scene.Frame) {
+func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 	width, height := frame.Size()
 	if height < 3 || width < 5 {
 		return
@@ -185,6 +189,7 @@ func (p *promptView) drawFooter(frame scene.Frame) {
 	var footer promptFooter
 	const inset = 2
 	left, right := inset, width-inset
+	row := height - 2
 	add := func(action keymap.Action, label string, style grid.Style) {
 		line := text.Of(" "+label+" ", style)
 		if label == "" || line.Width() > right-left {
@@ -194,13 +199,28 @@ func (p *promptView) drawFooter(frame scene.Frame) {
 		if action == chooseModel {
 			x = right - line.Width()
 		}
-		area := grid.Area(x, height-2, line.Width(), 1)
-		line.Draw(frame.View, x, height-2)
-		footer.controls = append(footer.controls, promptControl{action: action, area: area})
+		area := grid.Area(x, row, line.Width(), 1)
+		line.Draw(frame.View, x, row)
+		footer.controls = append(footer.controls, footerControl{action: action, area: area})
 		left = area.Max.X + 1
 	}
 	parked := p.interrupts.parked() != nil
 	t := p.transcript
+	if showSearch {
+		row = 0
+		footer.query = t.search.Query()
+		content := t.content.Layout()
+		position := fmt.Sprintf("%d/%d", t.content.CurrentMatch(content)+1, t.content.MatchCount(content))
+		if t.search.waiting {
+			position = p.box.Glyphs.Ellipsis
+		}
+		query := text.Of(statusLineText(footer.query), p.theme.Text).Truncate(max(width/3, 1), p.box.Glyphs.Ellipsis)
+		add(searchTranscript, "Find "+query.String()+"  "+position, p.theme.Accent)
+		add(previousMatch, p.box.Glyphs.Ascending+" prev", p.theme.Text)
+		add(nextMatch, p.box.Glyphs.Descending+" next", p.theme.Text)
+		add(clearSearch, "esc clear", p.theme.Accent)
+		row, left = height-2, inset
+	}
 	if !parked && !t.scroll.FollowingEnd() && t.content.Len() > 0 {
 		label := "latest"
 		if width >= 64 {
@@ -269,6 +289,9 @@ func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
 		for _, control := range footer.controls {
 			if !mouse.Pos.In(control.area) {
 				continue
+			}
+			if control.area.Min.Y == 0 && footer.query != p.transcript.search.Query() {
+				return event.Result(true)
 			}
 			if footer.entry != nil && control.action != approvalMode && control.action != scrollBottom {
 				p.read(control.action)
@@ -341,6 +364,12 @@ func (p *promptView) drawHints(view grid.View) {
 		return
 	}
 	if !p.Element().FocusedWithin() {
+		return
+	}
+	if _, _, selected := p.composer.Controller().Selection(); selected {
+		action(sendPrompt, "replace with newline")
+		hint(firstKey(p.composer.Controller().Keys(), base.Copy, p.keys), "copy")
+		action(base.Dismiss, "deselect")
 		return
 	}
 	if p.completion.popup.Open() {

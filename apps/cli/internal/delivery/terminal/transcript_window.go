@@ -6,8 +6,8 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBlock) *toolBlock {
-	var replacement *toolBlock
+func (t *transcriptView) restoreReading(previous *transcriptView, source *transcriptEntry) *transcriptEntry {
+	var replacement *transcriptEntry
 	retained := make(map[entryOrigin]base.BlockID, previous.content.Len())
 	for _, id := range previous.content.BlockIDs() {
 		if origin := previous.entries[id].origin; origin.block != "" {
@@ -15,29 +15,33 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBl
 		}
 	}
 	state := previous.search.Capture(previous.content)
+	searching := previous.search.Query() != ""
 	targets := make(map[base.BlockID]base.BlockID, len(retained))
 	for _, id := range t.content.BlockIDs() {
 		current := t.entries[id]
 		oldID, found := retained[current.origin]
-		if !found {
-			continue
+		if found {
+			targets[oldID] = id
+			old := previous.entries[oldID]
+			if old == source {
+				replacement = current
+			}
+			if previous.isSelected(oldID) && previous.keepsSelection() {
+				t.content.SetCurrent(id)
+			}
+			if state := old.foldState(); state != disclosureStreaming {
+				if current.setDisclosure(state) {
+					t.projectEntry(id)
+				}
+				continue
+			}
 		}
-		targets[oldID] = id
-		old := previous.entries[oldID]
-		if old.content == source {
-			replacement, _ = current.content.(*toolBlock)
-		}
-		if previous.isSelected(oldID) && previous.keepsSelection() {
-			t.content.SetCurrent(id)
-		}
-		if message, ok := old.content.(*markdownBlock); ok && message.details == disclosureStreaming {
-			continue
-		}
-		if current.setDisclosure(old.disclosure()) {
+		if searching && current.searchFolds(true) {
 			t.projectEntry(id)
 		}
 	}
 	t.search.Restore(t.content, state, targets)
+	t.search.waiting, t.search.steps = searching, previous.search.steps
 	return replacement
 }
 

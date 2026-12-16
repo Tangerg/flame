@@ -75,10 +75,13 @@ func (s *sessionHeader) HeightForWidth(width int) int {
 	return 1
 }
 
-func (s *sessionHeader) Draw(view grid.View) {
+func (s *sessionHeader) draw(view grid.View, turn turnChoice) {
 	width, height := view.Size()
 	if width < headerMinWidth || height <= 0 {
 		return
+	}
+	if height > 1 {
+		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)))
 	}
 	right := shortIdentity(s.session.ID)
 	if len(s.changes) > 0 {
@@ -88,6 +91,13 @@ func (s *sessionHeader) Draw(view grid.View) {
 	if used := text.Width(right); used > 0 && used+headerMinWidth <= width {
 		view.Text(width-used, 0, right, s.theme.Subtle)
 		available -= used + 2
+	}
+	if turn.id != 0 {
+		first, _, _ := strings.Cut(strings.TrimSpace(turn.source), "\n")
+		label := text.Of(s.glyphs.Ascending+" You  ", s.theme.Accent)
+		label = append(label, text.Of(statusLineText(first), s.theme.Strong)...)
+		label.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
+		return
 	}
 	gap := "  " + s.glyphs.Bullet + "  "
 	title := text.Of("Flame", s.theme.Accent)
@@ -107,9 +117,6 @@ func (s *sessionHeader) Draw(view grid.View) {
 	if remaining := available - used - text.Width(gap); remaining > text.Width(s.glyphs.Ellipsis) {
 		used += view.Text(used, 0, gap, s.theme.Subtle)
 		text.Of(workspace, s.theme.Muted).Truncate(remaining, s.glyphs.Ellipsis).Draw(view, used, 0)
-	}
-	if height > 1 {
-		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)))
 	}
 }
 

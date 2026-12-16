@@ -73,7 +73,7 @@ func (a *app) newShellView(version string) *shellView {
 	s.rows = scene.NewGroup(scene.GroupConfig{
 		Axis: layout.Down,
 		Items: []scene.Item{
-			{Key: "header", Element: scene.NewElement(scene.Passive(a.header))},
+			{Key: "header", Element: a.headerPanel()},
 			{Key: transcriptPaneKey, Element: s.pane.Element()},
 			{Key: "activity", Element: a.planPanel()},
 			{Key: "queue", Element: a.queuePanel()},
@@ -102,6 +102,29 @@ func (a *app) newShellView(version string) *shellView {
 		Layout: s.layout,
 	})
 	return s
+}
+
+func (a *app) headerPanel() scene.Element {
+	var shown scene.Snapshot[entryOrigin]
+	return scene.NewElement(scene.ElementConfig{
+		Measure: layout.MeasureRows(a.header.HeightForWidth),
+		Paint: func(frame scene.Frame) {
+			turn := a.transcript.pinnedTurn()
+			shown.Stage(frame, turn.origin)
+			a.header.draw(frame.View, turn)
+		},
+		Handle: func(event scene.Event) scene.EventResult {
+			mouse, ok := event.Input().(input.Mouse)
+			if !ok || !mouse.Presses(input.ButtonLeft) || mouse.Pos.Y != 0 {
+				return event.Result(false)
+			}
+			if origin, ok := event.Read(&shown); ok && origin.block != "" {
+				a.goToTurn(origin)
+				return event.Result(true)
+			}
+			return event.Result(false)
+		},
+	})
 }
 
 func (a *app) planPanel() scene.Element {

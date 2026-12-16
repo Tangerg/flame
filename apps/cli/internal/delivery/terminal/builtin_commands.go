@@ -202,7 +202,8 @@ func availableWithoutActiveRun(a *app) extensions.CommandAvailability {
 }
 
 func availableWithReadableSelection(a *app) extensions.CommandAvailability {
-	if a.transcript.readerTargetForSelected() == nil {
+	t := a.transcript
+	if t.entries[t.selectedID()].readerTarget(t.readerWidth(), readerRendered) == nil {
 		return extensions.CommandUnavailable("select a readable transcript entry first")
 	}
 	return extensions.CommandAvailable()

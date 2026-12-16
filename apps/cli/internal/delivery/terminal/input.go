@@ -59,7 +59,7 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	switch action {
 	case base.Dismiss:
-		if a.prompts.parked() != nil || a.shell.PromptFocused() && a.completion.popup.Do(base.Dismiss) {
+		if a.shell.PromptFocused() && a.completion.popup.Do(base.Dismiss) {
 			return true
 		}
 		return a.handleEscape()
@@ -153,6 +153,9 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	}
 	switch action {
 	case sendPrompt:
+		if _, _, selected := a.composer.Controller().Selection(); selected {
+			return a.composer.Controller().Do(base.InsertNewline)
+		}
 		if a.completion.popup.Submit(a.completion.readyToRun()) {
 			return true
 		}
@@ -179,7 +182,7 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 	if !ok || !key.Down() || !a.shell.PromptFocused() {
 		return false
 	}
-	if a.completion.popup.Handle(key) || a.prompt.acceptSuggestion(key) {
+	if a.prompt.handleSelection(key) || a.completion.popup.Handle(key) || a.prompt.acceptSuggestion(key) {
 		return true
 	}
 	if key.Mods != 0 {
@@ -197,6 +200,31 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 		return a.composer.moveHistory(-1)
 	}
 	return false
+}
+
+func (p *promptView) handleSelection(key input.Key) bool {
+	editor := p.composer.Controller()
+	start, end, selected := editor.Selection()
+	if !selected {
+		return false
+	}
+	if key.Is(input.Tab, 0) {
+		editor.SelectNone()
+		return false
+	}
+	action, _ := editor.Keys().ActionFor(key)
+	switch action {
+	case base.MoveLeft:
+		editor.SetCursor(start)
+	case base.MoveRight:
+		editor.SetCursor(end)
+	case base.KillToStart, base.KillToEnd, base.DeleteWordBack:
+		return editor.DeleteSelection()
+	default:
+		return false
+	}
+	editor.SelectNone()
+	return true
 }
 
 func (a *app) focusPrompt() bool {
@@ -236,7 +264,7 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 func (a *app) handleTranscriptAction(action keymap.Action) bool {
 	parked := a.prompts.parked()
 	switch action {
-	case searchTranscript, nextMatch, previousMatch:
+	case searchTranscript, nextMatch, previousMatch, clearSearch:
 		return a.handleSessionAction(action)
 	case transcriptPrompt:
 		if parked == nil {
@@ -266,11 +294,8 @@ func (a *app) handleTranscriptAction(action keymap.Action) bool {
 		}
 		return true
 	case openSource:
-		if block, ok := a.transcript.selectedBlock().(*markdownBlock); ok {
-			a.openTranscriptReader(readerDocument{
-				Title:    block.speaker + " · Markdown",
-				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
-			})
+		if _, ok := a.transcript.selectedBlock().(*markdownBlock); ok {
+			a.openTranscriptReader(readerMarkdown)
 		}
 		return true
 	case toggleDetails:
@@ -325,6 +350,13 @@ func (a *app) handleEscape() bool {
 			a.composer.leaveHistory()
 			return true
 		}
+	}
+	if a.transcript.search.Query() != "" {
+		a.search.clear()
+		return true
+	}
+	if a.prompts.parked() != nil {
+		return true
 	}
 	if a.runs.blocksAdmission() || a.operations.Active(inputPreparationOperation) {
 		a.confirmation.Reset()
@@ -455,7 +487,10 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 	case chooseModel, editPrompt, stashPrompt, attachFile, manageAttachments:
 		return a.handlePromptAction(action)
 	case searchTranscript:
-		a.search.show()
+		a.search.show(a.transcript.search.Query())
+		return true
+	case clearSearch:
+		a.search.clear()
 		return true
 	case manageQueue:
 		a.queueEditor.ShowQueue()

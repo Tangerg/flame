@@ -142,6 +142,10 @@ func (m *markdownBlock) view() kit.Stack {
 	if m.details == disclosureCollapsed {
 		return kit.Stack{heading}
 	}
+	return kit.Stack{heading, kit.Indent{Body: m.body(), Left: 2}, kit.Gap(1)}
+}
+
+func (m *markdownBlock) body() kit.Stack {
 	var blocks kit.Stack
 	if m.doc != nil {
 		blocks = append(blocks, m.doc)
@@ -153,7 +157,7 @@ func (m *markdownBlock) view() kit.Stack {
 		}
 		blocks = append(blocks, text.NewBlock(text.BlockConfig{Lines: lines, Wrap: true}))
 	}
-	return kit.Stack{heading, kit.Indent{Body: blocks, Left: 2}, kit.Gap(1)}
+	return blocks
 }
 
 func (m *markdownBlock) HeightForWidth(width int) int { return m.view().HeightForWidth(width) }

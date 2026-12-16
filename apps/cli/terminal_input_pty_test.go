@@ -181,6 +181,31 @@ func TestInteractiveRepeatCannotConfirmQuitOrCancelRun(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveSelectionEditsCannotSendTheDraft(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "keep old\x1b[1;4D")
+	waitForVisibleTerminalText(t, session, "enter replace with newline", "esc deselect")
+	writeTerminalInput(t, session, "\r新行")
+	waitForVisibleTerminalText(t, session, "keep", "新行", "enter send")
+	writeTerminalInput(t, session, "\x1b[97;9u")
+	waitForVisibleTerminalText(t, session, "esc deselect")
+	writeTerminalInput(t, session, "replacement")
+	waitForVisibleTerminalText(t, session, "❯ replacement", "enter send")
+	writeTerminalInput(t, session, "\x1b[122;9u")
+	waitForVisibleTerminalText(t, session, "keep", "新行")
+	writeTerminalInput(t, session, "\x1b[122;10u")
+	waitForVisibleTerminalText(t, session, "❯ replacement")
+	writeTerminalInput(t, session, "\x1b[1;2D\x1b[C!\r")
+	waitForVisibleTerminalText(t, session, "input received", "complete", "enter send")
+	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.endpoint)))
+	if len(prompts) != 1 || prompts[0] != "replacement!" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.endpoint)
@@ -204,21 +229,37 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
 	writeTerminalInput(t, session, "\x1fANCHOR\r")
-	waitForVisibleTerminalText(t, session, "2 matches for", "ANCHOR first")
-	writeTerminalInput(t, session, "\x1bOR")
+	search := waitForVisibleTerminalText(t, session, "2 matches for", "ANCHOR first", "↓ next")
+	clickTerminalLabel(t, session, search, "↓ next")
 	waitForVisibleTerminalText(t, session, "match 2/2", "ANCHOR second")
+	writeTerminalInput(t, session, "\tv")
+	waitForVisibleTerminalText(t, session, "Reader", "match 2/2", "ANCHOR second")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "tab prompt", "ANCHOR second")
+	writeTerminalInput(t, session, "\t")
 	env := append(terminalTestEnvironment(t, nil), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.endpoint)
 	runTestBinary(t, binary, env, "run", "--session", id, "ANCHOR third")
 	waitForVisibleTerminalText(t, session, "3 matches for", "ANCHOR second")
 	writeTerminalInput(t, session, "\x1bOR")
 	waitForVisibleTerminalText(t, session, "match 3/3", "ANCHOR third")
+	pinned := waitForVisibleTerminalText(t, session, "↑ You  ANCHOR first", "ANCHOR second")
+	clickTerminalLabel(t, session, pinned, "↑ You")
+	jumped := waitForVisibleTerminalText(t, session, "Reuse text", "ANCHOR first", "tab prompt")
+	if strings.Contains(strings.Join(jumped.Rows(), "\n"), "ANCHOR second") {
+		t.Fatal("the pinned prompt did not jump back to the start of its turn")
+	}
 	writeTerminalInput(t, session, "\x1bOR")
 	waitForVisibleTerminalText(t, session, "match 1/3", "ANCHOR first")
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
 	// The next-match key can arrive before the initial scan has finished.
 	writeTerminalInput(t, session, "padding row\r\x1bOR")
-	waitForVisibleTerminalText(t, session, "match 2/44")
+	search = waitForVisibleTerminalText(t, session, "match 2/44", "esc clear")
+	clickTerminalLabel(t, session, search, "esc clear")
+	restored := waitForVisibleTerminalText(t, session, "search cleared", "46 lines", "ANCHOR third")
+	if strings.Contains(strings.Join(restored.Rows(), "\n"), "ANCHOR second") {
+		t.Fatal("clearing search left the long prompt expanded")
+	}
 	quitInteractiveSession(t, session)
 }
 

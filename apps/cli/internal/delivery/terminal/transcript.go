@@ -28,7 +28,7 @@ type transcriptView struct {
 	scroll           *base.Scroll
 	selection        *base.Selection
 	pane             *scene.Group
-	search           base.TranscriptSearch
+	search           readingSearch
 	retain           int
 	details          bool
 	clipboard        base.Clipboard
@@ -68,6 +68,7 @@ type liveText struct {
 	document *content.StreamDocument
 	block    *markdownBlock
 	id       base.BlockID
+	onChange func()
 }
 
 type toolEntry struct {
@@ -227,7 +228,7 @@ func (t *transcriptView) Do(action keymap.Action) bool {
 		toggleAll[grid.Drawable](t)
 		return true
 	case copyMetadata:
-		t.copyMetadata()
+		t.copy(t.entries[t.selectedID()].metadata())
 		return true
 	case base.Copy:
 		return t.copySelected()
@@ -353,6 +354,9 @@ const (
 )
 
 func (t *transcriptView) place(entry *transcriptEntry, state transcriptEntryState) base.BlockID {
+	if t.search.Query() != "" {
+		entry.searchFolds(true)
+	}
 	if !t.keepsSelection() {
 		t.content.ClearCurrent()
 	}

@@ -83,6 +83,13 @@ discards work from a retired observation when the user switches Sessions.
   reusable prose from the original user input blocks, excluding references,
   images and CLI text file blocks. The transcript retains the complete input
   for reading, copying and search.
+- The [reader](internal/delivery/terminal/reader_surface.go) follows the
+  displayed transcript entry across refreshes by Runtime origin. Rendered
+  text and Markdown read the same accepted stream update. Oolong owns
+  layout, logical selection endpoints, search matches and scrolling. The
+  terminal queues navigation received before a scan completes and tracks
+  which folds to release when search ends. Only a reader opened from the
+  current conversation can quote into its draft.
 - [Approval controls](internal/delivery/terminal/approval_policy.go) display
   the Runtime default and the effective mode of the attached Session. They
   read both on subscription, resync, session changes and approval changes.

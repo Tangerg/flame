@@ -36,12 +36,12 @@ func (a *app) ShowShortcuts() {
 	})
 	guide.picker.hint = "· up/down move · enter show hint · esc close"
 	a.inputDialog = guide.dialog
-	guide.show(collectShortcutRows(a.keys.keyBindings, a.transcript.keys, guideKeys))
+	guide.show(collectShortcutRows(a.keys.keyBindings, a.transcript.keys, a.reader.pane.keys, guideKeys))
 }
 
 const shortcutAreaGuide = "Guide"
 
-func collectShortcutRows(keys keyBindings, transcriptKeys, guideKeys *keymap.Map) []shortcutRow {
+func collectShortcutRows(keys keyBindings, transcriptKeys, readerKeys, guideKeys *keymap.Map) []shortcutRow {
 	applicationKeys := keys.application
 	definitions := []shortcutDefinition{
 		{area: shortcutAreaGuide, action: base.SelectPrev, description: "previous shortcut", keys: guideKeys},
@@ -49,6 +49,14 @@ func collectShortcutRows(keys keyBindings, transcriptKeys, guideKeys *keymap.Map
 		{area: shortcutAreaGuide, action: base.Close, description: "close this guide", keys: guideKeys},
 		{area: commandCategoryComposer, action: sendPrompt, description: "send prompt or queue follow-up", keys: applicationKeys},
 		{area: commandCategoryComposer, action: insertNewline, description: "insert a newline", keys: applicationKeys},
+		{area: commandCategoryComposer, action: base.SelectAll, description: "select the entire draft", keys: keys.editor},
+		{area: commandCategoryComposer, action: base.ExtendWordLeft, description: "extend selection one word left", keys: keys.editor},
+		{area: commandCategoryComposer, action: base.ExtendWordRight, description: "extend selection one word right", keys: keys.editor},
+		{area: commandCategoryComposer, action: base.Copy, description: "copy selected text", keys: keys.editor},
+		{area: commandCategoryComposer, action: base.Cut, description: "cut selected text", keys: keys.editor},
+		{area: commandCategoryComposer, action: base.Paste, description: "paste clipboard text", keys: keys.editor},
+		{area: commandCategoryComposer, action: base.Undo, description: "undo an edit", keys: keys.editor},
+		{area: commandCategoryComposer, action: base.Redo, description: "redo an edit", keys: keys.editor},
 		{area: commandCategoryComposer, action: toggleMultiline, description: "swap send and newline in the main composer", keys: applicationKeys},
 		{area: commandCategoryComposer, action: steerPrompt, description: "steer the current run with this draft", keys: applicationKeys},
 		{area: commandCategoryComposer, action: cancelRun, description: "clear draft or cancel active run", keys: applicationKeys},
@@ -110,13 +118,30 @@ func collectShortcutRows(keys keyBindings, transcriptKeys, guideKeys *keymap.Map
 		{area: commandCategoryTranscript, action: reusePrompt, description: "insert a previous prompt as text without its files", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: copyMetadata, description: "copy command, path or entry IDs", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: transcriptPrompt, description: "return to draft or pending decision", keys: transcriptKeys},
+		{area: "Reader", action: readerSelect, description: "select the current match row or first visible line", keys: readerKeys},
+		{area: "Reader", action: base.ScrollUp, description: "scroll up or extend the selection", keys: readerKeys},
+		{area: "Reader", action: base.ScrollDown, description: "scroll down or extend the selection", keys: readerKeys},
+		{area: "Reader", action: openSource, description: "switch between rendered text and Markdown", keys: readerKeys},
+		{area: "Reader", action: quoteSelection, description: "quote selected transcript text in the draft", keys: readerKeys},
+		{area: "Reader", action: base.Copy, description: "copy selected text or full content", keys: readerKeys},
+		{area: "Reader", action: copyMetadata, description: "copy command, path or entry IDs", keys: readerKeys},
+		{area: "Reader", action: searchTranscript, description: "find in the full reader", keys: readerKeys},
+		{area: "Reader", action: nextMatch, description: "next reader match", keys: readerKeys},
+		{area: "Reader", action: previousMatch, description: "previous reader match", keys: readerKeys},
+		{area: "Reader", action: clearSearch, description: "clear the reader search", keys: readerKeys},
+		{area: "Reader", action: base.Close, description: "clear selection or close reader", keys: readerKeys},
 	}
 
 	rows := make([]shortcutRow, 0, len(definitions))
 	for _, definition := range definitions {
 		var earlier *keymap.Map
-		if definition.keys == transcriptKeys {
+		switch definition.keys {
+		case transcriptKeys:
 			earlier = keys.reading
+		case keys.editor:
+			earlier = applicationKeys
+		case readerKeys:
+			earlier = keys.global
 		}
 		bindings := formatKeyBindings(definition.keys, definition.action, " / ", earlier)
 		if bindings == "" {
