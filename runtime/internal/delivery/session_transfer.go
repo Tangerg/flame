@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
 
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 
@@ -21,15 +20,11 @@ func (s *Handler) ExportSession(ctx context.Context, request protocol.ExportSess
 		format = protocol.ExportFormatJSON
 	}
 
-	results := sessions.ReferencedToolResults
-	if format == protocol.ExportFormatMarkdown {
-		results = sessions.ExpandedToolResults
-	}
 	sessionID, err := sessionParameter(request.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.sessions.ExportSession(ctx, sessionID, results)
+	result, err := s.sessions.ExportSession(ctx, sessionID)
 	if err != nil {
 		if errors.Is(err, rundomain.ErrSessionBusy) {
 			return nil, protocol.NewFailure(protocol.ErrSessionBusy, fmt.Sprintf("session %q has a run in flight or open interrupt", request.SessionID), err)
@@ -42,9 +37,6 @@ func (s *Handler) ExportSession(ctx context.Context, request protocol.ExportSess
 	}
 
 	if format == protocol.ExportFormatMarkdown {
-		artifact.ToolResults = slices.DeleteFunc(artifact.ToolResults, func(body protocol.ArtifactToolResult) bool {
-			return !body.ModelOnly
-		})
 		document, err := json.Marshal(artifact)
 		if err != nil {
 			return nil, err

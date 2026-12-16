@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 const storedTranscriptColumns = `h.session_id, h.run_id, h.item_id, h.occurred_at, h.payload, COALESCE(b.id, ''), COALESCE(b.model_only, 0)`
+
+// Model-only bodies accompany a structured result. Only exports and the
+// model's range reader consume that separate text.
+const visibleTranscriptColumns = storedTranscriptColumns + `, CASE WHEN b.model_only = 0 THEN b.body END`
 const storedTranscriptFrom = `FROM history_items AS h LEFT JOIN tool_result_blobs AS b ON b.item_id = h.item_id`
 
 type storedTranscriptRow struct {
@@ -21,6 +25,8 @@ type storedTranscriptRow struct {
 	Payload    string
 	OffloadID  string
 	ModelOnly  bool
+
+	displayBody sql.NullString
 }
 
 func encodeStoredTranscriptRow(item transcript.Item) (storedTranscriptRow, error) {
@@ -32,8 +38,7 @@ func encodeStoredTranscriptRow(item transcript.Item) (storedTranscriptRow, error
 		SessionID: item.SessionID(), RunID: item.RunID(), ItemID: item.ID(),
 		OccurredAt: item.OccurredAt().UnixNano(), Payload: string(payload),
 	}
-	call, _ := item.ToolCall()
-	if ref := call.Invocation.Offload; ref != nil {
+	if ref, ok := item.ToolResultRef(); ok {
 		row.OffloadID, row.ModelOnly = ref.ID.String(), ref.ModelOnly
 	}
 	return row, nil
@@ -60,23 +65,26 @@ func (s *storedTranscriptRow) snapshot() (transcript.ItemSnapshot, error) {
 	if !ok {
 		return transcript.ItemSnapshot{}, fmt.Errorf("sqlite: history item %q has an offload identity but no tool invocation", s.ItemID)
 	}
-	call.Invocation.Offload = &transcript.ToolResultRef{ID: id, ModelOnly: s.ModelOnly}
+	ref := transcript.ToolResultRef{ID: id, ModelOnly: s.ModelOnly}
+	call.Invocation.Offload = &ref
+	if s.displayBody.Valid {
+		if err := ref.ValidateResult(call.Invocation.Result); err != nil {
+			return transcript.ItemSnapshot{}, fmt.Errorf("sqlite: history item %q preview: %w", s.ItemID, err)
+		}
+		result, err := tool.NewResult(s.displayBody.String)
+		if err != nil {
+			return transcript.ItemSnapshot{}, fmt.Errorf("sqlite: history item %q body: %w", s.ItemID, err)
+		}
+		call.Invocation.Result = &result
+	}
 	snapshot.Body = call
 	return snapshot, nil
 }
 
-func (s *storedTranscriptRow) materialize(offloaded sql.NullString) (transcript.Item, error) {
+func (s *storedTranscriptRow) restore() (transcript.Item, error) {
 	snapshot, err := s.snapshot()
 	if err != nil {
 		return transcript.Item{}, err
-	}
-	if call, ok := snapshot.Body.(transcript.ToolCallBody); ok && call.Invocation.Offload != nil {
-		result, err := call.Invocation.Offload.HydrateResult(call.Invocation.Result, offloaded.String)
-		if err != nil {
-			return transcript.Item{}, fmt.Errorf("sqlite: hydrate history item %q: %w", s.ItemID, err)
-		}
-		call.Invocation.Result = &result
-		snapshot.Body = call
 	}
 	item, err := transcript.RestoreItem(snapshot)
 	if err != nil {
@@ -87,9 +95,8 @@ func (s *storedTranscriptRow) materialize(offloaded sql.NullString) (transcript.
 
 func scanTranscriptItem(row scanRow) (transcript.Item, error) {
 	var stored storedTranscriptRow
-	var offloaded sql.NullString
-	if err := row.Scan(append(stored.fields(), &offloaded)...); err != nil {
+	if err := row.Scan(append(stored.fields(), &stored.displayBody)...); err != nil {
 		return transcript.Item{}, err
 	}
-	return stored.materialize(offloaded)
+	return stored.restore()
 }

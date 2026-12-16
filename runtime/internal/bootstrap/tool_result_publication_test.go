@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
@@ -19,13 +21,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
 
 func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
-	home := t.TempDir()
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "original checkout")
@@ -96,7 +99,8 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	})}
 	cfg := protocolRuntimeConfig(t, stores, model)
 	cfg.toolResultOffloadThreshold = new(512)
-	host, api := buildProtocolRuntime(t, cfg, home)
+	host := poMCPOpen(t, cfg)
+	api := host.api
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: source}, Title: "Offloaded Tool result",
@@ -159,21 +163,85 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	if err != nil || exported.Artifact == nil {
 		t.Fatalf("expected a portable Session artifact: %v", err)
 	}
+	archive := *exported.Artifact
+	if len(archive.ToolResults) != 1 || archive.ToolResults[0].Body != original.Body {
+		t.Fatal("portable export lost the original tool text")
+	}
 	if _, err := callSessionRollback(ctx, host.Endpoint(), protocol.RollbackSessionRequest{
 		SessionID: session.ID, ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: session.Workspace.Ref.Path,
 	}, "retire-tool-offload-history"); err != nil {
 		t.Fatal(err)
 	}
 	assertRemoved(session.ID)
-	if _, err := callSessionImport(ctx, host.Endpoint(), *exported.Artifact); err != nil {
+	if _, err := callSessionImport(ctx, host.Endpoint(), archive); err != nil {
 		t.Fatal(err)
 	}
+	assertOriginal(session.ID)
+
+	checkToolResultArchive(t, host, archive)
 	assertOriginal(session.ID)
 	if err := api.DeleteSession(ctx, session.ID); err != nil {
 		t.Fatal(err)
 	}
 	assertRemoved(session.ID)
 	assertOriginal(forked.ID)
+}
+
+func checkToolResultArchive(t *testing.T, host *poMCPRuntime, archive protocol.SessionArtifact) {
+	t.Helper()
+	activateWorkflow(host, filepath.Join(firstPartyPackages, "trajectory"), "markdown", pluginsdk.SessionMarkdownReference, "markdown-export")
+	render := func() string {
+		t.Helper()
+		response := host.must("sessions.export", protocol.ExportSessionRequest{SessionID: archive.Session.ID, Format: protocol.ExportFormatMarkdown}, "")
+		return response.(*protocol.ExportSessionResponse).Markdown
+	}
+	attachment := archive.ToolResults[0]
+	orphan := attachment
+	orphan.ItemID = "item_missing"
+	duplicate := attachment
+	duplicate.ID = "SECOND"
+	nonTool := attachment
+	nonTool.ItemID = archive.Items[0].ID
+	for _, invalid := range [][]protocol.ArtifactToolResult{{orphan}, {nonTool}, {attachment, duplicate}} {
+		rejected := archive
+		rejected.ToolResults = invalid
+		if _, err := callSessionImport(t.Context(), host.Endpoint(), rejected); !errors.Is(err, protocol.ErrInvalidParams) {
+			t.Fatalf("invalid tool result binding returned %v", err)
+		}
+	}
+	owner := slices.IndexFunc(archive.Items, func(item protocol.ArtifactItem) bool { return item.ID == attachment.ItemID })
+	if owner < 0 || archive.Items[owner].Tool == nil {
+		t.Fatal("offloaded result has no tool item")
+	}
+	attachment.ModelOnly = false
+	archive.ToolResults = []protocol.ArtifactToolResult{attachment}
+	archive.Items[owner].Tool.Result = []byte(`"short preview"`)
+	if _, err := callSessionImport(t.Context(), host.Endpoint(), archive); err != nil {
+		t.Fatal(err)
+	}
+	if text := render(); !strings.Contains(text, attachment.Body) || strings.Contains(text, "short preview") || strings.Contains(text, "### Model-visible text evidence") {
+		t.Fatal("the installed Markdown renderer did not replace the preview with the full tool text")
+	}
+
+	archive.ToolResults[0].ModelOnly = true
+	for index := range archive.Items {
+		item := &archive.Items[index]
+		if item.ID == attachment.ItemID {
+			item.Tool.Result = []byte("null")
+			item.Tool.Arguments = map[string]any{"id": int64(9007199254740993)}
+		} else if item.Tool != nil {
+			item.Tool.Result = nil
+		}
+	}
+	if _, err := callSessionImport(t.Context(), host.Endpoint(), archive); err != nil {
+		t.Fatal(err)
+	}
+	rendered := render()
+	for _, text := range []string{"### Result (JSON)\n\n```json\nnull", "No result was recorded.", "9007199254740993", "### Model-visible text evidence", attachment.Body} {
+		if !strings.Contains(rendered, text) {
+			t.Fatalf("missing Markdown evidence %.64q", text)
+		}
+	}
 }
 
 const tooSmallToolWindow = "too_small_tool_window"
@@ -245,7 +313,7 @@ func flagDetachedBodies(ctx context.Context, stores *persistence.Bundle, probe *
 	}
 	var named int
 	for _, item := range items {
-		if call, ok := item.ToolCall(); ok && call.Invocation.Offload != nil {
+		if _, ok := item.ToolResultRef(); ok {
 			named++
 		}
 	}

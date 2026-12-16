@@ -463,9 +463,8 @@ func (s *SessionStores) restoreTranscript(ctx context.Context, items []transcrip
 		byID[bodies[index].ID] = &bodies[index]
 	}
 	for _, item := range items {
-		call, _ := item.ToolCall()
 		var body *transcript.ToolResultBlob
-		if ref := call.Invocation.Offload; ref != nil {
+		if ref, ok := item.ToolResultRef(); ok {
 			body = byID[ref.ID]
 		}
 		if err := s.transcript.writeItem(ctx, item, appendPrecondition(), body); err != nil {

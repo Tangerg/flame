@@ -180,8 +180,10 @@ can overlap, so sum usage from a single accounting owner.
 artifact, with a 64 MiB artifact limit. Direct HTTP callers send
 `X-Method: sessions.import` for the large request budget and use the same
 method in the envelope. The SDKs set the header. The selected Markdown
-renderer supplies a readable projection through
-[the Trajectory package](../plugins/trajectory/README.md).
+renderer reads the same JSON artifact. For each `toolResults` entry, its
+`itemId` identifies the call. The body replaces the preview for text output.
+A `modelOnly` body accompanies the recorded result as separate evidence.
+See [the Trajectory package](../plugins/trajectory/README.md).
 Archived tool calls carry the recorded invocation. Runtime derives the tool
 category and result shape when it presents live items and approvals.
 

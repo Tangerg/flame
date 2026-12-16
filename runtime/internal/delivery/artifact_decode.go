@@ -39,21 +39,6 @@ func decodeIndexed[W, T any](prefix string, encoded []W, decode func(path string
 	return values, nil
 }
 
-func portableToolResultFromArtifact(sessionID identity.SessionID, path string, encoded protocol.ArtifactToolResult) (sessions.PortableToolResult, error) {
-	id, err := transcript.ParseToolResultID(encoded.ID)
-	if err != nil {
-		return sessions.PortableToolResult{}, invalidArtifact(path+".id", "%v", err)
-	}
-	itemID, err := identity.ParseItem(encoded.ItemID)
-	if err != nil {
-		return sessions.PortableToolResult{}, invalidArtifact(path+".itemId", "%v", err)
-	}
-	return sessions.PortableToolResult{
-		ItemID: itemID, ModelOnly: encoded.ModelOnly,
-		Blob: transcript.ToolResultBlob{ID: id, SessionID: sessionID, Body: encoded.Body, CreatedAt: encoded.CreatedAt},
-	}, nil
-}
-
 func portableArtifactFromWire(art protocol.SessionArtifact) (sessions.PortableSnapshot, error) {
 	sessionID, err := identity.ParseSession(art.Session.ID)
 	if err != nil {
@@ -76,14 +61,27 @@ func portableArtifactFromWire(art protocol.SessionArtifact) (sessions.PortableSn
 	if err != nil {
 		return sessions.PortableSnapshot{}, err
 	}
-	items, err := decodeIndexed("artifact.items", art.Items, func(path string, encoded protocol.ArtifactItem) (transcript.Item, error) {
-		return portableItemFromArtifact(sessionID, path, encoded)
+	refs := make(map[identity.ItemID]transcript.ToolResultRef, len(art.ToolResults))
+	toolResults, err := decodeIndexed("artifact.toolResults", art.ToolResults, func(path string, encoded protocol.ArtifactToolResult) (transcript.ToolResultBlob, error) {
+		id, err := transcript.ParseToolResultID(encoded.ID)
+		if err != nil {
+			return transcript.ToolResultBlob{}, invalidArtifact(path+".id", "%v", err)
+		}
+		itemID, err := identity.ParseItem(encoded.ItemID)
+		if err != nil {
+			return transcript.ToolResultBlob{}, invalidArtifact(path+".itemId", "%v", err)
+		}
+		if _, duplicate := refs[itemID]; duplicate {
+			return transcript.ToolResultBlob{}, invalidArtifact(path+".itemId", "item %q has multiple tool results", itemID)
+		}
+		refs[itemID] = transcript.ToolResultRef{ID: id, ModelOnly: encoded.ModelOnly}
+		return transcript.ToolResultBlob{ID: id, SessionID: sessionID, Body: encoded.Body, CreatedAt: encoded.CreatedAt}, nil
 	})
 	if err != nil {
 		return sessions.PortableSnapshot{}, err
 	}
-	toolResults, err := decodeIndexed("artifact.toolResults", art.ToolResults, func(path string, encoded protocol.ArtifactToolResult) (sessions.PortableToolResult, error) {
-		return portableToolResultFromArtifact(sessionID, path, encoded)
+	items, err := decodeIndexed("artifact.items", art.Items, func(path string, encoded protocol.ArtifactItem) (transcript.Item, error) {
+		return portableItemFromArtifact(sessionID, path, encoded, refs)
 	})
 	if err != nil {
 		return sessions.PortableSnapshot{}, err

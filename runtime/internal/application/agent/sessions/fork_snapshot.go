@@ -156,12 +156,11 @@ func (projection *forkSnapshotProjection) copyToolResults() {
 		blobs[blob.ID] = blob
 	}
 	for _, item := range projection.forked.Items {
-		call, present := item.ToolCall()
-		invocation := call.Invocation
-		if !present || invocation.Offload == nil {
+		ref, present := item.ToolResultRef()
+		if !present {
 			continue
 		}
-		blob, found := blobs[invocation.Offload.ID]
+		blob, found := blobs[ref.ID]
 		if !found {
 			continue
 		}

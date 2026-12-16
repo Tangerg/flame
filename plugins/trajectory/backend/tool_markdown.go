@@ -12,30 +12,31 @@ import (
 
 const minimumMarkdownFenceLength = 3
 
-func modelTextByItem(items []protocol.ArtifactItem, results []protocol.ArtifactToolResult) (map[string]protocol.ArtifactToolResult, error) {
-	toolItems := make(map[string]struct{})
+func offloadsByItem(items []protocol.ArtifactItem, results []protocol.ArtifactToolResult) (map[string]*protocol.ArtifactToolResult, error) {
+	if len(results) == 0 {
+		return nil, nil
+	}
+	byItem := make(map[string]*protocol.ArtifactToolResult)
 	for _, item := range items {
 		if item.Type == protocol.ItemTypeToolCall {
-			toolItems[item.ID] = struct{}{}
+			byItem[item.ID] = nil
 		}
 	}
-	byItem := make(map[string]protocol.ArtifactToolResult)
-	for _, result := range results {
-		if !result.ModelOnly {
-			continue
+	for i := range results {
+		result := &results[i]
+		prior, found := byItem[result.ItemID]
+		if !found {
+			return nil, fmt.Errorf("trajectory: tool result %q has no matching tool item", result.ID)
 		}
-		if _, found := toolItems[result.ItemID]; !found {
-			return nil, fmt.Errorf("trajectory: model-visible text evidence %q has no matching tool item", result.ID)
-		}
-		if _, duplicate := byItem[result.ItemID]; duplicate {
-			return nil, fmt.Errorf("trajectory: tool item %q has duplicate model-visible text evidence", result.ItemID)
+		if prior != nil {
+			return nil, fmt.Errorf("trajectory: tool item %q has duplicate tool results", result.ItemID)
 		}
 		byItem[result.ItemID] = result
 	}
 	return byItem, nil
 }
 
-func renderToolMarkdown(b *strings.Builder, item protocol.ArtifactItem) error {
+func renderToolMarkdown(b *strings.Builder, item protocol.ArtifactItem, offload *protocol.ArtifactToolResult) error {
 	if item.Tool == nil {
 		return errors.New("tool invocation is absent")
 	}
@@ -49,6 +50,22 @@ func renderToolMarkdown(b *strings.Builder, item protocol.ArtifactItem) error {
 	}
 	b.WriteString("## Tool call\n\n### Call record\n\n")
 	writeMarkdownCode(b, fenceJSON, string(record))
+	if offload != nil && !offload.ModelOnly {
+		b.WriteString("### Result (text)\n\n")
+		writeMarkdownCode(b, fenceText, offload.Body)
+		return nil
+	}
+	if err := renderRecordedResult(b, result); err != nil {
+		return err
+	}
+	if offload != nil {
+		b.WriteString("### Model-visible text evidence\n\n")
+		writeMarkdownCode(b, fenceText, offload.Body)
+	}
+	return nil
+}
+
+func renderRecordedResult(b *strings.Builder, result jsontext.Value) error {
 	if len(result) == 0 {
 		b.WriteString("### Result\n\nNo result was recorded.\n\n")
 		return nil

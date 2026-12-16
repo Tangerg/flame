@@ -11,7 +11,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -84,7 +83,7 @@ func presentTrajectoryExport(result sessions.TrajectoryExport) (protocol.Session
 		Session: presentSession(result.Session),
 		Runs:    make([]protocol.RunRef, 0, len(snapshot.Runs)), Items: make([]protocol.Item, 0, len(snapshot.Items)),
 		Messages:         make([]jsontext.Value, 0, len(snapshot.Messages)),
-		ToolResults:      make([]protocol.ArtifactToolResult, 0, len(snapshot.ToolResults)),
+		ToolResults:      artifactToolResults(snapshot.Items, snapshot.ToolResults),
 		Plan:             presentPlanStepList(snapshot.Plan),
 		ModelInvocations: make([]protocol.ModelInvocation, 0, len(result.Evidence.ModelInvocations)),
 		ModelEndpoints:   make([]protocol.ModelEndpointInvocation, 0, len(result.Evidence.ModelEndpoints)),
@@ -113,22 +112,6 @@ func presentTrajectoryExport(result sessions.TrajectoryExport) (protocol.Session
 			return protocol.SessionTrajectory{}, err
 		}
 		out.Messages = append(out.Messages, encoded)
-	}
-	blobs := make(map[transcript.ToolResultID]transcript.ToolResultBlob, len(snapshot.ToolResults))
-	for _, blob := range snapshot.ToolResults {
-		blobs[blob.ID] = blob
-	}
-	for _, item := range snapshot.Items {
-		call, present := item.ToolCall()
-		invocation := call.Invocation
-		if !present || invocation.Offload == nil {
-			continue
-		}
-		blob := blobs[invocation.Offload.ID]
-		out.ToolResults = append(out.ToolResults, protocol.ArtifactToolResult{
-			ID: blob.ID.String(), ItemID: item.ID().String(),
-			Body: blob.Body, ModelOnly: invocation.Offload.ModelOnly, CreatedAt: blob.CreatedAt,
-		})
 	}
 	for _, row := range result.Evidence.ModelInvocations {
 		model, err := presentModelInvocation(row.RunID, row.Invocation)

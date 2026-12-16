@@ -63,9 +63,8 @@ func (p itemPrecondition) admit(item, current transcript.Item, found bool) (bool
 }
 
 func (t *TranscriptStore) writeItem(ctx context.Context, item transcript.Item, precondition itemPrecondition, blob *transcript.ToolResultBlob) error {
-	call, _ := item.ToolCall()
-	ref := call.Invocation.Offload
-	if (ref == nil) != (blob == nil) {
+	ref, hasRef := item.ToolResultRef()
+	if hasRef != (blob != nil) {
 		return fmt.Errorf("sqlite: history item %q requires its offload reference and body together", item.ID())
 	}
 	if blob != nil {
@@ -113,19 +112,15 @@ func (t *TranscriptStore) storedItem(ctx context.Context, itemID identity.ItemID
 		if err != nil {
 			return transcript.Item{}, false, fmt.Errorf("sqlite: inspect history item: %w", err)
 		}
-		snapshot, err := stored.snapshot()
+		item, err := stored.restore()
 		if err != nil {
 			return transcript.Item{}, false, err
-		}
-		item, err := transcript.RestoreItem(snapshot)
-		if err != nil {
-			return transcript.Item{}, false, fmt.Errorf("sqlite: decoded history item %q: %w", itemID, err)
 		}
 		return item, true, nil
 	})
 }
 
-func (t *TranscriptStore) writeToolResult(ctx context.Context, itemID identity.ItemID, ref *transcript.ToolResultRef, blob *transcript.ToolResultBlob) error {
+func (t *TranscriptStore) writeToolResult(ctx context.Context, itemID identity.ItemID, ref transcript.ToolResultRef, blob *transcript.ToolResultBlob) error {
 	if blob == nil {
 		return nil
 	}
@@ -160,7 +155,7 @@ func (t *TranscriptStore) Item(ctx context.Context, itemID identity.ItemID) (tra
 		if err := itemID.Validate(); err != nil {
 			return transcript.Item{}, false, fmt.Errorf("sqlite: history item: %w", err)
 		}
-		row := t.db.connection(ctx).QueryRowContext(ctx, `SELECT `+storedTranscriptColumns+`, b.body `+storedTranscriptFrom+`
+		row := t.db.connection(ctx).QueryRowContext(ctx, `SELECT `+visibleTranscriptColumns+` `+storedTranscriptFrom+`
 		  WHERE h.item_id = ?`, itemID)
 		item, err := scanTranscriptItem(row)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -200,13 +195,9 @@ func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.Ses
 			if err := rows.Scan(stored.fields()...); err != nil {
 				return nil, fmt.Errorf("sqlite: scan stored history item: %w", err)
 			}
-			snapshot, err := stored.snapshot()
+			item, err := stored.restore()
 			if err != nil {
 				return nil, err
-			}
-			item, err := transcript.RestoreItem(snapshot)
-			if err != nil {
-				return nil, fmt.Errorf("sqlite: decoded history item %q: %w", stored.ItemID, err)
 			}
 			out = append(out, item)
 		}
@@ -297,7 +288,7 @@ func (t *TranscriptStore) walkItems(ctx context.Context, filter string, args []a
 		if limit < 0 {
 			return errors.New("sqlite: history page limit must not be negative")
 		}
-		query := `SELECT h.seq, ` + storedTranscriptColumns + `, b.body ` + storedTranscriptFrom + ` WHERE (` + filter + `)`
+		query := `SELECT h.seq, ` + visibleTranscriptColumns + ` ` + storedTranscriptFrom + ` WHERE (` + filter + `)`
 		bound, direction := `h.seq > ?`, ``
 		if order == transcript.NewestFirst {
 			bound, direction = `h.seq < ?`, ` DESC`
@@ -318,14 +309,13 @@ func (t *TranscriptStore) walkItems(ctx context.Context, filter string, args []a
 		defer rows.Close()
 		for rows.Next() {
 			var stored storedTranscriptRow
-			var offloadedBody sql.NullString
 			var sequence int64
 			fields := append([]any{&sequence}, stored.fields()...)
-			fields = append(fields, &offloadedBody)
+			fields = append(fields, &stored.displayBody)
 			if err := rows.Scan(fields...); err != nil {
 				return fmt.Errorf("sqlite: scan history item: %w", err)
 			}
-			item, err := stored.materialize(offloadedBody)
+			item, err := stored.restore()
 			if err != nil {
 				return err
 			}

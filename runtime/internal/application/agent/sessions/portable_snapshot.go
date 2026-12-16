@@ -25,15 +25,9 @@ type PortableSnapshot struct {
 	Messages    []chat.Message
 	Items       []transcript.Item
 	Runs        []PortableRun
-	ToolResults []PortableToolResult
+	ToolResults []transcript.ToolResultBlob
 	Plan        []plan.Step
 	PlanSource  extension.ContributionSource
-}
-
-type PortableToolResult struct {
-	ItemID    identity.ItemID
-	Blob      transcript.ToolResultBlob
-	ModelOnly bool
 }
 
 type PortableSession struct {
@@ -101,8 +95,8 @@ func (p PortableSnapshot) CanonicalSnapshot() (Snapshot, error) {
 		HistorySnapshot: HistorySnapshot{
 			Session:     restoredSession,
 			Messages:    cloneSnapshotMessages(p.Messages),
-			Items:       append([]transcript.Item(nil), p.Items...),
-			ToolResults: make([]transcript.ToolResultBlob, 0, len(p.ToolResults)),
+			Items:       slices.Clone(p.Items),
+			ToolResults: slices.Clone(p.ToolResults),
 			Runs:        make([]run.Run, 0, len(p.Runs)),
 		},
 		Plan: slices.Clone(p.Plan), PlanSource: p.PlanSource,
@@ -143,9 +137,6 @@ func (p PortableSnapshot) CanonicalSnapshot() (Snapshot, error) {
 		}
 		snapshot.Runs = append(snapshot.Runs, restored)
 	}
-	if err := bindPortableToolResults(&snapshot, p.ToolResults); err != nil {
-		return Snapshot{}, fmt.Errorf("%w: %w", ErrInvalidPortableSnapshot, err)
-	}
 	if err := snapshot.Validate(); err != nil {
 		return Snapshot{}, fmt.Errorf("%w: %w", ErrInvalidPortableSnapshot, err)
 	}
@@ -164,43 +155,8 @@ func (p PortableSession) session() (session.Session, error) {
 	})
 }
 
-func bindPortableToolResults(snapshot *Snapshot, results []PortableToolResult) error {
-	items := make(map[identity.ItemID]int, len(snapshot.Items))
-	for index, item := range snapshot.Items {
-		if _, duplicate := items[item.ID()]; duplicate {
-			return fmt.Errorf("sessions: portable snapshot contains duplicate item %q", item.ID())
-		}
-		if call, present := item.ToolCall(); present && call.Invocation.Offload != nil {
-			return fmt.Errorf("sessions: portable item %q duplicates its tool-result binding", item.ID())
-		}
-		items[item.ID()] = index
-	}
-	for _, result := range results {
-		blob := result.Blob
-		index, found := items[result.ItemID]
-		if !found {
-			return fmt.Errorf("sessions: portable tool result %q references unknown item %q", blob.ID, result.ItemID)
-		}
-		item := &snapshot.Items[index]
-		itemSnapshot := item.Snapshot()
-		call, isToolCall := item.ToolCall()
-		if !isToolCall {
-			return fmt.Errorf("sessions: portable tool result %q references non-tool item %q", blob.ID, item.ID())
-		}
-		call.Invocation.Offload = &transcript.ToolResultRef{ID: blob.ID, ModelOnly: result.ModelOnly}
-		itemSnapshot.Body = call
-		restored, err := transcript.RestoreItem(itemSnapshot)
-		if err != nil {
-			return fmt.Errorf("sessions: bind portable tool result %q: %w", blob.ID, err)
-		}
-		*item = restored
-		snapshot.ToolResults = append(snapshot.ToolResults, blob)
-	}
-	return nil
-}
-
 func (s Snapshot) PortableSnapshot() (PortableSnapshot, error) {
-	if err := s.ValidateToolResults(); err != nil {
+	if err := s.Validate(); err != nil {
 		return PortableSnapshot{}, err
 	}
 	portable := PortableSnapshot{
@@ -215,28 +171,9 @@ func (s Snapshot) PortableSnapshot() (PortableSnapshot, error) {
 		},
 		Messages:    cloneSnapshotMessages(s.Messages),
 		Items:       slices.Clone(s.Items),
-		ToolResults: make([]PortableToolResult, 0, len(s.ToolResults)),
+		ToolResults: slices.Clone(s.ToolResults),
 		Plan:        slices.Clone(s.Plan), PlanSource: s.PlanSource,
 		Runs: make([]PortableRun, 0, len(s.Runs)),
-	}
-	blobs := make(map[transcript.ToolResultID]transcript.ToolResultBlob, len(s.ToolResults))
-	for _, blob := range s.ToolResults {
-		blobs[blob.ID] = blob
-	}
-	for index, item := range s.Items {
-		if call, present := item.ToolCall(); present && call.Invocation.Offload != nil {
-			portable.ToolResults = append(portable.ToolResults, PortableToolResult{
-				ItemID: item.ID(), Blob: blobs[call.Invocation.Offload.ID], ModelOnly: call.Invocation.Offload.ModelOnly,
-			})
-			call.Invocation.Offload = nil
-			projection := item.Snapshot()
-			projection.Body = call
-			projected, err := transcript.RestoreItem(projection)
-			if err != nil {
-				return PortableSnapshot{}, fmt.Errorf("sessions: project portable item %q: %w", item.ID(), err)
-			}
-			portable.Items[index] = projected
-		}
 	}
 	for _, run := range s.Runs {
 		ending, terminal := run.Ending()

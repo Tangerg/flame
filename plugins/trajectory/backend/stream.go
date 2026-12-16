@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -72,27 +71,11 @@ func readSessionSnapshot(ctx context.Context, id plugin.DocumentIdentity, read f
 	if plugin.IdentifyDocument(body) != id {
 		return archive, errors.New("trajectory: original snapshot digest mismatch")
 	}
-	numbers, _ := json.GetOption(framevalue.Numbers(), json.WithUnmarshalers)
-	decoders := json.JoinUnmarshalers(numbers, json.UnmarshalFromFunc(decodeOpaqueNull))
-	if err := json.Unmarshal(body, &archive, json.RejectUnknownMembers(true), json.WithUnmarshalers(decoders)); err != nil {
+	if err := json.Unmarshal(body, &archive, json.RejectUnknownMembers(true), framevalue.Numbers()); err != nil {
 		return archive, err
 	}
 	if archive.Version != protocol.SessionArtifactVersion {
 		return archive, fmt.Errorf("trajectory: unsupported archive version %d", archive.Version)
 	}
 	return archive, nil
-}
-
-// A present JSON null result is evidence; nil would instead be omitted by the
-// public invocation codec and incorrectly read as an unrecorded result.
-func decodeOpaqueNull(decoder *jsontext.Decoder, target *any) error {
-	if decoder.PeekKind() != 'n' {
-		return errors.ErrUnsupported
-	}
-	value, err := decoder.ReadValue()
-	if err != nil {
-		return err
-	}
-	*target = value.Clone()
-	return nil
 }

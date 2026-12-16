@@ -28,8 +28,10 @@ range. Use a complete trajectory export for a single consistent document.
 The [Runtime guide](../../runtime/README.md#portable-session-transfer)
 describes size limits and busy-Session refusals. The
 [Markdown renderer](backend/markdown.go) reads ranges of one captured
-archive. Runtime verifies the complete output before returning it. Removing
-the renderer leaves portable JSON available.
+portable JSON archive. It renders complete text in place of offloaded
+previews and preserves model-only text alongside the recorded result.
+Runtime verifies the complete output before returning it. Removing the
+renderer leaves portable JSON available.
 
 Use the installed commands in the graphical client or type
 `/export <markdown|json> [filename]` and `/import <path>` in the terminal.

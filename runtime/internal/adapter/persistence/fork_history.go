@@ -93,11 +93,7 @@ func (f forkHistory) restore(checkout string) (sessions.HistorySnapshot, *plan.R
 		history.Runs = append(history.Runs, value)
 	}
 	for _, item := range f.Items {
-		snapshot, err := item.snapshot()
-		if err != nil {
-			return sessions.HistorySnapshot{}, nil, err
-		}
-		value, err := transcript.RestoreItem(snapshot)
+		value, err := item.restore()
 		if err != nil {
 			return sessions.HistorySnapshot{}, nil, err
 		}

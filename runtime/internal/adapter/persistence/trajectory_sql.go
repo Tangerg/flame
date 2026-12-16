@@ -115,7 +115,7 @@ func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.Tr
 			return sessions.TrajectoryEndpoint{Observation: value}, err
 		}
 	case sessions.TrajectoryKindItem:
-		query = `SELECT ` + storedTranscriptColumns + `, b.body ` + storedTranscriptFrom + ` WHERE h.item_id`
+		query = `SELECT ` + visibleTranscriptColumns + ` ` + storedTranscriptFrom + ` WHERE h.item_id`
 		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
 			value, err := scanTranscriptItem(row)
 			return sessions.TrajectoryItem{Item: value}, err

@@ -10,7 +10,7 @@ import (
 )
 
 func renderSessionMarkdown(session protocol.ArtifactSession, items []protocol.ArtifactItem, toolResults []protocol.ArtifactToolResult) (string, error) {
-	modelText, err := modelTextByItem(items, toolResults)
+	offloads, err := offloadsByItem(items, toolResults)
 	if err != nil {
 		return "", err
 	}
@@ -27,13 +27,13 @@ func renderSessionMarkdown(session protocol.ArtifactSession, items []protocol.Ar
 		fmt.Fprintf(&b, "- model: `%s`\n", session.Model)
 	}
 	b.WriteString("\n")
-	if err := renderSessionItems(&b, items, modelText); err != nil {
+	if err := renderSessionItems(&b, items, offloads); err != nil {
 		return "", err
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n", nil
 }
 
-func renderSessionItems(b *strings.Builder, items []protocol.ArtifactItem, modelText map[string]protocol.ArtifactToolResult) error {
+func renderSessionItems(b *strings.Builder, items []protocol.ArtifactItem, offloads map[string]*protocol.ArtifactToolResult) error {
 	for _, item := range items {
 		switch item.Type {
 		case protocol.ItemTypeUserMessage:
@@ -45,12 +45,8 @@ func renderSessionItems(b *strings.Builder, items []protocol.ArtifactItem, model
 				fmt.Fprintf(b, "> _(reasoning)_ %s\n\n", item.Text)
 			}
 		case protocol.ItemTypeToolCall:
-			if err := renderToolMarkdown(b, item); err != nil {
+			if err := renderToolMarkdown(b, item, offloads[item.ID]); err != nil {
 				return fmt.Errorf("trajectory: render tool item %q: %w", item.ID, err)
-			}
-			if evidence, present := modelText[item.ID]; present {
-				b.WriteString("### Model-visible text evidence\n\n")
-				writeMarkdownCode(b, fenceText, evidence.Body)
 			}
 		case protocol.ItemTypeQuestion:
 			if item.Question != nil {

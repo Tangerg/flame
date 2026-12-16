@@ -104,6 +104,10 @@ func NewResult(value any) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", errInvalidResult, err)
 	}
+	// A native string has no member order or number spelling to normalize.
+	if _, text := value.(string); text {
+		return Result{raw: string(encoded)}, nil
+	}
 	return ParseResult(encoded)
 }
 
@@ -130,16 +134,7 @@ func (r Result) Any() any {
 	return value
 }
 
-func (r Result) String() (string, bool) {
-	if r.Canonical()[0] != '"' {
-		return "", false
-	}
-	var value string
-	if err := json.Unmarshal([]byte(r.Canonical()), &value); err != nil {
-		return "", false
-	}
-	return value, true
-}
+func (r Result) IsText() bool { return r.Canonical()[0] == '"' }
 
 func (r Result) Canonical() string {
 	if r.raw == "" {

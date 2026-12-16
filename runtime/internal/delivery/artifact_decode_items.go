@@ -12,7 +12,7 @@ import (
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 )
 
-func portableItemFromArtifact(sessionID identity.SessionID, path string, artifact protocol.ArtifactItem) (transcript.Item, error) {
+func portableItemFromArtifact(sessionID identity.SessionID, path string, artifact protocol.ArtifactItem, refs map[identity.ItemID]transcript.ToolResultRef) (transcript.Item, error) {
 	status, known := itemStatuses.domain(artifact.Status)
 	if !known {
 		return transcript.Item{}, invalidArtifact(path+".status", "unknown value %q", artifact.Status)
@@ -39,6 +39,14 @@ func portableItemFromArtifact(sessionID identity.SessionID, path string, artifac
 	body, err := portableItemBody(kind, path, artifact)
 	if err != nil {
 		return transcript.Item{}, err
+	}
+	if ref, ok := refs[itemID]; ok {
+		call, isTool := body.(transcript.ToolCallBody)
+		if !isTool {
+			return transcript.Item{}, invalidArtifact(path, "only a tool call can own tool result %q", ref.ID)
+		}
+		call.Invocation.Offload = &ref
+		body = call
 	}
 	snapshot.Body = body
 	if kind == transcript.ToolCall {

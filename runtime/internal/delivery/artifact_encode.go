@@ -14,6 +14,24 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func artifactToolResults(items []transcript.Item, results []transcript.ToolResultBlob) []protocol.ArtifactToolResult {
+	blobs := make(map[transcript.ToolResultID]transcript.ToolResultBlob, len(results))
+	for _, blob := range results {
+		blobs[blob.ID] = blob
+	}
+	out := make([]protocol.ArtifactToolResult, 0, len(results))
+	for _, item := range items {
+		if ref, ok := item.ToolResultRef(); ok {
+			blob := blobs[ref.ID]
+			out = append(out, protocol.ArtifactToolResult{
+				ID: ref.ID.String(), ItemID: item.ID().String(),
+				Body: blob.Body, ModelOnly: ref.ModelOnly, CreatedAt: blob.CreatedAt,
+			})
+		}
+	}
+	return out
+}
+
 func artifactFromPortable(portable sessions.PortableSnapshot) (protocol.SessionArtifact, error) {
 	messages := make([]jsontext.Value, 0, len(portable.Messages))
 	for _, message := range portable.Messages {
@@ -36,13 +54,6 @@ func artifactFromPortable(portable sessions.PortableSnapshot) (protocol.SessionA
 	for _, item := range portable.Items {
 		items = append(items, artifactItemFromTranscript(item))
 	}
-	toolResults := make([]protocol.ArtifactToolResult, 0, len(portable.ToolResults))
-	for _, result := range portable.ToolResults {
-		toolResults = append(toolResults, protocol.ArtifactToolResult{
-			ID: result.Blob.ID.String(), ItemID: result.ItemID.String(),
-			Body: result.Blob.Body, ModelOnly: result.ModelOnly, CreatedAt: result.Blob.CreatedAt,
-		})
-	}
 	var source *extension.ContributionSource
 	if portable.PlanSource != (extension.ContributionSource{}) {
 		source = new(portable.PlanSource)
@@ -55,7 +66,7 @@ func artifactFromPortable(portable sessions.PortableSnapshot) (protocol.SessionA
 		Plan: archivedPlan, PlanSource: source,
 		Version:  protocol.SessionArtifactVersion,
 		Session:  artifactSessionFromPortable(portable.Session),
-		Messages: messages, Runs: runs, Items: items, ToolResults: toolResults,
+		Messages: messages, Runs: runs, Items: items, ToolResults: artifactToolResults(portable.Items, portable.ToolResults),
 	}, nil
 }
 

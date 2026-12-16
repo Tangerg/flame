@@ -53,23 +53,18 @@ func (r ToolResultRef) ValidateResult(result *tool.Result) error {
 	if result == nil {
 		return errors.New("transcript: offloaded Tool result is absent")
 	}
-	if _, textual := result.String(); !r.ModelOnly && !textual {
+	if !r.ModelOnly && !result.IsText() {
 		return errors.New("transcript: offloaded Tool result preview is not text")
 	}
 	return nil
 }
 
-func (r ToolResultRef) HydrateResult(result *tool.Result, body string) (tool.Result, error) {
-	if err := r.ValidateResult(result); err != nil {
-		return tool.Result{}, err
+func (i Item) ToolResultRef() (ToolResultRef, bool) {
+	call, ok := i.body.(ToolCallBody)
+	if !ok || call.Invocation.Offload == nil {
+		return ToolResultRef{}, false
 	}
-	if body == "" {
-		return tool.Result{}, errors.New("transcript: offloaded Tool result body is absent")
-	}
-	if r.ModelOnly {
-		return *result, nil
-	}
-	return tool.NewResult(body)
+	return *call.Invocation.Offload, true
 }
 
 type ToolResultOffload struct {
