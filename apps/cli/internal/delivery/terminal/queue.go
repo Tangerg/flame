@@ -11,6 +11,9 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -48,32 +51,65 @@ func (q *queueView) HeightForWidth(width int) int {
 	return min(len(q.snapshot.Waiting())+1, queueMaxRows)
 }
 
-func (q *queueView) Draw(view grid.View) {
+func (a *app) queuePanel() scene.Element {
+	type queueFrame struct {
+		session *sessionContextLease
+		rows    []authoring.QueueEntryID
+	}
+	var shown scene.Snapshot[queueFrame]
+	return scene.NewElement(scene.ElementConfig{
+		Measure: layout.MeasureRows(a.queueView.HeightForWidth),
+		Paint: func(frame scene.Frame) {
+			rows := a.queueView.draw(frame.View, firstKey(a.keys.application, manageQueue))
+			shown.Stage(frame, queueFrame{a.lifecycle.state.context, rows})
+		},
+		Handle: func(event scene.Event) scene.EventResult {
+			mouse, ok := event.Input().(input.Mouse)
+			if !ok || !mouse.Presses(input.ButtonLeft) {
+				return event.Result(false)
+			}
+			panel, ok := event.Read(&shown)
+			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() != nil {
+				return event.Result(true)
+			}
+			if i := mouse.Pos.Y - 1; i >= 0 && i < len(panel.rows) {
+				a.queueEditor.editWaiting(panel.rows[i])
+			} else {
+				a.queueEditor.ShowQueue()
+			}
+			return event.Result(true)
+		},
+	})
+}
+
+func (q *queueView) draw(view grid.View, shortcut string) []authoring.QueueEntryID {
 	width, height := view.Size()
 	waiting := q.snapshot.Waiting()
 	if width < queueMinWidth || height <= 0 || len(waiting) == 0 {
-		return
+		return nil
 	}
 	header := q.glyphs.Expanded + " Queue"
-	view.Text(0, 0, header, q.theme.Heading)
-	count := fmt.Sprintf("%d queued", len(waiting))
-	if text.Width(header)+text.Width(count)+2 <= width {
-		view.Text(width-text.Width(count), 0, count, q.theme.Subtle)
+	var hint string
+	if shortcut != "" {
+		hint = shortcut + " manage"
 	}
+	kit.Split{Start: text.Of(header, q.theme.Heading), End: text.Of(hint, q.theme.Muted)}.Draw(view)
 
 	capacity := height - 1
 	visible := min(capacity, len(waiting))
 	if len(waiting) > capacity && capacity > 1 {
 		visible--
 	}
+	rows := make([]authoring.QueueEntryID, visible)
 	for index := range visible {
 		entry := waiting[index]
+		rows[index] = entry.ID
 		style, marker := q.theme.Muted, q.glyphs.Free
 		if index == 0 {
 			style, marker = q.theme.Accent, q.glyphs.Marker
 		}
 		view.Text(0, index+1, q.glyphs.Vertical.String(), q.theme.Divider)
-		label := fmt.Sprintf("%s %d. %s", marker, index+1, queueEntryLabel(entry))
+		label := fmt.Sprintf("%s %d. %s", marker, index+1, statusLineText(queueEntryLabel(entry)))
 		text.Of(label, style).Truncate(max(width-2, 1), q.glyphs.Ellipsis).Draw(view, 2, index+1)
 	}
 	if visible < capacity && visible < len(waiting) {
@@ -82,6 +118,7 @@ func (q *queueView) Draw(view grid.View) {
 		view.Text(0, row, q.glyphs.Vertical.String(), q.theme.Divider)
 		view.Text(2, row, fmt.Sprintf("%s %d more", q.glyphs.Ellipsis, remaining), q.theme.Subtle)
 	}
+	return rows
 }
 
 func queueEntryLabel(entry authoring.QueueEntry) string {

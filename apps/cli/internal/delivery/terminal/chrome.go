@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"image"
 	"path"
 	"strconv"
 	"strings"
@@ -15,6 +16,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -360,16 +363,64 @@ func (s *statusView) Reset() {
 	*s = statusView{theme: s.theme, glyphs: s.glyphs, doing: idleActivity, problem: s.problem}
 }
 
-func (s *statusView) HeightForWidth(int) int { return 1 }
+func (a *app) statusPanel() scene.Element {
+	type statusFrame struct {
+		session      *sessionContextLease
+		run, segment string
+		stop, usage  image.Rectangle
+	}
+	var shown scene.Snapshot[statusFrame]
+	canStop := func() bool {
+		current := a.runs.conversation()
+		return current.Phase() == conversation.Running && current.RunID() != "" &&
+			!a.runs.cancelPending() && !a.prompts.answering() && !a.operations.Active(inputPreparationOperation)
+	}
+	return scene.NewElement(scene.ElementConfig{
+		Paint: func(frame scene.Frame) {
+			w, _ := frame.Size()
+			panel := statusFrame{session: a.lifecycle.state.context}
+			if a.settings.UI.Mouse && w >= 24 && canStop() {
+				const label = "[stop]"
+				panel.run, panel.segment = a.runs.conversation().RunID(), a.runs.conversation().SegmentID()
+				panel.stop = grid.Area(w-len(label), 0, len(label), 1)
+				frame.Text(panel.stop.Min.X, 0, label, a.status.theme.Danger)
+				w = panel.stop.Min.X - 2
+			}
+			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)))
+			shown.Stage(frame, panel)
+		},
+		Handle: func(event scene.Event) scene.EventResult {
+			mouse, ok := event.Input().(input.Mouse)
+			if !ok || !mouse.Presses(input.ButtonLeft) {
+				return event.Result(false)
+			}
+			panel, ok := event.Read(&shown)
+			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() != nil {
+				return event.Result(true)
+			}
+			switch {
+			case mouse.Pos.In(panel.stop):
+				// A queued turn may have started since this button was drawn.
+				current := a.runs.conversation()
+				if canStop() && panel.run == current.RunID() && panel.segment == current.SegmentID() {
+					a.runs.cancel()
+				}
+			case mouse.Pos.In(panel.usage):
+				a.runCommand("usage", "", func() {})
+			}
+			return event.Result(true)
+		},
+	})
+}
 
-func (s *statusView) Draw(view grid.View) {
+func (s *statusView) draw(view grid.View) image.Rectangle {
 	width, height := view.Size()
 	if width <= 0 || height <= 0 {
-		return
+		return image.Rectangle{}
 	}
 	if s.problem != "" {
 		kit.Label{Text: statusLineText(s.problem), Style: s.theme.Danger, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
-		return
+		return image.Rectangle{}
 	}
 	if s.phase == statusActive {
 		status := s.status
@@ -388,17 +439,24 @@ func (s *statusView) Draw(view grid.View) {
 		rightWidth := text.Width(right)
 		if right == "" || rightWidth > space {
 			status.Draw(view)
-			return
+			return image.Rectangle{}
 		}
 		status.Draw(view.Sub(grid.Area(0, 0, width-rightWidth-2, 1)))
-		view.Text(width-rightWidth, 0, right, s.theme.Subtle)
-		return
+		view.Text(width-rightWidth, 0, right, s.theme.Muted)
+		start := width - rightWidth
+		if descendants != "" {
+			start += text.Width(descendants) + 2
+		}
+		return grid.Area(start, 0, max(0, width-start), 1)
 	}
 	style := outcomeStyle(s.theme, s.outcome.Status)
 	if s.phase == statusFailed {
 		style = s.theme.Danger
 	}
 	left := statusLineText(s.doing)
+	if s.outcome.Status != "" {
+		left = s.glyphs.Taken + " " + left
+	}
 	usage, compact, context := format.Usage(s.usage), compactUsageLabel(s.usage), contextLabel(s.contextTokens)
 	var right string
 	for _, detail := range []string{
@@ -409,7 +467,9 @@ func (s *statusView) Draw(view grid.View) {
 			break
 		}
 	}
-	kit.Split{Start: text.Of(left, style), End: text.Of(right, s.theme.Subtle), Gap: 2, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
+	kit.Split{Start: text.Of(left, style), End: text.Of(right, s.theme.Muted), Gap: 2, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
+	used := text.Width(right)
+	return grid.Area(width-used, 0, used, 1)
 }
 
 func outcomeStyle(theme kit.Theme, outcome runoutcome.Kind) grid.Style {

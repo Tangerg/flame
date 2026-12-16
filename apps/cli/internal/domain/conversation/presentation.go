@@ -68,6 +68,7 @@ type Block struct {
 	DroppedMessages int
 	Attachments     []authoring.Attachment
 	Images          []InlineImage
+	UserPrompt      string
 	Text            string
 	Question        *Question
 	Tool            *ToolCall
@@ -106,7 +107,8 @@ func (b Block) Clone() Block {
 func (b Block) Equal(other Block) bool {
 	if b.ID != other.ID || b.RunID != other.RunID || b.Status != other.Status || b.Kind != other.Kind ||
 		!b.CreatedAt.Equal(other.CreatedAt) || b.Redacted != other.Redacted || b.DroppedMessages != other.DroppedMessages ||
-		b.Text != other.Text || !slices.Equal(b.Attachments, other.Attachments) || !equalInlineImages(b.Images, other.Images) {
+		b.Text != other.Text || b.UserPrompt != other.UserPrompt ||
+		!slices.Equal(b.Attachments, other.Attachments) || !equalInlineImages(b.Images, other.Images) {
 		return false
 	}
 	return equalOptionalValue(b.Question, other.Question) && equalOptionalValue(b.Tool, other.Tool)

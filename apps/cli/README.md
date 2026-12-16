@@ -89,6 +89,7 @@ Both `/` and the command palette show the configured shortcuts.
 | Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the running segment. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
+| Complete a previous prompt | When a dim suffix and `[right]` appear, press `Right` to insert the suggestion at the end of the line. Undo with `Ctrl+_`. |
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` to return to the original draft. Exiting while previewing also preserves that draft. |
 | Search prompt history | Use `Alt+R` while writing, or run `/history`. With a draft, `Enter` previews a result and `Esc` restores your original text, files and caret. Editing or sending accepts the preview. An empty composer loads the result directly. |
 | Add files | `Alt+O` or `/attach` searches local files. Choose one to insert at the caret, or run `/attach <path>`. |
@@ -101,6 +102,18 @@ Both `/` and the command palette show the configured shortcuts.
 
 Click the approval mode, model, attachment control, Multiline label or latest hint on
 the bottom edge of the composer to use that action.
+The model chooser marks the current provider and model and previews the
+selected catalog entry when there is room.
+
+Inline suggestions come from single-line prompts in the current transcript.
+They exclude attachments and commands. Only the text you accept enters the
+draft, autosave and outgoing request. Suggestions make no model calls.
+Drafts longer than six lines show line numbers as you scroll.
+
+While a Run is active, click `[stop]` to request cancellation and keep your
+draft. The final status comes from Runtime. Click the Queue heading to manage
+waiting prompts or a row to edit that prompt. Click token counts or cost to
+inspect Runtime usage.
 
 Completions follow the caret. Wait for the new selection to appear before
 accepting a suggestion or acting on a search result, queued prompt, run
@@ -142,6 +155,8 @@ An automatically discovered workspace file cannot bind voice input.
 ### Reading
 
 Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
+On taller terminals the picker previews the question, latest reply and tool
+call count for the highlighted turn.
 At 120 columns and 17 rows or more, the sidebar shows the plan and recent
 turns. Click a prompt to read it, or click the heading to search. Toggle
 the sidebar with `F6` or `/sidebar`. Click the plan in either layout, press
@@ -155,14 +170,23 @@ Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
 `Shift+Left` and `Shift+Right` for user turns, `Alt+Left` and `Alt+Right` to
 align the previous or next turn at the top, and `Ctrl+K` and `Ctrl+J` for
 individual lines without changing the selection. `Left` and `Right` fold and
-unfold tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
+unfold long prompts, tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
 blocks. `Ctrl+O` toggles tool details independently.
 `Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
 `Alt+M` for Markdown source and `Alt+C` to copy selected text or the current
 entry. `Alt+Y` copies a command, path or entry IDs. `Alt+Q` inserts a Markdown
-quote into your draft and returns to the composer. Undo with `Ctrl+_`.
-Quoting is unavailable while a decision is parked. `Ctrl+F`
-opens search. `F3` and `Shift+F3` move between matches and show the current
+quote into your draft and returns to the composer. Select a user prompt and
+press `Alt+U` to insert its original text at the caret without attaching files.
+Undo either edit with `Ctrl+_`. The lower edge of the composer also offers
+actions for the selected entry. Quoting and reusing text are unavailable
+while a decision is parked.
+
+Sent prompts over six lines start folded. Reasoning opens during streaming
+and folds on completion unless you are reading, searching or have chosen
+the fold state. The full reader and copy action include the entire entry.
+Collapsed tools can show the latest output while running or a failure detail.
+`Ctrl+F` opens search and reveals folded prompts and reasoning.
+`F3` and `Shift+F3` move between matches and show the current
 position. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 `Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
 

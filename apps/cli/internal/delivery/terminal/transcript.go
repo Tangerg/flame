@@ -53,6 +53,7 @@ const (
 	halfPageDown     keymap.Action = "half-page-down"
 	copyMetadata     keymap.Action = "copy-metadata"
 	quoteSelection   keymap.Action = "quote-selection"
+	reusePrompt      keymap.Action = "reuse-prompt"
 	toggleFolds      keymap.Action = "toggle-folds"
 	openSource       keymap.Action = "open-markdown-source"
 	toggleReasoning  keymap.Action = "toggle-reasoning"
@@ -143,6 +144,14 @@ func (t *transcriptView) mount(pane *scene.Group) {
 
 func (t *transcriptView) Draw(frame scene.Frame) {
 	window := t.surface.Draw(frame)
+	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
+		_, height := frame.Size()
+		bar := kit.Scrollbar{Total: window.Content.Height(), Window: height,
+			Offset: window.BodyFrom - window.Content.StartRow(), Theme: t.theme, Glyphs: t.glyphs}
+		if bar.Needed() {
+			bar.Draw(frame.View.Sub(grid.Area(0, 0, 1, height)))
+		}
+	}
 	t.paintSelectionMarker(window)
 }
 
@@ -160,7 +169,7 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 		style = t.theme.Accent
 	}
 	for row := visible.Min.Y; row < visible.Max.Y; row++ {
-		window.Body.Text(0, row, t.glyphs.Vertical.String(), style)
+		window.Body.Text(1, row, t.glyphs.Vertical.String(), style)
 	}
 }
 
@@ -272,12 +281,13 @@ func transcriptKeys(vim bool) *keymap.Map {
 	keys.Bind(base.Copy, input.Alt.Rune('c'))
 	keys.Bind(copyMetadata, input.Alt.Rune('y'))
 	keys.Bind(quoteSelection, input.Alt.Rune('q'))
+	keys.Bind(reusePrompt, input.Alt.Rune('u'))
 	keys.Bind(openSource, input.Alt.Rune('m'))
 	keys.Bind(openReader, input.Chord{Code: input.Character, Rune: 'v'})
 	keys.Bind(transcriptPrompt, input.Chord{Code: input.Tab})
 	keys.Bind(transcriptPrompt, input.Chord{Code: input.Character, Rune: ' '})
 	keys.Bind(commandPalette, input.Chord{Code: input.Character, Rune: '?'})
-	for _, action := range []keymap.Action{toggleDetails, toggleFolds, toggleReasoning, openSource, openReader, transcriptPrompt, commandPalette, searchTranscript, base.Copy, copyMetadata, quoteSelection} {
+	for _, action := range []keymap.Action{toggleDetails, toggleFolds, toggleReasoning, openSource, openReader, transcriptPrompt, commandPalette, searchTranscript, base.Copy, copyMetadata, quoteSelection, reusePrompt} {
 		keys.SetPressOnly(action, true)
 	}
 	return keys

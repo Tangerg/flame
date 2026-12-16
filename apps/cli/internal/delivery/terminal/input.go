@@ -179,7 +179,7 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 	if !ok || !key.Down() || !a.shell.PromptFocused() {
 		return false
 	}
-	if a.completion.popup.Handle(key) {
+	if a.completion.popup.Handle(key) || a.prompt.acceptSuggestion(key) {
 		return true
 	}
 	if key.Mods != 0 {
@@ -208,12 +208,33 @@ func (a *app) focusPrompt() bool {
 }
 
 func (a *app) handleTranscriptInput(event input.Event) bool {
-	parked := a.prompts.parked()
-	var action keymap.Action
 	if key, ok := event.(input.Key); ok && key.Down() {
 		a.transcript.selection.Done()
-		action, _ = a.transcript.keys.ActionFor(key)
+		if action, found := a.transcript.keys.ActionFor(key); found {
+			return a.handleTranscriptAction(action)
+		}
 	}
+	if parked := a.prompts.parked(); parked != nil {
+		if key, ok := event.(input.Key); ok && key.Down() && key.Is(input.Tab, input.Shift) {
+			a.prompts.returnToForm(parked)
+			return true
+		}
+		return isPromptTextEvent(event)
+	}
+	if a.settings.UI.VimMode {
+		return isPromptTextEvent(event)
+	}
+	if isPromptTextEvent(event) {
+		if !a.focusPrompt() {
+			return true
+		}
+		return a.composer.Controller().Handle(event)
+	}
+	return false
+}
+
+func (a *app) handleTranscriptAction(action keymap.Action) bool {
+	parked := a.prompts.parked()
 	switch action {
 	case searchTranscript, nextMatch, previousMatch:
 		return a.handleSessionAction(action)
@@ -237,6 +258,13 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 			a.quoteSelection()
 		}
 		return true
+	case reusePrompt:
+		if parked == nil {
+			if user, ok := a.transcript.userTurn(a.transcript.selectedID()); ok && user.prompt != "" && a.focusPrompt() {
+				a.composer.Controller().Insert(user.prompt)
+			}
+		}
+		return true
 	case openSource:
 		if block, ok := a.transcript.selectedBlock().(*markdownBlock); ok {
 			a.openTranscriptReader(readerDocument{
@@ -251,24 +279,6 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 		}
 		a.OpenReader()
 		return true
-	case "":
-		if parked != nil {
-			if key, ok := event.(input.Key); ok && key.Down() && key.Is(input.Tab, input.Shift) {
-				a.prompts.returnToForm(parked)
-				return true
-			}
-			return isPromptTextEvent(event)
-		}
-		if a.settings.UI.VimMode {
-			return isPromptTextEvent(event)
-		}
-		if isPromptTextEvent(event) {
-			if !a.focusPrompt() {
-				return true
-			}
-			return a.composer.Controller().Handle(event)
-		}
-		return false
 	default:
 		return a.transcript.Do(action)
 	}

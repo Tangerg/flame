@@ -21,7 +21,23 @@ func matchCount(count int) string {
 	return fmt.Sprintf("%d matches", count)
 }
 
-func (t *transcriptView) Find(query string) { t.search.Find(t.content, strings.TrimSpace(query)) }
+func (t *transcriptView) Find(query string) {
+	query = strings.TrimSpace(query)
+	if query != "" {
+		// Search indexes displayed rows. Include the full prompt and reasoning,
+		// while leaving tool output under the reader's control.
+		for _, id := range t.content.BlockIDs() {
+			entry := t.entries[id]
+			switch entry.content.(type) {
+			case *markdownBlock, *userMessageBlock:
+				if entry.setDisclosure(disclosureExpanded) {
+					t.projectEntry(id)
+				}
+			}
+		}
+	}
+	t.search.Find(t.content, query)
+}
 
 type findDialog struct {
 	dialog *base.Dialog

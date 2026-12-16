@@ -30,6 +30,9 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *toolBl
 		if previous.isSelected(oldID) && previous.keepsSelection() {
 			t.content.SetCurrent(id)
 		}
+		if message, ok := old.content.(*markdownBlock); ok && message.details == disclosureStreaming {
+			continue
+		}
 		if current.setDisclosure(old.disclosure()) {
 			t.projectEntry(id)
 		}
@@ -50,6 +53,9 @@ func snapshotTranscriptBlock(block grid.Drawable) grid.Drawable {
 		return value.view()
 	case *questionBlock:
 		return newQuestionBlock(value.theme, value.glyphs, value.question)
+	case *userMessageBlock:
+		copied := *value
+		return &copied
 	case *markdownBlock:
 		copied := *value
 		return &copied

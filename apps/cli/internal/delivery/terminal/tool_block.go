@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -123,6 +124,12 @@ func (t *toolBlock) view() kit.Stack {
 		if first != last {
 			header.label += "  " + t.glyphs.Ellipsis + "  " + statusLineText(last)
 		}
+		for i := range t.rows {
+			if call := t.rows[i].call; call.Status == conversation.ToolError {
+				header.preview = toolPreview(call)
+				break
+			}
+		}
 	}
 	return t.section(header, details, t.expanded)
 }
@@ -131,7 +138,22 @@ func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
 	if open && row.expandable() && row.body == nil {
 		row.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Syntax: t.syntax}, row.sections, inlineToolDetail)
 	}
-	return t.section(t.rowHeader(row), row.body, open)
+	header := t.rowHeader(row)
+	if !open {
+		header.preview = toolPreview(row.call)
+	}
+	return t.section(header, row.body, open)
+}
+
+func toolPreview(call conversation.ToolCall) string {
+	if call.Status == conversation.ToolError && call.Problem != nil {
+		return statusLineText(failure.String(call.Problem))
+	}
+	if call.Status != conversation.ToolRunning && call.Status != conversation.ToolError && (call.ExitCode == nil || *call.ExitCode == 0) {
+		return ""
+	}
+	output := strings.TrimSpace(call.Output)
+	return statusLineText(output[strings.LastIndexAny(output, "\n\r")+1:])
 }
 
 func (t *toolBlock) section(header toolHeader, details kit.Stack, open bool) kit.Stack {
@@ -143,13 +165,18 @@ func (t *toolBlock) section(header toolHeader, details kit.Stack, open bool) kit
 		}
 		disclosure.Details = details
 	}
-	return kit.Stack{kit.Indent{Body: disclosure, Left: toolContentInset, Rule: t.glyphs.Vertical, RuleStyle: header.style}, kit.Gap(1)}
+	body := kit.Stack{disclosure}
+	if header.preview != "" {
+		line := kit.Label{Text: header.preview, Style: t.theme.Muted, Ellipsis: t.glyphs.Ellipsis}
+		body = append(body, kit.Indent{Body: line, Left: toolContentInset})
+	}
+	return kit.Stack{kit.Indent{Body: body, Left: toolContentInset, Rule: t.glyphs.Vertical, RuleStyle: header.style}, kit.Gap(1)}
 }
 
 type toolHeader struct {
-	label, status string
-	style         grid.Style
-	expandable    bool
+	label, status, preview string
+	style                  grid.Style
+	expandable             bool
 }
 
 func (t *toolBlock) rowHeader(row *toolRow) toolHeader {

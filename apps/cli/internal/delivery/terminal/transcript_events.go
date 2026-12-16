@@ -67,6 +67,9 @@ func (t *transcriptView) begin(block conversation.Block) error {
 		return err
 	}
 	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.glyphs, t.look, speaker, block.Kind)}
+	if block.Kind == conversation.BlockReasoning {
+		live.block.details = disclosureStreaming
+	}
 	if err := document.Append([]byte(block.Text)); err != nil {
 		return err
 	}
@@ -145,6 +148,12 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 	if err := live.document.Finish(block.Text); err != nil {
 		return err
 	}
+	if live.block.details == disclosureStreaming {
+		live.block.details = disclosureCollapsed
+		if t.keepsSelection() || t.search.Query() != "" || block.Status == conversation.BlockStatusIncomplete {
+			live.block.details = disclosureExpanded
+		}
+	}
 	if err := live.prepare(live.document.Snapshot()); err != nil {
 		return err
 	}
@@ -161,6 +170,9 @@ func (t *transcriptView) rejectLivePresentation() {
 	for id, live := range t.textStreams {
 		if err := live.document.End(context.Canceled); err != nil {
 			panic(err)
+		}
+		if live.block.details == disclosureStreaming {
+			live.block.details = disclosureExpanded
 		}
 		if err := live.prepare(live.document.Snapshot()); err != nil {
 			panic(err)

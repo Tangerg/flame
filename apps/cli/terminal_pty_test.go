@@ -324,6 +324,41 @@ func TestInteractiveEscapeKeepsTheRunAndFollowUp(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
+	requirePTY(t)
+	provider, dispatched := runtimefixture.HoldModelCall(t)
+	hosted := startTestRuntime(t, provider)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "inspect this\r")
+	select {
+	case <-dispatched:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the initial request did not reach the provider")
+	}
+	waitForVisibleTerminalText(t, session, "enter queue", "[stop]")
+	writeTerminalInput(t, session, "review later\r")
+	waitForVisibleTerminalText(t, session, "1 queued", "Ask flame")
+	writeTerminalInput(t, session, "unfinished text")
+	screen := waitForVisibleTerminalText(t, session, "1. review later", "unfinished text")
+	clickTerminalLabel(t, session, screen, "review later")
+	waitForVisibleTerminalText(t, session, "Editing queued prompt", "review later")
+	writeTerminalInput(t, session, " today\r")
+	waitForVisibleTerminalText(t, session, "queued prompt updated", "review later today")
+	writeTerminalInput(t, session, "x")
+	screen = waitForVisibleTerminalText(t, session, "[stop]", "❯ unfinished text", "enter queue")
+	clickTerminalLabel(t, session, screen, "[stop]")
+	// The provider never acknowledged a result for the dispatched call.
+	waitForVisibleTerminalText(t, session, "lost", "❯ unfinished text", "enter send")
+	snapshot := readPTYSession(t, connection)
+	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Status != runoutcome.Lost ||
+		snapshot.Runs[0].Outcome.Loss == nil || snapshot.Runs[0].Outcome.Loss.Reason != protocol.LossUnresolvedModelCall {
+		t.Fatalf("expected only the interrupted model call, got %v", snapshot.Runs)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *testing.T) {
 	requirePTY(t)
 	provider, dispatched := runtimefixture.HoldModelCall(t)
@@ -470,6 +505,32 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "branch completed", "enter send")
 	writeTerminalInput(t, session, "\t\x1bm")
 	waitForVisibleTerminalText(t, session, "Reader", "branch completed")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveSearchRevealsFinishedReasoningAndPromptReusePreservesDraft(t *testing.T) {
+	resume := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "review this change\r")
+	waitForVisibleTerminalText(t, session, "Inspecting", "enter queue")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "All clear", "collapsed", "enter send")
+	writeTerminalInput(t, session, "再试 !\x1b[D\x06")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript")
+	writeTerminalInput(t, session, "Inspecting\r")
+	match := waitForVisibleTerminalText(t, session, "1 match for", "Inspecting the changes", "review this change")
+	clickTerminalLabel(t, session, match, "review this change")
+	screen := waitForVisibleTerminalText(t, session, "Reuse text", "再试 !")
+	clickTerminalLabel(t, session, screen, "Reuse text")
+	waitForVisibleTerminalText(t, session, "再试 review this change!", "enter send")
+	writeTerminalInput(t, session, "\x1f")
+	usage := waitForVisibleTerminalText(t, session, "再试 !", "enter send", "↑400")
+	clickTerminalLabel(t, session, usage, "↑400")
+	waitForVisibleTerminalText(t, session, "Runtime usage", "Current session", "Runtime total")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "再试 !", "enter send")
 	quitInteractiveSession(t, session)
 }
 

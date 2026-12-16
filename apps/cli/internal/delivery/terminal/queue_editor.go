@@ -104,6 +104,20 @@ func (q *queueEditor) openLatest() bool {
 	return true
 }
 
+func (q *queueEditor) editWaiting(id authoring.QueueEntryID) {
+	// A run can finish and advance the queue between paint and mouse delivery.
+	for index, entry := range q.sync().Waiting() {
+		if entry.ID == id {
+			q.drawer.ResetNotice()
+			q.drawer.list.Select(index)
+			q.dialog.Show()
+			q.drawer.beginEdit(entry)
+			return
+		}
+	}
+	q.run.message("that prompt is no longer waiting")
+}
+
 func (q *queueEditor) holdQueuedPrompt(entry authoring.QueueEntry) error {
 	if entry.SessionID != q.session.current.ID {
 		return errors.New("queued prompt belongs to another session")

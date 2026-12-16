@@ -107,6 +107,7 @@ func collectShortcutRows(keys keyBindings, transcriptKeys, guideKeys *keymap.Map
 		{area: commandCategoryTranscript, action: openSource, description: "read reply or reasoning as Markdown", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: base.Copy, description: "copy selection or entry", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: quoteSelection, description: "quote selection or entry in the draft", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: reusePrompt, description: "insert a previous prompt as text without its files", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: copyMetadata, description: "copy command, path or entry IDs", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: transcriptPrompt, description: "return to draft or pending decision", keys: transcriptKeys},
 	}

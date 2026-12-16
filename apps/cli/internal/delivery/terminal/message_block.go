@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/extensions/latex"
@@ -15,8 +16,11 @@ import (
 )
 
 type userMessageBlock struct {
-	kit.Stack
-	speaker, source string
+	speaker, prompt, source string
+	full, preview           kit.Stack
+	details                 entryDisclosure
+	accent                  grid.Style
+	surface                 grid.Style
 }
 
 var (
@@ -30,19 +34,61 @@ const (
 	reasoningSpeaker = "thinking"
 )
 
-func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker, body string) *userMessageBlock {
-	style := theme.Muted
-	if speaker == selfSpeaker {
-		style = theme.Accent
+func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, block conversation.Block) *userMessageBlock {
+	m := &userMessageBlock{speaker: speaker, prompt: block.UserPrompt, source: block.Text, accent: theme.Accent, surface: theme.Sunken}
+	if len(block.Attachments) > 0 {
+		files := make([]string, 0, len(block.Attachments))
+		for _, item := range block.Attachments {
+			files = append(files, "@"+item.Name+format.Separator+item.MimeType)
+		}
+		if m.source != "" {
+			m.source += "\n\n"
+		}
+		m.source += strings.Join(files, "\n")
 	}
-	return &userMessageBlock{
-		Stack: kit.Stack{
-			kit.Label{Text: speaker, Style: style},
-			kit.Indent{Body: kit.NewParagraph(body, theme.Text), Left: 2, Rule: glyphs.Vertical, RuleStyle: style},
+	paragraph := kit.NewParagraph(m.source, theme.Text)
+	if speaker != selfSpeaker {
+		m.full = kit.Stack{
+			kit.Label{Text: speaker, Style: theme.Muted},
+			kit.Indent{Body: paragraph, Left: 2, Rule: glyphs.Vertical, RuleStyle: theme.Muted},
 			kit.Gap(1),
-		},
-		speaker: speaker, source: body,
+		}
+		return m
 	}
+	paragraph.Indent = text.Width(speaker) + 2
+	m.full = kit.Stack{paragraph, kit.Gap(1)}
+	const previewRows = 3
+	if lines := strings.Count(block.Text, "\n") + 1; lines > composerMaxRows {
+		m.details = disclosureCollapsed
+		head := strings.SplitN(block.Text, "\n", previewRows+1)[:previewRows]
+		short := kit.NewParagraph(strings.Join(head, "\n"), theme.Text)
+		short.MaxRows, short.Indent, short.Ellipsis = previewRows, paragraph.Indent, glyphs.Ellipsis
+		label := glyphs.Collapsed + " " + countedNoun(lines, "line")
+		if len(block.Attachments) != 0 {
+			label += " · " + countedNoun(len(block.Attachments), attachmentNoun)
+		}
+		m.preview = kit.Stack{short, kit.Indent{Body: kit.Label{Text: label, Style: theme.Muted}, Left: paragraph.Indent}, kit.Gap(1)}
+	}
+	return m
+}
+
+func (m *userMessageBlock) view() kit.Stack {
+	if m.details == disclosureCollapsed {
+		return m.preview
+	}
+	return m.full
+}
+
+func (m *userMessageBlock) HeightForWidth(width int) int { return m.view().HeightForWidth(width) }
+func (m *userMessageBlock) Rows(width int) []text.Row    { return m.view().Rows(width) }
+
+func (m *userMessageBlock) Draw(view grid.View) {
+	if m.speaker == selfSpeaker {
+		w, h := view.Size()
+		view.Fill(grid.Area(0, 0, w, h-1), m.surface)
+		view.Text(0, 0, m.speaker, m.accent)
+	}
+	m.view().Draw(view)
 }
 
 type markdownBlock struct {
@@ -59,7 +105,7 @@ type markdownBlock struct {
 func newMarkdownBlock(theme kit.Theme, glyphs kit.Glyphs, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
 	details := disclosureFixed
 	if kind == conversation.BlockReasoning {
-		details = disclosureExpanded
+		details = disclosureCollapsed
 		look.Text, look.Strong = theme.Muted, theme.Subtle
 	}
 	return &markdownBlock{theme: theme, glyphs: glyphs, speaker: speaker, render: look.Incremental(), details: details}
@@ -75,12 +121,16 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 
 func (m *markdownBlock) heading() text.Line {
 	if m.details == disclosureCollapsed {
-		return text.Of(m.glyphs.Collapsed+" "+m.speaker+" · collapsed", m.theme.Subtle)
+		label := m.glyphs.Collapsed + " " + m.speaker + " · collapsed"
+		if m.source != "" {
+			label += " · " + countedNoun(strings.Count(m.source, "\n")+1, "line")
+		}
+		return text.Of(label, m.theme.Muted)
 	}
-	if m.details == disclosureExpanded {
+	if m.details != disclosureFixed {
 		return text.Of(m.glyphs.Expanded+" "+m.speaker, m.theme.Muted)
 	}
-	return text.Of(m.speaker, m.theme.Heading)
+	return append(text.Of(m.glyphs.Taken+" ", m.theme.Accent), text.Of(m.speaker, m.theme.Heading)...)
 }
 
 func (m *markdownBlock) report(err error) {

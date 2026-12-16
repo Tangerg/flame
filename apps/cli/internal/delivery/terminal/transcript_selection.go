@@ -19,6 +19,8 @@ const (
 	disclosureFixed entryDisclosure = iota
 	disclosureCollapsed
 	disclosureExpanded
+	// Streaming reasoning stays open until it settles or the reader chooses a fold.
+	disclosureStreaming
 )
 
 func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
@@ -238,10 +240,11 @@ func readerTargetForBlock(block grid.Drawable, width int) readerTarget {
 	if source, ok := block.(readerTarget); ok {
 		return source
 	}
-	if message, ok := block.(*markdownBlock); ok && message.details == disclosureCollapsed {
-		expanded := *message
-		expanded.details = disclosureExpanded
-		block = &expanded
+	switch block.(type) {
+	case *markdownBlock, *userMessageBlock:
+		expanded := transcriptEntry{content: snapshotTranscriptBlock(block)}
+		expanded.setDisclosure(disclosureExpanded)
+		block = expanded.content
 	}
 	copyable, ok := block.(text.Projector)
 	if !ok {

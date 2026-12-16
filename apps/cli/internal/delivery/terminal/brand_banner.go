@@ -40,10 +40,11 @@ type brandBanner struct {
 	version string
 	keys    *keymap.Map
 	menu    scene.Snapshot[image.Rectangle]
+	hovered keymap.Action
 }
 
 const (
-	welcomeMenuWidth = 33
+	welcomeMenuWidth = 35
 	welcomeGap       = 7
 )
 
@@ -55,20 +56,31 @@ func (b *brandBanner) HeightForWidth(width int) int {
 }
 
 func (b *brandBanner) element(a *app) scene.Element {
-	return scene.NewElement(scene.ElementConfig{
+	var banner scene.Element
+	banner = scene.NewElement(scene.ElementConfig{
 		Paint: b.paint,
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
-			if !ok || !mouse.Presses(input.ButtonLeft) {
+			if !ok {
 				return event.Result(false)
 			}
 			area, shown := event.Read(&b.menu)
-			if shown && mouse.Pos.In(area) && a.transcript.content.Len() == 0 && a.focusPrompt() {
-				a.handleSessionAction(welcomeActions[mouse.Pos.Y-area.Min.Y].key)
+			var action keymap.Action
+			if shown && mouse.Action != input.MouseLeave && mouse.Pos.In(area) {
+				action = welcomeActions[mouse.Pos.Y-area.Min.Y].key
 			}
-			return event.Result(true)
+			if b.hovered != action {
+				b.hovered = action
+				banner.Invalidate()
+			}
+			if action != "" && mouse.Presses(input.ButtonLeft) && a.transcript.content.Len() == 0 && a.focusPrompt() {
+				a.handleSessionAction(action)
+				return event.Result(true)
+			}
+			return event.Result(false)
 		},
 	})
+	return banner
 }
 
 func (b *brandBanner) paint(frame scene.Frame) {
@@ -91,14 +103,19 @@ func (b *brandBanner) paint(frame scene.Frame) {
 		}
 		title.Truncate(markWidth, b.glyphs.Ellipsis).Draw(view, left+max((markWidth-title.Width())/2, 0), menuY+len(brandMark)+1)
 		menuX = left + markWidth + welcomeGap
+		for row := range len(welcomeActions) + 1 {
+			view.Text(menuX-4, menuY+row, b.glyphs.Vertical.String(), b.theme.Divider)
+		}
+		view.Text(menuX+2, menuY, "Quick actions", b.theme.Heading)
+		menuY++
 	} else {
 		title.Truncate(width, b.glyphs.Ellipsis).Draw(view, max((width-title.Width())/2, 0), menuY)
-		menuY += 2
+		menuY += min(2, max(1, height-len(welcomeActions)))
 	}
 	if menuWidth <= 8 {
 		return
 	}
-	b.menu.Stage(frame, grid.Area(menuX, menuY, menuWidth, len(welcomeActions)))
+	b.menu.Stage(frame, grid.Area(menuX, menuY, menuWidth, len(welcomeActions)).Intersect(view.Bounds()))
 	for i, action := range welcomeActions {
 		if menuY+i >= height {
 			break
@@ -107,10 +124,17 @@ func (b *brandBanner) paint(frame scene.Frame) {
 		if text.Width(keys)+4 >= menuWidth {
 			keys = ""
 		}
+		row := view.Sub(grid.Area(menuX, menuY+i, menuWidth, 1))
+		style, keyStyle := b.theme.Text, b.theme.Accent
+		if b.hovered == action.key {
+			style, keyStyle = style.Merge(b.theme.Selection), keyStyle.Merge(b.theme.Selection)
+			row.Fill(row.Bounds(), style)
+			row.Text(0, 0, b.glyphs.Marker, keyStyle)
+		}
 		kit.Split{
-			Start: text.Of(action.label, b.theme.Text),
-			End:   text.Of(keys, b.theme.Accent),
+			Start: text.Of(action.label, style),
+			End:   text.Of(keys, keyStyle),
 			Gap:   2, Ellipsis: b.glyphs.Ellipsis,
-		}.Draw(view.Sub(grid.Area(menuX, menuY+i, menuWidth, 1)))
+		}.Draw(row.Sub(grid.Area(2, 0, menuWidth-2, 1)))
 	}
 }

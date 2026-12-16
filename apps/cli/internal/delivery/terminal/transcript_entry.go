@@ -25,7 +25,12 @@ type transcriptEntry struct {
 
 func (e *transcriptEntry) disclosure() entryDisclosure {
 	switch block := e.content.(type) {
+	case *userMessageBlock:
+		return block.details
 	case *markdownBlock:
+		if block.details == disclosureStreaming {
+			return disclosureExpanded
+		}
 		return block.details
 	case *toolBlock:
 		if block.expandable() {
@@ -43,6 +48,8 @@ func (e *transcriptEntry) setDisclosure(next entryDisclosure) bool {
 		return false
 	}
 	switch block := e.content.(type) {
+	case *userMessageBlock:
+		block.details = next
 	case *markdownBlock:
 		block.details = next
 	case *toolBlock:

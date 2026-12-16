@@ -76,6 +76,13 @@ discards work from a retired observation when the user switches Sessions.
   input and target. The same scoped actions drive key handling and help.
   During history recall, the cursor holds the unsent draft for autosave
   until an edit or submission commits the displayed prompt.
+  [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)
+  are painted from the attached transcript. Accepting a visible suffix
+  checks the prompt origin and caret again before one editor transaction.
+  [Runtime binding](internal/adapter/runtimebinding/content.go) extracts
+  reusable prose from the original user input blocks, excluding references,
+  images and CLI text file blocks. The transcript retains the complete input
+  for reading, copying and search.
 - [Approval controls](internal/delivery/terminal/approval_policy.go) display
   the Runtime default and the effective mode of the attached Session. They
   read both on subscription, resync, session changes and approval changes.
@@ -85,6 +92,8 @@ discards work from a retired observation when the user switches Sessions.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the
   current transcript because a refresh can reuse local block IDs.
+  The queue and status panels bind actions to the presented Session and
+  queue entry or Run and Segment. A stale click cannot target the next Run.
 - [Dictation](internal/adapter/dictation) controls local recording and recognition.
   The [voice dialog](internal/delivery/terminal/voice.go) applies a successful
   result to its captured editor. Cancellation or failure leaves the draft intact.
