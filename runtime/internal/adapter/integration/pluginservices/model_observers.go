@@ -167,38 +167,29 @@ func (o *streamedObservedModel) Stream(ctx context.Context, request *chat.Reques
 			yield(nil, notExecuted(err))
 			return
 		}
-		consumer, listening := yield, true
-		yield = func(delta *chat.ResponseDelta, err error) bool {
-			listening = listening && consumer(delta, err)
-			return listening
-		}
-		defer func() {
-			if err := borrowed.Close(); err != nil && listening {
-				yield(nil, err)
-			}
-		}()
+		sender := &modelStreamSender{yield: yield}
+		defer sender.finish()
+		defer func() { sender.fail(borrowed.Close()) }()
 		input, err := framevalue.EncodeJSON(frozen)
 		if err != nil {
-			yield(nil, notExecuted(err))
+			sender.fail(notExecuted(err))
 			return
 		}
 		admission := &observedContinuation{request: input, id: invocation.ID}
 		next, err := pluginsdk.ModelStreamImplementation(o.continuation(calling, frozen, admission))
 		if err != nil {
-			yield(nil, notExecuted(err))
+			sender.fail(notExecuted(err))
 			return
 		}
 		observed, err := frame.NewCommandInvocation(admission.id, method.Method().Name(), input)
 		if err != nil {
-			yield(nil, notExecuted(err))
+			sender.fail(notExecuted(err))
 			return
 		}
-		consumed, observerErr := admission.forward(calling, borrowed, o.binding.ContributionID.String(), observed, next, yield)
-		if !consumed {
-			return
-		}
-		if _, err := admission.outcome(observerErr); err != nil {
-			yield(nil, err)
+		observerErr := admission.forward(calling, borrowed, o.binding.ContributionID.String(), observed, next, sender)
+		if !sender.stopped {
+			_, err := admission.outcome(observerErr)
+			sender.fail(err)
 		}
 	}
 }

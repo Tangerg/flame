@@ -35,7 +35,7 @@ func (o *CallComposition) ModelImplementations(resolve modeladapter.ChatModelRes
 	}
 	stream, err := pluginsdk.SelectedModelStreamImplementation(func(ctx context.Context, _ string, input pluginsdk.ModelCallRequest) iter.Seq2[*chat.ResponseDelta, error] {
 		return func(yield func(*chat.ResponseDelta, error) bool) {
-			sender := newModelStreamSender(yield)
+			sender := &modelStreamSender{yield: yield}
 			defer sender.finish()
 			selected, request, release, err := o.captureIndependent(ctx, resolve, input)
 			if err != nil {
@@ -52,7 +52,7 @@ func (o *CallComposition) ModelImplementations(resolve modeladapter.ChatModelRes
 				sender.fail(errors.New("model call: selected provider does not support streaming"))
 				return
 			}
-			streamer.Stream(ctx, request)(sender.send)
+			sender.relay(streamer.Stream(ctx, request))
 		}
 	})
 	if err != nil {

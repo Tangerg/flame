@@ -127,7 +127,7 @@ func (a *observedContinuation) relay(ctx context.Context, stream iter.Seq2[*chat
 			yield(nil, err)
 			return
 		}
-		if !yield(chunk.delta.Clone(), nil) {
+		if !yield(delta, nil) {
 			return
 		}
 		select {
@@ -141,12 +141,12 @@ func (a *observedContinuation) relay(ctx context.Context, stream iter.Seq2[*chat
 }
 
 func (a *observedContinuation) captureChunk(delta *chat.ResponseDelta) (*observedChunk, error) {
-	frozen := delta.Clone()
-	wire, err := framevalue.EncodeJSON(frozen)
+	wire, err := framevalue.EncodeJSON(delta)
 	if err != nil {
 		return nil, err
 	}
-	chunk := &observedChunk{delta: frozen, wire: wire, acknowledged: make(chan struct{})}
+	// The observer and the original consumer can run concurrently.
+	chunk := &observedChunk{delta: delta.Clone(), wire: wire, acknowledged: make(chan struct{})}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.pending = chunk
@@ -169,10 +169,8 @@ func (a *observedContinuation) acknowledgeChunk(chunk *observedChunk) {
 	close(chunk.acknowledged)
 }
 
-// forward relays the observer's acknowledged chunks to the consumer. consumed
-// is false once the consumer stopped reading.
-func (a *observedContinuation) forward(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, next frame.Implementation, yield func(*chat.ResponseDelta, error) bool) (consumed bool, err error) {
-	err = lease.Call(ctx, export, func(ctx context.Context, service frame.Service) error {
+func (a *observedContinuation) forward(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, next frame.Implementation, sender *modelStreamSender) error {
+	return lease.Call(ctx, export, func(ctx context.Context, service frame.Service) error {
 		streaming, ok := service.(frame.StreamingService)
 		if !ok {
 			return frame.ErrContractMismatch
@@ -182,7 +180,7 @@ func (a *observedContinuation) forward(ctx context.Context, lease *backend.Lease
 			if err != nil {
 				return err
 			}
-			if !yield(chunk.delta.Clone(), nil) {
+			if !sender.send(chunk.delta) {
 				return errStreamAbandoned
 			}
 			a.acknowledgeChunk(chunk)
@@ -190,8 +188,4 @@ func (a *observedContinuation) forward(ctx context.Context, lease *backend.Lease
 		})
 		return err
 	}, next)
-	if errors.Is(err, errStreamAbandoned) {
-		return false, nil
-	}
-	return true, err
 }

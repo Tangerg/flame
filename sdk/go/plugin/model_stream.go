@@ -53,31 +53,34 @@ func ModelStreamImplementation(stream func(context.Context, string, chat.Request
 		if err != nil {
 			return ModelResult{}, err
 		}
-		return modelStreamResult(ctx, stream(ctx, id, request), send)
+		return ForwardModelStream(ctx, stream(ctx, id, request), send, modelResult)
 	})
 }
 
-// A model failure after some chunks still settles with the partial response, so
-// the consumer can reconcile what it already received.
-func modelStreamResult(ctx context.Context, source iter.Seq2[*chat.ResponseDelta, error], send frame.Send[chat.ResponseDelta]) (ModelResult, error) {
-	var accumulated chat.ResponseAccumulator
-	var failure error
-	for delta, err := range source {
-		if err != nil {
-			failure = err
-			break
-		}
-		if err := accumulated.Add(delta); err != nil {
-			failure = err
-			break
-		}
-		if err := send(ctx, *delta.Clone()); err != nil {
-			return ModelResult{}, err
-		}
+// ForwardModelStream sends admitted deltas to a synchronous Frame sender.
+// A rejected delivery must never settle a receipt. A model failure, however,
+// can follow a complete generation and must preserve that evidence.
+func ForwardModelStream[R any](ctx context.Context, source iter.Seq2[*chat.ResponseDelta, error], send frame.Send[chat.ResponseDelta], settle func(*chat.Response, error) (R, error)) (R, error) {
+	var zero R
+	if send == nil || settle == nil {
+		return zero, errors.New("plugin: model stream sender and settlement are required")
 	}
-	response, err := accumulated.Response()
-	if failure == nil {
-		failure = err
+	if source == nil {
+		return settle(nil, chat.ErrNilStream)
 	}
-	return modelResult(response, failure)
+	var rejected error
+	response, err := chat.Collect(func(accept func(*chat.ResponseDelta, error) bool) {
+		for delta, cause := range source {
+			if !accept(delta, cause) {
+				return
+			}
+			if rejected = send(ctx, *delta); rejected != nil {
+				return
+			}
+		}
+	})
+	if rejected != nil {
+		return zero, rejected
+	}
+	return settle(response, err)
 }

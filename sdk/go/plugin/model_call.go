@@ -148,7 +148,7 @@ func SelectedModelStreamImplementation(stream func(context.Context, string, Mode
 		if err != nil {
 			return ModelResult{}, err
 		}
-		return modelStreamResult(ctx, stream(ctx, id, input), send)
+		return ForwardModelStream(ctx, stream(ctx, id, input), send, modelResult)
 	})
 }
 

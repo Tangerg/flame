@@ -214,7 +214,7 @@ func (m *streamedEndpoint) relay(calling context.Context, request *chat.Request,
 		if cause := accumulated.Add(delta); cause != nil {
 			return true, cause
 		}
-		if !yield(delta.Clone(), nil) {
+		if !yield(delta, nil) {
 			return false, nil
 		}
 	}

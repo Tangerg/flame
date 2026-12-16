@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"math"
 	"net"
 	"net/http"
@@ -16,6 +15,7 @@ import (
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 	"github.com/Tangerg/scope/httpguard"
 
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
@@ -101,7 +101,6 @@ func (s *store) embed(ctx context.Context, request modelprovider.EmbeddingReques
 }
 
 func (s *store) stream(ctx context.Context, invocation frame.Invocation, request modelprovider.ChatRequest, send frame.Send[chat.ResponseDelta]) (modelprovider.StreamReceipt, error) {
-	var abandoned error
 	return execute(ctx, s, invocation, request, modelprovider.ChatRequest.Validate, func(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.StreamReceipt, func(), error) {
 		entry, leave, err := s.acquire(ctx, request.Handle, chatClient)
 		if err != nil {
@@ -111,24 +110,9 @@ func (s *store) stream(ctx context.Context, invocation frame.Invocation, request
 			return modelprovider.StreamReceipt{Failure: notExecuted(errors.New("model provider: captured stream is unavailable"))}, leave, nil
 		}
 		sequence := entry.stream.Stream(httpguard.WithEventStream(ctx), request.Request.Clone())
-		if sequence == nil {
-			return modelprovider.StreamReceipt{Failure: failure(chat.ErrNilStream)}, leave, nil
-		}
-		response, err := chat.Collect(func(accept func(*chat.ResponseDelta, error) bool) {
-			for delta, cause := range sequence {
-				if !accept(delta, cause) || cause != nil {
-					return
-				}
-				if abandoned = send(ctx, *delta.Clone()); abandoned != nil {
-					accept(nil, context.Canceled)
-					return
-				}
-			}
+		receipt, err := pluginsdk.ForwardModelStream(ctx, sequence, send, func(response *chat.Response, cause error) (modelprovider.StreamReceipt, error) {
+			return modelprovider.NewStreamReceipt(response, failure(cause))
 		})
-		if abandoned != nil {
-			return modelprovider.StreamReceipt{}, leave, abandoned
-		}
-		receipt, err := modelprovider.NewStreamReceipt(response, failure(err))
 		return receipt, leave, err
 	})
 }

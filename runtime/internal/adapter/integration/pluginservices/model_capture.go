@@ -252,7 +252,7 @@ type streamedModelCapture struct{ *modelCapture }
 func (c *streamedModelCapture) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
 	request = request.Clone()
 	return func(yield func(*chat.ResponseDelta, error) bool) {
-		sender := newModelStreamSender(yield)
+		sender := &modelStreamSender{yield: yield}
 		defer sender.finish()
 		calling, leave, callID, err := c.enter(ctx)
 		if err != nil {
@@ -277,12 +277,8 @@ func (c *streamedModelCapture) Stream(ctx context.Context, request *chat.Request
 			sender.fail(err)
 			return
 		}
-		var observed error
-		c.stream.Stream(calling, sent)(func(delta *chat.ResponseDelta, err error) bool {
-			observed = errors.Join(observed, err)
-			return sender.send(delta, err)
-		})
-		outcome = observed
+		sender.relay(c.stream.Stream(calling, sent))
+		outcome = sender.failure
 	}
 }
 

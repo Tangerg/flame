@@ -213,6 +213,11 @@ Runtime Protocol, so it keeps the caller's invocation and the backend's declared
 dependencies. A nested model exchange that reenters a contributor still
 preparing its ancestor is refused.
 
+When implementing a model stream, use `ForwardModelStream` with the typed
+Frame sender. The sender consumes each delta synchronously. Only a completed
+delivery can settle the provider receipt. A failure after the final delta
+keeps both the response and the error.
+
 ## Model roles
 
 - `ModelSelectionContract` chooses the provider, model and optional reasoning

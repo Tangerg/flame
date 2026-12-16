@@ -2,35 +2,43 @@ package pluginservices
 
 import (
 	"errors"
+	"iter"
 
 	"github.com/Tangerg/scope/core/chat"
 )
 
+var errStreamAbandoned = errors.New("managed plugin: stream consumer stopped")
+
+// Defer the one failure yield until the model and its leases have closed.
+// A consumer that stopped or panicked must never be called again.
 type modelStreamSender struct {
-	yield    func(*chat.ResponseDelta, error) bool
-	stopped  bool
-	terminal *chat.ResponseDelta
-	failure  error
+	yield   func(*chat.ResponseDelta, error) bool
+	stopped bool
+	failure error
 }
 
-func newModelStreamSender(yield func(*chat.ResponseDelta, error) bool) *modelStreamSender {
-	return &modelStreamSender{yield: yield}
+func (s *modelStreamSender) relay(source iter.Seq2[*chat.ResponseDelta, error]) {
+	if source == nil {
+		s.fail(chat.ErrNilStream)
+		return
+	}
+	for delta, err := range source {
+		if err != nil {
+			s.fail(err)
+			return
+		}
+		if !s.send(delta) {
+			return
+		}
+	}
 }
 
-func (s *modelStreamSender) send(value *chat.ResponseDelta, err error) bool {
+func (s *modelStreamSender) send(delta *chat.ResponseDelta) bool {
 	if s.stopped || s.failure != nil {
 		return false
 	}
-	if err != nil {
-		if value != nil {
-			// The provider can reuse its delta after its yield returns.
-			s.terminal = value.Clone()
-		}
-		s.fail(err)
-		return false
-	}
 	s.stopped = true
-	s.stopped = !s.yield(value, nil)
+	s.stopped = !s.yield(delta, nil)
 	return !s.stopped
 }
 
@@ -39,11 +47,8 @@ func (s *modelStreamSender) fail(err error) {
 }
 
 func (s *modelStreamSender) finish() {
-	if s.stopped {
-		return
-	}
-	s.stopped = true
-	if s.failure != nil {
-		s.yield(s.terminal, s.failure)
+	if !s.stopped && s.failure != nil {
+		s.stopped = true
+		s.yield(nil, s.failure)
 	}
 }

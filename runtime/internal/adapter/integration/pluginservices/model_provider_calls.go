@@ -21,8 +21,6 @@ import (
 	"github.com/google/uuid"
 )
 
-var errStreamAbandoned = errors.New("managed plugin: stream consumer stopped")
-
 func (p *ModelProviders) OpenEmbedding(ctx context.Context, selection flamemodel.Selection, connection modelprovider.Connection) (_ modeladapter.ResolvedEmbedding, returned error) {
 	use, profile, err := p.openUse(ctx, connection)
 	if err != nil {
@@ -115,7 +113,7 @@ type streamingProviderChat struct{ *providerChat }
 func (p *streamingProviderChat) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
 	request = request.Clone()
 	return func(yield func(*chat.ResponseDelta, error) bool) {
-		sender := newModelStreamSender(yield)
+		sender := &modelStreamSender{yield: yield}
 		defer sender.finish()
 		p.stream(ctx, request, sender)
 	}
@@ -165,7 +163,8 @@ func (p *streamingProviderChat) stream(ctx context.Context, request *chat.Reques
 		return err
 	})
 	switch {
-	case errors.Is(err, errStreamAbandoned):
+	case sender.stopped:
+		return
 	case err != nil:
 		sender.fail(exchangeFailure(err))
 	default:
@@ -181,16 +180,15 @@ type providerRelay struct {
 	terminal *chat.ResponseDelta
 }
 
-func (r *providerRelay) chunk(_ context.Context, chunk chat.ResponseDelta) error {
-	delta := chunk.Clone()
-	if err := r.received.Add(delta); err != nil {
+func (r *providerRelay) chunk(_ context.Context, delta chat.ResponseDelta) error {
+	if err := r.received.Add(&delta); err != nil {
 		return err
 	}
 	if delta.FinishReason != "" {
-		r.terminal = delta
+		r.terminal = &delta
 		return nil
 	}
-	if !r.sender.send(delta.Clone(), nil) {
+	if !r.sender.send(&delta) {
 		return errStreamAbandoned
 	}
 	return nil
@@ -210,7 +208,7 @@ func (r *providerRelay) settle(receipt modelprovider.StreamReceipt) {
 		r.sender.fail(unconfirmedProvider(err))
 		return
 	}
-	if r.terminal != nil && !r.sender.send(r.terminal, nil) {
+	if r.terminal != nil && !r.sender.send(r.terminal) {
 		return
 	}
 	r.sender.fail(providerFailure(receipt.Failure))
