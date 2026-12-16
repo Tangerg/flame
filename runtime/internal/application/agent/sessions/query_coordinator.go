@@ -47,6 +47,7 @@ type queryPlanReader interface {
 }
 
 type querySessionReader interface {
+	PageTrajectory(context.Context, identity.SessionID, bool, *TrajectoryPosition, int) ([]TrajectoryEntry, bool, error)
 	Exists(ctx context.Context, sessionID identity.SessionID) (bool, error)
 }
 
@@ -62,7 +63,6 @@ type queryRunReader interface {
 
 type QueryCoordinator struct {
 	readSnapshot     func(context.Context, func(context.Context) error) error
-	trajectory       queryTrajectoryReader
 	modelInvocations queryModelInvocationReader
 	transcript       queryTranscriptReader
 	interrupts       QueryInterruptReader
@@ -73,7 +73,6 @@ type QueryCoordinator struct {
 
 type QueryDependencies struct {
 	ReadSnapshot     func(context.Context, func(context.Context) error) error
-	Trajectory       queryTrajectoryReader
 	ModelInvocations queryModelInvocationReader
 	Transcript       queryTranscriptReader
 	Interrupts       QueryInterruptReader
@@ -93,7 +92,6 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		{"session reader", deps.Sessions},
 		{"Plan reader", deps.Plan},
 		{"model invocation reader", deps.ModelInvocations},
-		{"trajectory reader", deps.Trajectory},
 		{"snapshot read", deps.ReadSnapshot},
 	}
 	for _, required := range required {
@@ -103,7 +101,6 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 	}
 	return &QueryCoordinator{
 		readSnapshot:     deps.ReadSnapshot,
-		trajectory:       deps.Trajectory,
 		transcript:       deps.Transcript,
 		modelInvocations: deps.ModelInvocations,
 		interrupts:       deps.Interrupts,

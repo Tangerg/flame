@@ -60,7 +60,6 @@ func assembleReadServices(
 	}
 	queries, err := sessions.NewQueryCoordinator(sessions.QueryDependencies{
 		ReadSnapshot:     cfg.stores.ReadSnapshot,
-		Trajectory:       cfg.stores.Trajectory,
 		ModelInvocations: cfg.stores.ModelInvocations,
 		Transcript:       cfg.stores.Transcript,
 		Interrupts:       cfg.stores.Interrupts,

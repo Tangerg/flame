@@ -135,14 +135,23 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	options := protocol.CallOptions{RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
 		Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 	}}}
-	page, err := rt.ListSessionTrajectory(t.Context(), protocol.ListSessionTrajectoryRequest{SessionID: sessionID.String()}, options)
-	if err != nil {
-		t.Fatal(err)
+	timeline := protocol.ListSessionTrajectoryRequest{SessionID: sessionID.String()}
+	page, err := rt.ListSessionTrajectory(t.Context(), timeline, options)
+	if err != nil || len(page.Data) != 100 || page.Data[0].Model == nil || page.Data[0].Model.CallID != "model:export:100" {
+		t.Fatalf("first trajectory page did not start at the latest root call: %v", err)
 	}
-	if !slices.ContainsFunc(page.Data, func(entry protocol.TrajectoryEntry) bool {
-		return entry.Model != nil && entry.Model.CallID == "model:export:100"
-	}) {
-		t.Fatal("timeline lost the exact persisted model identity")
+	// These three sources share a timestamp. Every page boundary must retain
+	// the original root-only scope and advance by the complete ordering key.
+	timeline.Limit = new(1)
+	for _, want := range []protocol.TrajectoryEntryType{protocol.TrajectoryEntryRun, protocol.TrajectoryEntryModel, protocol.TrajectoryEntryItem} {
+		timeline.Cursor = page.NextCursor
+		page, err = rt.ListSessionTrajectory(t.Context(), timeline, options)
+		if err != nil || len(page.Data) != 1 || page.Data[0].Type != want || !page.Data[0].OccurredAt.Equal(at) {
+			t.Fatalf("trajectory continuation for %s = %+v, %v", want, page, err)
+		}
+	}
+	if page.Data[0].Item.ID != spawnID.String() || page.NextCursor != "" {
+		t.Fatalf("root trajectory included child evidence: %+v", page)
 	}
 	calls, err := rt.ListModelInvocations(t.Context(), protocol.ListModelInvocationsRequest{RunID: root.ID().String()}, options)
 	if err != nil || len(calls.Data) == 0 || calls.Data[0].CallID != "model:export:100" {

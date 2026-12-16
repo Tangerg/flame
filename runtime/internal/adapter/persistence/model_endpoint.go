@@ -330,13 +330,6 @@ func (m *ModelInvocationStore) ListSessionEndpoints(ctx context.Context, session
 	})
 }
 
-func (m *ModelInvocationStore) trajectoryEndpoint(ctx context.Context, sessionID identity.SessionID, id string) (modelref.EndpointObservation, error) {
-	return scopedValue(ctx, m.db.read, func(ctx context.Context) (modelref.EndpointObservation, error) {
-		row := m.db.connection(ctx).QueryRowContext(ctx, `SELECT `+endpointObservationColumns+` FROM model_invocations WHERE endpoint_json IS NOT NULL AND session_id=? AND call_id=?`, sessionID, id)
-		return scanEndpointObservation(row)
-	})
-}
-
 func (m *ModelInvocationStore) RecoverModelInvocation(ctx context.Context, abandoned runs.ModelInvocationRecovery) error {
 	sessionID, runID, segmentID, callID := abandoned.SessionID, abandoned.RunID, abandoned.SegmentID, abandoned.CallID
 	startedAt, finishedAt, source := abandoned.StartedAt, abandoned.FinishedAt, abandoned.Endpoint

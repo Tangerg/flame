@@ -2,7 +2,6 @@ package persistence
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -11,155 +10,130 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-type trajectoryStore struct {
-	db         *database
-	runs       *RunStore
-	transcript *TranscriptStore
-	models     *ModelInvocationStore
-}
+// Select keys before reading payloads. A single Item may carry a large offloaded
+// result, and only evidence in the requested window belongs in memory.
+const trajectoryKeys = `SELECT occurred_at, kind, id FROM (
+	SELECT created_at AS occurred_at, '` + string(sessions.TrajectoryKindRun) + `' AS kind, run_id AS id, run_id
+	  FROM runs WHERE session_id = ?1
+	UNION ALL
+	SELECT started_at, CASE WHEN endpoint_json IS NULL THEN '` + string(sessions.TrajectoryKindModel) + `'
+	                       ELSE '` + string(sessions.TrajectoryKindEndpoint) + `' END, call_id, run_id
+	  FROM model_invocations WHERE session_id = ?1
+	UNION ALL
+	SELECT occurred_at, '` + string(sessions.TrajectoryKindItem) + `', item_id, run_id
+	  FROM history_items WHERE session_id = ?1
+) AS evidence WHERE 1 = 1`
 
-func newTrajectoryStore(db *database) *trajectoryStore {
-	return &trajectoryStore{db: db, runs: newRunStore(db), transcript: newTranscriptStore(db), models: newModelInvocationStore(db)}
-}
-
-type trajectoryRow struct {
-	sessions.TrajectoryPosition
-	runID identity.RunID
-}
-
-var trajectoryPositionsQuery = fmt.Sprintf(`SELECT occurred_at, kind, id, run_id FROM (
-		SELECT created_at AS occurred_at, '%s' AS kind, run_id AS id, run_id FROM runs WHERE session_id = ?
-		UNION ALL
-		SELECT started_at, '%s', call_id, run_id FROM model_invocations WHERE session_id = ? AND endpoint_json IS NULL
-		UNION ALL
-		SELECT started_at, '%s', call_id, COALESCE(run_id,'') FROM model_invocations WHERE session_id = ? AND endpoint_json IS NOT NULL
-		UNION ALL
-		SELECT occurred_at, '%s', item_id, run_id FROM history_items WHERE session_id = ?
-	) WHERE 1 = 1`,
-	sessions.TrajectoryKindRun, sessions.TrajectoryKindModel, sessions.TrajectoryKindEndpoint, sessions.TrajectoryKindItem)
-
-func (s *trajectoryStore) PageTrajectory(ctx context.Context, sessionID identity.SessionID, includeDescendants bool, anchor *sessions.TrajectoryPosition, limit int) ([]sessions.TrajectoryEntry, error) {
-	if err := sessionID.Validate(); err != nil {
-		return nil, err
-	}
-	if limit <= 0 {
-		return nil, errors.New("sqlite: trajectory page requires a positive limit")
-	}
-	var entries []sessions.TrajectoryEntry
-	err := s.db.read(ctx, func(ctx context.Context) error {
-		var exists bool
-		if err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id = ?)`, sessionID).Scan(&exists); err != nil {
-			return fmt.Errorf("sqlite: trajectory Session: %w", err)
-		}
-		if !exists {
-			return session.ErrNotFound
-		}
-		rows, err := s.positions(ctx, sessionID, includeDescendants, anchor, limit)
+func (s *SessionStore) PageTrajectory(ctx context.Context, sessionID identity.SessionID, includeDescendants bool, anchor *sessions.TrajectoryPosition, limit int) ([]sessions.TrajectoryEntry, bool, error) {
+	return scopedPair(ctx, s.db.read, func(ctx context.Context) ([]sessions.TrajectoryEntry, bool, error) {
+		found, err := s.Exists(ctx, sessionID)
 		if err != nil {
-			return err
+			return nil, false, err
 		}
-		entries = make([]sessions.TrajectoryEntry, 0, len(rows))
-		for _, row := range rows {
-			source, err := s.source(ctx, sessionID, row)
-			if err != nil {
-				return err
+		if !found {
+			return nil, false, session.ErrNotFound
+		}
+		keys, err := s.trajectoryPositions(ctx, sessionID, includeDescendants, anchor, limit+1)
+		if err != nil {
+			return nil, false, err
+		}
+		more := len(keys) > limit
+		if more {
+			keys = keys[:limit]
+		}
+		groups := make(map[sessions.TrajectoryKind][]any)
+		for _, key := range keys {
+			groups[key.Kind] = append(groups[key.Kind], key.ID)
+		}
+		evidence := make(map[sessions.TrajectoryPosition]sessions.TrajectoryEntry, len(keys))
+		for kind, ids := range groups {
+			if err := s.readTrajectoryGroup(ctx, kind, ids, evidence); err != nil {
+				return nil, false, err
 			}
-			entries = append(entries, sessions.TrajectoryEntry{OccurredAt: time.Unix(0, row.OccurredAt).UTC(), Source: source})
 		}
-		return nil
+		entries := make([]sessions.TrajectoryEntry, len(keys))
+		for i, key := range keys {
+			entry, ok := evidence[key]
+			if !ok {
+				return nil, false, fmt.Errorf("sqlite: trajectory %s %q missing from its snapshot", key.Kind, key.ID)
+			}
+			entries[i] = entry
+		}
+		return entries, more, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	return entries, nil
 }
 
-func (s *trajectoryStore) positions(ctx context.Context, sessionID identity.SessionID, includeDescendants bool, anchor *sessions.TrajectoryPosition, limit int) ([]trajectoryRow, error) {
-	query := trajectoryPositionsQuery
-	args := []any{sessionID, sessionID, sessionID, sessionID}
+func (s *SessionStore) trajectoryPositions(ctx context.Context, sessionID identity.SessionID, includeDescendants bool, anchor *sessions.TrajectoryPosition, limit int) ([]sessions.TrajectoryPosition, error) {
+	query := trajectoryKeys
+	args := []any{sessionID}
 	if !includeDescendants {
-		query += ` AND (run_id = '' OR run_id IN (SELECT run_id FROM runs WHERE session_id = ? AND root_run_id = ''))`
-		args = append(args, sessionID)
+		query += ` AND (run_id IS NULL OR EXISTS (
+				SELECT 1 FROM runs AS owner WHERE owner.run_id = evidence.run_id AND owner.` + rootRunPredicate + `))`
 	}
 	if anchor != nil {
 		query += ` AND (occurred_at, kind, id) < (?, ?, ?)`
-		args = append(args, anchor.OccurredAt, string(anchor.Kind), anchor.ID)
+		args = append(args, anchor.OccurredAt.UnixNano(), anchor.Kind, anchor.ID)
 	}
 	query += ` ORDER BY occurred_at DESC, kind DESC, id DESC LIMIT ?`
-	args = append(args, limit)
-	rows, err := s.db.connection(ctx).QueryContext(ctx, query, args...)
+	rows, err := s.db.connection(ctx).QueryContext(ctx, query, append(args, limit)...)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: page trajectory: %w", err)
 	}
 	defer rows.Close()
-	var positions []trajectoryRow
+	var keys []sessions.TrajectoryPosition
 	for rows.Next() {
-		var row trajectoryRow
-		var kind string
-		if err := rows.Scan(&row.OccurredAt, &kind, &row.ID, &row.runID); err != nil {
-			return nil, fmt.Errorf("sqlite: scan trajectory: %w", err)
+		var at int64
+		var key sessions.TrajectoryPosition
+		if err := rows.Scan(&at, &key.Kind, &key.ID); err != nil {
+			return nil, fmt.Errorf("sqlite: read trajectory key: %w", err)
 		}
-		row.Kind = sessions.TrajectoryKind(kind)
-		positions = append(positions, row)
+		key.OccurredAt = time.Unix(0, at).UTC()
+		keys = append(keys, key)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("sqlite: iterate trajectory: %w", err)
-	}
-	return positions, nil
+	return keys, rows.Err()
 }
 
-func (s *trajectoryStore) source(ctx context.Context, sessionID identity.SessionID, row trajectoryRow) (sessions.TrajectorySource, error) {
-	switch row.Kind {
+func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.TrajectoryKind, ids []any, evidence map[sessions.TrajectoryPosition]sessions.TrajectoryEntry) error {
+	var query string
+	var scan func(scanRow) (sessions.TrajectoryEntry, error)
+	switch kind {
 	case sessions.TrajectoryKindRun:
-		return s.runSource(ctx, row.ID)
-	case sessions.TrajectoryKindModel:
-		return s.models.trajectoryInvocation(ctx, row.runID, row.ID)
-	case sessions.TrajectoryKindEndpoint:
-		value, err := s.models.trajectoryEndpoint(ctx, sessionID, row.ID)
-		if err != nil {
-			return nil, err
+		query = `SELECT ` + runColumns + ` FROM runs AS r ` + runReadJoins + ` WHERE r.run_id`
+		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
+			value, err := scanRun(row)
+			return sessions.TrajectoryRun{Run: value}, err
 		}
-		return sessions.TrajectoryEndpoint{Observation: value}, nil
+	case sessions.TrajectoryKindModel:
+		query = `SELECT ` + modelInvocationColumns + ` FROM model_invocations WHERE call_id`
+		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
+			return scanModelInvocation(row)
+		}
+	case sessions.TrajectoryKindEndpoint:
+		query = `SELECT ` + endpointObservationColumns + ` FROM model_invocations WHERE call_id`
+		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
+			value, err := scanEndpointObservation(row)
+			return sessions.TrajectoryEndpoint{Observation: value}, err
+		}
 	case sessions.TrajectoryKindItem:
-		return s.itemSource(ctx, row.ID)
+		query = `SELECT ` + storedTranscriptColumns + `, b.body ` + storedTranscriptFrom + ` WHERE h.item_id`
+		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
+			value, err := scanTranscriptItem(row)
+			return sessions.TrajectoryItem{Item: value}, err
+		}
 	default:
-		return nil, fmt.Errorf("sqlite: unknown trajectory kind %q", row.Kind)
+		return fmt.Errorf("sqlite: unknown trajectory kind %q", kind)
 	}
-}
-
-func (s *trajectoryStore) runSource(ctx context.Context, id string) (sessions.TrajectorySource, error) {
-	runID, err := identity.ParseRun(id)
+	rows, err := s.db.connection(ctx).QueryContext(ctx, query+` IN (`+placeholders(len(ids))+`)`, ids...)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: trajectory Run: %w", err)
+		return fmt.Errorf("sqlite: read trajectory %s: %w", kind, err)
 	}
-	value, found, err := s.runs.Run(ctx, runID)
-	if err != nil {
-		return nil, err
+	defer rows.Close()
+	for rows.Next() {
+		entry, err := scan(rows)
+		if err != nil {
+			return fmt.Errorf("sqlite: decode trajectory %s: %w", kind, err)
+		}
+		evidence[entry.Position()] = entry
 	}
-	if !found {
-		return nil, errors.New("sqlite: trajectory Run vanished from its snapshot")
-	}
-	return sessions.TrajectoryRun{Run: value}, nil
-}
-
-func (s *trajectoryStore) itemSource(ctx context.Context, id string) (sessions.TrajectorySource, error) {
-	itemID, err := identity.ParseItem(id)
-	if err != nil {
-		return nil, fmt.Errorf("sqlite: trajectory Item: %w", err)
-	}
-	value, found, err := s.transcript.Item(ctx, itemID)
-	if err != nil {
-		return nil, err
-	}
-	if !found {
-		return nil, errors.New("sqlite: trajectory Item vanished from its snapshot")
-	}
-	return sessions.TrajectoryItem{Item: value}, nil
-}
-
-func (m *ModelInvocationStore) trajectoryInvocation(ctx context.Context, runID identity.RunID, callID string) (sessions.TrajectoryModel, error) {
-	return scopedValue(ctx, m.db.read, func(ctx context.Context) (sessions.TrajectoryModel, error) {
-		row := m.db.connection(ctx).QueryRowContext(ctx, `SELECT `+modelInvocationColumns+` FROM model_invocations WHERE run_id = ? AND call_id = ? AND endpoint_json IS NULL`, runID, callID)
-		return scanModelInvocation(row)
-	})
+	return rows.Err()
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync/atomic"
 	"testing"
 
@@ -171,6 +172,19 @@ func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoin
 			!endpoints.Data[0].StartedAt.Equal(original.StartedAt) || endpoints.Data[0].Response != "" {
 			t.Fatal("recovery did not settle the original interrupted physical endpoint as unknown")
 		}
+	}
+	timeline, err := api.ListSessionTrajectory(ctx, protocol.ListSessionTrajectoryRequest{SessionID: sessionID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var physical []protocol.ModelEndpointInvocation
+	for _, entry := range timeline.Data {
+		if entry.Endpoint != nil {
+			physical = append(physical, *entry.Endpoint)
+		}
+	}
+	if len(physical) != len(endpoints.Data) || len(physical) == 1 && !reflect.DeepEqual(physical[0], endpoints.Data[0]) {
+		t.Fatal("reopened trajectory disagrees with the recovered physical dispatch evidence")
 	}
 	if issued := modelCalls.Load(); issued != 0 {
 		t.Fatalf("recovery dispatched %d model calls, want zero", issued)

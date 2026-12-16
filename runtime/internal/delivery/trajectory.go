@@ -50,8 +50,8 @@ func (s *Handler) ListSessionTrajectory(ctx context.Context, in protocol.ListSes
 }
 
 func presentTrajectoryEntry(row sessions.TrajectoryEntry) (protocol.TrajectoryEntry, error) {
-	entry := protocol.TrajectoryEntry{OccurredAt: row.OccurredAt}
-	switch source := row.Source.(type) {
+	entry := protocol.TrajectoryEntry{OccurredAt: row.Position().OccurredAt}
+	switch source := row.(type) {
 	case sessions.TrajectoryRun:
 		entry.Type, entry.Run = protocol.TrajectoryEntryRun, new(presentRun(source.Run))
 	case sessions.TrajectoryModel:

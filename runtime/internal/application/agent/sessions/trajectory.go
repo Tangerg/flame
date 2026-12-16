@@ -23,13 +23,8 @@ const (
 	TrajectoryKindItem     TrajectoryKind = "item"
 )
 
-type TrajectoryEntry struct {
-	OccurredAt time.Time
-	Source     TrajectorySource
-}
-
-type TrajectorySource interface {
-	trajectoryKey() (TrajectoryKind, string)
+type TrajectoryEntry interface {
+	Position() TrajectoryPosition
 }
 
 type TrajectoryRun struct{ Run run.Run }
@@ -43,29 +38,25 @@ type TrajectoryEndpoint struct{ Observation modelref.EndpointObservation }
 
 type TrajectoryItem struct{ Item transcript.Item }
 
-func (s TrajectoryRun) trajectoryKey() (TrajectoryKind, string) {
-	return TrajectoryKindRun, s.Run.ID().String()
+func (s TrajectoryRun) Position() TrajectoryPosition {
+	return TrajectoryPosition{OccurredAt: s.Run.CreatedAt(), Kind: TrajectoryKindRun, ID: s.Run.ID().String()}
 }
 
-func (s TrajectoryModel) trajectoryKey() (TrajectoryKind, string) {
-	return TrajectoryKindModel, s.Invocation.CallID
+func (s TrajectoryModel) Position() TrajectoryPosition {
+	return TrajectoryPosition{OccurredAt: s.Invocation.StartedAt, Kind: TrajectoryKindModel, ID: s.Invocation.CallID}
 }
 
-func (s TrajectoryEndpoint) trajectoryKey() (TrajectoryKind, string) {
-	return TrajectoryKindEndpoint, s.Observation.Snapshot().Invocation.ID
+func (s TrajectoryEndpoint) Position() TrajectoryPosition {
+	call := s.Observation.Snapshot().Invocation
+	return TrajectoryPosition{OccurredAt: call.StartedAt.UTC(), Kind: TrajectoryKindEndpoint, ID: call.ID}
 }
 
-func (s TrajectoryItem) trajectoryKey() (TrajectoryKind, string) {
-	return TrajectoryKindItem, s.Item.ID().String()
-}
-
-func (e TrajectoryEntry) Position() TrajectoryPosition {
-	kind, id := e.Source.trajectoryKey()
-	return TrajectoryPosition{OccurredAt: e.OccurredAt.UnixNano(), Kind: kind, ID: id}
+func (s TrajectoryItem) Position() TrajectoryPosition {
+	return TrajectoryPosition{OccurredAt: s.Item.OccurredAt(), Kind: TrajectoryKindItem, ID: s.Item.ID().String()}
 }
 
 type TrajectoryPosition struct {
-	OccurredAt int64
+	OccurredAt time.Time
 	Kind       TrajectoryKind
 	ID         string
 }
@@ -73,7 +64,7 @@ type TrajectoryPosition struct {
 const trajectoryKeyFields = 3
 
 func (p TrajectoryPosition) key() []string {
-	key := [trajectoryKeyFields]string{strconv.FormatInt(p.OccurredAt, 10), string(p.Kind), p.ID}
+	key := [trajectoryKeyFields]string{strconv.FormatInt(p.OccurredAt.UnixNano(), 10), string(p.Kind), p.ID}
 	return key[:]
 }
 
@@ -88,10 +79,6 @@ func (p TrajectoryPosition) validate() error {
 	default:
 		return errors.New("sessions: unknown trajectory kind")
 	}
-}
-
-type queryTrajectoryReader interface {
-	PageTrajectory(context.Context, identity.SessionID, bool, *TrajectoryPosition, int) ([]TrajectoryEntry, error)
 }
 
 func (c *QueryCoordinator) ListTrajectoryPage(ctx context.Context, sessionID identity.SessionID, includeDescendants bool, cursor string, limit pagination.RequestedLimit) (pagination.Page[TrajectoryEntry], error) {
@@ -112,13 +99,18 @@ func (c *QueryCoordinator) ListTrajectoryPage(ctx context.Context, sessionID ide
 	if err != nil {
 		return pagination.Page[TrajectoryEntry]{}, err
 	}
-	rows, err := c.trajectory.PageTrajectory(ctx, sessionID, includeDescendants, anchor, size+1)
+	rows, more, err := c.sessions.PageTrajectory(ctx, sessionID, includeDescendants, anchor, size)
 	if err != nil {
 		return pagination.Page[TrajectoryEntry]{}, err
 	}
-	return pagination.PageOf(rows, size, namespace, filters, func(entry TrajectoryEntry) []string {
-		return entry.Position().key()
-	})
+	page := pagination.Page[TrajectoryEntry]{Rows: rows}
+	if more {
+		page.NextCursor, err = pagination.Encode(namespace, filters, rows[len(rows)-1].Position().key())
+		if err != nil {
+			return pagination.Page[TrajectoryEntry]{}, err
+		}
+	}
+	return page, nil
 }
 
 func trajectoryAnchor(key []string) (*TrajectoryPosition, error) {
@@ -132,7 +124,7 @@ func trajectoryAnchor(key []string) (*TrajectoryPosition, error) {
 	if err != nil {
 		return nil, pagination.ErrInvalidCursor
 	}
-	position := TrajectoryPosition{OccurredAt: occurredAt, Kind: TrajectoryKind(key[1]), ID: key[2]}
+	position := TrajectoryPosition{OccurredAt: time.Unix(0, occurredAt).UTC(), Kind: TrajectoryKind(key[1]), ID: key[2]}
 	if err := position.validate(); err != nil {
 		return nil, pagination.ErrInvalidCursor
 	}
