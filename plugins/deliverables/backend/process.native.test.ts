@@ -300,7 +300,7 @@ it.runIf(process.platform === "darwin")(
 );
 
 native(
-  "refuses a broken input stream and joins the worker that closed it",
+  "refuses incomplete input even when the confined worker exits successfully",
   async () => {
     const root = await mkdtemp(
       join(await realpath(tmpdir()), "flame-process-input-"),
@@ -317,7 +317,8 @@ native(
         [
           "--disable-wasm-trap-handler",
           "-e",
-          'require("node:fs").closeSync(0); setInterval(() => {}, 1000)',
+          // Bubblewrap's monitor also holds stdin until the worker exits.
+          'process.stdin.once("data", () => process.exit(0))',
         ],
         {
           memoryBytes: LIMITS.formatMemoryBytes,
