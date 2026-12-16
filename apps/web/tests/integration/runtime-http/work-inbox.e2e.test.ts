@@ -1,4 +1,4 @@
-import { asSessionId } from "@flame/runtime-client";
+import { asRunId, asSessionId } from "@flame/runtime-client";
 import { expect, it } from "vitest";
 import { readWorkInboxRuns } from "../../../../../plugins/knowledgebase/component/workInboxRuns";
 import { createProviderGate } from "./fakeProvider";
@@ -29,16 +29,21 @@ it("reports older failed runs by session title and distinguishes an incomplete s
   await collectRunEvents(originalOpeningEvents(failed));
   fixture.providerGate = undefined;
 
-  for (let index = 0; index < 100; index += 1) {
-    const newer = await runtime.sessions.create({
-      title: `Completed session ${index + 1}`,
-      workspace: { path: fixture.root },
+  const newer = await runtime.sessions.create({ workspace: { path: fixture.root } });
+  const sessionId = asSessionId(newer.id);
+  const opening = await runtime.runs.start({
+    sessionId,
+    input: [{ type: "text", text: "Reply briefly." }],
+  });
+  await collectRunEvents(originalOpeningEvents(opening));
+  // Fork the committed turn to fill both catalogs with distinct Sessions and Runs.
+  const fromRunId = asRunId(opening.result.runId);
+  for (let index = 1; index < 100; index += 1) {
+    await runtime.sessions.fork({
+      sessionId,
+      fromRunId,
+      title: `Completed fork ${index}`,
     });
-    const opening = await runtime.runs.start({
-      sessionId: asSessionId(newer.id),
-      input: [{ type: "text", text: "Reply briefly." }],
-    });
-    await collectRunEvents(originalOpeningEvents(opening));
   }
 
   const first = await runtime.runs.list({ statuses: ["finished"] }, signal);
