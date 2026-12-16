@@ -651,10 +651,10 @@ const visualShortcuts = definePlugin({
 
 async function loadVisualPlugins(plugins: readonly AnyPlugin[]): Promise<void> {
   // The fixture starts its kernel before it installs the workspace scene plugins.
-  const existingReadyKeys = new Set(contributionsTo(READY_HANDLER).map((entry) => entry.key));
+  const existing = new Set(contributionsTo(READY_HANDLER).map((row) => row.entry));
   await loadPluginsForTest(...plugins);
-  for (const entry of contributionsTo(READY_HANDLER)) {
-    if (!existingReadyKeys.has(entry.key)) entry.value();
+  for (const row of contributionsTo(READY_HANDLER)) {
+    if (!existing.has(row.entry)) row.value();
   }
 }
 

@@ -4,7 +4,7 @@ import type {
   ToolInvocation,
 } from "@flame/runtime-client";
 import type { ItemStatus } from "@/foundation/protocolValues.generated";
-import { prettyJSON, stringifyJSON } from "@frame/sdk/json";
+import { isJSONObject, prettyJSON, stringifyJSON } from "@frame/sdk/json";
 import {
   commandToolResult,
   patchToolResult,
@@ -77,9 +77,7 @@ export function mapQuestionAnswers(q: Question): string[][] | undefined {
 }
 
 function asRecord(v: unknown): Record<string, unknown> | undefined {
-  return typeof v === "object" && v !== null && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : undefined;
+  return isJSONObject(v) ? v : undefined;
 }
 
 function asString(v: unknown): string | undefined {

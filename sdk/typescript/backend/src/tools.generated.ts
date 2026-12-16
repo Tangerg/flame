@@ -20,10 +20,7 @@ export interface CallOutputCitation {
   title?: string;
 }
 
-export interface CallOutputCitationSource {
-  kind: "uri" | "reference";
-  value: string;
-}
+export type CallOutputCitationSource = ({ kind: "uri" | "reference"; value: string }) & ({ kind: "uri"; value: {} | null } & Record<string, unknown> | { kind: "reference"; value: {} | null } & Record<string, unknown>);
 
 export type CallOutputMap = Record<string, unknown> | null;
 
@@ -86,10 +83,7 @@ export interface ReceiptOutputCitation {
   title?: string;
 }
 
-export interface ReceiptOutputCitationSource {
-  kind: "uri" | "reference";
-  value: string;
-}
+export type ReceiptOutputCitationSource = ({ kind: "uri" | "reference"; value: string }) & ({ kind: "uri"; value: {} | null } & Record<string, unknown> | { kind: "reference"; value: {} | null } & Record<string, unknown>);
 
 export type ReceiptOutputMap = Record<string, unknown> | null;
 

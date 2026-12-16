@@ -1,4 +1,4 @@
-import { parseJSON } from "@frame/sdk/json";
+import { isJSONObject, parseJSON } from "@frame/sdk/json";
 import { parsePatchFiles } from "@pierre/diffs";
 import { type Translate } from "@/lib/i18n/index";
 import { type ToolCall } from "@/features/agent/public/sessionView";
@@ -148,8 +148,8 @@ function skillTextOffset(tool: ToolCall): number | undefined {
   const name = builtinToolName(tool);
   if (name !== "load_skill" && name !== "read_skill_resource") return undefined;
   const cursor = parseToolArgs(tool.args)?.cursor;
-  if (cursor === null || typeof cursor !== "object" || Array.isArray(cursor)) return undefined;
-  const { offset, snapshot } = cursor as Record<string, unknown>;
+  if (!isJSONObject(cursor)) return undefined;
+  const { offset, snapshot } = cursor;
   if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset <= 0) return undefined;
   return typeof snapshot === "string" && SKILL_SNAPSHOT.test(snapshot) ? offset : undefined;
 }
@@ -226,9 +226,7 @@ export function summarizeActivity(t: Translate, tools: readonly ToolCall[]): str
 function parseToolArgs(args: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = parseJSON(args || "{}");
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
+    return isJSONObject(parsed) ? parsed : null;
   } catch {
     return null;
   }

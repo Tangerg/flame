@@ -1,4 +1,4 @@
-import { service } from "dougong";
+import { service } from "dougong/contracts";
 export interface WorkspaceService {
   openView(id: string): void;
   closeView(id: string): void;

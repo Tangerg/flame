@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
+import { parseJSON } from "@frame/sdk/json";
 import {
   canonicalJSON,
   identifyJSON,
@@ -60,6 +61,147 @@ function withReceipts(
   }
 }
 
+function tool(id: string): OriginalCommand {
+  const original = command(id, "js");
+  return {
+    ...original,
+    kind: "tool",
+    invocation: { ...original.invocation, origin: InvocationOrigin.Model },
+  };
+}
+
+it("leaves malformed or incomplete tool replies pending across restart", () => {
+  const invalid = [
+    { structuredContent: { a: 1 } },
+    ...[[1], null, false, 5, "x"].map((structuredContent) => ({
+      content: [],
+      structuredContent,
+    })),
+    ...[
+      "https://a]",
+      "http://example.com:65537/",
+      "file://host:8/x",
+      "https://[fe80::1%25en0]/",
+    ].map((uri) => ({ content: [{ type: "resource_link", uri, name: "x" }] })),
+    ...["https://%25/abc", "https://:8/abc"].map((uri) => ({
+      content: [{ type: "resource_link", name: "doc", uri }],
+    })),
+    {
+      content: [
+        {
+          type: "resource_link",
+          name: "doc",
+          uri: "urn:doc",
+          icons: [{ src: "urn:i", sizes: [null] }],
+        },
+      ],
+    },
+    {
+      content: [
+        {
+          type: "text",
+          text: "note",
+          annotations: { lastModified: "2025-01-01T00:00:00+24:00" },
+        },
+      ],
+    },
+    {
+      content: [
+        {
+          type: "text",
+          text: "note",
+          _meta: {
+            "scope/content": { metadata: parseJSON("0.500000000000000000001") },
+          },
+        },
+      ],
+    },
+    {
+      content: [
+        {
+          type: "text",
+          text: "note",
+          annotations: { priority: parseJSON("1.0000000000000000001") },
+        },
+      ],
+    },
+    { content: [{ type: "image", mimeType: "image/png", data: "!" }] },
+  ];
+  const path = mkdtempSync(join(tmpdir(), "flame-invalid-results-"));
+  const database = join(path, "computer.db");
+  const capacity = {
+    ...limits,
+    maxRecords: invalid.length + 1,
+    maxBytes: 65536,
+  };
+  try {
+    const records = invalid.map((_, index) => tool(`call-${index}`));
+    const first = new Receipts(database, capacity);
+    try {
+      for (const [index, record] of records.entries()) {
+        first.admit(record);
+        first.markDispatched(record.id);
+        expect(() => first.settle(record, { value: invalid[index] })).toThrow();
+      }
+    } finally {
+      first.close();
+    }
+    const reopened = new Receipts(database, capacity);
+    try {
+      for (const record of records) {
+        expect(reopened.toolReceipt(record)).toEqual({});
+        expect(reopened.admit(record)).toMatchObject({
+          fresh: false,
+          record: { state: "pending", dispatched: true },
+        });
+      }
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    rmSync(path, { recursive: true });
+  }
+});
+
+it("retains exact metadata and structured object members after reopening", () => {
+  const path = mkdtempSync(join(tmpdir(), "flame-exact-results-"));
+  const database = join(path, "computer.db");
+  const record = tool("exact");
+  const value = parseJSON(
+    '{"content":[{"type":"resource_link","name":"doc","uri":"urn:文档","size":9007199254740993,"annotations":{"priority":0.500000000000000000001}},{"type":"resource","resource":{"text":"a","uri":"urn:doc","_meta":{}}}],"structuredContent":{"__proto__":{"value":1},"negativeZero":-0}}',
+  );
+  try {
+    const first = new Receipts(database, limits);
+    try {
+      first.admit(record);
+      first.markDispatched(record.id);
+      first.settle(record, { value });
+    } finally {
+      first.close();
+    }
+    const reopened = new Receipts(database, limits);
+    try {
+      const output = reopened.toolReceipt(record).result?.output;
+      expect(output?.content?.[1]?.metadata?.["mcp/content"]).toStrictEqual({
+        type: "resource",
+        resource: { uri: "urn:doc", _meta: {} },
+      });
+      expect(canonicalJSON(output?.details)).toBe(
+        '{"__proto__":{"value":1},"negativeZero":-0}',
+      );
+      expect(
+        canonicalJSON(output?.content?.[0]?.metadata?.["mcp/content"]),
+      ).toBe(
+        '{"annotations":{"priority":0.500000000000000000001},"size":9007199254740993,"type":"resource_link"}',
+      );
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    rmSync(path, { recursive: true });
+  }
+});
+
 it.each([
   {
     scenario: "malformed media",
@@ -82,14 +224,6 @@ it.each([
   ({ invalid, content, output }) => {
     const path = mkdtempSync(join(tmpdir(), "flame-computer-recovery-"));
     const database = join(path, "computer.db");
-    const tool = (id: string): OriginalCommand => {
-      const original = command(id, "js");
-      return {
-        ...original,
-        kind: "tool",
-        invocation: { ...original.invocation, origin: InvocationOrigin.Model },
-      };
-    };
     const refused = tool("refused");
     const failed = tool("failed");
     const malformed = tool("malformed");

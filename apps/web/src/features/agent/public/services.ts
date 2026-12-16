@@ -1,4 +1,4 @@
-import { service } from "dougong";
+import { service } from "dougong/contracts";
 import { type AgentSessionLifecycle } from "@/features/agent/public/session";
 export interface AgentSessions {
   getActiveSessionId: () => string;

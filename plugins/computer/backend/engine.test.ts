@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
 import { rolldown } from "rolldown";
+import { canonicalJSON } from "@frame/sdk/json";
 import { Engine, type EngineCallScope, type EngineHooks } from "./engine";
 
 const fixture = fileURLToPath(
@@ -91,6 +92,17 @@ function scope(
     signal,
   };
 }
+
+it("keeps exact JSON from the engine through protocol admission", async () => {
+  const { engine } = await open();
+  const { result } = await engine.call("js", { code: "exact-result" }, scope());
+  expect(canonicalJSON(result.structuredContent)).toBe(
+    '{"decimal":1.0000000000000001,"exponent":1e1000,"wide":9007199254740993}',
+  );
+  expect(canonicalJSON(result.content[0])).toBe(
+    '{"_meta":{"wide":9007199254740993},"extension":{"wide":9007199254740993},"text":"exact","type":"text"}',
+  );
+});
 
 it("uses only the selected process environment without ambient desktop state or credentials", async () => {
   vi.stubEnv("DISPLAY", ":fixture");

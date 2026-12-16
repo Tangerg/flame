@@ -14,7 +14,7 @@ import {
   type PrimitiveSchemaDefinition,
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { parseJSON } from "@frame/sdk/json";
+import { isJSONObject, parseFrozenJSON } from "@frame/sdk/json";
 import { LIMITS } from "./limits";
 
 export class InvalidPermission extends Error {}
@@ -34,21 +34,11 @@ export interface FieldChoice {
   readonly label: string;
 }
 
-function object(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-function freeze<T>(value: T): T {
-  if (value && typeof value === "object") {
-    Object.values(value).forEach(freeze);
-    Object.freeze(value);
-  }
-  return value;
-}
 function boundedJSON(raw: string): unknown {
   if (new TextEncoder().encode(raw).length > LIMITS.maxApprovalBytes)
     throw new InvalidPermission("computer: permission data exceeds its bound");
   try {
-    return parseJSON(raw);
+    return parseFrozenJSON(raw);
   } catch (cause) {
     throw new InvalidPermission(
       "computer: permission data must be valid JSON",
@@ -267,7 +257,7 @@ function arraySchema(field: FieldDefinition<"array">): z.ZodType {
 
 function admittedRequest(raw: unknown): ElicitRequestParams {
   const parsed = ElicitRequestParamsSchema.safeParse(raw);
-  if (!parsed.success || !object(raw))
+  if (!parsed.success || !isJSONObject(raw))
     throw new InvalidPermission("computer: unsupported permission request", {
       cause: parsed.error,
     });
@@ -328,20 +318,22 @@ function nativePermission(
     Object.keys(request.requestedSchema.properties).length ||
     meta?.codex_approval_kind !== "mcp_tool_call" ||
     meta.connector_id !== "computer-use" ||
-    !object(tool) ||
+    !isJSONObject(tool) ||
     typeof tool.app !== "string" ||
     !tool.app
   )
     return undefined;
   const offered = new Set(Array.isArray(meta.persist) ? meta.persist : []);
   const subtitle = meta.warningSubtitle ?? meta.subtitle;
-  return freeze({
+  return Object.freeze({
     app: tool.app,
     ...(typeof meta.riskLevel === "string"
       ? { riskLevel: meta.riskLevel }
       : {}),
     ...(typeof subtitle === "string" ? { subtitle } : {}),
-    persist: PERMISSION_PERSISTENCE.filter((scope) => offered.has(scope)),
+    persist: Object.freeze(
+      PERMISSION_PERSISTENCE.filter((scope) => offered.has(scope)),
+    ),
   });
 }
 
@@ -357,13 +349,13 @@ export class PermissionRequest {
       this.#content = formContent(request.requestedSchema);
       this.native = nativePermission(request);
     }
-    this.request = freeze(request);
+    this.request = request;
     Object.freeze(this);
   }
 
   reply(responseJSON: string): ElicitResult {
     const value = boundedJSON(responseJSON);
-    if (!object(value) || !ElicitResultSchema.safeParse(value).success)
+    if (!isJSONObject(value) || !ElicitResultSchema.safeParse(value).success)
       throw new InvalidPermission("computer: invalid permission response");
     knownFields(value, ["action", "content", "_meta"]);
     if (value.action !== "accept") {
@@ -382,7 +374,7 @@ export class PermissionRequest {
           "computer: permission response does not satisfy the requested form",
         );
       if (value._meta !== undefined) {
-        if (!object(value._meta))
+        if (!isJSONObject(value._meta))
           throw new InvalidPermission(
             "computer: invalid permission persistence",
           );
@@ -398,6 +390,6 @@ export class PermissionRequest {
           );
       }
     }
-    return freeze(value as ElicitResult);
+    return value as ElicitResult;
   }
 }

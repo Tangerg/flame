@@ -57,10 +57,6 @@ export function retractKernel(owner: Host): void {
   announce();
 }
 
-export function publishedKernel(): Host | undefined {
-  return publication.view.get();
-}
-
 function sortKey(entry: RetainedContribution<unknown>): number {
   return (entry.value as { order?: number } | null)?.order ?? 100;
 }
@@ -72,7 +68,7 @@ function selectContributions<T>(
   const visible =
     point.keying === "multi"
       ? [...all]
-      : [...new Map(all.map((entry) => [entry.key, entry])).values()];
+      : [...new Map(all.map((row) => [row.entry.key, row])).values()];
   return visible.sort((a, b) => sortKey(a) - sortKey(b));
 }
 

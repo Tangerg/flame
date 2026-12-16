@@ -1,4 +1,4 @@
-import { extensionPoint, type ExtensionPoint as ContractToken } from "dougong";
+import { extensionPoint, type ExtensionPoint as ContractToken } from "dougong/contracts";
 import { capturePlainRecord } from "dougong/advanced";
 
 const taken = new Set<string>();

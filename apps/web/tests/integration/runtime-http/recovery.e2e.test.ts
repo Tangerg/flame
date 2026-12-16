@@ -1,6 +1,8 @@
 import { mkdtemp, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { disposeSymbol } from "dougong";
+import { batchSnapshotNotifications } from "dougong/advanced";
 import { QueryObserver } from "@tanstack/react-query";
 import {
   asRunId,
@@ -345,7 +347,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     }
   }, 30_000);
 
-  it("refreshes the Session summary when a new installation reuses the same provider", async () => {
+  it("refreshes the Session summary when the same provider is republished or changes owner", async () => {
     const session = await fixture.client.sessions.create({ title: "Original title" });
     const sessionId = asSessionId(session.id);
     onTestFinished(async () => {
@@ -355,10 +357,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       key: AGENT_SESSION_SUMMARY_KEY,
       fetcher: () => readRuntimeSessionSummary(fixture.client, sessionId),
     };
+    let republish!: () => void;
     const plugin = definePlugin({
       name: "flame.test.summary",
       setup({ contributions }) {
-        contributions.add(DATA_PROVIDER, provider);
+        let registration = contributions.add(DATA_PROVIDER, provider);
+        republish = () =>
+          batchSnapshotNotifications(() => {
+            registration[disposeSymbol]();
+            registration = contributions.add(DATA_PROVIDER, provider);
+          });
       },
     });
     const host = await startKernel([plugin]);
@@ -372,12 +380,22 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       title: "Updated title",
     });
 
+    republish();
+    await expect(fetchAgentSessionSummary(sessionId)).resolves.toEqual(
+      toAgentSessionSummary(updated),
+    );
+
+    const latest = await fixture.client.sessions.update({
+      sessionId,
+      expectedRevision: updated.revision,
+      title: "Replacement title",
+    });
     const change = host.change();
     change.install("flame.test.replacement", { plugin });
     await host.apply(await host.plan(change));
     expect(lookupExtensionOwner(DATA_PROVIDER, provider.key)).toBe("flame.test.replacement");
     await expect(fetchAgentSessionSummary(sessionId)).resolves.toEqual(
-      toAgentSessionSummary(updated),
+      toAgentSessionSummary(latest),
     );
   }, 30_000);
 

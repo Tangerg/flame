@@ -1,29 +1,27 @@
 import { compileSchema } from "@frame/sdk/node";
 import {
-  cloneJSON,
-  isJSONNumber,
-  parseJSON,
+  freezeJSON,
+  isJSONObject,
+  parseFrozenJSON,
   stringifyJSON,
 } from "@frame/sdk/json";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import {
-  CallToolResultSchema,
   ElicitRequestParamsSchema,
   ImplementationSchema,
   ListToolsResultSchema,
   ServerCapabilitiesSchema,
   ToolListChangedNotificationSchema,
   type CallToolRequest,
-  type CallToolResult,
   type ElicitRequest,
   type ElicitResult,
   type Implementation,
-  type ListToolsResult,
   type ServerCapabilities,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { originalToolResult, type OriginalToolResult } from "./tool-result";
 import { EngineProcess, type EngineConfig } from "./engineProcess";
 import { LIMITS } from "../contracts/limits";
 import {
@@ -68,7 +66,7 @@ export interface EngineCallScope {
 }
 
 export interface EngineResult {
-  result: CallToolResult;
+  result: OriginalToolResult;
   cleanup: "ended" | "unconfirmed";
 }
 
@@ -94,30 +92,16 @@ export class EngineStartupFailure extends Error {
 }
 
 // SDK schemas admit the protocol; their parsed projections must not rewrite evidence.
-const originalToolResult = z.custom<CallToolResult>(
-  (value) => CallToolResultSchema.safeParse(value).success,
-);
+function original<T extends z.ZodType>(schema: T) {
+  return z.custom<z.output<T>>((value) => schema.safeParse(value).success);
+}
 
-const originalTools = z.custom<ListToolsResult>(
-  (value) => ListToolsResultSchema.safeParse(value).success,
-);
-
-const originalElicitationParams = z.custom<ElicitRequest["params"]>(
-  (value) => ElicitRequestParamsSchema.safeParse(value).success,
-);
-
+const originalTools = original(ListToolsResultSchema);
+const originalElicitationParams = original(ElicitRequestParamsSchema);
 const originalElicitation = z.object({
   method: z.literal("elicitation/create"),
   params: originalElicitationParams,
 });
-
-function immutable<T>(value: T): T {
-  if (value && typeof value === "object" && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) immutable(child);
-    Object.freeze(value);
-  }
-  return value;
-}
 
 function ownedIdentity(value: string): boolean {
   return (
@@ -152,15 +136,10 @@ export class Engine {
   #observerFailure?: Error;
 
   private constructor(config: EngineConfig, hooks: EngineHooks) {
-    const metadata = parseJSON(config.env.NODE_REPL_REQUEST_META ?? "{}");
-    if (
-      !metadata ||
-      typeof metadata !== "object" ||
-      Array.isArray(metadata) ||
-      isJSONNumber(metadata)
-    )
+    const metadata = parseFrozenJSON(config.env.NODE_REPL_REQUEST_META ?? "{}");
+    if (!isJSONObject(metadata))
       throw new Error("computer: engine request metadata must be an object");
-    this.#requestMeta = immutable(metadata as Record<string, unknown>);
+    this.#requestMeta = metadata;
     this.#hooks = hooks;
     this.#process = new EngineProcess(config);
     this.#client = new Client(
@@ -228,13 +207,19 @@ export class Engine {
         if (tool.outputSchema)
           engine.#outputs.set(tool.name, compileSchema(tool.outputSchema));
       }
-      engine.#surface = immutable({
+      engine.#surface = Object.freeze({
         instructions,
-        tools: originalTools
-          .parse(cloneJSON(listed))
-          .tools.filter((tool) => isEngineTool(tool.name)),
-        serverInfo: ImplementationSchema.parse(cloneJSON(serverInfo)),
-        capabilities: ServerCapabilitiesSchema.parse(cloneJSON(capabilities)),
+        tools: Object.freeze(
+          originalTools
+            .parse(freezeJSON(listed))
+            .tools.filter((tool) => isEngineTool(tool.name)),
+        ),
+        serverInfo: original(ImplementationSchema).parse(
+          freezeJSON(serverInfo),
+        ),
+        capabilities: original(ServerCapabilitiesSchema).parse(
+          freezeJSON(capabilities),
+        ),
       });
       engine.#lifetime.signal.throwIfAborted();
       return engine;
@@ -309,7 +294,7 @@ export class Engine {
       return await Promise.race([
         Promise.resolve().then(() =>
           this.#hooks.onElicitation(
-            immutable(originalElicitationParams.parse(cloneJSON(params))),
+            originalElicitationParams.parse(freezeJSON(params)),
             {
               signal,
             },
@@ -344,9 +329,9 @@ export class Engine {
       throw new Error(
         "computer: engine call requires its owned control identities",
       );
-    const input = immutable(
-      z.record(z.string(), z.unknown()).parse(cloneJSON(args)),
-    );
+    const input = freezeJSON(args);
+    if (!isJSONObject(input))
+      throw new Error("computer: tool arguments must be an object");
     const requested =
       tool === "js" && typeof input.timeout_ms === "number"
         ? input.timeout_ms
@@ -382,7 +367,7 @@ export class Engine {
     tool: EngineTool,
     args: Record<string, unknown>,
   ): Promise<EngineResult> {
-    let result: CallToolResult | undefined;
+    let result: OriginalToolResult | undefined;
     let failure: unknown;
     let cleanup: EngineResult["cleanup"] = "ended";
     try {
@@ -456,7 +441,7 @@ export class Engine {
   async #callTool(
     params: CallToolRequest["params"],
     options: RequestOptions,
-  ): Promise<CallToolResult> {
+  ): Promise<OriginalToolResult> {
     const result = await this.#client.request(
       { method: "tools/call", params },
       originalToolResult,
@@ -464,14 +449,9 @@ export class Engine {
     );
     const admitOutput = this.#outputs.get(params.name);
     if (admitOutput && !result.isError) {
-      if (!result.structuredContent)
+      if (!Object.hasOwn(result, "structuredContent"))
         throw new Error("computer: engine omitted declared structured output");
-      return {
-        ...result,
-        structuredContent: z
-          .record(z.string(), z.unknown())
-          .parse(admitOutput(result.structuredContent)),
-      };
+      admitOutput(result.structuredContent);
     }
     return result;
   }

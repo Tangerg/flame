@@ -1,5 +1,5 @@
 import { canonicalJSON } from "@flame/backend-sdk";
-import { isJSONNumber } from "@frame/sdk/json";
+import { isJSONObject, isJSONNumber } from "@frame/sdk/json";
 import { z } from "zod";
 import { LIMITS, MODEL_LIMITS } from "../contracts/limits";
 import { refusal } from "./refusal";
@@ -38,15 +38,6 @@ export function size(value: unknown): number {
   return Buffer.byteLength(canonicalJSON(value));
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return (
-    value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    !isJSONNumber(value)
-  );
-}
-
 export function snakeCase(name: string): string {
   return name
     .replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/gu, "_")
@@ -57,7 +48,7 @@ export function snakeCase(name: string): string {
 // names keys of the renamed view.
 export function snakeKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(snakeKeys);
-  if (!record(value)) return value;
+  if (!isJSONObject(value)) return value;
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value)) {
     const name = snakeCase(key);
@@ -85,7 +76,7 @@ function omitted(value: unknown) {
     bytes: size(value),
     ...(Array.isArray(value)
       ? { length: value.length }
-      : record(value)
+      : isJSONObject(value)
         ? { keys: Object.keys(value).length }
         : typeof value === "string"
           ? { characters: Array.from(value).length }
@@ -125,7 +116,7 @@ function atPath(value: unknown, path: string[]): unknown {
           "array index is outside the exact retained inspection",
         );
       source = source[Number(key)];
-    } else if (record(source) && Object.hasOwn(source, key))
+    } else if (isJSONObject(source) && Object.hasOwn(source, key))
       source = source[key];
     else
       throw refusal(
@@ -178,7 +169,7 @@ function collectionPage(
   selected: Selection,
 ): Record<string, unknown> {
   if (
-    record(source) &&
+    isJSONObject(source) &&
     selected.offset === undefined &&
     selected.limit === undefined
   ) {
@@ -243,7 +234,7 @@ export function project(
   const path = selectedPath(selected);
   const source = atPath(value, path);
   if (typeof source === "string") return textPage(source, path, selected);
-  if (Array.isArray(source) || record(source))
+  if (Array.isArray(source) || isJSONObject(source))
     return collectionPage(source, path, selected);
   if ((selected.offset ?? 0) !== 0 || selected.limit !== undefined)
     throw refusal("invalid_projection", "a scalar has no page offsets");

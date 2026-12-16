@@ -4,6 +4,7 @@
 // fields unknown to this projection, and format/contentEncoding stay annotations.
 
 import {
+  isJSONObject,
   ExactNumber,
   cloneJSON,
   compareJSONNumbers,
@@ -61,7 +62,7 @@ export function object(
   const stated = fields(properties, required);
   return withProjection(
     (value, path, out, boundary) => {
-      if (!isObject(value)) {
+      if (!isJSONObject(value)) {
         out.push({ path, detail: "expected an object" });
         return;
       }
@@ -85,7 +86,7 @@ export function fields(
 ): WireCheck {
   return withProjection(
     (value, path, out, boundary) => {
-      if (!isObject(value)) return;
+      if (!isJSONObject(value)) return;
       for (const name of required) {
         if (value[name] === undefined) out.push({ path: `${path}.${name}`, detail: "is required" });
       }
@@ -94,7 +95,7 @@ export function fields(
       }
     },
     (value) => {
-      if (!isObject(value)) return value;
+      if (!isJSONObject(value)) return value;
       const result = { ...value };
       for (const [name, check] of Object.entries(properties))
         if (value[name] !== undefined) result[name] = projectWireValue(check, value[name]);
@@ -208,7 +209,7 @@ export function maxItems(most: number, contents: WireCheck): WireCheck {
 
 export function minProperties(least: number): WireCheck {
   return (value, path, out) => {
-    if (isObject(value) && Object.keys(value).length < least) {
+    if (isJSONObject(value) && Object.keys(value).length < least) {
       const noun = least === 1 ? "property" : "properties";
       out.push({ path, detail: `expected at least ${least} ${noun}` });
     }
@@ -297,7 +298,7 @@ export function array(items: WireCheck): WireCheck {
 export function record(values: WireCheck): WireCheck {
   return withProjection(
     (value, path, out, boundary) => {
-      if (!isObject(value)) {
+      if (!isJSONObject(value)) {
         out.push({ path, detail: "expected an object" });
         return;
       }
@@ -306,7 +307,7 @@ export function record(values: WireCheck): WireCheck {
       }
     },
     (value) =>
-      isObject(value)
+      isJSONObject(value)
         ? Object.fromEntries(
             Object.entries(value).map(([key, member]) => [key, projectWireValue(values, member)]),
           )
@@ -316,7 +317,7 @@ export function record(values: WireCheck): WireCheck {
 
 export function propertyNames(check: WireCheck): WireCheck {
   return (value, path, out, boundary) => {
-    if (!isObject(value)) return;
+    if (!isJSONObject(value)) return;
     for (const key of Object.keys(value))
       check(key, `${path}[${JSON.stringify(key)}]`, out, boundary);
   };
@@ -421,14 +422,5 @@ export function ifThen(condition: WireCheck, consequence: WireCheck): WireCheck 
       condition(value, "$", unmet);
       return unmet.length === 0 ? projectWireValue(consequence, value) : value;
     },
-  );
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    !(value instanceof ExactNumber)
   );
 }

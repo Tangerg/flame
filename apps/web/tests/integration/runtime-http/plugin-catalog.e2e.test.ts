@@ -340,12 +340,17 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     try {
       await within(oldRead.promise, "the original realization catalog read");
       await fixture.client.plugins.setEnablement({ installationId: initial.id, enabled: false });
-      const provider = contributionsTo(DATA_PROVIDER).find(({ key }) => key === PACKAGES_KEY);
-      if (!provider) throw new Error("the package query did not register its Runtime provider");
+      const packageProvider = () =>
+        contributionsTo(DATA_PROVIDER).find(({ entry }) => entry.key === PACKAGES_KEY);
+      const publication = packageProvider()?.entry;
+      if (!publication) throw new Error("the package query did not register its Runtime provider");
       const options = {
         queryKey,
-        queryFn: ({ signal }: { signal: AbortSignal }) =>
-          provider.value.fetcher(undefined, signal) as Promise<PluginInstallation[]>,
+        queryFn: ({ signal }: { signal: AbortSignal }) => {
+          const current = packageProvider();
+          if (!current) throw new Error("the Runtime package provider was removed");
+          return current.value.fetcher(undefined, signal) as Promise<PluginInstallation[]>;
+        },
         staleTime: Infinity,
       };
       const fresh = await queryClient.fetchQuery(options);
@@ -375,14 +380,16 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       if (!original) throw new Error("the installed catalog lost its connection");
       const next = Promise.withResolvers<void>();
       const stop = subscribeContributions(() => {
-        const replacement = contributionsTo(DATA_PROVIDER).find(({ key }) => key === PACKAGES_KEY);
-        if (replacement && replacement.value !== provider.value) next.resolve();
+        const replacement = packageProvider();
+        if (replacement && replacement.entry !== publication) next.resolve();
       });
       try {
         web.connection.stream.reportConnectionLoss(original);
         await web.connection.status.refresh();
         await within(next.promise, "the catalog owned by the reconnected Runtime");
-        const selected = contributionsTo(DATA_PROVIDER).filter(({ key }) => key === PACKAGES_KEY);
+        const selected = contributionsTo(DATA_PROVIDER).filter(
+          ({ entry }) => entry.key === PACKAGES_KEY,
+        );
         expect(selected).toHaveLength(1);
         const rows = (await selected[0]!.value.fetcher()) as PluginInstallation[];
         expect(rows.find(({ id }) => id === initial.id)?.enabled).toBe(false);

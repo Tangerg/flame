@@ -71,6 +71,37 @@
     },
     "CallV1InputCitationSource": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "uri"
+                },
+                "value": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "kind": {
           "enum": [
@@ -173,6 +204,7 @@
           "$ref": "#/$defs/CallV1InputMap"
         },
         "mime": {
+          "format": "media-type",
           "type": "string"
         },
         "name": {
@@ -497,7 +529,10 @@
                 "kind": {
                   "const": "uri"
                 },
-                "ref": false
+                "ref": false,
+                "uri": {
+                  "format": "resource-uri"
+                }
               },
               "required": [
                 "kind",
@@ -523,6 +558,7 @@
       "properties": {
         "bytes": {
           "contentEncoding": "base64",
+          "format": "base64",
           "minLength": 1,
           "type": "string"
         },
@@ -930,6 +966,7 @@
         },
         "reasoning_state": {
           "contentEncoding": "base64",
+          "format": "base64",
           "minLength": 1,
           "type": "string"
         },
@@ -1018,6 +1055,37 @@
     },
     "CallV1OutputCitationSource": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "uri"
+                },
+                "value": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "kind": {
           "enum": [
@@ -1087,6 +1155,7 @@
           "$ref": "#/$defs/CallV1OutputMap"
         },
         "mime": {
+          "format": "media-type",
           "type": "string"
         },
         "name": {
@@ -1335,7 +1404,10 @@
                 "kind": {
                   "const": "uri"
                 },
-                "ref": false
+                "ref": false,
+                "uri": {
+                  "format": "resource-uri"
+                }
               },
               "required": [
                 "kind",
@@ -1361,6 +1433,7 @@
       "properties": {
         "bytes": {
           "contentEncoding": "base64",
+          "format": "base64",
           "minLength": 1,
           "type": "string"
         },
@@ -1570,6 +1643,7 @@
         },
         "reasoning_state": {
           "contentEncoding": "base64",
+          "format": "base64",
           "minLength": 1,
           "type": "string"
         },
@@ -1712,6 +1786,37 @@
     },
     "CountV1InputCitationSource": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "uri"
+                },
+                "value": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "kind": {
           "enum": [
@@ -1814,6 +1919,7 @@
           "$ref": "#/$defs/CountV1InputMap"
         },
         "mime": {
+          "format": "media-type",
           "type": "string"
         },
         "name": {
@@ -2138,7 +2244,10 @@
                 "kind": {
                   "const": "uri"
                 },
-                "ref": false
+                "ref": false,
+                "uri": {
+                  "format": "resource-uri"
+                }
               },
               "required": [
                 "kind",
@@ -2164,6 +2273,7 @@
       "properties": {
         "bytes": {
           "contentEncoding": "base64",
+          "format": "base64",
           "minLength": 1,
           "type": "string"
         },
@@ -2571,6 +2681,7 @@
         },
         "reasoning_state": {
           "contentEncoding": "base64",
+          "format": "base64",
           "minLength": 1,
           "type": "string"
         },
@@ -3805,6 +3916,37 @@
     },
     "StreamV1ChunkCitationSource": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "uri"
+                },
+                "value": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "kind": {
           "enum": [
@@ -3844,6 +3986,7 @@
           "$ref": "#/$defs/StreamV1ChunkMap"
         },
         "mime": {
+          "format": "media-type",
           "type": "string"
         },
         "name": {
@@ -3907,7 +4050,10 @@
                 "kind": {
                   "const": "uri"
                 },
-                "ref": false
+                "ref": false,
+                "uri": {
+                  "format": "resource-uri"
+                }
               },
               "required": [
                 "kind",
@@ -3933,6 +4079,7 @@
       "properties": {
         "bytes": {
           "contentEncoding": "base64",
+          "format": "base64",
           "minLength": 1,
           "type": "string"
         },
@@ -4090,6 +4237,37 @@
     },
     "StreamV1InputCitationSource": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "uri"
+                },
+                "value": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          ]
+        }
+      ],
       "properties": {
         "kind": {
           "enum": [
@@ -4192,6 +4370,7 @@
           "$ref": "#/$defs/StreamV1InputMap"
         },
         "mime": {
+          "format": "media-type",
           "type": "string"
         },
         "name": {
@@ -4516,7 +4695,10 @@
                 "kind": {
                   "const": "uri"
                 },
-                "ref": false
+                "ref": false,
+                "uri": {
+                  "format": "resource-uri"
+                }
               },
               "required": [
                 "kind",
@@ -4542,6 +4724,7 @@
       "properties": {
         "bytes": {
           "contentEncoding": "base64",
+          "format": "base64",
           "minLength": 1,
           "type": "string"
         },
@@ -4949,6 +5132,7 @@
         },
         "reasoning_state": {
           "contentEncoding": "base64",
+          "format": "base64",
           "minLength": 1,
           "type": "string"
         },
@@ -5101,6 +5285,7 @@
         },
         "reasoning_state": {
           "contentEncoding": "base64",
+          "format": "base64",
           "minLength": 1,
           "type": "string"
         },

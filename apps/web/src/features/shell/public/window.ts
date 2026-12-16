@@ -1,4 +1,4 @@
-import { service } from "dougong";
+import { service } from "dougong/contracts";
 
 interface WindowService {
   setTitle(text: string): void;

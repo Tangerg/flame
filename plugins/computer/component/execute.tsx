@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { flushSync } from "react-dom";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
-import { parseJSON } from "@frame/sdk/json";
+import { isJSONObject, parseJSON } from "@frame/sdk/json";
 import {
   Button,
   isImeKey,
@@ -147,8 +147,7 @@ function ExecuteForm({
     setError(undefined);
     try {
       const value = parseJSON(argumentsJSON);
-      if (value === null || typeof value !== "object" || Array.isArray(value))
-        throw new Error(t("execute.object"));
+      if (!isJSONObject(value)) throw new Error(t("execute.object"));
       setReview({
         sessionId: surface.sessionId,
         workerId: surface.workerId,

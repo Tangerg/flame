@@ -1,5 +1,6 @@
 import { safeCall } from "@/extensions/errors";
-import { disposeSymbol, service } from "dougong";
+import { disposeSymbol } from "dougong";
+import { service } from "dougong/contracts";
 
 type ConfigValue =
   string | number | boolean | null | ConfigValue[] | { [key: string]: ConfigValue };

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { equalJSON, isJSONNumber, parseJSON } from "@frame/sdk/json";
+import { isJSONObject, equalJSON, parseJSON } from "@frame/sdk/json";
 interface ApprovalArgsEditor {
   editing: boolean;
   startEditing: () => void;
@@ -60,15 +60,9 @@ export function useApprovalArgsEditor({
 function parseArgs(value: string): { ok: true; value: Record<string, unknown> } | { ok: false } {
   try {
     const parsed = parseJSON(value);
-    if (!isRecord(parsed)) return { ok: false };
+    if (!isJSONObject(parsed)) return { ok: false };
     return { ok: true, value: parsed };
   } catch {
     return { ok: false };
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" && value !== null && !Array.isArray(value) && !isJSONNumber(value)
-  );
 }

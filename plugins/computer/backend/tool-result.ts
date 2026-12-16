@@ -7,10 +7,42 @@ import {
 import {
   CallToolResultSchema,
   type CallToolResult,
-  type ContentBlock,
+  type ContentBlock as SDKContentBlock,
 } from "@modelcontextprotocol/sdk/types.js";
+import { isJSONObject, type JSONNumber } from "@frame/sdk/json";
+import { compileSchema } from "@frame/sdk/node";
+import { z } from "zod";
+import { portableSchema } from "../contracts/schema";
 
 type JSONRecord = Record<string, unknown>;
+type Exact<T> = T extends number
+  ? JSONNumber
+  : T extends object
+    ? { [K in keyof T]: Exact<T[K]> }
+    : T;
+type ContentBlock = Exact<SDKContentBlock>;
+export type OriginalToolResult = Exact<CallToolResult>;
+
+// Validate the original envelope before Zod can supply a missing content array,
+// round a number or strip an extension needed when the receipt is read back.
+const complete = compileSchema({
+  allOf: [
+    portableSchema(CallToolResultSchema, "input"),
+    {
+      required: ["content"],
+      properties: {
+        resultType: { const: "complete" },
+        inputRequests: false,
+        requestState: false,
+      },
+    },
+  ],
+});
+
+export const originalToolResult = z.custom<OriginalToolResult>((value) => {
+  complete(value);
+  return true;
+});
 
 // Scope's portable content attributes and the original MCP content envelope,
 // both carried in content metadata.
@@ -18,9 +50,9 @@ const PORTABLE_CONTENT_KEY = "scope/content";
 const MCP_CONTENT_KEY = "mcp/content";
 
 function record(value: unknown): JSONRecord {
-  if (value === null || typeof value !== "object" || Array.isArray(value))
+  if (!isJSONObject(value))
     throw new Error("computer: tool metadata must be an object");
-  return value as JSONRecord;
+  return value;
 }
 
 function metadata(value: unknown): JSONRecord {
@@ -41,80 +73,28 @@ function string(value: unknown): string {
   return value;
 }
 
-// MIME tokens follow RFC 2045. The web MIME parser accepts broken
-// parameters and discards duplicates that the retained declaration keeps.
-const mimeToken = /[!#$%&'*+.^_`{|}~\w-]+/.source;
-const mimeEssence = new RegExp(`^${mimeToken}/${mimeToken}$`);
-const quotedParameter = /"(?:[^"\\\r\n]|\\[^\r\n])*"/.source;
+const absoluteURI = compileSchema({ type: "string", format: "resource-uri" });
+const mediaType = compileSchema({ type: "string", format: "media-type" });
+const inlineBytes = compileSchema({
+  type: "string",
+  format: "base64",
+  minLength: 1,
+});
+const linkSize = compileSchema({
+  type: "integer",
+  minimum: -9223372036854775808n,
+  maximum: 9223372036854775807n,
+});
 
 function mime(value: string): string {
-  const start = value.indexOf(";");
-  const essence = start < 0 ? value : value.slice(0, start);
-  if (!mimeEssence.test(essence.trim()))
-    throw new Error("computer: invalid MIME type");
-  if (start < 0) return value;
-
-  const parameter = new RegExp(
-    String.raw`;\s*(${mimeToken})\s*=\s*(${mimeToken}|${quotedParameter})\s*`,
-    "y",
-  );
-  const seen = new Map<string, string>();
-  parameter.lastIndex = start;
-  while (parameter.lastIndex < value.length) {
-    const offset = parameter.lastIndex;
-    const match = parameter.exec(value);
-    const key = match?.[1]?.toLowerCase();
-    const raw = match?.[2];
-    if (!key || !raw) {
-      if (value.slice(offset).trim() === ";") break;
-      throw new Error("computer: invalid MIME parameter");
-    }
-    const decoded = raw.startsWith('"')
-      ? raw.slice(1, -1).replace(/\\([()<>@,;:\\"/[\]?=])/g, "$1")
-      : raw;
-    if (seen.has(key) && seen.get(key) !== decoded)
-      throw new Error("computer: conflicting MIME parameters");
-    seen.set(key, decoded);
-  }
+  mediaType(value);
   return value;
 }
 
-function absoluteURI(value: string): void {
-  // Check the target before URL normalization can invent a path for file://.
-  const target = /^[A-Za-z][A-Za-z0-9+.-]*:([^?#]*)/.exec(value)?.[1];
-  if (
-    !target ||
-    target === "//" ||
-    /[\p{Cc}\p{White_Space}]/u.test(value) ||
-    /%(?![A-Fa-f0-9]{2})/.test(value)
-  )
-    throw new Error("computer: tool media URI is invalid");
-  // URL normalizes the authority before exposing it. The original URI
-  // must also survive the receiver's RFC 3986 parser.
-  if (target.startsWith("//")) {
-    const authority = target.slice(2).split("/", 1)[0] ?? "";
-    const separator = authority.lastIndexOf("@");
-    const host = authority.slice(separator + 1);
-    if (
-      (separator >= 0 &&
-        /[^A-Za-z0-9._~!$&'()*+,;=:%@-]/.test(authority.slice(0, separator))) ||
-      /[\\{}|^`<>"]|%(?!25)[0-7][a-f0-9]/i.test(host)
-    )
-      throw new Error("computer: invalid tool media authority");
-  }
-  new URL(value);
-}
-
 function bytes(value: string, mimeType?: string): ToolMedia {
+  // MCP permits wrapped base64. JSON byte strings have no line breaks.
   const encoded = value.replace(/[\r\n]/g, "");
-  const padding = encoded.indexOf("=");
-  if (
-    !encoded ||
-    encoded.length % 4 !== 0 ||
-    /[^A-Za-z0-9+/=]/.test(encoded) ||
-    (padding !== -1 && !["=", "=="].includes(encoded.slice(padding)))
-  )
-    throw new Error("computer: tool media requires nonempty standard base64");
+  inlineBytes(encoded);
   return {
     metadata: {},
     ...(mimeType ? { mime: mimeType } : {}),
@@ -134,14 +114,14 @@ function portableCitation(value: unknown): ToolCitation {
   const target = string(source.value);
   if (
     !target ||
-    target.trim() !== target ||
+    /^\p{White_Space}|\p{White_Space}$/u.test(target) ||
     (kind !== "uri" && kind !== "reference")
   )
     throw new Error("computer: tool citation source is invalid");
   if (kind === "uri") absoluteURI(target);
   const title = citation.title === undefined ? "" : string(citation.title);
   const quote = citation.quote === undefined ? "" : string(citation.quote);
-  if (title.trim() !== title)
+  if (/^\p{White_Space}|\p{White_Space}$/u.test(title))
     throw new Error("computer: tool citation title has surrounding whitespace");
   return {
     source: { kind, value: target },
@@ -230,8 +210,7 @@ function resourceLinkPart(
   if (content.title) envelope.title = content.title;
   if (content.description) envelope.description = content.description;
   if (content.size !== undefined) {
-    if (!Number.isSafeInteger(content.size))
-      throw new Error("computer: link size must be an exact integer");
+    linkSize(content.size);
     envelope.size = content.size;
   }
   if (content.icons?.length)
@@ -266,7 +245,7 @@ function embeddedResourcePart(
   const mimeType = resource.mimeType ? mime(resource.mimeType) : undefined;
   const origin: JSONRecord = { uri: resource.uri };
   const resourceMeta = metadata(resource._meta);
-  if (Object.keys(resourceMeta).length) origin._meta = resourceMeta;
+  if (resource._meta !== undefined) origin._meta = resourceMeta;
   envelope.resource = origin;
   if (!text)
     return {
@@ -323,21 +302,8 @@ function projectContent(content: ContentBlock): ToolBlock | undefined {
   return part;
 }
 
-function admitToolResult(value: unknown): asserts value is CallToolResult {
-  CallToolResultSchema.parse(value);
-  const result = record(value);
-  if (
-    !Array.isArray(result.content) ||
-    (result.resultType !== undefined && result.resultType !== "complete") ||
-    result.inputRequests !== undefined ||
-    result.requestState !== undefined
-  )
-    throw new Error("computer: a complete MCP tool result is required");
-}
-
-// The receipt owns the engine result. Project only what the engine supplied.
-export function toolResult(result: unknown): ToolResult {
-  admitToolResult(result);
+export function toolResult(value: unknown): ToolResult {
+  const result = originalToolResult.parse(value);
   const content = result.content.flatMap((value) => {
     const projected = projectContent(value);
     return projected ? [projected] : [];

@@ -1,126 +1,69 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { useMemo, useSyncExternalStore } from "react";
 import { type Query, type QueryCache, type UseQueryResult } from "@tanstack/react-query";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Host, RetainedContribution } from "dougong";
 import { queryClient } from "@/lib/queryClient";
-import { DATA_PROVIDER, type DataProviderSpec } from "@/extensions/dataProvider";
-import { contributionsTo, publishedKernel, subscribeContributions } from "@/extensions/kernel";
+import { DATA_PROVIDER } from "@/extensions/dataProvider";
+import { contributionsTo, subscribeContributions } from "@/extensions/kernel";
+import { contributionsByKey, lookupExtensionByKey } from "@/extensions/selectors/extensions";
 
 const STATIC_QUERY_OPTIONS = {
   staleTime: 5 * 60_000,
   refetchOnWindowFocus: false as const,
 };
 
-class DataProviderGeneration {
-  readonly #lifetime = new AbortController();
-
-  constructor(readonly entry: RetainedContribution<DataProviderSpec>) {}
-
-  async load<T, P>(params: P | undefined, querySignal: AbortSignal): Promise<T> {
-    this.#lifetime.signal.throwIfAborted();
-    const attempt = AbortSignal.any([querySignal, this.#lifetime.signal]);
-    const value = await this.entry.value.fetcher(params, attempt);
-    this.#lifetime.signal.throwIfAborted();
-    return value as T;
-  }
-
-  retire(): void {
-    this.#lifetime.abort(new GenerationRetiredError("data_provider_generation"));
-  }
+async function loadData<T, P>(key: string, params: P | undefined, signal: AbortSignal): Promise<T> {
+  const provider = lookupExtensionByKey(DATA_PROVIDER, key);
+  if (!provider) throw new Error(`No data provider registered for key "${key}"`);
+  return (await provider.fetcher(params, signal)) as T;
 }
 
-class DataQueryOwner {
-  #owner: Host | undefined = publishedKernel();
-  #entries: ReadonlyArray<RetainedContribution<DataProviderSpec>> = contributionsTo(DATA_PROVIDER);
-  #providers = new Map(
-    this.#entries.map((entry) => [entry.key, new DataProviderGeneration(entry)]),
-  );
-  readonly #unsubscribe: () => void;
-  #disposed = false;
+function trackProviders(): void {
+  let current = contributionsByKey(contributionsTo(DATA_PROVIDER));
+  const unsubscribe = subscribeContributions(() => {
+    const previous = current;
+    current = contributionsByKey(contributionsTo(DATA_PROVIDER));
+    if (previous === current) return;
 
-  constructor() {
-    this.#unsubscribe = subscribeContributions(() => this.#reconcileProviders());
-  }
-
-  load<T, P>(key: string, params: P | undefined, signal: AbortSignal): Promise<T> {
-    const generation = this.#providers.get(key);
-    if (!generation)
-      return Promise.reject(new Error(`No data provider registered for key "${key}"`));
-    return generation.load<T, P>(params, signal);
-  }
-
-  dispose(): void {
-    if (this.#disposed) return;
-    this.#disposed = true;
-    this.#unsubscribe();
-    for (const generation of this.#providers.values()) generation.retire();
-  }
-
-  #reconcileProviders(): void {
-    if (this.#disposed) return;
-    const owner = publishedKernel();
-    const entries = contributionsTo(DATA_PROVIDER);
-    if (owner === this.#owner && entries === this.#entries) return;
-    const predecessor = this.#providers;
-    const successor = new Map(
-      entries.map((entry) => {
-        const previous = predecessor.get(entry.key);
-        const unchanged =
-          owner === this.#owner &&
-          previous?.entry.installation === entry.installation &&
-          previous.entry.value === entry.value;
-        return [entry.key, unchanged ? previous : new DataProviderGeneration(entry)] as const;
-      }),
-    );
-    this.#owner = owner;
-    this.#entries = entries;
-    this.#providers = successor;
-    const affected = new Set<string>();
-    for (const key of new Set([...predecessor.keys(), ...successor.keys()])) {
-      if (predecessor.get(key) === successor.get(key)) continue;
-      affected.add(key);
-      predecessor.get(key)?.retire();
-    }
-    this.#replaceCachedWriters(affected, successor);
-  }
-
-  #replaceCachedWriters(
-    affected: ReadonlySet<string>,
-    successor: ReadonlyMap<string, DataProviderGeneration>,
-  ): void {
-    if (affected.size === 0) return;
-    const affectedQuery = (query: Query) => {
+    // Rows expire on notification. Only their publication identities remain comparable.
+    const changed = (query: Query) => {
       const key = query.queryKey[0];
-      return typeof key === "string" && affected.has(key);
+      return typeof key === "string" && previous.get(key)?.entry !== current.get(key)?.entry;
     };
-    // Reset cancels reads and clears objects retained by continuous placeholders before eviction.
-    void queryClient.resetQueries({ predicate: affectedQuery });
+    // Reset cancels in-flight reads and clears data held by continuous placeholders.
+    void queryClient.resetQueries({ predicate: changed });
     queryClient.removeQueries({
       predicate: (query) => {
         const key = query.queryKey[0];
-        // Mounted observers need their cache entry to receive a returning provider.
         return (
-          affectedQuery(query) &&
           typeof key === "string" &&
-          !successor.has(key) &&
+          previous.has(key) &&
+          !current.has(key) &&
           query.getObserversCount() === 0
         );
       },
     });
-  }
+  });
+
+  if (import.meta.hot)
+    import.meta.hot.dispose(() => {
+      unsubscribe();
+      void queryClient.cancelQueries({
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === "string" && current.has(key);
+        },
+      });
+    });
 }
 
-const dataQueryOwner = new DataQueryOwner();
-
-if (import.meta.hot) import.meta.hot.dispose(() => dataQueryOwner.dispose());
+trackProviders();
 
 export function createDataQuery<T>(key: string): () => UseQueryResult<T> {
   return () =>
     useQuery({
       queryKey: [key],
-      queryFn: ({ signal }) => dataQueryOwner.load<T, void>(key, undefined, signal),
+      queryFn: ({ signal }) => loadData<T, void>(key, undefined, signal),
       ...STATIC_QUERY_OPTIONS,
     });
 }
@@ -136,7 +79,7 @@ interface ParameterizedQueryOptions<P> {
 function parameterizedQuery<P, T>(key: string, params: P | undefined) {
   return queryOptions({
     queryKey: [key, params],
-    queryFn: ({ signal }) => dataQueryOwner.load<T, P>(key, params, signal),
+    queryFn: ({ signal }) => loadData<T, P>(key, params, signal),
     enabled: params !== undefined,
     ...STATIC_QUERY_OPTIONS,
   });
@@ -228,7 +171,7 @@ export function createPagedDataQuery<
       queryKey: [key, params, "pages"],
       initialPageParam: undefined as string | undefined,
       queryFn: ({ pageParam, signal }) =>
-        dataQueryOwner.load<T, P>(
+        loadData<T, P>(
           key,
           params === undefined ? undefined : { ...params, cursor: pageParam },
           signal,

@@ -1,4 +1,4 @@
-import { projectNumber } from "@frame/sdk/json";
+import { isJSONObject, projectNumber } from "@frame/sdk/json";
 import type { MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 
 export type Citation =
@@ -53,9 +53,8 @@ export function readResearchTarget(value: string): ResearchTarget | undefined {
   if (separator < 0) return value ? { project: value } : undefined;
   const project = value.slice(0, separator);
   try {
-    const parsed: unknown = JSON.parse(value.slice(separator + 1));
-    if (!project || !parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
-    const selection = parsed as Record<string, unknown>;
+    const selection: unknown = JSON.parse(value.slice(separator + 1));
+    if (!project || !isJSONObject(selection)) return;
     const number = (input: unknown) =>
       typeof input === "number" && Number.isSafeInteger(input) && input > 0
         ? input

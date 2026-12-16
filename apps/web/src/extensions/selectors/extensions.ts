@@ -17,7 +17,10 @@ function derived<T, V>(build: (entries: Entries<T>) => V): (entries: Entries<T>)
 
 const valuesOf = derived(<T>(entries: Entries<T>) => entries.map((e) => e.value));
 
-const byKey = derived(<T>(entries: Entries<T>) => new Map(entries.map((e) => [e.key, e] as const)));
+export const contributionsByKey = derived(
+  <T>(rows: Entries<T>): ReadonlyMap<string, RetainedContribution<T>> =>
+    new Map(rows.map((row) => [row.entry.key, row])),
+);
 
 function normalized<T>(point: ExtensionPoint<T>, key: string): string {
   return point.normalizeKey ? point.normalizeKey(key) : key;
@@ -33,11 +36,11 @@ export function useExtensionPoint<T>(point: ExtensionPoint<T>): T[] {
 }
 
 export function lookupExtensionByKey<T>(point: ExtensionPoint<T>, key: string): T | undefined {
-  return byKey(contributionsTo(point)).get(normalized(point, key))?.value;
+  return contributionsByKey(contributionsTo(point)).get(normalized(point, key))?.value;
 }
 
 export function lookupExtensionOwner<T>(point: ExtensionPoint<T>, key: string): string | undefined {
-  return byKey(contributionsTo(point)).get(normalized(point, key))?.installation;
+  return contributionsByKey(contributionsTo(point)).get(normalized(point, key))?.entry.installation;
 }
 
 export function createPointSubIndex<I, V>(

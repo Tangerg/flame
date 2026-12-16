@@ -15,7 +15,7 @@ import {
   type ToolResult,
 } from "@flame/backend-sdk";
 import { compileSchema } from "@frame/sdk/node";
-import { isJSONNumber, projectNumber } from "@frame/sdk/json";
+import { isJSONObject, projectNumbers } from "@frame/sdk/json";
 import type {
   ElicitRequestParams,
   ElicitResult,
@@ -98,16 +98,6 @@ function humanCaller(context: CallContext): Invocation {
       "computer control requires the original human caller",
     );
   return invocation;
-}
-
-function engineJSON(value: unknown): unknown {
-  if (isJSONNumber(value)) return projectNumber(value);
-  if (Array.isArray(value)) return value.map(engineJSON);
-  if (value !== null && typeof value === "object")
-    return Object.fromEntries(
-      Object.entries(value).map(([name, child]) => [name, engineJSON(child)]),
-    );
-  return value;
 }
 
 export class Control {
@@ -560,14 +550,10 @@ export class Control {
       const admitInput = resource.inputs?.get(input.tool);
       if (!admitInput)
         throw new Error("computer: unavailable original tool schema");
-      const projected = engineJSON(admitInput(exact));
-      if (
-        !projected ||
-        typeof projected !== "object" ||
-        Array.isArray(projected)
-      )
+      const projected = projectNumbers(admitInput(exact));
+      if (!isJSONObject(projected))
         throw new Error("computer: upstream tool arguments must be an object");
-      args = projected as Record<string, unknown>;
+      args = projected;
     } catch (cause) {
       const refused = refusal(
         "invalid_arguments",

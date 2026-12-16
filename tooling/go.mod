@@ -4,18 +4,18 @@ go 1.27.5
 
 require (
 	github.com/Microsoft/go-winio v0.6.4 // indirect
-	github.com/Tangerg/go-sdk v1.9.1-scope.10 // indirect
-	github.com/Tangerg/scope/agent v0.76.0 // indirect
-	github.com/Tangerg/scope/core v0.76.0 // indirect
-	github.com/Tangerg/scope/httpguard v0.76.0 // indirect
-	github.com/Tangerg/scope/jsonschema v0.76.0 // indirect
-	github.com/Tangerg/scope/mcp v0.76.0 // indirect
-	github.com/Tangerg/scope/models/catalog v0.76.0 // indirect
-	github.com/Tangerg/scope/otel v0.76.0 // indirect
-	github.com/Tangerg/scope/otel/agent v0.76.0 // indirect
-	github.com/Tangerg/scope/skills v0.76.0 // indirect
-	github.com/Tangerg/scope/tools v0.76.0 // indirect
-	github.com/Tangerg/scope/tools/skills v0.76.0 // indirect
+	github.com/Tangerg/go-sdk v1.9.1-scope.14 // indirect
+	github.com/Tangerg/scope/agent v0.78.0 // indirect
+	github.com/Tangerg/scope/core v0.78.0 // indirect
+	github.com/Tangerg/scope/httpguard v0.78.0 // indirect
+	github.com/Tangerg/scope/jsonschema v0.78.0 // indirect
+	github.com/Tangerg/scope/mcp v0.78.0 // indirect
+	github.com/Tangerg/scope/models/catalog v0.78.0 // indirect
+	github.com/Tangerg/scope/otel v0.78.0 // indirect
+	github.com/Tangerg/scope/otel/agent v0.78.0 // indirect
+	github.com/Tangerg/scope/skills v0.78.0 // indirect
+	github.com/Tangerg/scope/tools v0.78.0 // indirect
+	github.com/Tangerg/scope/tools/skills v0.78.0 // indirect
 	github.com/Tangerg/sse v0.4.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/bluekeyes/go-gitdiff v0.9.0 // indirect
@@ -72,7 +72,7 @@ require (
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.21.0
+	github.com/Tangerg/frame v0.23.0
 	golang.org/x/mod v0.44.0
 	golang.org/x/tools v0.54.0
 )

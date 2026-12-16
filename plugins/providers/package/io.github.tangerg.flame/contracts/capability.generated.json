@@ -59,6 +59,37 @@
           },
           "CitationSource": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "uri"
+                      },
+                      "value": {
+                        "format": "resource-uri"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "reference"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "kind": {
                 "enum": [
@@ -357,7 +388,10 @@
                       "kind": {
                         "const": "uri"
                       },
-                      "ref": false
+                      "ref": false,
+                      "uri": {
+                        "format": "resource-uri"
+                      }
                     },
                     "required": [
                       "kind",
@@ -383,6 +417,7 @@
             "properties": {
               "bytes": {
                 "contentEncoding": "base64",
+                "format": "base64",
                 "minLength": 1,
                 "type": "string"
               },
@@ -730,6 +765,7 @@
                 "$ref": "#/$defs/Map"
               },
               "mime": {
+                "format": "media-type",
                 "type": "string"
               },
               "name": {
@@ -902,6 +938,7 @@
               },
               "reasoning_state": {
                 "contentEncoding": "base64",
+                "format": "base64",
                 "minLength": 1,
                 "type": "string"
               },
@@ -1030,6 +1067,37 @@
           },
           "CitationSource": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "uri"
+                      },
+                      "value": {
+                        "format": "resource-uri"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "reference"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "kind": {
                 "enum": [
@@ -1267,7 +1335,10 @@
                       "kind": {
                         "const": "uri"
                       },
-                      "ref": false
+                      "ref": false,
+                      "uri": {
+                        "format": "resource-uri"
+                      }
                     },
                     "required": [
                       "kind",
@@ -1293,6 +1364,7 @@
             "properties": {
               "bytes": {
                 "contentEncoding": "base64",
+                "format": "base64",
                 "minLength": 1,
                 "type": "string"
               },
@@ -1497,6 +1569,7 @@
                 "$ref": "#/$defs/Map"
               },
               "mime": {
+                "format": "media-type",
                 "type": "string"
               },
               "name": {
@@ -1568,6 +1641,7 @@
               },
               "reasoning_state": {
                 "contentEncoding": "base64",
+                "format": "base64",
                 "minLength": 1,
                 "type": "string"
               },
@@ -1760,6 +1834,37 @@
           },
           "CitationSource": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "uri"
+                      },
+                      "value": {
+                        "format": "resource-uri"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "reference"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "kind": {
                 "enum": [
@@ -2058,7 +2163,10 @@
                       "kind": {
                         "const": "uri"
                       },
-                      "ref": false
+                      "ref": false,
+                      "uri": {
+                        "format": "resource-uri"
+                      }
                     },
                     "required": [
                       "kind",
@@ -2084,6 +2192,7 @@
             "properties": {
               "bytes": {
                 "contentEncoding": "base64",
+                "format": "base64",
                 "minLength": 1,
                 "type": "string"
               },
@@ -2431,6 +2540,7 @@
                 "$ref": "#/$defs/Map"
               },
               "mime": {
+                "format": "media-type",
                 "type": "string"
               },
               "name": {
@@ -2603,6 +2713,7 @@
               },
               "reasoning_state": {
                 "contentEncoding": "base64",
+                "format": "base64",
                 "minLength": 1,
                 "type": "string"
               },
@@ -3869,6 +3980,37 @@
           },
           "CitationSource": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "uri"
+                      },
+                      "value": {
+                        "format": "resource-uri"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "reference"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "kind": {
                 "enum": [
@@ -4167,7 +4309,10 @@
                       "kind": {
                         "const": "uri"
                       },
-                      "ref": false
+                      "ref": false,
+                      "uri": {
+                        "format": "resource-uri"
+                      }
                     },
                     "required": [
                       "kind",
@@ -4193,6 +4338,7 @@
             "properties": {
               "bytes": {
                 "contentEncoding": "base64",
+                "format": "base64",
                 "minLength": 1,
                 "type": "string"
               },
@@ -4540,6 +4686,7 @@
                 "$ref": "#/$defs/Map"
               },
               "mime": {
+                "format": "media-type",
                 "type": "string"
               },
               "name": {
@@ -4712,6 +4859,7 @@
               },
               "reasoning_state": {
                 "contentEncoding": "base64",
+                "format": "base64",
                 "minLength": 1,
                 "type": "string"
               },
@@ -4855,6 +5003,37 @@
           },
           "CitationSource": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "uri"
+                      },
+                      "value": {
+                        "format": "resource-uri"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "reference"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  }
+                ]
+              }
+            ],
             "properties": {
               "kind": {
                 "enum": [
@@ -5049,7 +5228,10 @@
                       "kind": {
                         "const": "uri"
                       },
-                      "ref": false
+                      "ref": false,
+                      "uri": {
+                        "format": "resource-uri"
+                      }
                     },
                     "required": [
                       "kind",
@@ -5075,6 +5257,7 @@
             "properties": {
               "bytes": {
                 "contentEncoding": "base64",
+                "format": "base64",
                 "minLength": 1,
                 "type": "string"
               },
@@ -5165,6 +5348,7 @@
                 "$ref": "#/$defs/Map"
               },
               "mime": {
+                "format": "media-type",
                 "type": "string"
               },
               "name": {
@@ -5210,6 +5394,7 @@
               },
               "reasoning_state": {
                 "contentEncoding": "base64",
+                "format": "base64",
                 "minLength": 1,
                 "type": "string"
               },

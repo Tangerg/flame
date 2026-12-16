@@ -1,4 +1,4 @@
-import { service } from "dougong";
+import { service } from "dougong/contracts";
 export class RuntimeConnectionGeneration {
   private constructor(
     readonly processGeneration: string,

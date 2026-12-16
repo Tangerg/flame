@@ -6,7 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { parseJSON } from "@frame/sdk/json";
+import { isJSONObject, parseJSON } from "@frame/sdk/json";
 import { bindOperations, failureText } from "@flame/component-sdk";
 import { METHODS } from "../contracts/methods";
 import {
@@ -41,9 +41,8 @@ function commandTarget(
   method: CommandMethod,
   input: unknown,
 ): string | undefined {
-  if (!input || typeof input !== "object" || Array.isArray(input)) return;
-  const { sessionId, workerId, surfaceDigest, operationId, requestId } =
-    input as ResourceCoordinates;
+  if (!isJSONObject(input)) return;
+  const { sessionId, workerId, surfaceDigest, operationId, requestId } = input;
   let parts: readonly unknown[];
   switch (method) {
     case METHODS.open:

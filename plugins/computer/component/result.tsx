@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { parseJSON, stringifyJSON } from "@frame/sdk/json";
+import { isJSONObject, parseJSON, stringifyJSON } from "@frame/sdk/json";
 import { type Translate } from "@flame/component-sdk";
 import {
   Callout,
@@ -37,10 +37,6 @@ export function Source({
       {value}
     </CodeBlock>
   );
-}
-
-function object(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 export function externalURL(value: string): string | undefined {
@@ -259,7 +255,7 @@ function Content({
   index: number;
   t: Translate;
 }) {
-  if (!object(value)) return rawContent(value, t);
+  if (!isJSONObject(value)) return rawContent(value, t);
   switch (value.type) {
     case "text":
       if (typeof value.text === "string")
@@ -277,7 +273,7 @@ function Content({
       break;
     }
     case "resource":
-      if (object(value.resource))
+      if (isJSONObject(value.resource))
         return (
           <EmbeddedResource
             value={value}
@@ -307,11 +303,11 @@ export function Outcome({
   const outcome = useMemo(() => {
     if (record.outcomeJSON === undefined) return undefined;
     const saved = parseJSON(record.outcomeJSON);
-    if (!object(saved))
+    if (!isJSONObject(saved))
       throw new Error("computer: invalid saved command outcome");
-    if (object(saved.failure)) return { failure: saved.failure };
+    if (isJSONObject(saved.failure)) return { failure: saved.failure };
     if (record.kind === "tool") return { result: saved.value };
-    if (object(saved.value) && object(saved.value.result))
+    if (isJSONObject(saved.value) && isJSONObject(saved.value.result))
       return { result: saved.value.result, cleanup: saved.value.cleanup };
     return { value: saved.value };
   }, [record]);
@@ -352,7 +348,7 @@ export function Outcome({
       {outcome?.cleanup === "unconfirmed" && (
         <Callout kind="warning">{t("result.cleanup")}</Callout>
       )}
-      {outcome && object(outcome.result) && (
+      {outcome && isJSONObject(outcome.result) && (
         <RecordGroup aria-label={t("result.content")}>
           {outcome.result.isError === true && (
             <Callout kind="caution">{t("result.toolError")}</Callout>

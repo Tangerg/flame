@@ -1,5 +1,5 @@
 import { DataModel } from "@a2ui/web_core";
-import { isJSONNumber } from "@frame/sdk/json";
+import { isJSONObject, isJSONNumber } from "@frame/sdk/json";
 import { ComparisonCell, ComparisonTable, Metadata } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import type { TableColumnKind } from "../contracts/catalog";
@@ -10,8 +10,7 @@ export function dataRecords(rows: unknown): DataRow[] {
   const records: DataRow[] = [];
   if (Array.isArray(rows)) {
     rows.forEach((value, index) => {
-      if (value !== null && typeof value === "object" && !Array.isArray(value))
-        records.push({ value, index });
+      if (isJSONObject(value)) records.push({ value, index });
     });
   }
   return records;

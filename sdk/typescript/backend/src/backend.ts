@@ -14,6 +14,7 @@ import {
   collection,
   compileSchema,
   identifyJSON,
+  isProviderCollection,
   optional,
   serve,
   type CallContext as FrameCallContext,
@@ -478,21 +479,25 @@ export class Backend {
         imports,
         exports,
         setup: async ({ imports: bound, lifetime }) => {
-          const values = bound as Record<string, unknown>;
+          const runtime = bound[wire.constants.runtimeImport];
+          if (isProviderCollection(runtime))
+            throw new Error("plugin: runtime import must be a single client");
+          const requirements = Object.fromEntries(
+            [...this.#requirements.keys()].map((slot) => {
+              const providers = bound[slot];
+              if (!isProviderCollection(providers))
+                throw new Error(
+                  "plugin: a requirement must bind a provider collection",
+                );
+              return [slot, providers] as const;
+            }),
+          );
           await this.#setup?.(
             Object.freeze({
               signal: lifetime.signal,
               lifetime,
-              runtime: values[wire.constants.runtimeImport] as
-                RuntimeClient | undefined,
-              requirements: Object.freeze(
-                Object.fromEntries(
-                  [...this.#requirements.keys()].map((slot) => [
-                    slot,
-                    values[slot] as readonly Provider<PortableCapability>[],
-                  ]),
-                ),
-              ),
+              runtime,
+              requirements: Object.freeze(requirements),
               defer: (cleanup: () => Awaitable<void | Release>) =>
                 lifetime.cleanup(cleanup),
             }),

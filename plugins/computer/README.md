@@ -105,12 +105,19 @@ that evidence. Lost transport or cancellation after possible dispatch can leave
 an unconfirmed outcome. A later screenshot cannot resolve it.
 
 Tool results must be deliverable through the Scope content contract before
-settlement. Only complete engine results can settle a call. Pending input,
+settlement. The engine uses MCP 2025-11-25. A completed reply must carry
+a `content` array, which may be empty. An optional `structuredContent` must be
+an object. The original reply is checked before defaults or numeric conversion.
+Resource links and citations use the portable `resource-uri` format. Use a
+literal host, specify a port only with a number and omit interface zones.
+Inline media uses `base64` and `media-type`. Pending input,
 an invalid URI or citation, a malformed MIME parameter or a link size that
 cannot be represented as an exact integer leaves a dispatched call
 unconfirmed. An explicit engine failure with empty output remains a failure
 with empty output. Replay applies the same checks to stored engine results
-and never resends the operation to repair a receipt.
+and never resends the operation to repair a receipt. When upgrading, retain
+the original database and reconcile an unreadable receipt with its external
+owner before deciding whether a new operation is appropriate.
 
 [Storage limits](contracts/limits.ts) reserve room for a human to stop the
 current operation or close the current lease. A full archive can refuse new

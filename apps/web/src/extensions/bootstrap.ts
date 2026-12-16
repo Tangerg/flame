@@ -49,11 +49,11 @@ export async function stopKernel(host: Host): Promise<void> {
 function fireReadyHandlers(host: Host): void {
   const ready = retainPoint(host, READY_HANDLER, () => {});
   try {
-    for (const entry of ready.get()) {
+    for (const row of ready.get()) {
       try {
-        entry.value();
+        row.value();
       } catch (error) {
-        reportPluginError(entry.installation, "setup", error);
+        reportPluginError(row.entry.installation, "setup", error);
       }
     }
   } finally {

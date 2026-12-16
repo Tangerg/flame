@@ -1,6 +1,7 @@
 import { METHODS } from "./methods";
 import { z } from "zod";
 import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk";
+import { portableSchema } from "./schema";
 import { LIMITS } from "./limits";
 import { ENGINE_TOOLS } from "./tools";
 
@@ -149,15 +150,6 @@ export type ReplyInput = z.infer<typeof reply>;
 export type HistoryPage = z.infer<typeof schemas.historyPage>;
 export type OperationRecord = z.infer<typeof record>;
 
-function schema(value: z.ZodType): unknown {
-  return z.toJSONSchema(value, {
-    target: "draft-2020-12",
-    override: ({ zodSchema, jsonSchema }) => {
-      // The portable date-time format validates timestamps without Zod's unbounded pattern.
-      if (zodSchema === timestamp) delete jsonSchema.pattern;
-    },
-  });
-}
 function method(
   name: string,
   kind: "query" | "command",
@@ -171,9 +163,9 @@ function method(
     kind,
     target: "installation",
     description,
-    input: schema(input),
-    output: schema(output),
-    ...(stream ? { stream: schema(stream) } : {}),
+    input: portableSchema(input),
+    output: portableSchema(output),
+    ...(stream ? { stream: portableSchema(stream) } : {}),
   };
 }
 

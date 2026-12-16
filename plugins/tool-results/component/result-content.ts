@@ -1,5 +1,10 @@
 import type { CapturedToolResult, Translate } from "@flame/component-sdk";
-import { parseJSON, prettyJSON, stringifyJSON } from "@frame/sdk/json";
+import {
+  isJSONObject,
+  parseJSON,
+  prettyJSON,
+  stringifyJSON,
+} from "@frame/sdk/json";
 import { sourceRows, type Row } from "@flame/component-sdk/recorded-result";
 
 export type ResultContent =
@@ -15,9 +20,7 @@ export type ResultContent =
   | { kind: "changes"; changes: Record<string, unknown>[] };
 
 function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
+  return isJSONObject(value) ? value : {};
 }
 function parsed(
   value: string,

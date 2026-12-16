@@ -5,7 +5,12 @@ process unit `backend/<name>`: Runtime starts its packaged entry and speaks the
 Frame process wire over stdio. Besides the contributions it declares, every
 backend imports the Runtime Protocol and exports its command receipts and its
 model Tools — the same unit the Go SDK serves. Portable method admission uses
-`@frame/sdk/node`; exact JSON uses `@frame/sdk/json`.
+`@frame/sdk/node`. Exact JSON uses `@frame/sdk/json`.
+
+A Flame capability declares its composition and scope. Each method must also
+declare its own `target`, including when it matches the capability scope.
+Rebuild the backend and regenerate affected descriptors and bindings when
+upgrading. A format change to a method schema changes its contract identity.
 
 ```ts
 import { Backend, Capability, parseJSON } from "@flame/backend-sdk";

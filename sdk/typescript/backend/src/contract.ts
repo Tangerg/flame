@@ -1,10 +1,10 @@
 import {
   Capability as PortableCapability,
+  captureDescriptor,
   digestJSON,
   exactFields,
   type MethodDescriptor,
 } from "@frame/sdk/node";
-import { freezeJSON } from "@frame/sdk/json";
 import { validName } from "@frame/sdk";
 import wire from "./protocol.generated.json";
 
@@ -28,7 +28,7 @@ export class Capability {
   readonly portable: PortableCapability;
 
   constructor(source: unknown) {
-    const descriptor: unknown = freezeJSON(source);
+    const descriptor = captureDescriptor(source);
     exactFields(descriptor, [
       "protocol",
       "reference",
@@ -38,9 +38,7 @@ export class Capability {
     ]);
     if (
       descriptor.protocol !== PROTOCOL ||
-      !validName(descriptor.reference) ||
       !validName(descriptor.scope) ||
-      !Array.isArray(descriptor.methods) ||
       (descriptor.composition !== "collection" &&
         descriptor.composition !== "selection" &&
         descriptor.composition !== "decoration")
@@ -52,6 +50,8 @@ export class Capability {
       methods: descriptor.methods,
     });
     const methods = this.portable.descriptor.methods;
+    if (methods.some((method) => !method.target))
+      throw new Error("plugin: each method requires a concrete target scope");
     this.descriptor = Object.freeze({
       protocol: PROTOCOL,
       reference: this.portable.descriptor.reference,

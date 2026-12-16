@@ -1,4 +1,4 @@
-import { canonicalJSON } from "@frame/sdk/json";
+import { isJSONObject, canonicalJSON } from "@frame/sdk/json";
 import {
   errorMessage,
   RpcError,
@@ -139,10 +139,10 @@ export function observeNotifications<M extends WireNotificationName>(
 }
 
 function notificationEventType(params: unknown): unknown {
-  if (params === null || typeof params !== "object" || Array.isArray(params)) return undefined;
-  const event = (params as Record<string, unknown>).event;
-  if (event === null || typeof event !== "object" || Array.isArray(event)) return undefined;
-  return (event as Record<string, unknown>).type;
+  if (!isJSONObject(params)) return undefined;
+  const event = params.event;
+  if (!isJSONObject(event)) return undefined;
+  return event.type;
 }
 
 export interface RpcCallOptions<Result = unknown> {

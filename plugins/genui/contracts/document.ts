@@ -10,10 +10,10 @@ import {
 } from "@a2ui/web_core/v1_0";
 import { INSTALLATION_SCOPE, pluginMethod } from "@flame/runtime-client";
 import {
+  isJSONObject,
   canonicalJSON,
   parseJSON,
   projectNumbers,
-  type FrozenJSONValue,
 } from "@frame/sdk/json";
 import type { PluginCallRoute } from "@flame/runtime-client/wire";
 import { z } from "zod/mini";
@@ -118,7 +118,7 @@ type AcceptedDocument = z.infer<typeof documentSchema>;
 
 function normalize(value: unknown): unknown {
   try {
-    return projectNumbers(value as FrozenJSONValue);
+    return projectNumbers(value);
   } catch (cause) {
     throw new InvalidPresentation("use strings for exact quantities", cause);
   }
@@ -129,7 +129,7 @@ function validateContentCapacity(value: unknown): void {
     if (++nodes > limits.jsonNodes || depth > limits.jsonDepth)
       throw new InvalidPresentation("interface exceeds structural capacity");
     if (Array.isArray(item)) item.forEach((child) => visit(child, depth + 1));
-    else if (item && typeof item === "object")
+    else if (isJSONObject(item))
       Object.values(item).forEach((child) => visit(child, depth + 1));
   }
   visit(value, 0);
@@ -166,9 +166,7 @@ function binding(
 // Editable controls write only below /draft, the surface's own state.
 function assertDraftBinding(value: unknown): void {
   const path =
-    value && typeof value === "object" && "@path" in value
-      ? value["@path"]
-      : undefined;
+    isJSONObject(value) && "@path" in value ? value["@path"] : undefined;
   if (typeof path !== "string" || !path.startsWith("/draft/"))
     throw new InvalidPresentation("editable values must bind below /draft");
 }
@@ -185,11 +183,10 @@ function admitExpressions(value: unknown): void {
     value.forEach(admitExpressions);
     return;
   }
-  if (!value || typeof value !== "object") return;
-  const record = value as Record<string, unknown>;
-  const call = record["@call"];
-  if (typeof call === "string") admitRendererFunction(call, record.catalogId);
-  Object.values(record).forEach(admitExpressions);
+  if (!isJSONObject(value)) return;
+  const call = value["@call"];
+  if (typeof call === "string") admitRendererFunction(call, value.catalogId);
+  Object.values(value).forEach(admitExpressions);
 }
 
 function admitComponent(
@@ -244,8 +241,7 @@ function admit(document: UiDocument): void {
       )
         throw new InvalidPresentation("invalid surface admission");
       const data: unknown = surface.dataModel?.[PRESENTATION_DATA_FIELD];
-      const record =
-        data !== null && typeof data === "object" && !Array.isArray(data);
+      const record = isJSONObject(data);
       if (record && Object.hasOwn(data, OPERATION_RESULTS_FIELD))
         throw new InvalidPresentation(
           `${OPERATION_RESULTS_PATH} holds Runtime operation results`,

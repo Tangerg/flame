@@ -16,7 +16,7 @@ import {
 } from "../contracts/capability";
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
 import { inspectionSchema, type Inspection } from "../contracts/content";
-import { projectNumbers, type FrozenJSONValue } from "@frame/sdk/json";
+import { projectNumbers } from "@frame/sdk/json";
 import {
   engineCatalogSchema,
   renderReportSchema,
@@ -73,8 +73,7 @@ function revisionExcerpt(
 export function decodeInput<T>(schema: z.ZodType<T>, value: unknown): T {
   // Envelope numbers are bounded integer counts and offsets. Content numbers
   // stay inside the format owner's original JSON string until format admission.
-  // Frame admits method and tool input as frozen JSON.
-  return schema.parse(projectNumbers(value as FrozenJSONValue));
+  return schema.parse(projectNumbers(value));
 }
 
 function base64(value: string): Uint8Array {

@@ -1,6 +1,6 @@
 import { type CapturedToolResult, type RecordedFileChange } from "@flame/component-sdk";
 import { CHANGE_STATUSES } from "@/foundation/protocolValues.generated";
-import { isJSONNumber, parseJSON, projectNumber } from "@frame/sdk/json";
+import { isJSONObject, isJSONNumber, parseJSON, projectNumber } from "@frame/sdk/json";
 
 interface CommandResult {
   exitCode?: number;
@@ -25,9 +25,7 @@ function readToolResultObject(value: unknown): Record<string, unknown> | undefin
       return undefined;
     }
   }
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
+  return isJSONObject(value) ? value : undefined;
 }
 
 function readRepresentableNumber(value: unknown): number | undefined {
