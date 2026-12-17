@@ -364,6 +364,38 @@ func TestInteractiveSelectionFollowsCompoundTextAcrossSoftWraps(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveSelectionKeepsTheWrappedRowAcrossCommandsAndStash(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	env := map[string]string{"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "NO_COLOR": "1"}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, env)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+
+	// The next emoji needs two cells with just one left on the row.
+	prefix := "中" + strings.Repeat("a", 87)
+	tail := "👩🏽‍🚀" + strings.Repeat("b", 84) + "e\u0301尾"
+	writeTerminalInput(t, session, "\x1b[200~保留\n"+prefix+tail+"\x1b[201~")
+	waitForVisibleTerminalText(t, session, prefix, tail)
+	writeTerminalInput(t, session, "\x1b[1;2A")
+	waitForVisibleTerminalText(t, session, "esc deselect")
+	writeTerminalInput(t, session, "\x10")
+	waitForVisibleTerminalText(t, session, "Commands", "search commands")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, prefix, tail, "esc deselect")
+	writeTerminalInput(t, session, "\x13")
+	waitForVisibleTerminalText(t, session, "Ask flame", "stashed prompt")
+	writeTerminalInput(t, session, "\x13")
+	waitForVisibleTerminalText(t, session, prefix, tail, "esc deselect")
+	writeTerminalInput(t, session, "\x1b[1;2A改")
+	waitForVisibleTerminalText(t, session, "保留改", "enter send")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "input received", "complete")
+	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.endpoint)))
+	if len(prompts) != 1 || prompts[0] != "保留改" {
+		t.Fatalf("submitted prompts = %q, want only the edited first line", prompts)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.endpoint)
