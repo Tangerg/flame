@@ -64,6 +64,7 @@ type readerPane struct {
 	confirmShell   func(keymap.Action)
 
 	find         *findDialog
+	prompts      *interruptPrompts
 	close        func()
 	toggleSource func()
 	backToShells func()
@@ -76,6 +77,7 @@ type readerPane struct {
 
 type readerFooter struct {
 	content    *base.Transcript
+	review     reviewShortcut
 	start, end base.TextPoint
 	query      string
 	rows       int
@@ -231,14 +233,30 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 	r.footer.Stage(frame, footer)
 }
 
+// Reserve the right edge so a new request never moves the controls under the pointer.
+func (s reviewShortcut) draw(view grid.View, row int, theme kit.Theme, controls *[]footerControl) int {
+	width, _ := view.Size()
+	if s.request == nil {
+		return width
+	}
+	line := text.Of("tab "+s.label, theme.Warning)
+	x := max(0, width-line.Width())
+	line.Draw(view, x, 0)
+	*controls = append(*controls, footerControl{action: openReview, area: grid.Area(x, row, width-x, 1)})
+	return max(0, x-2)
+}
+
 func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, footer *readerFooter) {
 	width, _ := view.Size()
+	x, y := 0, r.headingRows(width)+footer.rows
+	footer.review = r.prompts.shortcut()
+	width = footer.review.draw(view, y, r.theme, &footer.controls)
 	problem := r.refreshFailure
 	if problem == "" && r.search.problem != nil {
 		problem = "search: " + statusLineText(r.search.problem.Error())
 	}
 	if problem != "" {
-		kit.Label{Text: problem, Style: r.theme.Danger, Ellipsis: r.glyphs.Ellipsis}.Draw(view)
+		kit.Label{Text: problem, Style: r.theme.Danger, Ellipsis: r.glyphs.Ellipsis}.Draw(view.Sub(grid.Area(0, 0, width, 1)))
 		return
 	}
 	content := window.Content
@@ -260,7 +278,6 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 	} else if r.live && !r.selection.Active() && last < total {
 		progress += fmt.Sprintf(" · %d below", total-last)
 	}
-	x, y := 0, r.headingRows(width)+footer.rows
 	add := func(action keymap.Action, label string) {
 		key := firstKey(r.keys, action)
 		line := append(text.Of(key, r.theme.Accent), text.Of(" "+label, r.theme.Muted)...)
@@ -274,7 +291,7 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 	}
 	switch {
 	case r.selection.Active():
-		if r.quote != nil {
+		if r.quote != nil && footer.review.request == nil {
 			add(quoteSelection, "quote")
 		}
 		add(base.Copy, "copy")

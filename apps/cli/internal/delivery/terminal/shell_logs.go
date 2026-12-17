@@ -108,7 +108,7 @@ func (a *app) followShell(id, title string) {
 	log := shellLog{decoder: text.Decoder{Base: theme.Text}}
 	// A same-session refresh retires Run observers, even when this reader
 	// stays open. Closing or replacing its document cancels this observation.
-	a.operations.Go(readerDocumentOperation, func(ctx context.Context, lease *operationLease) {
+	a.operations.Go(r.documentOperation, func(ctx context.Context, lease *operationLease) {
 		request := protocol.ReadSessionShellRequest{SessionShellRequest: shell.ref}
 		failures := 0
 		for ctx.Err() == nil {

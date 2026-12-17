@@ -392,11 +392,18 @@ for a leading shortcut character. `Ctrl+C` on the approval form denies once
 with the current feedback. In the argument editor or a mode confirmation,
 it closes that layer and leaves the approval pending.
 
-At the first approval or question, `Esc` lets you read the conversation while
-the decision stays pending. Press `Tab` or `Space`, or click the waiting
-request above the shortcuts, to resume the same field.
-Submitting the decision resumes following the latest output.
-Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active.
+If an approval or question arrives while the reader or a search bar is
+open, you can keep typing and scrolling. Press `Tab` or click `tab approval` or
+`tab question` at the bottom right to open the request. You can search
+its details separately. Press `Esc` at the first step to return to the
+same search or reading position with the decision still pending.
+
+In the conversation, `Esc` at the first step lets you read the chat.
+Press `Tab` or `Space`, or click the waiting request above the shortcuts,
+to resume the same field. Later steps use `Esc` to go back. Submitting
+the decision resumes following the latest output in the conversation.
+
+During generation, `Esc` leaves the Run active.
 `Ctrl+C` clears an ordinary draft to history first. With an empty composer it
 requests cancellation. When idle, pressing `Esc` twice stashes the draft or
 opens the timeline if the composer is empty and the transcript has entries.

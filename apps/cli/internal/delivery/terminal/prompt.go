@@ -191,7 +191,7 @@ type promptFooter struct {
 	editor   image.Rectangle
 	paste    *pastePreview
 	entry    *transcriptEntry
-	parked   *base.Dialog
+	review   reviewShortcut
 	query    string
 	controls []footerControl
 }
@@ -222,8 +222,8 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 		footer.controls = append(footer.controls, footerControl{action: action, area: area})
 		left = area.Max.X + 1
 	}
-	footer.parked = p.interrupts.parked()
-	parked := footer.parked != nil
+	footer.review = p.interrupts.shortcut()
+	parked := footer.review.request != nil
 	if parked {
 		start := 0
 		if showSearch {
@@ -345,9 +345,7 @@ func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
 				continue
 			}
 			if control.action == transcriptPrompt {
-				if footer.parked == p.interrupts.parked() {
-					p.interrupts.returnToForm(footer.parked)
-				}
+				p.interrupts.resumeReview(footer.review)
 				return event.Result(true)
 			}
 			if control.area.Min.Y == 0 && footer.query != p.transcript.search.Query() {
@@ -386,11 +384,8 @@ func (p *promptView) drawHints(view grid.View) {
 			hint("VIM", "j/k move")
 		}
 		target := "prompt"
-		if parked := p.interrupts.parked(); parked != nil {
-			target = "approval"
-			if parked == p.interrupts.questionDialog {
-				target = "question"
-			}
+		if review := p.interrupts.shortcut(); review.request != nil {
+			target = review.label
 		}
 		hint(transcriptKey(transcriptPrompt), target)
 		if t.selectedID() != 0 {

@@ -49,8 +49,6 @@ var (
 	resumeRecoveryOperation       = exclusiveSlot("")
 	ownershipSettlementOperation  = exclusiveSlot("")
 	searchOperation               = latestSlot()
-	readerSearchOperation         = latestSlot()
-	readerDocumentOperation       = latestSlot()
 	shellCatalogOperation         = latestSlot()
 	shellControlOperation         = exclusiveSlot("shell control")
 	pickerCatalogOperation        = latestSlot()

@@ -76,8 +76,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		case a.search.dialog.Foreground():
 			a.search.dialog.Dismiss()
 			return true
-		case a.reader.pane.find.dialog.Foreground():
-			a.reader.pane.find.dialog.Dismiss()
+		case a.reviewReader.cancel() || a.reader.cancel():
 			return true
 		case a.confirm.dialog != nil && a.confirm.dialog.Foreground():
 			a.confirm.dismiss()
@@ -90,9 +89,6 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			return true
 		case a.prompts.approvalEditor != nil:
 			a.prompts.dismissApprovalEditor()
-			return true
-		case a.reader.dialog.Foreground():
-			a.reader.pane.leave()
 			return true
 		case a.shellPicker.dialog.Foreground():
 			a.shellPicker.dialog.Dismiss()
@@ -114,16 +110,16 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			}
 			return true
 		}
+		if a.queueEditor.dialog.Foreground() && a.queueEditor.drawer.Editing() {
+			a.queueEditor.drawer.cancelEdit()
+			return true
+		}
 		// A parked decision must not be answered from the transcript or its overlays.
 		if a.prompts.parked() != nil {
 			return true
 		}
 		if a.queueEditor.dialog.Foreground() {
-			if a.queueEditor.drawer.Editing() {
-				a.queueEditor.drawer.cancelEdit()
-			} else {
-				a.runs.cancel()
-			}
+			a.runs.cancel()
 		} else {
 			a.handleCancelGesture()
 		}

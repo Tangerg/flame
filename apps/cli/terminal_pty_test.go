@@ -487,11 +487,96 @@ func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func startPausedInteractiveModel(t *testing.T) (hostedTestRuntime, func()) {
+	t.Helper()
+	respond := make(chan struct{})
+	hosted := startPTYRuntime(t, func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-respond:
+			runtimefixture.ServeInteractiveModel(w, r)
+		case <-r.Context().Done():
+		case <-t.Context().Done():
+		}
+	})
+	return hosted, func() { close(respond) }
+}
+
+func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
+	hosted, respond := startPausedInteractiveModel(t)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "exercise the shell branch\r")
+	waitForVisibleTerminalText(t, session, "calling model", "enter queue")
+	writeTerminalInput(t, session, "\x1b[200~follow up\nkeep draft!\x1b[201~\x1b[D\t")
+	waitForVisibleTerminalText(t, session, "tab prompt", "keep draft!")
+	writeTerminalInput(t, session, "v")
+	waitForVisibleTerminalText(t, session, "Reader", "exercise the shell branch", "esc close")
+	writeTerminalInput(t, session, "/")
+	waitForVisibleTerminalText(t, session, "Find in the reader")
+	writeTerminalInput(t, session, "shell")
+	waitForVisibleTerminalText(t, session, "1/1", "esc cancel")
+	respond()
+	waitForVisibleTerminalText(t, session, "Find in the reader", "tab approval", "1/1")
+	writeTerminalInput(t, session, " branch")
+	waitForVisibleTerminalText(t, session, "❯ shell branch", "1/1", "tab approval")
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Run contract checks", "1. Allow once", "esc back")
+	writeTerminalInput(t, session, "5\tread only")
+	waitForVisibleTerminalText(t, session, "Deny once", "read only")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "Find in the reader", "❯ shell branch", "1/1", "tab approval")
+	writeTerminalInput(t, session, "\r")
+	screen := waitForVisibleTerminalText(t, session, "Reader", "/shell branch", "1 match", "tab approval")
+	clickTerminalLabel(t, session, screen, "tab approval")
+	waitForVisibleTerminalText(t, session, "Deny once", "read only")
+	writeTerminalInput(t, session, "\x06")
+	waitForVisibleTerminalText(t, session, "Pending · Deny once", "printf original", "esc close")
+	writeTerminalInput(t, session, "/")
+	waitForVisibleTerminalText(t, session, "Find in the reader", "Search text")
+	writeTerminalInput(t, session, "original")
+	waitForVisibleTerminalText(t, session, "❯ original", "1/2")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "Pending · Deny once", "esc close")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "Deny once", "read only")
+	if len(readPTYSession(t, connection).Interrupts) != 1 {
+		t.Fatal("navigating the readers answered the request")
+	}
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "Reader", "/shell branch", "1 match", "esc close")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "branch completed", "keep draft!", "tab prompt")
+	writeTerminalInput(t, session, "\t here")
+	waitForVisibleTerminalText(t, session, "keep draft here!", "enter send")
+	for _, block := range readPTYSession(t, connection).Transcript {
+		if tool := block.Tool; tool != nil && tool.Name == "shell" && tool.Status == conversation.ToolCanceled && strings.Contains(tool.Output, "read only") {
+			quitInteractiveSession(t, session)
+			return
+		}
+	}
+	t.Fatal("the submitted denial did not reach the original shell")
+}
+
 func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
-	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted, respond := startPausedInteractiveModel(t)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the question branch\r")
+	waitForVisibleTerminalText(t, session, "calling model", "enter queue")
+	writeTerminalInput(t, session, "keep draft!\x1b[D\x06")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript", "esc cancel")
+	writeTerminalInput(t, session, "exercise")
+	waitForVisibleTerminalText(t, session, "❯ exercise", "1/1")
+	respond()
+	screen := waitForVisibleTerminalText(t, session, "Find in the live transcript", "tab question", "❯ exercise")
+	clickTerminalLabel(t, session, screen, "tab question")
+	waitForVisibleTerminalText(t, session, "Describe intent", "esc back")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "❯ exercise", "tab question", "esc cancel")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "tab question", "Describe intent")
+	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "Describe intent", "esc read chat")
 	writeTerminalInput(t, session, "Review the proposal\x1b")
 	waitForVisibleTerminalText(t, session, "tab question", "Describe intent")
@@ -508,7 +593,9 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "Choose checks", "Unit", "Integration")
 	writeTerminalInput(t, session, " \r")
-	waitForVisibleTerminalText(t, session, "branch completed", "enter send")
+	waitForVisibleTerminalText(t, session, "branch completed", "enter send", "keep draft!")
+	writeTerminalInput(t, session, " here")
+	waitForVisibleTerminalText(t, session, "keep draft here!")
 	writeTerminalInput(t, session, "\t\x1bm")
 	waitForVisibleTerminalText(t, session, "Reader", "branch completed")
 	quitInteractiveSession(t, session)

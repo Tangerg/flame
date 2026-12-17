@@ -10,6 +10,7 @@ import (
 )
 
 const (
+	openReview   keymap.Action = "review request"
 	readerSelect keymap.Action = "select rows"
 	backToShells keymap.Action = "back to shells"
 	stopShell    keymap.Action = "stop shell"
@@ -27,6 +28,8 @@ func readerKeys() *keymap.Map {
 		keys.Bind(action, input.Chord{Rune: key})
 	}
 	keys.Bind(searchTranscript, input.Ctrl.Rune('f'))
+	keys.Bind(openReview, input.Chord{Code: input.Tab})
+	keys.SetPressOnly(openReview, true)
 	keys.Bind(nextMatch, input.Chord{Code: input.F3})
 	keys.Bind(previousMatch, input.Shift.With(input.F3))
 	keys.Bind(base.Copy, input.Alt.Rune('c'))
@@ -59,6 +62,10 @@ func (r *readerPane) preview(event scene.Event) scene.EventResult {
 	case input.Key:
 		if ev.Down() {
 			action, _ := r.keys.ActionFor(ev)
+			if action == openReview {
+				r.prompts.resumeReview(r.footer.Value().review)
+				return event.Result(true)
+			}
 			return event.Result(r.do(action))
 		}
 	case input.Mouse:
@@ -69,7 +76,9 @@ func (r *readerPane) preview(event scene.Event) scene.EventResult {
 		for _, control := range footer.controls {
 			if ev.Pos.In(control.area) {
 				start, end := r.selection.Range()
-				if footer.content == r.content && footer.query == r.search.Query() && footer.start == start && footer.end == end {
+				if control.action == openReview {
+					r.prompts.resumeReview(footer.review)
+				} else if footer.content == r.content && footer.query == r.search.Query() && footer.start == start && footer.end == end {
 					r.do(control.action)
 				}
 				return event.Result(true)

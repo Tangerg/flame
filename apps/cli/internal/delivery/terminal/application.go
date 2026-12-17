@@ -78,6 +78,7 @@ type app struct {
 	steering         *steerDesk
 	contextEditors   *contextEditing
 	reader           *readerSurface
+	reviewReader     *readerSurface
 	prompts          *interruptPrompts
 	confirm          *confirmPrompt
 	sessions         *sessionBrowser
@@ -366,7 +367,7 @@ func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyph
 	return newInterruptPrompts(interruptPromptsConfig{
 		run: run, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.appearance.syntax,
-		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reader,
+		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader,
 	})
 }
 
@@ -392,14 +393,18 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 		stack: &a.stack, theme: theme, glyphs: glyphs, keys: a.keys.queue, clip: a.loop.Clipboard(),
 	})
 	a.contextEditors = &contextEditing{stack: &a.stack, theme: theme, glyphs: glyphs, clipboard: a.loop.Clipboard(), notify: a.message}
-	a.reader = newReaderSurface(readerSurfaceConfig{
+	readerConfig := readerSurfaceConfig{
 		theme: theme, glyphs: glyphs, syntax: a.appearance.syntax, stack: &a.stack, loop: a.loop,
 		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
 		followShell: a.followShell, confirmShell: a.confirmShell,
-	})
+	}
+	a.reader = newReaderSurface(readerConfig)
+	a.reviewReader = newReaderSurface(readerConfig)
 	a.activity.reader = a.reader
 	a.prompts = a.interruptForms(a.runs, theme, glyphs)
 	a.prompt.interrupts = a.prompts
+	// A modal may restore its opener after a decision has replaced the draft.
+	a.composer.Controller().Element().SetFocusable(func() bool { return a.prompts.parked() == nil })
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
 	a.turnPicker = a.newTurnPicker()
@@ -407,6 +412,9 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.stashes = a.newStashPicker()
 	a.palette = a.newCommandPalette("Commands", &a.commands, a.chooseCommand)
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
+	a.search.prompts = a.prompts
+	a.reader.pane.prompts = a.prompts
+	a.reader.pane.find.prompts = a.prompts
 	a.confirm = &confirmPrompt{stack: &a.stack, theme: theme, glyphs: glyphs, session: &a.lifecycle.state}
 	a.search.listen()
 	a.setWindowTitle()
@@ -466,6 +474,7 @@ func (a *app) Close(ctx context.Context) error {
 	closeErr = errors.Join(closeErr, a.media.releaseErr)
 	if a.reader != nil {
 		a.reader.shutdown()
+		a.reviewReader.shutdown()
 	}
 	a.runs.stopClock()
 	closeErr = errors.Join(closeErr, a.operations.Failure())
