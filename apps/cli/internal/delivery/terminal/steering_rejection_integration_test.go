@@ -86,6 +86,14 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	}
 	host.Shows(t, draft)
 	host.Shows(t, "workbench: commit workbench state")
+	if !host.Press(input.Home) || !host.Send(input.Key{Code: input.Right, Mods: input.Shift}) {
+		t.Fatal("terminal refused to select the start of the new draft")
+	}
+	host.Shows(t, "esc deselect")
+	if !host.Send(input.Key{Code: input.Up, Mods: input.Alt}) {
+		t.Fatal("terminal refused history preview while steering")
+	}
+	host.Shows(t, "esc restore")
 	finishModel()
 	waitForTerminalState(t, ctx, "the original run to finish", func() (bool, error) {
 		snapshot, err := connection.GetSession(ctx, source.ID)
@@ -105,9 +113,31 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 		_, pending := currentStore().PendingSteer(source.ID)
 		return !pending, nil
 	})
+	saved, _ := currentStore().Draft(source.ID)
+	if saved.Text != draft || saved.Selection == nil || saved.Selection.Cursor.Byte != 1 || saved.Selection.Anchor.Byte != 0 {
+		t.Fatalf("recovery replaced the unsent draft with %q at %+v", saved.Text, saved.Selection)
+	}
+	host.Shows(t, "esc restore")
+	if !host.Press(input.Esc) {
+		t.Fatal("terminal refused to exit history")
+	}
 	host.Shows(t, draft)
 	host.Shows(t, name)
+	host.Shows(t, "esc deselect")
 	host.Hides(t, "workbench: commit workbench state")
+	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_intermediate_steer_draft"); err != nil {
+		t.Fatal(err)
+	}
+	if !host.Send(input.Key{Code: input.Character, Rune: '_', Mods: input.Ctrl}) {
+		t.Fatal("terminal refused to undo attachment recovery")
+	}
+	host.Shows(t, "alt+o attach")
+	host.Shows(t, draft)
+	if !host.Send(input.Key{Code: input.Character, Rune: 'z', Mods: input.Super | input.Shift}) {
+		t.Fatal("terminal refused to redo attachment recovery")
+	}
+	host.Shows(t, "alt+x manage")
+	host.Shows(t, name)
 	stop()
 	reopened, err := openTestWorkbench(t, directory)
 	if err != nil {
@@ -115,7 +145,7 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	}
 	attachments[0].Offset = len(draft)
 	want := authoring.Message{Text: draft, Attachments: attachments}
-	if saved, _ := reopened.Draft(source.ID); !saved.Equal(want) {
+	if saved, _ := reopened.Draft(source.ID); !saved.Message.Equal(want) {
 		t.Fatalf("restored draft = %+v, want %+v", saved, want)
 	}
 	if _, pending := reopened.PendingSteer(source.ID); pending {

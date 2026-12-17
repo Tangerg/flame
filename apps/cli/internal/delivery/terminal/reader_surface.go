@@ -46,9 +46,10 @@ type readerSurface struct {
 	shell       *shellReading
 	followShell func(string, string)
 
-	tasks   taskRunner
-	status  *statusView
-	message func(string)
+	tasks             taskRunner
+	documentOperation operationSlot
+	status            *statusView
+	message           func(string)
 }
 
 type readerSurfaceConfig struct {
@@ -65,7 +66,7 @@ type readerSurfaceConfig struct {
 }
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
-	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell}
+	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell, documentOperation: latestSlot()}
 	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.loop.Clipboard())
 	r.pane.confirmShell = cfg.confirmShell
 	r.dialog = cfg.stack.dialog(kit.DialogConfig{
@@ -86,7 +87,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 		},
 		accept: r.pane.clearSelection,
 	})
-	r.tasks.watchSearch(readerSearchOperation, &r.pane.search, func() *base.Transcript { return r.pane.content }, nil)
+	r.tasks.watchSearch(latestSlot(), &r.pane.search, func() *base.Transcript { return r.pane.content }, nil)
 	return r
 }
 
@@ -98,7 +99,7 @@ func (r *readerSurface) show(query *readerQuery) {
 
 func (r *readerSurface) load(query *readerQuery, read func(context.Context) (readerDocument, error), present func(readerDocument)) {
 	r.status.note(query.status)
-	r.tasks.session(readerDocumentOperation, read, func(document readerDocument, err error) {
+	r.tasks.session(r.documentOperation, read, func(document readerDocument, err error) {
 		if query.available != nil && !query.available() {
 			return
 		}
@@ -236,7 +237,7 @@ func (r *readerSurface) reload() {
 
 func (r *readerSurface) releaseDocument() {
 	r.pane.find.dialog.Dismiss()
-	r.tasks.operations.Cancel(readerDocumentOperation)
+	r.tasks.operations.Cancel(r.documentOperation)
 	r.shown = nil
 	r.shell = nil
 	if r.source != nil {
@@ -253,6 +254,18 @@ func (r *readerSurface) releaseDocument() {
 
 func (r *readerSurface) dismiss() {
 	r.dialog.Dismiss()
+}
+
+func (r *readerSurface) cancel() bool {
+	switch {
+	case r.pane.find.dialog.Foreground():
+		r.pane.find.dialog.Dismiss()
+	case r.dialog.Foreground():
+		r.pane.leave()
+	default:
+		return false
+	}
+	return true
 }
 
 func (r *readerSurface) shutdown() {
@@ -338,13 +351,11 @@ func (r *readerSurface) enableAlternate(alternate readerMode) {
 
 func (a *app) enableReaderQuotes() {
 	r := a.reader
-	if a.prompts.parked() == nil {
-		session := a.lifecycle.state.context
-		r.pane.quote = func(value string) {
-			if r.dialog.Foreground() && session.current(a.lifecycle.state.context) && a.prompts.parked() == nil {
-				r.dismiss()
-				a.insertQuote(value)
-			}
+	session := a.lifecycle.state.context
+	r.pane.quote = func(value string) {
+		if r.dialog.Foreground() && session.current(a.lifecycle.state.context) && a.prompts.parked() == nil {
+			r.dismiss()
+			a.insertQuote(value)
 		}
 	}
 }

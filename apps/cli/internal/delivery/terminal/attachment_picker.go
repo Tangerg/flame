@@ -18,10 +18,9 @@ func (a *app) attachFile(path string) error {
 	if resolver == nil {
 		return errors.New("attachments are unavailable in this session")
 	}
-	editor := a.composer.Controller()
-	revision := editor.Revision()
+	target := a.composer.Controller().Target()
 	a.inputDialog = a.attachmentDialog(resolver, func(path string) {
-		if editor.Revision() != revision {
+		if !target.Current(a.composer.Controller()) {
 			a.message("draft changed · choose the file again")
 			return
 		}
@@ -84,11 +83,11 @@ func (a *app) showAttachments() error {
 			if !a.focusPrompt() {
 				return
 			}
-			if !editor.RemoveElement(file.element.ID) {
+			if !a.composer.Controller().RemoveElement(file.element.ID) {
 				a.message("draft changed · reopen attachments")
 				return
 			}
-			a.message("detached " + file.item.Name)
+			a.flashPrompt("detached " + file.item.Name)
 		},
 	})
 	picker.picker.hint = "· enter detach · esc keep"

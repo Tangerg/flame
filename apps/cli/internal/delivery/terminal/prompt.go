@@ -30,6 +30,7 @@ type promptView struct {
 	theme      kit.Theme
 	box        kit.Box
 	composer   *promptComposer
+	newEditor  func() *kit.Editor
 	completion *promptCompletion
 	interrupts *interruptPrompts
 	approvals  *approvalScreens
@@ -59,7 +60,6 @@ func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, compos
 		theme: theme, composer: composer, keys: router.application, reading: router.reading, pending: &router.pending, focus: base.DefaultFocusKeys(),
 		box: kit.Box{Theme: theme, Glyphs: glyphs, Padding: layout.Symmetric(0, 1)},
 	}
-	composer.Controller().Element().SetPaint(p.drawEditor)
 	help := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { p.drawHints(frame.View) }})
 	p.rows = scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: composer.Editor.Element()}, {Element: help}},
@@ -87,6 +87,54 @@ func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, compos
 	})
 	p.SetOptions(options)
 	return p
+}
+
+func (p *promptView) bindEditor() {
+	c := p.composer
+	editor := c.Controller()
+	stopCompletion := p.completion.popup.Bind(editor, p.completion.lookup)
+	stopDraft := editor.Session().Subscribe(func(base.ChangeMap) {
+		p.clearNotice()
+		p.paste = nil
+		c.recall = nil
+		c.scheduleDraftPersistence()
+	})
+	c.stopObserving = func() {
+		stopCompletion()
+		stopDraft()
+	}
+}
+
+func (p *promptView) showEditor(draft promptDraft) {
+	c := p.composer
+	focused := c.Element().FocusedWithin()
+	c.stopObserving()
+	items := p.rows.Items()
+	items[0].Element = draft.editor.Element()
+	if err := p.rows.Replace(func(func()) {
+		c.Editor = draft.editor
+	}, scene.GroupItems{Group: p.rows, Items: items}); err != nil {
+		panic(err)
+	}
+	// Edit targets expire on detach. A rejected steer may also have restored
+	// files to the suspended editor while history was visible.
+	p.paste = nil
+	p.hiddenSuggestion = base.EditTarget{}
+	if draft.revision == c.Controller().Revision() {
+		if draft.foldedPaste != "" {
+			p.paste = &pastePreview{target: c.Controller().Target(), label: draft.foldedPaste}
+		}
+		if draft.suggestionHidden {
+			p.hiddenSuggestion = c.Controller().Target()
+		}
+	}
+	p.bindEditor()
+	c.cleared()
+	if focused {
+		if err := c.Element().RequestFocusFirst(); err != nil {
+			c.notify("could not focus the prompt: " + err.Error())
+		}
+	}
 }
 
 func (p *promptView) Element() scene.Element { return p.rows.Element() }
@@ -156,7 +204,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	}
 	if !showSearch && box.Title == "" && p.composer.Controller().Empty() {
 		if count := p.composer.workbench.StashCount(); count > 0 {
-			box.Title = fmt.Sprintf("%d stashed · %s restore", count, firstKey(p.keys, stashPrompt))
+			box.Title = countedNoun(count, "stashed prompt")
 		}
 	}
 	if box.Title != "" {
@@ -191,7 +239,7 @@ type promptFooter struct {
 	editor   image.Rectangle
 	paste    *pastePreview
 	entry    *transcriptEntry
-	parked   *base.Dialog
+	review   reviewShortcut
 	query    string
 	controls []footerControl
 }
@@ -222,8 +270,8 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 		footer.controls = append(footer.controls, footerControl{action: action, area: area})
 		left = area.Max.X + 1
 	}
-	footer.parked = p.interrupts.parked()
-	parked := footer.parked != nil
+	footer.review = p.interrupts.shortcut()
+	parked := footer.review.request != nil
 	if parked {
 		start := 0
 		if showSearch {
@@ -345,9 +393,7 @@ func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
 				continue
 			}
 			if control.action == transcriptPrompt {
-				if footer.parked == p.interrupts.parked() {
-					p.interrupts.returnToForm(footer.parked)
-				}
+				p.interrupts.resumeReview(footer.review)
 				return event.Result(true)
 			}
 			if control.area.Min.Y == 0 && footer.query != p.transcript.search.Query() {
@@ -386,11 +432,8 @@ func (p *promptView) drawHints(view grid.View) {
 			hint("VIM", "j/k move")
 		}
 		target := "prompt"
-		if parked := p.interrupts.parked(); parked != nil {
-			target = "approval"
-			if parked == p.interrupts.questionDialog {
-				target = "question"
-			}
+		if review := p.interrupts.shortcut(); review.request != nil {
+			target = review.label
 		}
 		hint(transcriptKey(transcriptPrompt), target)
 		if t.selectedID() != 0 {
@@ -430,6 +473,9 @@ func (p *promptView) drawHints(view grid.View) {
 		action(sendPrompt, "replace with newline")
 		hint(firstKey(p.composer.Controller().Keys(), base.Copy, p.keys), "copy")
 		action(base.Dismiss, "deselect")
+		if p.composer.recall == nil {
+			action(stashPrompt, "stash")
+		}
 		return
 	}
 	if p.completion.popup.Open() {
@@ -453,6 +499,9 @@ func (p *promptView) drawHints(view grid.View) {
 	} else {
 		action(sendPrompt, "send")
 	}
+	if empty && p.composer.workbench.StashCount() > 0 {
+		action(stashPrompt, "restore")
+	}
 	if p.pasteCollapsed() {
 		keys := p.composer.Controller().Keys()
 		hint(firstKey(keys, base.MoveRight, p.keys), "expand")
@@ -461,6 +510,11 @@ func (p *promptView) drawHints(view grid.View) {
 	if p.composer.recall != nil {
 		hint("up/down", "history")
 		action(base.Dismiss, "restore")
+		if p.composer.stashEditor() == p.composer.Controller() {
+			action(stashPrompt, "stash preview")
+		} else {
+			action(stashPrompt, "stash original")
+		}
 		action(scrollPageUp, "older")
 		action(scrollPageDown, "newer")
 		return

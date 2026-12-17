@@ -22,14 +22,16 @@ type findConfig struct {
 }
 
 type findDialog struct {
-	dialog *base.Dialog
-	field  *base.Editor
-	config findConfig
-	footer scene.Snapshot[findFooter]
+	dialog  *base.Dialog
+	field   *base.Editor
+	config  findConfig
+	prompts *interruptPrompts
+	footer  scene.Snapshot[findFooter]
 }
 
 type findFooter struct {
 	revision uint64
+	review   reviewShortcut
 	controls []footerControl
 }
 
@@ -88,6 +90,10 @@ func (p *findDialog) preview(event scene.Event) scene.EventResult {
 		return event.Result(false)
 	}
 	switch {
+	case key.Is(input.Tab, 0) && p.footer.Value().review.request != nil:
+		if key.Transition == input.Press {
+			p.prompts.resumeReview(p.footer.Value().review)
+		}
 	case key.Is(input.Enter, 0):
 		if key.Transition == input.Press {
 			p.do(base.Submit)
@@ -130,7 +136,8 @@ func (p *findDialog) do(action keymap.Action) {
 
 func (p *findDialog) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyphs) {
 	search, content := p.config.target()
-	width, _ := frame.Size()
+	shown := findFooter{revision: p.field.Revision(), review: p.prompts.shortcut()}
+	width := shown.review.draw(frame.View, 0, theme, &shown.controls)
 	status, style := "", theme.Accent
 	switch {
 	case search.problem != nil:
@@ -146,7 +153,6 @@ func (p *findDialog) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.G
 		}
 	}
 	x := text.Of(status, style).Truncate(width, glyphs.Ellipsis).Draw(frame.View, 0, 0)
-	shown := findFooter{revision: p.field.Revision()}
 	add := func(action keymap.Action, label string) {
 		if x > 0 {
 			x += 2
@@ -174,7 +180,11 @@ func (p *findDialog) click(event scene.Event) scene.EventResult {
 	if shown, ok := event.Read(&p.footer); ok && p.dialog.Foreground() && shown.revision == p.field.Revision() {
 		for _, control := range shown.controls {
 			if mouse.Pos.In(control.area) {
-				p.do(control.action)
+				if control.action == openReview {
+					p.prompts.resumeReview(shown.review)
+				} else {
+					p.do(control.action)
+				}
 				break
 			}
 		}

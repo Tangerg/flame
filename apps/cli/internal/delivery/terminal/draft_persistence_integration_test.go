@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
@@ -19,7 +20,7 @@ func TestAutosaveRetriesSameDraftAfterWriteFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	const baseline = "saved draft"
-	if err := store.SaveDraft(source.ID, authoring.Message{Text: baseline}); err != nil {
+	if err := store.SaveDraft(source.ID, workbench.Draft{Message: authoring.Message{Text: baseline}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {

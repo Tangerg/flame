@@ -11,6 +11,49 @@ import (
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
+func TestSessionCatalogKeepsThePreviewWhenAnotherSessionChanges(t *testing.T) {
+	connection, source := openSessionNavigationRuntime(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	target, err := connection.CreateSession(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := "Selected session"
+	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{
+		SessionID: target.ID, ExpectedRevision: target.Revision, Title: &title,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	host := openSessionNavigationTerminal(t, &heldSessionActivation{
+		Connection: connection, destinationID: target.ID, read: heldSessionRead{release: release},
+	}, source)
+	invokeTerminalAction(t, host, "/sessions")
+	host.Shows(t, "Sessions · Center")
+	if !host.Type("a:" + title) {
+		t.Fatal("terminal refused to filter sessions")
+	}
+	host.Shows(t, "a:"+title)
+	host.Shows(t, "1/2")
+	select {
+	case release <- struct{}{}:
+	case <-ctx.Done():
+		t.Fatal("terminal did not request the selected preview")
+	}
+	host.Shows(t, "No runs yet")
+	if _, err := connection.CreateSession(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	host.Shows(t, "1/3")
+	host.Shows(t, "No runs yet")
+	if !host.Press(input.Enter) {
+		t.Fatal("terminal refused to open the selected session")
+	}
+	close(release)
+	host.Shows(t, "session · "+title)
+}
+
 func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)

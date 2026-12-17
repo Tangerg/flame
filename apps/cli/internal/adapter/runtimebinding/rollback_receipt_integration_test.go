@@ -96,7 +96,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	defer disconnect()
 	interrupted := interruptedRollbackReply{Connection: connection, disconnect: disconnect}
 	newerDraft := droppedInput + strings.Repeat("n", authoring.MaxMessageTextBytes-len(droppedInput))
-	if err := store.SaveDraft(created.ID, authoring.Message{Text: newerDraft}); err != nil {
+	if err := store.SaveDraft(created.ID, workbench.Draft{Message: authoring.Message{Text: newerDraft}}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = sessionworkflow.Rollback(call, interrupted, store, preview, policy)
@@ -134,7 +134,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err != nil || repeated.Rollback != nil || repeated.Draft.Text != wantDraft {
 		t.Fatalf("reopened %d draft bytes, receipt %+v, error %v; want the same draft without another receipt", len(repeated.Draft.Text), repeated.Rollback, err)
 	}
-	if _, err := connection.CaptureAttachments(ctx, repeated.Draft); err == nil || !strings.Contains(err.Error(), "message text has") {
+	if _, err := connection.CaptureAttachments(ctx, repeated.Draft.Message); err == nil || !strings.Contains(err.Error(), "message text has") {
 		t.Fatalf("prepare oversized recovered draft = %v; want the send limit before dispatch", err)
 	}
 	current, err := connection.GetSession(ctx, created.ID)
@@ -152,7 +152,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if len(stashes) != 1 || stashes[0].Message.Text != wantDraft {
 		t.Fatal("stashed draft did not retain the recovered text")
 	}
-	if err := edited.SaveDraft(created.ID, stashes[0].Message); err != nil {
+	if err := edited.SaveDraft(created.ID, stashes[0].Draft()); err != nil {
 		t.Fatal(err)
 	}
 	if err := edited.MoveDraftToHistory(created.ID, stashes[0].Message); err != nil {
@@ -170,11 +170,11 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 		t.Fatal("cleared draft was lost when prompt history reopened")
 	}
 	amended := authoring.Message{Text: droppedInput}
-	if err := edited.SaveDraft(created.ID, amended); err != nil {
+	if err := edited.SaveDraft(created.ID, workbench.Draft{Message: amended}); err != nil {
 		t.Fatal(err)
 	}
 	ready, err := edited.ActivateSession(activation)
-	if err != nil || !ready.Draft.Equal(amended) {
+	if err != nil || !ready.Draft.Message.Equal(amended) {
 		t.Fatalf("edited %d draft bytes, error %v; want shortened draft", len(ready.Draft.Text), err)
 	}
 	startRun(ready.Draft.Text)

@@ -32,7 +32,6 @@ type promptComposer struct {
 	stopObserving  func()
 	drafts         draftAutosave
 	recall         *promptHistoryCursor
-	recalling      bool
 	workbench      *workbench.Store
 	editor         *draftEditor
 	terminal       program.Session
@@ -42,6 +41,7 @@ type promptComposer struct {
 	after   func(time.Duration, func()) func()
 	closed  func() bool
 	notify  func(string)
+	flash   func(string)
 	report  func(workbenchConcern, error)
 	cleared func()
 	busy    func() bool
@@ -84,7 +84,7 @@ func (c *promptComposer) addAttachment(path string, replace *base.Token) error {
 		return err
 	}
 	c.attach(insertion.item, replace)
-	c.notify(insertion.notice())
+	c.flash(insertion.notice())
 	return nil
 }
 
@@ -94,10 +94,10 @@ func (c *promptComposer) removeAttachment(argument string) error {
 		return err
 	}
 	if name == "" {
-		c.notify("removed all attachments")
+		c.flash("removed all attachments")
 		return nil
 	}
-	c.notify("detached " + name)
+	c.flash("detached " + name)
 	return nil
 }
 
@@ -243,19 +243,67 @@ func contentMessage(content base.EditContent) (authoring.Message, error) {
 	return message, nil
 }
 
-// History recall is a preview until the user edits or submits the recalled prompt.
-func (c *promptComposer) unsentDraft() (authoring.Message, error) {
+// The history entry has its own editor until an edit or submission commits it.
+// The original editor keeps its selection, inline elements and undo sequence.
+func (c *promptComposer) draftEditor() *kit.Editor {
 	if c.recall != nil {
-		return contentMessage(c.recall.Draft().Content)
+		return c.recall.Draft().editor
 	}
-	return c.message()
+	return c.Editor
+}
+
+func (c *promptComposer) unsentDraft() (workbench.Draft, error) {
+	return editorDraft(c.draftEditor().Controller())
+}
+
+func editorDraft(editor *base.Editor) (workbench.Draft, error) {
+	snapshot := editor.Snapshot()
+	message, err := contentMessage(snapshot.Content)
+	if err != nil || message.IsEmpty() {
+		return workbench.Draft{}, err
+	}
+	draft := workbench.Draft{Message: message}
+	cursor := snapshot.Cursor
+	anchor := cursor
+	if start, end, selected := editor.Selection(); selected {
+		anchor = start
+		if cursor == start {
+			anchor = end
+		}
+	} else if cursor == draftEnd(snapshot.Content.Text()) {
+		// A missing position already opens at the end, including in older records.
+		return draft, nil
+	}
+	draft.Selection = &workbench.DraftSelection{Anchor: workbench.DraftPoint(anchor), Cursor: workbench.DraftPoint(cursor)}
+	return draft, nil
+}
+
+func draftEnd(value string) base.Caret {
+	lastLine := strings.LastIndexByte(value, '\n') + 1
+	return base.Caret{Line: strings.Count(value, "\n"), Byte: len(value) - lastLine}
+}
+
+func installDraft(editor *base.Editor, draft workbench.Draft) {
+	installMessage(editor, draft.Message)
+	restoreDraftSelection(editor, draft.Selection)
+}
+
+func restoreDraftSelection(editor *base.Editor, selection *workbench.DraftSelection) {
+	if selection == nil {
+		return
+	}
+	if selection.Anchor != selection.Cursor {
+		editor.SetCursor(base.Caret(selection.Anchor))
+		editor.Anchor()
+	}
+	editor.SetCursor(base.Caret(selection.Cursor))
 }
 
 func (c *promptComposer) persistDraft() error {
 	c.drafts.cancel()
-	message, err := c.unsentDraft()
+	draft, err := c.unsentDraft()
 	if err == nil {
-		err = c.saveDraft(message)
+		err = c.saveDraft(draft)
 	}
 	c.report(workbenchDraft, err)
 	return err
@@ -266,16 +314,16 @@ type draftAutosave struct {
 	pending func()
 }
 
-func (d *draftAutosave) schedule(after func(time.Duration, func()) func(), capture func() (string, authoring.Message, error), report func(error)) {
+func (d *draftAutosave) schedule(after func(time.Duration, func()) func(), capture func() (string, workbench.Draft, error), report func(error)) {
 	d.cancel()
 	d.pending = after(draftPersistenceDelay, func() {
 		d.pending = nil
-		sessionID, message, err := capture()
+		sessionID, draft, err := capture()
 		if err != nil {
 			report(err)
 			return
 		}
-		if err := d.writer.Schedule(sessionID, message); err != nil {
+		if err := d.writer.Schedule(sessionID, draft); err != nil {
 			report(err)
 		}
 	})
@@ -293,19 +341,19 @@ func (c *promptComposer) scheduleDraftPersistence() {
 	if c.closed() {
 		return
 	}
-	c.drafts.schedule(c.after, func() (string, authoring.Message, error) {
-		message, err := c.unsentDraft()
-		return c.session.current.ID, message, err
+	c.drafts.schedule(c.after, func() (string, workbench.Draft, error) {
+		draft, err := c.unsentDraft()
+		return c.session.current.ID, draft, err
 	}, func(err error) { c.report(workbenchDraft, err) })
 }
 
-func (c *promptComposer) saveDraft(message authoring.Message) error {
+func (c *promptComposer) saveDraft(draft workbench.Draft) error {
 	sessionID := c.session.current.ID
 	return c.commitAuthoring(func() error {
 		if sessionID == "" {
 			return nil
 		}
-		return c.workbench.SaveDraft(sessionID, message)
+		return c.workbench.SaveDraft(sessionID, draft)
 	})
 }
 
@@ -317,69 +365,17 @@ func (c *promptComposer) commitAuthoring(apply func() error) error {
 	return err
 }
 
-func (c *promptComposer) commitDraft(message authoring.Message) error {
-	err := c.saveDraft(message)
-	c.report(workbenchDraft, err)
-	if err != nil {
-		return err
-	}
-	c.replaceDraft(message)
-	return nil
-}
-
 func (c *promptComposer) recoverDraft(message authoring.Message) error {
 	c.replaceDraft(message)
 	return c.persistDraft()
 }
 
 func (c *promptComposer) replaceDraft(message authoring.Message) {
+	c.restoreDraft(workbench.Draft{Message: message})
+}
+
+func (c *promptComposer) restoreDraft(draft workbench.Draft) {
 	c.recall = nil
-	installMessage(c.Controller(), message)
-	c.cleared()
-}
-
-func (c *promptComposer) moveHistory(steps int) bool {
-	cursor := c.recall
-	if cursor == nil {
-		if steps < 0 {
-			return false
-		}
-		history := base.BrowseHistory(c.workbench.History(), c.Controller().Snapshot())
-		cursor = &history
-	}
-	offset, total := cursor.Position()
-	target := min(offset+steps, total)
-	if target == offset {
-		return c.recall != nil
-	}
-	if target <= 0 {
-		c.leaveHistory()
-		return true
-	}
-	var message authoring.Message
-	for offset < target {
-		message, _ = cursor.Back()
-		offset++
-	}
-	for offset > target {
-		message, _ = cursor.Forward()
-		offset--
-	}
-	c.recall = cursor
-	c.recallMessage(message)
-	return true
-}
-
-func (c *promptComposer) recallMessage(message authoring.Message) {
-	c.recalling = true
-	defer func() { c.recalling = false }()
-	installMessage(c.Controller(), message)
-	c.cleared()
-}
-
-func (c *promptComposer) leaveHistory() {
-	draft := c.recall.Draft()
-	c.recall = nil
-	c.Controller().Restore(draft)
+	installDraft(c.Controller(), draft)
 	c.cleared()
 }

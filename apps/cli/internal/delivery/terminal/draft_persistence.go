@@ -4,7 +4,7 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 )
 
 var errDraftPersistenceClosed = errors.New("draft persistence is closed")
@@ -14,7 +14,7 @@ type draftRevision uint64
 type draftSnapshot struct {
 	revision  draftRevision
 	sessionID string
-	message   authoring.Message
+	draft     workbench.Draft
 }
 
 type draftPersistenceResult struct {
@@ -23,7 +23,7 @@ type draftPersistenceResult struct {
 }
 
 type draftPersistence struct {
-	writeDraft func(string, authoring.Message) error
+	writeDraft func(string, workbench.Draft) error
 	notify     func(draftPersistenceResult)
 
 	commandMu sync.Mutex
@@ -43,7 +43,7 @@ type draftCommit struct {
 	done     chan error
 }
 
-func newDraftPersistence(writeDraft func(string, authoring.Message) error, notify func(draftPersistenceResult)) *draftPersistence {
+func newDraftPersistence(writeDraft func(string, workbench.Draft) error, notify func(draftPersistenceResult)) *draftPersistence {
 	persistence := &draftPersistence{
 		writeDraft: writeDraft,
 		notify:     notify,
@@ -57,7 +57,7 @@ func newDraftPersistence(writeDraft func(string, authoring.Message) error, notif
 }
 
 // The snapshot is cloned because attachment slices remain owned by the UI model.
-func (d *draftPersistence) Schedule(sessionID string, message authoring.Message) error {
+func (d *draftPersistence) Schedule(sessionID string, draft workbench.Draft) error {
 	if sessionID == "" {
 		return nil
 	}
@@ -67,7 +67,7 @@ func (d *draftPersistence) Schedule(sessionID string, message authoring.Message)
 		d.mu.Unlock()
 		return err
 	}
-	snapshot := draftSnapshot{revision: revision, sessionID: sessionID, message: message.Clone()}
+	snapshot := draftSnapshot{revision: revision, sessionID: sessionID, draft: draft.Clone()}
 	d.pending = &snapshot
 	d.mu.Unlock()
 	d.signal()
@@ -186,7 +186,7 @@ func (d *draftPersistence) run() {
 }
 
 func (d *draftPersistence) save(snapshot draftSnapshot) error {
-	return d.writeDraft(snapshot.sessionID, snapshot.message)
+	return d.writeDraft(snapshot.sessionID, snapshot.draft)
 }
 
 func (d *draftPersistence) publish(snapshot draftSnapshot, err error) {

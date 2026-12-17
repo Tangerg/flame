@@ -1,10 +1,6 @@
 package terminal
 
-import (
-	"errors"
-
-	"github.com/Tangerg/oolong/ui/base"
-)
+import "errors"
 
 func (a *app) agentDraftCurrent(d *agentDashboard) func() bool {
 	target := d.target
@@ -28,7 +24,7 @@ func (a *app) showAgentHistory(d *agentDashboard) error {
 		return errors.New("finish the current draft before opening prompt history")
 	}
 	current := a.agentDraftCurrent(d)
-	dialog, err := a.promptHistoryDialog(base.EditorSnapshot{}, func(entry historyEntry) {
+	dialog, err := a.promptHistoryDialog(promptDraft{}, func(entry historyEntry) {
 		if !current() || !d.editor.Controller().Empty() {
 			d.notice("agent draft changed · reopen history")
 			return

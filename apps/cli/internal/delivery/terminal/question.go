@@ -237,17 +237,24 @@ func (q *questionResponse) multipleValues(choices []questionChoice, custom strin
 	return values, nil
 }
 
-func (p *interruptPrompts) openQuestion(question conversation.Question) {
+func (p *interruptPrompts) prepareQuestion(question conversation.Question) {
 	review, err := newQuestionnaire(question, p.review.CurrentAnswer())
 	if err != nil {
 		p.run.fail(err)
 		return
 	}
 	p.questionnaire = review
-	p.openQuestionField()
+	p.prepareQuestionField()
 }
 
 func (p *interruptPrompts) openQuestionField() {
+	p.prepareQuestionField()
+	if p.questionDialog != nil {
+		p.returnToForm(p.questionDialog)
+	}
+}
+
+func (p *interruptPrompts) prepareQuestionField() {
 	review := p.questionnaire
 	index, _, ok := review.Current()
 	if !ok {
@@ -265,7 +272,7 @@ func (p *interruptPrompts) openQuestionField() {
 		return
 	}
 	response.confirmed = false
-	p.showQuestionDialog(review, fields)
+	p.questionDialog = p.newQuestionDialog(review, fields)
 }
 
 type questionFields struct {
@@ -335,14 +342,14 @@ func questionFieldLabel(specification conversation.QuestionField) string {
 	return specification.Header + " — " + specification.Prompt
 }
 
-func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields questionFields) {
-	keys, hints := p.formKeys()
+func (p *interruptPrompts) newQuestionDialog(review *questionnaire, fields questionFields) *base.Dialog {
+	hints := reviewHints()
 	if fields.custom != nil {
 		hints = append(hints, base.FocusNext)
 	}
 	form := kit.FormConfig{
 		Behavior: base.FormConfig{
-			Keys:   keys,
+			Keys:   p.keys,
 			Fields: fields.list(),
 			Title: strings.Join(nonEmptyStrings([]string{
 				p.review.SubmissionFailure(),
@@ -413,8 +420,7 @@ func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields ques
 		Where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		Fit:    true,
 	})
-	p.questionDialog = dialog
-	dialog.Show()
+	return dialog
 }
 
 func (p *interruptPrompts) advanceQuestionnaire() {

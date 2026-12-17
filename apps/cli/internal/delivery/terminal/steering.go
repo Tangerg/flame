@@ -29,26 +29,26 @@ type steerDesk struct {
 	readTranscript func(context.Context, string) (conversation.SessionSnapshot, error)
 }
 
-func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, authoring.Message, error) {
+func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, workbench.Draft, error) {
 	if strings.TrimSpace(instruction) == "" {
-		return authoring.SteerDraft{}, authoring.Message{}, errors.New("/steer needs a non-empty instruction")
+		return authoring.SteerDraft{}, workbench.Draft{}, errors.New("/steer needs a non-empty instruction")
 	}
 	observed := s.runs.conversation()
 	runID, segmentID := observed.RunID(), observed.SegmentID()
 	if runID == "" || segmentID == "" || observed.Phase() != conversation.Running {
-		return authoring.SteerDraft{}, authoring.Message{}, errors.New("no observed run segment is available to steer")
+		return authoring.SteerDraft{}, workbench.Draft{}, errors.New("no observed run segment is available to steer")
 	}
-	draft, err := s.composer.message()
+	draft, err := editorDraft(s.composer.Controller())
 	if err != nil {
-		return authoring.SteerDraft{}, authoring.Message{}, err
+		return authoring.SteerDraft{}, workbench.Draft{}, err
 	}
 	message := draft.WithText(instruction)
 	if err := s.composer.validate(message); err != nil {
-		return authoring.SteerDraft{}, authoring.Message{}, err
+		return authoring.SteerDraft{}, workbench.Draft{}, err
 	}
 	request := authoring.SteerDraft{SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: runID, SegmentID: segmentID}, Message: message}
 	if err := request.Validate(); err != nil {
-		return authoring.SteerDraft{}, authoring.Message{}, err
+		return authoring.SteerDraft{}, workbench.Draft{}, err
 	}
 	return request, draft, nil
 }
@@ -77,12 +77,12 @@ func (s *steerDesk) steerRun(instruction string) error {
 				return
 			}
 			current, err := s.composer.message()
-			if err != nil || !current.Equal(sourceDraft) {
+			if err != nil || !current.Equal(sourceDraft.Message) {
 				s.notify("steer preparation canceled because the draft changed")
 				s.drainQueue()
 				return
 			}
-			if err := s.deliverPreparedSteer(request, sourceDraft, prepared); err != nil {
+			if err := s.deliverPreparedSteer(request, sourceDraft.Message, prepared); err != nil {
 				s.notify(err.Error())
 				s.drainQueue()
 			}
@@ -112,11 +112,9 @@ func (s *steerDesk) deliverPreparedSteer(request authoring.SteerDraft, sourceDra
 
 	if !s.deliverPending(pending) {
 		s.receipts.remove(pending)
-		recovered, err := s.rejectSteer(pending)
-		if err != nil {
+		if err := s.rejectSteer(pending); err != nil {
 			return fmt.Errorf("%w: recover original attachments: %w", steerRunOperation.busy(), err)
 		}
-		s.composer.replaceDraft(recovered)
 		return steerRunOperation.busy()
 	}
 	return nil
@@ -150,12 +148,10 @@ func (s *steerDesk) settleSteer(result runworkflow.SteerResult, deliveryErr erro
 		}
 	case mutation.Rejected:
 		s.receipts.remove(result.Pending)
-		recovered, err := s.rejectSteer(result.Pending)
-		if err != nil {
+		if err := s.rejectSteer(result.Pending); err != nil {
 			s.notify("steer attachment recovery pending · " + err.Error())
 			return
 		}
-		s.composer.replaceDraft(recovered)
 		s.notify("steer run failed: " + deliveryErr.Error())
 	case mutation.Unknown:
 		s.report(workbenchSteerOutbox, pendingInputIssue(result.Pending.CommandID(), deliveryErr))
@@ -177,12 +173,12 @@ func (s *steerDesk) acknowledgeSteer(pending workbench.PendingSteer) error {
 	return nil
 }
 
-func (s *steerDesk) rejectSteer(pending workbench.PendingSteer) (authoring.Message, error) {
-	current, err := s.composer.message()
+func (s *steerDesk) rejectSteer(pending workbench.PendingSteer) error {
+	current, err := s.composer.unsentDraft()
 	if err != nil {
-		return authoring.Message{}, fmt.Errorf("read composer for attachment recovery: %w", err)
+		return fmt.Errorf("read composer for attachment recovery: %w", err)
 	}
-	var recovered authoring.Message
+	var recovered []authoring.PlacedAttachment
 	err = s.composer.commitAuthoring(func() error {
 		var err error
 		recovered, err = s.workbench.RejectPendingSteer(pending.SessionID(), pending.CommandID(), current)
@@ -191,9 +187,18 @@ func (s *steerDesk) rejectSteer(pending workbench.PendingSteer) (authoring.Messa
 	if err != nil {
 		err = fmt.Errorf("restore attachments for refused steer: %w", err)
 		s.report(workbenchSteerOutbox, err)
-		return authoring.Message{}, err
+		return err
 	}
 	s.report(workbenchDraft, nil)
 	s.report(workbenchSteerOutbox, nil)
-	return recovered, nil
+	if len(recovered) != 0 {
+		editor := s.composer.draftEditor().Controller()
+		at := draftEnd(editor.Text())
+		for _, file := range recovered {
+			editor.ReplaceElement(at.Line, at.Byte, at.Byte, fileSpec(file.Attachment, file.SpaceAfter))
+			at = editor.Cursor()
+		}
+		restoreDraftSelection(editor, current.Selection)
+	}
+	return nil
 }

@@ -76,8 +76,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		case a.search.dialog.Foreground():
 			a.search.dialog.Dismiss()
 			return true
-		case a.reader.pane.find.dialog.Foreground():
-			a.reader.pane.find.dialog.Dismiss()
+		case a.reviewReader.cancel() || a.reader.cancel():
 			return true
 		case a.confirm.dialog != nil && a.confirm.dialog.Foreground():
 			a.confirm.dismiss()
@@ -90,9 +89,6 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			return true
 		case a.prompts.approvalEditor != nil:
 			a.prompts.dismissApprovalEditor()
-			return true
-		case a.reader.dialog.Foreground():
-			a.reader.pane.leave()
 			return true
 		case a.shellPicker.dialog.Foreground():
 			a.shellPicker.dialog.Dismiss()
@@ -114,16 +110,16 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			}
 			return true
 		}
+		if a.queueEditor.dialog.Foreground() && a.queueEditor.drawer.Editing() {
+			a.queueEditor.drawer.cancelEdit()
+			return true
+		}
 		// A parked decision must not be answered from the transcript or its overlays.
 		if a.prompts.parked() != nil {
 			return true
 		}
 		if a.queueEditor.dialog.Foreground() {
-			if a.queueEditor.drawer.Editing() {
-				a.queueEditor.drawer.cancelEdit()
-			} else {
-				a.runs.cancel()
-			}
+			a.runs.cancel()
 		} else {
 			a.handleCancelGesture()
 		}
@@ -204,10 +200,10 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 			return true
 		}
 		if a.composer.Controller().Empty() || a.composer.recall != nil {
-			return a.composer.moveHistory(1)
+			return a.prompt.moveHistory(1)
 		}
 	case input.Down:
-		return a.composer.moveHistory(-1)
+		return a.prompt.moveHistory(-1)
 	}
 	return false
 }
@@ -216,10 +212,6 @@ func (p *promptView) handleSelection(key input.Key) bool {
 	editor := p.composer.Controller()
 	start, end, selected := editor.Selection()
 	if !selected {
-		return false
-	}
-	if key.Is(input.Tab, 0) {
-		editor.SelectNone()
 		return false
 	}
 	action, _ := editor.Keys().ActionFor(key)
@@ -357,7 +349,7 @@ func (a *app) handleEscape() bool {
 			return true
 		}
 		if a.composer.recall != nil {
-			a.composer.leaveHistory()
+			a.prompt.leaveHistory()
 			return true
 		}
 		if a.prompt.dismissSuggestion() {
@@ -430,6 +422,10 @@ func (a *app) handleCancelGesture() {
 	if a.lifecycle.cancelSessionChange() {
 		return
 	}
+	if a.composer.recall != nil {
+		a.prompt.leaveHistory()
+		return
+	}
 	message, err := a.composer.message()
 	if err != nil {
 		a.message(err.Error())
@@ -444,7 +440,7 @@ func (a *app) handleCancelGesture() {
 		if a.runs.blocksAdmission() {
 			label += " · repeat " + formatKeyBindings(a.keys.application, cancelRun, " or ") + " to cancel"
 		}
-		a.message(label)
+		a.flashPrompt(label)
 		return
 	}
 	a.runs.cancel()
@@ -531,9 +527,9 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		if a.shell.PromptFocused() && a.composer.recall != nil {
 			switch action {
 			case scrollPageUp:
-				return a.composer.moveHistory(historyPanelRows)
+				return a.prompt.moveHistory(historyPanelRows)
 			case scrollPageDown:
-				return a.composer.moveHistory(-historyPanelRows)
+				return a.prompt.moveHistory(-historyPanelRows)
 			}
 		}
 		return a.transcript.Scroll(action)
@@ -603,12 +599,12 @@ func (a *app) handlePromptAction(action keymap.Action) bool {
 func (a *app) handleHistoryAction(action keymap.Action) bool {
 	switch action {
 	case historyPrevious:
-		if !a.composer.moveHistory(1) {
+		if !a.prompt.moveHistory(1) {
 			a.composer.Controller().MoveUp()
 		}
 		return true
 	case historyNext:
-		if !a.composer.moveHistory(-1) {
+		if !a.prompt.moveHistory(-1) {
 			a.composer.Controller().MoveDown()
 		}
 		return true

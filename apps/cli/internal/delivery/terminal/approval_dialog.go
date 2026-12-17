@@ -260,11 +260,10 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 		Options: numberedOptions(approvalOptions()), Keys: reviewListKeys(base.DefaultListKeys()), Rows: approvalChoiceRows,
 	})
 	reason := base.NewText(base.TextConfig{Label: "Denial feedback (optional)", Placeholder: "Explain what should change before retrying", Initial: feedback, Clipboard: p.clipboard})
-	keys, hints := p.formKeys()
 	dressed := kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
 			Fields: []base.Field{choice, reason},
-			Keys:   keys,
+			Keys:   p.keys,
 			Submit: func(base.SubmissionID) (scene.ActionState, error) {
 				selected, ok := choice.Chosen()
 				if !ok || p.review != review || p.approval != approval || p.approvalPane.reason != reason {
@@ -276,7 +275,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 		},
 		Scope:  p.approvalPane.theme.Scope(),
 		Glyphs: p.approvalPane.glyphs,
-		Hints:  append(hints, base.FocusNext),
+		Hints:  append(reviewHints(), base.FocusNext),
 	})
 	p.approvalPane.setForm(dressed, choice, reason, func() {
 		if !p.backInterrupt() {
@@ -285,7 +284,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 	})
 }
 
-func (p *interruptPrompts) openApproval(approval conversation.Approval) {
+func (p *interruptPrompts) prepareApproval(approval conversation.Approval) {
 	cloned := approval.Clone()
 	p.approval = &cloned
 	var feedback string
@@ -315,7 +314,6 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 	p.approvalPane.detail.SetText(detail)
 	p.setApprovalPreview(p.approvalPreviewSections())
 	p.approvalDialog.SetDescription(approval.Title)
-	p.approvalDialog.Show()
 }
 
 func (p *interruptPrompts) approvalSummary() string {
@@ -349,7 +347,13 @@ func (p *interruptPrompts) open(interrupts []conversation.Interrupt) bool {
 		return false
 	}
 	p.review = review
-	p.openCurrentInterrupt()
+	// Keep in-flight keystrokes with the dialog that already owns them.
+	// A dashboard review is opened explicitly by the user.
+	if p.leaveReview == nil && p.stack.hasModal() {
+		p.prepareCurrentInterrupt()
+	} else {
+		p.openCurrentInterrupt()
+	}
 	return true
 }
 
@@ -361,6 +365,13 @@ func (p *interruptPrompts) openCurrentInterrupt() {
 		p.openInterruptSummary()
 		return
 	}
+	p.prepareCurrentInterrupt()
+	if dialog := p.parked(); dialog != nil {
+		p.returnToForm(dialog)
+	}
+}
+
+func (p *interruptPrompts) prepareCurrentInterrupt() {
 	interrupt, ok := p.review.Current()
 	if !ok {
 		p.run.fail(errors.New("interrupt review has no current item"))
@@ -368,9 +379,9 @@ func (p *interruptPrompts) openCurrentInterrupt() {
 	}
 	switch item := interrupt.(type) {
 	case conversation.Approval:
-		p.openApproval(item)
+		p.prepareApproval(item)
 	case conversation.Question:
-		p.openQuestion(item)
+		p.prepareQuestion(item)
 	default:
 		p.run.fail(fmt.Errorf("%w: %T", conversation.ErrUnsupportedInterrupt, interrupt))
 	}

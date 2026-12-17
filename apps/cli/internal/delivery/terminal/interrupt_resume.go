@@ -47,6 +47,7 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 		return
 	}
 	r.transcript().Follow()
+	r.prompts.restoreDraftFocus()
 	r.deliverInterruptResume(review, pending)
 }
 
@@ -128,6 +129,7 @@ func (r *runs) restoreRejectedInterruptReview(review *interruptReview, pending w
 }
 
 func (r *runs) abortRun(reason string) {
+	r.prompts.restoreDraftFocus()
 	if runID := r.execution.conversation.RunID(); runID != "" {
 		r.cancelRuntime(conversation.CancelRun{RunID: runID, Reason: reason})
 	}

@@ -204,6 +204,10 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	previousSessionID := l.state.current.ID
 	previousWorkspace := l.state.current.Workspace
 	previous := l.runs.conversation()
+	if previousSessionID != "" && previousSessionID != s.snapshot.Session.ID && l.state.freshness != sessionMissing {
+		// An empty editor can still undo a deletion or redo an insertion.
+		l.sessions.promptDrafts[previousSessionID] = l.prompt.currentDraft()
+	}
 	if previousSessionID != s.snapshot.Session.ID || l.state.freshness == sessionMissing {
 		l.state.freshness = sessionObserved
 		previous = nil
@@ -218,7 +222,7 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	// Refreshing the same session saved this editor's draft immediately before
 	// activation. Replaying it would reset the caret, undo stack and history.
 	if previous == nil || previousWorkspace != s.snapshot.Session.Workspace || s.authoring.Rollback != nil {
-		l.composer.replaceDraft(s.authoring.Draft)
+		l.installSessionDraft(s.authoring)
 	}
 	l.root.enterSessionHealth()
 	previousTranscript.Close()
@@ -232,6 +236,26 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 		l.refreshInvalidatedSession(refreshAfterChange)
 	}
 	l.steering.restoreSteerReceipts(s.snapshot)
+}
+
+func (l *sessionLifecycle) installSessionDraft(activated workbench.ActivatedSession) {
+	id := l.state.current.ID
+	draft, parked := l.sessions.promptDrafts[id]
+	delete(l.sessions.promptDrafts, id)
+	l.composer.recall = nil
+	// Only a detached editor for this exact draft can carry its undo history.
+	if parked && activated.Rollback == nil {
+		saved, err := editorDraft(draft.editor.Controller())
+		if err != nil {
+			l.root.message("read suspended draft: " + err.Error())
+		} else if saved.Equal(activated.Draft) {
+			l.prompt.showEditor(draft)
+			return
+		}
+	}
+	editor := l.prompt.newEditor()
+	installDraft(editor.Controller(), activated.Draft)
+	l.prompt.showEditor(promptDraft{editor: editor})
 }
 
 func (l *sessionLifecycle) installSnapshot(snapshot conversation.SessionSnapshot) error {

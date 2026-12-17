@@ -74,8 +74,20 @@ discards work from a retired observation when the user switches Sessions.
   transcript selection. The [composer](internal/delivery/terminal/composer.go)
   translates edits to authoring values. A completion belongs to its original
   input and target. The same scoped actions drive key handling and help.
-  During history recall, the cursor holds the unsent draft for autosave
-  until an edit or submission commits the displayed prompt.
+  During [history recall](internal/delivery/terminal/prompt_history.go),
+  the history cursor retains the original editor for autosave and return.
+  Each preview uses a separate editor. Editing or submitting the preview
+  commits it without mixing undo histories.
+  Workbench session drafts and stashes store the selection anchor and caret
+  as logical lines and UTF-8 byte offsets within each line, including inline
+  labels. A missing position means the end of the prompt. Earlier clients
+  reject stores containing a `selection` field they do not recognize.
+  Session activation saves position changes but transfers only edited content
+  when typing continues during navigation. A detached Oolong editor retains
+  undo and redo for the same draft in this process. Restarting, merging
+  different drafts or restoring a stash starts a new undo history.
+  A refused steer returns any missing files to the original editor even
+  during a history preview. Each returned file is an undoable insertion.
   History search also supports inserting just the selected text. It
   checks the original Oolong edit target before replacing the selection.
   [Paste summaries](internal/delivery/terminal/prompt_paste.go) project
@@ -131,6 +143,12 @@ discards work from a retired observation when the user switches Sessions.
   displayed form after checking the field identity and revision.
   Preview scrolling and restoring the original arguments leave
   the interrupt open. A rule deletion carries the decision seen during review.
+- [Interrupt forms](internal/delivery/terminal/interrupt_prompts.go) wait
+  behind an active dialog until the user opens the pending request. The
+  reader and search bar bind that action to the displayed review. Oolong
+  restores focus when the form pauses. The request details use a separate
+  reader so opening them preserves the original search, scroll position
+  and live output subscription.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the
   current transcript because a refresh can reuse local block IDs.

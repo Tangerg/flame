@@ -19,11 +19,11 @@ type SessionActivation struct {
 
 type sessionActivationSource struct {
 	sessionID string
-	remaining authoring.Message
+	remaining Draft
 	retired   bool
 }
 
-func (a SessionActivation) TransferringDraftFrom(sessionID string, remaining authoring.Message) SessionActivation {
+func (a SessionActivation) TransferringDraftFrom(sessionID string, remaining Draft) SessionActivation {
 	a.source = &sessionActivationSource{sessionID: sessionID, remaining: remaining.Clone()}
 	return a
 }
@@ -34,7 +34,7 @@ func (a SessionActivation) ReplacingDeletedSession(sessionID string) SessionActi
 }
 
 type ActivatedSession struct {
-	Draft            authoring.Message
+	Draft            Draft
 	Rollback         *SessionRollbackRecovery
 	DiscardedPrompts int
 }
@@ -76,7 +76,8 @@ func (s *Store) ActivateSession(input SessionActivation) (ActivatedSession, erro
 	var activated ActivatedSession
 	if source != nil {
 		origin := s.sessionUpdate(source.sessionID)
-		if !origin.draft.Equal(source.remaining) {
+		// Moving the caret while a session loads must not transfer the source text.
+		if !origin.draft.Message.Equal(source.remaining.Message) {
 			destination.draft, err = mergeSessionDraft(destination.draft, origin.draft)
 			if err != nil {
 				return ActivatedSession{}, fmt.Errorf("merge transferred draft: %w", err)
@@ -99,7 +100,7 @@ func (s *Store) ActivateSession(input SessionActivation) (ActivatedSession, erro
 			}
 		}
 	}
-	destination.draft, err = mergeSessionDraft(destination.draft, input.InitialDraft)
+	destination.draft, err = mergeSessionDraft(destination.draft, Draft{Message: input.InitialDraft})
 	if err != nil {
 		return ActivatedSession{}, err
 	}
@@ -126,34 +127,25 @@ func (u *sessionUpdate) recoverRollbackDraft() (*SessionRollbackRecovery, error)
 		return nil, nil
 	}
 	rollback := u.rollback.Restoration
-	merged, err := mergeSessionDraft(authoring.Message{Text: rollback.OpeningText}, u.draft)
+	merged, err := mergeSessionDraft(Draft{Message: authoring.Message{Text: rollback.OpeningText}}, u.draft)
 	if err != nil {
 		return nil, err
 	}
 	recovery := &SessionRollbackRecovery{
 		DroppedCount:  rollback.DroppedCount,
 		OpeningImages: rollback.OpeningImages,
-		Merged:        !u.draft.IsEmpty() && !u.draft.Equal(merged),
+		Merged:        !u.draft.IsEmpty() && !u.draft.Message.Equal(merged.Message),
 	}
 	u.draft, u.rollback = merged, nil
 	return recovery, nil
 }
 
-func mergeSessionDraft(existing, incoming authoring.Message) (authoring.Message, error) {
-	values := []struct {
-		label   string
-		message authoring.Message
-	}{
-		{label: "existing", message: existing},
-		{label: "incoming", message: incoming},
+func mergeSessionDraft(existing, incoming Draft) (Draft, error) {
+	if err := validateSessionDraft(existing); err != nil {
+		return Draft{}, fmt.Errorf("existing %w", err)
 	}
-	for _, value := range values {
-		if value.message.IsEmpty() {
-			continue
-		}
-		if err := value.message.ValidateDraft(); err != nil {
-			return authoring.Message{}, fmt.Errorf("%s session draft: %w", value.label, err)
-		}
+	if err := validateSessionDraft(incoming); err != nil {
+		return Draft{}, fmt.Errorf("incoming %w", err)
 	}
 	if existing.IsEmpty() {
 		return incoming.Clone(), nil
@@ -181,13 +173,13 @@ func mergeSessionDraft(existing, incoming authoring.Message) (authoring.Message,
 	for _, item := range incoming.Attachments {
 		if current, found := byID[item.ID]; found {
 			if current != item.Attachment {
-				return authoring.Message{}, fmt.Errorf("session drafts conflict on attachment id %q", item.ID)
+				return Draft{}, fmt.Errorf("session drafts conflict on attachment id %q", item.ID)
 			}
 			continue
 		}
 		if current, found := byPath[item.Path]; found {
 			if current != item.Attachment {
-				return authoring.Message{}, fmt.Errorf("session drafts conflict on attachment path %q", item.Path)
+				return Draft{}, fmt.Errorf("session drafts conflict on attachment path %q", item.Path)
 			}
 			continue
 		}
@@ -197,5 +189,9 @@ func mergeSessionDraft(existing, incoming authoring.Message) (authoring.Message,
 		byPath[item.Path] = item.Attachment
 	}
 	slices.SortStableFunc(merged.Attachments, func(a, b authoring.PlacedAttachment) int { return a.Offset - b.Offset })
+	// Positions only belong to the document that supplied them.
+	if !merged.Message.Equal(existing.Message) {
+		merged.Selection = nil
+	}
 	return merged, nil
 }

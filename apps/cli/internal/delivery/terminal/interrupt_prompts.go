@@ -33,6 +33,7 @@ type interruptPrompts struct {
 	clipboard program.Clipboard
 
 	review      *interruptReview
+	keys        *keymap.Map
 	shell       *shellView
 	leaveReview func()
 	reader      *readerSurface
@@ -65,9 +66,11 @@ type interruptPromptsConfig struct {
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
 		run: cfg.run, editContext: cfg.editContext, remember: cfg.remember,
-		shell: cfg.shell, reader: cfg.reader,
+		shell: cfg.shell, reader: cfg.reader, keys: base.DefaultFormKeys(),
 		stack: cfg.stack, theme: cfg.theme, glyphs: cfg.glyphs, syntax: cfg.syntax, clipboard: cfg.clipboard,
 	}
+	p.keys.Bind(reviewDetails, input.Ctrl.Rune('f'))
+	p.keys.SetPressOnly(reviewDetails, true)
 	p.approvalPane = approvalPane{
 		theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text),
 		inspect: p.showReviewDetails, notify: p.run.message,
@@ -105,18 +108,21 @@ func (p *interruptPrompts) canGoBack() bool {
 	return p.review != nil && p.review.current > 0 || p.questionnaire != nil && p.questionnaire.current > 0
 }
 
-func (p *interruptPrompts) formKeys() (*keymap.Map, []keymap.Action) {
-	keys := base.DefaultFormKeys()
+func reviewHints() []keymap.Action {
+	return []keymap.Action{base.Submit, "read-chat", "back", "dashboard", reviewDetails}
+}
+
+func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
 	leave := keymap.Action("read-chat")
 	if p.canGoBack() {
 		leave = "back"
 	} else if p.leaveReview != nil {
 		leave = "dashboard"
+	} else if p.stack.hasModal() {
+		leave = "back"
 	}
-	keys.Bind(leave, input.Chord{Code: input.Esc})
-	keys.Bind(reviewDetails, input.Ctrl.Rune('f'))
-	keys.SetPressOnly(reviewDetails, true)
-	return keys, []keymap.Action{base.Submit, leave, reviewDetails}
+	p.keys.Bind(leave, input.Chord{Code: input.Esc})
+	dialog.Show()
 }
 
 func (p *interruptPrompts) park(dialog *base.Dialog) {
@@ -125,10 +131,6 @@ func (p *interruptPrompts) park(dialog *base.Dialog) {
 		return
 	}
 	dialog.Pause()
-	if err := p.shell.FocusTranscript(); err != nil {
-		p.returnToForm(dialog)
-		p.run.message("could not focus the transcript: " + err.Error())
-	}
 }
 
 func (p *interruptPrompts) parked() *base.Dialog {
@@ -142,12 +144,35 @@ func (p *interruptPrompts) parked() *base.Dialog {
 	}
 }
 
-func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
-	// The modal restores the element focused at Show when the review ends.
+type reviewShortcut struct {
+	request *interruptReview
+	label   string
+}
+
+func (p *interruptPrompts) shortcut() reviewShortcut {
+	if p == nil || p.parked() == nil {
+		return reviewShortcut{}
+	}
+	label := "approval"
+	if p.questionnaire != nil {
+		label = "question"
+	}
+	return reviewShortcut{p.review, label}
+}
+
+func (p *interruptPrompts) resumeReview(shown reviewShortcut) {
+	if shown.request != nil && shown == p.shortcut() {
+		p.returnToForm(p.parked())
+	}
+}
+
+func (p *interruptPrompts) restoreDraftFocus() {
+	if p.stack.hasModal() {
+		return
+	}
 	if err := p.shell.FocusPrompt(); err != nil {
 		p.run.message("could not restore prompt focus: " + err.Error())
 	}
-	dialog.Show()
 }
 
 func (p *interruptPrompts) decline() bool {

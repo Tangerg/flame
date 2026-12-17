@@ -199,7 +199,7 @@ func dispatchSteerWithoutLocalSettlement(t *testing.T, ctx context.Context, conn
 	}
 	store := openTestWorkbench(t, directory)
 	draft := authoring.Message{Text: "/steer " + command.Message.Text}
-	if err := store.SaveDraft(sessionID, draft); err != nil {
+	if err := store.SaveDraft(sessionID, workbench.Draft{Message: draft}); err != nil {
 		t.Fatal(err)
 	}
 	pending, err := runworkflow.StageSteer(store, sessionID, command, draft, policy, nil)

@@ -65,7 +65,7 @@ func (q *Queue) enqueue(command authoring.RunDraft, draft draftDisposition) (aut
 		return authoring.QueueEntry{}, err
 	}
 	if draft == transferDraft {
-		update.draft = authoring.Message{}
+		update.draft = Draft{}
 	}
 	if err := q.store.commitSessions([]sessionUpdate{update}); err != nil {
 		return authoring.QueueEntry{}, err

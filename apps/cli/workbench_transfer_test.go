@@ -42,16 +42,25 @@ func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 		})
 		return store
 	}
-	assertDraft := func(store *workbench.Store, id string, want authoring.Message) {
+	assertDraft := func(store *workbench.Store, id string, want workbench.Draft) {
 		t.Helper()
 		if draft, _ := store.Draft(id); !draft.Equal(want) {
-			t.Fatalf("session %s draft = %q, want %q", id, draft.Text, want.Text)
+			t.Fatalf("session %s draft = %q at %+v, want %q at %+v", id, draft.Text, draft.Selection, want.Text, want.Selection)
 		}
 	}
 	store := openStore()
-	moving := authoring.Message{Text: "edited source draft"}
-	before := authoring.Message{Text: "destination draft"}
-	remaining := authoring.Message{Text: "source baseline"}
+	moving := workbench.Draft{
+		Message:   authoring.Message{Text: "edited source draft"},
+		Selection: &workbench.DraftSelection{Cursor: workbench.DraftPoint{Byte: 6}},
+	}
+	before := workbench.Draft{
+		Message:   authoring.Message{Text: "destination draft"},
+		Selection: &workbench.DraftSelection{Anchor: workbench.DraftPoint{Byte: 4}},
+	}
+	remaining := workbench.Draft{
+		Message:   authoring.Message{Text: "source baseline"},
+		Selection: &workbench.DraftSelection{},
+	}
 	if err := store.SaveDraft(source, moving); err != nil {
 		t.Fatal(err)
 	}
@@ -83,6 +92,22 @@ func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 	if _, err := store.ActivateSession(activation); err != nil {
 		t.Fatal(err)
 	}
+	merged := workbench.Draft{Message: authoring.Message{Text: before.Text + "\n\n" + moving.Text}}
 	assertDraft(store, source, remaining)
-	assertDraft(store, destination, authoring.Message{Text: before.Text + "\n\n" + moving.Text})
+	assertDraft(store, destination, merged)
+
+	selection := workbench.DraftSelection{Anchor: workbench.DraftPoint{Byte: 2}, Cursor: workbench.DraftPoint{Byte: 5}}
+	moved := workbench.Draft{Message: remaining.Message, Selection: &selection}
+	if err := store.SaveDraft(source, moved); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ActivateSession(activation); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store = openStore()
+	assertDraft(store, source, moved)
+	assertDraft(store, destination, merged)
 }

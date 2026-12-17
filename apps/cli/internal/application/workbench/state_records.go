@@ -20,18 +20,18 @@ const (
 )
 
 type sessionRecord struct {
-	Draft           authoring.Message       `json:"draft"`
+	Draft           Draft                   `json:"draft"`
 	PendingRuns     []PendingRun            `json:"pendingRuns"`
 	PendingResume   *PendingResume          `json:"pendingResume,omitzero"`
 	PendingRollback *PendingSessionRollback `json:"pendingRollback,omitzero"`
 	PendingSteer    *pendingSteerRecord     `json:"pendingSteer,omitzero"`
 }
 
-func validateSessionDraft(draft authoring.Message) error {
-	if draft.IsEmpty() {
+func validateSessionDraft(draft Draft) error {
+	if draft.IsEmpty() && draft.Selection == nil {
 		return nil
 	}
-	if err := draft.ValidateDraft(); err != nil {
+	if err := draft.Validate(); err != nil {
 		return fmt.Errorf("session draft: %w", err)
 	}
 	return nil
@@ -176,7 +176,7 @@ func (s *Store) restoreSessionState(sessionID string, state sessionRecord) error
 }
 
 type sessionAuthoring struct {
-	draft    authoring.Message
+	draft    Draft
 	runs     []PendingRun
 	resume   *PendingResume
 	rollback *PendingSessionRollback
@@ -326,7 +326,7 @@ func (s *Store) installSessionState(sessionID string, state sessionAuthoring) {
 		return
 	}
 	if state.draft.IsEmpty() {
-		state.draft = authoring.Message{}
+		state.draft = Draft{}
 	}
 	if len(state.runs) == 0 {
 		state.runs = nil
