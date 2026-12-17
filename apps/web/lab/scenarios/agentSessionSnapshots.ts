@@ -1393,7 +1393,15 @@ const TABLE_READING_MARKDOWN = [
     return `| Observation ${row} | ${owner} | ${row} |`;
   }),
   "",
-  "The explanation continues after the recorded evidence.",
+  "The second half accounts for most of the checks.",
+  "",
+  // Keep the extra separator cell from a real response. Copy should preserve the source.
+  "| Observations | Checks | First reference |",
+  "| --- | --- | ---: | --- |",
+  "| 1–40 | 820 | `README.md:1` |",
+  "| 41–80 | 2,420 | No additional references |",
+  "",
+  "All 80 observations account for 3,240 checks.",
 ].join("\n");
 
 export const READING_BLOCKS_MARKDOWN = [

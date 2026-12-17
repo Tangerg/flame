@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { DataView } from "@/ui/index";
-import { vocab } from "@flame/ui";
+import { Disclosure, vocab } from "@flame/ui";
 import { AgentWorkIndexGroupList } from "@/ui/agent/index";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { FolderRow } from "@/features/sidebar/ui/FolderRow";
@@ -36,7 +36,7 @@ function FolderGroupNode({
   const running = workGroupHasRunning(group);
 
   return (
-    <div {...stylex.props(vocab.column)}>
+    <Disclosure open={open} {...stylex.props(vocab.column)}>
       <FolderRow
         folder={group.folder}
         active={group.folder.id === activeCwd && !open}
@@ -48,15 +48,17 @@ function FolderGroupNode({
         onNewSession={onNewSession}
         canCreateSession={actions.canCreateSession}
       />
-      {open && group.sessions.length > 0 && (
-        <SessionList
-          sessions={group.sessions}
-          actions={actions}
-          activeSessionId={activeSessionId}
-          indented
-        />
+      {group.sessions.length > 0 && (
+        <Disclosure.Content inert={!open}>
+          <SessionList
+            sessions={group.sessions}
+            actions={actions}
+            activeSessionId={activeSessionId}
+            indented
+          />
+        </Disclosure.Content>
       )}
-    </div>
+    </Disclosure>
   );
 }
 

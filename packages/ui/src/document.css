@@ -675,6 +675,15 @@
 :where([data-slot="document-body"], [data-slot="prose-table"]) td {
   overflow-wrap: break-word;
 }
+@container (max-width: 600px) {
+  :where([data-slot="document-body"]) :is(th, td) {
+    padding-inline: 0.5em;
+  }
+  /* Leave three em for short headings and measurements beside a long column. */
+  :where([data-slot="document-body"]) th:not([scope="row"]) {
+    min-inline-size: 4em;
+  }
+}
 :where([data-slot="document-body"], [data-slot="prose-table"]) td code {
   overflow-wrap: break-word;
   word-break: normal;

@@ -3,6 +3,7 @@ import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import /* @flame-lazy:math-styles */ "katex/dist/katex.min.css";
 import { remarkSyntax } from "./remarkSyntax";
+import { remarkTableColumns } from "./remarkTableColumns";
 import { MarkdownStream, markdownComponents } from "./markdownComponents";
 import { rehypeStreamText, streamingMarkdown } from "./streamMarkdown";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
@@ -14,7 +15,6 @@ import { isMarkdownFragment, rehypeFootnoteLabels, remarkCallouts } from "@flame
 import { useVisibleTextMaterial } from "../messageVisibleMaterial";
 import { useT } from "@/lib/i18n/index";
 
-const remarkPlugins = [...remarkSyntax, remarkCallouts];
 const markdownUrlTransform: NonNullable<
   React.ComponentProps<typeof ReactMarkdown>["urlTransform"]
 > = (value, _key, node) =>
@@ -54,7 +54,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
     >
       <MarkdownStream value={{ view: { text, arrivals }, codeStart }}>
         <ReactMarkdown
-          remarkPlugins={remarkPlugins}
+          remarkPlugins={[[remarkTableColumns, { pending }], ...remarkSyntax, remarkCallouts]}
           remarkRehypeOptions={{
             clobberPrefix: footnotePrefix,
             footnoteLabel: t("message.markdown.footnotes"),

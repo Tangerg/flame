@@ -32,6 +32,14 @@ function closeInline(source: string, start: number): MarkdownTail {
   };
 }
 
+export function tableColumnCount(row: string) {
+  return row
+    .trim()
+    .replace(/\\./g, "_")
+    .replace(/^\||\|$/g, "")
+    .split("|").length;
+}
+
 // Only the parser sees provisional delimiters. Clipboard and item offsets use the source.
 export function streamingMarkdown(source: string): MarkdownTail {
   let fence: { marker: string; start: number; body: number } | undefined;
@@ -67,12 +75,11 @@ export function streamingMarkdown(source: string): MarkdownTail {
   const header = lines[0]!.trim();
   if (header.startsWith("|") && lines.length === 1)
     return { markdown: source.slice(0, start), literal: true };
-  const columns = header.replace(/^\||\|$/g, "").split(/(?<!\\)\|/);
-  if (columns.length > 1 || header.startsWith("|")) {
+  const columns = tableColumnCount(header);
+  if (columns > 1 || header.startsWith("|")) {
     if (lines.length === 2 && /^[|:\s-]*$/.test(lines[1]!)) {
       return {
-        markdown:
-          source.slice(0, source.lastIndexOf("\n") + 1) + "|" + "---|".repeat(columns.length),
+        markdown: source.slice(0, source.lastIndexOf("\n") + 1) + "|" + "---|".repeat(columns),
         literal: true,
       };
     }

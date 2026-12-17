@@ -2,7 +2,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { type ReactNode } from "react";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import { ContentVisibility } from "@flame/ui";
 import { AgentCompactSidebar, AgentSidebar } from "@/ui/agent/sidebar";
 import { AgentDrawerToggle } from "@/ui/agent/surface-header";
@@ -33,6 +33,11 @@ const styles = stylex.create({
     flex: 1,
     zIndex: "var(--layer-card)",
   },
+  drawer: {
+    height: "100%",
+    flexShrink: 0,
+    width: "var(--sidebar-open-width, 100%)",
+  },
   hidden: { visibility: "hidden" },
 });
 
@@ -59,6 +64,7 @@ export function AgentAppShell({
   overlay,
 }: AgentAppShellProps) {
   const [shell, setShell] = useState<HTMLDivElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const hasSidebar = sidebar !== undefined;
   const showSidebar = hasSidebar && !sidebarCovered;
   const sidebarInactive = sidebarCovered || !sidebarOpen;
@@ -100,10 +106,15 @@ export function AgentAppShell({
         )}
         <Group
           defaultLayout={initial}
+          onLayoutChange={({ sidebar = 0 }) => {
+            // Slide a full-width sidebar behind the window edge without wrapping its rows.
+            if (sidebar > 0)
+              drawerRef.current?.style.setProperty("--sidebar-open-width", `${sidebar}cqi`);
+          }}
           onLayoutChanged={(layout, meta) => {
             if (meta.isUserInteraction) onLayoutChanged(meta.requestedLayout ?? layout);
           }}
-          style={{ flex: 1, minWidth: 0, minHeight: 0 }}
+          style={{ flex: 1, minWidth: 0, minHeight: 0, containerType: "inline-size" }}
         >
           {dockedSidebar && (
             <Panel
@@ -111,12 +122,13 @@ export function AgentAppShell({
               defaultSize={275}
               minSize={sidebarOpen ? 240 : 0}
               maxSize={sidebarOpen ? 520 : 0}
+              style={{ display: "flex", justifyContent: "flex-end", overflow: "clip" }}
             >
               <div
+                ref={drawerRef}
                 inert={sidebarInactive}
                 aria-hidden={sidebarInactive || undefined}
-                className={stylex.props(sidebarCovered && styles.hidden).className}
-                style={{ height: "100%" }}
+                {...stylex.props(styles.drawer, sidebarCovered && styles.hidden)}
               >
                 <ContentVisibility visible={!sidebarCovered}>
                   <AgentSidebar label={sidebarLabel}>{sidebar}</AgentSidebar>

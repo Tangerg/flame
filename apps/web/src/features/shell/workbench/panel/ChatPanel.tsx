@@ -468,15 +468,17 @@ export function ChatPanel({ ref }: Props) {
                       onKeyDown={onMaterialKeyDown}
                     >
                       {dockChromeVisible && presentedViewId !== null && (
-                        <DockHeader
-                          key={activeSessionId}
-                          activeViewId={presentedViewId}
-                          tabs={dockTabs}
-                          groups={catalog}
-                          openPanels={openPanels}
-                          fallbackFocus={dockFallbackFocus}
-                          returnAction={materialReturn}
-                        />
+                        <div className="agent-dock-header">
+                          <DockHeader
+                            key={activeSessionId}
+                            activeViewId={presentedViewId}
+                            tabs={dockTabs}
+                            groups={catalog}
+                            openPanels={openPanels}
+                            fallbackFocus={dockFallbackFocus}
+                            returnAction={materialReturn}
+                          />
+                        </div>
                       )}
                       <WorkspaceViewStack
                         presentation={presentation}

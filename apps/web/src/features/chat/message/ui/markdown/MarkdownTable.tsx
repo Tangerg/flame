@@ -35,6 +35,22 @@ interface Props {
 
 const SCROLL_EDGE_TOLERANCE = 0.5;
 
+function headerFitsActions(table: HTMLTableElement, direction: string, space: number) {
+  const head = table.tHead;
+  if (head?.rows.length !== 1 || getComputedStyle(table).direction !== direction) return false;
+  const cells = head.rows[0]!.cells;
+  const end = cells.item(cells.length - 1);
+  if (!end) return false;
+  const box = end.getBoundingClientRect();
+  if (box.width < space) return false;
+  // Measure the rendered label, including wrapping and author-specified alignment.
+  const content = table.ownerDocument.createRange();
+  content.selectNodeContents(end);
+  const label = content.getBoundingClientRect();
+  const gap = direction === "rtl" ? label.left - box.left : box.right - label.right;
+  return gap >= space;
+}
+
 interface BodyRowAnchor {
   row: HTMLTableRowElement;
   inset: number;
@@ -387,14 +403,17 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
       const header = head?.getBoundingClientRect();
       const style = getComputedStyle(root);
       // Measure the intrinsic table, so placing the controls never forces a horizontal scroll.
-      const beside =
-        !reachable &&
-        header !== undefined &&
-        header.width + toolbar.width + parseFloat(style.columnGap) <=
-          root.getBoundingClientRect().width;
-      root.toggleAttribute("data-actions-beside", beside);
+      const space = toolbar.width + parseFloat(style.columnGap);
+      const compact = !reachable && header && header.height >= toolbar.height;
+      if (compact && header.width + space <= root.getBoundingClientRect().width)
+        root.dataset.tableActions = "beside";
+      else if (compact && headerFitsActions(table, style.direction, space))
+        root.dataset.tableActions = "header";
+      else delete root.dataset.tableActions;
       // Keep one body line visible below the sticky header in a short reading viewport.
-      let height = (header?.height ?? 0) + (beside ? 0 : toolbar.height + parseFloat(style.rowGap));
+      let height =
+        (header?.height ?? 0) +
+        (root.dataset.tableActions ? 0 : toolbar.height + parseFloat(style.rowGap));
       if (cell) {
         const line = getComputedStyle(cell);
         height +=
@@ -421,7 +440,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
     return () => {
       resize.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
-      root.removeAttribute("data-actions-beside");
+      delete root.dataset.tableActions;
       root.style.removeProperty("--table-min-height");
     };
   }, [children, visible, reachable]);

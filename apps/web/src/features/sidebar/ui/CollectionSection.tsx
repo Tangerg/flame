@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Children, type ReactNode, type Ref, useId } from "react";
 import { useT } from "@/lib/i18n/index";
 import { type Section, useSidebar } from "./SidebarProvider";
-import { Button, ContentVisibility, Tooltip } from "@flame/ui";
+import { Button, ContentVisibility, Disclosure, Tooltip } from "@flame/ui";
 import { color, font, space, type, weight } from "@flame/ui/tokens.stylex";
 import { Icon, reveal } from "@/ui/index";
 import { AgentRow } from "@/ui/agent/index";
@@ -66,20 +66,20 @@ export function CollectionSection({
   if (!hasContent) return null;
 
   return (
-    <>
+    <Disclosure open={open}>
       <div {...stylex.props(styles.header, reveal.host)}>
         <h2 {...stylex.props(styles.heading, type.uiSm)}>
           <AgentRow
-            icon={open ? "chevron-down" : "chevron-right"}
+            icon="chevron-right"
+            data-sidebar-chevron=""
             look="quiet"
             styles={[styles.trigger, type.uiSm]}
             aria-expanded={open}
             aria-controls={contentId}
             onClick={() => toggle(section)}
             trailing={
-              !open && collapsedCount > 0 && (
-                <span {...stylex.props(styles.count)}>{collapsedCount}</span>
-              )
+              !open &&
+              collapsedCount > 0 && <span {...stylex.props(styles.count)}>{collapsedCount}</span>
             }
           >
             {t(`workIndex.section.${section}`)}
@@ -104,9 +104,11 @@ export function CollectionSection({
           </Tooltip>
         )}
       </div>
-      <div id={contentId} hidden={!open} {...stylex.props(styles.content)}>
-        <ContentVisibility visible={open}>{children}</ContentVisibility>
-      </div>
-    </>
+      <Disclosure.Content id={contentId} keepMounted inert={!open}>
+        <ContentVisibility visible={open}>
+          <div {...stylex.props(styles.content)}>{children}</div>
+        </ContentVisibility>
+      </Disclosure.Content>
+    </Disclosure>
   );
 }

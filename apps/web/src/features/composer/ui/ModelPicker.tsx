@@ -340,7 +340,7 @@ export function ModelPicker() {
           label={label}
         />
       }
-      placement="top start"
+      placement="top end"
     />
   );
 }

@@ -63,9 +63,9 @@ const fc = stylex.create({
     overflowY: "auto",
     overscrollBehavior: "contain",
     // Keep the composer perimeter inside the scrollport without shifting its reading edges.
-    padding: "2px",
-    margin: "-2px",
-    scrollPaddingBlock: "2px",
+    padding: `2px ${space.s3} ${space.s3}`,
+    margin: `-2px calc(-1 * ${space.s3}) calc(-1 * ${space.s3})`,
+    scrollPaddingBlock: space.s3,
   },
   floor: {
     position: "relative",

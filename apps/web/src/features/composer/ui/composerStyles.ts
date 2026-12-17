@@ -3,7 +3,12 @@ import { color, fontSize, leading, motion, space, surface, weight } from "@flame
 export const composerStyles = stylex.create({
   surface: { maxHeight: "var(--composer-surface-limit, none)" },
   editorInset: {
+    "--draft-travel": {
+      default: "min(var(--composer-editor-top), var(--composer-editor-bottom))",
+      ":has([data-slot=composer-attachments])": "0px",
+    },
     display: "flex",
+    cursor: "text",
     minHeight: 0,
     flexDirection: "column",
     overflowY: "auto",
@@ -18,7 +23,7 @@ export const composerStyles = stylex.create({
   cornerAction: {
     "--button-radius": "var(--shape-pill)",
   },
-  runActions: { display: "flex", alignItems: "center" },
+  runActions: { display: "flex", flexShrink: 0, alignItems: "center" },
   steerSlot: {
     display: "grid",
     gridTemplateColumns: "minmax(0, 0fr)",
@@ -48,6 +53,7 @@ export const composerStyles = stylex.create({
     lineHeight: leading.body,
   },
   tray: {
+    cursor: "auto",
     display: "flex",
     flexShrink: 0,
     flexWrap: "wrap",

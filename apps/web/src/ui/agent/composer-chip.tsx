@@ -17,6 +17,7 @@ interface Props extends Omit<
 const compact = "@container composer (width < 480px)";
 const styles = stylex.create({
   chip: {
+    "--button-fg": color.muted,
     minWidth: 0,
     fontSize: { default: null, "@container composer (width < 380px)": "var(--fs-ui-sm)" },
     gap: { default: space.s1_5, [compact]: space.s1 },

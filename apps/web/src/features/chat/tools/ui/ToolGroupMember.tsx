@@ -20,7 +20,6 @@ import { toolMetaInk } from "@/features/chat/tools/ui/toolMetaInk";
 import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import {
   ToolActionFailureLine,
-  ToolFailureLine,
   ToolStatusMarks,
   ToolRowActions,
   useExpandedToolPath,
@@ -193,7 +192,6 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
         {actions.length > 0 && <ToolRowActions>{actions}</ToolRowActions>}
       </div>
       <ToolActionFailureLine feedback={feedback} summaryId={summaryId} />
-      <ToolFailureLine model={model} />
       {disclosable && (
         <Disclosure.Content
           keepMounted

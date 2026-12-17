@@ -20,7 +20,6 @@ import {
 import { reportPluginError } from "@/extensions/errors";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import {
-  type ToolCardModel,
   toolCardActions,
   toolCardViewOpener,
 } from "@/features/chat/tools/application/toolCardModel";
@@ -81,19 +80,6 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
     case "ok":
       return null;
   }
-}
-
-export function ToolFailureLine({ model }: { model: ToolCardModel }) {
-  if (model.error === undefined) return null;
-  return (
-    <p
-      data-slot="tool-error"
-      data-copyable=""
-      {...stylex.props(styles.failureLine, styles.preWrap, typeStep.uiSm)}
-    >
-      {model.error}
-    </p>
-  );
 }
 
 export function ToolActionFailureLine({

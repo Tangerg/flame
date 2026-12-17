@@ -17,7 +17,6 @@ import { toolMetaInk } from "@/features/chat/tools/ui/toolMetaInk";
 import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import {
   ToolActionFailureLine,
-  ToolFailureLine,
   ToolStatusMarks,
   ToolRowActions,
   useExpandedToolPath,
@@ -126,7 +125,6 @@ export function ToolCard({
           />
         ) : undefined}
       </AgentActivityDisclosure>
-      <ToolFailureLine model={model} />
       {children}
     </div>
   );

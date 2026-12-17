@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type Ref,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { useIsCurrentRootRunning } from "@/features/agent/public/run";
@@ -77,7 +77,7 @@ import { labelText, useT, type Label } from "@/lib/i18n/index";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import * as stylex from "@stylexjs/stylex";
 import { splitFilePath } from "@/lib/path";
-import { color, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, motion, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 
 import {
   $createFileReference,
@@ -90,12 +90,28 @@ import { type DraftContent } from "@/features/composer/domain/draft";
 const TEXT_FORMAT_KEYS = ["b", "i", "u"];
 
 const styles = stylex.create({
-  host: { position: "relative" },
+  host: {
+    position: "relative",
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    flexShrink: 0,
+    // Limit travel to the surrounding padding, even across a paste or a quick reversal.
+    height: "var(--draft-height, auto)",
+    minHeight: "calc(var(--draft-height) - 2 * var(--draft-travel))",
+    maxHeight: "calc(var(--draft-height) + 2 * var(--draft-travel))",
+    marginInlineStart: "calc(-1 * var(--composer-editor-start))",
+    marginInlineEnd: "calc(-1 * var(--composer-editor-end))",
+    transitionProperty: "height",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeOut,
+  },
   // The overlay does not size the editor, so a wrapped placeholder would run into the toolbar.
   placeholder: {
     position: "absolute",
     insetBlockStart: 0,
-    insetInline: 0,
+    insetInlineStart: "var(--composer-editor-start)",
+    insetInlineEnd: "var(--composer-editor-end)",
     overflow: "hidden",
     whiteSpace: "nowrap",
     textOverflow: "ellipsis",
@@ -103,6 +119,9 @@ const styles = stylex.create({
     color: color.muted,
   },
   editor: {
+    flexShrink: 0,
+    paddingInlineStart: "var(--composer-editor-start)",
+    paddingInlineEnd: "var(--composer-editor-end)",
     minHeight: "var(--composer-editor-min-height)",
     maxHeight: "8lh",
     overflowY: "auto",
@@ -540,7 +559,7 @@ function $insertFileReferenceTrigger(selection: RangeSelection): void {
   selection.insertText(before && /\S/.test(before) ? " @" : "@");
 }
 
-function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorProps) {
+function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: CommandProps) {
   const [editor] = useLexicalComposerContext();
   const access = useComposer();
   const submit = useSubmitComposer();
@@ -758,20 +777,40 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
     </>
   );
 }
-interface EditorProps {
+interface CommandProps {
   draftKey: string;
-  inputRef?: Ref<HTMLDivElement>;
   onAddImages(files: File[]): void;
   onAddPaste(text: string): void;
   acceptsImages: boolean;
 }
-export function ComposerEditor({ inputRef, ...commands }: EditorProps) {
+export function ComposerEditor({
+  inputRef,
+  ...commands
+}: CommandProps & {
+  inputRef: RefObject<HTMLDivElement | null>;
+}) {
   const access = useComposer();
   const t = useT();
   const running = useIsCurrentRootRunning();
   const { warningId } = use(ComposerCapabilities);
   const placeholder = t(running ? "composer.placeholder.steer" : "composer.placeholder");
   const [initial] = useState(() => access.initialContent());
+  const frame = useRef<HTMLDivElement>(null);
+  const visible = useContentVisible();
+  useLayoutEffect(() => {
+    const host = frame.current;
+    const input = inputRef.current;
+    if (!visible || !host || !input) return;
+    // Only the frame transitions. Lexical keeps its natural line and scroll geometry.
+    const resize = new ResizeObserver(([entry]) => {
+      if (entry) host.style.setProperty("--draft-height", `${entry.contentRect.height}px`);
+    });
+    resize.observe(input);
+    return () => {
+      resize.disconnect();
+      host.style.removeProperty("--draft-height");
+    };
+  }, [inputRef, visible]);
   return (
     <LexicalComposer
       initialConfig={{
@@ -786,7 +825,7 @@ export function ComposerEditor({ inputRef, ...commands }: EditorProps) {
         },
       }}
     >
-      <div {...stylex.props(styles.host)}>
+      <div ref={frame} {...stylex.props(styles.host)}>
         <PlainTextPlugin
           contentEditable={
             <ContentEditable

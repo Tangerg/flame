@@ -385,6 +385,14 @@ body:has([data-slot="notification-toast"])
   background: var(--app-drawer-surface);
 }
 
+[data-sidebar-chevron] > svg {
+  transition: rotate var(--polish-fast);
+}
+
+[data-sidebar-chevron][aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+
 .agent-seam-rail,
 .agent-pane-resizer {
   position: relative;
@@ -678,6 +686,12 @@ body:has([data-slot="notification-toast"])
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .agent-shell:is([data-sidebar="expanded"], [data-sidebar="collapsed"])
+    > [data-group]:not([data-resizing])
+    > [data-panel] {
+    transition: flex-grow var(--dur-drawer) var(--ease-drawer);
+  }
+
   .agent-dock-row[data-dock="open"] {
     --split-duration: var(--dur-slow);
   }
@@ -720,11 +734,12 @@ body:has([data-slot="notification-toast"])
 }
 
 .agent-dock-row[data-presentation="dock"] .agent-context-dock > .agent-workspace-surface {
-  min-inline-size: calc(var(--dock-open-width, 0px) - var(--island-inset, 0px));
+  min-inline-size: var(--dock-content-width);
   background-color: var(--app-dock-surface);
 }
 
 .agent-dock-row[data-presentation="dock"] .agent-context-dock {
+  --dock-content-width: calc(var(--dock-open-width, 0px) - var(--island-inset, 0px));
   transition: opacity var(--polish-fast);
 }
 
@@ -777,16 +792,17 @@ body:has([data-slot="notification-toast"])
   background: transparent;
 }
 
-/* Dock bodies reserve the inset focus edge, so tab labels add it to land on the body text edge. */
-.agent-context-dock > .agent-surface-header:first-child {
-  gap: calc(var(--spacing) * 1);
-  padding-inline: calc(var(--dock-content-edge) - var(--dock-tab-inset)) 0;
+/* Reveal the tabs at the same width as the reader without covering the window controls. */
+.agent-dock-header {
+  flex-shrink: 0;
   margin-inline-end: var(--dock-control-span);
   overflow: clip;
 }
 
-:root[data-layout="classic"] .agent-context-dock > .agent-surface-header:first-child {
-  background-color: inherit;
+.agent-dock-header > .agent-surface-header {
+  min-inline-size: calc(var(--dock-content-width) - var(--dock-control-span));
+  gap: calc(var(--spacing) * 1);
+  padding-inline: calc(var(--dock-content-edge) - var(--dock-tab-inset)) 0;
 }
 
 .agent-composer-footer {
@@ -1047,8 +1063,14 @@ body:has([data-slot="notification-toast"])
 }
 
 .agent-composer-surface {
-  --composer-fill: var(--app-composer-surface);
+  --composer-fill: color-mix(in oklab, var(--app-composer-surface) 25%, var(--field-background));
+  --composer-edge: var(--border);
+  --composer-depth: color-mix(in oklab, var(--shadow-cast) 21%, transparent);
   background-color: var(--composer-fill);
+  box-shadow:
+    inset 0 0 0 1px var(--composer-edge),
+    0 3px 10px -2px var(--composer-depth),
+    var(--shadow-control);
   caret-color: var(--focus);
 }
 
@@ -1058,9 +1080,16 @@ body:has([data-slot="notification-toast"])
   backdrop-filter: var(--composer-backdrop);
 }
 
-.agent-composer-surface:has([data-slot="composer-input"]:focus) {
+@media (hover: hover) {
+  .agent-composer-surface:hover {
+    --composer-edge: color-mix(in oklab, var(--foreground) 9%, var(--border));
+  }
+}
+
+.agent-composer-surface:has([data-slot="composer-input"]:focus, [aria-expanded="true"]) {
   --composer-fill: var(--field-background);
-  box-shadow: inset 0 0 0 1px var(--border), var(--shadow-control);
+  --composer-edge: color-mix(in oklab, var(--foreground) 13%, var(--border));
+  --composer-depth: color-mix(in oklab, var(--shadow-cast) 38%, transparent);
 }
 
 @media (forced-colors: active) {

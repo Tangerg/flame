@@ -13,7 +13,6 @@ export interface ToolCardModel {
   disclosable: boolean;
   intent: ToolIntent;
   detail?: ToolDetail;
-  error?: string;
   metaItems: ToolMetaItem[];
 }
 
@@ -36,7 +35,6 @@ export function toolCardModel(t: Translate, tool: ToolCall): ToolCardModel {
     disclosable: hasDetails(tool),
     intent,
     detail: namesOneOfMany(intent.detail, tool) ? undefined : intent.detail,
-    ...(tool.status === "err" && tool.error ? { error: tool.error } : {}),
     metaItems,
   };
 }

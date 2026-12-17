@@ -1,14 +1,14 @@
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useComposer } from "@/features/composer/public/composer";
 import { useAgent } from "@/features/agent/public/agent";
-import { use, useId, useRef, useState } from "react";
+import { use, useEffect, useId, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { HiddenFileInput } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Kbd } from "@/ui/index";
 import { vocab, Dropdown, Spinner, Tooltip } from "@flame/ui";
 import { type IconName } from "@/ui/icons/index";
-import { color, space, surface, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { color, motion, space, surface, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
@@ -57,19 +57,28 @@ const addMenu = stylex.create({
 });
 
 const styles = stylex.create({
-  permission: { minWidth: 0, maxWidth: "min(38cqi, 16rem)", paddingBlock: 0 },
+  permission: {
+    minWidth: 0,
+    maxWidth: "min(32cqi, 16rem)",
+    gap: space.s1_5,
+    paddingInline: space.s2,
+    paddingBlock: 0,
+    "--button-fg": color.muted,
+  },
   fullAccess: {
     "--button-fg": color.warningSoftForeground,
     "--button-bg-hover": surface.warningSoft,
     "--button-bg-pressed": surface.warningSoft,
   },
-  inputOptions: {
+  modeGlyph: { display: "grid", placeItems: "center", flexShrink: 0 },
+  glyph: {
     display: "flex",
-    minWidth: 0,
-    maxWidth: "100%",
-    alignItems: "center",
-    gap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
+    gridArea: "1 / 1",
+    transitionProperty: "opacity, scale",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeOut,
   },
+  hiddenGlyph: { opacity: 0, scale: 0.75 },
   optionText: {
     maxWidth: "42ch",
     whiteSpace: "normal",
@@ -81,15 +90,6 @@ const styles = stylex.create({
     fontWeight: weight.regular,
   },
 });
-
-function InputOptions() {
-  return (
-    <div {...stylex.props(styles.inputOptions)}>
-      <AddToMessageMenu />
-      <ModelPicker />
-    </div>
-  );
-}
 
 function AddToMessageMenu() {
   const composerAccess = useComposer();
@@ -197,7 +197,6 @@ function AddToMessageMenu() {
                 )}
               </div>
             )}
-            <ApprovalMenu popup={popup} />
             {offerStarters && !hasInput && (
               <StarterItems
                 onCommand={startCommand}
@@ -223,18 +222,8 @@ const MODE_ICON: Record<ApprovalMode, IconName> = {
   yolo: "alert",
 };
 
-function ApprovalShortcut() {
+function ApprovalMenu() {
   const popup = useComposerChoicePopup();
-  return <ApprovalMenu popup={popup} shortcut />;
-}
-
-function ApprovalMenu({
-  popup,
-  shortcut = false,
-}: {
-  popup: ReturnType<typeof useComposerChoicePopup>;
-  shortcut?: boolean;
-}) {
   const { messages } = useNotifications();
   const agentAccess = useAgent();
   const runtime = useRuntime();
@@ -243,6 +232,12 @@ function ApprovalMenu({
   const t = useT();
   const locale = useLocale();
   const [applying, setApplying] = useState(false);
+  const [receipt, setReceipt] = useState("");
+  useEffect(() => {
+    if (!receipt) return;
+    const timer = window.setTimeout(() => setReceipt(""), 1400);
+    return () => window.clearTimeout(timer);
+  }, [receipt]);
   const titleId = useId();
   const scopeId = useId();
   const sessionModeId = useId();
@@ -255,8 +250,6 @@ function ApprovalMenu({
   );
   if (!generation || isError || approval === undefined) return null;
   const { mode, modes } = approval;
-  // Keep the shortcut mounted until an acknowledged change can return focus to the draft.
-  if (shortcut && !sessionId && mode === "balanced" && !applying) return null;
   const scope = t("approvals.mode.scope", {
     runtime: runtimeLocationLabel(runtime, generation, t),
   });
@@ -275,25 +268,28 @@ function ApprovalMenu({
     ? t("approvals.mode.currentSession", { mode: label })
     : t("composer.approvalDefault", { mode: label });
   const icon = effective === "plan" ? "list-checks" : effective ? MODE_ICON[effective] : "shield";
+  const confirm = (message: string, description?: string) => {
+    // The button confirms the change. A toast here could cover the next approval.
+    messages.record({ plugin: "approvals", level: "info", message, description, read: true });
+    setReceipt(message);
+  };
   const onSelect = async (next: ApprovalMode | "plan") => {
     if (applying || runtime.connection.connectionGeneration() !== generation) return;
     if (next === "plan" && (!sessionMode || busy || agentAccess.getActiveSessionId() !== sessionId))
       return;
     const resumeDraft = popup.captureDraftResume();
+    setReceipt("");
     setApplying(true);
     try {
       if (next === "plan") {
         await agentAccess.setPlanMode(sessionId, !planning);
         if (agentAccess.getActiveSessionId() !== sessionId) return;
-        messages.notify("info", t(planning ? "approvals.plan.left" : "approvals.plan.entered"), {
-          source: "approvals",
-        });
+        confirm(t(planning ? "approvals.plan.left" : "approvals.plan.entered"));
       } else if (next !== mode) {
         const result = await agentAccess.setApprovalMode(next);
-        messages.notify(
-          "info",
+        confirm(
           t("approvals.mode.changed", { mode: t(APPROVAL_MODE_LABEL_KEY[result.mode]) }),
-          { description: scope, source: "approvals" },
+          scope,
         );
       }
       resumeDraft();
@@ -305,10 +301,10 @@ function ApprovalMenu({
   };
   const choices = (
     <Dropdown.Popover
-      placement={shortcut ? "top end" : "right top"}
-      anchor={shortcut ? popup.anchor : undefined}
-      ref={shortcut ? popup.popupRef : undefined}
-      finalFocus={shortcut ? popup.finalFocus : undefined}
+      placement="top start"
+      anchor={popup.anchor}
+      ref={popup.popupRef}
+      finalFocus={popup.finalFocus}
       aria-labelledby={sessionId ? `${sessionModeId} ${titleId}` : titleId}
       aria-describedby={scopeId}
     >
@@ -394,47 +390,47 @@ function ApprovalMenu({
       </Dropdown.Menu>
     </Dropdown.Popover>
   );
-  if (!shortcut) {
-    return (
-      <Dropdown.SubmenuTrigger>
-        <Dropdown.Item textValue={t("settings.pane.approvals")} aria-label={tooltip}>
-          <Icon name={icon} size="md" />
-          <span {...stylex.props(addMenu.line)}>
-            <span>{t("settings.pane.approvals")}</span>
-            <span {...stylex.props(toolbarStyles.optionDetail)}>{label}</span>
-          </span>
-          <Dropdown.SubmenuIndicator />
-        </Dropdown.Item>
-        {choices}
-      </Dropdown.SubmenuTrigger>
-    );
-  }
   const loading = effective === undefined && !sessionApproval.isError;
-  const iconOnly = loading || effective === "balanced";
   return (
     <Dropdown onOpenChange={popup.onOpenChange}>
       <Tooltip.Button
         {...popup.trigger}
         type="button"
         aria-label={`${label}, ${t("composer.changeApprovalDefault")}`}
-        hint={tooltip}
+        hint={receipt || tooltip}
         aria-busy={applying || loading}
         variant="ghost"
         size="md"
-        isIconOnly={iconOnly}
+        isIconOnly={loading}
         {...stylex.props(styles.permission, effective === "yolo" && styles.fullAccess)}
       >
-        {loading ? (
-          <Spinner color="current" size="sm" />
-        ) : (
-          <Icon name={icon} size="composer" full />
-        )}
-        {!iconOnly && (
+        <span {...stylex.props(styles.modeGlyph)}>
+          <span
+            {...stylex.props(
+              styles.glyph,
+              (loading || applying || !!receipt) && styles.hiddenGlyph,
+            )}
+          >
+            <Icon name={icon} size="composer" full />
+          </span>
+          <span {...stylex.props(styles.glyph, !receipt && styles.hiddenGlyph)}>
+            <Icon name="check" size="composer" full />
+          </span>
+          {(loading || applying) && (
+            <span {...stylex.props(styles.glyph)}>
+              <Spinner color="current" size="sm" />
+            </span>
+          )}
+        </span>
+        {!loading && (
           <span data-slot="permission-label" {...stylex.props(vocab.truncate)}>
             {label}
           </span>
         )}
       </Tooltip.Button>
+      <span role="status" className="sr-only">
+        {receipt}
+      </span>
       {choices}
     </Dropdown>
   );
@@ -444,14 +440,19 @@ export const composerToolbar = definePlugin({
   name: "flame.builtin.composer-toolbar",
   setup(ctx) {
     contributeLayout(ctx.contributions, "composer.toolbar.start", {
-      id: "input-options",
+      id: "add",
       order: 0,
-      component: InputOptions,
+      component: AddToMessageMenu,
+    });
+    contributeLayout(ctx.contributions, "composer.toolbar.start", {
+      id: "approval",
+      order: 1,
+      component: ApprovalMenu,
     });
     contributeLayout(ctx.contributions, "composer.toolbar.end", {
-      id: "approval",
+      id: "model",
       order: 70,
-      component: ApprovalShortcut,
+      component: ModelPicker,
     });
   },
 });
