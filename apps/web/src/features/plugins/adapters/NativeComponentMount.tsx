@@ -194,6 +194,7 @@ export function NativeComponentMount({ acquire, wrap, report, ...input }: Props)
   return (
     <div
       ref={container}
+      data-slot="installed-component-mount"
       onFocusCapture={(event) => {
         focused.current = visible && event.target instanceof Element ? event.target : null;
       }}
