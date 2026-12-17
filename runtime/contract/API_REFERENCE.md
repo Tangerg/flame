@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-14.1` · 125 methods
+Protocol `2026-12-17.1` · 125 methods
 
 ## Methods
 
@@ -13,7 +13,7 @@ Protocol `2026-12-14.1` · 125 methods
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `runtime.discover` | query | unary | none | none | none | — | — | — |
 | `sessions.shells.list` | query | unary | none | none | none | — | — | `session_not_found` |
-| `sessions.shells.read` | query | unary | none | none | none | — | — | `session_not_found`, `shell_not_found` |
+| `sessions.shells.subscribe` | subscription | stream | none | none | none | — | — | `session_not_found`, `shell_not_found` |
 | `sessions.shells.stop` | command | unary | none | none | none | — | — | `session_not_found`, `shell_not_found` |
 | `sessions.shells.release` | command | unary | none | none | none | — | — | `session_not_found`, `shell_not_found`, `session_busy` |
 | `sessions.trajectory` | query | unary | none | none | cursor | `runs.list`, `items.list`, `modelInvocations.list`, `modelInvocations.endpoints` | `childRuns` | `session_not_found`, `capability_not_negotiated` |
@@ -152,6 +152,7 @@ Protocol `2026-12-14.1` · 125 methods
 A client reads this set instead of hardcoding names: these calls answer with
 their own event stream.
 
+- `sessions.shells.subscribe`
 - `runs.start`
 - `runs.resume`
 - `runs.subscribe`
@@ -522,6 +523,7 @@ Forbidden on every variant: `durable`.
 | `mcp.changed` | `sequence` | `servers` |
 | `plugins.dataChanged` | `sequence` | — |
 | `sessions.changed` | `sequence` | `sessionIds` |
+| `shells.changed` | `sequence`, `sessionIds` | — |
 | `runs.changed` | `sequence` | `runIds`, `sessionIds` |
 | `plan.changed` | `sequence` | `sessionIds` |
 | `goals.changed` | `sequence` | `sessionIds` |

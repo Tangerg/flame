@@ -55,6 +55,12 @@ in the Flame repository to change generated contracts.
   root Run and Segment. Live previews may be discarded under pressure.
   Keyed redelivery can return just the original acknowledgement. Use
   `runs.subscribe` with the snapshot or Segment replay cursor to observe it.
+- `sessions.shells.subscribe({ sessionId, shellId, offset }, signal)` returns
+  the log at a byte offset followed by live writes and exit. Iterate `events`
+  through the last page even if earlier pages already include `exit`. Decode
+  each base64 page into bytes before decoding text across page boundaries.
+  Break after one page for a snapshot or use `nextOffset` to reconnect.
+  Subscribe to `shells.changed` to refresh the affected session's shell list.
 
 ## Send a command once
 

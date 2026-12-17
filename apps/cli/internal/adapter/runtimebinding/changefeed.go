@@ -53,7 +53,7 @@ func (r *Connection) Subscribe(ctx context.Context, subscription changefeed.Subs
 			WatchID: watch.ID, Workspace: protocol.WorkspaceRef{Path: watch.Workspace},
 		})
 	}
-	ack, events, err := r.client.SubscribeRuntime(ctx, wire, r.changeSubscriptionOptions())
+	ack, events, err := r.client.SubscribeRuntime(ctx, wire, r.subscriptionOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}

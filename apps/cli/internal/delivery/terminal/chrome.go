@@ -376,6 +376,7 @@ func (a *app) statusPanel() scene.Element {
 		run, segment      string
 		entry             *transcriptEntry
 		stop, live, usage image.Rectangle
+		shells            image.Rectangle
 	}
 	var shown scene.Snapshot[statusFrame]
 	canStop := func() bool {
@@ -400,6 +401,14 @@ func (a *app) statusPanel() scene.Element {
 					w = panel.live.Min.X - 2
 				}
 			}
+			if running := a.shellPicker.running(); running > 0 {
+				label := "[" + countedNoun(running, "shell") + "]"
+				if w >= len(label)+24 {
+					panel.shells = grid.Area(w-len(label), 0, len(label), 1)
+					frame.Text(panel.shells.Min.X, 0, label, a.status.theme.Info)
+					w = panel.shells.Min.X - 2
+				}
+			}
 			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)))
 			shown.Stage(frame, panel)
 		},
@@ -410,6 +419,10 @@ func (a *app) statusPanel() scene.Element {
 			}
 			panel, ok := event.Read(&shown)
 			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() != nil {
+				return event.Result(true)
+			}
+			if mouse.Pos.In(panel.shells) {
+				a.showShells()
 				return event.Result(true)
 			}
 			if mouse.Pos.In(panel.usage) {

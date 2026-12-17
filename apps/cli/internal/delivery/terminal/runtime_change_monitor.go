@@ -68,7 +68,7 @@ type runtimeChangeMonitor struct {
 }
 
 func (a *app) observedRuntimeTopics() []protocol.RuntimeTopic {
-	topics := []protocol.RuntimeTopic{protocol.TopicSessionsChanged, protocol.TopicRunsChanged}
+	topics := []protocol.RuntimeTopic{protocol.TopicSessionsChanged, protocol.TopicRunsChanged, protocol.TopicShellsChanged}
 	if a.runtime.SupportsFeature(protocol.FeaturePlan) {
 		topics = append(topics, protocol.TopicPlanChanged)
 	}

@@ -179,6 +179,7 @@ func buildAssemblyCore(
 				RunCancellations:       runUseCases.cancellations,
 				RunStreams:             runUseCases.segments,
 				FileChanges:            fileChanges.observe,
+				ShellChanges:           execution.tools.shellChanges.observe,
 				Invalidations:          policy.invalidations.observe,
 				Queries:                readServices.queries,
 				Projects:               projectCoordinator,

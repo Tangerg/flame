@@ -13,8 +13,8 @@ func (r *Client) Discover(ctx context.Context, options protocol.CallOptions) (*p
 func (r *Client) ListSessionShells(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.List[protocol.SessionShell], error) {
 	return r.invoke[protocol.GetSessionRequest, *protocol.List[protocol.SessionShell]](ctx, "sessions.shells.list", request, options.Metadata())
 }
-func (r *Client) ReadSessionShell(ctx context.Context, request protocol.ReadSessionShellRequest, options protocol.CallOptions) (*protocol.SessionShellOutput, error) {
-	return r.invoke[protocol.ReadSessionShellRequest, *protocol.SessionShellOutput](ctx, "sessions.shells.read", request, options.Metadata())
+func (r *Client) SubscribeSessionShell(ctx context.Context, request protocol.ReadSessionShellRequest, options protocol.SubscriptionOptions) (*protocol.SessionShellRequest, iter.Seq2[protocol.SessionShellOutput, error], error) {
+	return r.invokeStream[protocol.ReadSessionShellRequest, *protocol.SessionShellRequest, protocol.SessionShellOutput](ctx, "sessions.shells.subscribe", request, options.Metadata())
 }
 func (r *Client) StopSessionShell(ctx context.Context, request protocol.SessionShellRequest, options protocol.CallOptions) error {
 	return r.invokeAck[protocol.SessionShellRequest](ctx, "sessions.shells.stop", request, options.Metadata())

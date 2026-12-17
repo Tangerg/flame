@@ -18,7 +18,7 @@ func TestLaunchSandboxConfinesWrites(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "outside.txt")
 
 	confiner, err := sandbox.NewConfiner(t.TempDir(), nil)
-	shells, err := NewRegistry("/bin/zsh", confiner, err, true)
+	shells, err := NewRegistry("/bin/zsh", confiner, err, true, nil)
 	if err != nil {
 		t.Fatalf("new shells: %v", err)
 	}

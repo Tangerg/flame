@@ -121,7 +121,7 @@ func (r *Connection) originalCommandOptions(commandID authoring.CommandID) (prot
 	}, nil
 }
 
-func (r *Connection) changeSubscriptionOptions() protocol.SubscriptionOptions {
+func (r *Connection) subscriptionOptions() protocol.SubscriptionOptions {
 	return protocol.SubscriptionOptions{RequestMeta: r.meta}
 }
 
@@ -139,7 +139,7 @@ func validateDiscovery(discovery *protocol.DiscoverResponse) error {
 	if discovery.Capabilities.Limits.RunReplay.Scope != protocol.ReplayScopeRuntimeInstanceRootSegment {
 		return fmt.Errorf("%w: unsupported run replay scope %q", conversation.ErrIncompatibleRuntime, discovery.Capabilities.Limits.RunReplay.Scope)
 	}
-	for _, method := range []string{"runs.start", "runs.resume", "runs.subscribe"} {
+	for _, method := range []string{"runs.start", "runs.resume", "runs.subscribe", "sessions.shells.subscribe"} {
 		if !slices.Contains(discovery.Capabilities.StreamingMethods, method) {
 			return fmt.Errorf("%w: runtime does not stream %s", conversation.ErrIncompatibleRuntime, method)
 		}

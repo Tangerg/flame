@@ -212,17 +212,26 @@ or retained command opens at its output. Press `r` to inspect the recorded
 arguments, result page and execution details. If Runtime moves the command
 to the background, the open reader keeps following the same process.
 
-Use `/shells` to find background commands and retained logs in the attached
-session. The list updates while commands are running. Filter by command or
-shell ID and press `Enter` to read the original log across pages. Use `r` for
-the command, working directory and start time. Select lines and press
-`Enter` to quote them into the draft.
+Click the running shell count in the status bar or use `/shells` to find
+background commands and retained logs in the attached session. Running
+commands appear first. The list refreshes when a shell
+is retained, exits or is released. Filter by command or shell ID and press
+`Ctrl+R` to toggle between running commands and all logs. Press `Enter`
+to read the original log, `r` for the command, directory and start time,
+and `b` to return to the filtered list. Select lines and press `Enter`
+to quote them into the draft.
+
+Runtime pushes new output and the final exit status to each open reader.
+After a connection loss, the reader shows `reconnecting` and resumes at
+the last received byte offset, including output produced while offline.
 
 In a retained log, `s` offers to stop a running process and keep the log.
 After exit, `d` offers to discard the retained log for all clients. Both
-actions show the target command and default to Cancel. Closing the reader
-leaves the process and log intact. After release or Runtime restart, the
-transcript reader still shows the recorded result page.
+actions show the target command and default to Cancel. If another client
+releases the log during confirmation, the prompt closes and the downloaded
+text stays readable. Closing the reader leaves the process and log intact.
+After release or Runtime restart, the transcript reader still shows the
+recorded result page.
 In the shell list and reader, `Ctrl+C` backs out of the visible control
 without clearing the draft or canceling the Run.
 
@@ -241,7 +250,8 @@ count beside `[stop]` to open the latest active entry without leaving your
 draft or moving the transcript selection. A running shell opens at the tail
 of its output. Use `r` to review its command and execution details.
 The reader follows incoming text and tool output. Scroll up to read earlier
-lines and press `End` or click **follow** to resume. While text is selected,
+lines and see how many rows are below the window. Press `End` or click
+**follow** to resume. While text is selected,
 new output waits behind a `paused` indicator. Clear the selection to catch up.
 The footer offers clickable actions. These keys work with either navigation mode.
 

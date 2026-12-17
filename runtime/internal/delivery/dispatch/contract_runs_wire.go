@@ -93,6 +93,7 @@ func registerEventUnions(s *Shapes) {
 		{Tag: string(protocol.RuntimeMCPChanged), Required: []string{"sequence"}, Optional: []string{"servers"}},
 		{Tag: string(protocol.RuntimePluginDataChanged), Required: []string{"sequence"}},
 		{Tag: string(protocol.RuntimeSessionsChanged), Required: []string{"sequence"}, Optional: []string{"sessionIds"}},
+		{Tag: string(protocol.RuntimeShellsChanged), Required: []string{"sequence", "sessionIds"}},
 		{Tag: string(protocol.RuntimeRunsChanged), Required: []string{"sequence"}, Optional: []string{"runIds", "sessionIds"}},
 		{Tag: string(protocol.RuntimePlanChanged), Required: []string{"sequence"}, Optional: []string{"sessionIds"}},
 		{Tag: string(protocol.RuntimeGoalsChanged), Required: []string{"sequence"}, Optional: []string{"sessionIds"}},

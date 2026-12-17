@@ -162,11 +162,12 @@ func (s ToolStatus) valid() bool {
 func (s ToolStatus) Failed() bool { return s == ToolError || s == ToolCanceled }
 
 type ShellOutput struct {
-	Text    string
-	Exit    *protocol.ShellExit
-	HasMore bool
-	Dropped bool
-	Issue   string
+	Text       string
+	NextOffset int64
+	Exit       *protocol.ShellExit
+	HasMore    bool
+	Dropped    bool
+	Issue      string
 }
 
 type ToolCall struct {

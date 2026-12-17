@@ -54,6 +54,53 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     packages: ["feedback", "plans", "providers", "trajectory"],
   });
 
+  it("drains every retained byte even when the first page already reports exit", async () => {
+    const { client } = fixture;
+    const session = await client.sessions.create({ workspace: { path: fixture.root } });
+    const sessionId = asSessionId(session.id);
+    const started = await client.runs.start({
+      sessionId,
+      input: [{ type: "text", text: "E2E_APPROVAL print the build log." }],
+    });
+    await collectRunEvents(originalOpeningEvents(started));
+    const runId = asRunId(started.result.runId);
+    const pending = await client.interrupts.list({ rootRunId: runId });
+    const approval = pending.data[0]?.interrupts[0];
+    if (approval?.type !== "approval") throw new Error("expected a shell approval");
+
+    const { events } = await watchRuntimeEvents(client, { topics: ["shells.changed"] });
+    // Split the first UTF-8 character across the 256 KiB page boundary.
+    const resumed = await client.runs.resume({
+      runId,
+      responses: [
+        {
+          itemId: approval.itemId,
+          response: {
+            type: "approval",
+            decision: "approve",
+            editedArgs: { command: "printf '%0262143d中文' 0", description: "Print the build log" },
+          },
+        },
+      ],
+    });
+    await collectRunEvents(originalOpeningEvents(resumed));
+    await nextSingleSessionChange(events, "shells.changed", sessionId);
+    const shells = client.sessions.shells;
+    const [shell] = (await shells.list(sessionId)).data;
+    if (!shell || shell.exit?.code !== 0) throw new Error("missing completed command log");
+    const ref = { sessionId, shellId: shell.id };
+    const log = await shells.subscribe(ref);
+    const chunks: Buffer[] = [];
+    for await (const page of log.events) {
+      expect(page.exit?.code).toBe(0);
+      chunks.push(Buffer.from(page.base64, "base64"));
+    }
+    expect(Buffer.concat(chunks).toString()).toBe("0".repeat(262143) + "中文");
+    await shells.release(ref);
+    await nextSingleSessionChange(events, "shells.changed", sessionId);
+    expect((await shells.list(sessionId)).data).toEqual([]);
+  }, 30_000);
+
   it("returns the original acceptance without opening another observation", async () => {
     const session = await fixture.client.sessions.create();
     const sessionId = asSessionId(session.id);

@@ -296,13 +296,24 @@ deadline returns its shell ID and the first available output page. Continue at
 `next_offset` with `read_shell_output`. A running foreground command stays
 private until Runtime returns a retained handle.
 
-Use `sessions.shells.list`, `sessions.shells.read`, `sessions.shells.stop` and
-`sessions.shells.release` to manage a background shell in its owning Session.
-Read offsets address the original log, including after process exit. A page
-contains at most 256 KiB. Release requires process settlement and successful
-cleanup. Stop and release address the captured Session and shell ID directly.
-Read the retained handle to confirm exit or release. Shell handles end with the
-serving Runtime. Recorded Tool Items remain in history.
+Subscribe to `shells.changed` before calling `sessions.shells.list`. Read the
+affected Session again on retention, exit, release or resync. Output writes
+go only to readers of the corresponding log.
+
+Protocol `2026-12-17.1` replaces the single-page shell query with
+`sessions.shells.subscribe`. Supply the owning Session, shell ID and an
+optional byte offset. After acknowledgement, the first notification gives
+the current page, even at an empty live tail. Return after one page for a
+snapshot or keep reading for subsequent writes and exit. Each page carries
+up to 256 KiB of original bytes as base64. Continue through `hasMore` even
+when exit is known. At the tail, exit, dropped output or an issue ends the
+stream. Reconnect from the last consumed `nextOffset`. A reader that leaves
+has no effect on the process or other readers.
+
+Use `sessions.shells.stop` to stop a command and `sessions.shells.release`
+to discard its log after settlement and successful cleanup. Both address
+the captured Session and shell ID. Handles end with the serving Runtime.
+Recorded Tool Items remain in history.
 
 ### Instructions and installed packages
 

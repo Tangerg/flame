@@ -137,7 +137,6 @@ import type {
   Session,
   SessionApprovalModeResult,
   SessionForkPreview,
-  SessionShellOutput,
   SessionShellRequest,
   SessionSnapshot,
   SessionUsage,
@@ -211,7 +210,7 @@ export type WireFeature = (typeof FEATURES)[number];
 const METHOD_NAMES = [
   "runtime.discover",
   "sessions.shells.list",
-  "sessions.shells.read",
+  "sessions.shells.subscribe",
   "sessions.shells.stop",
   "sessions.shells.release",
   "sessions.trajectory",
@@ -341,6 +340,7 @@ export type WireMethodName = (typeof METHOD_NAMES)[number];
 
 // Every method whose HTTP response remains open as an event stream.
 export const WIRE_STREAMING_METHOD_NAMES = [
+  "sessions.shells.subscribe",
   "runs.start",
   "runs.resume",
   "runs.subscribe",
@@ -360,7 +360,7 @@ export function isWireStreamingMethodName(
 const VALUE_METHOD_NAMES = [
   "runtime.discover",
   "sessions.shells.list",
-  "sessions.shells.read",
+  "sessions.shells.subscribe",
   "sessions.trajectory",
   "sessions.exportTrajectory",
   "sessions.list",
@@ -498,9 +498,9 @@ export const WIRE_METHOD_POLICY = {
     replayCursor: "none",
     pagination: "none",
   },
-  "sessions.shells.read": {
-    operation: "query",
-    response: "unary",
+  "sessions.shells.subscribe": {
+    operation: "subscription",
+    response: "stream",
     idempotency: "none",
     replayCursor: "none",
     pagination: "none",
@@ -1411,6 +1411,19 @@ export function wireAcknowledgementCheck(
   params: unknown,
 ): ((result: unknown) => string | undefined) | undefined {
   switch (method) {
+    case "sessions.shells.subscribe": {
+      const request = params as WireParams<"sessions.shells.subscribe">;
+      const expected = {
+        "sessionId": request["sessionId"],
+        "shellId": request["shellId"],
+      };
+      return (value) => {
+        const result = value as WireResult<"sessions.shells.subscribe">;
+        if (result["sessionId"] !== expected["sessionId"]) return "sessionId";
+        if (result["shellId"] !== expected["shellId"]) return "shellId";
+        return undefined;
+      };
+    }
     case "runs.resume": {
       const request = params as WireParams<"runs.resume">;
       const expected = {
@@ -1688,7 +1701,7 @@ export const WIRE_CAPABILITY_POLICY: {
 export interface WireShapes {
   "runtime.discover": { params: Record<string, never>; result: DiscoverResponse };
   "sessions.shells.list": { params: GetSessionRequest; result: ListOfSessionShell };
-  "sessions.shells.read": { params: ReadSessionShellRequest; result: SessionShellOutput };
+  "sessions.shells.subscribe": { params: ReadSessionShellRequest; result: SessionShellRequest };
   "sessions.shells.stop": { params: SessionShellRequest };
   "sessions.shells.release": { params: SessionShellRequest };
   "sessions.trajectory": { params: ListSessionTrajectoryRequest; result: PageOfTrajectoryEntry };

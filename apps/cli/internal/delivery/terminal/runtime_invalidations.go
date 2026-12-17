@@ -27,6 +27,10 @@ var runtimeRecoveryBackoff = func() retry.Backoff {
 
 func (a *app) applyRuntimeInvalidation(event changefeed.Event) {
 	a.reader.follow(event)
+	if event.Affects(protocol.TopicShellsChanged) &&
+		(len(event.SessionIDs) == 0 || slices.Contains(event.SessionIDs, a.lifecycle.state.current.ID)) {
+		a.refreshShells()
+	}
 	if event.Affects(protocol.TopicApprovalsChanged) {
 		a.screens.approvals.refresh()
 	}

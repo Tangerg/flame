@@ -45,7 +45,8 @@ type HandlerConfig struct {
 	Feedback           *feedback.Recorder
 	TrajectoryExports  *sessions.TrajectoryExporter
 
-	FileChanges func(func(workspaceapp.FileChangeNotice))
+	FileChanges  func(func(workspaceapp.FileChangeNotice))
+	ShellChanges func(func(string))
 
 	ServerInfo       protocol.ServerInfo
 	IdempotencyStore operation.ReplayStore
@@ -169,6 +170,7 @@ func (c HandlerConfig) validate() error {
 		{name: "WorkspaceWatch", value: c.WorkspaceWatch},
 		{name: "WorkspaceAuthoredWatch", value: c.WorkspaceAuthoredWatch},
 		{name: "FileChanges", value: c.FileChanges},
+		{name: "ShellChanges", value: c.ShellChanges},
 		{name: "Invalidations", value: c.Invalidations},
 	} {
 		if !capabilityAvailable(required.value) {
@@ -268,6 +270,9 @@ func newHandler(cfg HandlerConfig, facts contractFacts) *Handler {
 }
 
 func (s *Handler) observeNotificationSources(cfg HandlerConfig) {
+	cfg.ShellChanges(func(sessionID string) {
+		s.runtimeEvents.publish(protocol.RuntimeEvent{Type: protocol.RuntimeShellsChanged, SessionIDs: []string{sessionID}})
+	})
 	s.observeFileChanges(cfg.FileChanges)
 	s.observeInvalidations(cfg.Invalidations)
 }

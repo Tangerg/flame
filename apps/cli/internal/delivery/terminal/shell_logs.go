@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -43,9 +44,17 @@ func shellStatus(exit *protocol.ShellExit) string {
 
 const shellPickerTitle = "Session shells"
 
-func (a *app) newShellPicker() *pickerDialog[protocol.SessionShell] {
+type shellCatalog struct {
+	*pickerDialog[protocol.SessionShell]
+	shells      []protocol.SessionShell
+	runningOnly bool
+	stopClock   func()
+}
+
+func (a *app) newShellPicker() *shellCatalog {
 	theme, glyphs := a.appearance.theme, a.appearance.glyphs
-	d := newPickerDialog(pickerDialogConfig[protocol.SessionShell]{
+	d := &shellCatalog{}
+	d.pickerDialog = newPickerDialog(pickerDialogConfig[protocol.SessionShell]{
 		stack: &a.stack, theme: theme, glyphs: glyphs,
 		title: shellPickerTitle, search: "search commands or shell IDs", where: layout.Placement{Width: standardDialogWidth, Height: 14},
 		label: func(sh protocol.SessionShell) string {
@@ -65,7 +74,7 @@ func (a *app) newShellPicker() *pickerDialog[protocol.SessionShell] {
 			}
 		},
 		choose:    a.openShell,
-		dismissed: func() { a.operations.Cancel(pickerCatalogOperation) },
+		dismissed: d.pauseClock,
 	})
 	d.picker.indicator = func(sh protocol.SessionShell) text.Line {
 		style := theme.Success
@@ -79,62 +88,141 @@ func (a *app) newShellPicker() *pickerDialog[protocol.SessionShell] {
 		}
 		return text.Of(glyphs.Taken+" ", style)
 	}
-	d.picker.empty = func() string { return "Reading session shells" + glyphs.Ellipsis }
-	d.picker.hint = "· enter read log · esc close"
+	d.picker.empty = func() string {
+		if len(d.shells) > 0 {
+			return "No running shells · ctrl+r show all"
+		}
+		return "Reading session shells" + glyphs.Ellipsis
+	}
 	return d
 }
 
 func (a *app) showShells() {
-	sessionID := a.lifecycle.state.current.ID
-	if sessionID == "" {
+	if a.lifecycle.state.current.ID == "" {
 		a.message("no session shells yet")
 		return
 	}
 	d := a.shellPicker
-	d.dialog.SetTitle(shellPickerTitle)
-	d.show(nil)
-	a.operations.Go(pickerCatalogOperation, func(ctx context.Context, lease *operationLease) {
-		for ctx.Err() == nil {
-			shells, err := a.runtime.ListSessionShells(ctx, sessionID)
-			slices.SortStableFunc(shells, func(x, y protocol.SessionShell) int {
-				if (x.Exit == nil) == (y.Exit == nil) {
-					return y.StartedAt.Compare(x.StartedAt)
-				}
-				if x.Exit == nil {
-					return -1
-				}
-				return 1
-			})
-			running := 0
-			for running < len(shells) && shells[running].Exit == nil {
-				running++
-			}
-			delivery := a.tasks.deliver(ctx, func() {
-				if !a.operations.Current(lease) || !d.dialog.Open() {
-					return
-				}
-				if err != nil || len(shells) == 0 {
-					d.dialog.Dismiss()
-					if err != nil {
-						a.message("list session shells: " + err.Error())
-					} else {
-						a.message("no retained shells in this session")
-					}
-					return
-				}
-				d.dialog.SetTitle(fmt.Sprintf("%s · %d running · %d done", shellPickerTitle, running, len(shells)-running))
-				d.picker.SetItems(shells)
-			})
-			if delivery != nil || err != nil || running == 0 {
-				return
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(time.Second):
-			}
+	d.runningOnly = false
+	d.picker.Reset()
+	a.reopenShells()
+}
+
+func (a *app) reopenShells() {
+	d := a.shellPicker
+	d.dialog.Show()
+	// Replacing a displayed picker invalidates its pending activation.
+	// The status bar already follows this catalog while the picker is closed.
+	if len(d.shells) == 0 {
+		d.dialog.SetTitle(shellPickerTitle)
+		d.picker.SetItems(nil)
+		a.refreshShells()
+		return
+	}
+	a.displayShells()
+}
+
+func (d *shellCatalog) pauseClock() {
+	if d.stopClock != nil {
+		d.stopClock()
+		d.stopClock = nil
+	}
+}
+
+func (d *shellCatalog) toggleRunning() {
+	d.runningOnly = !d.runningOnly
+	d.display()
+}
+
+func (d *shellCatalog) running() int {
+	running := 0
+	for running < len(d.shells) && d.shells[running].Exit == nil {
+		running++
+	}
+	return running
+}
+
+func (d *shellCatalog) display() {
+	running := d.running()
+	d.dialog.SetTitle(fmt.Sprintf("%s · %d running · %d done", shellPickerTitle, running, len(d.shells)-running))
+	items, toggle := d.shells, "running only"
+	if d.runningOnly {
+		items, toggle = items[:running], "show all"
+	}
+	d.picker.hint = "· enter read log · ctrl+r " + toggle + " · esc close"
+	d.picker.SetItems(items)
+}
+
+func (a *app) displayShells() {
+	d := a.shellPicker
+	d.display()
+	if d.running() == 0 {
+		d.pauseClock()
+	} else if d.stopClock == nil {
+		d.stopClock = a.every(time.Second, d.dialog.Element().Invalidate)
+	}
+}
+
+func (a *app) refreshShells() {
+	sessionID := a.lifecycle.state.current.ID
+	if sessionID == "" {
+		return
+	}
+	d := a.shellPicker
+	a.tasks.application(shellCatalogOperation, func(ctx context.Context) ([]protocol.SessionShell, error) {
+		return a.runtime.ListSessionShells(ctx, sessionID)
+	}, func(shells []protocol.SessionShell, err error) {
+		if a.lifecycle.state.current.ID != sessionID {
+			return
 		}
+		if err != nil {
+			d.shells = nil
+			if d.dialog.Open() {
+				d.dialog.Dismiss()
+			}
+			a.message("list session shells: " + statusLineText(err.Error()))
+			return
+		}
+		slices.SortStableFunc(shells, func(x, y protocol.SessionShell) int {
+			if (x.Exit == nil) == (y.Exit == nil) {
+				return y.StartedAt.Compare(x.StartedAt)
+			}
+			if x.Exit == nil {
+				return -1
+			}
+			return 1
+		})
+		d.shells = shells
+		a.checkRetainedLog(shells)
+		if !d.dialog.Open() {
+			return
+		}
+		if len(shells) == 0 {
+			d.dialog.Dismiss()
+			a.message("no retained shells in this session")
+			return
+		}
+		a.displayShells()
 	})
+}
+
+// The log stream ends on exit. A different client can still release the
+// handle while this reader is open, including during confirmation.
+func (a *app) checkRetainedLog(shells []protocol.SessionShell) {
+	r := a.reader
+	shell := r.shell
+	if shell == nil || shell.output == nil || shell.output.shellAction != releaseShell {
+		return
+	}
+	if slices.ContainsFunc(shells, func(sh protocol.SessionShell) bool { return sh.ID == shell.ref.ShellID }) {
+		return
+	}
+	shell.output.shellAction = ""
+	shell.output.Detail = "released · " + shell.output.Detail
+	a.confirm.withdrawUnavailable()
+	if r.mode == readerOutput {
+		r.whenUnselected(r.refreshSource)
+	}
 }
 
 type shellReading struct {
@@ -149,6 +237,10 @@ func (a *app) openShell(sh protocol.SessionShell) {
 	r.open(nil, readerDocument{Title: "Output" + format.Separator + title, Detail: "loading", live: true,
 		body: kit.NewParagraph("Reading command output…", r.pane.theme.Muted)})
 	r.mode = readerOutput
+	r.pane.backToShells = func() {
+		r.dismiss()
+		a.reopenShells()
+	}
 	r.pane.metadata = printableSource(sh.Command)
 	r.pane.scroll.ToBottom()
 	a.enableReaderQuotes()
@@ -181,15 +273,34 @@ func (a *app) followShell(id, title string) {
 	// A same-session refresh retires Run observers, even when this reader
 	// stays open. Closing or replacing its document cancels this observation.
 	a.operations.Go(readerDocumentOperation, func(ctx context.Context, lease *operationLease) {
-		for output, readErr := range a.runtime.FollowSessionShell(ctx, shell.ref) {
-			err := a.tasks.deliver(ctx, func() {
-				if !a.operations.Current(lease) || r.shell != shell {
+		request := protocol.ReadSessionShellRequest{SessionShellRequest: shell.ref}
+		failures := 0
+		for ctx.Err() == nil {
+			var disconnected bool
+			for output, readErr := range a.runtime.FollowSessionShell(ctx, request) {
+				err := a.tasks.deliver(ctx, func() {
+					if a.operations.Current(lease) && r.shell == shell {
+						r.receiveShellOutput(&log, title, output, readErr)
+						a.confirm.withdrawUnavailable()
+					}
+				})
+				if err != nil {
 					return
 				}
-				r.receiveShellOutput(&log, title, output, readErr)
-				a.confirm.withdrawUnavailable()
-			})
-			if err != nil {
+				if readErr != nil {
+					disconnected = retry.IsReconnectable(readErr)
+					break
+				}
+				if output.NextOffset > request.Offset {
+					failures = 0
+				}
+				request.Offset = output.NextOffset
+			}
+			if !disconnected {
+				return
+			}
+			failures++
+			if runtimeRecoveryBackoff.Wait(ctx, failures) != nil {
 				return
 			}
 		}
@@ -198,7 +309,8 @@ func (a *app) followShell(id, title string) {
 
 func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page conversation.ShellOutput, err error) {
 	live := err == nil && page.Exit == nil && !page.Dropped && page.Issue == ""
-	log.append(page.Text, !page.HasMore && !live)
+	reconnecting := retry.IsReconnectable(err)
+	log.append(page.Text, !page.HasMore && !live && !reconnecting)
 	// Publish at the live edge. A partial batch would rewind a reader at
 	// handoff and could offer Stop on a command that already finished.
 	if page.HasMore {
@@ -206,6 +318,8 @@ func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page con
 	}
 	status := shellStatus(page.Exit)
 	switch {
+	case reconnecting:
+		status = "reconnecting"
 	case errors.Is(err, protocol.ErrShellNotFound):
 		status = "retained log unavailable"
 	case err != nil:

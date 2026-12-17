@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	json "encoding/json/v2"
 	"errors"
+	"iter"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -149,30 +150,36 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if out, err := exec.CommandContext(ctx, "mkfifo", filepath.Join(workspace, "advance")).CombinedOutput(); err != nil {
 		t.Fatalf("create watcher gate: %s %v", out, err)
 	}
-	output := call(first, "launch-remote-process", "shell", `{"command":"printf 'worker=%s\\n' \"$$\"; printf 'origin=%s\\n' \"$(cat origin.txt)\"; printf '%s' \"$$\" > ready; read -r line < advance; printf 'advanced\\n'; exec sleep 300","description":"Start a workspace watcher","run_in_background":true}`)
+	output := call(first, "launch-remote-process", "shell", `{"command":"printf 'worker=%s\\n' \"$$\"; printf 'origin=%s\\n' \"$(cat origin.txt)\"; read -r line < advance; printf 'advanced\\n'; exec sleep 300","description":"Start a workspace watcher","run_in_background":true}`)
 	if err := json.Unmarshal([]byte(output), &launched); err != nil || launched.ShellID == "" {
 		t.Fatalf("background command has no retained identity: %s %v", output, err)
 	}
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	var pid []byte
-	for len(pid) == 0 {
-		select {
-		case <-ctx.Done():
-			t.Fatal("remote process never recorded its PID")
-		case <-ticker.C:
-			pid, err = os.ReadFile(filepath.Join(workspace, "ready"))
-			if err != nil && !os.IsNotExist(err) {
-				t.Fatal(err)
-			}
+	ref := protocol.SessionShellRequest{SessionID: session.ID, ShellID: launched.ShellID}
+	const initial = "origin=server workspace\n"
+	ack, pages, err := first.SubscribeSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref}, protocol.SubscriptionOptions{})
+	if err != nil || ack == nil || *ack != ref {
+		t.Fatalf("could not follow the live handle: %+v %v", ack, err)
+	}
+	var log string
+	for page, err := range pages {
+		data, decodeErr := base64.StdEncoding.DecodeString(page.Base64)
+		if err != nil || decodeErr != nil || page.Exit != nil || page.Offset != int64(len(log)) {
+			t.Fatalf("streaming live log after %q: %+v %v %v", log, page, err, decodeErr)
 		}
+		log += string(data)
+		if strings.HasSuffix(log, initial) {
+			break
+		}
+	}
+	pid := strings.TrimSuffix(strings.TrimPrefix(log, "distribution shell\nworker="), "\n"+initial)
+	if n, err := strconv.Atoi(pid); err != nil || n <= 0 {
+		t.Fatalf("missing remote worker PID in %q", log)
 	}
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
 	second := connect()
 	defer second.Close()
-	ref := protocol.SessionShellRequest{SessionID: session.ID, ShellID: launched.ShellID}
 	active, err := second.ListSessionShells(ctx, protocol.GetSessionRequest{SessionID: session.ID}, protocol.CallOptions{})
 	if err != nil || len(active.Data) != 1 || active.Data[0].ID != ref.ShellID || active.Data[0].Exit != nil ||
 		!strings.Contains(active.Data[0].Command, "origin.txt") {
@@ -199,9 +206,9 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := second.ReadSessionShell(ctx, protocol.ReadSessionShellRequest{
+	if _, _, err := second.SubscribeSessionShell(ctx, protocol.ReadSessionShellRequest{
 		SessionShellRequest: protocol.SessionShellRequest{SessionID: other.ID, ShellID: ref.ShellID},
-	}, protocol.CallOptions{}); !errors.Is(err, protocol.ErrShellNotFound) {
+	}, protocol.SubscriptionOptions{}); !errors.Is(err, protocol.ErrShellNotFound) {
 		t.Fatalf("another Session could observe the original handle: %v", err)
 	}
 	if err := second.ReleaseSessionShell(ctx, ref, protocol.CallOptions{}); !errors.Is(err, protocol.ErrSessionBusy) {
@@ -210,7 +217,22 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if result := host.Endpoint().Invoke(ctx, delivery.Name("sessions.shells.stop"), ref, options("unowned-shell-key").Metadata()); !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("shell stop admitted a key the Shell does not own: %v", result.Failure)
 	}
-	prefixLength := int64(len("distribution shell\nworker=" + string(pid) + "\n"))
+	resume := protocol.ReadSessionShellRequest{SessionShellRequest: ref, Offset: int64(len(log))}
+	beyond := resume
+	beyond.Offset++
+	if _, _, err := second.SubscribeSessionShell(ctx, beyond, protocol.SubscriptionOptions{}); !errors.Is(err, protocol.ErrInvalidParams) {
+		t.Fatalf("subscribing beyond the live end = %v", err)
+	}
+	_, resumed, err := second.SubscribeSessionShell(ctx, resume, protocol.SubscriptionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, stop := iter.Pull2(resumed)
+	defer stop()
+	if page, err, ok := next(); !ok || err != nil || page.Exit != nil || page.Offset != resume.Offset || page.NextOffset != resume.Offset || page.Base64 != "" {
+		t.Fatalf("first page after reconnect = %+v %v", page, err)
+	}
+	prefixLength := int64(len(log) - len(initial))
 	const follow = "follow-watcher"
 	selected.Store(&chat.ToolCall{ID: follow, Name: "read_shell_output",
 		Arguments: `{"shell_id":"` + ref.ShellID + `","offset":` + strconv.FormatInt(prefixLength, 10) + `,"wait":true}`})
@@ -220,7 +242,6 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const initial = "origin=server workspace\n"
 	const tail = initial + "advanced\n"
 	var streamed string
 	for event, err := range watcher {
@@ -237,6 +258,11 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 					t.Fatal(err)
 				}
 			case tail:
+				page, err, ok := next()
+				if !ok || err != nil || page.Exit != nil || page.Offset != resume.Offset ||
+					page.Base64 != base64.StdEncoding.EncodeToString([]byte("advanced\n")) {
+					t.Fatalf("missing live output alongside model observation: %+v %v", page, err)
+				}
 				if err := second.StopSessionShell(ctx, ref, protocol.CallOptions{}); err != nil {
 					t.Fatal(err)
 				}
@@ -263,15 +289,27 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		text, _ := page.Stdout.Text()
 		return text
 	}
-	want := "distribution shell\nworker=" + string(pid) + "\n" + tail
+	want := log + "advanced\n"
+	if page, err, ok := next(); !ok || err != nil || page.Exit == nil || !page.Exit.Killed || page.Offset != int64(len(want)) || page.Base64 != "" {
+		t.Fatalf("missing exit after last output: %+v %v", page, err)
+	}
+	if page, err, ok := next(); ok {
+		t.Fatalf("log continued after exit: %+v %v", page, err)
+	}
 	if got := read("first-log-read"); got != want {
 		t.Fatalf("original log = %q, want %q", got, want)
 	}
 	if got := read("repeat-log-read"); got != want {
 		t.Fatalf("reconnected client did not replay original log: %q", got)
 	}
-	page, err := second.ReadSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref, Offset: prefixLength}, protocol.CallOptions{})
-	if err != nil || page.ShellID != ref.ShellID || page.Exit == nil || !page.Exit.Killed ||
+	_, replay, err := second.SubscribeSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref, Offset: prefixLength}, protocol.SubscriptionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	last, closeReplay := iter.Pull2(replay)
+	defer closeReplay()
+	page, err, ok := last()
+	if !ok || err != nil || page.ShellID != ref.ShellID || page.Exit == nil || !page.Exit.Killed ||
 		page.Base64 != base64.StdEncoding.EncodeToString([]byte(want[prefixLength:])) ||
 		page.Offset != prefixLength || page.NextOffset != int64(len(want)) || page.HasMore || page.Dropped {
 		t.Fatalf("original terminal log page = %+v, %v", page, err)
@@ -279,7 +317,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err := second.ReleaseSessionShell(ctx, ref, protocol.CallOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := second.ReadSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref}, protocol.CallOptions{}); !errors.Is(err, protocol.ErrShellNotFound) {
+	if _, _, err := second.SubscribeSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref}, protocol.SubscriptionOptions{}); !errors.Is(err, protocol.ErrShellNotFound) {
 		t.Fatalf("the released log remained attached: %v", err)
 	}
 	if output, err := exec.CommandContext(ctx, "mkfifo", filepath.Join(workspace, "foreground-release")).CombinedOutput(); err != nil {

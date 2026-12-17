@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"iter"
-	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -32,48 +31,33 @@ func (r *Connection) ReleaseSessionShell(ctx context.Context, ref protocol.Sessi
 	return classifyError(r.client.ReleaseSessionShell(ctx, ref, r.callOptions()))
 }
 
-// A retained log can grow independently of Run events. Drain available pages
-// immediately and wait only at the live edge of the original process.
-func (r *Connection) FollowSessionShell(ctx context.Context, ref protocol.SessionShellRequest) iter.Seq2[conversation.ShellOutput, error] {
+func (r *Connection) FollowSessionShell(ctx context.Context, request protocol.ReadSessionShellRequest) iter.Seq2[conversation.ShellOutput, error] {
 	return func(yield func(conversation.ShellOutput, error) bool) {
-		request := protocol.ReadSessionShellRequest{SessionShellRequest: ref}
-		first := true
-		for ctx.Err() == nil {
-			page, err := r.client.ReadSessionShell(ctx, request, r.callOptions())
+		ack, pages, err := r.client.SubscribeSessionShell(ctx, request, r.subscriptionOptions())
+		if err != nil {
+			yield(conversation.ShellOutput{}, classifyError(err))
+			return
+		}
+		if ack == nil || pages == nil {
+			yield(conversation.ShellOutput{}, runtimeContractViolation("subscribe session shell returned an incomplete stream"))
+			return
+		}
+		for page, err := range pages {
 			if err != nil {
 				yield(conversation.ShellOutput{}, classifyError(err))
 				return
 			}
-			if page == nil || page.ShellID != ref.ShellID || page.Offset != request.Offset {
-				yield(conversation.ShellOutput{}, runtimeContractViolation("shell output does not match the requested log and offset"))
-				return
-			}
 			data, err := base64.StdEncoding.DecodeString(page.Base64)
-			if err != nil || page.NextOffset-page.Offset != int64(len(data)) || page.HasMore && len(data) == 0 {
-				yield(conversation.ShellOutput{}, runtimeContractViolation("invalid shell output page at byte %d", request.Offset))
+			if err != nil || page.NextOffset-page.Offset != int64(len(data)) {
+				yield(conversation.ShellOutput{}, runtimeContractViolation("invalid shell output page at byte %d", page.Offset))
 				return
 			}
 			output := conversation.ShellOutput{
-				Text: string(data), HasMore: page.HasMore,
+				Text: string(data), NextOffset: page.NextOffset, HasMore: page.HasMore,
 				Exit: page.Exit, Dropped: page.Dropped, Issue: page.Issue,
 			}
-			if first || len(data) > 0 || output.Exit != nil || output.Issue != "" || output.Dropped {
-				if !yield(output, nil) {
-					return
-				}
-				first = false
-			}
-			request.Offset = page.NextOffset
-			if page.HasMore {
-				continue
-			}
-			if page.Exit != nil || page.Issue != "" || page.Dropped {
+			if !yield(output, nil) {
 				return
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(500 * time.Millisecond):
 			}
 		}
 	}

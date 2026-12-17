@@ -11,6 +11,7 @@ const (
 	RuntimePluginsChanged       RuntimeEventType = "plugins.changed"
 	RuntimePluginDataChanged    RuntimeEventType = "plugins.dataChanged"
 	RuntimeSessionsChanged      RuntimeEventType = "sessions.changed"
+	RuntimeShellsChanged        RuntimeEventType = "shells.changed"
 	RuntimeRunsChanged          RuntimeEventType = "runs.changed"
 	RuntimePlanChanged          RuntimeEventType = "plan.changed"
 	RuntimeGoalsChanged         RuntimeEventType = "goals.changed"
@@ -32,6 +33,7 @@ const (
 	TopicPluginsChanged       = RuntimeTopic(RuntimePluginsChanged)
 	TopicPluginDataChanged    = RuntimeTopic(RuntimePluginDataChanged)
 	TopicSessionsChanged      = RuntimeTopic(RuntimeSessionsChanged)
+	TopicShellsChanged        = RuntimeTopic(RuntimeShellsChanged)
 	TopicRunsChanged          = RuntimeTopic(RuntimeRunsChanged)
 	TopicPlanChanged          = RuntimeTopic(RuntimePlanChanged)
 	TopicGoalsChanged         = RuntimeTopic(RuntimeGoalsChanged)
@@ -46,7 +48,7 @@ const (
 func RuntimeTopics() []RuntimeTopic {
 	return []RuntimeTopic{
 		TopicFilesChanged, TopicSkillsChanged, TopicMCPChanged, TopicPluginsChanged, TopicPluginDataChanged,
-		TopicSessionsChanged, TopicRunsChanged, TopicPlanChanged, TopicGoalsChanged,
+		TopicSessionsChanged, TopicShellsChanged, TopicRunsChanged, TopicPlanChanged, TopicGoalsChanged,
 		TopicInterruptsChanged, TopicHooksChanged,
 		TopicModelsChanged, TopicApprovalsChanged, TopicProjectsChanged, TopicTaskWorktreesChanged,
 	}

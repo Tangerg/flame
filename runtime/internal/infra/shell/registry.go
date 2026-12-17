@@ -45,6 +45,7 @@ type Registry struct {
 	confiner      *sandbox.Confiner
 	unconfinable  error
 	alwaysJail    bool
+	changed       func(string)
 }
 
 var (
@@ -54,7 +55,7 @@ var (
 	errShellUnavailable       = errors.New("shell: no provider is selected")
 )
 
-func NewRegistry(program string, confiner *sandbox.Confiner, unconfinable error, alwaysJail bool) (*Registry, error) {
+func NewRegistry(program string, confiner *sandbox.Confiner, unconfinable error, alwaysJail bool, changed func(string)) (*Registry, error) {
 	if program != "" {
 		if !filepath.IsAbs(program) {
 			return nil, errors.New("shell: provider must be an absolute executable path")
@@ -76,6 +77,7 @@ func NewRegistry(program string, confiner *sandbox.Confiner, unconfinable error,
 		confiner:     confiner,
 		unconfinable: unconfinable,
 		alwaysJail:   alwaysJail,
+		changed:      changed,
 	}, nil
 }
 
@@ -225,40 +227,55 @@ func (s *Registry) Launch(ctx context.Context, sessionID, cwd, command string, t
 		cancel()
 		cleanupErr := process.stop()
 		info, code := exitStatus(cmd, err)
+		// Serialize exit with retention so a finished foreground command
+		// cannot publish a second change just as Collect exposes its log.
+		s.mu.Lock()
 		sh.finish(info, code, killed, cleanupErr)
+		retained := sh.retained && s.shells[sh.id] == sh
+		s.mu.Unlock()
+		if retained {
+			s.notify(sh.sessionID)
+		}
 	}()
 	return sh, nil
 }
 
-func (s *Registry) Retain(sh *Shell) (session.ShellOutput, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.shells[sh.id] != sh {
-		return session.ShellOutput{}, session.ErrShellNotFound
+func (s *Registry) notify(sessionID string) {
+	if s.changed != nil {
+		s.changed(sessionID)
 	}
-	sh.retained = true
-	return sh.ReadOutput(0)
+}
+
+func (s *Registry) Retain(sh *Shell) (session.ShellOutput, error) {
+	return s.collect(sh, true)
 }
 
 // Collect observes the foreground result before the registry can expose its log
 // to another caller. Only output still needed after this read gets a handle.
 func (s *Registry) Collect(sh *Shell) (session.ShellOutput, error) {
+	return s.collect(sh, false)
+}
+
+func (s *Registry) collect(sh *Shell, keep bool) (session.ShellOutput, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.shells[sh.id] != sh {
+		s.mu.Unlock()
 		return session.ShellOutput{}, session.ErrShellNotFound
 	}
 	output, err := sh.ReadOutput(0)
-	if output.Exit != nil && !output.HasMore && sh.cleanup == nil {
+	if !keep && output.Exit != nil && !output.HasMore && sh.cleanup == nil {
 		releaseErr := sh.releaseLog()
 		if releaseErr == nil {
 			delete(s.shells, sh.id)
+			s.mu.Unlock()
 			output.ShellID = ""
 			return output, err
 		}
 		err = errors.Join(err, releaseErr)
 	}
 	sh.retained = true
+	s.mu.Unlock()
+	s.notify(sh.sessionID)
 	return output, err
 }
 
@@ -307,17 +324,35 @@ func (s *Registry) Read(sessionID, id string, offset int64) (session.ShellOutput
 	return sh.ReadOutput(offset)
 }
 
+func (s *Registry) ObserveOutput(sessionID, id string, offset int64) (session.ShellOutput, <-chan struct{}, error) {
+	sh, err := s.Retained(sessionID, id)
+	if err != nil {
+		return session.ShellOutput{}, nil, err
+	}
+	// Arm the wakeup at the same boundary as the read. Otherwise a write
+	// between reading the last page and waiting could be missed forever.
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	page, err := sh.readOutputLocked(offset)
+	if err != nil || page.Exit != nil || page.HasMore {
+		return page, nil, err
+	}
+	return page, sh.outputChangedLocked(), nil
+}
+
 func (s *Registry) Release(sessionID, id string) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	sh, err := s.retainedLocked(sessionID, id)
-	if err != nil {
-		return err
+	if err == nil {
+		err = sh.release()
 	}
-	if err := sh.release(); err != nil {
+	if err != nil {
+		s.mu.Unlock()
 		return err
 	}
 	delete(s.shells, id)
+	s.mu.Unlock()
+	s.notify(sessionID)
 	return nil
 }
 
@@ -368,11 +403,18 @@ func (s *Registry) stopMatching(action string, matches func(*Shell) (bool, error
 	s.mu.Unlock()
 	stopped, stopErr := stopDetachedShells(selected, action)
 	errs = append(errs, stopErr)
+	changed := make(map[string]struct{})
 	s.mu.Lock()
 	for _, id := range stopped {
+		if sh := s.shells[id]; sh != nil && sh.retained {
+			changed[sh.sessionID] = struct{}{}
+		}
 		delete(s.shells, id)
 	}
 	s.mu.Unlock()
+	for sessionID := range changed {
+		s.notify(sessionID)
+	}
 	return errors.Join(errs...)
 }
 
@@ -447,8 +489,9 @@ func (s *Shell) finish(info string, code int, killed bool, cleanup error) {
 	s.mu.Lock()
 	s.exit = session.ShellExit{Info: info, Code: code, Killed: killed, Duration: time.Since(s.started)}
 	s.cleanup = cleanup
-	s.mu.Unlock()
 	close(s.done)
+	s.signalOutputLocked()
+	s.mu.Unlock()
 }
 
 func (s *Shell) Done() <-chan struct{} { return s.done }

@@ -4,9 +4,14 @@ package main
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -61,7 +66,7 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[20~")
 	waitForVisibleTerminalText(t, session, "Reader", "进度 25%", "100%", "running")
 	writeTerminalInput(t, session, "\x1b[H")
-	waitForVisibleTerminalText(t, session, "stage 01", "follow")
+	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	writeTerminalInput(t, session, "v")
 	waitForVisibleTerminalText(t, session, "enter quote")
 	advance()
@@ -95,6 +100,36 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 
 func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	// Drop only the reader's first connection, leaving the Run and the
+	// Runtime event stream intact. Hold recovery until the worker progresses.
+	target, err := url.Parse(hosted.endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) }}
+	var follows atomic.Int32
+	disconnect := make(chan context.CancelFunc, 1)
+	reconnect := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Header.Get("X-Method") == "sessions.shells.subscribe" {
+			if follows.Add(1) == 1 {
+				ctx, cancel := context.WithCancel(req.Context())
+				defer cancel()
+				disconnect <- cancel
+				req = req.WithContext(ctx)
+			} else {
+				select {
+				case <-req.Context().Done():
+					return
+				case <-reconnect:
+				}
+			}
+		}
+		proxy.ServeHTTP(w, req)
+	}))
+	t.Cleanup(server.Close)
+	hosted.endpoint = server.URL
+	split := shellGate(t, hosted.workspace, "split")
 	advance := shellGate(t, hosted.workspace, "advance")
 	finish := shellGate(t, hosted.workspace, "finish")
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 22}, nil, "--notifications=false")
@@ -105,14 +140,27 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "builder ready", "f9 live")
 	writeTerminalInput(t, session, "keep draft\x1b[20~")
 	waitForVisibleTerminalText(t, session, "Reader", "builder ready", "running")
-	waitForVisibleTerminalText(t, session, "Reader", "builder ready", "background", "live")
+	waitForVisibleTerminalText(t, session, "Reader", "builder ready", "background", "s stop")
+	split()
+	waitForVisibleTerminalText(t, session, "Reader", "phase ", "s stop")
+	select {
+	case cancel := <-disconnect:
+		cancel()
+	default:
+		t.Fatal("reader did not attach to the live shell")
+	}
+	waitForVisibleTerminalText(t, session, "builder ready", "reconnecting")
 	advance()
-	waitForVisibleTerminalText(t, session, "Reader", "builder linked", "r details")
+	close(reconnect)
+	waitForVisibleTerminalText(t, session, "Reader", "phase 中文 builder linked", "r details")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Compile the workspace", "Arguments", "r output")
 	finish()
 	writeTerminalInput(t, session, "r")
 	screen := waitForVisibleTerminalText(t, session, "Reader", "builder done", "exit 0")
+	if calls := follows.Load(); calls != 2 {
+		t.Fatalf("expected one subscription and one recovery, got %d", calls)
+	}
 	for _, line := range []string{"builder ready", "builder linked", "builder done"} {
 		if strings.Count(strings.Join(screen.Rows(), "\n"), line) != 1 {
 			t.Fatalf("lost or duplicated output after handoff: %v", screen.Rows())
@@ -125,6 +173,7 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 
 func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	other := observePTYRuntime(t, hosted.endpoint)
 	release := shellGate(t, hosted.workspace, "release")
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 23}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
@@ -153,6 +202,20 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	if strings.Count(strings.Join(screen.Rows(), "\n"), "watcher ready") != 1 {
 		t.Fatal("the original log was lost or appended twice while following the retained process")
 	}
+	writeTerminalInput(t, session, "d")
+	waitForVisibleTerminalText(t, session, "Release shell log", "Cancel")
+	sessionID := readPTYSession(t, other).Session.ID
+	shells, err := other.ListSessionShells(t.Context(), sessionID)
+	if err != nil || len(shells) != 1 {
+		t.Fatalf("second client could not find the log: %+v %v", shells, err)
+	}
+	if err := other.ReleaseSessionShell(t.Context(), protocol.SessionShellRequest{SessionID: sessionID, ShellID: shells[0].ID}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, session, "Reader", "released", "watcher finished")
+	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "d release") || strings.Contains(rows, "Release shell log") {
+		t.Fatalf("stale release action after another client discarded the log: %s", rows)
+	}
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "keep draft", "enter send")
 	quitInteractiveSession(t, session)
@@ -166,15 +229,25 @@ func TestInteractiveShellListTracksExit(t *testing.T) {
 	writeTerminalInput(t, session, "watch the background job\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "watcher ready", "enter send")
-	writeTerminalInput(t, session, "report\x1b[20~")
+	waitForVisibleTerminalText(t, session, "watcher ready", "enter send", "[1 shell]")
+	writeTerminalInput(t, session, "report")
+	status := waitForVisibleTerminalText(t, session, "report", "[1 shell]")
+	clickTerminalLabel(t, session, status, "[1 shell]")
 	waitForVisibleTerminalText(t, session, "Session shells", "running", "watcher")
 	writeTerminalInput(t, session, "watcheR")
-	waitForVisibleTerminalText(t, session, "watcheR", "enter read log")
+	waitForVisibleTerminalText(t, session, "watcheR", "enter read log", "ctrl+r running only")
+	writeTerminalInput(t, session, "\x12")
+	waitForVisibleTerminalText(t, session, "watcheR", "ctrl+r show all", "1 running")
 	release()
-	waitForVisibleTerminalText(t, session, "watcheR", "exit 9")
+	waitForVisibleTerminalText(t, session, "watcheR", "No running shells", "ctrl+r show all")
+	writeTerminalInput(t, session, "\x12")
+	waitForVisibleTerminalText(t, session, "watcheR", "0 running", "exit 9")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "watcher finished", "exit 9", "r details")
+	screen := waitForVisibleTerminalText(t, session, "watcher finished", "exit 9", "r details", "b list")
+	clickTerminalLabel(t, session, screen, "b list")
+	waitForVisibleTerminalText(t, session, "watcheR", "exit 9", "enter read log")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "watcher finished", "r details")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Command", "read -r line", "r output")
 	writeTerminalInput(t, session, "r")
@@ -182,7 +255,10 @@ func TestInteractiveShellListTracksExit(t *testing.T) {
 	writeTerminalInput(t, session, "v")
 	waitForVisibleTerminalText(t, session, "enter quote")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "report", "> watcher ready", "enter send")
+	screen = waitForVisibleTerminalText(t, session, "report", "> watcher ready", "enter send")
+	if strings.Contains(strings.Join(screen.Rows(), "\n"), "[1 shell]") {
+		t.Fatal("the finished command still appears as running")
+	}
 	writeTerminalInput(t, session, "\x1f")
 	waitForVisibleTerminalText(t, session, "report", "enter send")
 	quitInteractiveSession(t, session)

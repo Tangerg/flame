@@ -39,7 +39,7 @@ type Runtime interface {
 	RecentAssistantReplies(context.Context, string) iter.Seq2[conversation.Block, error]
 	ReadSessionRuns(context.Context, string) ([]conversation.Run, error)
 	ListSessionShells(context.Context, string) ([]protocol.SessionShell, error)
-	FollowSessionShell(context.Context, protocol.SessionShellRequest) iter.Seq2[conversation.ShellOutput, error]
+	FollowSessionShell(context.Context, protocol.ReadSessionShellRequest) iter.Seq2[conversation.ShellOutput, error]
 	StopSessionShell(context.Context, protocol.SessionShellRequest) error
 	ReleaseSessionShell(context.Context, protocol.SessionShellRequest) error
 	ReadRunTranscript(context.Context, string) ([]conversation.Block, error)

@@ -67,6 +67,7 @@ type readerPane struct {
 	openSearch   func()
 	close        func()
 	toggleSource func()
+	backToShells func()
 	quote        func(string)
 	resume       func()
 	metadata     string
@@ -241,6 +242,8 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 		progress += " · paused"
 	} else if r.live && r.scroll.FollowingEnd() {
 		progress += " · live"
+	} else if r.live && !r.selection.Active() && last < total {
+		progress += fmt.Sprintf(" · %d below", total-last)
 	}
 	x, y := 0, r.headingRows(width)+footer.rows
 	add := func(action keymap.Action, label string) {
@@ -291,6 +294,9 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 		}
 		if r.toggleSource != nil && r.alternate != "" {
 			add(openSource, r.alternate)
+		}
+		if r.backToShells != nil {
+			add(backToShells, "list")
 		}
 		if footer.query == "" {
 			add(searchTranscript, "find")

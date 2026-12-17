@@ -18,6 +18,13 @@ Call options use the SDK's compiled protocol version when
 `RequestMeta.ProtocolVersion` is nil. A supplied pointer carries that exact
 version claim to Runtime, where an empty or unsupported version is refused.
 
+Use `SubscribeSessionShell` with a `protocol.ReadSessionShellRequest` and
+`protocol.SubscriptionOptions`. The first page covers the requested byte
+offset. Break after a snapshot or keep iterating to follow the command.
+Resume an interrupted observation at the last consumed `NextOffset`.
+Decode each base64 page separately before joining its bytes. An exit can
+precede the last page. Cancel the context if abandoning an unstarted iterator.
+
 A plugin command requires a caller-retained `PluginCallOptions.IdempotencyKey`
 for receipt recovery. Plugin queries omit the command identity.
 Compose `CallPluginRequest` with a `PluginCallRoute` and the original input

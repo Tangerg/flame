@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -87,7 +86,7 @@ type app struct {
 	screens          screens
 	timeline         *timelineDialog
 	turnPicker       *pickerDialog[turnChoice]
-	shellPicker      *pickerDialog[protocol.SessionShell]
+	shellPicker      *shellCatalog
 	palette          *pickerDialog[base.Candidate]
 	stashes          *pickerDialog[workbench.Stash]
 	inputDialog      *base.Dialog

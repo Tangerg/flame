@@ -167,7 +167,7 @@ func waitForShell(ctx context.Context, sh *shell.Shell, offset int64, timeout ti
 			flush = time.After(batchWindow)
 		case <-flush:
 			flush = nil
-			writes = sh.NextWrite()
+			writes = sh.OutputChanged()
 			preview.drain(ctx, sh)
 			if preview.publish == nil {
 				writes = nil

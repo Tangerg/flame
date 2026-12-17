@@ -14,13 +14,14 @@ import (
 	"github.com/Tangerg/sse"
 )
 
-func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, eventType reflect.Type, operation operation, acknowledgement any) iter.Seq2[any, error] {
+func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, eventType reflect.Type, operation operation, parameters, acknowledgement any) iter.Seq2[any, error] {
 	// A stream can be abandoned before iteration. Once the acknowledgement has
 	// transferred the body, cancellation must release it without an iterator.
 	release := sync.OnceFunc(func() { call.finish(body) })
 	stopRelease := context.AfterFunc(call.ctx, release)
 	var consumed atomic.Bool
 	rootID, segmentID := runStreamIdentity(acknowledgement)
+	shell, _ := parameters.(protocol.ReadSessionShellRequest)
 	return func(yield func(any, error) bool) {
 		fail := func(err error) {
 			if eventType == reflect.TypeFor[protocol.PluginStreamEvent]() && operation == commandOperation {
@@ -57,6 +58,13 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, even
 				terminal = matchesRun && event.Event.Type.Terminal()
 			case protocol.PluginStreamEvent:
 				terminal = event.Kind == protocol.PluginStreamResult || event.Kind == protocol.PluginStreamFailure
+			case protocol.SessionShellOutput:
+				if event.ShellID != shell.ShellID || event.Offset != shell.Offset || event.NextOffset < event.Offset || event.HasMore && event.NextOffset == event.Offset {
+					fail(invalidRemote("shell output does not match the requested log and offset"))
+					return
+				}
+				shell.Offset = event.NextOffset
+				terminal = event.Terminal()
 			}
 			if !yield(event, nil) || terminal {
 				return
@@ -83,6 +91,11 @@ func decodeRemoteEvent(frame sse.ReceivedMessage, eventType reflect.Type) (any, 
 		return nil, invalidRemote("stream frame is not a notification")
 	}
 	switch eventType {
+	case reflect.TypeFor[protocol.SessionShellOutput]():
+		if notification.Method != notificationShellOutput || frame.ID != "" {
+			return nil, invalidRemote("unexpected shell output notification")
+		}
+		return decodeRemoteValue(notification.Params, eventType)
 	case reflect.TypeFor[protocol.PluginStreamEvent]():
 		if notification.Method != notificationPluginStream || frame.ID != "" {
 			return nil, invalidRemote("unexpected plugin stream notification")

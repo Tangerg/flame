@@ -251,6 +251,7 @@ func (r *readerSurface) releaseDocument() {
 	r.pane.Find("")
 	r.pane.quote = nil
 	r.pane.toggleSource = nil
+	r.pane.backToShells = nil
 	r.pane.metadata = ""
 }
 
