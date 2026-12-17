@@ -53,7 +53,6 @@ const styles = stylex.create({
     minHeight: 0,
     overflowY: "auto",
     overscrollBehavior: "contain",
-    userSelect: "text",
   },
   insetFocusEdge: {
     // Clip scrolling content before the reserved inset focus perimeter.

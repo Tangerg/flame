@@ -41,7 +41,10 @@ the same archive against the same store to recover its identity.
 
 ## Installed contributions
 
-The Session action edits the captured title at its observed revision.
+The Session action selects the current title and closes after a confirmed
+save. A revision conflict keeps the draft and shows the latest title before
+another save. If the outcome is unknown, check the original command before
+editing again.
 [Automatic titles](backend/title.go) use the original opening text and a
 bounded utility-model call. Runtime commits a proposal only while it applies.
 

@@ -55,7 +55,7 @@ export function ReasoningBlock({ text, status }: Props) {
         label={t("reasoning.text")}
         style={{ maxHeight: "min(15rem, 40vh)", flex: "0 1 auto" }}
         renderItem={() => (
-          <div className={stylex.props(ms.quote, typeStep.uiMd).className}>
+          <div data-slot="reasoning-text" {...stylex.props(ms.quote, typeStep.uiMd)}>
             <MarkdownMessage text={text} streaming={streaming} />
           </div>
         )}

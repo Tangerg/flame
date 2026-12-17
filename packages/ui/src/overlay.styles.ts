@@ -107,40 +107,16 @@ const enter95Nx = stylex.keyframes({
     transform: "translate3d(-0.25rem, 0, 0) scale(0.95)",
   },
 });
-const enter105 = stylex.keyframes({
+const dialogEnter = stylex.keyframes({
   from: {
     opacity: 0,
-    transform: "translate3d(0, 0, 0) scale(1.05)",
+    transform: "translateY(var(--dialog-offset)) scale(var(--dialog-scale))",
   },
 });
-const enter105Y = stylex.keyframes({
-  from: {
+const dialogExit = stylex.keyframes({
+  to: {
     opacity: 0,
-    transform: "translate3d(0, 0.25rem, 0) scale(1.05)",
-  },
-});
-const enter105Ny = stylex.keyframes({
-  from: {
-    opacity: 0,
-    transform: "translate3d(0, -0.25rem, 0) scale(1.05)",
-  },
-});
-const enter100Y = stylex.keyframes({
-  from: {
-    opacity: 0,
-    transform: "translate3d(0, 0.25rem, 0) scale(1)",
-  },
-});
-const enter100Ny = stylex.keyframes({
-  from: {
-    opacity: 0,
-    transform: "translate3d(0, -0.25rem, 0) scale(1)",
-  },
-});
-const enter100 = stylex.keyframes({
-  from: {
-    opacity: 0,
-    transform: "translate3d(0, 0, 0) scale(1)",
+    transform: "translateY(var(--dialog-offset)) scale(var(--dialog-scale))",
   },
 });
 
@@ -165,7 +141,7 @@ const styles = stylex.create({
           "none",
         "@media (prefers-reduced-motion: reduce)": "none",
       },
-      animationDuration: "150ms",
+      animationDuration: "var(--dur-fast, 150ms)",
       animationTimingFunction: "var(--ease-out)",
     },
   },
@@ -177,8 +153,9 @@ const styles = stylex.create({
           "none",
         "@media (prefers-reduced-motion: reduce)": "none",
       },
-      animationDuration: "100ms",
-      animationTimingFunction: "var(--ease-out)",
+      animationDuration: "var(--dur-color, 100ms)",
+      animationTimingFunction: "var(--ease-state, ease)",
+      animationFillMode: "forwards",
     },
   },
   enter90: {
@@ -301,102 +278,41 @@ const styles = stylex.create({
       animationTimingFunction: "ease",
     },
   },
-  enter105: {
+  dialog: {
     "@layer components": {
+      "--dialog-scale": 0.98,
+      "--dialog-offset": "0.25rem",
       animationName: {
-        default: enter105,
+        default: dialogEnter,
+        ":is([data-ending-style])": dialogExit,
         ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
           "none",
         "@media (prefers-reduced-motion: reduce)": "none",
       },
-      animationDuration: "250ms",
-      animationTimingFunction: "var(--ease-out-quad)",
-    },
-  },
-  enter105Y: {
-    "@layer components": {
-      animationName: {
-        default: enter105Y,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
+      animationDuration: {
+        default: "var(--dur-med, 200ms)",
+        ":is([data-ending-style])": "var(--dur-color, 100ms)",
       },
-      animationDuration: "250ms",
-      animationTimingFunction: "var(--ease-out-quad)",
-    },
-  },
-  enter105Ny: {
-    "@layer components": {
-      animationName: {
-        default: enter105Ny,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
+      animationTimingFunction: {
+        default: "var(--ease-out)",
+        ":is([data-ending-style])": "var(--ease-state, ease)",
       },
-      animationDuration: "250ms",
-      animationTimingFunction: "var(--ease-out-quad)",
-    },
-  },
-  enter100Y: {
-    "@layer components": {
-      animationName: {
-        default: enter100Y,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
+      animationFillMode: {
+        ":is([data-ending-style])": "forwards",
       },
-      animationDuration: "250ms",
-      animationTimingFunction: "var(--ease-out-quad)",
     },
   },
-  enter100Ny: {
+  dialogFull: { "@layer components": { "--dialog-scale": 1 } },
+  dialogTop: {
     "@layer components": {
-      animationName: {
-        default: enter100Ny,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      animationDuration: "250ms",
-      animationTimingFunction: "var(--ease-out-quad)",
+      "--dialog-offset": "-0.25rem",
+      transformOrigin: "center top",
     },
   },
-  enter100: {
-    "@layer components": {
-      animationName: {
-        default: enter100,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      animationDuration: "250ms",
-      animationTimingFunction: "var(--ease-out-quad)",
-    },
-  },
+  dialogBottom: { "@layer components": { transformOrigin: "center bottom" } },
   dialogAuto: {
     "@layer components": {
-      animationName: {
-        default: enter105Y,
-        "@media (min-width: 40rem)": enter105,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      animationDuration: "250ms",
-      animationTimingFunction: "var(--ease-out-quad)",
-    },
-  },
-  fullDialogAuto: {
-    "@layer components": {
-      animationName: {
-        default: enter100Y,
-        "@media (min-width: 40rem)": enter100,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      animationDuration: "250ms",
-      animationTimingFunction: "var(--ease-out-quad)",
+      transformOrigin: { "@media (width < 40rem)": "center bottom" },
     },
   },
 });
@@ -454,24 +370,17 @@ export function overlayMotion(
   return state?.open && overlayEntry(scale, state.side);
 }
 
-const dialogEntry = {
-  auto: styles.dialogAuto,
-  top: styles.enter105Ny,
-  center: styles.enter105,
-  bottom: styles.enter105Y,
-};
-const fullDialogEntry = {
-  auto: styles.fullDialogAuto,
-  top: styles.enter100Ny,
-  center: styles.enter100,
-  bottom: styles.enter100Y,
-};
-
-export type DialogPlacement = keyof typeof dialogEntry;
+export type DialogPlacement = "auto" | "top" | "center" | "bottom";
 export const backdropMotion = { enter: styles.fadeIn, exit: styles.fadeOut };
 
 export function dialogMotion(placement: DialogPlacement, full: boolean) {
-  return (full ? fullDialogEntry : dialogEntry)[placement];
+  return [
+    styles.dialog,
+    full && styles.dialogFull,
+    placement === "top" && styles.dialogTop,
+    placement === "bottom" && styles.dialogBottom,
+    placement === "auto" && styles.dialogAuto,
+  ];
 }
 
 const arrowPositions = stylex.create({

@@ -80,6 +80,10 @@ trigger disappears on activation.
 
 ## Interaction and appearance
 
+- Text selection is opt-in. Use `DocumentBody`, `RecordBody`, code, record
+  values and editable fields for material a user can copy. For plain text
+  outside those components, put `data-copyable` on its text element. Keep
+  surrounding rows, controls and layout surfaces unselectable.
 - Use native focus visibility. An inset ring fits a clipped row. Keep an
   outset ring clear of neighboring controls. Preserve system outlines in
   forced colors. Use [focus handoff](src/focus.ts) when removing an opener.

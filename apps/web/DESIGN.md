@@ -28,9 +28,9 @@ colors. Show errors with text and a semantic icon so meaning survives a
 theme change.
 
 Both schemes follow the same hierarchy. The system preference tracks OS
-changes. Neutrals come from the theme. Use accent ink for links, references
-and selection, and the theme's action colors for primary commands. Check
-normal text at 4.5:1 and interactive boundaries at 3:1 on the actual
+changes. Neutrals come from the theme. Use accent ink for active links,
+focused references and selection. Use the theme's action colors for primary
+commands. Check normal text at 4.5:1 and interactive boundaries at 3:1 on the actual
 background, including hover and selection. Verify light, dark, custom accent
 and forced colors.
 
@@ -44,6 +44,10 @@ measure. An icon-only action needs an accessible name on its control.
 - Keep the active Session identifiable when its list scrolls. Show pending
   decisions before routine history. Preserve the user's expansion and search
   choices across resize. A compact drawer must return focus when dismissed.
+- The Session title and sidebar row expose the same actions. Keep the title
+  visible while its details load. Show the welcome layout only for a draft or
+  a confirmed empty Session. Let the dialog finish closing before releasing
+  its opener.
 - Show the Project and chosen working directory before opening a Session.
   Browsing a folder keeps a temporary reading context. **New session here**
   uses that exact directory and Project.
@@ -72,6 +76,11 @@ turn and use tighter spacing within a response. Wide code, tables and diagrams
 scroll within the content block. Keep line numbers and pinned headers clear
 of selected text. Highlight the focused reading surface outside its scroll mask.
 
+Use a quieter heading scale in replies than in standalone documents.
+Keep list markers, quote rules and inline code neutral. Underline links.
+Use the workspace file icon and emphasize the filename in detected paths.
+Keep directories and line numbers selectable. Preserve authored link labels.
+
 Follow incoming output while the reader stays at the end. Scrolling up,
 selecting text or working in a row must leave the passage in place. The jump
 control returns focus to the reading region before it disappears. A paused
@@ -91,9 +100,11 @@ Display provider-defined targets as text unless their owner supplies a safe
 open action.
 
 Copy a settled message from its source. A block action copies only that block.
-A selection copies visible text. Keep actions reachable by keyboard and touch
-without shifting adjacent text. Editing or regenerating waits for the relevant
-Run to settle.
+A selection copies visible text. Follow the [UI selection rules](../../packages/ui/README.md#interaction-and-appearance).
+Check cross-message selection in the native WebKit host. Controls, gutters
+and paragraph gaps must stay clear. Keep actions reachable by keyboard and
+touch without shifting adjacent text. Editing or regenerating waits for the
+relevant Run to settle.
 
 ## Authoring and decisions
 

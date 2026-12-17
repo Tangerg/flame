@@ -283,7 +283,7 @@ export function DiffReadFeedback({
             icon={FileDiffIcon}
             align="start"
             title={failure.title}
-            sub={failure.detail}
+            sub={<span data-copyable="">{failure.detail}</span>}
           />
         </div>
       )}
@@ -319,7 +319,6 @@ function DiffFailureDetails({
           overflowY: "auto",
           overscrollBehavior: "contain",
           padding: token.space.s3,
-          userSelect: "text",
         }}
       >
         <Popover.Dialog>
@@ -328,7 +327,7 @@ function DiffFailureDetails({
               align="start"
               size="compact"
               title={failure.title}
-              sub={failure.detail}
+              sub={<span data-copyable="">{failure.detail}</span>}
             />
           </div>
         </Popover.Dialog>

@@ -9,6 +9,11 @@
   background: var(--color-canvas);
   color: var(--foreground);
   font: var(--fs-ui-md) / var(--leading-body) var(--font-sans, system-ui, sans-serif);
+  -webkit-user-select: none;
+  user-select: none;
+}
+[data-slot="startup-failure"] :is(p, dd, pre) {
+  -webkit-user-select: text;
   user-select: text;
 }
 [data-slot="startup-failure"]:focus-visible {
