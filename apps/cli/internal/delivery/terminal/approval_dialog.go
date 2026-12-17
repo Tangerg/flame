@@ -27,13 +27,13 @@ type approvalPane struct {
 	glyphs      kit.Glyphs
 	title       string
 	detail      *kit.Paragraph
-	preview     *base.Transcript
-	scroll      *base.Scroll
+	body        kit.Stack
 	view        *kit.Transcript
 	group       *scene.Group
 	heading     scene.Element
 	description scene.Element
 	form        *kit.Form
+	choice      *base.Select[approvalAction]
 	reason      *base.Text
 	leave       func()
 }
@@ -52,11 +52,17 @@ func (action approvalAction) answer(reason string, override *conversation.ToolAr
 }
 
 func (a *approvalPane) initialize() {
-	a.heading = scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
-		kit.Label{Text: a.title, Style: a.theme.Strong, Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View)
-	}})
+	a.heading = scene.NewElement(scene.ElementConfig{Paint: a.drawHeading})
 	a.description = scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { a.detail.Draw(frame.View) }})
-	a.group = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
+	a.group = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Element: scene.ElementConfig{
+		Measure: layout.MeasureRows(func(width int) int {
+			if a.form == nil {
+				return 0
+			}
+			rows := 2 + min(approvalDetailMaxRows, a.detail.HeightForWidth(width)) + a.body.HeightForWidth(width) + a.form.HeightForWidth(width)
+			return max(standardDialogHeight-2, rows)
+		}),
+	}, Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
 		formRows := 0
 		if a.form != nil {
 			formRows = min(a.form.Element().Measure(layout.Down, space.X), max(space.Y-1, 0))
@@ -73,13 +79,13 @@ func (a *approvalPane) initialize() {
 
 func (a *approvalPane) Element() scene.Element { return a.group.Element() }
 
-func (a *approvalPane) setForm(form *kit.Form, reason *base.Text, leave func()) {
-	a.form, a.reason, a.leave = form, reason, leave
+func (a *approvalPane) setForm(form *kit.Form, choice *base.Select[approvalAction], reason *base.Text, leave func()) {
+	a.form, a.choice, a.reason, a.leave = form, choice, reason, leave
 	a.compose()
 }
 
 func (a *approvalPane) compose() {
-	items := []scene.Item{{Element: a.heading}, {Element: a.description}, {Element: a.view.Element()}}
+	items := []scene.Item{{Element: a.heading}, {Element: a.description}, {Element: a.view.Element(), Paint: a.drawPreview}}
 	if a.form != nil {
 		items = append(items, scene.Item{Element: a.form.Element()})
 	}
@@ -88,27 +94,81 @@ func (a *approvalPane) compose() {
 	}
 }
 
-func (a *approvalPane) replacePreview(blocks []grid.Drawable) {
-	if a.preview != nil {
-		a.preview.Close()
+func (a *approvalPane) replacePreview(blocks kit.Stack) {
+	if a.view != nil {
+		a.view.Controller().Close()
 	}
-	view := kit.NewTranscript(kit.TranscriptConfig{Behavior: base.TranscriptConfig{Key: "approval-preview", MaxItems: max(len(blocks), 1)}, Scope: a.theme.Scope(), Glyphs: a.glyphs})
-	a.view, a.preview = view, view.Controller()
-	view.Element().SetFocusable(func() bool { return false })
-	a.scroll = a.preview.Scroll()
-	a.scroll.ToTop()
-	for _, block := range blocks {
-		if _, err := a.preview.Add(block); err != nil {
+	a.body = blocks
+	a.view = kit.NewTranscript(kit.TranscriptConfig{Behavior: base.TranscriptConfig{Key: "approval-preview", MaxItems: 1}, Scope: a.theme.Scope(), Glyphs: a.glyphs})
+	a.view.Element().SetFocusable(func() bool { return false })
+	a.view.Controller().Scroll().ToTop()
+	if len(blocks) > 0 {
+		if _, err := a.view.Controller().Add(blocks); err != nil {
 			panic(err)
 		}
 	}
 	a.compose()
 }
 
+func (a *approvalPane) drawHeading(frame scene.Frame) {
+	var decision text.Line
+	if a.choice != nil {
+		if chosen, ok := a.choice.Chosen(); ok {
+			decision = chosen.Value.heading(a.theme)
+		}
+	}
+	kit.Split{Start: text.Of(a.title, a.theme.Strong), End: decision, Gap: 2, Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View)
+}
+
+func (action approvalAction) heading(theme kit.Theme) text.Line {
+	label, style := "Allow", theme.Success
+	switch action.decision {
+	case protocol.ApprovalDeny:
+		label, style = "Deny", theme.Danger
+	case protocol.ApprovalApprove:
+	default:
+		return text.Of("Edit arguments", theme.Accent)
+	}
+	if action.remember == "" {
+		return text.Of(label+" once", style)
+	}
+	return append(text.Of(label, style), text.Of(format.Separator+string(action.remember), theme.Warning)...)
+}
+
+func (a *approvalPane) drawPreview(frame scene.Frame) {
+	width, height := frame.Size()
+	rows := height
+	if height > 1 {
+		rows--
+	}
+	window := a.view.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
+	if height <= 1 {
+		return
+	}
+	footer := frame.View.Sub(grid.Area(0, rows, width, 1))
+	text.Of(a.glyphs.Rule, a.theme.Divider).Tile(footer, 0)
+	if total := window.Content.Height(); total > rows {
+		start := window.BodyFrom - window.Content.StartRow()
+		rangeLabel := fmt.Sprintf(" %d–%d/%d", start+1, min(start+rows, total), total)
+		kit.Split{Start: text.Of("pgup/pgdn scroll ", a.theme.Accent), End: text.Of(rangeLabel, a.theme.Muted), Ellipsis: a.glyphs.Ellipsis}.Draw(footer)
+	} else if a.choice != nil {
+		chosen, ok := a.choice.Chosen()
+		if ok && chosen.Value.remember == protocol.RememberGlobal {
+			kit.Label{Text: "Matches across workspaces ", Style: a.theme.Warning, Ellipsis: a.glyphs.Ellipsis}.Draw(footer)
+		} else if ok && chosen.Value.decision == protocol.ApprovalApprove && strings.TrimSpace(a.reason.Text()) != "" {
+			kit.Label{Text: "Only denials send feedback ", Style: a.theme.Muted, Ellipsis: a.glyphs.Ellipsis}.Draw(footer)
+		}
+	}
+}
+
 func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback string) {
 	review, approval := p.review, p.approval
+	label := "1–9 select · ←/→ scope · e edit arguments"
+	if p.approvalOverride != nil {
+		label = "ctrl+r restore original · " + label
+	}
 	choice := base.NewSelect(base.SelectConfig[approvalAction]{
-		Same: base.Equal[approvalAction], Label: "1–9 select · ←/→ scope · e edit arguments", Initial: initial,
+		Same: base.Equal[approvalAction], Label: label, Initial: initial,
 		Options: numberedOptions(approvalOptions()), Keys: reviewListKeys(base.DefaultListKeys()), Rows: approvalChoiceRows,
 	})
 	reason := base.NewText(base.TextConfig{Label: "Denial feedback (optional)", Placeholder: "Explain what should change before retrying", Initial: feedback, Clipboard: p.clipboard})
@@ -130,7 +190,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 		Glyphs: p.approvalPane.glyphs,
 		Hints:  append(hints, base.FocusNext),
 	})
-	p.approvalPane.setForm(dressed, reason, func() {
+	p.approvalPane.setForm(dressed, choice, reason, func() {
 		if !p.backInterrupt() {
 			p.park(p.approvalDialog)
 		}
@@ -150,8 +210,9 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 	}
 	p.setApprovalForm(initial, feedback)
 	p.approvalPane.title = approval.Title
-	call := *approval.Tool
-	p.approvalSections = toolSections(call, fullToolDetail)
+	if index, total := p.review.Position(); total > 1 {
+		p.approvalPane.title += fmt.Sprintf(" · %d/%d", index, total)
+	}
 	riskStyle := p.theme.Subtle
 	switch approval.Risk {
 	case protocol.ApprovalRiskMedium:
@@ -159,7 +220,11 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 	case protocol.ApprovalRiskHigh:
 		riskStyle = p.theme.Danger
 	}
-	p.approvalPane.detail.SetText([]text.Line{text.Of("Risk · "+string(approval.Risk), riskStyle), text.Of(p.approvalSummary(), p.theme.Text)})
+	detail := []text.Line{append(text.Of("Risk · "+string(approval.Risk)+"  ", riskStyle), text.Of(format.ApprovalCause(approval.Cause), p.theme.Text)...)}
+	if problem := p.review.SubmissionFailure(); problem != "" {
+		detail = append(detail, text.Of(statusLineText(problem), p.theme.Danger))
+	}
+	p.approvalPane.detail.SetText(detail)
 	p.setApprovalPreview(p.approvalPreviewSections())
 	p.approvalDialog.SetDescription(approval.Title)
 	p.approvalDialog.Show()
@@ -168,7 +233,6 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 func (p *interruptPrompts) approvalSummary() string {
 	return strings.Join(nonEmptyStrings([]string{
 		p.review.SubmissionFailure(), format.ApprovalCause(p.approval.Cause),
-		toolLabel(*p.approval.Tool),
 	}), "\n")
 }
 
@@ -301,9 +365,8 @@ func (p *interruptPrompts) reopenCompletedInterruptReview(review *interruptRevie
 func (p *interruptPrompts) clearApprovalProjection() {
 	p.approval = nil
 	p.approvalOverride = nil
-	p.approvalSections = nil
 	p.dismissApprovalEditor()
-	p.approvalPane.setForm(nil, nil, nil)
+	p.approvalPane.setForm(nil, nil, nil, nil)
 }
 
 func nonEmptyStrings(values []string) []string {

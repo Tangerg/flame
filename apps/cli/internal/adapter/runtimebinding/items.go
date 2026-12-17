@@ -122,6 +122,7 @@ func (i *itemProjection) project() error {
 	switch i.source.Type {
 	case protocol.ItemTypeUserMessage:
 		i.block.Kind = conversation.BlockUser
+		i.block.UserPrompt = userPromptText(i.source.Input)
 		return i.block.SetMessageContent(protocol.InputContent(i.source.Input))
 	case protocol.ItemTypeAgentMessage:
 		i.block.Kind = conversation.BlockAssistant

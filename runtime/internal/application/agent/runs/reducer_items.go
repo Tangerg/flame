@@ -328,9 +328,22 @@ func (r *reducer) spawningItem(sourceCallID string) (transcript.Item, error) {
 	return match.item, nil
 }
 
+func (r *reducer) streamToolOutput(e ToolOutputDelta) (factReduction, error) {
+	ref, ok := r.tools.get(e.CallID)
+	if !ok {
+		return factReduction{}, fmt.Errorf("%w: output for unopened tool call %q", errExecutorContract, e.CallID)
+	}
+	delta, err := newToolOutputItemDelta(e.Text)
+	if err != nil {
+		return factReduction{}, err
+	}
+	ref.streamedOutput = true
+	return factReduction{events: []reduction{{Event: ItemChanged{ItemID: ref.item.ID(), Delta: delta}}}}, nil
+}
+
 func (r *reducer) completeTool(ref *openTool, e ToolPresentation) ([]reduction, error) {
 	var out []reduction
-	if e.OutputText != "" {
+	if !ref.streamedOutput && e.OutputText != "" {
 		delta, err := newToolOutputItemDelta(e.OutputText)
 		if err != nil {
 			return nil, err

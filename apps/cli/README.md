@@ -85,10 +85,15 @@ Both `/` and the command palette show the configured shortcuts.
 | --- | --- |
 | Send a prompt, or queue a follow-up during a Run | `Enter` |
 | Insert a newline | `Shift+Enter` or `Alt+Enter` |
+| Select text | Hold `Shift` with the arrows, `Home` or `End`. Add `Alt` to `Shift+Left` or `Shift+Right` to select by word. `Alt+A` selects the whole draft. |
+| Edit a selection in the main composer | Type, paste or press `Enter` to replace the selection. `Enter` inserts a newline and leaves the draft unsent. `Left` and `Right` move to either edge. `Esc` clears the selection. |
+| Copy, paste and undo | `Alt+C` copies the selection, `Ctrl+V` or `Alt+V` pastes clipboard text and `Ctrl+_` undoes an edit. |
 | Toggle multiline editing | `F2`, `/multiline` or `/ml` exchanges the send and newline bindings in the main composer. With the defaults, `Enter` now inserts a newline and `Shift+Enter` or `Alt+Enter` sends. |
 | Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the running segment. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
+| Follow the active response or tool | `F9` opens live output. With no active entry it lists retained session shells. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
+| Complete a previous prompt | When a dim suffix and `[right]` appear, press `Right` to insert the suggestion at the end of the line. Undo with `Ctrl+_`. |
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` to return to the original draft. Exiting while previewing also preserves that draft. |
 | Search prompt history | Use `Alt+R` while writing, or run `/history`. With a draft, `Enter` previews a result and `Esc` restores your original text, files and caret. Editing or sending accepts the preview. An empty composer loads the result directly. |
 | Add files | `Alt+O` or `/attach` searches local files. Choose one to insert at the caret, or run `/attach <path>`. |
@@ -101,6 +106,23 @@ Both `/` and the command palette show the configured shortcuts.
 
 Click the approval mode, model, attachment control, Multiline label or latest hint on
 the bottom edge of the composer to use that action.
+Terminals that forward the Super modifier also support macOS-style `Cmd+A`,
+`Cmd+C`, `Cmd+X`, `Cmd+V`, `Cmd+Z` and `Cmd+Shift+Z` for select all, copy,
+cut, paste, undo and redo. `Cmd+Left` and `Cmd+Right` move to the start
+and end of the line. Add `Shift` to extend a selection.
+
+The model chooser marks the current provider and model and previews the
+selected catalog entry when there is room.
+
+Inline suggestions come from single-line prompts in the current transcript.
+They exclude attachments and commands. Only the text you accept enters the
+draft, autosave and outgoing request. Suggestions make no model calls.
+Drafts longer than six lines show line numbers as you scroll.
+
+While a Run is active, click `[stop]` to request cancellation and keep your
+draft. The final status comes from Runtime. Click the Queue heading to manage
+waiting prompts or a row to edit that prompt. Click token counts or cost to
+inspect Runtime usage.
 
 Completions follow the caret. Wait for the new selection to appear before
 accepting a suggestion or acting on a search result, queued prompt, run
@@ -142,6 +164,10 @@ An automatically discovered workspace file cannot bind voice input.
 ### Reading
 
 Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
+On taller terminals the picker previews the question, latest reply and tool
+call count for the highlighted turn.
+When you scroll past a prompt, the header shows its first line. Click that
+line to return to the start of the turn.
 At 120 columns and 17 rows or more, the sidebar shows the plan and recent
 turns. Click a prompt to read it, or click the heading to search. Toggle
 the sidebar with `F6` or `/sidebar`. Click the plan in either layout, press
@@ -155,16 +181,92 @@ Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
 `Shift+Left` and `Shift+Right` for user turns, `Alt+Left` and `Alt+Right` to
 align the previous or next turn at the top, and `Ctrl+K` and `Ctrl+J` for
 individual lines without changing the selection. `Left` and `Right` fold and
-unfold tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
+unfold long prompts, tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
 blocks. `Ctrl+O` toggles tool details independently.
 `Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
 `Alt+M` for Markdown source and `Alt+C` to copy selected text or the current
 entry. `Alt+Y` copies a command, path or entry IDs. `Alt+Q` inserts a Markdown
-quote into your draft and returns to the composer. Undo with `Ctrl+_`.
-Quoting is unavailable while a decision is parked. `Ctrl+F`
-opens search. `F3` and `Shift+F3` move between matches and show the current
-position. `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
+quote into your draft and returns to the composer. Select a user prompt and
+press `Alt+U` to insert its original text at the caret without attaching files.
+Undo either edit with `Ctrl+_`. The lower edge of the composer also offers
+actions for the selected entry. Quoting and reusing text are unavailable
+while a decision is parked.
+
+Sent prompts over six lines start folded. Streaming reasoning shows the
+latest five rows after wrapping. Expand the entry to read from the start.
+Reasoning folds on completion unless you are reading, searching or have
+chosen the fold state. The full reader and copy action include the entire entry.
+
+Shell calls show up to five recent lines while running and three after
+settlement. The preview combines stdout and stderr, keeps terminal colors
+and updates progress in place, including tools that move up to redraw
+multiple lines. It flags nonzero exits and incomplete output. Click a
+preview line to open the output reader. On a folded command with output,
+`Alt+C` and `Alt+Q` copy or quote the decoded output available in the
+transcript, including hidden lines. A text selection takes precedence.
+
+Expand a tool to inspect its command, requested changes,
+search hits with source locations or the requested lines of a file. Adjacent
+reads and searches share a fold. Press `v` for the full reader. A running
+or retained command opens at its output. Press `r` to inspect the recorded
+arguments, result page and execution details. If Runtime moves the command
+to the background, the open reader keeps following the same process.
+
+Click the running shell count in the status bar or use `/shells` to find
+background commands and retained logs in the attached session. Running
+commands appear first. The list refreshes when a shell
+is retained, exits or is released. Filter by command or shell ID and press
+`Ctrl+R` to toggle between running commands and all logs. Press `Enter`
+to read the original log, `r` for the command, directory and start time,
+and `b` to return to the filtered list. Select lines and press `Enter`
+to quote them into the draft.
+
+Runtime pushes new output and the final exit status to each open reader.
+After a connection loss, the reader shows `reconnecting` and resumes at
+the last received byte offset, including output produced while offline.
+
+In a retained log, `s` offers to stop a running process and keep the log.
+After exit, `d` offers to discard the retained log for all clients. Both
+actions show the target command and default to Cancel. If another client
+releases the log during confirmation, the prompt closes and the downloaded
+text stays readable. Closing the reader leaves the process and log intact.
+After release or Runtime restart, the transcript reader still shows the
+recorded result page.
+In the shell list and reader, `Ctrl+C` backs out of the visible control
+without clearing the draft or canceling the Run.
+
+`Ctrl+F` opens search and temporarily reveals folded prompts and reasoning.
+`F3` and `Shift+F3` or the controls above the draft move between matches
+and select the matching entry. Reopen search to edit the query. `Esc` or
+the clear control ends the search and restores folds you left untouched.
+`PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 `Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
+
+#### Full reader
+
+Open the matching entry with `v` to continue a search in the reader.
+Press `F9` (configurable as `keys.live-output`) or click `[live]` or the tool
+count beside `[stop]` to open the latest active entry without leaving your
+draft or moving the transcript selection. A running shell opens at the tail
+of its output. Use `r` to review its command and execution details.
+The reader follows incoming text and tool output. Scroll up to read earlier
+lines and see how many rows are below the window. Press `End` or click
+**follow** to resume. While text is selected,
+new output waits behind a `paused` indicator. Clear the selection to catch up.
+The footer offers clickable actions. These keys work with either navigation mode.
+
+| Action | Keys |
+| --- | --- |
+| Scroll or jump | `Up` / `Down` or `k` / `j`, `PageUp` / `PageDown`, `Home` / `End` or `g` / `G` |
+| Switch between rendered text and Markdown for a reply or reasoning | `r` or `Alt+M` reveals the current match in the new view. |
+| Switch between shell output and recorded tool details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
+| Find text and step through matches | `/` or `Ctrl+F`, then `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
+| Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
+| Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. A parked decision keeps the draft unavailable. |
+| Copy the selection or the full text | `y` or `Alt+C`. Use `Y` or `Alt+Y` for a transcript command, path or entry IDs. |
+| Clear a selection, then close | `Esc`, `q` or `Ctrl+C` |
+
+#### Vim navigation
 
 Toggle Vim navigation with `/vim-mode` or start with `--vim-mode` or
 `ui.vim-mode: true`. The composer stays in ordinary text mode. Press `Tab`
@@ -241,16 +343,24 @@ text. Press `Enter` to submit the step. Groups still require a final review.
 
 When Runtime flags a catastrophic command, the form starts on Deny once,
 even if you configured a broader remember scope. You can change the choice.
+The approval opens across the bottom of the terminal and shows the
+command or proposed changes above the decision.
+Use `PageUp` / `PageDown` or `Ctrl+Home` / `Ctrl+End` to scroll the preview
+without moving the choice. The heading shows the selected decision and scope.
 On an approval choice, `Left` and `Right` narrow or widen the scope within
 the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
-review the replacement before deciding. `Tab` focuses denial feedback.
+compare the replacement with the original. Press `Ctrl+R` on a choice to
+restore the original arguments and default choice. Neither action submits
+the decision. `Tab` focuses denial feedback.
 Typing ordinary text on a Deny row also starts feedback. Use `Tab` first
 for a leading shortcut character. `Ctrl+C` on the approval form denies once
 with the current feedback. In the argument editor or a mode confirmation,
 it closes that layer and leaves the approval pending.
 
 At the first approval or question, `Esc` lets you read the conversation while
-the decision stays pending. Press `Tab` or `Space` to resume the same field.
+the decision stays pending. Press `Tab` or `Space`, or click the waiting
+request above the shortcuts, to resume the same field.
+Submitting the decision resumes following the latest output.
 Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active.
 `Ctrl+C` clears an ordinary draft to history first. With an empty composer it
 requests cancellation. When idle, pressing `Esc` twice stashes the draft or

@@ -28,6 +28,7 @@ import (
 type toolEnvironment struct {
 	models                modelEnvironment
 	tools                 toolset.Built
+	shellChanges          notificationRelay[string]
 	mcp                   *mcp.Pool
 	memory                *pluginservices.Memory
 	skills                *workspace.Skills
@@ -140,7 +141,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		return toolEnvironment{}, fmt.Errorf("runtime: open MCP connections: %w", err)
 	}
 	deps.framework.pool = mcpPool
-	environment := toolEnvironment{mcp: mcpPool}
+	environment := toolEnvironment{mcp: mcpPool, shellChanges: newNotificationRelay[string]()}
 	if err := deps.framework.backends.Start(servers); err != nil {
 		return environment, fmt.Errorf("runtime: start installed backends: %w", err)
 	}
@@ -200,6 +201,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		SandboxShell:         cfg.sandboxShell,
 		SandboxReadOnlyPaths: cfg.sandboxReadOnlyPaths,
 		ShellProgram:         cfg.distribution.Shell,
+		ShellChanges:         environment.shellChanges.publish,
 		ShellBackend:         shellBackend,
 		Files:                deps.workspace.files,
 

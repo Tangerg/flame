@@ -42,6 +42,7 @@ func presentSnapshot(view *transcriptView, snapshot conversation.SessionSnapshot
 	if err := view.reconcilePendingQuestions(snapshot.Interrupts); err != nil {
 		return fmt.Errorf("restore pending questions: %w", err)
 	}
+	view.showPendingApprovals(snapshot.Interrupts)
 	view.SealToolGroups()
 	return nil
 }
@@ -160,6 +161,8 @@ func (l *sessionLifecycle) setActiveSession(session conversation.Session) {
 func (a *app) presentSession(session conversation.Session, changed bool) {
 	if changed {
 		a.screens.approvals.changeSession()
+		a.shellPicker.shells = nil
+		a.refreshShells()
 	}
 	a.header.SetSession(session)
 	if a.prompt != nil {

@@ -12,7 +12,7 @@ import (
 
 func unconfinedShells(t *testing.T) *Registry {
 	t.Helper()
-	shells, err := NewRegistry("/bin/sh", nil, sandbox.ErrUnavailable, false)
+	shells, err := NewRegistry("/bin/sh", nil, sandbox.ErrUnavailable, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func unconfinedShells(t *testing.T) *Registry {
 
 func TestLaunchIsolatedWithoutConfinerFailsClosed(t *testing.T) {
 	cause := errors.New("sandbox: read-only path must be absolute")
-	shells, err := NewRegistry("/bin/sh", nil, cause, false)
+	shells, err := NewRegistry("/bin/sh", nil, cause, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestLaunchFailureReturnsTheOriginalProcessError(t *testing.T) {
 	if err := os.WriteFile(program, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	shells, err := NewRegistry(program, nil, sandbox.ErrUnavailable, false)
+	shells, err := NewRegistry(program, nil, sandbox.ErrUnavailable, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

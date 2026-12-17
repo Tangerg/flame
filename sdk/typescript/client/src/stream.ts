@@ -5,9 +5,15 @@ import {
   type RunEvent,
   type RunReplayLimits,
   type RuntimeEvent,
+  type ReadSessionShellRequest,
+  type SessionShellOutput,
   type SubscribeRunResponse,
 } from "@flame/runtime-client/wire";
-import { NOTIFICATIONS_RUN_EVENT, NOTIFICATIONS_RUNTIME_EVENT } from "@flame/runtime-client/wire";
+import {
+  NOTIFICATIONS_RUN_EVENT,
+  NOTIFICATIONS_RUNTIME_EVENT,
+  NOTIFICATIONS_SHELL_OUTPUT,
+} from "@flame/runtime-client/wire";
 import { RpcConnectionError, RpcProtocolError } from "./errors";
 
 interface RunReplayBudget {
@@ -216,6 +222,43 @@ export function streamRunEvents(options: RunEventStreamOptions = {}) {
             error ??
               new RpcConnectionError("run subscription ended before its root segment finished"),
           ),
+      }),
+  };
+}
+
+export function streamShellOutput(request: ReadSessionShellRequest, signal?: AbortSignal) {
+  const { shellId } = request;
+  let offset = request.offset ?? 0;
+  const channel = createPushPullChannel<SessionShellOutput>({ capacity: 0 });
+  const stream = eventStream(channel, signal);
+  return {
+    ...stream,
+    observe: () =>
+      observeNotifications(NOTIFICATIONS_SHELL_OUTPUT, {
+        async next(page, metadata) {
+          if (
+            page.shellId !== shellId ||
+            page.offset !== offset ||
+            page.nextOffset < offset ||
+            (page.hasMore && page.nextOffset === offset)
+          ) {
+            stream.fail(
+              new RpcProtocolError(
+                "Shell output",
+                [{ path: "$", detail: "does not match the requested log and offset" }],
+                metadata?.requestId,
+              ),
+            );
+            return;
+          }
+          offset = page.nextOffset;
+          const terminal =
+            !page.hasMore && (page.exit !== undefined || page.dropped || !!page.issue);
+          if ((await channel.send(page)) && terminal) stream.finish();
+        },
+        fail: stream.fail,
+        end: (error) =>
+          stream.fail(error ?? new RpcConnectionError("shell output ended before the final page")),
       }),
   };
 }

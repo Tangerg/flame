@@ -6,11 +6,15 @@ import (
 	json "encoding/json/v2"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/scope/tools/fs"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -40,6 +44,7 @@ const (
 const (
 	codeLanguageJSON  = "json"
 	codeLanguageDiff  = "diff"
+	codeLanguageBash  = "bash"
 	codeLanguagePlain = "text"
 )
 
@@ -74,13 +79,24 @@ func toolLabel(call conversation.ToolCall) string {
 	category := call.Builtin().Category()
 	switch category {
 	case builtin.CategoryShell:
+		if call.Summary != "" && call.Command != "" && call.Summary != call.Command && strings.Contains(call.Command, "\n") {
+			return toolKindLabel(call.Name, statusLineText(call.Summary))
+		}
 		primary := toolPrimary(call.Command, call.Summary)
 		if primary == "" {
 			return string(category)
 		}
-		return "$ " + primary
+		first, _, multiline := strings.Cut(primary, "\n")
+		if multiline {
+			first += " …"
+		}
+		return "$ " + first
 	case builtin.CategoryEdit, builtin.CategoryRead:
-		return toolKindLabel(string(category), toolPrimary(call.Path, call.Summary))
+		path := toolPrimary(call.Path, call.Summary)
+		if call.FirstLine > 0 {
+			path += ":" + strconv.Itoa(call.FirstLine)
+		}
+		return toolKindLabel(string(category), path)
 	case builtin.CategorySearch:
 		return toolKindLabel(string(category), toolPrimary(call.Query, call.Summary))
 	case builtin.CategoryTask:
@@ -90,7 +106,79 @@ func toolLabel(call conversation.ToolCall) string {
 	}
 }
 
+// Previews describe the requested operation, never the current workspace. An
+// unrecognized request is still inspectable as its original arguments.
+func invocationPreview(name builtin.Name, arguments []byte) (toolSection, bool) {
+	switch name {
+	case builtin.Shell:
+		var request builtin.ShellArguments
+		if json.Unmarshal(arguments, &request) == nil && request.Command != "" {
+			title := "Command"
+			if request.Description != "" && request.Description != request.Command {
+				title += format.Separator + statusLineText(request.Description)
+			}
+			return toolSection{Title: title, Language: codeLanguageBash, Text: request.Command}, true
+		}
+	case builtin.ApplyPatch:
+		var request fs.ApplyPatchRequest
+		if json.Unmarshal(arguments, &request) == nil && request.Patch != "" {
+			return toolSection{Title: "Requested patch", Language: codeLanguageDiff, Text: request.Patch}, true
+		}
+	case builtin.Edit:
+		var request fs.EditRequest
+		if json.Unmarshal(arguments, &request) == nil && request.Path != "" && request.OldString != request.NewString {
+			title := "Replace once"
+			if request.ReplaceAll {
+				title = "Replace all"
+			}
+			return toolSection{
+				Title: title + format.Separator + text.Printable(request.Path), Language: codeLanguageDiff,
+				Text: replacementText(request.OldString, request.NewString),
+			}, true
+		}
+	}
+	return toolSection{}, false
+}
+
+func replacementText(before, after string) string {
+	var lines []string
+	for line := range strings.Lines(before) {
+		lines = append(lines, "-"+strings.TrimSuffix(line, "\n"))
+	}
+	for line := range strings.Lines(after) {
+		lines = append(lines, "+"+strings.TrimSuffix(line, "\n"))
+	}
+	oldNewline, newNewline := strings.HasSuffix(before, "\n"), strings.HasSuffix(after, "\n")
+	switch {
+	case oldNewline && !newNewline:
+		lines = append(lines, "\\ Removed trailing newline")
+	case !oldNewline && newNewline:
+		lines = append(lines, "\\ Added trailing newline")
+	}
+	return strings.Join(lines, "\n")
+}
+
 func toolOutputSection(call conversation.ToolCall) toolSection {
+	switch call.Builtin() {
+	case builtin.Glob, builtin.Grep:
+		var result builtin.SearchResult
+		if json.Unmarshal(call.ResultJSON, &result) == nil && result.Hits != nil {
+			return searchOutput(result)
+		}
+	case builtin.ApplyPatch:
+		var result builtin.PatchResult
+		if json.Unmarshal(call.ResultJSON, &result) == nil && len(result.Changes) > 0 {
+			var lines []string
+			for _, change := range result.Changes {
+				path := change.Path
+				if change.From != "" {
+					path = change.From + " → " + path
+				}
+				lines = append(lines, string(change.Status)+"  "+path)
+			}
+			return toolSection{Title: "Changed files", Text: strings.Join(lines, "\n")}
+		}
+	}
 	switch call.Builtin().Category() {
 	case builtin.CategoryRead:
 		return toolSection{
@@ -103,6 +191,31 @@ func toolOutputSection(call conversation.ToolCall) toolSection {
 	default:
 		return toolSection{Title: outputSectionTitle, Style: toolSectionCode, Text: call.Output}
 	}
+}
+
+func searchOutput(result builtin.SearchResult) toolSection {
+	var lines []string
+	for _, hit := range result.Hits {
+		line := hit.Path
+		if hit.LineNumber > 0 {
+			line += ":" + strconv.Itoa(hit.LineNumber)
+		}
+		if hit.Snippet != "" {
+			line += "  " + hit.Snippet
+		}
+		lines = append(lines, line)
+	}
+	title := countedNoun(len(result.Hits), "result")
+	if result.Total != nil && *result.Total > len(result.Hits) {
+		title += fmt.Sprintf(" of %d", *result.Total)
+	}
+	if result.Truncated || (result.Complete != nil && !*result.Complete) {
+		title += format.Separator + "partial search"
+	}
+	if len(lines) == 0 {
+		lines = append(lines, "No matches returned.")
+	}
+	return toolSection{Title: title, Text: strings.Join(lines, "\n")}
 }
 
 func executionMetadata(call conversation.ToolCall) []string {
@@ -139,28 +252,21 @@ func outputPageMetadata(page builtin.CommandOutputPage) []string {
 	return metadata
 }
 
+func hasCommandOutput(call conversation.ToolCall) bool {
+	return call.Builtin().ResultShape() == extension.ResultShapeCommand
+}
+
 func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
 	var sections []toolSection
-	if metadata := executionMetadata(call); len(metadata) > 0 {
-		sections = append(sections, toolSection{
-			Title: "Execution", Style: toolSectionCode, Text: strings.Join(metadata, "\n"),
-		})
-	}
-	if call.ArgumentsText != "" {
-		sections = append(sections, toolSection{Title: argumentsSection, Style: toolSectionCode, Text: call.ArgumentsText})
-	} else if len(call.ArgumentsJSON) != 0 {
-		sections = append(sections, jsonSection(argumentsSection, prettyJSON(call.ArgumentsJSON)))
+	preview, recognized := invocationPreview(call.Builtin(), call.ArgumentsJSON)
+	if recognized {
+		sections = append(sections, preview)
 	}
 	hasOutput := strings.TrimSpace(call.Output) != ""
-	var raw string
-	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !hasOutput) {
-		raw = prettyJSON(call.ResultJSON)
-	}
-	if hasOutput && call.Output != raw {
-		sections = append(sections, toolOutputSection(call))
-	}
-	if raw != "" {
-		sections = append(sections, jsonSection(resultSection, raw))
+	var output toolSection
+	if hasOutput && !hasCommandOutput(call) {
+		output = toolOutputSection(call)
+		sections = append(sections, output)
 	}
 	if call.Problem != nil {
 		encoded, err := json.Marshal(call.Problem, json.Deterministic(true))
@@ -168,6 +274,26 @@ func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
 			encoded = []byte(failure.String(call.Problem))
 		}
 		sections = append(sections, jsonSection("Problem", prettyJSON(encoded)))
+	}
+	if detail == fullToolDetail || (!recognized && !hasOutput) {
+		if call.ArgumentsText != "" {
+			sections = append(sections, toolSection{Title: argumentsSection, Style: toolSectionCode, Text: call.ArgumentsText})
+		} else if len(call.ArgumentsJSON) != 0 {
+			sections = append(sections, jsonSection(argumentsSection, prettyJSON(call.ArgumentsJSON)))
+		}
+	}
+	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !hasOutput) {
+		raw := prettyJSON(call.ResultJSON)
+		if output.Text != raw {
+			sections = append(sections, jsonSection(resultSection, raw))
+		}
+	}
+	if detail == fullToolDetail {
+		if metadata := executionMetadata(call); len(metadata) > 0 {
+			sections = append(sections, toolSection{
+				Title: "Execution", Style: toolSectionCode, Text: strings.Join(metadata, "\n"),
+			})
+		}
 	}
 	return sections
 }

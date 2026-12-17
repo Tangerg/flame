@@ -54,6 +54,10 @@ func registerProblemUnion(s *Shapes) {
 
 func registerNotifications(s *Shapes) {
 	s.notification(NotificationSpec{
+		Name:       NotificationShellOutput,
+		ParamsType: typeOf[protocol.SessionShellOutput](),
+	})
+	s.notification(NotificationSpec{
 		Name:       NotificationPluginStream,
 		ParamsType: typeOf[protocol.PluginStreamEvent](),
 	})

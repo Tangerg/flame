@@ -22,6 +22,8 @@ type picker[T any] struct {
 	label     func(T) string
 	detail    func(T) string
 	hint      string
+	empty     func() string
+	renderer  base.CompletionRenderer
 }
 
 type pickerConfig[T any] struct {
@@ -60,16 +62,22 @@ func (p *picker[T]) footer(frame scene.Frame) {
 	}
 	matched := p.Filter().Matched()
 	label := fmt.Sprintf("%d/%d %s", matched, total, hint)
-	if matched == 0 {
+	if total == 0 && p.empty != nil {
+		label = p.empty()
+	} else if matched == 0 {
 		label = "No matches · edit the search or press esc"
 	}
 	kit.Label{Text: label, Style: p.theme.Subtle, Align: layout.End, Ellipsis: p.glyphs.Ellipsis}.Draw(frame.View)
 }
 
 func (p *picker[T]) row(view grid.View, _ int, item T, match fuzzy.Match, selected bool) {
-	row := base.DefaultCompletionRenderer{Marker: p.glyphs.Marker}
-	if p.indicator != nil {
-		row.Indicator = p.indicator(item)
+	row := p.renderer
+	if row == nil {
+		plain := base.DefaultCompletionRenderer{Marker: p.glyphs.Marker}
+		if p.indicator != nil {
+			plain.Indicator = p.indicator(item)
+		}
+		row = plain
 	}
 	if p.matched != nil {
 		match.At = p.matched(item)

@@ -124,6 +124,7 @@ const TOPIC_INVALIDATIONS = {
   "plugins.changed": ["approvalRules"],
   "mcp.changed": ["approvalRules"],
   "sessions.changed": ["sessions"],
+  "shells.changed": [],
   "runs.changed": ["sessionUsage", "agentSessionProjection"],
   "interrupts.changed": ["agentSessionProjection", "pendingRunInputs"],
   "goals.changed": ["agentSessionProjection"],

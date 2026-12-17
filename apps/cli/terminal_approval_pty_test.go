@@ -2,7 +2,9 @@ package main
 
 import (
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -69,6 +71,17 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Change Runtime approval mode", "Set default to YOLO", "Pending approvals")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "Tool approval", "1. Allow once")
+	writeTerminalInput(t, session, "e")
+	waitForVisibleTerminalText(t, session, "Edit tool arguments", "printf original")
+	writeTerminalInput(t, session, "\x1ba"+`{"command":"printf replacement","description":"Review replacement"}`+"\x13")
+	waitForVisibleTerminalText(t, session, "Edited arguments · one-shot", "ctrl+r restore original", "printf replacement")
+	writeTerminalInput(t, session, "\x12\x06")
+	restored := waitForVisibleTerminalText(t, session, "Reader", "Command · Run contract checks", "printf original")
+	if strings.Contains(strings.Join(restored.Rows(), "\n"), "printf replacement") {
+		t.Fatal("restoring the request left the replacement in the approval")
+	}
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Tool approval", "1. Allow once")
 	writeTerminalInput(t, session, "5\x1b[D")
 	waitForVisibleTerminalText(t, session, "5. Deny once")
 	const feedback = "preserve draft 123jke"
@@ -93,6 +106,74 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 		}
 	}
 	t.Fatal("no shell decision in the session transcript")
+}
+
+func TestInteractiveReviewCommandBeforeExecution(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 20}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "inspect a long command\r")
+	approval := waitForVisibleTerminalText(t, session, "Tool approval", "Check all stages", "pgdn", "1. Allow once")
+	requireFullViewportDialog(t, approval, "Tool approval")
+	writeTerminalInput(t, session, "\x1b[6~")
+	waitForVisibleTerminalText(t, session, "# review step", "1. Allow once")
+	writeTerminalInput(t, session, "\x1b[1;5F")
+	waitForVisibleTerminalText(t, session, "exit 7", "1. Allow once")
+	writeTerminalInput(t, session, "\x1b[27u")
+	parked := waitForVisibleTerminalText(t, session, "awaiting approval", "tab approval")
+	if len(readPTYSession(t, connection).Interrupts) != 1 {
+		t.Fatal("reading the command resolved the pending decision")
+	}
+	clickTerminalLabel(t, session, parked, "Waiting for you")
+	waitForVisibleTerminalText(t, session, "Tool approval", "exit 7", "1. Allow once")
+	writeTerminalInput(t, session, "\r")
+	result := waitForVisibleTerminalText(t, session, "exit 7", "earlier lines", "last result", "branch completed", "enter send")
+	if strings.Contains(strings.Join(result.Rows(), "\n"), "done exit 7") {
+		t.Fatal("nonzero exit appeared successful")
+	}
+	clickTerminalLabel(t, session, result, "last result")
+	waitForVisibleTerminalText(t, session, "Reader", "first", "last result", "exit 7")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "Reading", "earlier lines")
+	writeTerminalInput(t, session, "\x1bq")
+	waitForVisibleTerminalText(t, session, "> first", "> last result", "enter send")
+	for _, block := range readPTYSession(t, connection).Transcript {
+		if tool := block.Tool; tool != nil && tool.ExitCode != nil && *tool.ExitCode == 7 && strings.Contains(tool.Output, "last result") {
+			quitInteractiveSession(t, session)
+			return
+		}
+	}
+	t.Fatal("the approved command was not executed as reviewed")
+}
+
+func TestInteractiveReviewReplacementAgainstSearchResults(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	if _, err := connection.SetApprovalMode(t.Context(), protocol.ApprovalModeSafe); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(hosted.workspace, "sample.go")
+	const source = "package sample\nconst OldValue = 17\n"
+	if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 88, Rows: 26}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame", "alt+p Safe")
+	writeTerminalInput(t, session, "inspect proposed rename\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Replace all · sample.go", "-OldValue", "+NewValue")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "tab approval", "awaiting approval", "Approve edit · sample.go")
+	writeTerminalInput(t, session, "\x0f")
+	waitForVisibleTerminalText(t, session, "sample.go:2", "const OldValue = 17", "awaiting approval")
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Replace all · sample.go")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "branch completed", "enter send")
+	if got, err := os.ReadFile(path); err != nil || string(got) != source {
+		t.Fatalf("rejecting the replacement changed the file: %q, %v", got, err)
+	}
+	quitInteractiveSession(t, session)
 }
 
 func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
@@ -141,9 +222,13 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	checkSession(protocol.SessionApprovalModeYolo)
 	writeTerminalInput(t, session, "/always-approve\r")
 	waitForVisibleTerminalText(t, session, "Set default to Safe")
-	writeTerminalInput(t, session, "\x1b")
+	// The composer stays visible behind the confirmation. A bare Escape
+	// followed immediately by "/" can be decoded as Alt+/.
+	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "alt+p YOLO", "Ask flame")
-	writeTerminalInput(t, session, "/mode safe\r")
+	writeTerminalInput(t, session, "/mode safe")
+	waitForVisibleTerminalText(t, session, "alt+p YOLO", "/mode safe")
+	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Change Runtime approval mode", "Set default to Safe")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "alt+p Safe", "Ask flame")

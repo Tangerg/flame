@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -95,6 +96,28 @@ func (c contextReader) Read(buffer []byte) (int, error) {
 	return c.Reader.Read(buffer)
 }
 
+const (
+	textAttachmentStart = "--- attached file: "
+	textAttachmentEnd   = "\n--- end attached file ---"
+)
+
+// CLI text attachments are separate text blocks on the wire. Once the
+// transcript joins the blocks, a pasted delimiter is indistinguishable from
+// a file boundary. Reuse only prose from the original input blocks.
+func userPromptText(input []protocol.InputBlock) string {
+	var parts []string
+	for _, block := range input {
+		if block.Type != protocol.ContentBlockText {
+			continue
+		}
+		if strings.HasPrefix(block.Text, textAttachmentStart) && strings.HasSuffix(block.Text, textAttachmentEnd) {
+			continue
+		}
+		parts = append(parts, block.Text)
+	}
+	return strings.Join(parts, "\n\n")
+}
+
 func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.Message) ([]protocol.InputBlock, error) {
 	if err := message.ValidateForSend(); err != nil {
 		return nil, err
@@ -118,7 +141,7 @@ func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 			}
 			blocks = append(blocks, protocol.InputBlock{
 				Type: protocol.ContentBlockText,
-				Text: fmt.Sprintf("--- attached file: %q ---\n%s\n--- end attached file ---", attachment.Name, data),
+				Text: fmt.Sprintf(textAttachmentStart+"%q ---\n%s"+textAttachmentEnd, attachment.Name, data),
 			})
 		case protocol.ContentBlockImage:
 			blocks = append(blocks, protocol.InputBlock{

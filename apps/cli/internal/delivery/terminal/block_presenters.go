@@ -2,31 +2,18 @@ package terminal
 
 import (
 	"context"
-	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
 func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable {
-	body := block.Text
-	if len(block.Attachments) > 0 {
-		lines := make([]string, 0, len(block.Attachments))
-		for _, item := range block.Attachments {
-			lines = append(lines, "@"+item.Name+format.Separator+item.MimeType)
-		}
-		if body != "" {
-			body += "\n\n"
-		}
-		body += strings.Join(lines, "\n")
-	}
 	speaker := p.Speaker
 	if speaker == "" {
 		speaker = selfSpeaker
 	}
-	return []grid.Drawable{newUserMessageBlock(p.Theme, p.Glyphs, speaker, body)}
+	return []grid.Drawable{newUserMessageBlock(p.Theme, p.Glyphs, speaker, block)}
 }
 
 func presentMarkdown(speaker string) func(blockPresentation, conversation.Block) []grid.Drawable {
@@ -36,6 +23,9 @@ func presentMarkdown(speaker string) func(blockPresentation, conversation.Block)
 			label = p.Speaker
 		}
 		message := newMarkdownBlock(p.Theme, p.Glyphs, p.Look, label, block.Kind)
+		if block.Kind == conversation.BlockReasoning && block.Status == conversation.BlockStatusIncomplete {
+			message.details = disclosureExpanded
+		}
 		message.setSource(context.Background(), block.Text)
 		rendered := []grid.Drawable{message}
 		for _, image := range block.Images {

@@ -150,7 +150,10 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
         maximumEventStreamFrameBytes,
         metadata.requestId,
       );
-      const consumed = method === "plugins.stream" ? Promise.withResolvers<void>() : undefined;
+      const consumed =
+        method === "plugins.stream" || method === "sessions.shells.subscribe"
+          ? Promise.withResolvers<void>()
+          : undefined;
       const accepted = await channel.send({
         type: "message",
         message,

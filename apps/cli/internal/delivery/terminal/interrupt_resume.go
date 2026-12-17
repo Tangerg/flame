@@ -46,6 +46,7 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 		}
 		return
 	}
+	r.transcript().Follow()
 	r.deliverInterruptResume(review, pending)
 }
 

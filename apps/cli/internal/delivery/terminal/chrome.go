@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"image"
 	"path"
 	"strconv"
 	"strings"
@@ -15,6 +16,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -72,10 +75,13 @@ func (s *sessionHeader) HeightForWidth(width int) int {
 	return 1
 }
 
-func (s *sessionHeader) Draw(view grid.View) {
+func (s *sessionHeader) draw(view grid.View, turn turnChoice) {
 	width, height := view.Size()
 	if width < headerMinWidth || height <= 0 {
 		return
+	}
+	if height > 1 {
+		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)))
 	}
 	right := shortIdentity(s.session.ID)
 	if len(s.changes) > 0 {
@@ -85,6 +91,13 @@ func (s *sessionHeader) Draw(view grid.View) {
 	if used := text.Width(right); used > 0 && used+headerMinWidth <= width {
 		view.Text(width-used, 0, right, s.theme.Subtle)
 		available -= used + 2
+	}
+	if turn.id != 0 {
+		first, _, _ := strings.Cut(strings.TrimSpace(turn.source), "\n")
+		label := text.Of(s.glyphs.Ascending+" You  ", s.theme.Accent)
+		label = append(label, text.Of(statusLineText(first), s.theme.Strong)...)
+		label.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
+		return
 	}
 	gap := "  " + s.glyphs.Bullet + "  "
 	title := text.Of("Flame", s.theme.Accent)
@@ -104,9 +117,6 @@ func (s *sessionHeader) Draw(view grid.View) {
 	if remaining := available - used - text.Width(gap); remaining > text.Width(s.glyphs.Ellipsis) {
 		used += view.Text(used, 0, gap, s.theme.Subtle)
 		text.Of(workspace, s.theme.Muted).Truncate(remaining, s.glyphs.Ellipsis).Draw(view, used, 0)
-	}
-	if height > 1 {
-		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)))
 	}
 }
 
@@ -360,16 +370,90 @@ func (s *statusView) Reset() {
 	*s = statusView{theme: s.theme, glyphs: s.glyphs, doing: idleActivity, problem: s.problem}
 }
 
-func (s *statusView) HeightForWidth(int) int { return 1 }
+func (a *app) statusPanel() scene.Element {
+	type statusFrame struct {
+		session           *sessionContextLease
+		run, segment      string
+		entry             *transcriptEntry
+		stop, live, usage image.Rectangle
+		shells            image.Rectangle
+	}
+	var shown scene.Snapshot[statusFrame]
+	canStop := func() bool {
+		current := a.runs.conversation()
+		return current.Phase() == conversation.Running && current.RunID() != "" &&
+			!a.runs.cancelPending() && !a.prompts.answering() && !a.operations.Active(inputPreparationOperation)
+	}
+	return scene.NewElement(scene.ElementConfig{
+		Paint: func(frame scene.Frame) {
+			w, _ := frame.Size()
+			panel := statusFrame{session: a.lifecycle.state.context}
+			if a.settings.UI.Mouse && w >= 24 && canStop() {
+				const label = "[stop]"
+				panel.run, panel.segment = a.runs.conversation().RunID(), a.runs.conversation().SegmentID()
+				panel.stop = grid.Area(w-len(label), 0, len(label), 1)
+				frame.Text(panel.stop.Min.X, 0, label, a.status.theme.Danger)
+				w = panel.stop.Min.X - 2
+				if entry, link := a.transcript.liveEntry(); entry != nil && w >= len(link)+24 {
+					panel.entry = entry
+					panel.live = grid.Area(w-len(link), 0, len(link), 1)
+					frame.Text(panel.live.Min.X, 0, link, a.status.theme.Accent)
+					w = panel.live.Min.X - 2
+				}
+			}
+			if running := a.shellPicker.running(); running > 0 {
+				label := "[" + countedNoun(running, "shell") + "]"
+				if w >= len(label)+24 {
+					panel.shells = grid.Area(w-len(label), 0, len(label), 1)
+					frame.Text(panel.shells.Min.X, 0, label, a.status.theme.Info)
+					w = panel.shells.Min.X - 2
+				}
+			}
+			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)))
+			shown.Stage(frame, panel)
+		},
+		Handle: func(event scene.Event) scene.EventResult {
+			mouse, ok := event.Input().(input.Mouse)
+			if !ok || !mouse.Presses(input.ButtonLeft) {
+				return event.Result(false)
+			}
+			panel, ok := event.Read(&shown)
+			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() != nil {
+				return event.Result(true)
+			}
+			if mouse.Pos.In(panel.shells) {
+				a.showShells()
+				return event.Result(true)
+			}
+			if mouse.Pos.In(panel.usage) {
+				a.runCommand("usage", "", func() {})
+				return event.Result(true)
+			}
+			// A queued turn may have started since these buttons were drawn.
+			current := a.runs.conversation()
+			if canStop() && panel.run == current.RunID() && panel.segment == current.SegmentID() {
+				switch {
+				case mouse.Pos.In(panel.stop):
+					a.runs.cancel()
+				case mouse.Pos.In(panel.live):
+					if entry, _ := a.transcript.liveEntry(); entry == panel.entry {
+						a.readEntry(entry, readerRendered)
+					}
+				}
+			}
+			return event.Result(true)
+		},
+	})
+}
 
-func (s *statusView) Draw(view grid.View) {
+func (s *statusView) draw(view grid.View) image.Rectangle {
 	width, height := view.Size()
 	if width <= 0 || height <= 0 {
-		return
+		return image.Rectangle{}
 	}
 	if s.problem != "" {
 		kit.Label{Text: statusLineText(s.problem), Style: s.theme.Danger, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
-		return
+		return image.Rectangle{}
 	}
 	if s.phase == statusActive {
 		status := s.status
@@ -388,17 +472,29 @@ func (s *statusView) Draw(view grid.View) {
 		rightWidth := text.Width(right)
 		if right == "" || rightWidth > space {
 			status.Draw(view)
-			return
+			return image.Rectangle{}
 		}
 		status.Draw(view.Sub(grid.Area(0, 0, width-rightWidth-2, 1)))
-		view.Text(width-rightWidth, 0, right, s.theme.Subtle)
-		return
+		view.Text(width-rightWidth, 0, right, s.theme.Muted)
+		start := width - rightWidth
+		if descendants != "" {
+			start += text.Width(descendants) + 2
+		}
+		return grid.Area(start, 0, max(0, width-start), 1)
 	}
 	style := outcomeStyle(s.theme, s.outcome.Status)
 	if s.phase == statusFailed {
 		style = s.theme.Danger
 	}
 	left := statusLineText(s.doing)
+	switch s.outcome.Status {
+	case runoutcome.Completed:
+		left = s.glyphs.Taken + " " + left
+	case runoutcome.Canceled, runoutcome.TimedOut:
+		left = s.glyphs.Free + " " + left
+	case runoutcome.Failed, runoutcome.Lost:
+		left = "! " + left
+	}
 	usage, compact, context := format.Usage(s.usage), compactUsageLabel(s.usage), contextLabel(s.contextTokens)
 	var right string
 	for _, detail := range []string{
@@ -409,7 +505,9 @@ func (s *statusView) Draw(view grid.View) {
 			break
 		}
 	}
-	kit.Split{Start: text.Of(left, style), End: text.Of(right, s.theme.Subtle), Gap: 2, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
+	kit.Split{Start: text.Of(left, style), End: text.Of(right, s.theme.Muted), Gap: 2, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
+	used := text.Width(right)
+	return grid.Area(width-used, 0, used, 1)
 }
 
 func outcomeStyle(theme kit.Theme, outcome runoutcome.Kind) grid.Style {

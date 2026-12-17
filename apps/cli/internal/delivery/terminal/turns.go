@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/text"
 )
 
 type turnChoice struct {
@@ -21,6 +22,23 @@ func (t *transcriptView) userTurn(id base.BlockID) (*userMessageBlock, bool) {
 	}
 	block, ok := entry.content.(*userMessageBlock)
 	return block, ok && t.history.root(entry.origin.run)
+}
+
+func (t *transcriptView) pinnedTurn() turnChoice {
+	if !t.scroll.FollowingEnd() {
+		first, _ := t.content.Visible()
+		for i := t.content.BlockIndex(first); i >= 0; i-- {
+			id := t.content.BlockAt(i)
+			if user, ok := t.userTurn(id); ok {
+				top, _, found := t.content.Layout().Extent(id)
+				if found && top < t.content.Layout().StartRow()+t.scroll.Offset() {
+					return turnChoice{id: id, origin: t.entries[id].origin, source: user.source}
+				}
+				break
+			}
+		}
+	}
+	return turnChoice{}
 }
 
 func (t *transcriptView) turns() []turnChoice {
@@ -41,8 +59,52 @@ func (a *app) newTurnPicker() *pickerDialog[turnChoice] {
 		where:  layout.Placement{Width: wideDialogWidth, Height: standardDialogHeight},
 		label:  func(turn turnChoice) string { return statusLineText(turn.source) },
 		detail: func(turn turnChoice) string { return shortIdentity(turn.origin.run) },
+		preview: func(turn turnChoice) []text.Line {
+			return a.transcript.previewTurn(turn.origin)
+		},
 		choose: func(turn turnChoice) { a.goToTurn(turn.origin) },
 	})
+}
+
+func (t *transcriptView) previewTurn(origin entryOrigin) []text.Line {
+	var prompt *userMessageBlock
+	var reply string
+	calls := 0
+	for i := range t.content.Len() {
+		id := t.content.BlockAt(i)
+		entry := t.entries[id]
+		if user, ok := t.userTurn(id); ok {
+			if prompt != nil {
+				break
+			}
+			if entry.origin == origin {
+				prompt = user
+			}
+			continue
+		}
+		if prompt == nil || entry.origin.run != origin.run {
+			continue
+		}
+		switch block := entry.content.(type) {
+		case *markdownBlock:
+			if block.details == disclosureFixed {
+				reply = block.source
+			}
+		case *toolBlock:
+			calls += len(block.rows)
+		}
+	}
+	if prompt == nil {
+		return []text.Line{text.Of("Turn no longer in the live transcript", t.theme.Warning)}
+	}
+	lines := []text.Line{append(text.Of("You    ", t.theme.Accent), text.Of(statusLineText(prompt.source), t.theme.Strong)...)}
+	if reply != "" {
+		lines = append(lines, append(text.Of("Flame  ", t.theme.Info), text.Of(statusLineText(reply), t.theme.Text)...))
+	}
+	if calls > 0 {
+		lines = append(lines, text.Of(countedNoun(calls, "tool call"), t.theme.Muted))
+	}
+	return lines
 }
 
 func (a *app) showTurns() {

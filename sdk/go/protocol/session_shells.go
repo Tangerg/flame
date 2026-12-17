@@ -37,3 +37,8 @@ type SessionShellOutput struct {
 	Exit       *ShellExit `json:"exit,omitzero"`
 	Issue      string     `json:"issue,omitzero"`
 }
+
+// Exit can already be known while there are still pages to deliver.
+func (p SessionShellOutput) Terminal() bool {
+	return !p.HasMore && (p.Exit != nil || p.Dropped || p.Issue != "")
+}

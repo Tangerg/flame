@@ -6,15 +6,39 @@ import (
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 )
 
 const fileCompletionPrefix = "@"
+
+type completionRows struct{ base.DefaultCompletionRenderer }
+
+func (r completionRows) DrawRow(view grid.View, item base.Candidate, selected bool, look base.Look) {
+	// Keep command descriptions aligned, without taking space from long
+	// command names or the right-aligned metadata on file candidates.
+	if strings.HasPrefix(item.Label, commandPrefix) && item.Detail != "" {
+		width, _ := view.Size()
+		detailColumn := min(23, max(16, width/3))
+		if room := width - detailColumn; room > 0 {
+			item.Detail = text.Of(item.Detail, look.Subtle).Truncate(room, look.Ellipsis).String()
+		}
+		used := max(r.Width(item), detailColumn+text.Width(item.Detail))
+		if used < width {
+			if selected {
+				view.Fill(view.Bounds(), look.Text.Merge(look.Selection))
+			}
+			view = view.Sub(grid.Area(0, 0, used, 1))
+		}
+	}
+	r.DefaultCompletionRenderer.DrawRow(view, item, selected, look)
+}
 
 type promptCompletion struct {
 	promptCompletionConfig
@@ -49,7 +73,7 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 	keys.Bind(base.Accept, input.Chord{Code: input.Enter})
 	p.popup = base.NewCompletion(base.CompletionConfig{
 		Look: p.theme.Look(p.glyphs), Keys: keys, ClickAccept: true,
-		Renderer:     base.DefaultCompletionRenderer{Marker: p.glyphs.Marker},
+		Renderer:     completionRows{base.DefaultCompletionRenderer{Marker: p.glyphs.Marker}},
 		CurrentToken: p.currentToken,
 		Accept: func(candidate base.Candidate, token base.Token) {
 			if token.Trigger.Prefix == fileCompletionPrefix {

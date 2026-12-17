@@ -29,6 +29,7 @@ type openTool struct {
 	item              transcript.Item
 	attemptInvocation transcript.ToolInvocation
 	attemptStartedAt  time.Time
+	streamedOutput    bool
 	finishedAt        time.Time
 }
 

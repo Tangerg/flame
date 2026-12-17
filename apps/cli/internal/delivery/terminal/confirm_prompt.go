@@ -80,6 +80,7 @@ func (c *confirmPrompt) askWhile(title, question, action, content string, admitt
 		Scope:  c.theme.Scope(),
 		Glyphs: c.glyphs,
 		Where:  placement,
+		Fit:    content != "",
 	})
 	c.dialog, c.admitted = dialog, admitted
 	dialog.Show()

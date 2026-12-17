@@ -9,6 +9,7 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/scope/core/content"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -43,8 +44,8 @@ func (p toolResultOffloadPolicy) identity() *toolResultOffloadIdentity {
 	return &toolResultOffloadIdentity{Threshold: p.threshold, ReaderName: toolResultReaderName}
 }
 
-func (p toolResultOffloadPolicy) project(toolName string, output toolcontract.Output) (toolcontract.Output, *transcript.ToolResultOffload, error) {
-	if p.threshold == 0 || toolName == toolResultReaderName {
+func (p toolResultOffloadPolicy) project(name builtin.Name, output toolcontract.Output) (toolcontract.Output, *transcript.ToolResultOffload, error) {
+	if p.threshold == 0 || name == builtin.ReadToolResult {
 		return output, nil, nil
 	}
 	if (len(output.Content) > 0 && len(output.Details) > 0) || slices.ContainsFunc(output.Content, func(block content.Block) bool {
@@ -56,13 +57,18 @@ func (p toolResultOffloadPolicy) project(toolName string, output toolcontract.Ou
 	if !textual || len(text) <= p.threshold {
 		return output, nil, nil
 	}
-	ref := transcript.ToolResultRef{ID: transcript.ToolResultID(rand.Text()), ModelOnly: len(output.Details) > 0}
+	// A command's bounded page includes the process handle, byte range and
+	// exit status. Only the model can use a text preview in place of that page.
+	ref := transcript.ToolResultRef{
+		ID:        transcript.ToolResultID(rand.Text()),
+		ModelOnly: len(output.Details) > 0 || name.ResultShape() == extension.ResultShapeCommand,
+	}
 	preview := renderToolResultPreview(text, ref.ID.String(), min(toolResultPreviewBytes, p.threshold))
 	if len(preview) >= len(text) {
 		return output, nil, nil
 	}
 	projected := toolcontract.NewTextOutput(preview)
-	if ref.ModelOnly {
+	if len(output.Details) > 0 {
 		projected.Details = output.Clone().Details
 	}
 	projected, err := modeladapter.WithToolResultReference(projected, ref, modeladapter.ToolResultRange{LengthBytes: len(text)})

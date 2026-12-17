@@ -76,15 +76,51 @@ discards work from a retired observation when the user switches Sessions.
   input and target. The same scoped actions drive key handling and help.
   During history recall, the cursor holds the unsent draft for autosave
   until an edit or submission commits the displayed prompt.
+  [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)
+  are painted from the attached transcript. Accepting a visible suffix
+  checks the prompt origin and caret again before one editor transaction.
+  [Runtime binding](internal/adapter/runtimebinding/content.go) extracts
+  reusable prose from the original user input blocks, excluding references,
+  images and CLI text file blocks. The transcript retains the complete input
+  for reading, copying and search.
+- The [reader](internal/delivery/terminal/reader_surface.go) follows the
+  displayed transcript entry across refreshes by Runtime origin. Rendered
+  text and Markdown read the same accepted stream update. Oolong owns
+  layout, logical selection endpoints, search matches and scrolling. The
+  terminal queues navigation received before a scan completes and tracks
+  which folds to release when search ends. Readers for the attached
+  conversation and its retained shells can quote into that session's draft.
+  The streaming preview clips
+  rendered rows. It leaves the source available for search and the reader.
+  The status link checks the displayed Run, Segment and live entry again
+  before opening that entry independently of the transcript cursor.
+- [Tool presentation](internal/delivery/terminal/tool_presentation.go) uses
+  built-in request and result types for inline summaries. Edit previews
+  show requested snippets without reading the workspace. The full reader
+  retains the recorded payload. Pending approval indicators come from the
+  attached conversation's interrupts keyed by Run and Item.
+- [Shell output](internal/delivery/terminal/shell_output.go) uses Oolong's
+  incremental scanner and decoder to render progress in logical rows.
+  The committed result replaces the tool preview. When it carries a shell
+  handle, the [reader](internal/delivery/terminal/shell_logs.go) follows
+  the original log from byte zero through the [Runtime binding](internal/adapter/runtimebinding/session_shells.go).
+  The binding checks the shell ID and page boundaries. The reader owns
+  observation across Run settlement until dismissal or session change.
+  Stop and release confirmations use the command from the serving Runtime
+  and address the captured session and shell ID. Runtime owns the process
+  and its log.
 - [Approval controls](internal/delivery/terminal/approval_policy.go) display
   the Runtime default and the effective mode of the attached Session. They
   read both on subscription, resync, session changes and approval changes.
   Only Runtime can enter or exit Plan or persist a default or rule. The
-  approval form holds the choice and feedback until submission. A rule
-  deletion carries the decision seen during review.
+  approval form holds the choice, feedback and argument override until
+  submission. Preview scrolling and restoring the original arguments leave
+  the interrupt open. A rule deletion carries the decision seen during review.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the
   current transcript because a refresh can reuse local block IDs.
+  The queue and status panels bind actions to the presented Session and
+  queue entry or Run and Segment. A stale click cannot target the next Run.
 - [Dictation](internal/adapter/dictation) controls local recording and recognition.
   The [voice dialog](internal/delivery/terminal/voice.go) applies a successful
   result to its captured editor. Cancellation or failure leaves the draft intact.

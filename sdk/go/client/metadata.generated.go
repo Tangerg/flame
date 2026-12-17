@@ -9,7 +9,7 @@ import (
 var methodMetadata = map[string]methodMeta{
 	"runtime.discover":                 {Name: "runtime.discover", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.DiscoverResponse](), Event: nil, ResultNullable: false},
 	"sessions.shells.list":             {Name: "sessions.shells.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.SessionShell]](), Event: nil, ResultNullable: false},
-	"sessions.shells.read":             {Name: "sessions.shells.read", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SessionShellOutput](), Event: nil, ResultNullable: false},
+	"sessions.shells.subscribe":        {Name: "sessions.shells.subscribe", Kind: streamMethod, Operation: subscriptionOperation, Result: reflect.TypeFor[*protocol.SessionShellRequest](), Event: reflect.TypeFor[protocol.SessionShellOutput](), ResultNullable: false, AcknowledgementMismatch: acknowledgementMismatchSubscribeSessionShell},
 	"sessions.shells.stop":             {Name: "sessions.shells.stop", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
 	"sessions.shells.release":          {Name: "sessions.shells.release", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
 	"sessions.trajectory":              {Name: "sessions.trajectory", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.TrajectoryEntry]](), Event: nil, ResultNullable: false},
@@ -134,6 +134,19 @@ var methodMetadata = map[string]methodMeta{
 	"feedback.create":                  {Name: "feedback.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
 }
 
+func acknowledgementMismatchSubscribeSessionShell(parameters, value any) string {
+	request := parameters.(protocol.ReadSessionShellRequest)
+	result := value.(*protocol.SessionShellRequest)
+	switch {
+	case request.SessionID != result.SessionID:
+		return "sessionId"
+	case request.ShellID != result.ShellID:
+		return "shellId"
+	default:
+		return ""
+	}
+}
+
 func acknowledgementMismatchResumeRun(parameters, value any) string {
 	request := parameters.(protocol.ResumeRunRequest)
 	result := value.(*protocol.ResumeRunResponse)
@@ -232,4 +245,5 @@ const (
 	notificationRunEvent       = "notifications.run.event"
 	notificationRuntimeEvent   = "notifications.runtime.event"
 	notificationPluginStream   = "notifications.plugin.stream"
+	notificationShellOutput    = "notifications.shell.output"
 )

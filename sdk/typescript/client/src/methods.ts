@@ -152,7 +152,7 @@ import type {
   WorkspaceRef,
   WorkspaceSummary,
 } from "@flame/runtime-client/wire";
-import { streamRuntimeEvents } from "./stream";
+import { streamRuntimeEvents, streamShellOutput } from "./stream";
 import { createRuntimeEventFeed } from "./runtimeEventFeed";
 import type { AutoPagingPromise } from "./pagination";
 import { RUNTIME_SUBSCRIBE_METHOD } from "./transport";
@@ -224,7 +224,10 @@ export interface Methods {
   sessions: {
     shells: {
       list: (sessionId: SessionId, signal?: AbortSignal) => Promise<List<SessionShell>>;
-      read: (params: ReadSessionShellRequest, signal?: AbortSignal) => Promise<SessionShellOutput>;
+      subscribe: (
+        params: ReadSessionShellRequest,
+        signal?: AbortSignal,
+      ) => Promise<StreamingResult<SessionShellRequest, SessionShellOutput>>;
       stop: (params: SessionShellRequest, signal?: AbortSignal) => Promise<void>;
       release: (params: SessionShellRequest, signal?: AbortSignal) => Promise<void>;
     };
@@ -570,7 +573,16 @@ export function createMethods(
     sessions: {
       shells: {
         list: (sessionId, signal) => call("sessions.shells.list", { sessionId }, { signal }),
-        read: (params, signal) => call("sessions.shells.read", params, { signal }),
+        subscribe: async (params, signal) => {
+          const stream = streamShellOutput(params, signal);
+          const result = await callOrDispose(stream, () =>
+            call("sessions.shells.subscribe", params, {
+              signal: stream.signal,
+              observe: stream.observe,
+            }),
+          );
+          return { result, events: stream.events };
+        },
         stop: (params, signal) => call("sessions.shells.stop", params, { signal }),
         release: (params, signal) => call("sessions.shells.release", params, { signal }),
       },

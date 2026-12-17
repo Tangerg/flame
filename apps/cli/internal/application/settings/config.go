@@ -25,6 +25,7 @@ const (
 	ActionJump            Action = "jump"
 	ActionSidebar         Action = "sidebar"
 	ActionPlan            Action = "plan"
+	ActionLiveOutput      Action = "live-output"
 	ActionNewline         Action = "newline"
 	ActionCancelRun       Action = "cancel-run"
 	ActionQuit            Action = "quit"
@@ -120,6 +121,7 @@ func Default() Config {
 			ActionJump:            {"ctrl+t"},
 			ActionSidebar:         {"f6"},
 			ActionPlan:            {"f7"},
+			ActionLiveOutput:      {"f9"},
 			ActionNewline:         {"shift+enter", "alt+enter"},
 			ActionCancelRun:       {"ctrl+c"},
 			ActionQuit:            {"ctrl+q", "ctrl+d"},

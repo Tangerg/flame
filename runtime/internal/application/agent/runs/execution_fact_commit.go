@@ -58,7 +58,7 @@ func (e ExecutionFactCommit) Fact() ExecutionFact {
 
 func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	switch value := fact.(type) {
-	case MessageDelta, ReasoningDelta, ModelCallStarted, ToolCallStarted, PlanUpdated:
+	case MessageDelta, ReasoningDelta, ToolOutputDelta, ModelCallStarted, ToolCallStarted, PlanUpdated:
 		return fact, true
 	case ModelCallCompleted:
 		return value.clone(), true

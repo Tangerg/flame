@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-14.1",
+  "protocolVersion": "2026-12-17.1",
   "serverInfo": {
     "instanceId": "runtime_019c765b-2f8f-7e36-a2b4-31cb11f48d10",
     "name": "flame",
@@ -25,6 +25,7 @@
       "mcp.changed",
       "plugins.dataChanged",
       "sessions.changed",
+      "shells.changed",
       "runs.changed",
       "plan.changed",
       "goals.changed",
@@ -34,7 +35,8 @@
       "runs.start",
       "runs.resume",
       "runs.subscribe",
-      "runtime.subscribe"
+      "runtime.subscribe",
+      "sessions.shells.subscribe"
     ],
     "features": {
       "reasoning": {

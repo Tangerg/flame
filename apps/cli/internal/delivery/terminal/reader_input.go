@@ -1,0 +1,218 @@
+package terminal
+
+import (
+	"strings"
+
+	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/scene"
+)
+
+const (
+	readerSelect keymap.Action = "select rows"
+	backToShells keymap.Action = "back to shells"
+	stopShell    keymap.Action = "stop shell"
+	releaseShell keymap.Action = "release shell"
+)
+
+func readerKeys() *keymap.Map {
+	keys := base.DefaultScrollKeys()
+	for key, action := range map[rune]keymap.Action{
+		'/': searchTranscript, 'n': nextMatch, 'N': previousMatch, 'x': clearSearch,
+		'j': base.ScrollDown, 'k': base.ScrollUp, 'g': base.ScrollTop, 'G': base.ScrollBottom,
+		'v': readerSelect, 'y': base.Copy, 'Y': copyMetadata, 'r': openSource,
+		's': stopShell, 'd': releaseShell, 'b': backToShells,
+	} {
+		keys.Bind(action, input.Chord{Rune: key})
+	}
+	keys.Bind(searchTranscript, input.Ctrl.Rune('f'))
+	keys.Bind(nextMatch, input.Chord{Code: input.F3})
+	keys.Bind(previousMatch, input.Shift.With(input.F3))
+	keys.Bind(base.Copy, input.Alt.Rune('c'))
+	keys.Bind(copyMetadata, input.Alt.Rune('y'))
+	keys.Bind(openSource, input.Alt.Rune('m'))
+	keys.Bind(quoteSelection, input.Chord{Code: input.Enter})
+	keys.Bind(quoteSelection, input.Alt.Rune('q'))
+	keys.Bind(base.Close, input.Chord{Code: input.Esc})
+	keys.Bind(base.Close, input.Chord{Rune: 'q'})
+	for _, action := range []keymap.Action{searchTranscript, clearSearch, readerSelect, base.Copy, copyMetadata, openSource, quoteSelection, base.Close, stopShell, releaseShell, backToShells} {
+		keys.SetPressOnly(action, true)
+	}
+	return keys
+}
+
+func (r *readerPane) handleGesture(gesture base.TranscriptGesture) {
+	if gesture.Kind != base.TranscriptClick {
+		r.copy()
+		return
+	}
+	r.copyNotice = ""
+	content := r.content.Layout()
+	if top, _, ok := content.Extent(gesture.Block); ok {
+		r.selection.SelectLine(content, base.Point{Row: top + gesture.Row})
+	}
+}
+
+func (r *readerPane) preview(event scene.Event) scene.EventResult {
+	switch ev := event.Input().(type) {
+	case input.Key:
+		if ev.Down() {
+			action, _ := r.keys.ActionFor(ev)
+			return event.Result(r.do(action))
+		}
+	case input.Mouse:
+		footer, ok := event.Read(&r.footer)
+		if !ok || !ev.Presses(input.ButtonLeft) {
+			break
+		}
+		for _, control := range footer.controls {
+			if ev.Pos.In(control.area) {
+				start, end := r.selection.Range()
+				if footer.content == r.content && footer.query == r.search.Query() && footer.start == start && footer.end == end {
+					r.do(control.action)
+				}
+				return event.Result(true)
+			}
+		}
+	}
+	return event.Result(false)
+}
+
+func (r *readerPane) do(action keymap.Action) bool {
+	r.selection.Done()
+	r.copyNotice = ""
+	switch action {
+	case base.Close:
+		r.leave()
+	case clearSearch:
+		r.Find("")
+	case searchTranscript:
+		r.openSearch()
+	case nextMatch, previousMatch:
+		delta := 1
+		if action == previousMatch {
+			delta = -1
+		}
+		if r.search.step(r.content, delta) {
+			r.clearSelection()
+		}
+	case readerSelect:
+		if r.selection.Active() {
+			r.clearSelection()
+		} else {
+			r.selectRow()
+		}
+	case base.ScrollUp, base.ScrollDown:
+		if !r.selection.Active() {
+			return false
+		}
+		if action == base.ScrollUp {
+			r.extendSelection(-1)
+		} else {
+			r.extendSelection(1)
+		}
+	case base.ScrollBottom:
+		if !r.live || r.selection.Active() {
+			return false
+		}
+		r.scroll.ToBottom()
+	case openSource:
+		if r.toggleSource != nil && r.alternate != "" && !r.selection.Active() {
+			r.toggleSource()
+		}
+	case backToShells:
+		if r.backToShells != nil && !r.selection.Active() {
+			r.backToShells()
+		}
+	case stopShell, releaseShell:
+		if !r.selection.Active() && r.shellAction == action {
+			r.confirmShell(action)
+		}
+	case base.Copy:
+		r.copy()
+	case copyMetadata:
+		r.copyValue(r.metadata)
+	case quoteSelection:
+		if r.quote != nil && r.selection.Active() {
+			value, err := r.selection.Text(r.content.Layout())
+			if err != nil {
+				r.copyNotice = "could not read selection: " + statusLineText(err.Error())
+			} else if strings.TrimSpace(value) != "" {
+				r.quote(value)
+			}
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+func (r *readerPane) clearSelection() {
+	r.selection.Clear()
+	r.copyNotice = ""
+	if resume := r.resume; resume != nil {
+		r.resume = nil
+		resume()
+	}
+}
+
+func (r *readerPane) leave() {
+	if r.selection.Active() || r.resume != nil {
+		r.clearSelection()
+		return
+	}
+	r.close()
+}
+
+func (r *readerPane) selectRow() {
+	content := r.content.Layout()
+	first := content.StartRow() + r.scroll.Offset()
+	end := min(first+r.footer.Value().rows, content.EndRow())
+	current := r.content.CurrentMatch(content)
+	for index, rect := range r.content.MatchesIn(content, first, end) {
+		if index == current && r.selection.SelectLine(content, base.Point{Row: rect.Min.Y}) {
+			return
+		}
+	}
+	for row := first; row < end; row++ {
+		if r.selection.SelectLine(content, base.Point{Row: row}) {
+			return
+		}
+	}
+}
+
+func (r *readerPane) extendSelection(delta int) {
+	content := r.content.Layout()
+	first, last := r.selection.Range()
+	anchor, cursor := r.selection.Anchor(), last
+	if anchor == last {
+		cursor = first
+	}
+	at, ok := content.Caret(cursor)
+	fixed, valid := content.Caret(anchor)
+	if !ok || !valid {
+		r.clearSelection()
+		return
+	}
+	// A one-row selection can grow at either edge. Preserve the opposite
+	// logical endpoint when crossing back over the anchor after a reflow.
+	if at.Row == fixed.Row {
+		anchor = first
+		if delta < 0 {
+			anchor = last
+		}
+	}
+	for row := at.Row + delta; row >= content.StartRow() && row < content.EndRow(); row += delta {
+		if !r.selection.SelectLine(content, base.Point{Row: row}) {
+			continue
+		}
+		start, end := r.selection.Range()
+		if anchor == last {
+			end = start
+		}
+		r.selection.Set(content, base.TextRange{Start: anchor, End: end})
+		r.scroll.Reveal(row-content.StartRow(), row-content.StartRow())
+		return
+	}
+}

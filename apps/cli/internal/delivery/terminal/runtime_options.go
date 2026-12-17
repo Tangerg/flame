@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -35,7 +36,7 @@ type runOptionScreens struct {
 func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) {
 	o.models = newPickerDialog(pickerDialogConfig[protocol.Model]{
 		stack: o.stack, theme: theme, glyphs: glyphs, title: modelsTitle, search: "search models",
-		where: layout.Placement{Width: standardDialogWidth, Height: runtimeOptionsDialogHeight},
+		where: layout.Placement{Width: wideDialogWidth, Height: standardDialogHeight},
 		label: func(model protocol.Model) string {
 			label := model.DisplayName
 			if label == "" {
@@ -46,11 +47,35 @@ func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) 
 			}
 			return label
 		},
-		detail:    func(model protocol.Model) string { return model.Provider + "/" + model.ID },
-		same:      func(a, b protocol.Model) bool { return a.Provider == b.Provider && a.ID == b.ID },
+		detail: func(model protocol.Model) string { return model.Provider + "/" + model.ID },
+		same:   func(a, b protocol.Model) bool { return a.Provider == b.Provider && a.ID == b.ID },
+		preview: func(model protocol.Model) []text.Line {
+			lines := []text.Line{text.Of(model.Provider+"/"+model.ID, theme.Strong)}
+			for _, line := range modelCatalogLines(model) {
+				lines = append(lines, text.Of(line, theme.Muted))
+			}
+			return lines
+		},
 		choose:    o.selectSessionModel,
 		dismissed: func() { o.tasks.operations.Cancel(pickerCatalogOperation) },
 	})
+	o.models.picker.indicator = func(model protocol.Model) text.Line {
+		if o.isCurrentModel(model) {
+			return text.Of(glyphs.Taken+" ", theme.Success)
+		}
+		return text.Of("  ", theme.Subtle)
+	}
+	o.models.picker.empty = func() string {
+		if o.tasks.operations.Active(pickerCatalogOperation) {
+			return "Loading models" + glyphs.Ellipsis
+		}
+		return "No models available · esc close"
+	}
+}
+
+func (o *runOptionScreens) isCurrentModel(model protocol.Model) bool {
+	options := o.displayOptions()
+	return model.Provider == options.Provider && model.ID == options.Model
 }
 
 func (o *runOptionScreens) selectSessionModel(model protocol.Model) {
@@ -79,7 +104,6 @@ func (o *runOptionScreens) ChooseModel() {
 		o.message("model changes apply between runs")
 		return
 	}
-	o.message("loading models")
 	o.models.show(nil)
 	o.refreshModelPicker()
 }
@@ -96,10 +120,20 @@ func (o *runOptionScreens) refreshModelPicker() {
 				return
 			}
 			if err != nil && len(models) == 0 {
+				if o.models.picker.Filter().Len() == 0 {
+					o.models.dialog.Dismiss()
+				}
 				o.message("could not load models: " + err.Error())
 				return
 			}
-			o.models.picker.SetItems(models)
+			picker := o.models.picker
+			initial := picker.Filter().Len() == 0 && picker.Query().Empty()
+			picker.SetItems(models)
+			if initial {
+				if index := slices.IndexFunc(models, o.isCurrentModel); index >= 0 {
+					picker.Filter().Select(index)
+				}
+			}
 			o.status.note("choose a provider-qualified model")
 			if err != nil {
 				o.message("model catalog incomplete: " + err.Error())

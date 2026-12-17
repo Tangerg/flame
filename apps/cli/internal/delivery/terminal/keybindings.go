@@ -89,9 +89,30 @@ type keyBindings struct {
 	dashboard   *keymap.Map
 }
 
+func draftKeys() *keymap.Map {
+	keys := base.DefaultEditorKeys()
+	keys.Rebind(base.InsertNewline)
+	keys.Bind(base.MoveWordLeft, input.Alt.With(input.Left))
+	keys.Bind(base.MoveWordRight, input.Alt.With(input.Right))
+	keys.Bind(base.ExtendWordLeft, (input.Alt | input.Shift).With(input.Left))
+	keys.Bind(base.ExtendWordRight, (input.Alt | input.Shift).With(input.Right))
+	keys.Bind(base.MoveLineStart, input.Super.With(input.Left))
+	keys.Bind(base.MoveLineEnd, input.Super.With(input.Right))
+	keys.Bind(base.ExtendLineStart, (input.Super | input.Shift).With(input.Left))
+	keys.Bind(base.ExtendLineEnd, (input.Super | input.Shift).With(input.Right))
+	keys.Bind(base.SelectAll, input.Super.Rune('a'))
+	keys.Bind(base.Copy, input.Super.Rune('c'))
+	keys.Bind(base.Cut, input.Super.Rune('x'))
+	keys.Bind(base.Paste, input.Super.Rune('v'))
+	keys.Bind(base.Paste, input.Ctrl.Rune('v'))
+	keys.Bind(base.Undo, input.Super.Rune('z'))
+	keys.Bind(base.Redo, (input.Super | input.Shift).Rune('z'))
+	return keys
+}
+
 func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 	bindings := keyBindings{
-		editor:      base.DefaultEditorKeys(),
+		editor:      draftKeys(),
 		application: &keymap.Map{},
 		reading:     &keymap.Map{},
 		global:      &keymap.Map{},
@@ -105,7 +126,6 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 	}
 	bindings.approval.Bind(alwaysApprove, input.Ctrl.Rune('o'))
 	bindings.approval.SetPressOnly(alwaysApprove, true)
-	bindings.editor.Rebind(base.InsertNewline)
 	bindings.queue.text = bindings.editor
 	parsed, err := keybinding.Parse(configured.Keys)
 	if err != nil {

@@ -19,7 +19,16 @@ const (
 	disclosureFixed entryDisclosure = iota
 	disclosureCollapsed
 	disclosureExpanded
+	// Automatic reasoning follows the tail. A search temporarily requires all rows.
+	disclosureStreaming
+	disclosureStreamingSearch
+	// Search releases only folds that it opened itself.
+	disclosureSearching
 )
+
+func (d entryDisclosure) automatic() bool {
+	return d == disclosureStreaming || d == disclosureStreamingSearch
+}
 
 func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 	if g.Kind != base.TranscriptClick {
@@ -28,8 +37,15 @@ func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 		}
 		return
 	}
-	if g.Row == 0 && t.isSelected(g.Block) && t.selectedDisclosure() != disclosureFixed {
+	if !t.isSelected(g.Block) {
+		return
+	}
+	if g.Row == 0 && t.selectedDisclosure() != disclosureFixed {
 		t.toggleSelected()
+	} else if entry := t.entries[g.Block]; entry != nil && g.Row > 0 && t.openOutput != nil {
+		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() && !tool.expanded && g.Row <= len(tool.preview(&tool.rows[0])) {
+			t.openOutput(entry)
+		}
 	}
 }
 
@@ -110,7 +126,7 @@ func (t *transcriptView) selectedBlock() grid.Drawable {
 
 func (t *transcriptView) selectedDisclosure() entryDisclosure {
 	if entry := t.entries[t.selectedID()]; entry != nil {
-		return entry.disclosure()
+		return entry.disclosure(t.content.Layout().Width())
 	}
 	return disclosureFixed
 }
@@ -132,10 +148,9 @@ func (t *transcriptView) setSelectedExpanded(expanded bool) bool {
 	return true
 }
 
-func (t *transcriptView) copyMetadata() {
-	entry := t.entries[t.selectedID()]
+func (entry *transcriptEntry) metadata() string {
 	if entry == nil {
-		return
+		return ""
 	}
 	if tools, ok := entry.content.(*toolBlock); ok {
 		var lines []string
@@ -143,10 +158,9 @@ func (t *transcriptView) copyMetadata() {
 			call := row.call
 			lines = append(lines, cmp.Or(call.Command, call.Path, call.Query, call.Summary, call.Name))
 		}
-		t.copy(printableSource(strings.Join(lines, "\n")))
-		return
+		return printableSource(strings.Join(lines, "\n"))
 	}
-	t.copy(printableSource(strings.TrimSpace(entry.origin.run + " " + entry.origin.block)))
+	return printableSource(strings.TrimSpace(entry.origin.run + " " + entry.origin.block))
 }
 
 func (a *app) quoteSelection() {
@@ -157,6 +171,10 @@ func (a *app) quoteSelection() {
 		a.message("could not read selection: " + err.Error())
 		return
 	}
+	a.insertQuote(value)
+}
+
+func (a *app) insertQuote(value string) {
 	value = strings.TrimRight(value, "\n")
 	if strings.TrimSpace(value) == "" {
 		a.message("select text or a message to quote")
@@ -175,7 +193,7 @@ func (a *app) quoteSelection() {
 		quote = "\n" + quote
 	}
 	editor.Insert(quote)
-	t.selection.Clear()
+	a.transcript.selection.Clear()
 }
 
 func (t *transcriptView) copySelected() bool {
@@ -199,6 +217,10 @@ func (t *transcriptView) selectedText() (string, error) {
 		return printableSource(block.source), nil
 	case *userMessageBlock:
 		return printableSource(block.source), nil
+	case *toolBlock:
+		if block.hasLog() && len(block.rows[0].log.lines) > 0 {
+			return block.rows[0].log.plainText(), nil
+		}
 	}
 	value, _ := t.content.Layout().BlockText(t.selectedID())
 	return strings.TrimRight(value, "\n"), nil
@@ -222,12 +244,28 @@ func (t *transcriptView) copy(value string) {
 	}
 }
 
-func (t *transcriptView) readerTargetForSelected() readerTarget {
-	entry := t.entries[t.selectedID()]
+func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTarget {
 	if entry == nil || entry.content == nil {
 		return nil
 	}
-	return readerTargetForBlock(entry.content, t.readerWidth())
+	switch block := entry.content.(type) {
+	case *toolBlock:
+		if mode == readerOutput && block.hasLog() {
+			return block.logDocument()
+		}
+	case *markdownBlock:
+		if mode == readerMarkdown {
+			return readerDocument{
+				Title:    block.speaker + " · Markdown",
+				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
+				live:     block.streaming, alternate: "source/view",
+			}
+		}
+		return readerDocument{Title: block.speaker + " · Rendered", body: block.body(), live: block.streaming, alternate: "source/view"}
+	case *userMessageBlock:
+		return readerDocument{Title: block.speaker, Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
+	}
+	return readerTargetForBlock(entry.content, width)
 }
 
 func (t *transcriptView) readerWidth() int {
@@ -238,10 +276,11 @@ func readerTargetForBlock(block grid.Drawable, width int) readerTarget {
 	if source, ok := block.(readerTarget); ok {
 		return source
 	}
-	if message, ok := block.(*markdownBlock); ok && message.details == disclosureCollapsed {
-		expanded := *message
-		expanded.details = disclosureExpanded
-		block = &expanded
+	switch block.(type) {
+	case *markdownBlock, *userMessageBlock:
+		expanded := transcriptEntry{content: snapshotTranscriptBlock(block)}
+		expanded.setDisclosure(disclosureExpanded)
+		block = expanded.content
 	}
 	copyable, ok := block.(text.Projector)
 	if !ok {

@@ -48,6 +48,9 @@ func (s *Shell) Write(p []byte) (int, error) {
 	n, err := s.log.WriteAt(p[:allowed], s.logBytes)
 	s.logBytes += int64(n)
 	s.spoolBytes.Add(int64(n) - allowed)
+	if n > 0 {
+		s.signalOutputLocked()
+	}
 	if int64(n) < allowed && err == nil {
 		err = io.ErrShortWrite
 	}
@@ -61,9 +64,35 @@ func (s *Shell) Write(p []byte) (int, error) {
 	return n, s.outputErr
 }
 
-func (s *Shell) read(offset int64) (session.ShellOutput, error) {
+func (s *Shell) signalOutputLocked() {
+	if s.outputReady != nil {
+		close(s.outputReady)
+		s.outputReady = nil
+	}
+}
+
+// OutputChanged wakes all observers on a write or exit. Subscribe before
+// reading so a concurrent change is either in the page or signalled.
+func (s *Shell) OutputChanged() <-chan struct{} {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.outputChangedLocked()
+}
+
+func (s *Shell) outputChangedLocked() <-chan struct{} {
+	if s.outputReady == nil {
+		s.outputReady = make(chan struct{})
+	}
+	return s.outputReady
+}
+
+func (s *Shell) ReadOutput(offset int64) (session.ShellOutput, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.readOutputLocked(offset)
+}
+
+func (s *Shell) readOutputLocked(offset int64) (session.ShellOutput, error) {
 	if offset < 0 || offset > s.logBytes {
 		return session.ShellOutput{}, session.ErrShellOffset
 	}

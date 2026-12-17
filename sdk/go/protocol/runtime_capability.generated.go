@@ -9,7 +9,7 @@ import (
 var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[runtimeEmptyInput, *DiscoverResponse]("runtime.discover", frame.Query),
 	unaryRuntimeMethod[runtimeGetSessionRequestInput, *List[SessionShell]]("sessions.shells.list", frame.Query),
-	unaryRuntimeMethod[runtimeReadSessionShellRequestInput, *SessionShellOutput]("sessions.shells.read", frame.Query),
+	streamingRuntimeMethod[runtimeReadSessionShellRequestInput, *SessionShellRequest, SessionShellOutput]("sessions.shells.subscribe", frame.Query),
 	unaryRuntimeMethod[runtimeSessionShellRequestInput, struct{}]("sessions.shells.stop", frame.Command),
 	unaryRuntimeMethod[runtimeSessionShellRequestInput, struct{}]("sessions.shells.release", frame.Command),
 	unaryRuntimeMethod[runtimeListSessionTrajectoryRequestInput, *Page[TrajectoryEntry]]("sessions.trajectory", frame.Query),

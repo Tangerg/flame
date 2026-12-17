@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -28,12 +29,23 @@ func followsTopic(topics ...protocol.RuntimeTopic) func(changefeed.Event) bool {
 	}
 }
 
+type readerMode uint8
+
+const (
+	readerRendered readerMode = iota
+	readerMarkdown
+	readerOutput
+)
+
 type readerSurface struct {
-	pane   *readerPane
-	dialog *base.Dialog
-	search *findDialog
-	shown  *readerQuery
-	source *toolBlock
+	pane        *readerPane
+	dialog      *base.Dialog
+	search      *findDialog
+	shown       *readerQuery
+	source      *transcriptEntry
+	mode        readerMode
+	shell       *shellReading
+	followShell func(string, string)
 
 	tasks   taskRunner
 	status  *statusView
@@ -41,32 +53,37 @@ type readerSurface struct {
 }
 
 type readerSurfaceConfig struct {
-	theme   kit.Theme
-	glyphs  kit.Glyphs
-	syntax  highlight.Renderer
-	stack   *workspaceScene
-	loop    *program.Runtime
-	tasks   taskRunner
-	status  *statusView
-	message func(string)
+	theme        kit.Theme
+	glyphs       kit.Glyphs
+	syntax       highlight.Renderer
+	stack        *workspaceScene
+	loop         *program.Runtime
+	followShell  func(string, string)
+	confirmShell func(keymap.Action)
+	tasks        taskRunner
+	status       *statusView
+	message      func(string)
 }
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
-	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message}
+	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell}
 	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.loop.Clipboard())
+	r.pane.confirmShell = cfg.confirmShell
 	r.dialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Reader",
 			Content: r.pane.Element(), Dismissed: r.releaseDocument,
+			CloseRequest: r.pane.leave,
 		},
 		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
 		Where:  layout.Placement{},
 	})
+	r.pane.close = func() { r.dialog.Dismiss() }
 	r.search = newFindDialog(cfg.stack, cfg.theme, cfg.glyphs, "Search reader", "Find in the reader", r.dialog, r.pane.Find)
 	r.pane.openSearch = func() {
 		if r.dialog.Open() {
-			r.search.show()
+			r.search.show(r.pane.search.Query())
 		}
 	}
 	r.listenForSearch()
@@ -74,7 +91,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 }
 
 func (r *readerSurface) listenForSearch() {
-	r.tasks.watchSearch(readerSearchOperation, &r.pane.search, func() *base.Transcript { return r.pane.content }, func(update base.SearchUpdate) {
+	r.tasks.watchSearch(readerSearchOperation, &r.pane.search, func() *base.Transcript { return r.pane.content }, func(update base.SearchUpdate, _ bool) {
 		r.pane.problem = ""
 		if update.Err != nil {
 			r.pane.problem = "search: " + update.Err.Error()
@@ -110,41 +127,73 @@ func (r *readerSurface) load(query *readerQuery, read func(context.Context) (rea
 func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 	r.releaseDocument()
 	r.shown = query
-	r.pane.Find("")
 	r.replace(document, readerAtTop)
 	r.dialog.Show()
 }
 
-func (a *app) openTranscriptReader(target readerTarget) {
-	if a.transcript.Focused() && a.transcript.scroll.FollowingEnd() {
-		a.transcript.revealSelected()
-	}
-	a.reader.open(nil, target.readerDocument())
-	if tool, ok := target.(*toolBlock); ok {
-		a.reader.observe(tool)
+func (e *transcriptEntry) watchReader(refresh func()) {
+	if e.stream != nil {
+		e.stream.onChange = refresh
+	} else if tool, ok := e.content.(*toolBlock); ok {
+		tool.onChange = refresh
 	}
 }
 
-func (r *readerSurface) observe(tool *toolBlock) {
+func (r *readerSurface) observe(entry *transcriptEntry) {
 	if r.source != nil {
-		r.source.onChange = nil
+		r.source.watchReader(nil)
 	}
-	r.source = tool
-	tool.onChange = func() {
-		r.replace(tool.readerDocument(), readerKeepsPlace)
-	}
+	r.source = entry
+	entry.watchReader(r.followSource)
+	r.pane.metadata = entry.metadata()
 }
 
-func (r *readerSurface) restoreSource(tool *toolBlock) {
-	if r.source == nil {
+func (r *readerSurface) followSource() {
+	r.whenUnselected(r.refreshSource)
+}
+
+func (r *readerSurface) whenUnselected(refresh func()) {
+	// Replacing a document retires its logical selection. Keep the displayed
+	// revision until the user has finished copying or quoting it.
+	if r.pane.selection.Active() {
+		r.pane.resume = refresh
 		return
 	}
-	if tool == nil {
+	refresh()
+}
+
+func (r *readerSurface) refreshSource() {
+	if r.mode == readerOutput {
+		if r.shell == nil {
+			r.followRetainedCommand()
+		}
+		if r.shell != nil && r.shell.output != nil {
+			r.replace(*r.shell.output, readerKeepsPlace)
+			return
+		}
+	} else if r.shell != nil && r.source == nil {
+		r.replace(r.shell.details, readerKeepsPlace)
+		return
+	}
+	target := r.source.readerTarget(r.pane.content.Layout().Width(), r.mode)
+	if target == nil {
 		r.dismiss()
 		return
 	}
-	r.observe(tool)
-	r.replace(tool.readerDocument(), readerKeepsPlace)
+	r.pane.metadata = r.source.metadata()
+	r.replace(target.readerDocument(), readerKeepsPlace)
+}
+
+func (r *readerSurface) restoreSource(entry *transcriptEntry) {
+	if r.source == nil {
+		return
+	}
+	if entry == nil {
+		r.dismiss()
+		return
+	}
+	r.observe(entry)
+	r.followSource()
 }
 
 func (r *readerSurface) replace(document readerDocument, placement readerPlacement) {
@@ -193,11 +242,17 @@ func (r *readerSurface) reload() {
 func (r *readerSurface) releaseDocument() {
 	r.tasks.operations.Cancel(readerDocumentOperation)
 	r.shown = nil
+	r.shell = nil
 	if r.source != nil {
-		r.source.onChange = nil
+		r.source.watchReader(nil)
 		r.source = nil
 	}
-	r.pane.selection.Done()
+	r.pane.resume = nil
+	r.pane.Find("")
+	r.pane.quote = nil
+	r.pane.toggleSource = nil
+	r.pane.backToShells = nil
+	r.pane.metadata = ""
 }
 
 func (r *readerSurface) dismiss() {
@@ -213,11 +268,80 @@ func (r *readerSurface) shutdown() {
 var _ interface{ Element() scene.Element } = (*readerPane)(nil)
 
 func (a *app) OpenReader() {
+	a.openTranscriptReader(readerRendered)
+}
+
+func (a *app) openTranscriptReader(mode readerMode) {
 	a.transcript.ensureSelection()
-	target := a.transcript.readerTargetForSelected()
+	a.readEntry(a.transcript.entries[a.transcript.selectedID()], mode)
+}
+
+func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
+	alternate := readerMarkdown
+	if entry != nil {
+		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() {
+			alternate = readerOutput
+			if tool.running() || tool.retainedCommand() != nil {
+				mode = readerOutput
+			}
+		}
+	}
+	target := entry.readerTarget(a.transcript.readerWidth(), mode)
 	if target == nil {
 		a.status.note("select a readable transcript entry")
 		return
 	}
-	a.openTranscriptReader(target)
+	selected := a.transcript.entries[a.transcript.selectedID()] == entry
+	if selected && a.transcript.Focused() && a.transcript.scroll.FollowingEnd() {
+		a.transcript.revealSelected()
+	}
+	r := a.reader
+	r.open(nil, target.readerDocument())
+	r.mode = mode
+	r.observe(entry)
+	if mode == readerOutput {
+		r.followRetainedCommand()
+	}
+	if r.pane.alternate != "" {
+		r.enableAlternate(alternate)
+	}
+	if r.pane.live || mode == readerOutput {
+		r.pane.scroll.ToBottom()
+	}
+	if id, ordinal := a.transcript.currentMatchBlock(); selected && id != 0 && a.transcript.isSelected(id) {
+		r.pane.Find(a.transcript.search.Query())
+		r.pane.search.step(r.pane.content, ordinal)
+	}
+	a.enableReaderQuotes()
+}
+
+func (r *readerSurface) enableAlternate(alternate readerMode) {
+	r.pane.toggleSource = func() {
+		if r.mode == readerRendered {
+			r.mode = alternate
+		} else {
+			r.mode = readerRendered
+		}
+		r.refreshSource()
+		if r.pane.search.Query() != "" {
+			r.pane.search.step(r.pane.content, 0)
+		} else if r.mode == readerOutput {
+			r.pane.scroll.ToBottom()
+		} else if alternate == readerOutput {
+			r.pane.scroll.ToTop()
+		}
+	}
+}
+
+func (a *app) enableReaderQuotes() {
+	r := a.reader
+	if a.prompts.parked() == nil {
+		session := a.lifecycle.state.context
+		r.pane.quote = func(value string) {
+			if r.dialog.Foreground() && session.current(a.lifecycle.state.context) && a.prompts.parked() == nil {
+				r.dismiss()
+				a.insertQuote(value)
+			}
+		}
+	}
 }

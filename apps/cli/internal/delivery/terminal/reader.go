@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -15,17 +14,14 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const (
-	readerFind     keymap.Action = "find"
-	readerNext     keymap.Action = "next match"
-	readerPrevious keymap.Action = "previous match"
-	readerCopy     keymap.Action = "copy"
-)
-
 type readerDocument struct {
-	Title    string
-	Detail   string
-	Sections []toolSection
+	Title       string
+	Detail      string
+	Sections    []toolSection
+	body        grid.Drawable
+	live        bool
+	alternate   string
+	shellAction keymap.Action
 }
 
 type readerTarget interface {
@@ -58,33 +54,45 @@ type readerPane struct {
 	selection      *base.Selection
 	group          *scene.Group
 	surface        *kit.Transcript
-	search         base.TranscriptSearch
+	search         readingSearch
 	problem        string
 	refreshFailure string
 	title          string
 	detail         string
+	live           bool
+	alternate      string
+	shellAction    keymap.Action
+	confirmShell   func(keymap.Action)
 
-	openSearch func()
-	copyNotice string
+	openSearch   func()
+	close        func()
+	toggleSource func()
+	backToShells func()
+	quote        func(string)
+	resume       func()
+	metadata     string
+	copyNotice   string
+	footer       scene.Snapshot[readerFooter]
+}
+
+type readerFooter struct {
+	content    *base.Transcript
+	start, end base.TextPoint
+	query      string
+	rows       int
+	controls   []footerControl
 }
 
 func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer, clipboard base.Clipboard) *readerPane {
-	keys := base.DefaultScrollKeys()
-	keys.Bind(readerFind, input.Ctrl.Rune('f'))
-	keys.Bind(readerNext, input.Chord{Code: input.F3})
-	keys.Bind(readerPrevious, input.Shift.With(input.F3))
-	keys.Bind(readerCopy, input.Alt.Rune('c'))
-	keys.SetPressOnly(readerFind, true)
-	keys.SetPressOnly(readerCopy, true)
 	r := &readerPane{
 		theme: theme, glyphs: glyphs, syntax: syntax, clipboard: clipboard,
-		keys: keys,
+		keys: readerKeys(),
 	}
 	r.group = scene.NewGroup(scene.GroupConfig{
 		Axis: layout.Down,
 		Element: scene.ElementConfig{
 			Key:     "reader",
-			Preview: func(event scene.Event) scene.EventResult { return event.Result(r.handleShortcut(event.Input())) },
+			Preview: r.preview,
 		},
 	})
 	r.resetContent(nil, readerAtTop)
@@ -100,12 +108,18 @@ const (
 
 func (r *readerPane) replace(document readerDocument, placement readerPlacement) {
 	r.refreshFailure = ""
+	r.copyNotice = ""
 	r.title = strings.TrimSpace(document.Title)
 	if r.title == "" {
 		r.title = "Transcript entry"
 	}
 	r.detail = strings.TrimSpace(document.Detail)
+	r.live, r.alternate = document.live, document.alternate
+	r.shellAction = document.shellAction
 	var blocks []readerSection
+	if document.body != nil {
+		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: 1}, body: document.body})
+	}
 	counts := make(map[readerSectionKey]int)
 	presentation := blockPresentation{Theme: r.theme, Glyphs: r.glyphs, Syntax: r.syntax}
 	for _, section := range document.Sections {
@@ -121,7 +135,6 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 		blocks = append(blocks, readerSection{body: &kit.Entry{Theme: r.theme, Body: kit.NewParagraph("No content is available for this entry.", r.theme.Text)}})
 	}
 	r.resetContent(blocks, placement)
-	r.selection.Clear()
 }
 
 func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacement) {
@@ -139,11 +152,7 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 	view := kit.NewTranscript(kit.TranscriptConfig{
 		Behavior: base.TranscriptConfig{
 			Key: "reader-window", MaxItems: max(len(blocks), 1), Keys: r.keys,
-			Gesture: func(g base.TranscriptGesture) {
-				if g.Kind != base.TranscriptClick {
-					r.copy()
-				}
-			},
+			Gesture: r.handleGesture,
 		},
 		Scope: r.theme.Scope(), Glyphs: r.glyphs,
 	})
@@ -163,8 +172,12 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 	if !r.search.Restore(r.content, state, targets) {
 		r.scroll.ToTop()
 	}
+	r.search.waiting = r.search.Query() != ""
 	if err := r.group.Set(
-		scene.Item{Size: layout.Fixed(1), Element: scene.NewElement(scene.ElementConfig{Paint: r.drawHeading})},
+		scene.Item{Size: layout.Measured(1, 0), Element: scene.NewElement(scene.ElementConfig{
+			Measure: layout.MeasureRows(r.headingRows),
+			Paint:   r.drawHeading,
+		})},
 		scene.Item{Size: layout.Flex(1), Element: view.Element(), Paint: r.drawBody},
 	); err != nil {
 		panic(err)
@@ -173,86 +186,141 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 
 func (r *readerPane) Element() scene.Element { return r.group.Element() }
 
-func (r *readerPane) drawHeading(frame scene.Frame) {
-	kit.Label{Text: r.title, Style: r.theme.Strong, Ellipsis: r.glyphs.Ellipsis}.Draw(frame.View)
-	if r.detail != "" {
-		kit.Label{Text: r.detail, Style: r.theme.Subtle, Align: layout.End, Ellipsis: r.glyphs.Ellipsis}.Draw(frame.View)
+func (r *readerPane) heading(width int) grid.Drawable {
+	title := text.Of(r.title, r.theme.Strong)
+	detail := text.Of(r.detail, r.theme.Subtle)
+	if r.detail == "" || title.Width()+1+detail.Width() <= width {
+		return kit.Split{Start: title, End: detail, Ellipsis: r.glyphs.Ellipsis}
 	}
+	summary := kit.NewParagraph(r.detail, r.theme.Subtle)
+	summary.MaxRows, summary.Ellipsis = 2, r.glyphs.Ellipsis
+	return kit.Stack{kit.Split{Start: title, Ellipsis: r.glyphs.Ellipsis}, summary}
+}
+
+func (r *readerPane) headingRows(width int) int {
+	return r.heading(width).HeightForWidth(width)
+}
+
+func (r *readerPane) drawHeading(frame scene.Frame) {
+	width, _ := frame.Size()
+	r.heading(width).Draw(frame.View)
 }
 
 func (r *readerPane) drawBody(frame scene.Frame) {
 	width, height := frame.Size()
-	body := frame.Sub(grid.Area(0, 0, width, max(height-1, 0)))
-	window := r.surface.Draw(body)
-	footer := frame.Sub(grid.Area(0, max(height-1, 0), width, min(height, 1)))
-	label := r.footerAt(window.Content, window.BodyFrom-window.Content.StartRow(), max(height-1, 1), width)
-	kit.Label{Text: label, Style: r.theme.Subtle, Align: layout.End, Ellipsis: r.glyphs.Ellipsis}.Draw(footer.View)
+	rows := max(height-1, 0)
+	window := r.surface.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
+	footer := readerFooter{content: r.content, query: r.search.Query(), rows: rows}
+	footer.start, footer.end = r.selection.Range()
+	if height > 0 {
+		r.drawFooter(frame.View.Sub(grid.Area(0, rows, width, 1)), window, &footer)
+	}
+	r.footer.Stage(frame, footer)
 }
 
-func (r *readerPane) footerAt(content base.TranscriptLayout, offset, window, width int) string {
+func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, footer *readerFooter) {
+	width, _ := view.Size()
+	for _, problem := range []string{r.refreshFailure, r.problem} {
+		if problem != "" {
+			kit.Label{Text: problem, Style: r.theme.Danger, Ellipsis: r.glyphs.Ellipsis}.Draw(view)
+			return
+		}
+	}
+	content := window.Content
 	total := content.Height()
+	offset := window.BodyFrom - content.StartRow()
+	last := min(offset+footer.rows, total)
+	progress := fmt.Sprintf("%d%%", last*100/max(total, 1))
+	if r.selection.Active() {
+		start, fromOK := content.Caret(footer.start)
+		end, toOK := content.Caret(footer.end)
+		if fromOK && toOK {
+			progress = countedNoun(end.Row-start.Row+1, "row")
+		}
+	}
+	if r.resume != nil {
+		progress += " · paused"
+	} else if r.live && r.scroll.FollowingEnd() {
+		progress += " · live"
+	} else if r.live && !r.selection.Active() && last < total {
+		progress += fmt.Sprintf(" · %d below", total-last)
+	}
+	x, y := 0, r.headingRows(width)+footer.rows
+	add := func(action keymap.Action, label string) {
+		key := firstKey(r.keys, action)
+		line := append(text.Of(key, r.theme.Accent), text.Of(" "+label, r.theme.Muted)...)
+		if x+line.Width()+2+text.Width(progress) > width {
+			return
+		}
+		area := grid.Area(x, y, line.Width(), 1)
+		line.Draw(view, x, 0)
+		footer.controls = append(footer.controls, footerControl{action: action, area: area})
+		x = area.Max.X + 2
+	}
+	switch {
+	case r.selection.Active():
+		if r.quote != nil {
+			add(quoteSelection, "quote")
+		}
+		add(base.Copy, "copy")
+		add(base.Close, "clear")
+		add(base.ScrollUp, "extend")
+		add(base.ScrollDown, "extend")
+	case footer.query != "":
+		count := r.content.MatchCount(content)
+		label := matchCount(count)
+		if r.search.waiting {
+			label = "finding"
+		}
+		if index := r.content.CurrentMatch(content); index >= 0 && count > 1 {
+			label = fmt.Sprintf("match %d/%d", index+1, count)
+		}
+		add(searchTranscript, label)
+		add(nextMatch, "next")
+		add(previousMatch, "prev")
+		add(readerSelect, "select")
+		add(clearSearch, "clear")
+	default:
+		if r.live && !r.scroll.FollowingEnd() {
+			add(base.ScrollBottom, "follow")
+		}
+	}
+	if !r.selection.Active() {
+		switch r.shellAction {
+		case stopShell:
+			add(stopShell, "stop")
+		case releaseShell:
+			add(releaseShell, "release")
+		}
+		if r.toggleSource != nil && r.alternate != "" {
+			add(openSource, r.alternate)
+		}
+		if r.backToShells != nil {
+			add(backToShells, "list")
+		}
+		if footer.query == "" {
+			add(searchTranscript, "find")
+			add(readerSelect, "select")
+			add(base.Copy, "copy")
+		}
+		add(base.Close, "close")
+	}
 	if r.copyNotice != "" {
-		return r.copyNotice
+		progress = r.copyNotice
+	} else if full := fmt.Sprintf("rows %d-%d/%d · %s", min(offset+1, total), last, total, progress); !r.selection.Active() && text.Width(full) <= width-x {
+		progress = full
 	}
-	if r.refreshFailure != "" {
-		return r.refreshFailure
-	}
-	if r.problem != "" {
-		return r.problem
-	}
-	if total <= 0 {
-		return "esc close"
-	}
-	first := min(offset+1, total)
-	last := min(offset+window, total)
-	percent := min((last*100)/total, 100)
-	search := ""
-	if r.search.Query() != "" {
-		search = " · " + matchCount(r.content.MatchCount(content))
-	}
-	find, copyKey := firstKey(r.keys, readerFind), firstKey(r.keys, readerCopy)
-	full := fmt.Sprintf("rows %d-%d/%d · %d%%%s · %s search · %s copy · esc close", first, last, total, percent, search, find, copyKey)
-	if text.Width(full) <= width {
-		return full
-	}
-	return fmt.Sprintf("%d%%%s · esc close · %s find · %s copy", percent, search, find, copyKey)
+	text.Of(progress, r.theme.Subtle).Truncate(max(width-x, 0), r.glyphs.Ellipsis).Draw(view, max(x, width-text.Width(progress)), 0)
 }
 
 func (r *readerPane) RefreshFailed(message string) {
 	r.refreshFailure = message
 }
 
-func (r *readerPane) handleShortcut(event input.Event) bool {
-	key, ok := event.(input.Key)
-	if !ok || !key.Down() {
-		return false
-	}
-	r.selection.Done()
-	r.copyNotice = ""
-	action, _ := r.keys.ActionFor(key)
-	switch action {
-	case readerFind:
-		if r.openSearch != nil {
-			r.openSearch()
-		}
-		return true
-	case readerNext:
-		r.search.Step(r.content, 1)
-		return true
-	case readerPrevious:
-		r.search.Step(r.content, -1)
-		return true
-	case readerCopy:
-		r.copy()
-		return true
-	default:
-		return false
-	}
-}
-
 func (r *readerPane) Find(query string) {
-	r.copyNotice, r.problem = "", ""
-	r.search.Find(r.content, strings.TrimSpace(query))
+	r.clearSelection()
+	r.problem = ""
+	r.search.begin(r.content, strings.TrimSpace(query))
 }
 
 func (r *readerPane) copy() {
@@ -262,15 +330,19 @@ func (r *readerPane) copy() {
 		r.copyNotice = "could not read selection: " + statusLineText(err.Error())
 		return
 	}
-	if value == "" {
+	if !r.selection.Active() {
 		value = strings.TrimRight(layout.Text(), "\n")
 	}
+	r.copyValue(value)
+}
+
+func (r *readerPane) copyValue(value string) {
 	if value == "" {
 		r.copyNotice = "nothing to copy"
 	} else if err := r.clipboard.Copy(value); err != nil {
 		r.copyNotice = "copy failed: " + statusLineText(err.Error())
 	} else {
-		r.copyNotice = "copied reader text · esc close"
+		r.copyNotice = "copied reader text"
 	}
 }
 

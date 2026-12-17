@@ -324,6 +324,41 @@ func TestInteractiveEscapeKeepsTheRunAndFollowUp(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
+	requirePTY(t)
+	provider, dispatched := runtimefixture.HoldModelCall(t)
+	hosted := startTestRuntime(t, provider)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "inspect this\r")
+	select {
+	case <-dispatched:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the initial request did not reach the provider")
+	}
+	waitForVisibleTerminalText(t, session, "enter queue", "[stop]")
+	writeTerminalInput(t, session, "review later\r")
+	waitForVisibleTerminalText(t, session, "1 queued", "Ask flame")
+	writeTerminalInput(t, session, "unfinished text")
+	screen := waitForVisibleTerminalText(t, session, "1. review later", "unfinished text")
+	clickTerminalLabel(t, session, screen, "review later")
+	waitForVisibleTerminalText(t, session, "Editing queued prompt", "review later")
+	writeTerminalInput(t, session, " today\r")
+	waitForVisibleTerminalText(t, session, "queued prompt updated", "review later today")
+	writeTerminalInput(t, session, "x")
+	screen = waitForVisibleTerminalText(t, session, "[stop]", "❯ unfinished text", "enter queue")
+	clickTerminalLabel(t, session, screen, "[stop]")
+	// The provider never acknowledged a result for the dispatched call.
+	waitForVisibleTerminalText(t, session, "lost", "❯ unfinished text", "enter send")
+	snapshot := readPTYSession(t, connection)
+	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Status != runoutcome.Lost ||
+		snapshot.Runs[0].Outcome.Loss == nil || snapshot.Runs[0].Outcome.Loss.Reason != protocol.LossUnresolvedModelCall {
+		t.Fatalf("expected only the interrupted model call, got %v", snapshot.Runs)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *testing.T) {
 	requirePTY(t)
 	provider, dispatched := runtimefixture.HoldModelCall(t)
@@ -460,6 +495,12 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Describe intent", "esc read chat")
 	writeTerminalInput(t, session, "Review the proposal\x1b")
 	waitForVisibleTerminalText(t, session, "tab question", "Describe intent")
+	writeTerminalInput(t, session, "\x06")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript")
+	writeTerminalInput(t, session, "branch\r")
+	waitForVisibleTerminalText(t, session, "match 1/", "tab question")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "search cleared", "tab question")
 	writeTerminalInput(t, session, "\x03\t")
 	waitForVisibleTerminalText(t, session, "Question · 1/3", "Review the proposal")
 	writeTerminalInput(t, session, "\r")
@@ -473,6 +514,110 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveSearchRevealsFinishedReasoningAndPromptReusePreservesDraft(t *testing.T) {
+	resume := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "review this change\r")
+	waitForVisibleTerminalText(t, session, "Inspecting", "enter queue")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "All clear", "collapsed", "enter send")
+	writeTerminalInput(t, session, "再试 !\x1b[D\x06")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript")
+	writeTerminalInput(t, session, "Inspecting\r")
+	match := waitForVisibleTerminalText(t, session, "1 match for", "Inspecting the changes", "review this change")
+	clickTerminalLabel(t, session, match, "review this change")
+	screen := waitForVisibleTerminalText(t, session, "Reuse text", "再试 !")
+	clickTerminalLabel(t, session, screen, "Reuse text")
+	waitForVisibleTerminalText(t, session, "再试 review this change!", "enter send")
+	writeTerminalInput(t, session, "\x1f")
+	waitForVisibleTerminalText(t, session, "再试 !", "enter send", "esc clear")
+	writeTerminalInput(t, session, "\x1b[27u")
+	usage := waitForVisibleTerminalText(t, session, "再试 !", "search cleared", "collapsed", "↑400")
+	clickTerminalLabel(t, session, usage, "↑400")
+	waitForVisibleTerminalText(t, session, "Runtime usage", "Current session", "Runtime total")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "再试 !", "enter send")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "show the release checklist\r")
+	waitForVisibleTerminalText(t, session, "skip last", "complete", "enter send")
+	writeTerminalInput(t, session, "draft!\x1b[D\tv")
+	reader := waitForVisibleTerminalText(t, session, "Reader", "Rendered", "Checklist")
+	clickTerminalLabel(t, session, reader, "Checklist")
+	waitForVisibleTerminalText(t, session, "enter quote", "esc clear")
+	writeTerminalInput(t, session, "\x1b[27u")
+	reader = waitForVisibleTerminalText(t, session, "Reader", "v select", "/ find")
+	clickTerminalLabel(t, session, reader, "/ find")
+	waitForVisibleTerminalText(t, session, "Find in the reader")
+	writeTerminalInput(t, session, "item\rn")
+	waitForVisibleTerminalText(t, session, "match 2/2", "item two")
+	writeTerminalInput(t, session, "r")
+	reader = waitForVisibleTerminalText(t, session, "Markdown", "match 2/2", "item two")
+	clickTerminalLabel(t, session, reader, "v select")
+	waitForVisibleTerminalText(t, session, "enter quote")
+	writeTerminalInput(t, session, "kkj")
+	waitForVisibleTerminalText(t, session, "enter quote", "2 rows")
+	if err := session.Resize(ptytest.Size{Cols: 76, Rows: 21}); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "draft", "> item 你好", "> item two", "enter send")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Ask flame", "complete", "enter send")
+	connection := observePTYRuntime(t, hosted.endpoint)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompts := submittedUserTexts(snapshot)
+	if len(prompts) != 2 || prompts[1] != "draft\n> item 你好\n> item two\n!" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveStreamingReasoningKeepsEarlierEvidenceAccessible(t *testing.T) {
+	resume := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 52, Rows: 20}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	const prompt = "trace a long investigation"
+	writeTerminalInput(t, session, prompt+"\r")
+	waitForVisibleTerminalText(t, session, prompt, "latest 5/", "Inspecting", "enter queue")
+	writeTerminalInput(t, session, "draft")
+	screen := waitForVisibleTerminalText(t, session, "draft", "[live]")
+	clickTerminalLabel(t, session, screen, "[live]")
+	waitForVisibleTerminalText(t, session, "Reader", "Inspecting", "100%")
+	writeTerminalInput(t, session, "\x1b[H")
+	waitForVisibleTerminalText(t, session, "Reader", "Initial evidence")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "latest 5/", "draft", "enter queue")
+	writeTerminalInput(t, session, "\x06")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript")
+	writeTerminalInput(t, session, "evidence\r")
+	waitForVisibleTerminalText(t, session, "Initial evidence", "1/1")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "latest 5/", "Inspecting", "draft")
+	writeTerminalInput(t, session, "\t\x1b[C")
+	waitForVisibleTerminalText(t, session, "Initial evidence", "left collapse")
+	writeTerminalInput(t, session, "\x1b[D")
+	waitForVisibleTerminalText(t, session, "collapsed", "right expand")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "complete", "All clear", "collapsed", "draft")
+	writeTerminalInput(t, session, "v")
+	waitForVisibleTerminalText(t, session, "Reader", "Initial evidence")
+	writeTerminalInput(t, session, "\x1b[F")
+	waitForVisibleTerminalText(t, session, "Inspecting the changes")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
@@ -482,7 +627,20 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Inspecting")
 	writeTerminalInput(t, session, "\t\x1b[D")
 	waitForVisibleTerminalText(t, session, "collapsed", "right expand")
+	writeTerminalInput(t, session, "v")
+	waitForVisibleTerminalText(t, session, "Reader", "Rendered", "Inspecting")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "Markdown", "Inspecting")
+	writeTerminalInput(t, session, "v")
+	waitForVisibleTerminalText(t, session, "enter quote", "1 row")
 	close(resume)
+	paused := waitForVisibleTerminalText(t, session, "enter quote", "paused", "Inspecting")
+	if strings.Contains(strings.Join(paused.Rows(), "\n"), "Inspecting the changes") {
+		t.Fatal("the selected text changed before it could be quoted")
+	}
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "Reader", "Markdown", "Inspecting the changes")
+	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "complete", "All clear", "collapsed", "tab prompt")
 	writeTerminalInput(t, session, "\x1b[C")
 	screen := waitForVisibleTerminalText(t, session, "Inspecting the changes", "thinking")
@@ -497,6 +655,13 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the reader")
 	writeTerminalInput(t, session, "clear\r")
+	waitForVisibleTerminalText(t, session, "1 match", "**All clear**")
+	writeTerminalInput(t, session, "r")
+	rendered := waitForVisibleTerminalText(t, session, "1 match", "All clear", "Rendered")
+	if strings.Contains(strings.Join(rendered.Rows(), "\n"), "**All clear**") {
+		t.Fatal("reader still shows Markdown source")
+	}
+	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "1 match", "**All clear**")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "tab prompt")

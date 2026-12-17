@@ -4411,6 +4411,17 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         names: absent(),
         paths: absent(),
+        runIds: absent(),
+        servers: absent(),
+        topics: absent(),
+        type: literal("shells.changed"),
+        watchId: absent(),
+        watchIds: absent(),
+        workspace: absent(),
+      }, ["sequence", "sessionIds", "type"]),
+      fields({
+        names: absent(),
+        paths: absent(),
         servers: absent(),
         topics: absent(),
         type: literal("runs.changed"),
@@ -4525,7 +4536,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   RuntimeEventNotification: object({
     event: ref(() => CHECKS.RuntimeEvent),
   }, ["event"]),
-  RuntimeEventType: enumOf(["files.changed", "skills.changed", "mcp.changed", "plugins.changed", "plugins.dataChanged", "sessions.changed", "runs.changed", "plan.changed", "goals.changed", "interrupts.changed", "hooks.changed", "models.changed", "approvals.changed", "projects.changed", "taskWorktrees.changed", "resync"]),
+  RuntimeEventType: enumOf(["files.changed", "skills.changed", "mcp.changed", "plugins.changed", "plugins.dataChanged", "sessions.changed", "shells.changed", "runs.changed", "plan.changed", "goals.changed", "interrupts.changed", "hooks.changed", "models.changed", "approvals.changed", "projects.changed", "taskWorktrees.changed", "resync"]),
   RuntimeInfo: object({
     endpoints: ref(() => CHECKS.RuntimeInfoEndpoints),
     protocolVersion: text(),
@@ -4555,7 +4566,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     watches: array(ref(() => CHECKS.WatchSpec)),
   }, ["topics"]),
   RuntimeSubscribeResponse: object({}, []),
-  RuntimeTopic: enumOf(["files.changed", "skills.changed", "mcp.changed", "plugins.changed", "plugins.dataChanged", "sessions.changed", "runs.changed", "plan.changed", "goals.changed", "interrupts.changed", "hooks.changed", "models.changed", "approvals.changed", "projects.changed", "taskWorktrees.changed"]),
+  RuntimeTopic: enumOf(["files.changed", "skills.changed", "mcp.changed", "plugins.changed", "plugins.dataChanged", "sessions.changed", "shells.changed", "runs.changed", "plan.changed", "goals.changed", "interrupts.changed", "hooks.changed", "models.changed", "approvals.changed", "projects.changed", "taskWorktrees.changed"]),
   SafetyClass: enumOf(["safe", "write", "exec", "network"]),
   ScriptCall: object({
     arguments: record(anything()),
@@ -5430,7 +5441,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
 const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "runtime.discover": object({}, []),
   "sessions.shells.list": ref(() => CHECKS.GetSessionRequest),
-  "sessions.shells.read": ref(() => CHECKS.ReadSessionShellRequest),
+  "sessions.shells.subscribe": ref(() => CHECKS.ReadSessionShellRequest),
   "sessions.shells.stop": ref(() => CHECKS.SessionShellRequest),
   "sessions.shells.release": ref(() => CHECKS.SessionShellRequest),
   "sessions.trajectory": ref(() => CHECKS.ListSessionTrajectoryRequest),
@@ -5565,7 +5576,7 @@ export function validateMethodParams(method: WireMethodName, value: unknown): Wi
 const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "runtime.discover": ref(() => CHECKS.DiscoverResponse),
   "sessions.shells.list": ref(() => CHECKS.ListOfSessionShell),
-  "sessions.shells.read": ref(() => CHECKS.SessionShellOutput),
+  "sessions.shells.subscribe": ref(() => CHECKS.SessionShellRequest),
   "sessions.shells.stop": object({}, []),
   "sessions.shells.release": object({}, []),
   "sessions.trajectory": ref(() => CHECKS.PageOfTrajectoryEntry),
@@ -5725,6 +5736,7 @@ export function projectHTTPSidecarResponse(endpoint: Wire.HTTPSidecarEndpointNam
 
 /** The validated params carried by each downstream notification. */
 export interface WireNotificationParams {
+  "notifications.shell.output": Wire.SessionShellOutput;
   "notifications.plugin.stream": Wire.PluginStreamEvent;
   "notifications.run.event": Wire.RunEvent;
   "notifications.runtime.event": Wire.RuntimeEventNotification;
@@ -5733,6 +5745,7 @@ export interface WireNotificationParams {
 export type WireNotificationName = keyof WireNotificationParams;
 
 const NOTIFICATION_PARAMS: Record<WireNotificationName, WireCheck> = {
+  "notifications.shell.output": ref(() => CHECKS.SessionShellOutput),
   "notifications.plugin.stream": ref(() => CHECKS.PluginStreamEvent),
   "notifications.run.event": ref(() => CHECKS.RunEvent),
   "notifications.runtime.event": ref(() => CHECKS.RuntimeEventNotification),

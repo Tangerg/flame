@@ -33,6 +33,7 @@ const (
 	jumpTurn                        = keymap.Action(settings.ActionJump)
 	toggleSidebar                   = keymap.Action(settings.ActionSidebar)
 	showPlan                        = keymap.Action(settings.ActionPlan)
+	showLiveOutput                  = keymap.Action(settings.ActionLiveOutput)
 	insertNewline                   = keymap.Action(settings.ActionNewline)
 	cancelRun                       = keymap.Action(settings.ActionCancelRun)
 	quitApp                         = keymap.Action(settings.ActionQuit)
@@ -85,6 +86,7 @@ type app struct {
 	screens          screens
 	timeline         *timelineDialog
 	turnPicker       *pickerDialog[turnChoice]
+	shellPicker      *shellCatalog
 	palette          *pickerDialog[base.Candidate]
 	stashes          *pickerDialog[workbench.Stash]
 	inputDialog      *base.Dialog
@@ -166,6 +168,13 @@ func newTerminalAppearance(loop *program.Runtime) (terminalAppearance, error) {
 	if ground.Light() {
 		theme.Accent.FG = grid.RGBColor(175, 62, 12)
 	}
+	foreground := theme.Text.FG
+	if !ground.FG.Default() {
+		foreground = ground.FG
+	}
+	theme.Subtle.FG = theme.Subtle.FG.Blend(foreground, 0.25)
+	theme.Muted.FG = theme.Muted.FG.Blend(foreground, 0.35)
+	theme.Context.FG = theme.Muted.FG
 	return terminalAppearance{
 		theme: theme, glyphs: kit.GlyphsFor(loop.Environment().Locale()), syntax: syntax,
 	}, nil
@@ -332,6 +341,7 @@ func (a *app) configureComposer(appearance terminalAppearance, keys *keymap.Map,
 		Behavior: base.EditorConfig{
 			Session: newDraftSession(a.message), MaxRows: composerMaxRows,
 			Placeholder: "Ask flame anything, / for commands, @ for files",
+			Gutter:      promptLineNumbers{kit.LineNumbers{Style: appearance.theme.Muted, Separator: appearance.glyphs.Vertical.String()}},
 			Keys:        keys,
 			Clipboard:   a.loop.Clipboard(),
 		},
@@ -364,6 +374,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.prompt = newPromptView(theme, glyphs, &a.keys, a.composer, a.displayOptions())
 	a.completion.prompt = a.prompt
 	a.prompt.completion = a.completion
+	a.prompt.read = a.handleTranscriptAction
 	a.prompt.activate = func(action keymap.Action) {
 		if action == scrollBottom || action == approvalMode || a.focusPrompt() {
 			a.handleSessionAction(action)
@@ -383,6 +394,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.reader = newReaderSurface(readerSurfaceConfig{
 		theme: theme, glyphs: glyphs, syntax: a.appearance.syntax, stack: &a.stack, loop: a.loop,
 		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
+		followShell: a.followShell, confirmShell: a.confirmShell,
 	})
 	a.activity.reader = a.reader
 	a.prompts = a.interruptForms(a.runs, theme, glyphs)
@@ -390,6 +402,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
 	a.turnPicker = a.newTurnPicker()
+	a.shellPicker = a.newShellPicker()
 	a.stashes = a.newStashPicker()
 	a.palette = a.newCommandPalette("Commands", &a.commands, a.chooseCommand)
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
@@ -400,6 +413,11 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 
 func (a *app) wireTranscript(transcript *transcriptView) {
 	transcript.keys = transcriptKeys(a.settings.UI.VimMode)
+	transcript.openOutput = func(entry *transcriptEntry) {
+		if a.transcript == transcript && !a.stack.hasModal() {
+			a.readEntry(entry, readerOutput)
+		}
+	}
 	a.prompt.transcript = transcript
 	transcript.OnCopy(func(err error) {
 		if err != nil {

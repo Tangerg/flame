@@ -1,0 +1,367 @@
+//go:build unix
+
+package main
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/uitest/ptytest"
+)
+
+func shellGate(t *testing.T, workspace, gate string) func() {
+	t.Helper()
+	if err := exec.CommandContext(t.Context(), "mkfifo", filepath.Join(workspace, gate)).Run(); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "/bin/sh", "-c", "printf 'continue\\n' > \"$1\"", "release", gate)
+		cmd.Dir = workspace
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("release %s: %v", gate, err)
+		}
+	}
+}
+
+func TestInteractiveFollowForegroundShell(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	advance := shellGate(t, hosted.workspace, "advance")
+	finish := shellGate(t, hosted.workspace, "finish")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 23}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "follow the build log\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Build the workspace", "1. Allow once")
+	writeTerminalInput(t, session, "\r")
+	screen := waitForVisibleTerminalText(t, session, "compile running", "link ready", "进度 25%", "[1 tool]", "enter queue", "f9 live")
+	rows := strings.Join(screen.Rows(), "\n")
+	for _, unwanted := range []string{"[32m", "obsolete progress", "discarded"} {
+		if strings.Contains(rows, unwanted) {
+			t.Fatalf("terminal control data or replaced progress was displayed: %s", rows)
+		}
+	}
+	writeTerminalInput(t, session, "preserve my draft")
+	screen = waitForVisibleTerminalText(t, session, "preserve my draft", "[1 tool]")
+	clickTerminalLabel(t, session, screen, "[1 tool]")
+	screen = waitForVisibleTerminalText(t, session, "Reader", "stage 36", "进度 25%", "r details")
+	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "compile queued") || strings.Contains(rows, "link pending") {
+		t.Fatalf("redrawing two progress rows left obsolete output: %s", rows)
+	}
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "preserve my draft", "f9 live")
+	writeTerminalInput(t, session, "\x1b[20~")
+	waitForVisibleTerminalText(t, session, "Reader", "进度 25%", "100%", "running")
+	writeTerminalInput(t, session, "\x1b[H")
+	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
+	writeTerminalInput(t, session, "v")
+	waitForVisibleTerminalText(t, session, "enter quote")
+	advance()
+	waitForVisibleTerminalText(t, session, "stage 01", "paused")
+	writeTerminalInput(t, session, "\x1b[27u")
+	screen = waitForVisibleTerminalText(t, session, "stage 01", "follow", "v select")
+	clickTerminalLabel(t, session, screen, "follow")
+	screen = waitForVisibleTerminalText(t, session, "stage 36", "compile finished", "link running", "进度 75%", "100%")
+	for _, stale := range []string{"进度 25%", "compile running", "link ready"} {
+		if strings.Contains(strings.Join(screen.Rows(), "\n"), stale) {
+			t.Fatalf("progress update left stale output %q", stale)
+		}
+	}
+	finish()
+	waitForVisibleTerminalText(t, session, "Reader", "built 36 targets", "done")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "Command · Build the workspace", "Arguments")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "built 36 targets", "branch completed", "preserve my draft", "enter send")
+	for _, block := range readPTYSession(t, connection).Transcript {
+		if tool := block.Tool; tool != nil && tool.Name == "shell" {
+			if strings.Count(tool.Output, "stage 36") != 1 || !strings.Contains(tool.Output, "\r\x1b[32m进度 25%") {
+				t.Fatalf("original command log changed: %q", tool.Output)
+			}
+			quitInteractiveSession(t, session)
+			return
+		}
+	}
+	t.Fatal("approved shell result missing from the conversation")
+}
+
+func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	// Drop only the reader's first connection, leaving the Run and the
+	// Runtime event stream intact. Hold recovery until the worker progresses.
+	target, err := url.Parse(hosted.endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) }}
+	var follows atomic.Int32
+	disconnect := make(chan context.CancelFunc, 1)
+	reconnect := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Header.Get("X-Method") == "sessions.shells.subscribe" {
+			if follows.Add(1) == 1 {
+				ctx, cancel := context.WithCancel(req.Context())
+				defer cancel()
+				disconnect <- cancel
+				req = req.WithContext(ctx)
+			} else {
+				select {
+				case <-req.Context().Done():
+					return
+				case <-reconnect:
+				}
+			}
+		}
+		proxy.ServeHTTP(w, req)
+	}))
+	t.Cleanup(server.Close)
+	hosted.endpoint = server.URL
+	split := shellGate(t, hosted.workspace, "split")
+	advance := shellGate(t, hosted.workspace, "advance")
+	finish := shellGate(t, hosted.workspace, "finish")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 22}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "follow through handoff\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Compile the workspace")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "builder ready", "f9 live")
+	writeTerminalInput(t, session, "keep draft\x1b[20~")
+	waitForVisibleTerminalText(t, session, "Reader", "builder ready", "running")
+	waitForVisibleTerminalText(t, session, "Reader", "builder ready", "background", "s stop")
+	split()
+	waitForVisibleTerminalText(t, session, "Reader", "phase ", "s stop")
+	select {
+	case cancel := <-disconnect:
+		cancel()
+	default:
+		t.Fatal("reader did not attach to the live shell")
+	}
+	waitForVisibleTerminalText(t, session, "builder ready", "reconnecting")
+	advance()
+	close(reconnect)
+	waitForVisibleTerminalText(t, session, "Reader", "phase 中文 builder linked", "r details")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "Compile the workspace", "Arguments", "r output")
+	finish()
+	writeTerminalInput(t, session, "r")
+	screen := waitForVisibleTerminalText(t, session, "Reader", "builder done", "exit 0")
+	if calls := follows.Load(); calls != 2 {
+		t.Fatalf("expected one subscription and one recovery, got %d", calls)
+	}
+	for _, line := range []string{"builder ready", "builder linked", "builder done"} {
+		if strings.Count(strings.Join(screen.Rows(), "\n"), line) != 1 {
+			t.Fatalf("lost or duplicated output after handoff: %v", screen.Rows())
+		}
+	}
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "branch completed", "keep draft", "enter send")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	other := observePTYRuntime(t, hosted.endpoint)
+	release := shellGate(t, hosted.workspace, "release")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 23}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "watch the background job\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "watcher ready", "background · /shells", "branch completed", "enter send")
+	writeTerminalInput(t, session, "/shells\r")
+	waitForVisibleTerminalText(t, session, "Session shells", "watcher", "running")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Reader", "watcher ready", "running")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "enter send")
+	writeTerminalInput(t, session, "keep draft\x1b[20~")
+	waitForVisibleTerminalText(t, session, "Session shells", "watcher", "running")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "keep draft", "enter send")
+	writeTerminalInput(t, session, "\x1b[20~")
+	waitForVisibleTerminalText(t, session, "Session shells", "watcher", "running")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Reader", "watcher ready", "running", "s stop")
+	writeTerminalInput(t, session, "s")
+	waitForVisibleTerminalText(t, session, "Stop background shell", "Cancel")
+	release()
+	screen := waitForVisibleTerminalText(t, session, "Reader", "watcher finished", "exit 9", "d release")
+	if strings.Count(strings.Join(screen.Rows(), "\n"), "watcher ready") != 1 {
+		t.Fatal("the original log was lost or appended twice while following the retained process")
+	}
+	writeTerminalInput(t, session, "d")
+	waitForVisibleTerminalText(t, session, "Release shell log", "Cancel")
+	sessionID := readPTYSession(t, other).Session.ID
+	shells, err := other.ListSessionShells(t.Context(), sessionID)
+	if err != nil || len(shells) != 1 {
+		t.Fatalf("second client could not find the log: %+v %v", shells, err)
+	}
+	if err := other.ReleaseSessionShell(t.Context(), protocol.SessionShellRequest{SessionID: sessionID, ShellID: shells[0].ID}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, session, "Reader", "released", "watcher finished")
+	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "d release") || strings.Contains(rows, "Release shell log") {
+		t.Fatalf("stale release action after another client discarded the log: %s", rows)
+	}
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "keep draft", "enter send")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveShellListTracksExit(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	release := shellGate(t, hosted.workspace, "release")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "watch the background job\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "watcher ready", "enter send", "[1 shell]")
+	writeTerminalInput(t, session, "report")
+	status := waitForVisibleTerminalText(t, session, "report", "[1 shell]")
+	clickTerminalLabel(t, session, status, "[1 shell]")
+	waitForVisibleTerminalText(t, session, "Session shells", "running", "watcher")
+	writeTerminalInput(t, session, "watcheR")
+	waitForVisibleTerminalText(t, session, "watcheR", "enter read log", "ctrl+r running only")
+	writeTerminalInput(t, session, "\x12")
+	waitForVisibleTerminalText(t, session, "watcheR", "ctrl+r show all", "1 running")
+	release()
+	waitForVisibleTerminalText(t, session, "watcheR", "No running shells", "ctrl+r show all")
+	writeTerminalInput(t, session, "\x12")
+	waitForVisibleTerminalText(t, session, "watcheR", "0 running", "exit 9")
+	writeTerminalInput(t, session, "\r")
+	screen := waitForVisibleTerminalText(t, session, "watcher finished", "exit 9", "r details", "b list")
+	clickTerminalLabel(t, session, screen, "b list")
+	waitForVisibleTerminalText(t, session, "watcheR", "exit 9", "enter read log")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "watcher finished", "r details")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "Command", "read -r line", "r output")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "watcher finished", "v select")
+	writeTerminalInput(t, session, "v")
+	waitForVisibleTerminalText(t, session, "enter quote")
+	writeTerminalInput(t, session, "\r")
+	screen = waitForVisibleTerminalText(t, session, "report", "> watcher ready", "enter send")
+	if strings.Contains(strings.Join(screen.Rows(), "\n"), "[1 shell]") {
+		t.Fatal("the finished command still appears as running")
+	}
+	writeTerminalInput(t, session, "\x1f")
+	waitForVisibleTerminalText(t, session, "report", "enter send")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "inspect a paged build\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Collect build stages")
+	writeTerminalInput(t, session, "\r")
+	screen := waitForVisibleTerminalText(t, session, "received bounded preview", "enter send")
+	var found bool
+	for _, block := range readPTYSession(t, connection).Transcript {
+		if tool := block.Tool; tool != nil && tool.Name == "shell" {
+			found = tool.ExitCode != nil && *tool.ExitCode == 7 && tool.OutputPage != nil &&
+				tool.OutputPage.HasMore && tool.OutputPage.ShellID != "" && strings.Contains(tool.Output, "stage 2048")
+		}
+	}
+	if !found {
+		t.Fatalf("model offload lost the recorded command page, process status or handle: %v", screen.Rows())
+	}
+	screen = waitForVisibleTerminalText(t, session, "stage 4096", "more output", "exit 7")
+	clickTerminalLabel(t, session, screen, "stage 4096")
+	waitForVisibleTerminalText(t, session, "Reader", "stage 4100", "exit 7", "d release")
+	writeTerminalInput(t, session, "\x1b[H")
+	waitForVisibleTerminalText(t, session, "stage 0001")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "Reading", "stage 4096", "exit 7")
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "enter send")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveControlRetainedShell(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	shellGate(t, hosted.workspace, "release")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "watch the background job\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "watcher ready", "branch completed", "enter send")
+	snapshot := readPTYSession(t, connection)
+	list := func() []protocol.SessionShell {
+		t.Helper()
+		shells, err := connection.ListSessionShells(t.Context(), snapshot.Session.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return shells
+	}
+	shells := list()
+	if len(shells) != 1 || shells[0].Exit != nil {
+		t.Fatalf("expected a running watcher: %+v", shells)
+	}
+	id := shells[0].ID
+	if err := session.Resize(ptytest.Size{Cols: 40, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "next build\x1b[20~")
+	waitForVisibleTerminalText(t, session, "Session shells", "1 running")
+	writeTerminalInput(t, session, "\r")
+	screen := waitForVisibleTerminalText(t, session, "Reader", "watcher ready", "s stop", "live")
+	clickTerminalLabel(t, session, screen, "s stop")
+	waitForVisibleTerminalText(t, session, "Stop background shell", id, "Cancel", "Stop process")
+	writeTerminalInput(t, session, "\rr")
+	waitForVisibleTerminalText(t, session, "Command", "r output")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "watcher ready", "s stop")
+	if current := list(); len(current) != 1 || current[0].Exit != nil {
+		t.Fatalf("default confirmation stopped the watcher: %+v", current)
+	}
+	writeTerminalInput(t, session, "s")
+	waitForVisibleTerminalText(t, session, "Stop background shell", id)
+	writeTerminalInput(t, session, "\x1b[B\r")
+	screen = waitForVisibleTerminalText(t, session, "watcher ready", "stopped", "d release")
+	if current := list(); len(current) != 1 || current[0].ID != id || current[0].Exit == nil || !current[0].Exit.Killed {
+		t.Fatalf("stop did not retain the original log: %+v", current)
+	}
+	clickTerminalLabel(t, session, screen, "d release")
+	waitForVisibleTerminalText(t, session, "Release shell log", id, "Cancel")
+	writeTerminalInput(t, session, "\x03r")
+	waitForVisibleTerminalText(t, session, "Command", "r output")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "watcher ready", "d release")
+	writeTerminalInput(t, session, "d")
+	waitForVisibleTerminalText(t, session, "Release shell log", id)
+	if err := session.Resize(ptytest.Size{Cols: 100, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, id, "Discard the retained log for all clients?")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	screen = waitForVisibleTerminalText(t, session, "next build", "watcher ready", "enter send")
+	if current := list(); len(current) != 0 {
+		t.Fatalf("released watcher is still listed: %+v", current)
+	}
+	clickTerminalLabel(t, session, screen, "watcher ready")
+	waitForVisibleTerminalText(t, session, "Reader", "watcher ready", "recorded page", "r details")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "Reading", "next build")
+	quitInteractiveSession(t, session)
+}

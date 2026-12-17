@@ -23,8 +23,21 @@ type transcriptEntry struct {
 	origin  entryOrigin
 }
 
-func (e *transcriptEntry) disclosure() entryDisclosure {
+func (e *transcriptEntry) disclosure(width int) entryDisclosure {
+	state := e.foldState()
+	if block, ok := e.content.(*markdownBlock); ok && block.previewRows(max(1, width-e.body(width).Left)) > 0 {
+		return disclosureCollapsed
+	}
+	if state.automatic() || state == disclosureSearching {
+		return disclosureExpanded
+	}
+	return state
+}
+
+func (e *transcriptEntry) foldState() entryDisclosure {
 	switch block := e.content.(type) {
+	case *userMessageBlock:
+		return block.details
 	case *markdownBlock:
 		return block.details
 	case *toolBlock:
@@ -39,10 +52,12 @@ func (e *transcriptEntry) disclosure() entryDisclosure {
 }
 
 func (e *transcriptEntry) setDisclosure(next entryDisclosure) bool {
-	if before := e.disclosure(); next == disclosureFixed || before == disclosureFixed || next == before {
+	if before := e.foldState(); next == disclosureFixed || before == disclosureFixed || next == before {
 		return false
 	}
 	switch block := e.content.(type) {
+	case *userMessageBlock:
+		block.details = next
 	case *markdownBlock:
 		block.details = next
 	case *toolBlock:

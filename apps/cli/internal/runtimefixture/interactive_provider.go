@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The test releases the second chunk only once the first is visible and folded.
+// The test releases the second chunk after interacting with the first.
 func StreamReasoning(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		serveModelTurn(w, r, func(request modelRequest) (modelTurn, bool) {
@@ -18,7 +18,14 @@ func StreamReasoning(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
 				return modelTurn{}, false
 			}
 			w.Header().Set(headerContentType, "text/event-stream")
-			for index, chunk := range []string{"Inspecting", " the changes"} {
+			first := "Inspecting"
+			for _, message := range request.Messages {
+				if message.Role == wireRoleUser && strings.Contains(string(message.Content), "trace a long investigation") {
+					first = "Initial evidence\n\n" + strings.Repeat("- Reviewing the previous result and checking 中文换行\n", 12) + "\nInspecting"
+					break
+				}
+			}
+			for index, chunk := range []string{first, " the changes"} {
 				if index > 0 {
 					select {
 					case <-resume:
@@ -99,6 +106,13 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{calls: []modelCall{{"plan_probe", "set_plan", `{"steps":[{"description":"Review the notes","status":"pending"}]}`}}}, true
 			case message.Role == wireRoleTool && message.ToolCallID == "plan_probe":
 				return modelTurn{calls: []modelCall{{"exit_probe", "exit_plan_mode", `{"revision":1}`}}}, true
+			case message.Role == wireRoleTool && message.ToolCallID == "find_value":
+				return modelTurn{calls: []modelCall{{"rename_value", "edit", `{"path":"sample.go","old_string":"OldValue","new_string":"NewValue","replace_all":true}`}}}, true
+			case message.Role == wireRoleTool && message.ToolCallID == "long_output":
+				if strings.Contains(content, "read_tool_result") && !strings.Contains(content, "stage 2048") {
+					return modelTurn{content: "received bounded preview"}, true
+				}
+				return modelTurn{content: "unexpected provider payload"}, true
 			case message.Role == wireRoleTool:
 				if message.ToolCallID == "shell_branch" || message.ToolCallID == "question_branch" {
 					return modelTurn{content: "review completed"}, true
@@ -108,6 +122,9 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				continue
 			case strings.Contains(content, "run after cancellation"):
 				return modelTurn{content: "input received"}, true
+			case strings.Contains(content, "show the release checklist"):
+				return modelTurn{content: "## Checklist\n\n" + strings.Repeat("Check the release notes.\n\n\n\n", 8) +
+					"```text\nskip first\nitem 你好\nitem two\nskip last\n```"}, true
 			case strings.Contains(content, "propose a read-only plan"):
 				return modelTurn{calls: []modelCall{{"enter_probe", "enter_plan_mode", "{}"}}}, true
 			case strings.Contains(content, "exercise a long session plan"):
@@ -116,6 +133,18 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{calls: []modelCall{{"print_name", "shell", `{"command":"printf '%s' mkfs","description":"Print the tool name"}`}}}, true
 			case strings.Contains(content, "exercise the shell branch"):
 				return modelTurn{calls: []modelCall{{"shell_check", "shell", `{"command":"printf original","description":"Run contract checks"}`}}}, true
+			case strings.Contains(content, "watch the background job"):
+				return modelTurn{calls: []modelCall{{"watch_log", "shell", `{"command":"printf 'watcher %s\\n' ready; read -r line < release; printf 'watcher %s\\n' finished; exit 9","description":"Start the build watcher","auto_background_after_seconds":1}`}}}, true
+			case strings.Contains(content, "inspect a paged build"):
+				return modelTurn{calls: []modelCall{{"long_output", "shell", `{"command":"awk 'BEGIN {for (i=1; i<=4100; i++) printf \"stage %04d %052d\\n\", i, 0}'\nexit 7","description":"Collect build stages"}`}}}, true
+			case strings.Contains(content, "follow through handoff"):
+				return modelTurn{calls: []modelCall{{"handoff", "shell", `{"command":"printf 'builder %s\\n' ready; read -r line < split; printf 'phase \\344\\270'; read -r line < advance; printf '\\255文 builder %s\\n' linked; read -r line < finish; printf 'builder %s\\n' done","description":"Compile the workspace","auto_background_after_seconds":3}`}}}, true
+			case strings.Contains(content, "follow the build log"):
+				return modelTurn{calls: []modelCall{{"build_log", "shell", `{"command":"i=1; while [ $i -le 36 ]; do printf 'stage %02d\\n' $i; i=$((i+1)); done\nprintf 'compile %s\\nlink %s\\n\\033[2A\\r\\033[2Kcompile %s\\n\\033[2Klink %s\\n' queued pending running ready\nprintf 'obsolete progress\\r\\033[32m进度 %d%%\\033[0m\\033[K\\033]52;c;discarded\\007' 25 >&2\nread -r line < advance\nprintf '\\033[2A\\r\\033[2Kcompile %s\\n\\033[2Klink %s\\n' finished running\nprintf '\\r\\033[36m进度 %d%%\\033[0m\\r\\n' 75\nread -r line < finish\nprintf 'built %d targets\\n' 36","description":"Build the workspace"}`}}}, true
+			case strings.Contains(content, "inspect proposed rename"):
+				return modelTurn{calls: []modelCall{{"find_value", "grep", `{"pattern":"OldValue","path":"sample.go"}`}}}, true
+			case strings.Contains(content, "inspect a long command"):
+				return modelTurn{calls: []modelCall{{"long_check", "shell", `{"command":"printf 'opened\\n'\n` + strings.Repeat(`# review step\n`, 22) + `printf 'first\\nsecond\\nthird\\nlast result\\n'\nexit 7","description":"Check all stages"}`}}}, true
 			case strings.Contains(content, "exercise the question branch"):
 				return modelTurn{calls: []modelCall{{"questions", "ask_user", `{"questions":[{"question":"Describe intent"},{"question":"Choose platform","options":[{"label":"Linux"},{"label":"Darwin"}]},{"question":"Choose checks","options":[{"label":"Unit"},{"label":"Integration"}],"multi_select":true}]}`}}}, true
 			case strings.Contains(content, "interrupt review"):

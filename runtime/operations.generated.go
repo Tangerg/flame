@@ -14,8 +14,8 @@ func (r *Runtime) Discover(ctx context.Context, options protocol.CallOptions) (*
 func (r *Runtime) ListSessionShells(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.List[protocol.SessionShell], error) {
 	return r.invoke[protocol.GetSessionRequest, *protocol.List[protocol.SessionShell]](ctx, delivery.Name("sessions.shells.list"), request, options.Metadata())
 }
-func (r *Runtime) ReadSessionShell(ctx context.Context, request protocol.ReadSessionShellRequest, options protocol.CallOptions) (*protocol.SessionShellOutput, error) {
-	return r.invoke[protocol.ReadSessionShellRequest, *protocol.SessionShellOutput](ctx, delivery.Name("sessions.shells.read"), request, options.Metadata())
+func (r *Runtime) SubscribeSessionShell(ctx context.Context, request protocol.ReadSessionShellRequest, options protocol.SubscriptionOptions) (*protocol.SessionShellRequest, iter.Seq2[protocol.SessionShellOutput, error], error) {
+	return r.invokeStream[protocol.ReadSessionShellRequest, *protocol.SessionShellRequest, protocol.SessionShellOutput](ctx, delivery.Name("sessions.shells.subscribe"), request, options.Metadata())
 }
 func (r *Runtime) StopSessionShell(ctx context.Context, request protocol.SessionShellRequest, options protocol.CallOptions) error {
 	return r.invokeAck[protocol.SessionShellRequest](ctx, delivery.Name("sessions.shells.stop"), request, options.Metadata())

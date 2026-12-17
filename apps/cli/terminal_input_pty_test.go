@@ -67,6 +67,16 @@ func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func submittedUserTexts(snapshot conversation.SessionSnapshot) []string {
+	var messages []string
+	for _, block := range snapshot.Transcript {
+		if block.Kind == conversation.BlockUser {
+			messages = append(messages, block.Text)
+		}
+	}
+	return messages
+}
+
 func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	local := t.TempDir()
 	const contents = "structured attachment evidence"
@@ -118,14 +128,19 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "see @brief.md note!", "enter send")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "input received", "complete", "enter send")
-	var messages []string
-	for _, block := range readPTYSession(t, connection).Transcript {
-		if block.Kind == conversation.BlockUser {
-			messages = append(messages, block.Text)
-		}
-	}
+	messages := submittedUserTexts(readPTYSession(t, connection))
 	if len(messages) != 1 || !strings.Contains(messages[0], "see note!") || strings.Count(messages[0], contents) != 1 {
 		t.Fatalf("Runtime received %q", messages)
+	}
+	writeTerminalInput(t, session, "\t\x1b[1;2D")
+	waitForVisibleTerminalText(t, session, "Reuse text", "tab prompt")
+	writeTerminalInput(t, session, "\x1bu")
+	waitForVisibleTerminalText(t, session, "❯ see note!", "enter send")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Ask flame", "complete", "enter send")
+	messages = submittedUserTexts(readPTYSession(t, connection))
+	if len(messages) != 2 || messages[1] != "see note!" {
+		t.Fatalf("reusing a prompt must leave the file behind, got %q", messages)
 	}
 	quitInteractiveSession(t, session)
 }
@@ -166,6 +181,31 @@ func TestInteractiveRepeatCannotConfirmQuitOrCancelRun(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveSelectionEditsCannotSendTheDraft(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "keep old\x1b[1;4D")
+	waitForVisibleTerminalText(t, session, "enter replace with newline", "esc deselect")
+	writeTerminalInput(t, session, "\r新行")
+	waitForVisibleTerminalText(t, session, "keep", "新行", "enter send")
+	writeTerminalInput(t, session, "\x1b[97;9u")
+	waitForVisibleTerminalText(t, session, "esc deselect")
+	writeTerminalInput(t, session, "replacement")
+	waitForVisibleTerminalText(t, session, "❯ replacement", "enter send")
+	writeTerminalInput(t, session, "\x1b[122;9u")
+	waitForVisibleTerminalText(t, session, "keep", "新行")
+	writeTerminalInput(t, session, "\x1b[122;10u")
+	waitForVisibleTerminalText(t, session, "❯ replacement")
+	writeTerminalInput(t, session, "\x1b[1;2D\x1b[C!\r")
+	waitForVisibleTerminalText(t, session, "input received", "complete", "enter send")
+	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.endpoint)))
+	if len(prompts) != 1 || prompts[0] != "replacement!" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.endpoint)
@@ -175,7 +215,10 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[200~ANCHOR first\n"+strings.Repeat("padding row\n", 44)+"ANCHOR second\x1b[201~")
 	waitForVisibleTerminalText(t, session, "ANCHOR second")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "input received", "complete", "enter send")
+	preview := waitForVisibleTerminalText(t, session, "input received", "complete", "enter send", "46 lines", "ANCHOR first")
+	if strings.Contains(strings.Join(preview.Rows(), "\n"), "ANCHOR second") {
+		t.Fatal("long prompt obscured the reply instead of showing a preview")
+	}
 	id := readPTYSession(t, connection).Session.ID
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
@@ -186,21 +229,37 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
 	writeTerminalInput(t, session, "\x1fANCHOR\r")
-	waitForVisibleTerminalText(t, session, "2 matches for", "ANCHOR first")
-	writeTerminalInput(t, session, "\x1bOR")
+	search := waitForVisibleTerminalText(t, session, "2 matches for", "ANCHOR first", "↓ next")
+	clickTerminalLabel(t, session, search, "↓ next")
 	waitForVisibleTerminalText(t, session, "match 2/2", "ANCHOR second")
+	writeTerminalInput(t, session, "\tv")
+	waitForVisibleTerminalText(t, session, "Reader", "match 2/2", "ANCHOR second")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "tab prompt", "ANCHOR second")
+	writeTerminalInput(t, session, "\t")
 	env := append(terminalTestEnvironment(t, nil), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.endpoint)
 	runTestBinary(t, binary, env, "run", "--session", id, "ANCHOR third")
 	waitForVisibleTerminalText(t, session, "3 matches for", "ANCHOR second")
 	writeTerminalInput(t, session, "\x1bOR")
 	waitForVisibleTerminalText(t, session, "match 3/3", "ANCHOR third")
+	pinned := waitForVisibleTerminalText(t, session, "↑ You  ANCHOR first", "ANCHOR second")
+	clickTerminalLabel(t, session, pinned, "↑ You")
+	jumped := waitForVisibleTerminalText(t, session, "Reuse text", "ANCHOR first", "tab prompt")
+	if strings.Contains(strings.Join(jumped.Rows(), "\n"), "ANCHOR second") {
+		t.Fatal("the pinned prompt did not jump back to the start of its turn")
+	}
 	writeTerminalInput(t, session, "\x1bOR")
 	waitForVisibleTerminalText(t, session, "match 1/3", "ANCHOR first")
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
 	// The next-match key can arrive before the initial scan has finished.
 	writeTerminalInput(t, session, "padding row\r\x1bOR")
-	waitForVisibleTerminalText(t, session, "match 2/44")
+	search = waitForVisibleTerminalText(t, session, "match 2/44", "esc clear")
+	clickTerminalLabel(t, session, search, "esc clear")
+	restored := waitForVisibleTerminalText(t, session, "search cleared", "46 lines", "ANCHOR third")
+	if strings.Contains(strings.Join(restored.Rows(), "\n"), "ANCHOR second") {
+		t.Fatal("clearing search left the long prompt expanded")
+	}
 	quitInteractiveSession(t, session)
 }
 
@@ -437,15 +496,31 @@ func TestInteractiveMultilineDraftSurvivesStashChoiceAndTurnJump(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "Reader", "older draft")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "tab prompt")
-	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint))
-	var prompts []string
-	for _, block := range snapshot.Transcript {
-		if block.Kind == conversation.BlockUser {
-			prompts = append(prompts, block.Text)
-		}
-	}
+	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.endpoint)))
 	if len(prompts) != 2 || prompts[0] != "first line\nsecond line" || prompts[1] != "older draft" {
 		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveSuggestionOnlySubmitsAcceptedText(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 22}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "Review 你好 👩‍💻\r")
+	waitForVisibleTerminalText(t, s, "input received", "complete", "enter send")
+	writeTerminalInput(t, s, "Review 你")
+	waitForVisibleTerminalText(t, s, "❯ Review 你好 👩‍💻  [right]")
+	writeTerminalInput(t, s, "\x1b[C!")
+	waitForVisibleTerminalText(t, s, "❯ Review 你好 👩‍💻!")
+	writeTerminalInput(t, s, "\x1f\x1f")
+	waitForVisibleTerminalText(t, s, "❯ Review 你好 👩‍💻  [right]")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "complete", "Ask flame", "enter send")
+	prompts := submittedUserTexts(readPTYSession(t, connection))
+	if len(prompts) != 2 || prompts[1] != "Review 你" {
+		t.Fatalf("prompt history included an unaccepted completion: %q", prompts)
 	}
 	quitInteractiveSession(t, s)
 }

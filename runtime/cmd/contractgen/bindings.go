@@ -146,7 +146,7 @@ func writeGoClientMetadata(remote string, metas []delivery.MethodMeta) error {
 	fmt.Fprintf(&body, "headerIdempotencyKey = %q\nheaderIdempotencyNamespace = %q\nheaderLastEventID = %q\nheaderRequestID = %q\nheaderMethod = %q\n",
 		httpContract.Headers.IdempotencyKey, httpContract.Headers.IdempotencyNamespace,
 		httpContract.Headers.LastEventID, httpContract.Headers.RequestID, httpContract.Headers.Method)
-	fmt.Fprintf(&body, "notificationRunEvent = %q\nnotificationRuntimeEvent = %q\nnotificationPluginStream = %q\n)\n", dispatch.NotificationRunEvent, dispatch.NotificationRuntimeEvent, dispatch.NotificationPluginStream)
+	fmt.Fprintf(&body, "notificationRunEvent = %q\nnotificationRuntimeEvent = %q\nnotificationPluginStream = %q\nnotificationShellOutput = %q\n)\n", dispatch.NotificationRunEvent, dispatch.NotificationRuntimeEvent, dispatch.NotificationPluginStream, dispatch.NotificationShellOutput)
 	return writeGoProjection(remote, "metadata.generated.go", body.String())
 }
 

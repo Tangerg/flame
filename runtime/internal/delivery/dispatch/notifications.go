@@ -10,6 +10,7 @@ const notificationNamespace = "notifications."
 const (
 	NotificationRunEvent     = notificationNamespace + "run.event"
 	NotificationRuntimeEvent = notificationNamespace + "runtime.event"
+	NotificationShellOutput  = notificationNamespace + "shell.output"
 	NotificationPluginStream = notificationNamespace + "plugin.stream"
 )
 
@@ -49,6 +50,9 @@ func frameOperationEvent(event any) (StreamFrame, bool) {
 		return runEventToFrame(typed)
 	case protocol.RuntimeEvent:
 		return runtimeEventToFrame(typed)
+	case protocol.SessionShellOutput:
+		notification, err := protocol.NewRPCNotification(NotificationShellOutput, typed)
+		return StreamFrame{Notification: notification}, err == nil
 	case protocol.PluginStreamEvent:
 		notification, err := protocol.NewRPCNotification(NotificationPluginStream, typed)
 		return StreamFrame{Notification: notification}, err == nil

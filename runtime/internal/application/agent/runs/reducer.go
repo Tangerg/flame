@@ -161,6 +161,8 @@ func (r *reducer) reduceFact(ev ExecutionFact) (factReduction, error) {
 		return r.streamDelta("text", r.appendText, e.Text)
 	case ReasoningDelta:
 		return r.streamDelta(reasoningStream, r.appendReasoning, e.Text)
+	case ToolOutputDelta:
+		return r.streamToolOutput(e)
 	case ModelCallStarted:
 		return r.startModelCall(e)
 	case ModelCallCompleted:

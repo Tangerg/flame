@@ -31,6 +31,26 @@ func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, custo
 	if !ok || key.Transition != input.Press {
 		return false
 	}
+	if p.approval != nil && p.approvalPane.form != nil && form == p.approvalPane.form.Controller() {
+		scroll := p.approvalPane.view.Controller().Scroll()
+		switch {
+		case key.Is(input.PageUp, 0):
+			scroll.Pages(-1)
+			return true
+		case key.Is(input.PageDown, 0):
+			scroll.Pages(1)
+			return true
+		case key.Is(input.Home, input.Ctrl):
+			scroll.ToTop()
+			return true
+		case key.Is(input.End, input.Ctrl):
+			scroll.ToBottom()
+			return true
+		case key.IsRune('r', input.Ctrl) && form.Focused() == p.approvalPane.choice && p.approvalOverride != nil:
+			p.reviewArguments(nil)
+			return true
+		}
+	}
 	if action, _ := form.Keys().ActionFor(key); action == reviewDetails {
 		p.showReviewDetails()
 		return true

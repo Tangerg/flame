@@ -67,6 +67,12 @@ func (t *transcriptView) begin(block conversation.Block) error {
 		return err
 	}
 	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.glyphs, t.look, speaker, block.Kind)}
+	if block.Kind == conversation.BlockReasoning {
+		live.block.details = disclosureStreaming
+		if t.search.Query() != "" {
+			live.block.details = disclosureStreamingSearch
+		}
+	}
 	if err := document.Append([]byte(block.Text)); err != nil {
 		return err
 	}
@@ -98,6 +104,7 @@ func (live *liveText) prepare(snapshot content.SourceSnapshot) error {
 	// The next frame inherits the reader's folding choice. Only the owner is
 	// mutable, so later input cannot change rows already published to Oolong.
 	next := *live.block
+	next.streaming = !snapshot.Final()
 	prepared := snapshot.Prepare(context.Background(), func(ctx context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
 		next.setSource(ctx, source)
 		return &transcriptEntry{content: &next}, next.diagnostic
@@ -106,6 +113,9 @@ func (live *liveText) prepare(snapshot content.SourceSnapshot) error {
 		return err
 	}
 	*live.block = next
+	if live.onChange != nil {
+		live.onChange()
+	}
 	return nil
 }
 
@@ -145,6 +155,14 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 	if err := live.document.Finish(block.Text); err != nil {
 		return err
 	}
+	if live.block.details.automatic() {
+		live.block.details = disclosureCollapsed
+		if t.keepsSelection() || block.Status == conversation.BlockStatusIncomplete {
+			live.block.details = disclosureExpanded
+		} else if t.search.Query() != "" {
+			live.block.details = disclosureSearching
+		}
+	}
 	if err := live.prepare(live.document.Snapshot()); err != nil {
 		return err
 	}
@@ -161,6 +179,9 @@ func (t *transcriptView) rejectLivePresentation() {
 	for id, live := range t.textStreams {
 		if err := live.document.End(context.Canceled); err != nil {
 			panic(err)
+		}
+		if live.block.details.automatic() {
+			live.block.details = disclosureExpanded
 		}
 		if err := live.prepare(live.document.Snapshot()); err != nil {
 			panic(err)

@@ -16,6 +16,7 @@ type executionScope struct {
 	target       runs.ExecutionScope
 	capabilities run.Capabilities
 	model        modelCallScope
+	toolOutput   func(string) bool
 }
 
 // A new scope carries caller provenance through the parent context, but its
@@ -33,6 +34,16 @@ func WithRunScope(ctx context.Context, target runs.ExecutionScope, capabilities 
 func currentScope(ctx context.Context) executionScope {
 	scope, _ := ctx.Value(scopeKey{}).(executionScope)
 	return scope
+}
+
+func WithToolOutput(ctx context.Context, publish func(string) bool) context.Context {
+	scope := currentScope(ctx)
+	scope.toolOutput = publish
+	return context.WithValue(ctx, scopeKey{}, scope)
+}
+
+func ToolOutput(ctx context.Context) func(string) bool {
+	return currentScope(ctx).toolOutput
 }
 
 func RunCapabilities(ctx context.Context) run.Capabilities {
