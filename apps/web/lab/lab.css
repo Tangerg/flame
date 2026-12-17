@@ -16,6 +16,5 @@ html[data-lab-document="gallery"] #root {
   margin: 0;
 }
 .lab-preview-island {
-  user-select: text;
   pointer-events: auto;
 }

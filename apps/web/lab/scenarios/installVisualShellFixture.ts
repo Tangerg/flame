@@ -3,7 +3,7 @@ import { type VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
 import { type FlameClient, type Session } from "@flame/runtime-client";
 import { createElement, useMemo, useRef } from "react";
-import { type ClientCommand, type PluginComponentProps } from "@flame/component-sdk";
+import type { ClientCommand, PluginComponent, PluginComponentProps } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { SessionSearch } from "../../../../plugins/session-search/component/component";
 import searchDeclaration from "../../../../plugins/session-search/package/io.github.tangerg.flame/declaration.json";
@@ -204,11 +204,12 @@ function sessionActionsPlugin(runtimeClient: () => FlameClient, longTitle: boole
         localizedTitles: longTitle
           ? { ...entry.localizedTitles, zh: "为跨工作区运营与记录审查重新命名当前会话" }
           : entry.localizedTitles,
-        component: ({ session }) =>
+        component: ({ session, input }) =>
           createElement(InstalledSessionActionComponent, {
             ...sources,
-            entry: RenameSession,
+            entry: RenameSession as PluginComponent,
             session,
+            input,
           }),
       });
     },

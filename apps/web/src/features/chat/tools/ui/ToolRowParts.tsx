@@ -86,7 +86,11 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
 export function ToolFailureLine({ model }: { model: ToolCardModel }) {
   if (model.error === undefined) return null;
   return (
-    <p data-slot="tool-error" {...stylex.props(styles.failureLine, styles.preWrap, typeStep.uiSm)}>
+    <p
+      data-slot="tool-error"
+      data-copyable=""
+      {...stylex.props(styles.failureLine, styles.preWrap, typeStep.uiSm)}
+    >
       {model.error}
     </p>
   );
@@ -103,6 +107,7 @@ export function ToolActionFailureLine({
   return (
     <p
       data-slot="tool-action-error"
+      data-copyable=""
       role="alert"
       aria-describedby={summaryId}
       {...stylex.props(styles.failureLine, styles.preWrap, typeStep.uiSm)}

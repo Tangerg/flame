@@ -11,7 +11,7 @@ import {
   ChoiceList,
   ChoiceOption,
 } from "@flame/ui";
-import { color, space, type } from "@flame/ui/tokens.stylex";
+import { color, space, type, weight } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { isErrorType } from "@flame/runtime-client";
 import type { SessionForkPreview, TaskWorktree } from "@flame/runtime-client/wire";
@@ -23,6 +23,7 @@ import { rpcErrorText } from "@/lib/rpcErrors";
 
 const styles = stylex.create({
   option: { display: "grid", minWidth: 0, gap: space.s0_5 },
+  label: { color: color.foreground, fontWeight: weight.medium },
   description: { color: color.muted },
   destination: { display: "grid", gap: space.s2, minWidth: 0 },
   path: { display: "block", overflowWrap: "anywhere", userSelect: "text" },
@@ -53,6 +54,7 @@ export function SessionForkDialog({
   const available = useRuntimeCommandsAvailable();
   const canUseWorktrees = useRuntimeCapability("git") && workspacePath.length > 0;
   const [choice, setChoice] = useState<Location>("shared");
+  const [open, setOpen] = useState(true);
   const [existingId, setExistingId] = useState<string | null>(null);
   const [review, setReview] = useState<WorktreeReview>();
   const [error, setError] = useState<string>();
@@ -146,7 +148,7 @@ export function SessionForkDialog({
       } else {
         await confirm({ sessionId: id, expectedWorkspacePath: workspacePath });
       }
-      close();
+      setOpen(false);
     } catch (failure) {
       if (isErrorType(failure, "revision_conflict")) {
         if (location === "new") setReview(undefined);
@@ -164,9 +166,10 @@ export function SessionForkDialog({
 
   return (
     <Modal
-      open
-      onOpenChange={(open) => {
-        if (!open) close();
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(visible) => {
+        if (!visible) close();
       }}
     >
       <Modal.Backdrop isDismissable={!submitting} isKeyboardDismissDisabled={!!submitting}>
@@ -214,7 +217,7 @@ export function SessionForkDialog({
                       pending={submitting || sharedFolderChanged}
                     >
                       <span {...stylex.props(styles.option)}>
-                        <span {...stylex.props(vocab.wrapText)}>{label}</span>
+                        <span {...stylex.props(vocab.wrapText, styles.label)}>{label}</span>
                         <span {...stylex.props(vocab.wrapText, styles.description, type.uiSm)}>
                           {description}
                         </span>
@@ -283,13 +286,19 @@ export function SessionForkDialog({
                 </div>
               </Modal.Body>
               <Modal.Footer>
-                <Button type="button" variant="secondary" onClick={close} disabled={submitting}>
+                <Button
+                  type="button"
+                  variant="tertiary"
+                  onClick={() => setOpen(false)}
+                  disabled={submitting}
+                >
                   {t("common.cancel")}
                 </Button>
                 <Button
                   type="submit"
                   variant="primary"
                   disabled={!canSubmit}
+                  isPending={submitting}
                   aria-busy={submitting}
                 >
                   {t(location === "existing" ? "session.fork.start" : "session.fork.confirm")}

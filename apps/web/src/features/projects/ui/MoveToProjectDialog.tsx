@@ -28,15 +28,16 @@ export function MoveToProjectDialog({
   const projects = useProjects();
   const setProject = useSetSessionProject();
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(true);
   const current = useRef<HTMLButtonElement>(null);
   const choose = async (projectId: string | null) => {
     if (busy) return;
     if (projectId === (session.projectId ?? null)) {
-      onClose();
+      setOpen(false);
       return;
     }
     setBusy(true);
-    if (await setProject(session.id, session.revision, projectId)) onClose();
+    if (await setProject(session.id, session.revision, projectId)) setOpen(false);
     else setBusy(false);
   };
   const choices = (projects.data ?? []).filter(
@@ -44,9 +45,10 @@ export function MoveToProjectDialog({
   );
   return (
     <Modal
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(visible) => {
+        if (!visible) onClose();
       }}
     >
       <Modal.Backdrop isDismissable={!busy} isKeyboardDismissDisabled={!!busy}>

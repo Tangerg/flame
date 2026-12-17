@@ -163,7 +163,6 @@ const styles = stylex.create({
   oneLineExcerpt: { WebkitLineClamp: 1 },
   body: {
     margin: 0,
-    userSelect: "text",
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
     lineHeight: leading.body,
@@ -458,7 +457,7 @@ export function RecordBody({
   as?: "p" | "blockquote";
   children: ReactNode;
 }) {
-  return <Tag {...stylex.props(styles.body)}>{children}</Tag>;
+  return <Tag data-copyable="" {...stylex.props(styles.body)}>{children}</Tag>;
 }
 export function DocumentBody({ children }: { children: ReactNode }) {
   return (

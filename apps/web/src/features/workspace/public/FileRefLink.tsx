@@ -2,6 +2,7 @@ import { ButtonPrimitive } from "@flame/ui";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { createContext, Fragment, use, type ReactNode, type RefObject } from "react";
 import { openWorkspaceFile } from "@/features/workspace/public/navigation";
+import { fileIconName, Icon } from "@/ui/index";
 import {
   parseWorkspaceFileMention,
   workspaceFileMentionLabel,
@@ -59,17 +60,26 @@ export function FileRefLink({
         presentation?.onOpen();
       }}
     >
-      {isMention
-        ? workspaceFileMentionLabel(path)
-        : label === undefined
-          ? children
-          : label.split("/").map((segment, index) => (
+      {label === undefined ? (
+        children
+      ) : (
+        <>
+          <Icon name={fileIconName(path)} size="sm" />
+          {(isMention ? workspaceFileMentionLabel(path) : label)
+            .split("/")
+            .map((segment, index, segments) => (
               <Fragment key={index}>
                 {index > 0 && "/"}
                 {index > 0 && (index > 1 || !label.startsWith("/")) && <wbr />}
-                {segment}
+                {index === segments.length - 1 ? (
+                  <span data-slot="file-reference-name">{segment}</span>
+                ) : (
+                  segment
+                )}
               </Fragment>
             ))}
+        </>
+      )}
     </ButtonPrimitive>
   );
 }

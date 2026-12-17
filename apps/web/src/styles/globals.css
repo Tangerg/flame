@@ -616,21 +616,6 @@ body:has([data-slot="notification-toast"])
   -webkit-app-region: no-drag;
   --wails-draggable: no-drag;
 }
-/* Installed rail releases can still carry the old reading gutter in inline styles. */
-.agent-conversation-header [data-slot="chat.transcript.actions"] [data-slot="button"] {
-  margin: 0 !important;
-}
-@container session-identity (max-width: 16rem) {
-  [data-slot="chat.transcript.actions"] [data-slot="button"][aria-label]:has(> svg) {
-    inline-size: var(--window-control-size);
-    padding-inline: 0;
-    gap: 0;
-
-    > span {
-      display: none;
-    }
-  }
-}
 .agent-shell[data-sidebar="absent"] .agent-surface-header[data-window-corner] {
   padding-inline-start: max(
     var(--reading-gutter),
@@ -935,7 +920,6 @@ body:has([data-slot="notification-toast"])
 
 .msg-scroll-viewport {
   background: var(--app-content-surface);
-  /* The floating jump changes only the mask and focus clearance, never the reading layout. */
   --reading-frame-height: max(0px, 100cqh - 2 * var(--transcript-fade));
   --transcript-editor-start: var(--composer-editor-start);
   /* Centered rows use the scroll content width (100%), not the full frame (100cqi). */
@@ -958,10 +942,11 @@ body:has([data-slot="notification-toast"])
 
 .transcript-edges {
   --transcript-fade: 24px;
-  --transcript-end-clearance: calc(var(--transcript-fade) + var(--transcript-jump-overlap, 0px));
   --transcript-fade-start: 0px;
   --transcript-fade-end: 0px;
-  scroll-padding-block: var(--transcript-fade) var(--transcript-end-clearance);
+  /* Keep keyboard focus clear of the button without masking the rows beside it. */
+  scroll-padding-block: var(--transcript-fade)
+    calc(var(--transcript-fade) + var(--transcript-jump-overlap, 0px));
 }
 
 .transcript-edges[data-scroll-before] {
@@ -969,7 +954,7 @@ body:has([data-slot="notification-toast"])
 }
 
 .transcript-edges[data-scroll-after] {
-  --transcript-fade-end: var(--transcript-end-clearance);
+  --transcript-fade-end: max(var(--transcript-fade), var(--transcript-jump-overlap, 0px));
 }
 
 .transcript-edges:is([data-scroll-before], [data-scroll-after]) {
@@ -978,7 +963,7 @@ body:has([data-slot="notification-toast"])
     transparent,
     #000 var(--transcript-fade-start),
     #000 calc(100% - var(--transcript-fade-end)),
-    transparent calc(100% - var(--transcript-jump-overlap, 0px))
+    transparent 100%
   );
 }
 

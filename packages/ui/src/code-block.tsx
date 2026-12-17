@@ -143,7 +143,6 @@ const styles = stylex.create({
     paddingBlockEnd: `calc(${space.s4} - ${SOURCE_EDGE})`,
     fontFamily: font.mono,
     lineHeight: leading.relaxed,
-    userSelect: "text",
   },
 });
 

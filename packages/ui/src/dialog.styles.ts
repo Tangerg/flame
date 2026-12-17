@@ -49,10 +49,11 @@ const styles = stylex.create({
       fontSize: ".875rem",
       lineHeight: "1.43",
       color: "var(--muted)",
-      margin: "calc(3px * -1)",
-      marginBlock: 0,
+      // Leave room for ChoiceList's hanging rows and their keyboard focus ring.
+      marginInline: "calc(-0.5rem - 3px)",
       overflow: "visible",
-      padding: "3px",
+      paddingBlock: "3px",
+      paddingInline: "calc(0.5rem + 3px)",
       marginTop: {
         ":where(*) + .modal__footer": "1.25rem",
         ':where(*) + :is([data-slot="modal-footer"], [data-slot="alert-dialog-footer"])':
@@ -69,6 +70,10 @@ const styles = stylex.create({
       "--close-button-position": "absolute",
       insetInlineEnd: "1rem",
       top: "1rem",
+      paddingInlineEnd: {
+        ':where(*) + :is([data-slot="modal-header"], [data-slot="alert-dialog-header"])':
+          "1.5rem",
+      },
     },
   },
   container: {
@@ -140,6 +145,8 @@ const styles = stylex.create({
       fontSize: "1rem",
       lineHeight: 1.5,
       fontWeight: 500,
+      textWrap: "balance",
+      overflowWrap: "anywhere",
       color: "var(--foreground)",
     },
   },
@@ -404,7 +411,8 @@ function dialogSlots({
         styles.container,
         full && styles.containerFull,
         outside && styles.containerOutside,
-        state.open && dialogMotion(placement, full),
+        (state.open || state.transitionStatus === "ending") &&
+          dialogMotion(placement, full),
       ).className,
     dialog: (placement: DialogPlacement = "auto") =>
       stylex.props(

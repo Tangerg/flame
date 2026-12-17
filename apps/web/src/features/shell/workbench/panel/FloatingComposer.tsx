@@ -5,11 +5,10 @@ import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
 import { AgentComposerTray } from "@/ui/agent/index";
-import { layout, space } from "@flame/ui/tokens.stylex";
+import { space } from "@flame/ui/tokens.stylex";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 const fc = stylex.create({
   overlay: {
-    "--composer-transcript-gap": `calc(var(--transcript-jump-gap) + ${layout.controlGap})`,
     "--composer-available-height":
       "calc(var(--composer-frame-height, 100cqh) - var(--composer-transcript-gap) - max(var(--control-height-md), var(--control-target-min)) - 1rem - var(--notification-composer-clearance, 0px))",
     "--composer-floor-padding": {
@@ -25,7 +24,6 @@ const fc = stylex.create({
     // Reading can shorten the draft's scrolling area while keeping the wrapped toolbar in view.
     "--composer-draft-height-limit":
       "min(var(--composer-available-height), max(var(--composer-resting-height), var(--composer-frame-height, 100cqh) * var(--composer-height-share, 1)))",
-    marginBlockStart: "var(--composer-transcript-gap)",
     pointerEvents: "none",
     position: "relative",
     flexShrink: 0,

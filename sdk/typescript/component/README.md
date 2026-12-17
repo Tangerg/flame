@@ -52,6 +52,7 @@ Use `locale` with `useTranslator` and formatters for mounted content.
 | A navigable view | `workspaceView` or a client-scoped `projectView` |
 | A settings entry | `settingsPane` with an optional `settingsIntent` for direct navigation |
 | An action on captured changes | `workspaceChangesAction` targeting a workspace view in this release |
+| An action on a selected Session | `sessionAction` with `context.sessionTarget` and `SessionActionInput` |
 | Session context | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
 | An appearance editor | `customThemeEditor` for the selected installation |
 | A file or recorded Tool result | `fileExtension`, `builtInTool`, `resultShape` or `mcpTool` with the original server and name |
@@ -64,6 +65,11 @@ Use `locale` with `useTranslator` and formatters for mounted content.
   `file` or `toolResult` for this mount. Optional capabilities depend on
   placement and Host support. Never retarget an in-flight action from current
   navigation. A locale change alone keeps the capture alive.
+- A Session action calls `input.close()` on cancellation or confirmed success.
+  The Host dismisses the dialog and restores focus to its opener.
+- A transcript rail receives `messages` and `navigation`. Render controls
+  within the reading margin and use the supplied layout and reveal functions.
+  The Host hides the margin when the conversation narrows.
 - Start I/O inside `context.track(signal => ...)`. Honor cancellation and
   return the whole promise. `context.signal` ends local observation when
   the mount retires. Runtime still owns previously accepted commands.

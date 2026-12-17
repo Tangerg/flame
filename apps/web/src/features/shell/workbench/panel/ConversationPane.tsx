@@ -4,7 +4,11 @@ import { type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "re
 import { clsx } from "clsx";
 import { ContentVisibility } from "@/ui/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
-import { sessionDisplayTitle, useActiveSession } from "@/features/agent/public/session";
+import {
+  sessionDisplayTitle,
+  useAgentSessions,
+  useAgentSessionSummary,
+} from "@/features/agent/public/session";
 import {
   closeWorkspaceView,
   openWorkspaceViewInDock,
@@ -23,8 +27,12 @@ import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 
 function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: string }) {
   const t = useT();
-  const activeSession = useActiveSession();
-  const session = activeSession?.id === sessionId ? activeSession : undefined;
+  const summary = useAgentSessionSummary(sessionId || undefined);
+  const { data: sessions } = useAgentSessions();
+  const session =
+    sessionId && summary.isPending
+      ? sessions?.find((entry) => entry.id === sessionId)
+      : (summary.data ?? undefined);
   return (
     <>
       <AgentSurfaceHeader corner="window" className="agent-conversation-header">
