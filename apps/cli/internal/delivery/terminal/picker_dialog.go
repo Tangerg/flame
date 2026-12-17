@@ -5,11 +5,14 @@ import (
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
+
+const pickerPreviewRows = 4
 
 type pickerDialog[T any] struct {
 	picker *picker[T]
@@ -30,6 +33,7 @@ type pickerDialogConfig[T any] struct {
 	label     func(T) string
 	detail    func(T) string
 	preview   func(T, int) []text.Line
+	key       func(input.Key) bool
 	choose    func(T)
 	dismissed func()
 }
@@ -47,6 +51,10 @@ func newPickerDialog[T any](cfg pickerDialogConfig[T]) *pickerDialog[T] {
 			cfg.choose(item)
 		},
 	})
+	keys := base.DefaultListKeys()
+	keys.Bind(base.SelectPrev, input.Ctrl.Rune('p'))
+	keys.Bind(base.SelectNext, input.Ctrl.Rune('n'))
+	d.picker.Filter().SetKeys(keys)
 	content := d.picker.Element()
 	if cfg.preview != nil {
 		content = d.picker.withPreview(cfg.preview)
@@ -55,6 +63,10 @@ func newPickerDialog[T any](cfg pickerDialogConfig[T]) *pickerDialog[T] {
 		Behavior: base.DialogConfig{
 			Title:   cfg.title,
 			Content: content,
+			Preview: func(event scene.Event) scene.EventResult {
+				key, ok := event.Input().(input.Key)
+				return event.Result(ok && cfg.key != nil && key.Down() && cfg.key(key))
+			},
 			Dismissed: func() {
 				d.picker.Stop()
 				if cfg.dismissed != nil {
@@ -71,7 +83,7 @@ func newPickerDialog[T any](cfg pickerDialogConfig[T]) *pickerDialog[T] {
 }
 
 func (p *picker[T]) withPreview(lines func(T, int) []text.Line) scene.Element {
-	const maxPreviewRows = 5
+	const maxPreviewRows = pickerPreviewRows + 1
 	// Size for the unfiltered list so typing never moves the search field.
 	listRows := func() int { return 2 + max(p.Filter().Len(), 1) }
 	preview := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {

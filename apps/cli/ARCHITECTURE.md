@@ -76,6 +76,11 @@ discards work from a retired observation when the user switches Sessions.
   input and target. The same scoped actions drive key handling and help.
   During history recall, the cursor holds the unsent draft for autosave
   until an edit or submission commits the displayed prompt.
+  History search also supports inserting just the selected text. It
+  checks the original Oolong edit target before replacing the selection.
+  [Paste summaries](internal/delivery/terminal/prompt_paste.go) project
+  the editor's committed replacement range. The draft, clipboard and
+  undo history always use the underlying content.
   [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)
   are painted from the attached transcript. Accepting a visible suffix
   checks the prompt origin and caret again before one editor transaction.

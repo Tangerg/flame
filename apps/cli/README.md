@@ -88,14 +88,16 @@ Both `/` and the command palette show the configured shortcuts.
 | Select text | Hold `Shift` with the arrows, `Home` or `End`. Add `Alt` to `Shift+Left` or `Shift+Right` to select by word. `Alt+A` selects the whole draft. |
 | Edit a selection in the main composer | Type, paste or press `Enter` to replace the selection. `Enter` inserts a newline and leaves the draft unsent. `Left` and `Right` move to either edge. `Esc` clears the selection. |
 | Copy, paste and undo | `Alt+C` copies the selection, `Ctrl+V` or `Alt+V` pastes clipboard text and `Ctrl+_` undoes an edit. |
+| Inspect a large paste | Click the summary or press `Right` to expand it in place. You can also keep editing, undo the entire paste with `Ctrl+_` or send the original text directly. |
 | Toggle multiline editing | `F2`, `/multiline` or `/ml` exchanges the send and newline bindings in the main composer. With the defaults, `Enter` now inserts a newline and `Shift+Enter` or `Alt+Enter` sends. |
 | Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the running segment. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
 | Follow the active response or tool | `F9` opens live output. With no active entry it lists retained session shells. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
-| Complete a previous prompt | When a dim suffix and `[right]` appear, press `Right` to insert the suggestion at the end of the line. Undo with `Ctrl+_`. |
+| Complete a previous prompt | Click the dim suffix or press `Right` or `Tab` to insert it. `Esc` hides the suggestion and `Ctrl+_` undoes an insertion. |
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` to return to the original draft. Exiting while previewing also preserves that draft. |
-| Search prompt history | Use `Alt+R` while writing, or run `/history`. With a draft, `Enter` previews a result and `Esc` restores your original text, files and caret. Editing or sending accepts the preview. An empty composer loads the result directly. |
+| Search prompt history | `Alt+R` or `/history` opens search. Repeat `Alt+R` to cycle through matches. `Enter` recalls the whole prompt, including files. In a nonempty composer, `Esc` restores the original draft and caret until you edit or send the preview. |
+| Insert earlier text | In the main composer's history search, `Tab` inserts the selected prompt's text at the caret or replaces your selection. Files from history stay behind. Undo with `Ctrl+_`. |
 | Add files | `Alt+O` or `/attach` searches local files. Choose one to insert at the caret, or run `/attach <path>`. |
 | Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Enter` to detach one, `Esc` to keep it or `Ctrl+_` in the composer to undo a removal. `/detach` also accepts a number, name or `all`. |
 | Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to search and restore a copy while keeping the saved draft. |
@@ -117,7 +119,14 @@ selected catalog entry when there is room.
 Inline suggestions come from single-line prompts in the current transcript.
 They exclude attachments and commands. Only the text you accept enters the
 draft, autosave and outgoing request. Suggestions make no model calls.
-Drafts longer than six lines show line numbers as you scroll.
+Drafts longer than six lines show line numbers as you scroll. The main
+composer initially folds pastes longer than six lines or wider than six
+rows of text. Commands remain visible. Stashing and restoring a folded
+draft preserves its text and inline files.
+
+Search history and stashes by prompt text or any attachment name.
+The preview follows the match in long drafts. In these lists and other
+picker dialogs, `Ctrl+P` and `Ctrl+N` move up and down like the arrow keys.
 
 While a Run is active, click `[stop]` to request cancellation and keep your
 draft. The final status comes from Runtime. Click the Queue heading to manage

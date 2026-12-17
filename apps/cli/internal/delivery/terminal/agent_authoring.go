@@ -36,7 +36,7 @@ func (a *app) showAgentHistory(d *agentDashboard) error {
 		if d.focusEditor() {
 			d.replaceDraft(entry.message)
 		}
-	})
+	}, nil)
 	d.inputDialog = dialog
 	return err
 }

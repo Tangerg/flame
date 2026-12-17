@@ -3,6 +3,7 @@ package terminal
 import (
 	"strings"
 
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -14,12 +15,17 @@ type promptSuggestion struct {
 	suffix string
 }
 
+type shownSuggestion struct {
+	promptSuggestion
+	start, end int
+}
+
 // Only repeat plain text from the attached conversation. Workbench history
 // can contain prompts from other workspaces and references to local files.
 func (p *promptView) suggest() promptSuggestion {
 	editor := p.composer.Controller()
 	cursor := editor.Cursor()
-	if !editor.Element().Focused() || cursor.Line != 0 || cursor.Byte == 0 ||
+	if !editor.Element().Focused() || cursor.Line != 0 || cursor.Byte == 0 || p.hiddenSuggestion.Current(editor) ||
 		p.composer.recall != nil || p.completion.popup.Open() || p.completion.popup.Pending() {
 		return promptSuggestion{}
 	}
@@ -47,32 +53,60 @@ func (p *promptView) suggest() promptSuggestion {
 
 func (p *promptView) drawEditor(frame scene.Frame) {
 	editor := p.composer.Controller()
+	if p.pasteCollapsed() {
+		p.drawPaste(frame)
+		return
+	}
 	editor.DrawWith(frame, p.theme.Look(p.box.Glyphs))
 	suggestion := p.suggest()
 	if suggestion.suffix == "" {
 		return
 	}
 	// Never accept an invisible tail or split a composed character at the caret.
-	const hint = "  [right]"
 	line := text.Of(suggestion.prefix+suggestion.suffix, p.theme.Muted)
 	x := text.Width(suggestion.prefix)
-	if line.OffsetAt(x) != len(suggestion.prefix) || line.Width()+len(hint) > frame.Bounds().Dx() {
+	hint := ""
+	room := frame.Bounds().Dx() - line.Width()
+	for _, key := range []string{firstKey(editor.Keys(), base.MoveRight, p.keys), firstKey(p.focus, base.FocusNext, p.keys)} {
+		if key == "" {
+			continue
+		}
+		next := hint + " [" + key + "]"
+		if 1+text.Width(next) <= room {
+			hint = next
+		}
+	}
+	if line.OffsetAt(x) != len(suggestion.prefix) || hint == "" {
 		return
 	}
 	frame.Text(x, 0, suggestion.suffix, p.theme.Muted)
-	frame.Text(line.Width(), 0, hint, p.theme.Subtle)
-	p.suggestion.Stage(frame, suggestion)
+	frame.Text(line.Width()+1, 0, hint, p.theme.Subtle)
+	p.suggestion.Stage(frame, shownSuggestion{suggestion, x, line.Width() + 1 + text.Width(hint)})
 }
 
 func (p *promptView) acceptSuggestion(key input.Key) bool {
-	if !key.Is(input.Right, 0) || key.Transition != input.Press {
+	if key.Transition != input.Press || !(key.Is(input.Right, 0) || key.Is(input.Tab, 0)) {
 		return false
 	}
+	shown, ok := p.suggestion.Presented(p.composer.Controller().Element())
+	return ok && p.useSuggestion(shown)
+}
+
+func (p *promptView) useSuggestion(shown shownSuggestion) bool {
+	if shown.suffix == "" || shown.promptSuggestion != p.suggest() {
+		return false
+	}
+	p.composer.Controller().Insert(shown.suffix)
+	return true
+}
+
+func (p *promptView) dismissSuggestion() bool {
 	editor := p.composer.Controller()
 	shown, ok := p.suggestion.Presented(editor.Element())
-	if !ok || shown.suffix == "" || shown != p.suggest() {
+	if !ok || shown.promptSuggestion != p.suggest() {
 		return false
 	}
-	editor.Insert(shown.suffix)
+	p.hiddenSuggestion = editor.Target()
+	editor.Element().Invalidate()
 	return true
 }
