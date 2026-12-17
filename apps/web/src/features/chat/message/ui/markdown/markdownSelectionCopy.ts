@@ -91,6 +91,19 @@ function markdownSelectionPayload(
   }
 
   const fragment = range.cloneContents();
+  // cloneContents omits the common ancestor. Restore only the table structure
+  // around a multi-cell selection so both TSV and rich paste retain the grid.
+  let ancestor: Node | null = range.commonAncestorContainer;
+  while (
+    ancestor instanceof HTMLTableRowElement ||
+    ancestor instanceof HTMLTableSectionElement ||
+    ancestor instanceof HTMLTableElement
+  ) {
+    const wrapper = root.ownerDocument.createElement(ancestor.localName);
+    wrapper.append(fragment);
+    fragment.append(wrapper);
+    ancestor = ancestor.parentNode;
+  }
   if (fileMention) fragment.replaceChildren(fileMention.cloneNode(true));
   sanitizeFragment(fragment);
   const plainText = Array.from(fragment.childNodes).map(textFromNode).join("").trim();

@@ -173,6 +173,7 @@ export {
   scrollWithHorizontalArrow,
   trackHorizontalScroll,
 } from "./scroll-region";
+export { ScrollFrame } from "./scroll-frame";
 export { ComparisonCell, ComparisonTable } from "./comparison-table";
 export { useFieldVisibility } from "./field-visibility";
 export {

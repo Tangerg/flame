@@ -73,8 +73,13 @@ measure. An icon-only action needs an accessible name on its control.
 
 Keep prompt, response and tool activity on one reading measure. Group by
 turn and use tighter spacing within a response. Wide code, tables and diagrams
-scroll within the content block. Keep line numbers and pinned headers clear
-of selected text. Highlight the focused reading surface outside its scroll mask.
+scroll within the content block. For clipped code and tables, keep a thin
+position indicator visible and widen it in place on approach. Count only body
+rows in a table's reading range. Open the expanded reader at the first row
+shown in that range. Copy selected cells as a grid, including when the
+selection starts or ends partway through a cell. Keep line numbers and pinned
+headers clear of selected text. Highlight the focused reading surface outside
+its scroll mask.
 
 Use a quieter heading scale in replies than in standalone documents.
 Keep list markers, quote rules and inline code neutral. Underline links.

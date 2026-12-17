@@ -23,7 +23,7 @@ import {
   scrollWithHorizontalArrow,
   trackHorizontalScroll,
 } from "./scroll-region";
-import { ScrollShadow } from "./scroll-shadow";
+import { ScrollFrame } from "./scroll-frame";
 import {
   literalSourceStyles,
   useCodeSource,
@@ -130,10 +130,6 @@ const styles = stylex.create({
     maxHeight: "min(28rem,60vh)",
     overflow: "auto",
     overscrollBehavior: "contain auto",
-    maskImage: {
-      ":focus-visible": "none",
-      "@media (forced-colors: active)": "none",
-    },
     borderWidth: SOURCE_EDGE,
     borderStyle: "solid",
     borderColor: "transparent",
@@ -292,9 +288,8 @@ export function CodeBody({
     return trackHorizontalScroll(body).disconnect;
   }, [children, language, wrapped]);
   return (
-    <ScrollShadow
+    <ScrollFrame
       ref={viewport}
-      size={16}
       dir="ltr"
       role="region"
       aria-label={label}
@@ -329,7 +324,7 @@ export function CodeBody({
       ) : (
         children
       )}
-    </ScrollShadow>
+    </ScrollFrame>
   );
 }
 
