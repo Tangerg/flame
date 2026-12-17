@@ -2,7 +2,7 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { clsx } from "clsx";
-import { ContentVisibility } from "@/ui/index";
+import { ContentVisibility, Tooltip } from "@flame/ui";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
 import {
   sessionDisplayTitle,
@@ -97,7 +97,9 @@ export function ConversationPane({
       )}
     >
       <ContentVisibility visible={!hidden} fallbackFocus={fallbackFocus}>
-        <ConversationContent ready={ready} sessionId={sessionId} />
+        <Tooltip.Provider>
+          <ConversationContent ready={ready} sessionId={sessionId} />
+        </Tooltip.Provider>
       </ContentVisibility>
     </div>
   );

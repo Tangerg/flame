@@ -44,7 +44,7 @@ import {
   useVisibleActionMaterialization,
 } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { ConfirmDialog, reveal, useContentVisible } from "@/ui/index";
-import { quoteSourceProps } from "@flame/ui";
+import { quoteSourceProps, Tooltip } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
@@ -217,7 +217,9 @@ function MessageActionsRow({
         user ? messageStyles.actionsPrompt : messageStyles.actionsOutdentStart,
       )}
     >
-      <Slot name="message.actions" />
+      <Tooltip.Provider>
+        <Slot name="message.actions" />
+      </Tooltip.Provider>
     </div>
   );
 }

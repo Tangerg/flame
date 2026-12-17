@@ -105,6 +105,7 @@ export function Composer({
       <ComposerCapabilities
         value={{
           surface: surfaceRef,
+          input: inputRef,
           offerStarters: initial && !draftLoading,
           acceptsImages,
           rejectsImages: Boolean(rejectingModel),

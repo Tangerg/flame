@@ -4,11 +4,12 @@ import { ComposerCapabilities } from "./composerCapabilities";
 
 export function useComposerChoicePopup() {
   const composer = useComposer();
-  const { surface } = use(ComposerCapabilities);
+  const { surface, input } = use(ComposerCapabilities);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const restoreDraftFocus = useRef<(() => boolean) | null>(null);
-  const choseValue = useRef(false);
+  const pressedFromDraft = useRef(false);
+  const returnToDraft = useRef(false);
 
   function finalFocus() {
     const trigger = triggerRef.current;
@@ -20,23 +21,34 @@ export function useComposerChoicePopup() {
       !popupRef.current?.contains(activeElement)
     )
       return false;
-    if (!choseValue.current || !restoreDraftFocus.current) return true;
+    if (!returnToDraft.current || !restoreDraftFocus.current) return true;
     restoreDraftFocus.current();
     return false;
   }
 
   return {
     anchor: surface,
-    triggerRef,
+    trigger: {
+      ref: triggerRef,
+      // A pointer press can move focus to the trigger before the popup opens.
+      onPointerDownCapture() {
+        pressedFromDraft.current = input?.current?.matches(":focus") ?? false;
+      },
+      onKeyDownCapture() {
+        pressedFromDraft.current = false;
+      },
+    },
     popupRef,
     onOpenChange(open: boolean) {
       if (!open) return;
-      const input = surface?.current?.querySelector<HTMLElement>('[data-slot="composer-input"]');
-      restoreDraftFocus.current = input ? composer.captureEditorFocusReturn(input) : null;
-      choseValue.current = false;
+      restoreDraftFocus.current = input?.current
+        ? composer.captureEditorFocusReturn(input.current)
+        : null;
+      returnToDraft.current = pressedFromDraft.current;
+      pressedFromDraft.current = false;
     },
     resumeDraftAfterChoice() {
-      choseValue.current = true;
+      returnToDraft.current = true;
     },
     captureDraftResume() {
       const restore = restoreDraftFocus.current;
@@ -49,7 +61,7 @@ export function useComposerChoicePopup() {
           trigger !== triggerRef.current
         )
           return;
-        choseValue.current = true;
+        returnToDraft.current = true;
         // The acknowledged change can remove the trigger before the exit animation finishes.
         if (popupRef.current || trigger.ownerDocument.activeElement === trigger) finalFocus();
       };

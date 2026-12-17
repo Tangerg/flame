@@ -123,8 +123,13 @@ relevant Run to settle.
 ## Authoring and decisions
 
 Keep the draft, model and delivery action visible together. Anchor pickers
-away from the writing area. A narrow or short window gives suggestions and
-the tray their own scrolling space. Keep attachments in authored order when
+outside the writing area. Open hints beside their toolbar group so they
+clear the draft and approval actions. When a pointer opens a picker from
+the draft, Escape restores the selection. With keyboard navigation, Escape
+returns to the trigger.
+
+A narrow or short window gives suggestions and the tray their own
+scrolling space. Keep attachments in authored order when
 folding long text. Name each review and remove action with its attachment.
 Check two references to different passages of the same file.
 

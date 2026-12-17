@@ -5,7 +5,8 @@ import { useMotion } from "@/lib/motion";
 import { AgentRow } from "@/ui/agent/index";
 import { AgentWorkIndexFooter } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
-import { Button } from "@flame/ui";
+import { Tooltip } from "@flame/ui";
+import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { isLightTheme, toggleThemeScheme } from "@/features/theme/public/scheme";
@@ -25,12 +26,15 @@ function ThemeToggle() {
   const t = useT();
   const themeAccess = useTheme();
   const theme = useAppearance((s) => s.theme);
+  const shortcut = useCommandShortcutLabel("settings.toggle-theme");
   const isLight = isLightTheme(themeAccess, theme);
   return (
-    <Button
+    <Tooltip.Button
       onClick={() => toggleThemeScheme(themeAccess)}
       data-chrome-focus=""
-      title={t(isLight ? "theme.switchToDark" : "theme.switchToLight")}
+      aria-label={t(isLight ? "theme.switchToDark" : "theme.switchToLight")}
+      shortcut={shortcut}
+      placement="top end"
       variant="ghost"
       size="sm"
       isIconOnly
@@ -47,7 +51,7 @@ function ThemeToggle() {
           <Icon name={isLight ? "moon" : "sun"} size="sm" />
         </motion.span>
       </AnimatePresence>
-    </Button>
+    </Tooltip.Button>
   );
 }
 
@@ -64,8 +68,10 @@ function SidebarFooter() {
       >
         {t("sidebar.action.settings")}
       </AgentRow>
-      <Slot name="sidebar.footer.status" className={stylex.props(sf.statusLine).className} />
-      <ThemeToggle />
+      <Tooltip.Provider>
+        <Slot name="sidebar.footer.status" className={stylex.props(sf.statusLine).className} />
+        <ThemeToggle />
+      </Tooltip.Provider>
     </AgentWorkIndexFooter>
   );
 }

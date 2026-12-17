@@ -132,27 +132,25 @@ export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
   const title = t("taskOverview.title");
   const label = attention ? `${title} · ${t("workIndex.section.pending")}` : title;
   return (
-    <Tooltip>
-      <Button
-        aria-label={label}
-        aria-expanded={open}
-        onClick={(event) => {
-          if (!open) openWorkspaceViewInDock(workspace, TASK_OVERVIEW_ID, event.currentTarget);
-          else if (onReturn) onReturn();
-          else collapseWorkspaceDock(workspace);
-        }}
-        variant={open ? "tertiary" : "ghost"}
-        size="sm"
-        isIconOnly
-        {...stylex.props(styles.trigger)}
-      >
-        <Icon name={TASK_OVERVIEW_ICON} size="md" />
-        {attention && (
-          <StatusDot tone="waiting" className={stylex.props(styles.attention).className} />
-        )}
-      </Button>
-      <Tooltip.Content placement="bottom">{label}</Tooltip.Content>
-    </Tooltip>
+    <Tooltip.Button
+      placement="bottom"
+      aria-label={label}
+      aria-expanded={open}
+      onClick={(event) => {
+        if (!open) openWorkspaceViewInDock(workspace, TASK_OVERVIEW_ID, event.currentTarget);
+        else if (onReturn) onReturn();
+        else collapseWorkspaceDock(workspace);
+      }}
+      variant={open ? "tertiary" : "ghost"}
+      size="sm"
+      isIconOnly
+      {...stylex.props(styles.trigger)}
+    >
+      <Icon name={TASK_OVERVIEW_ICON} size="md" />
+      {attention && (
+        <StatusDot tone="waiting" className={stylex.props(styles.attention).className} />
+      )}
+    </Tooltip.Button>
   );
 }
 

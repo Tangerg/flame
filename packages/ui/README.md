@@ -90,6 +90,11 @@ trigger disappears on activation.
 - Let the innermost overlay handle Escape. A tooltip explains a control.
   Put interactive content in a popover or dialog. Give icon-only controls
   their own names even when a tooltip is present.
+- Use `Tooltip.Button` for a short action hint. It shares the button's
+  accessible name by default. Pass the current shortcut when available.
+  Scope `Tooltip.Provider` to neighboring controls so moving between them
+  skips the initial wait. Use `Tooltip.ButtonGroup` when those hints should
+  open beside the whole group to keep the controls clear.
 - Preserve focus while a button is pending. Use the control's disabled
   semantics to block repeat activation. Keep keyboard focus, selected value,
   current destination and disclosure state distinct.

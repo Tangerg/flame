@@ -1,22 +1,28 @@
 import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "./control.styles";
-import {
-  overlayArrowPlacement,
-  overlayMotion,
-  type OverlayState,
-} from "./overlay.styles";
+import { overlayArrowPlacement, type OverlayState } from "./overlay.styles";
 const styles = stylex.create({
   base: {
     "@layer components": {
-      maxWidth: "20rem",
+      maxWidth: "min(20rem, var(--available-width))",
       transformOrigin: "var(--transform-origin)",
       backgroundColor: "var(--overlay)",
-      padding: "0.5rem",
+      color: "var(--overlay-foreground)",
+      paddingBlock: "0.375rem",
+      paddingInline: "0.625rem",
       fontSize: ".75rem",
       lineHeight: "var(--control-line-height-xs)",
       overflowWrap: "anywhere",
-      borderRadius: "min(32px, var(--radius-xl))",
+      borderRadius: "var(--radius)",
       boxShadow: "var(--overlay-shadow)",
+      transitionProperty: {
+        default: "opacity, scale",
+        ':is([data-motion="off"] *, [data-reduce-motion="true"] *)': "none",
+        "@media (prefers-reduced-motion: reduce)": "none",
+      },
+      transitionDuration: "var(--dur-fast, 140ms)",
+      transitionTimingFunction: "var(--ease-out)",
+      outline: { "@media (forced-colors: active)": "1px solid CanvasText" },
       stroke: {
         ':where(*) [data-slot="overlay-arrow"]': "var(--border)",
         "@supports (color: color-mix(in lab, red, red))": {
@@ -58,6 +64,34 @@ const styles = stylex.create({
       },
     },
   },
+  hidden: {
+    "@layer components": {
+      opacity: 0,
+      scale: "0.97",
+    },
+  },
+  closing: {
+    "@layer components": { transitionDuration: "90ms" },
+  },
+  instant: {
+    "@layer components": { transitionProperty: "none" },
+  },
+  command: {
+    "@layer components": {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: "0.75rem",
+    },
+  },
+  shortcut: {
+    "@layer components": {
+      fontSize: "inherit",
+      height: "auto",
+      paddingInline: 0,
+      lineHeight: "inherit",
+      color: "var(--muted)",
+    },
+  },
   trigger: {
     "@layer components": {
       display: "inline-block",
@@ -87,9 +121,19 @@ export function tooltipVariants() {
       stylex.props(
         styles.base,
         overlayArrowPlacement(state?.side),
-        overlayMotion(state, 90, true),
+        !!state?.instant && styles.instant,
+        !state?.instant &&
+          state?.transitionStatus === "starting" &&
+          styles.hidden,
+        state?.transitionStatus === "ending" && [
+          styles.hidden,
+          styles.closing,
+          controlStyles.inert,
+        ],
         state?.instant === "focus" && controlStyles.inert,
       ).className,
+    command: () => stylex.props(styles.command).className,
+    shortcut: () => stylex.props(styles.shortcut).className,
     trigger: () => stylex.props(styles.trigger).className,
   };
 }

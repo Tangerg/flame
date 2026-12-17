@@ -300,7 +300,7 @@ export function ModelPicker() {
               openWorkspaceSettingsPane(
                 workspace,
                 providersPane,
-                popup.triggerRef.current ?? undefined,
+                popup.trigger.ref.current ?? undefined,
               )
             }
           >
@@ -332,11 +332,11 @@ export function ModelPicker() {
       }}
       trigger={
         <AgentComposerChip
-          ref={popup.triggerRef}
+          {...popup.trigger}
           actionLabel={detail ? t("composer.modelOptions") : switchLabel}
           detail={detail}
           aria-busy={resolvingLabel || undefined}
-          title={title}
+          hint={title}
           label={label}
         />
       }

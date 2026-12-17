@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { iconGlyph } from "@/ui/icons/index";
 import { type ComponentPropsWithoutRef } from "react";
 import { clsx } from "clsx";
-import { Button, Tooltip, Icon, GlyphSwap } from "@flame/ui";
+import { Tooltip, Icon, GlyphSwap } from "@flame/ui";
 type AgentHeaderCorner = "window" | "drawer";
 
 const styles = stylex.create({
@@ -42,39 +42,40 @@ export function AgentDockToggle({
   onToggle,
   showLabel,
   hideLabel,
+  shortcut,
 }: {
   open: boolean;
   onToggle: (origin: HTMLButtonElement) => void;
   showLabel: string;
   hideLabel: string;
+  shortcut?: string;
 }) {
   return (
-    <Tooltip>
-      <Button
-        aria-expanded={open}
-        aria-label={open ? hideLabel : showLabel}
-        onClick={(event) => onToggle(event.currentTarget)}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        {open ? (
-          <GlyphSwap
-            rest={<Icon glyph={iconGlyph("panel-r")} size="md" />}
-            hover={
-              <Icon
-                glyph={iconGlyph("sidebar-close")}
-                size="md"
-                {...stylex.props(styles.rightEdge)}
-              />
-            }
-          />
-        ) : (
-          <Icon glyph={iconGlyph("panel-r")} size="md" />
-        )}
-      </Button>
-      <Tooltip.Content>{open ? hideLabel : showLabel}</Tooltip.Content>
-    </Tooltip>
+    <Tooltip.Button
+      shortcut={shortcut}
+      placement="bottom end"
+      aria-expanded={open}
+      aria-label={open ? hideLabel : showLabel}
+      onClick={(event) => onToggle(event.currentTarget)}
+      variant="ghost"
+      isIconOnly
+      size="sm"
+    >
+      {open ? (
+        <GlyphSwap
+          rest={<Icon glyph={iconGlyph("panel-r")} size="md" />}
+          hover={
+            <Icon
+              glyph={iconGlyph("sidebar-close")}
+              size="md"
+              {...stylex.props(styles.rightEdge)}
+            />
+          }
+        />
+      ) : (
+        <Icon glyph={iconGlyph("panel-r")} size="md" />
+      )}
+    </Tooltip.Button>
   );
 }
 
@@ -83,25 +84,26 @@ export function AgentDrawerToggle({
   onToggle,
   expandLabel,
   collapseLabel,
+  shortcut,
 }: {
   collapsed: boolean;
   onToggle: () => void;
   expandLabel: string;
   collapseLabel: string;
+  shortcut?: string;
 }) {
   return (
-    <Tooltip>
-      <Button
-        aria-expanded={!collapsed}
-        aria-label={collapsed ? expandLabel : collapseLabel}
-        onClick={onToggle}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        <Icon glyph={iconGlyph("panel-l")} size="md" />
-      </Button>
-      <Tooltip.Content>{collapsed ? expandLabel : collapseLabel}</Tooltip.Content>
-    </Tooltip>
+    <Tooltip.Button
+      shortcut={shortcut}
+      placement="bottom start"
+      aria-expanded={!collapsed}
+      aria-label={collapsed ? expandLabel : collapseLabel}
+      onClick={onToggle}
+      variant="ghost"
+      isIconOnly
+      size="sm"
+    >
+      <Icon glyph={iconGlyph("panel-l")} size="md" />
+    </Tooltip.Button>
   );
 }

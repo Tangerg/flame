@@ -25,7 +25,7 @@ import { FIXTURE_DEFAULT_LOCALE, fixtureColors, fixtureTheme } from "../selectio
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import "@flame/ui/styles.css";
-import { FontScaleProvider, Tooltip } from "@flame/ui";
+import { FontScaleProvider } from "@flame/ui";
 import { CodeHighlighting } from "@/lib/highlight/CodeHighlighting";
 import { queryClient } from "@/lib/queryClient";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
@@ -521,9 +521,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           <QueryClientProvider client={queryClient}>
             <MotionConfig reducedMotion="user">
               <FontScaleProvider fontSize={visualClient.theme.store.getState().fontSize ?? 14}>
-                <CodeHighlighting>
-                  <Tooltip.Provider>{children}</Tooltip.Provider>
-                </CodeHighlighting>
+                <CodeHighlighting>{children}</CodeHighlighting>
               </FontScaleProvider>
             </MotionConfig>
           </QueryClientProvider>

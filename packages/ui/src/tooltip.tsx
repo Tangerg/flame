@@ -5,15 +5,19 @@ import {
   isValidElement,
   use,
   useLayoutEffect,
+  useRef,
   useState,
+  type ComponentPropsWithoutRef,
   type ComponentPropsWithRef,
   type ReactElement,
   type ReactNode,
   type RefObject,
 } from "react";
 import { clsx } from "clsx";
+import { Button, type ButtonProps } from "./button";
 import { composeClassName } from "./class-name";
 import { cssTime } from "./css-variable";
+import { Kbd } from "./kbd";
 import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
@@ -34,6 +38,7 @@ export interface TooltipProps extends TooltipTiming {
   /** The trigger element(s) followed by `Tooltip.Content`. */
   children: ReactNode;
   disabled?: boolean;
+  disableHoverablePopup?: boolean;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -47,6 +52,7 @@ function TooltipRoot({
   delay,
   closeDelay,
   disabled,
+  disableHoverablePopup,
   open,
   defaultOpen,
   onOpenChange,
@@ -76,6 +82,7 @@ function TooltipRoot({
     <TooltipContext value={timing}>
       <BaseTooltip.Root
         disabled={disabled}
+        disableHoverablePopup={disableHoverablePopup}
         open={open}
         defaultOpen={defaultOpen}
         {...retirement}
@@ -125,6 +132,7 @@ export interface TooltipContentProps extends Omit<
   "children"
 > {
   children: ReactNode;
+  anchor?: BaseTooltip.Positioner.Props["anchor"];
   placement?: Placement;
   offset?: number;
   showArrow?: boolean;
@@ -132,6 +140,7 @@ export interface TooltipContentProps extends Omit<
 
 function TooltipContent({
   children,
+  anchor,
   className,
   placement = "top",
   offset,
@@ -143,9 +152,11 @@ function TooltipContent({
   return (
     <BaseTooltip.Portal ref={portalRef}>
       <BaseTooltip.Positioner
+        anchor={anchor}
         side={side}
         align={align}
-        sideOffset={offset ?? (showArrow ? 7 : 3)}
+        sideOffset={offset ?? (showArrow ? 8 : 6)}
+        collisionPadding={10}
         style={{ zIndex: "var(--z-index-overlay)" }}
       >
         <BaseTooltip.Popup
@@ -187,8 +198,73 @@ export function OverlayArrow() {
   );
 }
 
+const ButtonGroupContext = createContext<{
+  anchor: RefObject<HTMLDivElement | null>;
+  placement: Placement;
+} | null>(null);
+
+// Anchor hints to the cluster so flipping stays local and clears adjacent buttons.
+function TooltipButtonGroup({
+  placement,
+  children,
+  ...props
+}: ComponentPropsWithoutRef<"div"> & { placement: Placement }) {
+  const anchor = useRef<HTMLDivElement>(null);
+  return (
+    <BaseTooltip.Provider>
+      <ButtonGroupContext value={{ anchor, placement }}>
+        <div ref={anchor} {...props}>
+          {children}
+        </div>
+      </ButtonGroupContext>
+    </BaseTooltip.Provider>
+  );
+}
+
+// Menu and popover triggers must forward their props and ref to the same button.
+function TooltipButton({
+  hint,
+  shortcut,
+  placement,
+  ...props
+}: ButtonProps & {
+  "aria-label": string;
+  hint?: ReactNode;
+  shortcut?: string;
+  placement?: Placement;
+}) {
+  const group = use(ButtonGroupContext);
+  const expanded = props["aria-expanded"];
+  const popupOpen =
+    !!props["aria-haspopup"] && (expanded === true || expanded === "true");
+  const label = hint ?? props["aria-label"];
+  const styles = tooltipVariants();
+  return (
+    <TooltipRoot disabled={popupOpen} disableHoverablePopup>
+      <Button {...props} />
+      <TooltipContent
+        placement={placement ?? group?.placement}
+        anchor={placement ? undefined : group?.anchor}
+      >
+        {shortcut ? (
+          <span className={styles.command()}>
+            {label}
+            <Kbd variant="light" className={styles.shortcut()}>
+              {shortcut}
+            </Kbd>
+          </span>
+        ) : (
+          label
+        )}
+      </TooltipContent>
+    </TooltipRoot>
+  );
+}
+
 export const Tooltip = Object.assign(TooltipRoot, {
   Provider: BaseTooltip.Provider,
+  ButtonGroup: TooltipButtonGroup,
+  Button: TooltipButton,
   Trigger: TooltipTrigger,
   Content: TooltipContent,
   Arrow: TooltipArrow,
