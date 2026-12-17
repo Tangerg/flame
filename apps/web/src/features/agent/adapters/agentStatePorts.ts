@@ -29,6 +29,7 @@ export function createAgentState(
     getCurrentSessionView,
     useAgentAction,
     useCurrentRootRun,
+    useToolCalls,
     usePlan,
     useCurrentRootRunning,
     subscribeAnySessionRunning,
@@ -195,6 +196,7 @@ export function createAgentState(
 
   const view: AgentSessionViewPort = {
     useCurrentRootRun,
+    useToolCalls,
     useActiveRun: (runId) => {
       const sessionId = navigation.use((location) => location.session);
       return useAgentStore((state) =>

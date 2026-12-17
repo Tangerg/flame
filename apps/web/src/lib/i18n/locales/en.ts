@@ -601,7 +601,6 @@ export const en = {
   "agent.run.modelCallLimit": "Model call limit {{limit}}",
   "agent.steer.applied": "Delivered to the model",
   "agent.steer.notApplied": "The task ended before the model received these instructions.",
-  "agent.inputNotApplied": "Not yet applied",
   "agent.acceptedRunRetired": "The accepted run is no longer available.",
   "agent.synchronizationIncomplete":
     "Run synchronization is incomplete. Reopen the session to retry.",
@@ -673,6 +672,7 @@ export const en = {
   "runError.action.dismiss": "Dismiss",
   "session.status.pinned": "Pinned",
   "session.status.running": "Running",
+  "session.status.working": "Using tools",
   "session.status.failure": "Failed",
   "session.status.childFailure": "Child needs attention",
   "session.status.review": "Output to view",

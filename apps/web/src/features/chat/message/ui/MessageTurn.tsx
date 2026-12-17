@@ -56,7 +56,7 @@ export function MessageTurn({
         )));
   return (
     <motion.div
-      {...(message.role === "assistant" && message.blocks[0]?.kind === "text" ? {} : enterUp)}
+      {...(message.role === "user" ? enterUp : {})}
       className={clsx(
         stylex.props(
           styles.turn,

@@ -98,6 +98,13 @@ punctuation attached across stream boundaries, settle the final burst promptly
 and show corrections or reduced-motion updates immediately. The transcript
 always retains the complete source.
 
+Keep the live Run mark anchored beside the workspace controls. A waiting Run
+needs a decision. For a running Run, use its active tool items, including work
+resumed after approval. Slow the mark while waiting and keep it still with
+reduced motion. Show a brief check only for an observed, confirmed completion.
+Keep unresolved outcomes reachable. Align the initial thinking cue with the
+first reasoning row and replace it without painting both over each other.
+
 Show one activity line per tool at its transcript position. Put the action,
 target and outcome on that line. Open it to inspect the actual arguments,
 reported output, range or failure. A declined proposal and a failed execution
@@ -126,6 +133,11 @@ model ID. Search across provider, name and ID. Inspect details without changing
 the choice. Return to the same query and focused option. Preserve the user's
 editor selection through a popup and let input methods finish composition
 before acting on Enter or a search change.
+
+Keep Send and Stop in the same position with separate press targets. When
+an action disappears under keyboard focus, return focus to the draft. Leave
+the user's focus alone if it moved elsewhere. An opening message pending
+acceptance has no delivery verdict. Reserve delivery notices for steer input.
 
 | When | Show |
 | --- | --- |

@@ -44,7 +44,7 @@ import {
   useVisibleActionMaterialization,
 } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { ConfirmDialog, reveal, useContentVisible } from "@/ui/index";
-import { quoteSourceProps, Chip } from "@flame/ui";
+import { quoteSourceProps } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
@@ -197,22 +197,6 @@ function MessageContentBody({
     >
       <AnimatePresence initial={false}>{children}</AnimatePresence>
     </div>
-  );
-}
-
-function UserInputStatus({
-  message,
-  feedback,
-}: {
-  message: TranscriptRow["message"];
-  feedback: TranscriptRow["inputFeedback"];
-}) {
-  const t = useT();
-  return (
-    <>
-      <SteerInputStatus feedback={feedback} messageId={message.id} />
-      {!message.steer && message.runId === null && <Chip>{t("agent.inputNotApplied")}</Chip>}
-    </>
   );
 }
 
@@ -389,7 +373,7 @@ function MessageBlockInner({
             {body}
             {actions}
           </div>
-          <UserInputStatus message={msg} feedback={row.inputFeedback} />
+          <SteerInputStatus feedback={row.inputFeedback} messageId={msg.id} />
         </>
       ) : (
         <>

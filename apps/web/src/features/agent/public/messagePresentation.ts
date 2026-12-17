@@ -1,4 +1,8 @@
-export { approvalHeadline, type ToolDetail } from "@/features/agent/presentation/toolLabel";
+export {
+  approvalHeadline,
+  toolActionLabel,
+  type ToolDetail,
+} from "@/features/agent/presentation/toolLabel";
 export { builtinToolName } from "@/features/agent/domain/toolCategory";
 export {
   planRenderUnits,
