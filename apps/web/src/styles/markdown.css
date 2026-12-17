@@ -1,3 +1,15 @@
+/* A positioned block in WebKit paints selection across the gaps between
+   paragraphs. Keep the inner flow and its collapsing margins intact. */
+[data-slot="message-text"],
+[data-slot="reasoning-text"] {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-markdown-copy="exclude"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
 .md {
   --table-action-size: max(var(--control-height-sm), var(--control-target-min));
   --table-action-space: calc(2 * var(--table-action-size) + 3 * var(--spacing));
@@ -22,16 +34,32 @@
 .msg-content[data-user-message-bubble] [data-slot="message-text"] > .md p {
   text-wrap: wrap;
 }
+[data-slot="message-text"] > .md {
+  --prose-measure: 72ch;
+  --leading-prose: var(--leading-relaxed);
+}
+[data-slot="message-text"] > .md > p + p,
+[data-slot="message-text"] > .md li > p + p {
+  margin-block-start: calc(var(--prose-space) * 3);
+}
+[data-slot="message-text"] > .md [data-prose-level] {
+  font-size: var(--fs-prose);
+  line-height: var(--leading-snug);
+}
+[data-slot="message-text"] > .md [data-prose-level="1"] {
+  font-size: round(calc(var(--fs-prose) * 1.25), 1px);
+}
+[data-slot="message-text"] > .md [data-prose-level="2"] {
+  font-size: round(calc(var(--fs-prose) * 1.125), 1px);
+}
+[data-slot="message-text"] > .md > [data-prose-level]:where(:not(:first-child)) {
+  margin-block-start: calc(var(--prose-space) * 6);
+}
 /* A thematic break belongs to the reply, even when the pane is wider than the prose. */
 [data-slot="message-text"] > .md > hr {
   inline-size: min(3em, 100%);
   margin-block: calc(var(--prose-space) * 5);
   margin-inline: 0 auto;
-}
-@container conversation (width < 640px) {
-  [data-slot="message-text"] > .md > [data-prose-level]:not(:first-child) {
-    margin-block-start: calc(var(--prose-space) * 6);
-  }
 }
 [data-slot="message-text"] > .md > :is(hr, [data-prose-level]) + [data-prose-level] {
   margin-block-start: 0;
@@ -92,7 +120,9 @@
   margin-block-start: 0;
   row-gap: calc(2 * var(--prose-space));
 }
-.md > [data-prose-level] + .md-table-container:not([data-clipped], [data-actions-beside])
+.md
+  > [data-prose-level]
+  + .md-table-container:not([data-clipped], [data-actions-beside])
   > .md-table-actions {
   margin-block-start: calc(-1 * var(--table-action-size));
   padding-block-start: 0;

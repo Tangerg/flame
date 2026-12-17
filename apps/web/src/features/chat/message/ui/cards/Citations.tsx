@@ -49,7 +49,7 @@ export function Citations({ citations }: { citations: readonly Citation[] }) {
       {single && !detailed ? undefined : (
         <ul {...stylex.props(cs.list)}>
           {citations.map((citation, index) => (
-            <li key={index} {...stylex.props(cs.item)}>
+            <li key={index} data-copyable="" {...stylex.props(cs.item)}>
               {!single && <div {...stylex.props(cs.title, typeStep.uiSm)}>{name(citation)}</div>}
               {citation.title && (
                 <div {...stylex.props(cs.target, face.mono, typeStep.uiXs, vocab.muted)}>

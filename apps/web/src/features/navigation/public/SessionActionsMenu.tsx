@@ -1,7 +1,15 @@
 import { type CapturedSession } from "@flame/component-sdk";
 import { type ReactElement, type RefObject, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { useContentVisible, Button, ContextMenu, Dropdown, Label, vocab } from "@flame/ui";
+import {
+  useContentVisible,
+  Button,
+  ContextMenu,
+  Dropdown,
+  Label,
+  Separator,
+  vocab,
+} from "@flame/ui";
 import {
   isSessionHidden,
   sessionDisplayTitle,
@@ -25,7 +33,7 @@ import { writeToClipboard } from "@/lib/clipboard";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { ConfirmDialog, Icon } from "@/ui/index";
-import { iconGlyph, type IconName } from "@/ui/icons/index";
+import { type IconName } from "@/ui/icons/index";
 
 interface SessionTarget extends CapturedSession, Omit<SessionListEntry, "id"> {
   projectId?: string;
@@ -43,7 +51,8 @@ interface MenuAction {
 
 type PendingDialog =
   | { kind: "contributed"; action: SessionActionSpec; session: CapturedSession }
-  | { kind: "move" | "fork" | "delete"; session: SessionTarget };
+  | { kind: "move" | "fork"; session: SessionTarget }
+  | { kind: "delete"; session: SessionTarget; closing?: boolean };
 
 function ActionItems({
   Menu,
@@ -65,10 +74,12 @@ function ActionItems({
 export function SessionActionsMenu({
   session,
   renderTarget,
+  renderTrigger,
   finalFocus,
 }: {
   session: SessionTarget;
   renderTarget: (more: ReactElement) => ReactElement;
+  renderTrigger?: (ref: RefObject<HTMLButtonElement | null>, label: string) => ReactElement;
   finalFocus?: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
@@ -99,7 +110,7 @@ export function SessionActionsMenu({
     },
     ...contributedActions.map((action): MenuAction => ({
       id: action.id,
-      icon: "plug",
+      icon: "edit",
       label: presentationTitle(action.title, action.localizedTitles, locale),
       run: () =>
         setDialog({
@@ -168,6 +179,7 @@ export function SessionActionsMenu({
   const menuItems = (Menu: typeof ContextMenu | typeof Dropdown) => (
     <>
       <ActionItems Menu={Menu} actions={actions} disabled={!available} />
+      <Separator />
       <Menu.SubmenuTrigger>
         <Menu.Item textValue={t("session.identity.copyDetails")}>
           <Icon name="copy" />
@@ -180,6 +192,7 @@ export function SessionActionsMenu({
           </Menu.Menu>
         </Menu.Popover>
       </Menu.SubmenuTrigger>
+      <Separator />
       <Menu.Item
         variant="danger"
         textValue={t("session.action.delete")}
@@ -193,19 +206,24 @@ export function SessionActionsMenu({
   );
   // The menu follows its Session as activity reorders the list. A submenu
   // moving under a stationary pointer must not replace keyboard focus.
+  const triggerLabel = t("session.row.more", { title });
   const more = (
     <Dropdown highlightItemOnHover={false}>
-      <Button
-        ref={triggerRef}
-        data-focus-inset=""
-        aria-label={t("session.row.more", { title })}
-        {...stylex.props(vocab.hold)}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        <Icon name="more" size="sm" />
-      </Button>
+      {renderTrigger ? (
+        renderTrigger(triggerRef, triggerLabel)
+      ) : (
+        <Button
+          ref={triggerRef}
+          data-focus-inset=""
+          aria-label={triggerLabel}
+          {...stylex.props(vocab.hold)}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon name="more" size="sm" />
+        </Button>
+      )}
       <Dropdown.Popover placement="bottom start" aria-label={title}>
         <Dropdown.Menu>{menuItems(Dropdown)}</Dropdown.Menu>
       </Dropdown.Popover>
@@ -236,8 +254,11 @@ export function SessionActionsMenu({
       )}
       {dialog?.kind === "delete" && (
         <ConfirmDialog
-          open
-          onDismiss={dismiss}
+          open={!dialog.closing}
+          onDismiss={() => setDialog({ ...dialog, closing: true })}
+          onOpenChangeComplete={(open) => {
+            if (!open) dismiss();
+          }}
           finalFocus={dialogFocus}
           title={t("session.delete.title")}
           body={t("session.delete.body", { title: sessionDisplayTitle(t, dialog.session.title) })}
@@ -245,6 +266,7 @@ export function SessionActionsMenu({
           cancelLabel={t("common.cancel")}
           destructive
           onConfirm={() => {
+            if (dialog.closing) return;
             dismiss();
             void remove(dialog.session.id);
           }}

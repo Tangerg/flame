@@ -8,6 +8,7 @@ import { runId } from "./recordFacts";
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -15,11 +16,13 @@ import {
 } from "react";
 import {
   failureText,
+  isErrorType,
   mutationSettlementIsUnknown,
   type PluginComponentProps,
+  type SessionActionInput,
   useTranslator,
 } from "@flame/component-sdk";
-import type { MutationPromise } from "@flame/runtime-client";
+import { asSessionId, type MutationPromise } from "@flame/runtime-client";
 import { Refresh } from "@flame/icons/react";
 import type {
   Page,
@@ -28,14 +31,11 @@ import type {
 } from "@flame/runtime-client/wire";
 import {
   Button,
-  Disclosure,
-  Facts,
+  isImeKey,
   Panel,
   PanelHeader,
   PanelFooter,
   Form,
-  FormField,
-  FormSection,
   FormActions,
   RecordBody,
   RecordSummary,
@@ -351,144 +351,137 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
   );
 }
 
-// A rename is edited, saved once, or held unconfirmed until a check through
-// its original idempotency key settles it.
 type Rename =
-  | { phase: "editing"; failure?: string }
-  | { phase: "saving" }
-  | { phase: "unknown"; original: MutationPromise<Session>; failure: string }
-  | { phase: "checking"; original: MutationPromise<Session> }
-  | { phase: "saved"; session: Session };
+  | { phase: "editing"; failed?: boolean }
+  | { phase: "saving" | "checking" }
+  | { phase: "unknown"; original: MutationPromise<Session> };
 
-export function RenameSession({ context, locale }: PluginComponentProps) {
+export function RenameSession({
+  context,
+  locale,
+  input: action,
+}: PluginComponentProps<SessionActionInput>) {
   const session = context.sessionTarget;
-  if (!session) throw new Error("A captured Session action target is required");
+  if (!session || !action)
+    throw new Error("A captured Session action is required");
   const t = useTranslator(catalogs, locale);
+  const { close } = action;
+  const input = useRef<HTMLInputElement>(null);
+  const feedback = useId();
+  const [base, setBase] = useState(session);
   const [title, setTitle] = useState(session.title);
   const [rename, setRename] = useState<Rename>({ phase: "editing" });
   const busy = rename.phase === "saving" || rename.phase === "checking";
-  const unconfirmed = rename.phase === "unknown" || rename.phase === "checking";
-  const failure =
-    rename.phase === "editing" || rename.phase === "unknown"
-      ? rename.failure
-      : undefined;
-  const observe = async (
-    command: MutationPromise<Session>,
-    phase: "saving" | "checking",
-  ) => {
-    setRename(phase === "checking" ? { phase, original: command } : { phase });
+  const checking = rename.phase === "unknown" || rename.phase === "checking";
+  const next = title.trim();
+  const canSubmit =
+    !context.signal.aborted &&
+    !busy &&
+    (checking || (next !== "" && next !== base.title));
+  const message = checking
+    ? t("rename.unconfirmed")
+    : rename.phase === "editing" && rename.failed
+      ? t("rename.failure")
+      : base.revision !== session.revision
+        ? t("rename.changed", { title: base.title })
+        : undefined;
+
+  useLayoutEffect(() => {
+    input.current?.select();
+  }, []);
+
+  async function submit() {
+    if (!canSubmit) return;
+    // Only the original command can resolve an uncertain write.
+    const command =
+      rename.phase === "unknown"
+        ? context.track(() => rename.original.retry())
+        : context.track(() =>
+            context.runtime.sessions.update({
+              sessionId: base.id,
+              expectedRevision: base.revision,
+              title: next,
+            }),
+          );
+    setRename({ phase: checking ? "checking" : "saving" });
     try {
-      const session = await command;
-      if (context.signal.aborted) return;
-      setRename({ phase: "saved", session });
+      await command;
     } catch (error) {
       if (context.signal.aborted) return;
-      const failure = failureText(error, String(error));
-      setRename(
-        mutationSettlementIsUnknown(error)
-          ? { phase: "unknown", original: command, failure }
-          : { phase: "editing", failure },
-      );
+      if (mutationSettlementIsUnknown(error)) {
+        setRename({ phase: "unknown", original: command });
+        return;
+      }
+      if (isErrorType(error, "revision_conflict")) {
+        try {
+          const latest = await context.track((signal) =>
+            context.runtime.sessions.get(asSessionId(base.id), signal),
+          );
+          if (context.signal.aborted) return;
+          if (latest.title === next) {
+            close();
+            return;
+          }
+          setBase({
+            id: latest.id,
+            revision: latest.revision,
+            title: latest.title,
+          });
+          setRename({ phase: "editing" });
+          return;
+        } catch {
+          if (context.signal.aborted) return;
+        }
+      }
+      setRename({ phase: "editing", failed: true });
+      return;
     }
-  };
+    if (!context.signal.aborted) close();
+  }
+
   return (
     <Form
       onSubmit={(event) => {
         event.preventDefault();
-        if (rename.phase !== "editing" || context.signal.aborted) return;
-        void observe(
-          context.track(() =>
-            context.runtime.sessions.update({
-              sessionId: session.id,
-              expectedRevision: session.revision,
-              title,
-            }),
-          ),
-          "saving",
-        );
+        void submit();
       }}
     >
-      <FormSection title={t("rename.section")}>
-        <FormField label={t("rename.titleLabel")}>
-          <Input
-            aria-label={t("rename.titleLabel")}
-            autoFocus
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            readOnly={busy || rename.phase !== "editing"}
-            aria-disabled={busy || undefined}
-          />
-        </FormField>
-        {failure && (
-          <p role="alert">{t("rename.failure", { message: failure })}</p>
-        )}
-        {unconfirmed && (
-          <>
-            <p role="status">{t("rename.unconfirmed")}</p>
-            <Button
-              type="button"
-              aria-busy={busy || undefined}
-              onClick={() => {
-                if (rename.phase !== "unknown" || context.signal.aborted)
-                  return;
-                const { original } = rename;
-                void observe(
-                  context.track(() => original.retry()),
-                  "checking",
-                );
-              }}
-              variant="ghost"
-              isPending={busy}
-            >
-              {busy ? (
-                <span role="status">{t("rename.checking")}</span>
-              ) : (
-                t("rename.reconcile")
-              )}
-            </Button>
-          </>
-        )}
-        {rename.phase === "saved" && (
-          <p role="status">
-            {t("rename.saved", {
-              id: rename.session.id,
-              revision: String(rename.session.revision),
-              title: rename.session.title || t("rename.untitled"),
-            })}
-          </p>
-        )}
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t("rename.captured")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <Disclosure.Body>
-              <Facts
-                values={[
-                  [t("panel.session"), session.id],
-                  [t("rename.factRevision"), session.revision],
-                ]}
-              />
-            </Disclosure.Body>
-          </Disclosure.Content>
-        </Disclosure>
-      </FormSection>
+      <Input
+        ref={input}
+        aria-label={t("rename.titleLabel")}
+        aria-describedby={message ? feedback : undefined}
+        autoFocus
+        autoComplete="off"
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && isImeKey(event.nativeEvent))
+            event.preventDefault();
+        }}
+        readOnly={rename.phase !== "editing"}
+      />
+      {message && (
+        <p id={feedback} role="alert">
+          {message}
+        </p>
+      )}
       <FormActions label={t("rename.actions")}>
+        <Button
+          type="button"
+          variant="tertiary"
+          onClick={close}
+          disabled={busy}
+        >
+          {checking ? action.closeLabel : action.cancelLabel}
+        </Button>
         <Button
           type="submit"
           focusableWhenDisabled
-          disabled={rename.phase !== "editing" || context.signal.aborted}
+          disabled={!canSubmit}
           variant="primary"
-          isPending={rename.phase === "saving"}
+          isPending={busy}
         >
-          {rename.phase === "saving" ? (
-            <span role="status">{t("rename.saving")}</span>
-          ) : (
-            t("rename.save")
-          )}
+          {checking ? t("rename.check") : t("rename.save")}
         </Button>
       </FormActions>
     </Form>

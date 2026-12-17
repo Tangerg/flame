@@ -117,7 +117,9 @@ export function ToolPreview({
         </div>
       )}
       {declined && tool.error && (
-        <p {...stylex.props(styles.refusal, vocab.muted, typeStep.uiSm)}>{tool.error}</p>
+        <p data-copyable="" {...stylex.props(styles.refusal, vocab.muted, typeStep.uiSm)}>
+          {tool.error}
+        </p>
       )}
       <ToolInspector tool={inspected} collapseResult={raw}>
         {renderer && !raw

@@ -150,7 +150,12 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
           )}
         </div>
         {path && (
-          <bdi id={pathId} dir="ltr" {...stylex.props(ac.target, typeStep.uiSm, face.mono)}>
+          <bdi
+            id={pathId}
+            data-copyable=""
+            dir="ltr"
+            {...stylex.props(ac.target, typeStep.uiSm, face.mono)}
+          >
             {path}
           </bdi>
         )}
@@ -159,7 +164,9 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
       {(command || patch || replacement || canEditArgs || showRecordedArgs) && (
         <div {...stylex.props(ms.cardBody)}>
           {shellPreview?.purpose && (
-            <p {...stylex.props(vocab.wrapText, typeStep.uiMd)}>{shellPreview.purpose}</p>
+            <p data-copyable="" {...stylex.props(vocab.wrapText, typeStep.uiMd)}>
+              {shellPreview.purpose}
+            </p>
           )}
           {command && (
             <Well as="code" ink="strong" cap="lg">

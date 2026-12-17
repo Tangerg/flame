@@ -100,9 +100,71 @@
     pointer-events: none;
   }
 
-  [data-control="button"] {
+  /* WebKit paints selected layout boxes too. Only opt in at the text. */
+  :where(
+    body,
+    button,
+    summary,
+    [data-control="button"],
+    [role="button"],
+    .sr-only
+  ) {
     -webkit-user-select: none;
     user-select: none;
+  }
+  :where(
+    input:not([type]),
+    input:is(
+      [type="text"],
+      [type="search"],
+      [type="url"],
+      [type="email"],
+      [type="tel"],
+      [type="password"],
+      [type="number"]
+    ),
+    textarea,
+    [contenteditable=""],
+    [contenteditable="true"],
+    [contenteditable="plaintext-only"]
+  ),
+  :where(
+    [data-copyable],
+    pre,
+    code,
+    dd,
+    [data-prose]
+      :is(
+        p,
+        li,
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6,
+        th,
+        td,
+        figcaption,
+        [data-slot="callout-title"]
+      )
+  ):not(
+    :where(
+      .sr-only,
+      :is(
+          button,
+          summary,
+          [data-control="button"],
+          [role="button"],
+          [role="menuitem"],
+          [role="option"],
+          .sr-only
+        )
+        *
+    )
+  ) {
+    -webkit-user-select: text;
+    user-select: text;
   }
   .sr-only {
     position: absolute;
@@ -225,6 +287,7 @@
 }
 :where([data-prose]) {
   --prose-space: calc(var(--fs-prose) / 4);
+  --prose-measure: 65ch;
   overflow-wrap: anywhere;
   line-height: var(--leading-prose);
   text-wrap: pretty;
@@ -323,7 +386,11 @@
   margin-block-start: calc(var(--prose-space) * 2);
 }
 :where([data-prose]) :where(li)::marker {
-  color: var(--accent-soft-foreground);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+:where([data-prose]) :where(ul > li)::marker {
+  font-size: 0.875em;
 }
 :where([data-prose]) :where(li > p) {
   margin: 0;
@@ -408,7 +475,7 @@
   inset-inline-start: 0;
   width: 2px;
   border-radius: var(--shape-2xs);
-  background: var(--accent-line);
+  background: var(--border-strong);
 }
 [data-slot="callout"] {
   --callout-ink: var(--accent-soft-foreground);
@@ -446,20 +513,50 @@
   color: var(--callout-ink);
 }
 :where([data-prose]) :where(a[href], [data-slot="file-reference"]) {
-  color: var(--accent-soft-foreground);
-  text-decoration: underline;
-  text-decoration-color: color-mix(
+  color: color-mix(
     in oklab,
-    var(--accent-soft-foreground) 35%,
-    transparent
+    var(--accent-soft-foreground) 25%,
+    var(--foreground)
   );
-  text-underline-offset: 2px;
-  transition: text-decoration-color var(--dur-color) var(--ease-state);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition:
+    color var(--dur-color) var(--ease-state),
+    text-decoration-color var(--dur-color) var(--ease-state);
+}
+:where([data-prose])
+  :where(
+    [data-slot="file-reference"]:not([data-file-reference-authored-label])
+  ) {
+  color: var(--muted);
+  text-decoration-color: transparent;
+}
+:where([data-slot="file-reference"]:not([data-file-reference-authored-label]))
+  > svg {
+  display: inline;
+  vertical-align: -0.15em;
+  margin-inline-end: 0.25em;
+}
+:where([data-slot="file-reference-name"]) {
+  color: var(--foreground);
+  font-weight: var(--fw-medium);
+  transition: color var(--dur-color) var(--ease-state);
+}
+:where([data-prose])
+  :where(a[href], [data-slot="file-reference"]):focus-visible,
+:where([data-slot="file-reference"]):focus-visible
+  [data-slot="file-reference-name"] {
+  color: var(--accent-strong);
+  text-decoration-color: currentColor;
 }
 @media (hover: hover) {
   :where([data-prose])
-    :where(a[href]:hover, [data-slot="file-reference"]:hover) {
-    text-decoration-color: var(--accent-soft-foreground);
+    :where(a[href]:hover, [data-slot="file-reference"]:hover),
+  :where([data-slot="file-reference"]:hover) [data-slot="file-reference-name"] {
+    color: var(--accent-strong);
+    text-decoration-color: currentColor;
   }
 }
 :where([data-prose]) :where([data-slot="link-destination"]) {
@@ -507,7 +604,7 @@
   margin-block-end: 0;
 }
 :where([data-prose]) :where(p, ul, ol, blockquote) {
-  max-inline-size: 65ch;
+  max-inline-size: var(--prose-measure);
   margin-inline-end: auto;
 }
 :where(
@@ -522,18 +619,19 @@
 :where([data-slot="file-reference"]) {
   -webkit-user-select: text;
   user-select: text;
+  cursor: var(--cursor-interactive);
 }
 :where(
   [data-slot="document-body"] :not(pre) > code,
   [data-slot="inline-code"]
 ) {
   display: inline;
-  -webkit-box-decoration-break: slice;
-  box-decoration-break: slice;
-  padding: 0.125em 0.375em;
-  border-radius: var(--shape-xs);
-  background: color-mix(in oklab, var(--accent) 9%, transparent);
-  color: var(--accent-strong);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 0.125em 0.325em;
+  border-radius: var(--shape-2xs);
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  color: var(--foreground);
   overflow-wrap: anywhere;
   word-break: break-word;
 }

@@ -37,6 +37,11 @@ const styles = stylex.create({
     "--button-bg": surface.floating,
     boxShadow: { ":not(:focus-visible)": "var(--surface-shadow)" },
   },
+  floatingButton: {
+    boxShadow: {
+      ":not(:focus-visible)": "var(--surface-shadow), 0 0 6px 3px var(--app-content-surface)",
+    },
+  },
   shown: { pointerEvents: "auto" },
 });
 
@@ -79,7 +84,12 @@ export function AgentJumpToBottom({
               void reader.list.scrollToEnd({ animated: motionScale > 0 });
             }}
             tabIndex={visible ? 0 : -1}
-            {...stylex.props(corner.pill, styles.button, visible && styles.shown)}
+            {...stylex.props(
+              corner.pill,
+              styles.button,
+              aboveComposer && styles.floatingButton,
+              visible && styles.shown,
+            )}
             variant="tertiary"
             isIconOnly
             size="md"

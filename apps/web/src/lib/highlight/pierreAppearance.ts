@@ -10,4 +10,8 @@ export const PIERRE_APPEARANCE = `:host {
   --diffs-header-font-family: var(--font-sans);
   --diffs-font-size: var(--fs-code);
   --diffs-line-height: var(--leading-relaxed);
+}
+[data-code] [data-line] {
+  -webkit-user-select: text;
+  user-select: text;
 }`;

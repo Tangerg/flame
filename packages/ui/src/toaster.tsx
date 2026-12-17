@@ -116,9 +116,11 @@ const styles = stylex.create({
 });
 
 export function Toaster({
+  container,
   label,
   dismissLabel,
 }: {
+  container?: HTMLElement | null;
   label: string;
   dismissLabel: string;
 }) {
@@ -137,7 +139,7 @@ export function Toaster({
   }, [newestId]);
 
   return (
-    <Toast.Portal>
+    <Toast.Portal container={container}>
       <Toast.Viewport aria-label={label} {...stylex.props(styles.frame)}>
         {/* An empty padded list would still catch pointer input and hold a tab stop. */}
         {toasts.length > 0 && (

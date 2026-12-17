@@ -6,7 +6,7 @@ import * as stylex from "@stylexjs/stylex";
 import { HiddenFileInput } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Kbd } from "@/ui/index";
-import { vocab, Button, Dropdown } from "@flame/ui";
+import { vocab, Button, Dropdown, Spinner } from "@flame/ui";
 import { type IconName } from "@/ui/icons/index";
 import { color, space, surface, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
@@ -57,7 +57,7 @@ const addMenu = stylex.create({
 });
 
 const styles = stylex.create({
-  permission: { minWidth: 0, maxWidth: "min(38cqi, 16rem)" },
+  permission: { minWidth: 0, maxWidth: "min(38cqi, 16rem)", paddingBlock: 0 },
   fullAccess: {
     "--button-fg": color.warningSoftForeground,
     "--button-bg-hover": surface.warningSoft,
@@ -410,6 +410,8 @@ function ApprovalMenu({
       </Dropdown.SubmenuTrigger>
     );
   }
+  const loading = effective === undefined && !sessionApproval.isError;
+  const iconOnly = loading || effective === "balanced";
   return (
     <Dropdown onOpenChange={popup.onOpenChange}>
       <Button
@@ -417,14 +419,18 @@ function ApprovalMenu({
         type="button"
         aria-label={`${label}, ${t("composer.changeApprovalDefault")}`}
         title={tooltip}
-        aria-busy={applying}
+        aria-busy={applying || loading}
         variant="ghost"
         size="md"
-        isIconOnly={effective === "balanced"}
+        isIconOnly={iconOnly}
         {...stylex.props(styles.permission, effective === "yolo" && styles.fullAccess)}
       >
-        <Icon name={icon} size="composer" full />
-        {effective !== "balanced" && (
+        {loading ? (
+          <Spinner color="current" size="sm" />
+        ) : (
+          <Icon name={icon} size="composer" full />
+        )}
+        {!iconOnly && (
           <span data-slot="permission-label" {...stylex.props(vocab.truncate)}>
             {label}
           </span>

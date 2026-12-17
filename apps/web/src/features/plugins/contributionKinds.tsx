@@ -33,16 +33,15 @@ import {
   WORKSPACE_FILE_RENDERER,
   workspaceViewDestination,
 } from "@/features/workspace/public/views";
-import { SESSION_ACTION } from "@/features/navigation/public/sessionActions";
+import {
+  SESSION_ACTION,
+  type SessionActionProps,
+} from "@/features/navigation/public/sessionActions";
 import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { settingsGroupForIntent } from "@/features/settings/public/intent";
 import { RecordedFileComponent } from "@/features/plugins/ui/RecordedFileComponent";
 import { RecordedToolComponent } from "@/features/plugins/ui/RecordedToolComponent";
-import {
-  type CapturedFile,
-  type CapturedSession,
-  type CapturedToolResult,
-} from "@flame/component-sdk";
+import { type CapturedFile, type CapturedToolResult } from "@flame/component-sdk";
 import { contributePaletteTheme } from "@/features/theme/public/appearance";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { installedWorkspaceViewTitle, packageScopedId } from "@/features/plugins/adapters/packages";
@@ -170,8 +169,8 @@ function contributeSessionAction({ lifetime, entry, id, load }: PackageComponent
   const Action = lazy(async () => {
     const rendering = await load();
     return {
-      default: ({ session }: { session: CapturedSession }) => (
-        <InstalledSessionActionComponent {...rendering} session={session} />
+      default: (props: SessionActionProps) => (
+        <InstalledSessionActionComponent {...rendering} {...props} />
       ),
     };
   });
@@ -257,7 +256,7 @@ function contributePlacedComponent(
       contributeLayout(lifetime, "goal.editor", { id, component: PlacedComponent });
       return;
     case "transcriptRail":
-      contributeLayout(lifetime, "chat.transcript.actions", { id, component: PlacedComponent });
+      contributeLayout(lifetime, "chat.transcript.rail", { id, component: PlacedComponent });
       return;
     case "transcriptSearch":
       contributeLayout(lifetime, "chat.search", { id, component: PlacedComponent });

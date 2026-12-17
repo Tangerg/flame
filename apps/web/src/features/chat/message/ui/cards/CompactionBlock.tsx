@@ -28,7 +28,7 @@ export function CompactionBlock({ summary }: { summary: string }) {
       onOpenChange={setOpen}
       contentClassName={stylex.props(cb.summary, typeStep.uiSm).className}
     >
-      {summary}
+      <span data-copyable="">{summary}</span>
     </AgentActivityDisclosure>
   );
 }

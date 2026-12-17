@@ -1,9 +1,11 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
 } from "react";
 import {
   useTranslator,
@@ -11,8 +13,16 @@ import {
   type TranscriptRailInput,
   type TranscriptRailMessage,
 } from "@flame/component-sdk";
-import { Check, List } from "@flame/icons/react";
-import { Button, Icon, Dropdown } from "@flame/ui";
+import { ButtonPrimitive, Tooltip } from "@flame/ui";
+import {
+  color,
+  fontSize,
+  leading,
+  motion,
+  radius,
+  space,
+  weight,
+} from "@flame/ui/tokens.stylex";
 import { en } from "./locales/en";
 import { de } from "./locales/de";
 import { es } from "./locales/es";
@@ -24,32 +34,99 @@ import { zhTW } from "./locales/zh-TW";
 
 const catalogs = { en, de, es, fr, ja, ko, zh, "zh-TW": zhTW };
 const styles = {
-  trigger: {
-    minInlineSize: 0,
+  rail: {
+    pointerEvents: "auto",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    scrollbarWidth: "none",
+    width: "100%",
+    maxHeight: "80%",
   },
-  menu: {
-    width: "min(22rem, var(--available-width))",
+  target: {
+    display: "flex",
+    alignItems: "center",
+    width: "100%",
+    height: space.s3,
+    paddingInlineStart: space.s3_5,
+    cursor: "pointer",
+    borderRadius: space.s1_5,
   },
-  label: {
-    minWidth: 0,
+  mark: {
+    height: space.s0_5,
+    width: space.s4,
+    borderRadius: space.s1,
+    backgroundColor: color.foreground,
+    transformOrigin: "left",
+    transform: "scaleX(0.4)",
+    opacity: 0.26,
+    pointerEvents: "none",
+    transition: `transform ${motion.fast} ${motion.easeOut}, opacity ${motion.fast} ${motion.easeOut}`,
+  },
+  current: { transform: "scaleX(0.8)", opacity: 0.88 },
+  nearby: { transform: "scaleX(0.6)", opacity: 0.5 },
+  expanded: { transform: "scaleX(1)", opacity: 1 },
+  preview: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: space.s1,
+    maxWidth: "20rem",
+    borderRadius: radius.lg,
+    padding: space.s2_5,
+    fontSize: fontSize.uiSm,
+    textAlign: "start",
+    lineHeight: leading.body,
+  },
+  question: {
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+    fontWeight: weight.medium,
+    color: color.foreground,
+  },
+  answer: {
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 3,
+    overflow: "hidden",
+    color: color.foregroundSoft,
   },
 } satisfies Record<string, CSSProperties>;
 
-const READING_LINE = 0.35;
+// Stay near the reveal inset even on tall screens with several short turns in view.
+const READING_INSET = 56;
 const SCROLL_EDGE_TOLERANCE = 1;
 
-function previewText(message: TranscriptRailMessage): string {
+type Turn = { id: string; question: string; answer?: string };
+
+function previewText(message: TranscriptRailMessage) {
   for (const block of message.text) {
     const text = block
-      .replace(/```[\s\S]*?```/g, " ")
+      .slice(0, 1024)
+      .replace(/```[\s\S]*?(?:```|$)/g, " ")
+      .replace(/^\|.*\|[ \t]*\r?\n\|[-: |]+\|[ \t]*$/gm, "")
+      .replace(/^\|(.+)\|[ \t]*$/gm, (_, row: string) =>
+        row.trim().replace(/[ \t]*\|[ \t]*/g, " · "),
+      )
+      .replace(/^(?:#{1,6}|[-*+>])[ \t]+/gm, "")
+      .replace(/!?\[([^\]\n]+)\]\([^)\n]+\)/g, "$1")
+      .replace(/\*\*|`/g, "")
       .replace(/\s+/g, " ")
       .trim();
     if (text) return text;
   }
-  return "";
+}
+
+function conversationTurns(messages: readonly TranscriptRailMessage[]) {
+  const turns: Turn[] = [];
+  for (const message of messages) {
+    const turn = turns.at(-1);
+    if (message.role === "user" || !turn) {
+      turns.push({ id: message.id, question: previewText(message) ?? "" });
+    } else if (message.role === "assistant") {
+      turn.answer = previewText(message) || turn.answer;
+    }
+  }
+  return turns;
 }
 
 function readCurrentTurn(
@@ -63,7 +140,7 @@ function readCurrentTurn(
   if (contentLength - scroll - viewportLength <= SCROLL_EDGE_TOLERANCE)
     return positions.at(-1)?.id ?? null;
   if (scroll <= SCROLL_EDGE_TOLERANCE) return positions[0]?.id ?? null;
-  const readingLine = scroll + viewportLength * READING_LINE;
+  const readingLine = scroll + Math.min(READING_INSET, viewportLength / 2);
   return (
     (positions.findLast(({ top }) => top <= readingLine) ?? positions[0])?.id ??
     null
@@ -94,6 +171,31 @@ function useCurrentTurn(
   return current;
 }
 
+function navigateMarkers(event: KeyboardEvent<HTMLDivElement>) {
+  const button = event.target;
+  if (!(button instanceof HTMLButtonElement)) return;
+  const rail = event.currentTarget;
+  let target;
+  switch (event.key) {
+    case "ArrowUp":
+      target = button.previousElementSibling;
+      break;
+    case "ArrowDown":
+      target = button.nextElementSibling;
+      break;
+    case "Home":
+      target = rail.firstElementChild;
+      break;
+    case "End":
+      target = rail.lastElementChild;
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+  if (target instanceof HTMLElement) target.focus();
+}
+
 export function TurnNavigation({
   input,
   locale,
@@ -111,61 +213,112 @@ function TurnRail({
 }) {
   const { messages, navigation } = transcript;
   const t = useTranslator(catalogs, locale);
-  const currentItem = useRef<HTMLElement>(null);
-  const turns = useMemo(
-    () =>
-      messages
-        .filter((message, index) => index === 0 || message.role === "user")
-        .map((message, index) => ({
-          id: message.id,
-          label: previewText(message) || t("message", { position: index + 1 }),
-        })),
-    [messages, t],
-  );
+  const rail = useRef<HTMLDivElement>(null);
+  const keyboard = useRef(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  const turns = useMemo(() => conversationTurns(messages), [messages]);
   const current = useCurrentTurn(
     navigation,
     turns.map(({ id }) => id).join("\n"),
   );
+  const highlighted = turns.findIndex(({ id }) => id === preview);
+  const tabStop = focus ?? current ?? turns[0]?.id;
+
+  useLayoutEffect(() => {
+    const strip = rail.current;
+    if (!strip) return;
+    const follow = () => {
+      if (strip.matches(":hover, :focus-within")) return;
+      const item = strip.querySelector<HTMLElement>(
+        '[aria-current="location"]',
+      );
+      item?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    const observer = new ResizeObserver(follow);
+    observer.observe(strip);
+    follow();
+    return () => observer.disconnect();
+  }, [current, turns.length]);
 
   if (turns.length < 2) return null;
 
-  const title = t("title");
   return (
-    <Dropdown
-      onOpenChangeComplete={(open) => {
-        const item = currentItem.current;
-        if (!open || !item) return;
-        // Keep the keyboard's focused row visible when the menu opens from the keyboard.
-        if (item.parentElement?.querySelector('[role="menuitem"]:focus'))
-          return;
-        item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    <div
+      role="toolbar"
+      aria-label={t("title")}
+      aria-orientation="vertical"
+      ref={rail}
+      style={styles.rail}
+      onKeyDown={navigateMarkers}
+      onWheel={() => {
+        keyboard.current = false;
       }}
     >
-      <Button variant="ghost" size="sm" style={styles.trigger} aria-label={title} data-focus-inset="">
-        <Icon glyph={List} size="sm" />
-        <span style={styles.label}>{title}</span>
-      </Button>
-      <Dropdown.Popover placement="bottom start" style={styles.menu} aria-label={title}>
-        <Dropdown.Menu>
-          {turns.map(({ id, label }) => {
-            const active = id === current;
-            return (
-              <Dropdown.Item
-                textValue={label}
-                key={id}
-                ref={active ? currentItem : undefined}
-                aria-current={active ? "location" : undefined}
-                onClick={() => navigation.reveal(id)}
-              >
-                <span dir="auto" style={styles.label}>
-                  {label}
+      {turns.map(({ id, question, answer }, index) => {
+        const active = id === current;
+        const near = highlighted !== -1 && Math.abs(index - highlighted) === 1;
+        const position = t("message", { position: index + 1 });
+        return (
+          <Tooltip
+            key={id}
+            delay={preview ? 0 : 80}
+            closeDelay={0}
+            open={id === preview}
+            // Home and End can scroll another trigger under a stationary pointer.
+            canOpen={(trigger) =>
+              !keyboard.current || trigger.matches(":focus")
+            }
+            onOpenChange={(open) =>
+              setPreview((old) => (open ? id : old === id ? null : old))
+            }
+          >
+            <ButtonPrimitive
+              data-focus-inset=""
+              style={styles.target}
+              aria-label={question ? `${position} · ${question}` : position}
+              aria-current={active ? "location" : undefined}
+              tabIndex={id === tabStop ? 0 : -1}
+              onPointerMove={() => {
+                if (!keyboard.current) return;
+                keyboard.current = false;
+                setPreview(id);
+              }}
+              onFocus={(event) => {
+                keyboard.current =
+                  event.currentTarget.matches(":focus-visible");
+                setFocus(id);
+              }}
+              onBlur={() => setFocus(null)}
+              onClick={() => navigation.reveal(id)}
+            >
+              <span
+                aria-hidden
+                style={{
+                  ...styles.mark,
+                  ...(near && styles.nearby),
+                  ...(active && styles.current),
+                  ...(id === preview && styles.expanded),
+                }}
+              />
+            </ButtonPrimitive>
+            <Tooltip.Content
+              placement="right"
+              offset={6}
+              style={styles.preview}
+            >
+              <span dir="auto" style={styles.question}>
+                {question || position}
+              </span>
+              {answer && (
+                <span dir="auto" style={styles.answer}>
+                  {answer}
                 </span>
-                {active && <Icon glyph={Check} size="xs" />}
-              </Dropdown.Item>
-            );
-          })}
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
+              )}
+            </Tooltip.Content>
+          </Tooltip>
+        );
+      })}
+    </div>
   );
 }

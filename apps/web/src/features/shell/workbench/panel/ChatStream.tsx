@@ -8,6 +8,7 @@ import {
   useEarlierHistoryCursor,
 } from "@/features/agent/public/conversation";
 import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
+import { useSessionEmpty } from "@/features/agent/public/sessionMaterial";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { Slot } from "@/extensions/host/Slot";
 import {
@@ -37,7 +38,7 @@ import { useTranscriptReveal, useTranscriptReader } from "@/ui/agent/transcript-
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
-import { color, motion, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { color, layout, motion, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
 import { AgentJumpToBottom, useAgentShellElement } from "@/ui/agent/index";
 import {
@@ -60,9 +61,21 @@ const cst = stylex.create({
   queryable: {
     containerType: "inline-size",
     "--transcript-jump-gap": space.s2,
+    "--composer-transcript-gap": `calc(var(--transcript-jump-gap) + ${layout.controlGap})`,
   },
   layoutFrame: { containerType: "size" },
   transcriptFrame: { containerType: "size" },
+  transcriptRail: {
+    position: "absolute",
+    insetInlineStart: 0,
+    insetBlock: space.s6,
+    display: { default: "none", "@container (min-width: 928px)": "flex" },
+    flexDirection: "column",
+    justifyContent: "center",
+    alignItems: "center",
+    pointerEvents: "none",
+    width: space.s10,
+  },
   emptyQuery: { containerName: "empty-conversation" },
   empty: {
     "--welcome-opacity": {
@@ -130,7 +143,10 @@ export function ChatStream() {
 
   const beforeItems = useEarlierHistoryCursor();
   const history = useHistoryLoading();
-  const started = rows.length > 0 || beforeItems !== null;
+  const emptySession = useSessionEmpty(sessionId);
+  const hasTranscript = rows.length > 0 || beforeItems !== null;
+  // The first snapshot can still be in flight when a saved Session is selected.
+  const welcome = !hasTranscript && (!sessionId || emptySession);
 
   const paneRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
@@ -341,7 +357,7 @@ export function ChatStream() {
     }
     if (composerFooter) observer.observe(composerFooter, { box: "border-box" });
     // The empty layout centers and scrolls its siblings, moving the composer without resizing it.
-    if (!started) layout.addEventListener("scroll", publish, { passive: true, capture: true });
+    if (welcome) layout.addEventListener("scroll", publish, { passive: true, capture: true });
     return () => {
       observer.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
@@ -349,32 +365,38 @@ export function ChatStream() {
       shell?.style.removeProperty(NOTIFICATION_TOP_PROPERTY);
       shell?.style.removeProperty(NOTIFICATION_BOTTOM_PROPERTY);
     };
-  }, [started, visible, shell, composerFooter, reader?.atEnd]);
+  }, [welcome, visible, shell, composerFooter, reader?.atEnd]);
 
   return (
     <div ref={paneRef} {...stylex.props(sh.paneAnchored, cst.queryable)}>
       <div
         ref={layoutRef}
-        {...stylex.props(sh.paneAnchored, cst.layoutFrame, !started && cst.emptyQuery)}
+        {...stylex.props(sh.paneAnchored, cst.layoutFrame, welcome && cst.emptyQuery)}
       >
         <div
-          data-slot={!started ? "empty-conversation-layout" : undefined}
-          {...stylex.props(sh.paneAnchored, !started && cst.empty)}
+          data-slot={welcome ? "empty-conversation-layout" : undefined}
+          {...stylex.props(sh.paneAnchored, welcome && cst.empty)}
         >
-          {started && (
+          {!welcome && (
             <div ref={transcriptRef} {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}>
-              <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
-                <MessageStream
-                  key={sessionId}
-                  rows={rows}
-                  ctx={ctx}
-                  sessionId={sessionId}
-                  hasEarlier={beforeItems !== null}
-                />
-              </ChatErrorBoundary>
+              {hasTranscript && (
+                <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
+                  <MessageStream
+                    key={sessionId}
+                    rows={rows}
+                    ctx={ctx}
+                    sessionId={sessionId}
+                    hasEarlier={beforeItems !== null}
+                  />
+                  <Slot
+                    name="chat.transcript.rail"
+                    className={stylex.props(cst.transcriptRail).className}
+                  />
+                </ChatErrorBoundary>
+              )}
             </div>
           )}
-          {!started && (
+          {welcome && (
             <div ref={emptyHeadingRef} {...stylex.props(rc.box, rc.gutter)}>
               <div {...stylex.props(cst.identity)}>
                 <img
@@ -391,8 +413,10 @@ export function ChatStream() {
           )}
           <FloatingComposer
             overlayRef={composerOverlayRef}
-            jump={<AgentJumpToBottom reader={reader} placement="above-composer" dockRef={jumpRef} />}
-            floating={started}
+            jump={
+              <AgentJumpToBottom reader={reader} placement="above-composer" dockRef={jumpRef} />
+            }
+            floating={!welcome}
             waitingForInput={root.status === "waiting"}
             notices={<ChatBanners sessionId={sessionId} />}
           >
@@ -404,10 +428,10 @@ export function ChatStream() {
                 request={pendingQuestion}
               />
             )}
-            <ComposerSurface initial={!started} footerRef={setComposerFooter} />
-            {!started && <ComposerContextPicker />}
+            <ComposerSurface initial={welcome} footerRef={setComposerFooter} />
+            {welcome && <ComposerContextPicker />}
           </FloatingComposer>
-          {!started && (
+          {welcome && (
             <div ref={emptyFooterRef} {...stylex.props(rc.box, rc.gutter, cst.hideWhenEmpty)}>
               <Slot name="chat.empty" />
             </div>

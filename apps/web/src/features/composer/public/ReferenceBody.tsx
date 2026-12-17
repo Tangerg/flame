@@ -83,10 +83,12 @@ export function ReferenceBody({
 }) {
   const t = useT();
   const reference = readReferenceSource(text);
-  if (!reference) return text;
-  const source = readFileReference(reference.link) ?? readTranscriptSource(reference.link) ??
-    readViewSource(reference.link, new URL(window.location.href));
-  if (!source) return text;
+  const source =
+    reference &&
+    (readFileReference(reference.link) ??
+      readTranscriptSource(reference.link) ??
+      readViewSource(reference.link, new URL(window.location.href)));
+  if (!reference || !source) return <span data-copyable="">{text}</span>;
   return (
     <>
       <SourceActions source={source} text={text} onNavigate={onNavigate} />
@@ -95,7 +97,7 @@ export function ReferenceBody({
           <Metadata>{t("reference.fileVersion", { version: source.sha256.slice(0, 12) })}</Metadata>
         </div>
       )}
-      {reference.text}
+      <span data-copyable="">{reference.text}</span>
     </>
   );
 }

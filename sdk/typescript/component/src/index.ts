@@ -180,6 +180,12 @@ export type CapturedSession = Readonly<
   Pick<Session, "id" | "revision" | "title">
 >;
 
+export interface SessionActionInput {
+  readonly cancelLabel: string;
+  readonly closeLabel: string;
+  close(): void;
+}
+
 export interface ToolInteractionInput {
   readonly action: string;
   readonly payloadJSON: string;
@@ -299,7 +305,6 @@ export interface TranscriptRailLayout {
 
 export interface TranscriptRailInput {
   readonly messages: readonly TranscriptRailMessage[];
-  readonly userLabel: string;
   readonly navigation: {
     readLayout(itemIds: readonly string[]): TranscriptRailLayout;
     subscribeLayout(listener: () => void): () => void;
