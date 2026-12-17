@@ -48,6 +48,12 @@ func (s *Shell) Write(p []byte) (int, error) {
 	n, err := s.log.WriteAt(p[:allowed], s.logBytes)
 	s.logBytes += int64(n)
 	s.spoolBytes.Add(int64(n) - allowed)
+	if n > 0 {
+		select {
+		case s.outputReady <- struct{}{}:
+		default:
+		}
+	}
 	if int64(n) < allowed && err == nil {
 		err = io.ErrShortWrite
 	}
@@ -61,7 +67,11 @@ func (s *Shell) Write(p []byte) (int, error) {
 	return n, s.outputErr
 }
 
-func (s *Shell) read(offset int64) (session.ShellOutput, error) {
+// OutputReady coalesces writes. A foreground observer reads at its own byte
+// offset without slowing the process or publishing a retained handle.
+func (s *Shell) OutputReady() <-chan struct{} { return s.outputReady }
+
+func (s *Shell) ReadOutput(offset int64) (session.ShellOutput, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if offset < 0 || offset > s.logBytes {

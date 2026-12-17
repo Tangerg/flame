@@ -276,7 +276,18 @@ also retains a file intent until its receipt commits. Startup settles original
 intents before admitting affected writes. Keyed retries read their original
 results, including after a later history change.
 
-### Background shells
+### Shell output
+
+While an approved foreground shell runs, `toolOutput` Item deltas preview
+stdout and stderr in their combined log order. Append them only to the
+running Item. The completed Item replaces its preview. Deltas are transient
+and can be missed on a slow connection or reconnect. The command result
+preserves the original bytes, including binary output.
+
+A command started in the background or transferred there after the foreground
+deadline returns its shell ID and the first available output page. Continue at
+`next_offset` with `read_shell_output`. A running foreground command stays
+private until Runtime returns a retained handle.
 
 Use `sessions.shells.list`, `sessions.shells.read`, `sessions.shells.stop` and
 `sessions.shells.release` to manage a background shell in its owning Session.

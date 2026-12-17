@@ -23,6 +23,7 @@ const (
 
 type toolRow struct {
 	call             conversation.ToolCall
+	log              *shellLog
 	awaitingApproval bool
 	label            string
 	sections         []toolSection
@@ -30,7 +31,7 @@ type toolRow struct {
 }
 
 func (r *toolRow) expandable() bool {
-	return r.call.Status == conversation.ToolRunning || len(r.sections) > 0
+	return r.call.Status == conversation.ToolRunning || len(r.sections) > 0 || (r.log != nil && r.call.Output != "")
 }
 
 type toolBlock struct {
@@ -64,6 +65,11 @@ func (t *toolBlock) add(call conversation.ToolCall) int {
 func (t *toolBlock) update(index int, call conversation.ToolCall) {
 	row := &t.rows[index]
 	row.call = call.Clone()
+	row.log = nil
+	if hasCommandOutput(call) {
+		row.log = &shellLog{decoder: text.Decoder{Base: t.theme.Text}}
+		row.log.append(call.Output, call.Status != conversation.ToolRunning)
+	}
 	row.label = text.Printable(toolLabel(row.call))
 	t.refresh(row)
 }
@@ -73,7 +79,11 @@ func (t *toolBlock) appendOutput(index int, chunk string) {
 		return
 	}
 	row := &t.rows[index]
-	row.call.Output += chunk
+	if row.log != nil {
+		row.log.append(chunk, false)
+	} else {
+		row.call.Output += chunk
+	}
 	t.refresh(row)
 }
 
@@ -127,8 +137,8 @@ func (t *toolBlock) view() kit.Stack {
 			header.label += "  " + t.glyphs.Ellipsis + "  " + last
 		}
 		for i := range t.rows {
-			if call := t.rows[i].call; call.Status == conversation.ToolError {
-				header.preview = t.preview(call)
+			if t.rows[i].call.Status == conversation.ToolError {
+				header.preview = t.preview(&t.rows[i])
 				break
 			}
 		}
@@ -139,32 +149,44 @@ func (t *toolBlock) view() kit.Stack {
 func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
 	if open && row.expandable() && row.body == nil {
 		row.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Syntax: t.syntax}, row.sections, inlineToolDetail)
+		if lines := row.log.snapshot(); len(lines) > 0 {
+			lines = truncateLines(lines, func(label string) text.Line { return text.Of(label, t.theme.Subtle) })
+			row.body = append(row.body, kit.Label{Text: outputSectionTitle, Style: t.theme.Muted, Ellipsis: t.glyphs.Ellipsis}, kit.NewCode(lines))
+		}
 	}
 	header := t.rowHeader(row)
 	if len(t.rows) > 1 {
 		return kit.Stack{t.summary(header), kit.Indent{Body: row.body, Left: toolContentInset}, kit.Gap(1)}
 	}
 	if !open {
-		header.preview = t.preview(row.call)
+		header.preview = t.preview(row)
 	} else if row.call.Builtin() == builtin.Shell && row.call.Command != "" {
 		header.label = toolKindLabel(row.call.Name, statusLineText(row.call.Summary))
 	}
 	return t.section(header, row.body, open)
 }
 
-func (t *toolBlock) preview(call conversation.ToolCall) kit.Stack {
+func (t *toolBlock) preview(row *toolRow) kit.Stack {
+	call := row.call
 	if call.Problem != nil {
 		return kit.Stack{kit.Label{Text: statusLineText(failure.String(call.Problem)), Style: t.theme.Danger, Ellipsis: t.glyphs.Ellipsis}}
 	}
 	if call.Status == conversation.ToolOK && call.Builtin().Category() != builtin.CategoryShell {
 		return nil
 	}
-	output := strings.TrimRight(call.Output, "\r\n")
-	if strings.TrimSpace(output) == "" {
-		return nil
+	lines := row.log.snapshot()
+	if row.log == nil {
+		for line := range text.LogicalLines(strings.TrimRight(call.Output, "\r\n")) {
+			lines = append(lines, text.Of(text.Printable(line), t.theme.Muted))
+		}
 	}
-	const previewRows = 3
-	lines := strings.Split(output, "\n")
+	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1].String()) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	previewRows := 3
+	if call.Status == conversation.ToolRunning {
+		previewRows = 5
+	}
 	var preview kit.Stack
 	if hidden := len(lines) - previewRows; hidden > 0 {
 		label := t.glyphs.Ellipsis + " " + countedNoun(hidden, "earlier line")
@@ -172,10 +194,7 @@ func (t *toolBlock) preview(call conversation.ToolCall) kit.Stack {
 		lines = lines[hidden:]
 	}
 	for _, line := range lines {
-		// A carriage return replaces an in-place progress report.
-		line = strings.TrimSuffix(line, "\r")
-		line = line[strings.LastIndexByte(line, '\r')+1:]
-		preview = append(preview, kit.Label{Text: text.Printable(line), Style: t.theme.Muted, Ellipsis: t.glyphs.Ellipsis})
+		preview = append(preview, kit.Split{Start: line, Ellipsis: t.glyphs.Ellipsis})
 	}
 	return preview
 }
@@ -234,12 +253,15 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 	if page := row.call.OutputPage; page != nil {
 		if row.call.Status == conversation.ToolOK && page.ShellID != "" && page.Status != "" && row.call.ExitCode == nil {
 			status, statusStyle = statusLineText(page.Status), t.theme.Info
+			if row.call.Builtin() == builtin.Shell {
+				status = "background · /shells"
+			}
 		}
 		switch {
 		case page.Dropped:
 			status, statusStyle = "incomplete · "+status, t.theme.Warning
 		case page.HasMore:
-			status = "more output · " + status
+			status = "more output · /shells · " + status
 		}
 	}
 	if row.call.Duration > 0 {
@@ -287,11 +309,27 @@ func (t *toolBlock) groupHeader() toolHeader {
 	return toolHeader{label: label, status: status, style: style, expandable: t.expandable()}
 }
 
+func (t *toolBlock) hasLog() bool {
+	return len(t.rows) == 1 && t.rows[0].log != nil && !t.rows[0].awaitingApproval
+}
+
+func (t *toolBlock) logDocument() readerDocument {
+	row := &t.rows[0]
+	header := t.rowHeader(row)
+	document := row.log.document(t.theme, header.label, header.status, t.running())
+	document.alternate = "details"
+	return document
+}
+
 func (t *toolBlock) readerDocument() readerDocument {
 	if len(t.rows) == 1 {
 		row := &t.rows[0]
 		header := t.rowHeader(row)
-		return readerDocument{Title: header.label, Detail: header.status, Sections: toolSections(row.call, fullToolDetail)}
+		document := readerDocument{Title: header.label, Detail: header.status, Sections: toolSections(row.call, fullToolDetail)}
+		if t.hasLog() {
+			document.alternate = "output"
+		}
+		return document
 	}
 	group := t.groupHeader()
 	document := readerDocument{Title: group.label, Detail: group.status}
@@ -369,11 +407,18 @@ func truncateToolDetail(value string) (string, bool) {
 	if strings.Count(value, "\n") < maxToolDetailLines {
 		return value, false
 	}
-	lines := strings.Split(value, "\n")
+	lines := truncateLines(strings.Split(value, "\n"), func(label string) string { return label })
+	return strings.Join(lines, "\n"), true
+}
+
+func truncateLines[T any](lines []T, omission func(string) T) []T {
+	if len(lines) <= maxToolDetailLines {
+		return lines
+	}
 	head, tail := 140, 40
 	omitted := len(lines) - head - tail
 	kept := slices.Clone(lines[:head])
-	kept = append(kept, "… "+strconv.Itoa(omitted)+" lines omitted …")
+	kept = append(kept, omission("… "+strconv.Itoa(omitted)+" lines omitted …"))
 	kept = append(kept, lines[len(lines)-tail:]...)
-	return strings.Join(kept, "\n"), true
+	return kept
 }

@@ -97,15 +97,16 @@ func (s *Registry) command(cwd, command string, isolated bool) (name string, arg
 }
 
 type Shell struct {
-	id        string
-	retained  bool // guarded by the registry; only retained handles are externally addressable
-	cancel    context.CancelFunc
-	process   *shellProcessOwner
-	started   time.Time
-	sessionID string
-	cwd       string
-	command   string
-	done      chan struct{}
+	id          string
+	retained    bool // guarded by the registry; only retained handles are externally addressable
+	cancel      context.CancelFunc
+	process     *shellProcessOwner
+	started     time.Time
+	sessionID   string
+	cwd         string
+	command     string
+	done        chan struct{}
+	outputReady chan struct{}
 
 	mu          sync.Mutex
 	log         *os.File
@@ -182,11 +183,16 @@ func (s *Registry) Launch(ctx context.Context, sessionID, cwd, command string, t
 	defer s.lifecycle.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sh := &Shell{sessionID: sessionID, cwd: treeIdentity, command: command, done: make(chan struct{})}
+	sh := &Shell{
+		sessionID: sessionID, cwd: treeIdentity, command: command,
+		done: make(chan struct{}), outputReady: make(chan struct{}, 1),
+	}
 	if err := s.admitShellLocked(ctx, sh); err != nil {
 		return nil, err
 	}
-	base := context.WithoutCancel(ctx)
+	// A retained process can outlive its Run. Keep its timeout and stop
+	// function independent of the caller's event publishers and credentials.
+	base := context.Background()
 	var (
 		runCtx context.Context
 		cancel context.CancelFunc
@@ -224,14 +230,14 @@ func (s *Registry) Launch(ctx context.Context, sessionID, cwd, command string, t
 	return sh, nil
 }
 
-func (s *Registry) Retain(sh *Shell) (string, error) {
+func (s *Registry) Retain(sh *Shell) (session.ShellOutput, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.shells[sh.id] != sh {
-		return "", session.ErrShellNotFound
+		return session.ShellOutput{}, session.ErrShellNotFound
 	}
 	sh.retained = true
-	return sh.id, nil
+	return sh.ReadOutput(0)
 }
 
 // Collect observes the foreground result before the registry can expose its log
@@ -242,7 +248,7 @@ func (s *Registry) Collect(sh *Shell) (session.ShellOutput, error) {
 	if s.shells[sh.id] != sh {
 		return session.ShellOutput{}, session.ErrShellNotFound
 	}
-	output, err := sh.read(0)
+	output, err := sh.ReadOutput(0)
 	if output.Exit != nil && !output.HasMore && sh.cleanup == nil {
 		releaseErr := sh.releaseLog()
 		if releaseErr == nil {
@@ -298,7 +304,7 @@ func (s *Registry) Read(sessionID, id string, offset int64) (session.ShellOutput
 	if err != nil {
 		return session.ShellOutput{}, err
 	}
-	return sh.read(offset)
+	return sh.ReadOutput(offset)
 }
 
 func (s *Registry) Release(sessionID, id string) error {

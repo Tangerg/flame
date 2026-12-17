@@ -89,6 +89,12 @@ type ReasoningDelta struct {
 	Text string
 }
 
+type ToolOutputDelta struct {
+	executionFactBase
+	CallID string
+	Text   string
+}
+
 type ModelCallStarted struct {
 	executionFactBase
 	Purpose run.ModelCallPurpose

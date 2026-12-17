@@ -38,6 +38,8 @@ type Runtime interface {
 	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
 	RecentAssistantReplies(context.Context, string) iter.Seq2[conversation.Block, error]
 	ReadSessionRuns(context.Context, string) ([]conversation.Run, error)
+	ListSessionShells(context.Context, string) ([]protocol.SessionShell, error)
+	FollowSessionShell(context.Context, protocol.SessionShellRequest) iter.Seq2[conversation.ShellOutput, error]
 	ReadRunTranscript(context.Context, string) ([]conversation.Block, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)

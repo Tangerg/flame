@@ -34,7 +34,7 @@ wait`,
 	if err != nil {
 		t.Fatalf("launch shell: %v", err)
 	}
-	id, err := shells.Retain(sh)
+	output, err := shells.Retain(sh)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ wait`,
 		}
 	})
 
-	if requested, err := shells.Stop("", id); err != nil || !requested {
+	if requested, err := shells.Stop("", output.ShellID); err != nil || !requested {
 		t.Fatalf("Stop = (requested=%v, err=%v), want stopped running shell", requested, err)
 	}
 	waitDone(t, sh)

@@ -248,38 +248,49 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		t.Fatalf("create foreground gate: %s %v", output, err)
 	}
 	const foreground = "foreground-shell"
-	selected.Store(&chat.ToolCall{ID: foreground, Name: "shell", Arguments: `{"command":"touch foreground-ready; read -r line < foreground-release; printf 'foreground result\\n'","description":"Read one line in the foreground","auto_background_after_seconds":20}`})
+	selected.Store(&chat.ToolCall{ID: foreground, Name: "shell", Arguments: `{"command":"printf 'before\\n\\344\\270' >&2; read -r line < foreground-release; printf '\\255文 foreground result\\n'","description":"Read one line in the foreground","auto_background_after_seconds":20}`})
 	_, events, err := second.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: foreground}},
 	}, options(foreground))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for {
-		if _, err := os.Stat(filepath.Join(workspace, "foreground-ready")); err == nil {
-			break
-		} else if !errors.Is(err, os.ErrNotExist) {
-			t.Fatal(err)
-		}
-		select {
-		case <-ctx.Done():
-			t.Fatal("foreground shell never entered its gate")
-		case <-ticker.C:
-		}
-	}
-	retained, err := second.ListSessionShells(ctx, protocol.GetSessionRequest{SessionID: session.ID}, protocol.CallOptions{})
-	if err != nil || len(retained.Data) != 0 {
-		t.Errorf("foreground shell was published before transferring its output: %+v %v", retained, err)
-	}
-	unblock := exec.CommandContext(ctx, "/bin/sh", "-c", "printf 'continue\\n' > foreground-release")
-	unblock.Dir = workspace
-	if err := unblock.Run(); err != nil {
-		t.Fatal(err)
-	}
-	for _, err := range events {
+	const prefix = "distribution shell\nbefore\n"
+	const complete = prefix + "中文 foreground result\n"
+	var preview, itemID string
+	for event, err := range events {
 		if err != nil {
 			t.Fatal(err)
 		}
+		delta := event.Event.Delta
+		if delta == nil || delta.Type != protocol.DeltaToolOutput {
+			continue
+		}
+		if itemID == "" {
+			itemID = event.Event.ItemID
+		}
+		if itemID == "" || event.Event.ItemID != itemID {
+			t.Fatalf("shell output changed items from %q to %q", itemID, event.Event.ItemID)
+		}
+		preview += delta.Text
+		if !strings.HasPrefix(complete, preview) {
+			t.Fatalf("unexpected streamed bytes: %q", preview)
+		}
+		if preview != prefix {
+			continue
+		}
+		retained, err := second.ListSessionShells(ctx, protocol.GetSessionRequest{SessionID: session.ID}, protocol.CallOptions{})
+		if err != nil || len(retained.Data) != 0 {
+			t.Fatalf("foreground shell was published before transferring its output: %+v %v", retained, err)
+		}
+		unblock := exec.CommandContext(ctx, "/bin/sh", "-c", "printf 'continue\\n' > foreground-release")
+		unblock.Dir = workspace
+		if err := unblock.Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if preview != complete {
+		t.Fatalf("foreground output stream = %q, want %q", preview, complete)
 	}
 	var immediate struct {
 		ShellID string          `json:"shell_id"`
@@ -288,7 +299,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if raw := toolOutput(foreground); json.Unmarshal([]byte(raw), &immediate) != nil || immediate.ShellID != "" {
 		t.Fatalf("foreground result published a retained handle: %s", raw)
 	}
-	if output, _ := immediate.Stdout.Text(); output != "distribution shell\nforeground result\n" {
+	if output, _ := immediate.Stdout.Text(); output != complete {
 		t.Fatalf("foreground output = %q", output)
 	}
 	execution := call(second, "bounded-execution", "shell",

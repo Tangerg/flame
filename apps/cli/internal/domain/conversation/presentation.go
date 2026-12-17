@@ -161,6 +161,13 @@ func (s ToolStatus) valid() bool {
 
 func (s ToolStatus) Failed() bool { return s == ToolError || s == ToolCanceled }
 
+type ShellOutput struct {
+	Text    string
+	Exit    *protocol.ShellExit
+	Dropped bool
+	Issue   string
+}
+
 type ToolCall struct {
 	Origin        protocol.ToolRefType       `json:"origin,omitzero"`
 	Name          string                     `json:"name"`

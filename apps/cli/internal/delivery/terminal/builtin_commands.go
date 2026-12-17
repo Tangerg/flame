@@ -49,6 +49,7 @@ func builtinCommands() []localCommand {
 			localCommand{Shortcut: manageQueue, Descriptor: extensions.CommandDescriptor{Name: "queue", Title: "manage follow-ups waiting behind the current run"}, Run: func(a *app, _ string) error { a.queueEditor.ShowQueue(); return nil }},
 			localCommand{Shortcut: toggleDetails, Descriptor: extensions.CommandDescriptor{Name: "details", Title: "expand or collapse tool output and diffs"}, Run: func(a *app, _ string) error { a.ToggleToolDetails(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "view", Title: "open the selected transcript entry in the full reader"}, Available: availableWithReadableSelection, Run: func(a *app, _ string) error { a.OpenReader(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "shells", Title: "follow background and retained shell logs in this session"}, Run: func(a *app, _ string) error { a.showShells(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant(a.lifecycle.state.current.ID, a.message) }},
 		),
 		commandGroup(commandCategoryComposer,

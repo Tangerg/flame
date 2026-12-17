@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
@@ -130,6 +131,13 @@ func (o *observedInteractionTool) execute(
 ) (toolExecution, error) {
 	if !prepared.runs() {
 		return toolExecution{failure: prepared.failure}, nil
+	}
+	if o.ref.IsBuiltIn(builtincontract.Shell) {
+		ctx = executionctx.WithToolOutput(ctx, func(text string) bool {
+			return o.session.lifetime.offer(runs.ExecutorEvent{
+				Member: member, Payload: runs.ToolOutputDelta{CallID: identity.String(), Text: text},
+			})
+		})
 	}
 	if o.scriptCatalog != nil {
 		tools, err := o.scriptTools(identity, member, prepared.arguments, prepared.approved)

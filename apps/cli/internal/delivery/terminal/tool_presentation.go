@@ -78,6 +78,9 @@ func toolLabel(call conversation.ToolCall) string {
 	category := call.Builtin().Category()
 	switch category {
 	case builtin.CategoryShell:
+		if call.Summary != "" && call.Command != "" && call.Summary != call.Command && strings.Contains(call.Command, "\n") {
+			return toolKindLabel(call.Name, statusLineText(call.Summary))
+		}
 		primary := toolPrimary(call.Command, call.Summary)
 		if primary == "" {
 			return string(category)
@@ -248,6 +251,10 @@ func outputPageMetadata(page builtin.CommandOutputPage) []string {
 	return metadata
 }
 
+func hasCommandOutput(call conversation.ToolCall) bool {
+	return call.Builtin() == builtin.Shell || call.Builtin() == builtin.ReadShellOutput
+}
+
 func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
 	var sections []toolSection
 	preview, recognized := invocationPreview(call.Builtin(), call.ArgumentsJSON)
@@ -256,7 +263,7 @@ func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
 	}
 	hasOutput := strings.TrimSpace(call.Output) != ""
 	var output toolSection
-	if hasOutput {
+	if hasOutput && !hasCommandOutput(call) {
 		output = toolOutputSection(call)
 		sections = append(sections, output)
 	}

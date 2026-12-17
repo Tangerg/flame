@@ -5,8 +5,10 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/duration"
 
@@ -133,7 +135,7 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 		return "", pluginsdk.DefiniteToolFailure(err)
 	}
 	if a.RunInBackground {
-		return c.background(sh)
+		return shellPageResult(c.shells.Retain(sh))
 	}
 	after := builtincontract.ShellAutoBackgroundSeconds
 	if a.AutoBackgroundAfterSeconds != nil {
@@ -141,23 +143,79 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	}
 	timer := time.NewTimer(after.Duration())
 	defer timer.Stop()
-	select {
-	case <-sh.Done():
-		return c.collect(sh, nil)
-	case <-timer.C:
-		return c.background(sh)
-	case <-ctx.Done():
-		return c.cancelForeground(ctx, sh)
+	preview := shellPreview{publish: executionctx.ToolOutput(ctx)}
+	var writes <-chan struct{}
+	if preview.publish != nil {
+		writes = sh.OutputReady()
+	}
+	var flush <-chan time.Time
+	for {
+		select {
+		case <-writes:
+			// Batch a burst from its first write, even if the process never goes quiet.
+			writes = nil
+			flush = time.After(50 * time.Millisecond)
+		case <-flush:
+			flush = nil
+			preview.drain(ctx, sh)
+			if preview.publish != nil {
+				writes = sh.OutputReady()
+			}
+		case <-sh.Done():
+			if preview.offset > 0 {
+				preview.drain(ctx, sh)
+			}
+			return c.collect(sh, nil)
+		case <-timer.C:
+			return shellPageResult(c.shells.Retain(sh))
+		case <-ctx.Done():
+			return c.cancelForeground(ctx, sh)
+		}
+	}
+}
+
+type shellPreview struct {
+	publish func(string) bool
+	offset  int64
+}
+
+func (p *shellPreview) drain(ctx context.Context, sh *shell.Shell) {
+	for p.publish != nil {
+		page, err := sh.ReadOutput(p.offset)
+		if err != nil {
+			slog.WarnContext(ctx, "shell: read live output", "error", err)
+			p.publish = nil
+			return
+		}
+		text := page.Text
+		for i, char := range text {
+			if char != utf8.RuneError {
+				continue
+			}
+			// Leave a split rune in the log until its remaining bytes arrive.
+			// Binary output is available through the byte-preserving result.
+			if !utf8.FullRuneInString(text[i:]) {
+				text = text[:i]
+				break
+			}
+			if _, size := utf8.DecodeRuneInString(text[i:]); size == 1 {
+				p.publish = nil
+				return
+			}
+		}
+		if text == "" || !p.publish(text) {
+			return
+		}
+		p.offset += int64(len(text))
+		if !page.HasMore {
+			return
+		}
 	}
 }
 
 func (c *commandTools) collect(sh *shell.Shell, cause error) (string, error) {
 	output, readErr := c.shells.Collect(sh)
-	if errors.Is(readErr, session.ErrShellNotFound) {
-		return "", errors.Join(cause, readErr)
-	}
-	result, resultErr := shellOutputJSON(output)
-	return shellResult(result, errors.Join(cause, readErr, resultErr))
+	return shellPageResult(output, errors.Join(cause, readErr))
 }
 
 func (c *commandTools) cancelForeground(ctx context.Context, sh *shell.Shell) (string, error) {
@@ -188,11 +246,13 @@ func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (string, e
 	if errors.Is(readErr, session.ErrShellNotFound) || errors.Is(readErr, session.ErrShellOffset) {
 		return "", pluginsdk.DefiniteToolFailure(errors.Join(waitErr, readErr))
 	}
-	result, resultErr := shellOutputJSON(output)
-	return shellResult(result, errors.Join(waitErr, readErr, resultErr))
+	return shellPageResult(output, errors.Join(waitErr, readErr))
 }
 
-func shellOutputJSON(output session.ShellOutput) (string, error) {
+func shellPageResult(output session.ShellOutput, cause error) (string, error) {
+	if errors.Is(cause, session.ErrShellNotFound) {
+		return "", cause
+	}
 	type response struct {
 		ShellID    string          `json:"shell_id,omitzero"`
 		Status     string          `json:"status"`
@@ -215,9 +275,9 @@ func shellOutputJSON(output session.ShellOutput) (string, error) {
 	}
 	encoded, err := json.Marshal(result)
 	if err != nil {
-		return "", fmt.Errorf("%s: encode background command output: %w", builtincontract.Shell, err)
+		return "", errors.Join(cause, fmt.Errorf("%s: encode command output: %w", builtincontract.Shell, err))
 	}
-	return string(encoded), nil
+	return shellResult(string(encoded), cause)
 }
 
 func shellResult(result string, cause error) (string, error) {
@@ -261,23 +321,6 @@ func (c *commandTools) release(ctx context.Context, a shellIDArgs) (string, erro
 		return "", err
 	}
 	return fmt.Sprintf("Released finished shell %s.", a.ShellID), nil
-}
-
-func (c *commandTools) background(sh *shell.Shell) (string, error) {
-	id, err := c.shells.Retain(sh)
-	if err != nil {
-		return "", err
-	}
-	b, err := json.Marshal(struct {
-		ShellID string          `json:"shell_id"`
-		Stdout  content.Content `json:"stdout"`
-	}{ShellID: id, Stdout: content.New([]byte(fmt.Sprintf(
-		"Background shell %s was accepted. Inspect it with read_shell_output {\"shell_id\":%q} or request a stop with stop_shell {\"shell_id\":%q}.",
-		id, id, id)))})
-	if err != nil {
-		return "", fmt.Errorf("%s: encode background command result: %w", builtincontract.Shell, err)
-	}
-	return string(b), nil
 }
 
 func waitForShell(ctx context.Context, sh *shell.Shell, timeout time.Duration) error {

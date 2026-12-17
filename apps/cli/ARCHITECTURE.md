@@ -98,6 +98,12 @@ discards work from a retired observation when the user switches Sessions.
   show requested snippets without reading the workspace. The full reader
   retains the recorded payload. Pending approval indicators come from the
   attached conversation's interrupts keyed by Run and Item.
+- [Shell logs](internal/delivery/terminal/shell_logs.go) feed Oolong's
+  incremental decoder from the running tool. The committed result replaces
+  that preview. For a retained process the [Runtime binding](internal/adapter/runtimebinding/session_shells.go)
+  follows the original byte offsets and checks the returned shell ID and
+  page boundaries. The reader owns observation until dismissal or session
+  change. Only Runtime owns the process and its log.
 - [Approval controls](internal/delivery/terminal/approval_policy.go) display
   the Runtime default and the effective mode of the attached Session. They
   read both on subscription, resync, session changes and approval changes.

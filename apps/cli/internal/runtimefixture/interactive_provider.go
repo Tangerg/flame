@@ -128,6 +128,10 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{calls: []modelCall{{"print_name", "shell", `{"command":"printf '%s' mkfs","description":"Print the tool name"}`}}}, true
 			case strings.Contains(content, "exercise the shell branch"):
 				return modelTurn{calls: []modelCall{{"shell_check", "shell", `{"command":"printf original","description":"Run contract checks"}`}}}, true
+			case strings.Contains(content, "watch the background job"):
+				return modelTurn{calls: []modelCall{{"watch_log", "shell", `{"command":"printf 'watcher %s\\n' ready; read -r line < release; printf 'watcher %s\\n' finished; exit 9","description":"Start the build watcher","auto_background_after_seconds":1}`}}}, true
+			case strings.Contains(content, "follow the build log"):
+				return modelTurn{calls: []modelCall{{"build_log", "shell", `{"command":"i=1; while [ $i -le 36 ]; do printf 'stage %02d\\n' $i; i=$((i+1)); done\nprintf 'obsolete progress\\r\\033[32m进度 %d%%\\033[0m\\033[K\\033]52;c;discarded\\007' 25 >&2\nread -r line < advance\nprintf '\\r\\033[36m进度 %d%%\\033[0m\\r\\n' 75\nread -r line < finish\nprintf 'built %d targets\\n' 36","description":"Build the workspace"}`}}}, true
 			case strings.Contains(content, "inspect proposed rename"):
 				return modelTurn{calls: []modelCall{{"find_value", "grep", `{"pattern":"OldValue","path":"sample.go"}`}}}, true
 			case strings.Contains(content, "inspect a long command"):

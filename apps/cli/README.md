@@ -91,6 +91,7 @@ Both `/` and the command palette show the configured shortcuts.
 | Toggle multiline editing | `F2`, `/multiline` or `/ml` exchanges the send and newline bindings in the main composer. With the defaults, `Enter` now inserts a newline and `Shift+Enter` or `Alt+Enter` sends. |
 | Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the running segment. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
+| Follow the active response or tool | `F9` opens live output. With no active entry it lists retained session shells. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
 | Complete a previous prompt | When a dim suffix and `[right]` appear, press `Right` to insert the suggestion at the end of the line. Undo with `Ctrl+_`. |
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` to return to the original draft. Exiting while previewing also preserves that draft. |
@@ -196,12 +197,21 @@ latest five rows after wrapping. Expand the entry to read from the start.
 Reasoning folds on completion unless you are reading, searching or have
 chosen the fold state. The full reader and copy action include the entire entry.
 
-Collapsed shell calls show the last three output lines and flag nonzero exits
-or incomplete output. Expand a tool to inspect its command, requested changes,
+Shell calls show up to five recent lines while running and three after
+settlement. The preview combines stdout and stderr, keeps terminal colors
+and updates carriage-return progress in place. It flags nonzero exits
+and incomplete output. Expand a tool to inspect its command, requested changes,
 search hits with source locations or the requested lines of a file. Adjacent
 reads and searches share a fold. Press `v` for the complete recorded arguments,
 results and execution details. A shell process can have more output than
 Runtime has returned to the conversation.
+
+Use `/shells` to find a background command or open a retained log larger than
+one result page. Select a command with `Enter` to read from its original log
+and follow new output until exit. Closing the reader leaves the process and
+log intact. The list belongs to the attached session on the serving Runtime.
+In the shell list and reader, `Ctrl+C` backs out of the visible control
+without clearing the draft or canceling the Run.
 
 `Ctrl+F` opens search and temporarily reveals folded prompts and reasoning.
 `F3` and `Shift+F3` or the controls above the draft move between matches
@@ -213,11 +223,12 @@ the clear control ends the search and restores folds you left untouched.
 #### Full reader
 
 Open the matching entry with `v` to continue a search in the reader.
-With mouse support and enough space, click `[live]` or the tool count beside
-`[stop]` to open the latest active entry without leaving your draft or moving
-the transcript selection.
+Press `F9` (configurable as `keys.live-output`) or click `[live]` or the tool
+count beside `[stop]` to open the latest active entry without leaving your
+draft or moving the transcript selection. A running shell opens at the tail
+of its output. Use `r` to review its command and execution details.
 The reader follows incoming text and tool output. Scroll up to read earlier
-lines and press `End` to follow the end again. While text is selected,
+lines and press `End` or click **follow** to resume. While text is selected,
 new output waits behind a `paused` indicator. Clear the selection to catch up.
 The footer offers clickable actions. These keys work with either navigation mode.
 
@@ -225,11 +236,12 @@ The footer offers clickable actions. These keys work with either navigation mode
 | --- | --- |
 | Scroll or jump | `Up` / `Down` or `k` / `j`, `PageUp` / `PageDown`, `Home` / `End` or `g` / `G` |
 | Switch between rendered text and Markdown for a reply or reasoning | `r` or `Alt+M` reveals the current match in the new view. |
+| Switch between shell output and recorded tool details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
 | Find text and step through matches | `/` or `Ctrl+F`, then `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
 | Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
 | Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry. Undo the entire quote with `Ctrl+_`. A parked decision keeps the draft unavailable. |
 | Copy the selection or the full text | `y` or `Alt+C`. Use `Y` or `Alt+Y` for a transcript command, path or entry IDs. |
-| Clear a selection, then close | `Esc` or `q` |
+| Clear a selection, then close | `Esc`, `q` or `Ctrl+C` |
 
 #### Vim navigation
 

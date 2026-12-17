@@ -430,6 +430,9 @@ func (p *promptView) drawHints(view grid.View) {
 		} else {
 			action(cancelRun, "cancel")
 		}
+		if entry, _ := t.liveEntry(); entry != nil {
+			action(showLiveOutput, "live")
+		}
 	}
 	if !empty || p.multiline {
 		action(insertNewline, "newline")

@@ -15,10 +15,12 @@ import (
 )
 
 type readerDocument struct {
-	Title    string
-	Detail   string
-	Sections []toolSection
-	body     grid.Drawable
+	Title     string
+	Detail    string
+	Sections  []toolSection
+	body      grid.Drawable
+	live      bool
+	alternate string
 }
 
 type readerTarget interface {
@@ -56,6 +58,8 @@ type readerPane struct {
 	refreshFailure string
 	title          string
 	detail         string
+	live           bool
+	alternate      string
 
 	openSearch   func()
 	close        func()
@@ -106,6 +110,7 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 		r.title = "Transcript entry"
 	}
 	r.detail = strings.TrimSpace(document.Detail)
+	r.live, r.alternate = document.live, document.alternate
 	var blocks []readerSection
 	if document.body != nil {
 		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: 1}, body: document.body})
@@ -230,6 +235,8 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 	}
 	if r.resume != nil {
 		progress += " · paused"
+	} else if r.live && r.scroll.FollowingEnd() {
+		progress += " · live"
 	}
 	x, y := 0, r.headingRows(width)+footer.rows
 	add := func(action keymap.Action, label string) {
@@ -267,13 +274,16 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 		add(readerSelect, "select")
 		add(clearSearch, "clear")
 	default:
+		if r.live && !r.scroll.FollowingEnd() {
+			add(base.ScrollBottom, "follow")
+		}
 		add(searchTranscript, "find")
 		add(readerSelect, "select")
 		add(base.Copy, "copy")
 	}
 	if !r.selection.Active() {
-		if r.toggleSource != nil {
-			add(openSource, "source/view")
+		if r.toggleSource != nil && r.alternate != "" {
+			add(openSource, r.alternate)
 		}
 		add(base.Close, "close")
 	}

@@ -33,6 +33,7 @@ type readerMode uint8
 const (
 	readerRendered readerMode = iota
 	readerMarkdown
+	readerOutput
 )
 
 type readerSurface struct {
@@ -142,17 +143,20 @@ func (r *readerSurface) observe(entry *transcriptEntry) {
 }
 
 func (r *readerSurface) followSource() {
+	r.whenUnselected(r.refreshSource)
+}
+
+func (r *readerSurface) whenUnselected(refresh func()) {
 	// Replacing a document retires its logical selection. Keep the displayed
 	// revision until the user has finished copying or quoting it.
 	if r.pane.selection.Active() {
-		r.pane.resume = r.refreshSource
+		r.pane.resume = refresh
 		return
 	}
-	r.refreshSource()
+	refresh()
 }
 
 func (r *readerSurface) refreshSource() {
-	r.pane.resume = nil
 	target := r.source.readerTarget(r.pane.content.Layout().Width(), r.mode)
 	if target == nil {
 		r.dismiss()
@@ -253,6 +257,15 @@ func (a *app) openTranscriptReader(mode readerMode) {
 }
 
 func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
+	alternate := readerMarkdown
+	if entry != nil {
+		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() {
+			alternate = readerOutput
+			if tool.running() {
+				mode = readerOutput
+			}
+		}
+	}
 	target := entry.readerTarget(a.transcript.readerWidth(), mode)
 	if target == nil {
 		a.status.note("select a readable transcript entry")
@@ -266,20 +279,24 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	r.open(nil, target.readerDocument())
 	r.mode = mode
 	r.observe(entry)
-	if _, ok := entry.content.(*markdownBlock); ok {
+	if r.pane.alternate != "" {
 		r.pane.toggleSource = func() {
 			if r.mode == readerRendered {
-				r.mode = readerMarkdown
+				r.mode = alternate
 			} else {
 				r.mode = readerRendered
 			}
 			r.refreshSource()
 			if r.pane.search.Query() != "" {
 				r.pane.search.step(r.pane.content, 0)
+			} else if r.mode == readerOutput {
+				r.pane.scroll.ToBottom()
+			} else if alternate == readerOutput {
+				r.pane.scroll.ToTop()
 			}
 		}
 	}
-	if entry.stream != nil && !entry.stream.document.Snapshot().Final() {
+	if r.pane.live {
 		r.pane.scroll.ToBottom()
 	}
 	if id, ordinal := a.transcript.currentMatchBlock(); selected && id != 0 && a.transcript.isSelected(id) {

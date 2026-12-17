@@ -106,8 +106,13 @@ func (r *readerPane) do(action keymap.Action) bool {
 		} else {
 			r.extendSelection(1)
 		}
+	case base.ScrollBottom:
+		if !r.live || r.selection.Active() {
+			return false
+		}
+		r.scroll.ToBottom()
 	case openSource:
-		if r.toggleSource != nil {
+		if r.toggleSource != nil && !r.selection.Active() {
 			r.toggleSource()
 		}
 	case base.Copy:
@@ -132,8 +137,9 @@ func (r *readerPane) do(action keymap.Action) bool {
 func (r *readerPane) clearSelection() {
 	r.selection.Clear()
 	r.copyNotice = ""
-	if r.resume != nil {
-		r.resume()
+	if resume := r.resume; resume != nil {
+		r.resume = nil
+		resume()
 	}
 }
 

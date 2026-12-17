@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -33,6 +34,7 @@ const (
 	jumpTurn                        = keymap.Action(settings.ActionJump)
 	toggleSidebar                   = keymap.Action(settings.ActionSidebar)
 	showPlan                        = keymap.Action(settings.ActionPlan)
+	showLiveOutput                  = keymap.Action(settings.ActionLiveOutput)
 	insertNewline                   = keymap.Action(settings.ActionNewline)
 	cancelRun                       = keymap.Action(settings.ActionCancelRun)
 	quitApp                         = keymap.Action(settings.ActionQuit)
@@ -85,6 +87,7 @@ type app struct {
 	screens          screens
 	timeline         *timelineDialog
 	turnPicker       *pickerDialog[turnChoice]
+	shellPicker      *pickerDialog[protocol.SessionShell]
 	palette          *pickerDialog[base.Candidate]
 	stashes          *pickerDialog[workbench.Stash]
 	inputDialog      *base.Dialog
@@ -399,6 +402,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
 	a.turnPicker = a.newTurnPicker()
+	a.shellPicker = a.newShellPicker()
 	a.stashes = a.newStashPicker()
 	a.palette = a.newCommandPalette("Commands", &a.commands, a.chooseCommand)
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)

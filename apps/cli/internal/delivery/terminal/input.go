@@ -85,14 +85,18 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		case a.prompts.approvalEditor != nil:
 			a.prompts.dismissApprovalEditor()
 			return true
+		case a.reader.search.dialog.Foreground():
+			a.reader.search.dialog.Dismiss()
+			return true
+		case a.reader.dialog.Foreground():
+			a.reader.pane.leave()
+			return true
+		case a.shellPicker.dialog.Foreground():
+			a.shellPicker.dialog.Dismiss()
+			return true
 		}
 		if a.inputDialog != nil && a.inputDialog.Foreground() {
 			a.inputDialog.Dismiss()
-			return true
-		}
-		if a.reader.showing(&a.activity.plan) || a.reader.showing(&a.prompts.details) ||
-			a.sessions.review != nil && a.reader.showing(&a.sessions.review.details) {
-			a.reader.dismiss()
 			return true
 		}
 		if a.voice != nil {
@@ -469,6 +473,13 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		return true
 	case showPlan:
 		a.showPlan()
+		return true
+	case showLiveOutput:
+		if entry, _ := a.transcript.liveEntry(); entry != nil {
+			a.readEntry(entry, readerRendered)
+		} else {
+			a.showShells()
+		}
 		return true
 	case jumpTurn:
 		a.showTurns()
