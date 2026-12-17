@@ -50,7 +50,8 @@ measure. An icon-only action needs an accessible name on its control.
 - Size the Dock from [available panel space](src/features/shell/workbench/panel/shellGeometry.ts).
   Save a ratio only after an explicit resize. When the reader and conversation
   cannot both fit, give the reader the available width. Restore the split when
-  space returns. Respect an explicit full-width choice.
+  space returns. Respect an explicit full-width choice. Keep the reading
+  width of a hidden pane during the transition. Dragging follows the pointer.
 - A plain file open reuses the preview. Pinning reserves the tab and reading
   position. Reopening a pinned path returns to that reader. An explicit line
   jump replaces its position. Keep the visible passage through reflow and
@@ -61,6 +62,7 @@ measure. An icon-only action needs an accessible name on its control.
 - Close the focused surface. Give a menu, autocomplete or dialog first use
   of Escape. Return to the captured origin when possible and respect a newer
   focus choice. Preserve the Dock tab when returning from full-width reading.
+  Closing, moving or pinning a background tab keeps the current panel in view.
   Give keyboard users the same resize, pin and close operations as pointer users.
 
 ## Reading a conversation

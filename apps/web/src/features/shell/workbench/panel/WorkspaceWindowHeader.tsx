@@ -75,7 +75,7 @@ export function WorkspaceWindowHeader({
               isIconOnly
               size="sm"
             >
-              <Icon glyph={iconGlyph("open")} size="sm" />
+              <Icon glyph={iconGlyph("columns")} size="md" />
             </Button>
             <Tooltip.Content>{t("workspace.view.openBeside")}</Tooltip.Content>
           </Tooltip>

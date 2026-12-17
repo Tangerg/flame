@@ -7,7 +7,7 @@ import {
 } from "@dnd-kit/react";
 import { Separator as ResizeHandle } from "react-resizable-panels";
 import { isSortableOperation, useSortable } from "@dnd-kit/react/sortable";
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, type IconName } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import {
   useLayoutEffect,
@@ -22,6 +22,7 @@ import { color, font, motion, space, surface, type, weight } from "@flame/ui/tok
 import { Tabs, ContextMenu, Icon, Label, Separator, Tooltip, Button } from "@flame/ui";
 import { handoffFocus, isImeKey, vocab, useContentVisible } from "@flame/ui";
 import { reveal } from "@/ui/atoms/reveal";
+import { FilePath } from "@/ui/atoms/file-path";
 
 const dockSortSensors = [
   PointerSensor.configure({ activatorElements: ({ element }) => [element] }),
@@ -87,13 +88,17 @@ function SortableTabRow({
       </Tooltip>
       <Tooltip>
         <Button
-          data-reveal="hover"
+          data-reveal={tab.active ? undefined : "hover"}
           aria-label={tab.closeLabel}
           tabIndex={-1}
           onClick={(event) => onClose(event.currentTarget)}
           variant="ghost"
           isIconOnly
-          {...stylex.props(reveal.pointerAffordance, styles.tabAction, styles.tabClose)}
+          {...stylex.props(
+            styles.tabAction,
+            styles.tabClose,
+            tab.active ? styles.activeClose : reveal.pointerAffordance,
+          )}
           size="sm"
         >
           <Icon glyph={iconGlyph("x")} size={"xs"} />
@@ -107,7 +112,8 @@ function SortableTabRow({
 export interface AgentDockTab {
   id: string;
   title: string;
-  fileLabel?: { name: string; directory: string; path: string };
+  icon?: IconName;
+  fileLabel?: { name: string; directory?: string; path: string };
   badge?: ReactNode;
   description?: string;
   pin?: { label: string; action: () => void };
@@ -162,20 +168,33 @@ const styles = stylex.create({
     outlineOffset: "var(--focus-inset-offset)",
     color: {
       default: color.muted,
-      ":hover": color.foreground,
+      "@media (hover: hover)": { ":hover": color.foreground },
       ":focus-within": color.foreground,
       ":is([data-active])": color.foreground,
     },
     backgroundColor: {
       default: null,
-      ":hover": surface.hover,
-      ":is([data-active])": "var(--dock-tab-active-surface)",
-      ":is([data-active]):hover": "var(--dock-tab-active-hover-surface)",
+      "@media (hover: hover)": { ":not([data-active]):hover": surface.hover },
     },
     opacity: { default: null, ":is([data-dragging])": 0.5 },
     transitionProperty: "background-color, color, opacity",
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
+  },
+  indicator: {
+    position: "absolute",
+    insetInlineStart: 0,
+    top: 0,
+    width: "100%",
+    height: "100%",
+    borderRadius: "inherit",
+    backgroundColor: "var(--dock-tab-active-surface)",
+    boxShadow: "var(--dock-tab-shadow, var(--surface-shadow))",
+    zIndex: -1,
+    pointerEvents: "none",
+    transitionProperty: "translate, width",
+    transitionDuration: motion.med,
+    transitionTimingFunction: motion.easeOut,
   },
   label: {
     display: "inline-flex",
@@ -183,7 +202,7 @@ const styles = stylex.create({
     minWidth: 0,
     maxWidth: "var(--dock-label-limit, calc(var(--spacing) * 40))",
     alignItems: "center",
-    gap: space.s1_5,
+    gap: space.s1,
     borderRadius: "inherit",
     borderWidth: 0,
     backgroundColor: "transparent",
@@ -191,12 +210,13 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     color: "inherit",
   },
-  labelClosable: { paddingInlineStart: "var(--dock-tab-inset)", paddingInlineEnd: space.s1 },
-  qualifiedFile: { maxWidth: "var(--dock-label-limit, calc(var(--spacing) * 48))", gap: space.s1 },
+  labelClosable: { paddingInlineStart: "var(--dock-tab-inset)", paddingInlineEnd: 0 },
+  qualifiedFile: { maxWidth: "var(--dock-label-limit, calc(var(--spacing) * 48))" },
   fileName: { flexShrink: 0, maxWidth: "60%" },
   fileDirectory: { minWidth: 0, color: color.muted, fontWeight: weight.regular },
   tabAction: {
     "--control-height-sm": "var(--control-height-xs)",
+    flexShrink: 0,
     borderRadius: "max(0px, calc(var(--dock-tab-radius) - var(--dock-tab-action-inset)))",
     "corner-shape": "inherit",
   },
@@ -212,14 +232,22 @@ const styles = stylex.create({
   hiddenSortHandle: { display: "none" },
   tabClose: {
     marginInlineEnd: "var(--dock-tab-action-inset)",
+    color: color.muted,
+  },
+  activeClose: {
     visibility: {
-      default: "var(--reveal-visibility, visible)",
-      "@media (hover: none)": "visible",
+      default: "visible",
       ":is([data-dock-tab-row]:has([data-dock-sort-handle]:focus) *)": "hidden",
     },
   },
   badge: { flexShrink: 0, fontFamily: font.mono, lineHeight: 1, color: color.foregroundFaint },
-  contents: { display: "contents" },
+  list: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s0_5,
+    width: "100%",
+    isolation: "isolate",
+  },
 });
 
 export function AgentContextDock({
@@ -275,30 +303,23 @@ function DockTab({
   dragging: boolean;
 }) {
   const { fileLabel } = tab;
+  const qualified = Boolean(fileLabel?.directory);
   const label = useRef<HTMLSpanElement>(null);
-  const [truncated, setTruncated] = useState(false);
-  useLayoutEffect(() => {
-    const node = label.current;
-    if (!node) return;
-    const measure = () => setTruncated(node.scrollWidth > node.clientWidth);
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    node.ownerDocument.fonts?.addEventListener("loadingdone", measure);
-    measure();
-    return () => {
-      observer.disconnect();
-      node.ownerDocument.fonts?.removeEventListener("loadingdone", measure);
-    };
-  }, [tab.title]);
   return (
-    <Tooltip disabled={dragging || (!fileLabel && !truncated)}>
+    <Tooltip
+      disabled={dragging}
+      delay={500}
+      canOpen={() => {
+        const node = label.current;
+        return !!fileLabel || (node !== null && node.scrollWidth > node.clientWidth);
+      }}
+    >
       <ContextMenu.Trigger
         render={
           <Tabs.Tab
             value={tab.id}
             aria-label={fileLabel ? tab.title : undefined}
             aria-description={tab.description}
-            data-dock-tab-id={tab.id}
             data-chrome-focus=""
             onKeyDown={(event) => {
               if (event.key !== "Delete" && event.key !== "Backspace") return;
@@ -308,15 +329,17 @@ function DockTab({
             }}
             {...stylex.props(
               styles.label,
-              type.uiMd,
+              type.uiSm,
               styles.labelClosable,
-              fileLabel && styles.qualifiedFile,
+              qualified && styles.qualifiedFile,
             )}
           >
-            <span ref={label} {...stylex.props(vocab.truncate, fileLabel && styles.fileName)}>
+            <Tabs.Indicator {...stylex.props(styles.indicator)} />
+            <Icon glyph={iconGlyph(tab.icon ?? "panel-r")} size="sm" />
+            <span ref={label} {...stylex.props(vocab.truncate, qualified && styles.fileName)}>
               {fileLabel?.name ?? tab.title}
             </span>
-            {fileLabel && (
+            {fileLabel?.directory && (
               <bdi dir="ltr" {...stylex.props(styles.fileDirectory, vocab.truncate)}>
                 {fileLabel.directory}
               </bdi>
@@ -327,14 +350,8 @@ function DockTab({
           </Tabs.Tab>
         }
       />
-      <Tooltip.Content>
-        {fileLabel ? (
-          <bdi dir="ltr" {...stylex.props(vocab.wrapText)}>
-            {fileLabel.path}
-          </bdi>
-        ) : (
-          tab.title
-        )}
+      <Tooltip.Content placement="bottom" offset={6}>
+        {fileLabel ? <FilePath path={fileLabel.path} wrap nativeTitle={false} /> : tab.title}
       </Tooltip.Content>
     </Tooltip>
   );
@@ -367,6 +384,10 @@ function reflectDockTabOverflow(element: HTMLElement): void {
   const maxScrollLeft = Math.max(0, element.scrollWidth - element.clientWidth);
   element.toggleAttribute("data-overflow-start", element.scrollLeft > 1);
   element.toggleAttribute("data-overflow-end", maxScrollLeft - element.scrollLeft > 1);
+}
+
+function activeDockTab(strip: HTMLElement) {
+  return strip.querySelector<HTMLElement>('[data-dock-tab-row][data-active] [role="tab"]');
 }
 
 function keepActiveDockTabInsideFade(element: HTMLElement): void {
@@ -436,6 +457,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root || root.hidden) return;
+    if (root.ownerDocument.activeElement === root) handoffFocus(root, activeDockTab(root));
     const reflect = () => {
       keepActiveDockTabInsideFade(root);
       reflectDockTabOverflow(root);
@@ -443,11 +465,25 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
     const observer = new ResizeObserver(reflect);
     observer.observe(root);
     const scrolled = () => reflectDockTabOverflow(root);
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+      if (root.scrollWidth <= root.clientWidth) return;
+      const unit =
+        event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? root.clientWidth
+          : event.deltaMode === WheelEvent.DOM_DELTA_LINE
+            ? root.clientHeight
+            : 1;
+      event.preventDefault();
+      root.scrollLeft += event.deltaY * unit;
+    };
     root.addEventListener("scroll", scrolled, { passive: true });
+    root.addEventListener("wheel", wheel, { passive: false });
     reflect();
     return () => {
       observer.disconnect();
       root.removeEventListener("scroll", scrolled);
+      root.removeEventListener("wheel", wheel);
     };
   }, [tabStructure]);
   const move = (id: string, index: number) => {
@@ -458,16 +494,17 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
     return true;
   };
   const close = (tab: AgentDockTab, source: HTMLElement) => {
-    const index = tabs.findIndex((item) => item.id === tab.id);
-    const nextId = (tabs[index + 1] ?? tabs[index - 1])?.id;
-    const target =
-      [...(rootRef.current?.querySelectorAll<HTMLElement>("[role=tab]") ?? [])].find(
-        (element) => element.dataset.dockTabId === nextId,
-      ) ??
-      fallbackFocus?.() ??
-      rootRef.current;
-    handoffFocus(source, target);
+    // Focusing a sibling activates it. Let navigation choose the survivor before restoring focus.
+    handoffFocus(source, rootRef.current);
     tab.onClose();
+  };
+  const menuReturnFocus = () => {
+    const root = rootRef.current;
+    if (!active.current || !root || cancelMenuReturn.current) return false;
+    const doc = root.ownerDocument;
+    const focused = doc.activeElement;
+    if (focused !== doc.body && !focused?.closest("[data-dock-tab-menu]")) return false;
+    return activeDockTab(root) ?? false;
   };
   const closeFromMenu = (source: HTMLElement, action: () => void) => {
     const menu = source.closest<HTMLElement>("[data-dock-tab-menu]");
@@ -482,13 +519,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
         if (rootRef.current !== root || (menu.isConnected && menu.hasAttribute("data-open")))
           return;
         const owner = dockMenuFocusOwner(menu);
-        if (owner)
-          handoffFocus(
-            owner,
-            root.querySelector<HTMLElement>('[data-dock-tab-row][data-active] [role="tab"]') ??
-              fallbackFocus?.() ??
-              root,
-          );
+        if (owner) handoffFocus(owner, activeDockTab(root) ?? fallbackFocus?.() ?? root);
       });
       cancelMenuReturn.current = () => view.cancelAnimationFrame(frame);
     }
@@ -527,7 +558,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
             setAnnouncement(reorder.unchangedLabel(tab.title));
         }}
       >
-        <Tabs.List aria-label={ariaLabel} {...stylex.props(styles.contents)} activateOnFocus>
+        <Tabs.List aria-label={ariaLabel} {...stylex.props(styles.list)} activateOnFocus>
           {tabs.map((tab, index) => (
             <ContextMenu key={tab.id}>
               <SortableTabRow
@@ -539,7 +570,11 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
                 reorderInstructions={reorder?.instructions}
                 onClose={(source) => close(tab, source)}
               />
-              <ContextMenu.Popover aria-label={tab.title} data-dock-tab-menu={tab.id}>
+              <ContextMenu.Popover
+                aria-label={tab.title}
+                data-dock-tab-menu={tab.id}
+                finalFocus={menuReturnFocus}
+              >
                 <ContextMenu.Menu>
                   {tab.pin && (
                     <ContextMenu.Item onClick={tab.pin.action}>

@@ -81,8 +81,11 @@ export function ConversationPane({
       data-focus-inset=""
       className={clsx(
         "agent-conversation-pane",
-        stylex.props(sh.paneNarrow, paneStyles.conversation, hidden && paneStyles.inactiveView)
-          .className,
+        stylex.props(
+          sh.paneNarrow,
+          paneStyles.conversation,
+          hidden && [paneStyles.inactiveView, paneStyles.coveredConversation],
+        ).className,
       )}
     >
       <ContentVisibility visible={!hidden} fallbackFocus={fallbackFocus}>
@@ -139,6 +142,13 @@ export const paneStyles = stylex.create({
     height: "100%",
     containerType: "inline-size",
     containerName: "conversation",
+  },
+  // The full-width header takes over the conversation header's space above the split.
+  coveredConversation: {
+    minWidth: "var(--conversation-width, 0px)",
+    marginBlockStart: "calc(-1 * var(--window-header-height))",
+    height: "calc(100% + var(--window-header-height))",
+    opacity: 0,
   },
   pendingConnection: { paddingBlock: space.s4 },
   // Removing layout makes WebKit reset the retained scrollport's reading position.
