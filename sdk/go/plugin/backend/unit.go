@@ -25,11 +25,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Every backend unit declares these imports and exports besides its
-// contributions. Runtime plans both imports to the backend's own host unit, or
-// to no provider when the package is isolated.
+// These names and the Runtime namespaces are reserved by every backend.
 const (
-	RuntimeImport  = "runtime"
 	HostImport     = "host"
 	ReceiptsExport = "receipts"
 	ToolsExport    = "tools"
@@ -163,12 +160,13 @@ func (u Unit) process() (process.Unit, error) {
 
 // FixedImports returns the contract of each import every backend unit declares.
 func FixedImports() (map[string]frame.Capability, error) {
-	runtime, runtimeErr := protocol.RuntimeCapability()
+	imports, runtimeErr := protocol.RuntimeCapabilities()
 	host, hostErr := HostCapability()
 	if err := errors.Join(runtimeErr, hostErr); err != nil {
 		return nil, err
 	}
-	return map[string]frame.Capability{RuntimeImport: runtime, HostImport: host}, nil
+	imports[HostImport] = host
+	return imports, nil
 }
 
 // FixedExports returns the contract of each export every backend unit declares.
@@ -210,16 +208,37 @@ func (u Unit) exports() (map[string]frame.Capability, error) {
 
 func backendSetup(setup process.Setup) (Setup, error) {
 	value := Setup{Lifetime: setup.Lifetime, Requirements: maps.Clone(setup.Imports)}
-	delete(value.Requirements, RuntimeImport)
+	imports, err := protocol.RuntimeCapabilities()
+	if err != nil {
+		return Setup{}, err
+	}
+	host := setup.Imports[HostImport]
 	delete(value.Requirements, HostImport)
-	if runtime := setup.Imports[RuntimeImport]; len(runtime) == 1 {
-		connected, err := client.NewFrame(runtime[0].Service)
+	if len(host) > 1 {
+		return Setup{}, frame.ErrContractMismatch
+	}
+	// An isolated unit has no host. Never combine grants from different
+	// installations, releases or backend hosts into one Runtime client.
+	services := make(map[string]frame.Service, len(imports))
+	for slot := range imports {
+		delete(value.Requirements, slot)
+		grants := setup.Imports[slot]
+		if len(grants) != len(host) {
+			return Setup{}, frame.ErrContractMismatch
+		}
+		if len(grants) == 1 {
+			if grants[0].Source.UnitRef != host[0].Source.UnitRef {
+				return Setup{}, frame.ErrContractMismatch
+			}
+			services[slot] = grants[0].Service
+		}
+	}
+	if len(host) == 1 {
+		value.Runtime, err = client.NewFrame(services)
 		if err != nil {
 			return Setup{}, err
 		}
-		value.Runtime, value.Installation = connected, string(runtime[0].Source.InstallationID)
-	}
-	if host := setup.Imports[HostImport]; len(host) == 1 {
+		value.Installation = string(host[0].Source.InstallationID)
 		value.Host = host[0].Service
 	}
 	return value, nil

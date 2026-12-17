@@ -100,7 +100,21 @@ func requirementSlot(contribution, requirement plugin.ContributionID) string {
 }
 
 type backendContracts struct {
-	runtime, host, receipts, tools framehost.Contract[any]
+	values        []framehost.Contract[any]
+	host, backend []framehost.ExportDeclaration
+}
+
+func (c *backendContracts) declare(services map[string]frame.Capability) ([]framehost.ExportDeclaration, error) {
+	exports := make([]framehost.ExportDeclaration, 0, len(services))
+	for _, name := range slices.Sorted(maps.Keys(services)) {
+		contract, err := framehost.NewPortableContract[any]("1", services[name])
+		if err != nil {
+			return nil, err
+		}
+		c.values = append(c.values, contract)
+		exports = append(exports, framehost.ExportDeclaration{Name: name, Contract: contract.Ref()})
+	}
+	return exports, nil
 }
 
 var fixedBackendContracts = sync.OnceValues(func() (backendContracts, error) {
@@ -111,25 +125,18 @@ var fixedBackendContracts = sync.OnceValues(func() (backendContracts, error) {
 	}
 	var contracts backendContracts
 	var err error
-	for _, entry := range []struct {
-		target     *framehost.Contract[any]
-		capability frame.Capability
-	}{{&contracts.runtime, imports[backend.RuntimeImport]}, {&contracts.host, imports[backend.HostImport]}, {&contracts.receipts, exports[backend.ReceiptsExport]}, {&contracts.tools, exports[backend.ToolsExport]}} {
-		if *entry.target, err = framehost.NewPortableContract[any]("1", entry.capability); err != nil {
-			return backendContracts{}, err
-		}
+	contracts.host, err = contracts.declare(imports)
+	if err != nil {
+		return backendContracts{}, err
 	}
-	return contracts, nil
+	contracts.backend, err = contracts.declare(exports)
+	return contracts, err
 })
 
 // HostExports names the contracts a host unit serves.
-func HostExports() (runtime, host framehost.ExportDeclaration, err error) {
+func HostExports() ([]framehost.ExportDeclaration, error) {
 	contracts, err := fixedBackendContracts()
-	if err != nil {
-		return runtime, host, err
-	}
-	return framehost.ExportDeclaration{Name: backend.RuntimeImport, Contract: contracts.runtime.Ref()},
-		framehost.ExportDeclaration{Name: backend.HostImport, Contract: contracts.host.Ref()}, nil
+	return slices.Clone(contracts.host), err
 }
 
 // BackendExport names one export of a backend unit by its contract.
@@ -138,14 +145,12 @@ func BackendExport(source framehost.UnitRef, name string) (framehost.ExportRef, 
 	if err != nil {
 		return framehost.ExportRef{}, err
 	}
-	switch name {
-	case backend.ReceiptsExport:
-		return source.Export(name, contracts.receipts.Ref()), nil
-	case backend.ToolsExport:
-		return source.Export(name, contracts.tools.Ref()), nil
-	default:
-		return framehost.ExportRef{}, plugin.ErrInvalid
+	for _, export := range contracts.backend {
+		if export.Name == name {
+			return source.Export(name, export.Contract), nil
+		}
 	}
+	return framehost.ExportRef{}, plugin.ErrInvalid
 }
 
 const PointValuesUnit framehost.UnitID = "point-values"
@@ -260,27 +265,23 @@ func (p frameworkProjection) fixedContracts() (backendContracts, error) {
 	if err != nil {
 		return contracts, err
 	}
-	for _, contract := range []framehost.Contract[any]{contracts.runtime, contracts.host, contracts.receipts, contracts.tools} {
+	for _, contract := range contracts.values {
 		p.contracts[contract.Ref()] = contract
 	}
 	return contracts, nil
 }
 
-// Both host imports are optional: an isolated release plans them without a provider.
+// Isolated backends declare the same imports without a provider.
 func (p frameworkProjection) backendUnit(declaration plugin.Declaration, server mcpserver.ServerName) (framehost.Unit, error) {
 	contracts, err := p.fixedContracts()
 	if err != nil {
 		return framehost.Unit{}, err
 	}
 	unit := framehost.UnitDeclaration{ID: BackendUnit(server), Profile: framehost.LocalProcess,
-		Imports: []framehost.ImportDeclaration{
-			{Slot: backend.RuntimeImport, Contract: contracts.runtime.Ref(), Optional: true},
-			{Slot: backend.HostImport, Contract: contracts.host.Ref(), Optional: true},
-		},
-		Exports: []framehost.ExportDeclaration{
-			{Name: backend.ReceiptsExport, Contract: contracts.receipts.Ref()},
-			{Name: backend.ToolsExport, Contract: contracts.tools.Ref()},
-		},
+		Exports: slices.Clone(contracts.backend),
+	}
+	for _, export := range contracts.host {
+		unit.Imports = append(unit.Imports, framehost.ImportDeclaration{Slot: export.Name, Contract: export.Contract, Optional: true})
 	}
 	for _, contribution := range declaration.Contributions {
 		if contribution.Server != server {
@@ -303,15 +304,12 @@ func (p frameworkProjection) backendUnit(declaration plugin.Declaration, server 
 }
 
 func (p frameworkProjection) hostUnit(server mcpserver.ServerName, setup framehost.SetupFunc) (framehost.Unit, error) {
-	if _, err := p.fixedContracts(); err != nil {
-		return framehost.Unit{}, err
-	}
-	runtime, host, err := HostExports()
+	contracts, err := p.fixedContracts()
 	if err != nil {
 		return framehost.Unit{}, err
 	}
 	return framehost.Unit{Setup: setup, Declaration: framehost.UnitDeclaration{ID: HostUnit(server), Profile: framehost.NativeGo,
-		Imports: []framehost.ImportDeclaration{}, Exports: []framehost.ExportDeclaration{runtime, host}}}, nil
+		Imports: []framehost.ImportDeclaration{}, Exports: slices.Clone(contracts.host)}}, nil
 }
 
 func (p frameworkProjection) pointValuesUnit(contributions []plugin.PointValue) (framehost.Unit, error) {

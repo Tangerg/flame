@@ -11,10 +11,8 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/frame/sdk/go/contractgen"
@@ -26,7 +24,6 @@ type backendProtocolConstants struct {
 	PortableProtocol string `json:"portableProtocol"`
 	NodeTarget       string `json:"nodeTarget"`
 	UnitPrefix       string `json:"unitPrefix"`
-	RuntimeImport    string `json:"runtimeImport"`
 	HostImport       string `json:"hostImport"`
 	ReceiptsExport   string `json:"receiptsExport"`
 	ToolsExport      string `json:"toolsExport"`
@@ -66,35 +63,32 @@ func generateBackendProtocol(nodeReleasePath, directory string) error {
 		PortableProtocol: frame.CapabilityProtocol,
 		NodeTarget:       "node" + strings.Split(node.Version, ".")[0],
 		UnitPrefix:       string(backend.UnitID("")),
-		RuntimeImport:    backend.RuntimeImport,
 		HostImport:       backend.HostImport,
 		ReceiptsExport:   backend.ReceiptsExport,
 		ToolsExport:      backend.ToolsExport,
 	}
-	runtime, runtimeErr := protocol.RuntimeCapability()
-	host, hostErr := backend.HostCapability()
-	receipts, receiptsErr := pluginsdk.ReceiptsCapability()
-	tools, toolsErr := pluginsdk.ToolsCapability()
-	if err := errors.Join(runtimeErr, hostErr, receiptsErr, toolsErr); err != nil {
+	imports, importErr := backend.FixedImports()
+	exports, exportErr := backend.FixedExports()
+	if err := errors.Join(importErr, exportErr); err != nil {
 		return err
 	}
-	// Descriptors stay JSON text so TypeScript parses their numbers exactly.
-	capabilities := map[string]string{}
-	for name, capability := range map[string]frame.Capability{"runtime": runtime, "host": host, "receipts": receipts, "tools": tools} {
-		encoded, err := framevalue.EncodeJSON(capability.Descriptor())
-		if err != nil {
-			return err
-		}
-		capabilities[name] = encoded.String()
-	}
-	data, err := json.Marshal(struct {
-		Constants    backendProtocolConstants `json:"constants"`
-		Capabilities map[string]string        `json:"capabilities"`
-	}{constants, capabilities}, jsontext.WithIndent("  "), json.Deterministic(true))
+	inputs, err := descriptors(imports)
 	if err != nil {
 		return err
 	}
-	declarations, err := contractgen.TypeScriptDeclarations(tools)
+	outputs, err := descriptors(exports)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(struct {
+		Constants backendProtocolConstants `json:"constants"`
+		Imports   map[string]string        `json:"imports"`
+		Exports   map[string]string        `json:"exports"`
+	}{constants, inputs, outputs}, jsontext.WithIndent("  "), json.Deterministic(true))
+	if err != nil {
+		return err
+	}
+	declarations, err := contractgen.TypeScriptDeclarations(exports[backend.ToolsExport])
 	if err != nil {
 		return err
 	}
@@ -109,4 +103,17 @@ func writeProjection(output string, data []byte) error {
 		return err
 	}
 	return os.WriteFile(output, data, filesystem.SharedFileMode)
+}
+
+// Descriptors stay JSON text so TypeScript parses their numbers exactly.
+func descriptors(contracts map[string]frame.Capability) (map[string]string, error) {
+	values := make(map[string]string, len(contracts))
+	for name, contract := range contracts {
+		encoded, err := framevalue.EncodeJSON(contract.Descriptor())
+		if err != nil {
+			return nil, err
+		}
+		values[name] = encoded.String()
+	}
+	return values, nil
 }

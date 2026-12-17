@@ -14,8 +14,6 @@ import {
   collection,
   compileSchema,
   identifyJSON,
-  isProviderCollection,
-  optional,
   serve,
   type CallContext as FrameCallContext,
   type Client,
@@ -67,12 +65,36 @@ export const InvocationScope = {
   Installation: "installation",
 } as const;
 
-const runtimeContract = new PortableCapability(wire.capabilities.runtime);
-const hostContract = new PortableCapability(wire.capabilities.host);
-const receiptsContract = new PortableCapability(wire.capabilities.receipts);
-const toolsContract = new PortableCapability(wire.capabilities.tools);
+const fixedImports = Object.entries(wire.imports).map(
+  ([slot, descriptor]) => [slot, new PortableCapability(descriptor)] as const,
+);
+const receiptsContract = new PortableCapability(wire.exports.receipts);
+const toolsContract = new PortableCapability(wire.exports.tools);
 
-export type RuntimeClient = Client<typeof runtimeContract>;
+export type RuntimeClient = Client<PortableCapability>;
+
+function runtimeClient(
+  imports: Readonly<Record<string, readonly Provider<PortableCapability>[]>>,
+): RuntimeClient | undefined {
+  const hosts = imports[wire.constants.hostImport]!;
+  if (hosts.length > 1) throw new Error("plugin: multiple backend hosts");
+  const host = hosts[0]?.source;
+  const runtime = {};
+  for (const [slot] of fixedImports) {
+    if (slot === wire.constants.hostImport) continue;
+    const grants = imports[slot]!;
+    const source = grants[0]?.source;
+    if (
+      grants.length !== hosts.length ||
+      source?.installationId !== host?.installationId ||
+      source?.release !== host?.release ||
+      source?.unitId !== host?.unitId
+    )
+      throw new Error("plugin: runtime imports must share the backend host");
+    if (grants[0]) Object.assign(runtime, grants[0].client);
+  }
+  return host && Object.freeze(runtime);
+}
 
 type ReadonlyWire<T> = T extends object
   ? { readonly [K in keyof T]: ReadonlyWire<T[K]> }
@@ -459,13 +481,10 @@ export class Backend {
   serve(options: { input?: Readable; output?: Writable } = {}): Promise<void> {
     this.#assertOpen();
     this.#served = true;
-    type Slot =
-      | ReturnType<typeof optional<PortableCapability>>
-      | ReturnType<typeof collection<PortableCapability>>;
-    const imports: Record<string, Slot> = {
-      [wire.constants.runtimeImport]: optional(runtimeContract),
-      [wire.constants.hostImport]: optional(hostContract),
-    };
+    type Slot = ReturnType<typeof collection<PortableCapability>>;
+    const imports: Record<string, Slot> = {};
+    for (const [slot, contract] of fixedImports)
+      imports[slot] = collection(contract);
     for (const [slot, contract] of this.#requirements)
       imports[slot] = collection(contract.portable);
     const exports: Record<string, PortableCapability> = {
@@ -480,18 +499,11 @@ export class Backend {
         imports,
         exports,
         setup: async ({ imports: bound, lifetime }) => {
-          const runtime = bound[wire.constants.runtimeImport];
-          if (isProviderCollection(runtime))
-            throw new Error("plugin: runtime import must be a single client");
+          const runtime = runtimeClient(bound);
           const requirements = Object.fromEntries(
-            [...this.#requirements.keys()].map((slot) => {
-              const providers = bound[slot];
-              if (!isProviderCollection(providers))
-                throw new Error(
-                  "plugin: a requirement must bind a provider collection",
-                );
-              return [slot, providers] as const;
-            }),
+            [...this.#requirements.keys()].map(
+              (slot) => [slot, bound[slot]!] as const,
+            ),
           );
           await this.#setup?.(
             Object.freeze({

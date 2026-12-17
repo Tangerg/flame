@@ -293,13 +293,13 @@ func hostChoices(source framehost.UnitRef, isolated bool) ([]framehost.BindingCh
 	if err != nil {
 		return nil, err
 	}
-	runtime, hosted, err := HostExports()
+	exports, err := HostExports()
 	if err != nil {
 		return nil, err
 	}
 	provider := framehost.UnitRef{InstallationID: source.InstallationID, Release: source.Release, UnitID: HostUnit(server)}
-	choices := make([]framehost.BindingChoice, 0, 2)
-	for _, export := range []framehost.ExportDeclaration{runtime, hosted} {
+	choices := make([]framehost.BindingChoice, 0, len(exports))
+	for _, export := range exports {
 		choice := framehost.BindingChoice{Unit: source, Slot: export.Name, Providers: []framehost.ExportRef{}}
 		if !isolated {
 			choice.Providers = append(choice.Providers, provider.Export(export.Name, export.Contract))

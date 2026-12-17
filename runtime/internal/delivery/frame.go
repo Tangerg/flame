@@ -10,10 +10,9 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-// InvokeFrame serves one operation of the Runtime capability a plugin backend
-// imports. A command's Frame identity is its idempotency key when the operation
-// replays; every protocol failure is a definite refusal named by its problem
-// type, as it is a definite response over HTTP.
+// InvokeFrame serves every Runtime import through the same endpoint. A
+// command's Frame identity is its idempotency key when the operation replays.
+// A protocol failure is a definite refusal, as it is over HTTP.
 func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	name := Name(invocation.Member())
 	method, found := contract.lookup(name)

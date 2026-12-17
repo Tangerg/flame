@@ -63,10 +63,11 @@ backend.tool(
       command.inputDigest !== createHash("sha256").update("{}").digest("hex")
     )
       throw new Error("fixture: cannot retain the original tool request");
-    const summary = await host()["usage.summary"]!(
-      {},
-      { signal: context.signal, invocation: context.invocation },
-    );
+    const call = { signal: context.signal, invocation: context.invocation };
+    const discovery = (await host()["runtime.discover"]!({}, call)) as {
+      serverInfo: { instanceId: string };
+    };
+    const summary = await host()["usage.summary"]!({}, call);
     return {
       output: {
         content: [
@@ -74,6 +75,8 @@ backend.tool(
             kind: "text",
             text:
               "captured-tool-owner:" +
+              discovery.serverInfo.instanceId +
+              ":" +
               context.invocation.id +
               ":" +
               context.invocation.target.reference +

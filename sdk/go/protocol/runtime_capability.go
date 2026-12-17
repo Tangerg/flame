@@ -2,12 +2,14 @@ package protocol
 
 import (
 	json "encoding/json/v2"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"sync"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 )
-
-const RuntimeCapabilityReference = "io.github.tangerg.flame/runtime"
 
 // RuntimeStreamPart carries one streaming operation over Frame: the
 // acknowledgement first, then each event. Ending the call never cancels
@@ -39,17 +41,35 @@ func streamingRuntimeMethod[P, A, E any](name string, kind frame.MethodKind) fun
 	}
 }
 
-var runtimeCapability = sync.OnceValues(func() (frame.Capability, error) {
-	methods := make([]frame.Method, 0, len(runtimeMethods))
+// Frame admits each descriptor independently. A method's public namespace
+// determines its import, so adding a method never moves an unrelated one.
+var runtimeCapabilities = sync.OnceValues(func() (map[string]frame.Capability, error) {
+	groups := make(map[string][]frame.Method)
 	for _, define := range runtimeMethods {
 		method, err := define()
 		if err != nil {
-			return frame.Capability{}, err
+			return nil, err
 		}
-		methods = append(methods, method)
+		namespace, _, ok := strings.Cut(method.Name(), ".")
+		if !ok || namespace == "" {
+			return nil, fmt.Errorf("runtime method %q requires a namespace", method.Name())
+		}
+		slot := "runtime." + namespace
+		groups[slot] = append(groups[slot], method)
 	}
-	return frame.NewCapability(RuntimeCapabilityReference, methods...)
+	imports := make(map[string]frame.Capability, len(groups))
+	for _, slot := range slices.Sorted(maps.Keys(groups)) {
+		capability, err := frame.NewCapability("io.github.tangerg.flame/"+slot, groups[slot]...)
+		if err != nil {
+			return nil, fmt.Errorf("runtime import %q: %w", slot, err)
+		}
+		imports[slot] = capability
+	}
+	return imports, nil
 })
 
-// RuntimeCapability is the Runtime Protocol an installed backend imports.
-func RuntimeCapability() (frame.Capability, error) { return runtimeCapability() }
+// RuntimeCapabilities returns the installed backend's import slots and contracts.
+func RuntimeCapabilities() (map[string]frame.Capability, error) {
+	imports, err := runtimeCapabilities()
+	return maps.Clone(imports), err
+}

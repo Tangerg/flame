@@ -66,11 +66,14 @@ declaration's contribution ID. `Requirements` declares a requirement slot named
 by `RequirementSlot(contribution, requirement)`; its planned providers arrive in
 `Setup.Requirements`.
 
-Besides its contributions every unit imports the Runtime Protocol (`runtime`)
-and the host (`host`), and exports `receipts` and `tools`. Runtime plans both
-imports to the backend's own host unit, or to no provider when the package is
-isolated; `Setup.Runtime`, `Setup.Host` and `Setup.Installation` are then
-empty. `Prepare` runs once per activation and returns an implementation for
+Every unit imports `host` and one `runtime.<namespace>` per Runtime method
+namespace, and exports `receipts` and `tools` alongside its contributions.
+`Setup.Runtime` exposes all methods through a single client. The imports must
+come from the backend's own host unit. In an isolated package `Setup.Runtime`,
+`Setup.Host` and `Setup.Installation` are empty. Rebuild and rebind managed
+backends when these imports change. Frame verifies the exact set at startup.
+
+`Prepare` runs once per activation and returns an implementation for
 every member of every declared contribution. Register cleanup with
 `Setup.Lifetime`. `Activate` starts owned background work only after the unit
 is served; `Setup.Background` attributes that work to the installation and is

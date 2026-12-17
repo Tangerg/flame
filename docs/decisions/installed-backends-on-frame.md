@@ -13,9 +13,12 @@ description against that release. An installation binds requirements to
 providers, each responsible for its own effects and receipts.
 
 Each backend has a dedicated host unit bound to its installation and release.
-The `runtime` import enters the same delivery endpoint as HTTP. The `host`
-import grants services such as model calls and document reads within their
-authorized lifetime. Isolated backends get neither provider.
+Runtime methods share the HTTP delivery endpoint. Each public method namespace
+has its own Frame import, so descriptor limits and identities apply independently.
+For example, `sessions.list` and `sessions.shells.list` use `runtime.sessions`.
+The SDK binds the imports from this host into one client. The `host` import
+grants services such as model calls and document reads within their authorized
+lifetime. Isolated backends receive no host bindings.
 
 Backends relay the original invocation for work on a caller's behalf.
 Runtime checks it against the admitted Tool, command or declared background
