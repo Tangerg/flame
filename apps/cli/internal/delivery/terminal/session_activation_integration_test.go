@@ -37,10 +37,10 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	const baseline = "source draft"
 	const edit = " with later changes"
 	const destinationDraft = "destination draft"
-	if err := store.SaveDraft(source.ID, authoring.Message{Text: baseline}); err != nil {
+	if err := store.SaveDraft(source.ID, workbench.Draft{Message: authoring.Message{Text: baseline}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveDraft(destination.ID, authoring.Message{Text: destinationDraft}); err != nil {
+	if err := store.SaveDraft(destination.ID, workbench.Draft{Message: authoring.Message{Text: destinationDraft}}); err != nil {
 		t.Fatal(err)
 	}
 	rollback := confirmSessionActivationRollback(t, ctx, connection, store, destination.ID)

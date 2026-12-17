@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
@@ -19,7 +20,7 @@ func TestDraftClearCommitsHistoryAndRetirementTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 	const draftText = "keep this draft until clearing succeeds"
-	if err := store.SaveDraft(source.ID, authoring.Message{Text: draftText}); err != nil {
+	if err := store.SaveDraft(source.ID, workbench.Draft{Message: authoring.Message{Text: draftText}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {
@@ -77,7 +78,7 @@ func TestStashCommitsVisibleDraftWithoutSavingItFirst(t *testing.T) {
 	}
 	const stored = "draft saved earlier"
 	const edit = " with a newer visible edit"
-	if err := store.SaveDraft(source.ID, authoring.Message{Text: stored}); err != nil {
+	if err := store.SaveDraft(source.ID, workbench.Draft{Message: authoring.Message{Text: stored}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {

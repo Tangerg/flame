@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -35,10 +36,10 @@ func TestPromptHistoryDoesNotRestoreAnotherSessionsDraft(t *testing.T) {
 	if err := store.MoveDraftToHistory(source.ID, authoring.Message{Text: historyText}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveDraft(source.ID, authoring.Message{Text: sourceText}); err != nil {
+	if err := store.SaveDraft(source.ID, workbench.Draft{Message: authoring.Message{Text: sourceText}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveDraft(destination.ID, authoring.Message{Text: destinationText}); err != nil {
+	if err := store.SaveDraft(destination.ID, workbench.Draft{Message: authoring.Message{Text: destinationText}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {

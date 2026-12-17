@@ -33,28 +33,18 @@ func (c *promptComposer) stashEditor() *base.Editor {
 }
 
 func (c *promptComposer) stashPrompt() error {
-	editor := c.stashEditor()
-	message, err := contentMessage(editor.Snapshot().Content)
+	draft, err := editorDraft(c.stashEditor())
 	if err != nil {
 		return err
 	}
-	if message.IsEmpty() {
+	if draft.IsEmpty() {
 		return errors.New("the composer has no prompt to stash")
 	}
-	cursor := editor.Cursor()
-	anchor := cursor
-	if start, end, selected := editor.Selection(); selected {
-		anchor = start
-		if cursor == start {
-			anchor = end
-		}
-	}
-	selection := &workbench.DraftSelection{Anchor: workbench.DraftPoint(anchor), Cursor: workbench.DraftPoint(cursor)}
 	sessionID := c.session.current.ID
 	var stash workbench.Stash
 	err = c.commitAuthoring(func() error {
 		var err error
-		stash, err = c.workbench.StashDraft(sessionID, message, selection)
+		stash, err = c.workbench.StashDraft(sessionID, draft)
 		return err
 	})
 	c.report(workbenchDraft, err)
@@ -86,21 +76,9 @@ func (c *promptComposer) toggleStash() error {
 		c.scheduleDraftPersistence()
 		return errors.New("there are no prompt stashes")
 	}
-	c.restoreStash(stash)
+	c.restoreDraft(stash.Draft())
 	c.flash("restored stashed prompt")
 	return nil
-}
-
-func (c *promptComposer) restoreStash(stash workbench.Stash) {
-	c.replaceDraft(stash.Message)
-	if selection := stash.Selection; selection != nil {
-		editor := c.Controller()
-		if selection.Anchor != selection.Cursor {
-			editor.SetCursor(base.Caret(selection.Anchor))
-			editor.Anchor()
-		}
-		editor.SetCursor(base.Caret(selection.Cursor))
-	}
 }
 
 func (a *app) showPromptHistory() {
@@ -114,7 +92,7 @@ func (a *app) showPromptHistory() {
 		}
 		return a.focusPrompt()
 	}
-	dialog, err := a.promptHistoryDialog(a.prompt.historyDraft(), func(entry historyEntry) {
+	dialog, err := a.promptHistoryDialog(a.prompt.currentDraft(), func(entry historyEntry) {
 		if !ready() {
 			return
 		}
@@ -136,7 +114,7 @@ func (a *app) showPromptHistory() {
 	a.inputDialog = dialog
 }
 
-func (a *app) promptHistoryDialog(draft historyDraft, choose func(historyEntry), insert func(string)) (*base.Dialog, error) {
+func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), insert func(string)) (*base.Dialog, error) {
 	history := a.workbench.History()
 	if len(history) == 0 {
 		return nil, errors.New("prompt history is empty")
@@ -241,12 +219,12 @@ func (c *promptComposer) applyPromptStash(identity string) error {
 	if err != nil {
 		return err
 	}
-	err = c.saveDraft(stash.Message)
+	err = c.saveDraft(stash.Draft())
 	c.report(workbenchDraft, err)
 	if err != nil {
 		return fmt.Errorf("apply prompt stash: save session draft: %w", err)
 	}
-	c.restoreStash(stash)
+	c.restoreDraft(stash.Draft())
 	c.flash("applied prompt stash · " + stash.ID)
 	return nil
 }

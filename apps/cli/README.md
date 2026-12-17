@@ -124,10 +124,18 @@ composer initially folds pastes longer than six lines or wider than six
 rows of text. Commands remain visible. Stashing and restoring a folded
 draft preserves its text and inline files.
 
+Switching Sessions or quitting saves the main draft with its caret, selection
+and inline files. Reopen the same Session to continue editing. Within one
+terminal session, switching back to an unchanged draft also restores its
+undo and redo history. Restarting the CLI starts a new undo history.
+Pressing `Tab` to read the conversation keeps the draft selection in place.
+
 Returning from a history preview keeps the caret, selection, attachments
 and folded paste in place. You can still undo and redo earlier edits.
 During a preview, `Ctrl+S` stashes the original draft. If you started with
 an empty composer, it stashes the preview instead.
+If a running task refuses a steering instruction while you browse history,
+its files return to the unsent draft. Press `Esc` to see them there.
 
 Search history and stashes by prompt text or any attachment name.
 The preview follows the match in long drafts. In these lists and other

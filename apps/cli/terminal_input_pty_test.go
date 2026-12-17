@@ -571,6 +571,84 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
+	local := t.TempDir()
+	if err := os.WriteFile(filepath.Join(local, "brief notes.md"), []byte("notes"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	first, err := connection.CreateSession(t.Context(), hosted.workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := connection.CreateSession(t.Context(), hosted.workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := terminalTestEnvironment(t, map[string]string{
+		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint,
+	})
+	s := launchTerminalPTY(t, ptytest.Size{Cols: 120, Rows: 36}, env, "--session", first.ID, "--cwd", local)
+	switchTo := func(id, prompt, hint string) {
+		t.Helper()
+		writeTerminalInput(t, s, "\x12")
+		waitForVisibleTerminalText(t, s, "Sessions · Center", "search loaded sessions", "all sessions loaded")
+		query := "id:" + id[4:12]
+		writeTerminalInput(t, s, query)
+		waitForVisibleTerminalText(t, s, query, id, "No runs yet")
+		writeTerminalInput(t, s, "\r")
+		waitForVisibleTerminalText(t, s, id[:12], prompt, hint)
+	}
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "discarded note\x03")
+	waitForVisibleTerminalText(t, s, "draft cleared", "Ask flame")
+	writeTerminalInput(t, s, "\x1b[200~检查 中文 !\n第二行 é\x1b[201~\x1b[A\x1b[F\x1b[D\x1bo")
+	waitForVisibleTerminalText(t, s, "Attach local file", "brief notes.md")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "检查 中文 @brief notes.md !", "第二行 é", "alt+x manage")
+	writeTerminalInput(t, s, "ABCD\x1b[1;2D\x1b[1;2D")
+	waitForVisibleTerminalText(t, s, "ABCD!", "esc deselect")
+	switchTo(second.ID, "Ask flame", "enter send")
+	writeTerminalInput(t, s, "\x1fother!\x1b[D")
+	waitForVisibleTerminalText(t, s, "❯ other!")
+	switchTo(first.ID, "ABCD!", "esc deselect")
+	writeTerminalInput(t, s, "\x1b[1;2Cy")
+	waitForVisibleTerminalText(t, s, "检查 中文 @brief notes.md ABCy!", "第二行 é")
+	writeTerminalInput(t, s, "\x1f")
+	waitForVisibleTerminalText(t, s, "ABCD!")
+	switchTo(second.ID, "other!", "enter send")
+	writeTerminalInput(t, s, "+")
+	waitForVisibleTerminalText(t, s, "❯ other+!")
+	switchTo(first.ID, "ABCD!", "enter send")
+	writeTerminalInput(t, s, "\x1f")
+	waitForVisibleTerminalText(t, s, "检查 中文 @brief notes.md !", "alt+x manage")
+	writeTerminalInput(t, s, "\x1f")
+	waitForVisibleTerminalText(t, s, "检查 中文 !", "第二行 é")
+	writeTerminalInput(t, s, "\x1b[122;10u\x1b[122;10u")
+	waitForVisibleTerminalText(t, s, "检查 中文 @brief notes.md ABCD!", "alt+x manage")
+	writeTerminalInput(t, s, "\x1b[F\x1b[D\x1b[1;2D\x1b[1;2D\x1b[1;3A")
+	waitForVisibleTerminalText(t, s, "History 1/1", "discarded note")
+	quitInteractiveSession(t, s)
+
+	s = launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 24}, env, "--session", first.ID, "--cwd", local)
+	waitForVisibleTerminalText(t, s, "检查 中文 @brief notes.md ABCD!", "第二行 é", "alt+x manage")
+	writeTerminalInput(t, s, "\x1f+")
+	waitForVisibleTerminalText(t, s, "检查 中文 @brief notes.md AB+!", "第二行 é")
+	quitInteractiveSession(t, s)
+
+	s = launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 24}, env, "--session", second.ID, "--cwd", local)
+	waitForVisibleTerminalText(t, s, "❯ other+!")
+	writeTerminalInput(t, s, "\x1b[H\x1b[1;2C")
+	waitForVisibleTerminalText(t, s, "esc deselect")
+	quitInteractiveSession(t, s)
+	s = launchTerminalPTY(t, ptytest.Size{Cols: 120, Rows: 36}, env, "--session", second.ID, "--cwd", local)
+	waitForVisibleTerminalText(t, s, "❯ other+!", "esc deselect")
+	writeTerminalInput(t, s, "O")
+	waitForVisibleTerminalText(t, s, "❯ Other+!")
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveStashRestoresSelectionBesideAnAttachmentAfterRestart(t *testing.T) {
 	local := t.TempDir()
 	if err := os.WriteFile(filepath.Join(local, "brief notes.md"), []byte("notes"), 0600); err != nil {

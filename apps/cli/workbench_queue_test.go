@@ -71,7 +71,7 @@ func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
 		t.Fatalf("acknowledged prompt retirement = %t, %v", retired, err)
 	}
 	savedDraft := authoring.Message{Text: "still editing"}
-	if err := store.SaveDraft(sessionID, savedDraft); err != nil {
+	if err := store.SaveDraft(sessionID, workbench.Draft{Message: savedDraft}); err != nil {
 		t.Fatal(err)
 	}
 	pasted := authoring.Message{Text: strings.Repeat("x", workbench.MaxStateRecordBytes)}
@@ -83,7 +83,7 @@ func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
 	}
 
 	reopened := open()
-	if draft, ok := reopened.Draft(sessionID); !ok || !draft.Equal(savedDraft) {
+	if draft, ok := reopened.Draft(sessionID); !ok || !draft.Message.Equal(savedDraft) {
 		t.Fatal("failed history move lost the saved draft")
 	}
 	history := reopened.History()

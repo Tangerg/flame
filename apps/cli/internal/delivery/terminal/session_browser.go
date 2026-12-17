@@ -37,6 +37,7 @@ type sessionBrowser struct {
 	catalogIntent         sessionCatalogIntent
 	catalogRefreshPending bool
 	deliveries            map[string]*agentDelivery
+	promptDrafts          map[string]promptDraft
 	agentDrafts           map[agentTarget]base.EditorSnapshot
 	agentEdits            *base.EditSession
 
@@ -284,6 +285,7 @@ func (b *sessionBrowser) deleteSessionFromCenter(id string) {
 				return
 			}
 			delete(b.agentDrafts, agentTarget{sessionID: id})
+			delete(b.promptDrafts, id)
 			b.refreshOpenCatalog()
 			if result.LocalCleanupError != nil {
 				b.catalogNotice("session deleted. Local state cleanup is pending (" + result.LocalCleanupError.Error() + ")")

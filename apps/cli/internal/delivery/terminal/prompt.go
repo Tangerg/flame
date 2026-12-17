@@ -105,7 +105,7 @@ func (p *promptView) bindEditor() {
 	}
 }
 
-func (p *promptView) showEditor(draft historyDraft) {
+func (p *promptView) showEditor(draft promptDraft) {
 	c := p.composer
 	focused := c.Element().FocusedWithin()
 	c.stopObserving()
@@ -116,14 +116,17 @@ func (p *promptView) showEditor(draft historyDraft) {
 	}, scene.GroupItems{Group: p.rows, Items: items}); err != nil {
 		panic(err)
 	}
-	// Edit targets expire on detach. Only the presentation belongs to the draft.
+	// Edit targets expire on detach. A rejected steer may also have restored
+	// files to the suspended editor while history was visible.
 	p.paste = nil
 	p.hiddenSuggestion = base.EditTarget{}
-	if draft.foldedPaste != "" {
-		p.paste = &pastePreview{target: c.Controller().Target(), label: draft.foldedPaste}
-	}
-	if draft.suggestionHidden {
-		p.hiddenSuggestion = c.Controller().Target()
+	if draft.revision == c.Controller().Revision() {
+		if draft.foldedPaste != "" {
+			p.paste = &pastePreview{target: c.Controller().Target(), label: draft.foldedPaste}
+		}
+		if draft.suggestionHidden {
+			p.hiddenSuggestion = c.Controller().Target()
+		}
 	}
 	p.bindEditor()
 	c.cleared()

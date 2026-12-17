@@ -141,10 +141,10 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 		}
 		return PendingSteer{}, errors.New("another steer command is already pending")
 	}
-	if !update.draft.Equal(sourceDraft) {
+	if !update.draft.Message.Equal(sourceDraft) {
 		return PendingSteer{}, errors.New("session draft changed before steer attachment transfer")
 	}
-	update.draft = authoring.Message{}
+	update.draft = Draft{}
 	update.steer = &pending
 	if err := s.commitSessions([]sessionUpdate{update}, changes...); err != nil {
 		return PendingSteer{}, err
@@ -179,19 +179,21 @@ func (s *Store) AcknowledgePendingSteer(sessionID string, commandID authoring.Co
 	return s.recordPromptSettlement(update, pending.draft.Message)
 }
 
+// RejectPendingSteer retires the command with its files restored to the
+// unsent draft. Only newly appended files need inserting in the live editor.
 func (s *Store) RejectPendingSteer(
 	sessionID string,
 	commandID authoring.CommandID,
-	currentDraft authoring.Message,
-) (authoring.Message, error) {
+	currentDraft Draft,
+) ([]authoring.PlacedAttachment, error) {
 	if err := commandID.Validate(); err != nil {
-		return authoring.Message{}, err
+		return nil, err
 	}
 	if err := protocol.ValidateSessionID(sessionID); err != nil {
-		return authoring.Message{}, err
+		return nil, err
 	}
 	if err := validateSessionDraft(currentDraft); err != nil {
-		return authoring.Message{}, err
+		return nil, err
 	}
 
 	s.mu.Lock()
@@ -199,17 +201,17 @@ func (s *Store) RejectPendingSteer(
 	update := s.sessionUpdate(sessionID)
 	pending, err := update.requireSteer(commandID)
 	if err != nil {
-		return authoring.Message{}, err
+		return nil, err
 	}
 	update.draft = mergeSteerAttachments(currentDraft, pending.draft.Message.Attachments)
 	update.steer = nil
 	if err := s.commitSessions([]sessionUpdate{update}); err != nil {
-		return authoring.Message{}, err
+		return nil, err
 	}
-	return update.draft.Clone(), nil
+	return slices.Clone(update.draft.Attachments[len(currentDraft.Attachments):]), nil
 }
 
-func mergeSteerAttachments(current authoring.Message, rejected []authoring.PlacedAttachment) authoring.Message {
+func mergeSteerAttachments(current Draft, rejected []authoring.PlacedAttachment) Draft {
 	current = current.Clone()
 	seenIDs := make(map[string]struct{}, len(current.Attachments)+len(rejected))
 	seenPaths := make(map[string]struct{}, len(current.Attachments)+len(rejected))

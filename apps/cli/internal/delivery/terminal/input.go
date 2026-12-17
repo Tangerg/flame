@@ -214,10 +214,6 @@ func (p *promptView) handleSelection(key input.Key) bool {
 	if !selected {
 		return false
 	}
-	if key.Is(input.Tab, 0) {
-		editor.SelectNone()
-		return false
-	}
 	action, _ := editor.Keys().ActionFor(key)
 	switch action {
 	case base.MoveLeft:

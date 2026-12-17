@@ -3,15 +3,16 @@ package terminal
 import (
 	"context"
 	"errors"
+	"fmt"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
 var errSessionRequiredForPrompt = errors.New("open a session before sending a prompt")
 
 type sessionChange struct {
-	baseline authoring.Message
+	baseline workbench.Draft
 	receipt  *sessionChangeReceipt
 }
 
@@ -130,8 +131,7 @@ func (l *sessionLifecycle) beginSessionChange(label string, kind sessionChangeKi
 		return false
 	}
 	if err := l.composer.saveDraft(baseline); err != nil {
-		l.report(workbenchDraft, err)
-		l.root.message("session change blocked: save session draft: " + err.Error())
+		l.report(workbenchDraft, fmt.Errorf("draft not saved · retry the session change · %w", err))
 		return false
 	}
 	l.report(workbenchDraft, nil)

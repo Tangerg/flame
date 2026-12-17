@@ -136,7 +136,7 @@ type appConfig struct {
 	pluginHost     *extensions.Host
 	pluginIssues   []error
 	attachments    *attachment.Resolver
-	initialDraft   authoring.Message
+	initialDraft   workbench.Draft
 	recoveredSteer runworkflow.SteerResult
 	settings       settings.Config
 
@@ -255,7 +255,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		notify: a.message, commandsChanged: a.registerCommands,
 	}
 	a.composer.Editor = a.newPromptEditor()
-	a.composer.replaceDraft(cfg.initialDraft)
+	installDraft(a.composer.Controller(), cfg.initialDraft)
 	a.configureCompletion(appearance)
 	a.buildInterface(appearance, cfg.clientVersion)
 	a.prompt.bindEditor()
@@ -432,7 +432,8 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 func (a *app) buildSessionPicker(theme kit.Theme, glyphs kit.Glyphs, replayPolicy mutation.ReplayPolicy) {
 	a.sessions = &sessionBrowser{
 		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]base.EditorSnapshot),
-		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
+		promptDrafts: make(map[string]promptDraft),
+		runtime:      a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, stack: &a.stack, theme: theme, glyphs: glyphs,
 		clipboard: a.loop.Clipboard(), notify: a.message, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
 		switchTo: a.lifecycle.switchSession,

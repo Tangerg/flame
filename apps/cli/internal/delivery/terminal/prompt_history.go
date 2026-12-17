@@ -16,20 +16,22 @@ import (
 
 const historyPanelRows = 5
 
-type promptHistoryCursor = base.HistoryCursor[authoring.Message, historyDraft]
+type promptHistoryCursor = base.HistoryCursor[authoring.Message, promptDraft]
 
-type historyDraft struct {
+type promptDraft struct {
 	editor           *kit.Editor
+	revision         uint64
 	foldedPaste      string
 	suggestionHidden bool
 }
 
-func (p *promptView) historyDraft() historyDraft {
+func (p *promptView) currentDraft() promptDraft {
 	if p.composer.recall != nil {
 		return p.composer.recall.Draft()
 	}
-	draft := historyDraft{
+	draft := promptDraft{
 		editor:           p.composer.Editor,
+		revision:         p.composer.Controller().Revision(),
 		suggestionHidden: p.hiddenSuggestion.Current(p.composer.Controller()),
 	}
 	if p.pasteCollapsed() {
@@ -45,7 +47,7 @@ func (p *promptView) moveHistory(steps int) bool {
 		if steps < 0 {
 			return false
 		}
-		history := base.BrowseHistory(c.workbench.History(), p.historyDraft())
+		history := base.BrowseHistory(c.workbench.History(), p.currentDraft())
 		cursor = &history
 	}
 	offset, total := cursor.Position()
@@ -74,7 +76,7 @@ func (p *promptView) moveHistory(steps int) bool {
 func (p *promptView) recallMessage(message authoring.Message) {
 	editor := p.newEditor()
 	installMessage(editor.Controller(), message)
-	p.showEditor(historyDraft{editor: editor})
+	p.showEditor(promptDraft{editor: editor})
 }
 
 func (p *promptView) leaveHistory() {

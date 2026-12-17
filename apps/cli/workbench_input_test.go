@@ -145,7 +145,7 @@ func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 	}
 	message := authoring.Message{Text: "inspect the build log", Attachments: []authoring.PlacedAttachment{{Attachment: file, SpaceAfter: true}}}
 	source := authoring.Message{Text: "/steer " + message.Text, Attachments: message.Attachments}
-	if err := store.SaveDraft(sessionID, source); err != nil {
+	if err := store.SaveDraft(sessionID, workbench.Draft{Message: source}); err != nil {
 		t.Fatal(err)
 	}
 	input := []protocol.InputBlock{

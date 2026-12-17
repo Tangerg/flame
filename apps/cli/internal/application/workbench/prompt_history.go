@@ -35,7 +35,7 @@ func (s *Store) MoveDraftToHistory(sessionID string, message authoring.Message) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	update := s.sessionUpdate(sessionID)
-	update.draft = authoring.Message{}
+	update.draft = Draft{}
 	return s.recordPromptSettlement(update, message)
 }
 

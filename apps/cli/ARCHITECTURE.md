@@ -78,11 +78,16 @@ discards work from a retired observation when the user switches Sessions.
   the history cursor retains the original editor for autosave and return.
   Each preview uses a separate editor. Editing or submitting the preview
   commits it without mixing undo histories.
-  A Workbench stash may include a selection anchor and caret in logical
-  lines and UTF-8 byte offsets within each line, including inline labels.
-  Restoring starts a new undo history. Older stashes without positions
-  open at the end of the prompt. Earlier clients reject unknown Workbench
-  fields and cannot open a store containing stashes with `selection`.
+  Workbench session drafts and stashes store the selection anchor and caret
+  as logical lines and UTF-8 byte offsets within each line, including inline
+  labels. A missing position means the end of the prompt. Earlier clients
+  reject stores containing a `selection` field they do not recognize.
+  Session activation saves position changes but transfers only edited content
+  when typing continues during navigation. A detached Oolong editor retains
+  undo and redo for the same draft in this process. Restarting, merging
+  different drafts or restoring a stash starts a new undo history.
+  A refused steer returns any missing files to the original editor even
+  during a history preview. Each returned file is an undoable insertion.
   History search also supports inserting just the selected text. It
   checks the original Oolong edit target before replacing the selection.
   [Paste summaries](internal/delivery/terminal/prompt_paste.go) project
