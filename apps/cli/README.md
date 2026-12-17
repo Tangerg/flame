@@ -106,6 +106,10 @@ Both `/` and the command palette show the configured shortcuts.
 | Review the Runtime approval mode | `Alt+P`, `/mode` or `/approval` |
 | Start a new Session | Press `Ctrl+N` twice |
 
+The composer selects a combined character or emoji as one unit, even across
+soft wraps. Older terminals can show only part of a compound emoji. Editing,
+copying from the composer and sending use the original text.
+
 Click the approval mode, model, attachment control, Multiline label or latest hint on
 the bottom edge of the composer to use that action.
 Terminals that forward the Super modifier also support macOS-style `Cmd+A`,
