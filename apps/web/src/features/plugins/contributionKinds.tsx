@@ -256,7 +256,7 @@ function contributePlacedComponent(
       contributeLayout(lifetime, "goal.editor", { id, component: PlacedComponent });
       return;
     case "transcriptRail":
-      contributeLayout(lifetime, "chat.transcript.actions", { id, component: PlacedComponent });
+      contributeLayout(lifetime, "chat.transcript.rail", { id, component: PlacedComponent });
       return;
     case "transcriptSearch":
       contributeLayout(lifetime, "chat.search", { id, component: PlacedComponent });

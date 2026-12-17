@@ -81,6 +81,11 @@ Keep list markers, quote rules and inline code neutral. Underline links.
 Use the workspace file icon and emphasize the filename in detected paths.
 Keep directories and line numbers selectable. Preserve authored link labels.
 
+Keep turn navigation in the conversation's leading margin. Mark the current
+turn and preview one prompt and reply on hover or keyboard focus. Hide the
+rail when the margin narrows. Leave the title and reading measure in place.
+Animate nearby jumps only when motion is enabled.
+
 Follow incoming output while the reader stays at the end. Scrolling up,
 selecting text or working in a row must leave the passage in place. The jump
 control returns focus to the reading region before it disappears. A paused

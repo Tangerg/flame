@@ -616,21 +616,6 @@ body:has([data-slot="notification-toast"])
   -webkit-app-region: no-drag;
   --wails-draggable: no-drag;
 }
-/* Installed rail releases can still carry the old reading gutter in inline styles. */
-.agent-conversation-header [data-slot="chat.transcript.actions"] [data-slot="button"] {
-  margin: 0 !important;
-}
-@container session-identity (max-width: 16rem) {
-  [data-slot="chat.transcript.actions"] [data-slot="button"][aria-label]:has(> svg) {
-    inline-size: var(--window-control-size);
-    padding-inline: 0;
-    gap: 0;
-
-    > span {
-      display: none;
-    }
-  }
-}
 .agent-shell[data-sidebar="absent"] .agent-surface-header[data-window-corner] {
   padding-inline-start: max(
     var(--reading-gutter),

@@ -150,7 +150,7 @@ function visualConversationExtensions(
         });
       }
       const turns = visualComponentProps(client, ctx.contributions, "turns");
-      contributeLayout(ctx.contributions, "chat.rail.start", {
+      contributeLayout(ctx.contributions, "chat.transcript.rail", {
         id: "turns",
         component: () =>
           createElement(InstalledTranscriptRail, {

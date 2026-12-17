@@ -2,13 +2,14 @@ import { useMemo } from "react";
 import type { TranscriptRailInput, TranscriptRailMessage } from "@flame/component-sdk";
 import type { ReadingListHandle } from "@flame/ui";
 import { useActiveConversationMessages } from "@/features/agent/public/conversation";
-import { useT } from "@/lib/i18n/index";
+import { useMotionScale } from "@/lib/appearance";
 import { useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { RenderingComponent, type InstalledComponentProps } from "./InstalledComponent";
 
 function transcriptNavigation(
   list: ReadingListHandle,
   signal: AbortSignal,
+  allowMotion: boolean,
 ): TranscriptRailInput["navigation"] {
   return {
     readLayout(itemIds) {
@@ -39,13 +40,23 @@ function transcriptNavigation(
     },
     reveal(itemId) {
       signal.throwIfAborted();
-      void list.scrollToKey({ key: itemId, animated: true, viewOffset: 24 });
+      const state = list.getState();
+      const index = state.indexByKey(itemId);
+      if (index === undefined) return;
+      const top = state.positionAtIndex(index);
+      const viewOffset = 24;
+      // Animate within a page. Travelling through unmeasured rows can take seconds.
+      const animated =
+        allowMotion &&
+        top !== undefined &&
+        Math.abs(top - viewOffset - state.scroll) <= state.scrollLength;
+      void list.scrollToKey({ key: itemId, animated, viewOffset });
     },
   };
 }
 
 export function InstalledTranscriptRail(props: InstalledComponentProps) {
-  const t = useT();
+  const motionScale = useMotionScale();
   const reader = useTranscriptReader();
   const list = reader?.list;
   const records = useActiveConversationMessages();
@@ -60,11 +71,11 @@ export function InstalledTranscriptRail(props: InstalledComponentProps) {
     [records],
   );
   const navigation = useMemo(
-    () => list && transcriptNavigation(list, props.resources),
-    [list, props.resources],
+    () => list && transcriptNavigation(list, props.resources, motionScale > 0),
+    [list, props.resources, motionScale],
   );
   if (!reader || !navigation) return null;
-  const input: TranscriptRailInput = { messages, navigation, userLabel: t("role.user") };
+  const input: TranscriptRailInput = { messages, navigation };
   return (
     <RenderingComponent
       key={reader.sessionId}

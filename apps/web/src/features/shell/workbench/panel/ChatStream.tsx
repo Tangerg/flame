@@ -64,6 +64,17 @@ const cst = stylex.create({
   },
   layoutFrame: { containerType: "size" },
   transcriptFrame: { containerType: "size" },
+  transcriptRail: {
+    position: "absolute",
+    insetInlineStart: 0,
+    insetBlock: space.s6,
+    display: { default: "none", "@container (min-width: 928px)": "flex" },
+    flexDirection: "column",
+    justifyContent: "center",
+    alignItems: "center",
+    pointerEvents: "none",
+    width: space.s10,
+  },
   emptyQuery: { containerName: "empty-conversation" },
   empty: {
     "--welcome-opacity": {
@@ -375,6 +386,10 @@ export function ChatStream() {
                     ctx={ctx}
                     sessionId={sessionId}
                     hasEarlier={beforeItems !== null}
+                  />
+                  <Slot
+                    name="chat.transcript.rail"
+                    className={stylex.props(cst.transcriptRail).className}
                   />
                 </ChatErrorBoundary>
               )}

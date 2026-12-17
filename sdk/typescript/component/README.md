@@ -67,6 +67,9 @@ Use `locale` with `useTranslator` and formatters for mounted content.
   navigation. A locale change alone keeps the capture alive.
 - A Session action calls `input.close()` on cancellation or confirmed success.
   The Host dismisses the dialog and restores focus to its opener.
+- A transcript rail receives `messages` and `navigation`. Render controls
+  within the reading margin and use the supplied layout and reveal functions.
+  The Host hides the margin when the conversation narrows.
 - Start I/O inside `context.track(signal => ...)`. Honor cancellation and
   return the whole promise. `context.signal` ends local observation when
   the mount retires. Runtime still owns previously accepted commands.

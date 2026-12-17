@@ -305,7 +305,6 @@ export interface TranscriptRailLayout {
 
 export interface TranscriptRailInput {
   readonly messages: readonly TranscriptRailMessage[];
-  readonly userLabel: string;
   readonly navigation: {
     readLayout(itemIds: readonly string[]): TranscriptRailLayout;
     subscribeLayout(listener: () => void): () => void;
