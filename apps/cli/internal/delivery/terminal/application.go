@@ -230,7 +230,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		editor: cfg.editor, terminal: loop.Session(), localDirectory: cfg.localDirectory,
 		busy:  func() bool { return a.runs.blocksAdmission() },
 		after: a.after, closed: func() bool { return a.closed },
-		notify: a.message, report: a.reportWorkbenchIssue,
+		notify: a.message, flash: a.flashPrompt, report: a.reportWorkbenchIssue,
 		cleared: a.confirmation.Reset,
 	}
 	a.composer.drafts.writer = newDraftPersistence(cfg.workbench.SaveDraft, func(result draftPersistenceResult) {
@@ -254,22 +254,11 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		session: &a.lifecycle.state, localDirectory: cfg.localDirectory, status: a.status,
 		notify: a.message, commandsChanged: a.registerCommands,
 	}
-	a.configureComposer(appearance, cfg.keyBindings.editor, cfg.initialDraft)
+	a.composer.Editor = a.newPromptEditor()
+	a.composer.replaceDraft(cfg.initialDraft)
 	a.configureCompletion(appearance)
 	a.buildInterface(appearance, cfg.clientVersion)
-	stopCompletion := a.completion.popup.Bind(a.composer.Controller(), a.completion.lookup)
-	stopDraft := a.composer.Controller().Session().Subscribe(func(base.ChangeMap) {
-		a.prompt.paste = nil
-		if a.composer.recalling {
-			return
-		}
-		a.composer.recall = nil
-		a.composer.scheduleDraftPersistence()
-	})
-	a.composer.stopObserving = func() {
-		stopCompletion()
-		stopDraft()
-	}
+	a.prompt.bindEditor()
 	a.runs.prompt, a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompt, a.prompts, a.queueEditor, a.composer
 	a.buildSessionPicker(appearance.theme, appearance.glyphs, cfg.replayPolicy)
 	a.steering = &steerDesk{
@@ -338,20 +327,24 @@ func (a *app) setProgress(progress term.Progress) {
 	}
 }
 
-func (a *app) configureComposer(appearance terminalAppearance, keys *keymap.Map, initial authoring.Message) {
-	a.composer.Editor = kit.NewEditor(kit.EditorConfig{
+func (a *app) newPromptEditor() *kit.Editor {
+	appearance := a.appearance
+	editor := kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
 			Session: newDraftSession(a.message), MaxRows: composerMaxRows,
 			Placeholder: "Ask flame anything, / for commands, @ for files",
 			Gutter:      promptLineNumbers{kit.LineNumbers{Style: appearance.theme.Muted, Separator: appearance.glyphs.Vertical.String()}},
-			Keys:        keys,
+			Keys:        a.keys.editor,
 			Clipboard:   a.loop.Clipboard(),
 		},
 		Scope:  appearance.theme.Scope(),
 		Glyphs: appearance.glyphs,
 		Prompt: appearance.glyphs.Marker + " ",
 	})
-	a.composer.replaceDraft(initial)
+	editor.Controller().Element().SetPaint(func(frame scene.Frame) { a.prompt.drawEditor(frame) })
+	// A modal may restore its opener after a decision has replaced the draft.
+	editor.Controller().Element().SetFocusable(func() bool { return a.prompts.parked() == nil })
+	return editor
 }
 
 func (a *app) configureCompletion(appearance terminalAppearance) {
@@ -374,6 +367,7 @@ func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyph
 func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	theme, glyphs := appearance.theme, appearance.glyphs
 	a.prompt = newPromptView(theme, glyphs, &a.keys, a.composer, a.displayOptions())
+	a.prompt.newEditor = a.newPromptEditor
 	a.completion.prompt = a.prompt
 	a.prompt.completion = a.completion
 	a.prompt.read = a.handleTranscriptAction
@@ -403,8 +397,6 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.activity.reader = a.reader
 	a.prompts = a.interruptForms(a.runs, theme, glyphs)
 	a.prompt.interrupts = a.prompts
-	// A modal may restore its opener after a decision has replaced the draft.
-	a.composer.Controller().Element().SetFocusable(func() bool { return a.prompts.parked() == nil })
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
 	a.turnPicker = a.newTurnPicker()
@@ -552,10 +544,14 @@ func (a *app) sendNextQueuedIfBusy() {
 
 func (a *app) message(label string) {
 	if a.runs.conversation().Phase() == conversation.Running {
-		a.prompt.flash(statusLineText(label), 3*time.Second)
+		a.flashPrompt(label)
 		return
 	}
 	a.status.note(label)
+}
+
+func (a *app) flashPrompt(label string) {
+	a.prompt.flash(statusLineText(label), 3*time.Second)
 }
 
 func (a *app) terminalClosed() bool { return a.closed }

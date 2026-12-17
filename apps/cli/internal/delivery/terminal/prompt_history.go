@@ -16,7 +16,72 @@ import (
 
 const historyPanelRows = 5
 
-type promptHistoryCursor = base.HistoryCursor[authoring.Message, base.EditorSnapshot]
+type promptHistoryCursor = base.HistoryCursor[authoring.Message, historyDraft]
+
+type historyDraft struct {
+	editor           *kit.Editor
+	foldedPaste      string
+	suggestionHidden bool
+}
+
+func (p *promptView) historyDraft() historyDraft {
+	if p.composer.recall != nil {
+		return p.composer.recall.Draft()
+	}
+	draft := historyDraft{
+		editor:           p.composer.Editor,
+		suggestionHidden: p.hiddenSuggestion.Current(p.composer.Controller()),
+	}
+	if p.pasteCollapsed() {
+		draft.foldedPaste = p.paste.label
+	}
+	return draft
+}
+
+func (p *promptView) moveHistory(steps int) bool {
+	c := p.composer
+	cursor := c.recall
+	if cursor == nil {
+		if steps < 0 {
+			return false
+		}
+		history := base.BrowseHistory(c.workbench.History(), p.historyDraft())
+		cursor = &history
+	}
+	offset, total := cursor.Position()
+	target := min(offset+steps, total)
+	if target == offset {
+		return c.recall != nil
+	}
+	if target <= 0 {
+		p.leaveHistory()
+		return true
+	}
+	var message authoring.Message
+	for offset < target {
+		message, _ = cursor.Back()
+		offset++
+	}
+	for offset > target {
+		message, _ = cursor.Forward()
+		offset--
+	}
+	c.recall = cursor
+	p.recallMessage(message)
+	return true
+}
+
+func (p *promptView) recallMessage(message authoring.Message) {
+	editor := p.newEditor()
+	installMessage(editor.Controller(), message)
+	p.showEditor(historyDraft{editor: editor})
+}
+
+func (p *promptView) leaveHistory() {
+	draft := p.composer.recall.Draft()
+	p.composer.recall = nil
+	p.showEditor(draft)
+}
 
 type historyEntry struct {
 	cursor  promptHistoryCursor
@@ -151,7 +216,7 @@ func (p *promptView) historyPanel() scene.Element {
 			preview, ok := event.Read(&shown)
 			if i := mouse.Pos.Y - 1; ok && preview.owner == p.composer.recall && i >= 0 && i < len(preview.rows) {
 				*p.composer.recall = preview.rows[i].cursor
-				p.composer.recallMessage(preview.rows[i].message)
+				p.recallMessage(preview.rows[i].message)
 			}
 			return event.Result(true)
 		},

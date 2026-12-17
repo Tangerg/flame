@@ -200,10 +200,10 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 			return true
 		}
 		if a.composer.Controller().Empty() || a.composer.recall != nil {
-			return a.composer.moveHistory(1)
+			return a.prompt.moveHistory(1)
 		}
 	case input.Down:
-		return a.composer.moveHistory(-1)
+		return a.prompt.moveHistory(-1)
 	}
 	return false
 }
@@ -353,7 +353,7 @@ func (a *app) handleEscape() bool {
 			return true
 		}
 		if a.composer.recall != nil {
-			a.composer.leaveHistory()
+			a.prompt.leaveHistory()
 			return true
 		}
 		if a.prompt.dismissSuggestion() {
@@ -426,6 +426,10 @@ func (a *app) handleCancelGesture() {
 	if a.lifecycle.cancelSessionChange() {
 		return
 	}
+	if a.composer.recall != nil {
+		a.prompt.leaveHistory()
+		return
+	}
 	message, err := a.composer.message()
 	if err != nil {
 		a.message(err.Error())
@@ -440,7 +444,7 @@ func (a *app) handleCancelGesture() {
 		if a.runs.blocksAdmission() {
 			label += " · repeat " + formatKeyBindings(a.keys.application, cancelRun, " or ") + " to cancel"
 		}
-		a.message(label)
+		a.flashPrompt(label)
 		return
 	}
 	a.runs.cancel()
@@ -527,9 +531,9 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		if a.shell.PromptFocused() && a.composer.recall != nil {
 			switch action {
 			case scrollPageUp:
-				return a.composer.moveHistory(historyPanelRows)
+				return a.prompt.moveHistory(historyPanelRows)
 			case scrollPageDown:
-				return a.composer.moveHistory(-historyPanelRows)
+				return a.prompt.moveHistory(-historyPanelRows)
 			}
 		}
 		return a.transcript.Scroll(action)
@@ -599,12 +603,12 @@ func (a *app) handlePromptAction(action keymap.Action) bool {
 func (a *app) handleHistoryAction(action keymap.Action) bool {
 	switch action {
 	case historyPrevious:
-		if !a.composer.moveHistory(1) {
+		if !a.prompt.moveHistory(1) {
 			a.composer.Controller().MoveUp()
 		}
 		return true
 	case historyNext:
-		if !a.composer.moveHistory(-1) {
+		if !a.prompt.moveHistory(-1) {
 			a.composer.Controller().MoveDown()
 		}
 		return true

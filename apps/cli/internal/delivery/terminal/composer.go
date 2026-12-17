@@ -32,7 +32,6 @@ type promptComposer struct {
 	stopObserving  func()
 	drafts         draftAutosave
 	recall         *promptHistoryCursor
-	recalling      bool
 	workbench      *workbench.Store
 	editor         *draftEditor
 	terminal       program.Session
@@ -42,6 +41,7 @@ type promptComposer struct {
 	after   func(time.Duration, func()) func()
 	closed  func() bool
 	notify  func(string)
+	flash   func(string)
 	report  func(workbenchConcern, error)
 	cleared func()
 	busy    func() bool
@@ -84,7 +84,7 @@ func (c *promptComposer) addAttachment(path string, replace *base.Token) error {
 		return err
 	}
 	c.attach(insertion.item, replace)
-	c.notify(insertion.notice())
+	c.flash(insertion.notice())
 	return nil
 }
 
@@ -94,10 +94,10 @@ func (c *promptComposer) removeAttachment(argument string) error {
 		return err
 	}
 	if name == "" {
-		c.notify("removed all attachments")
+		c.flash("removed all attachments")
 		return nil
 	}
-	c.notify("detached " + name)
+	c.flash("detached " + name)
 	return nil
 }
 
@@ -243,12 +243,17 @@ func contentMessage(content base.EditContent) (authoring.Message, error) {
 	return message, nil
 }
 
-// History recall is a preview until the user edits or submits the recalled prompt.
-func (c *promptComposer) unsentDraft() (authoring.Message, error) {
+// The history entry has its own editor until an edit or submission commits it.
+// The original editor keeps its selection, inline elements and undo sequence.
+func (c *promptComposer) draftEditor() *kit.Editor {
 	if c.recall != nil {
-		return contentMessage(c.recall.Draft().Content)
+		return c.recall.Draft().editor
 	}
-	return c.message()
+	return c.Editor
+}
+
+func (c *promptComposer) unsentDraft() (authoring.Message, error) {
+	return contentMessage(c.draftEditor().Controller().Snapshot().Content)
 }
 
 func (c *promptComposer) persistDraft() error {
@@ -317,16 +322,6 @@ func (c *promptComposer) commitAuthoring(apply func() error) error {
 	return err
 }
 
-func (c *promptComposer) commitDraft(message authoring.Message) error {
-	err := c.saveDraft(message)
-	c.report(workbenchDraft, err)
-	if err != nil {
-		return err
-	}
-	c.replaceDraft(message)
-	return nil
-}
-
 func (c *promptComposer) recoverDraft(message authoring.Message) error {
 	c.replaceDraft(message)
 	return c.persistDraft()
@@ -335,51 +330,5 @@ func (c *promptComposer) recoverDraft(message authoring.Message) error {
 func (c *promptComposer) replaceDraft(message authoring.Message) {
 	c.recall = nil
 	installMessage(c.Controller(), message)
-	c.cleared()
-}
-
-func (c *promptComposer) moveHistory(steps int) bool {
-	cursor := c.recall
-	if cursor == nil {
-		if steps < 0 {
-			return false
-		}
-		history := base.BrowseHistory(c.workbench.History(), c.Controller().Snapshot())
-		cursor = &history
-	}
-	offset, total := cursor.Position()
-	target := min(offset+steps, total)
-	if target == offset {
-		return c.recall != nil
-	}
-	if target <= 0 {
-		c.leaveHistory()
-		return true
-	}
-	var message authoring.Message
-	for offset < target {
-		message, _ = cursor.Back()
-		offset++
-	}
-	for offset > target {
-		message, _ = cursor.Forward()
-		offset--
-	}
-	c.recall = cursor
-	c.recallMessage(message)
-	return true
-}
-
-func (c *promptComposer) recallMessage(message authoring.Message) {
-	c.recalling = true
-	defer func() { c.recalling = false }()
-	installMessage(c.Controller(), message)
-	c.cleared()
-}
-
-func (c *promptComposer) leaveHistory() {
-	draft := c.recall.Draft()
-	c.recall = nil
-	c.Controller().Restore(draft)
 	c.cleared()
 }

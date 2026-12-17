@@ -28,6 +28,19 @@ type Stash struct {
 	ID        string            `json:"id"`
 	CreatedAt time.Time         `json:"createdAt"`
 	Message   authoring.Message `json:"message"`
+	Selection *DraftSelection   `json:"selection,omitzero"`
+}
+
+// Draft positions address the editor text, including inline file labels.
+// Equal endpoints describe a caret. A stash without a position opens at the end.
+type DraftSelection struct {
+	Anchor DraftPoint `json:"anchor"`
+	Cursor DraftPoint `json:"cursor"`
+}
+
+type DraftPoint struct {
+	Line int `json:"line"`
+	Byte int `json:"byte"`
 }
 
 func (s Stash) Validate() error {
@@ -40,6 +53,9 @@ func (s Stash) Validate() error {
 	}
 	if err := s.Message.ValidateDraft(); err != nil {
 		return fmt.Errorf("stash prompt: %w", err)
+	}
+	if p := s.Selection; p != nil && min(p.Anchor.Line, p.Anchor.Byte, p.Cursor.Line, p.Cursor.Byte) < 0 {
+		return errors.New("negative stash selection position")
 	}
 	return nil
 }
@@ -125,27 +141,27 @@ func (s *Store) SaveDraft(sessionID string, message authoring.Message) error {
 	return s.commitSessions([]sessionUpdate{update})
 }
 
-func (s *Store) newStash(message authoring.Message) (Stash, error) {
-	message = message.Clone()
-	if err := message.ValidateDraft(); err != nil {
-		return Stash{}, fmt.Errorf("stash prompt: %w", err)
-	}
+func (s *Store) newStash(message authoring.Message, selection *DraftSelection) (Stash, error) {
 	var identity [stashIDEntropyBytes]byte
 	rand.Read(identity[:])
 	id := hex.EncodeToString(identity[:])
 	if slices.ContainsFunc(s.stashes, func(stash Stash) bool { return stash.ID == id }) {
 		return Stash{}, fmt.Errorf("stash identity %q is already in use", id)
 	}
-	return Stash{ID: id, CreatedAt: time.Now().UTC(), Message: message}, nil
+	stash := Stash{ID: id, CreatedAt: time.Now().UTC(), Message: message, Selection: selection}
+	if err := stash.Validate(); err != nil {
+		return Stash{}, err
+	}
+	return stash, nil
 }
 
-func (s *Store) StashDraft(sessionID string, message authoring.Message) (Stash, error) {
+func (s *Store) StashDraft(sessionID string, message authoring.Message, selection *DraftSelection) (Stash, error) {
 	if err := protocol.ValidateSessionID(sessionID); err != nil {
 		return Stash{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	stash, err := s.newStash(message)
+	stash, err := s.newStash(message, selection)
 	if err != nil {
 		return Stash{}, err
 	}
@@ -181,28 +197,29 @@ func (s *Store) Stashes() []Stash {
 
 // PopStash commits the recovered draft and removes its stash together. Like
 // StashDraft, the caller owns the visible draft, which can be ahead of autosave.
-func (s *Store) PopStash(sessionID string) (authoring.Message, bool, error) {
+func (s *Store) PopStash(sessionID string) (Stash, bool, error) {
 	if err := protocol.ValidateSessionID(sessionID); err != nil {
-		return authoring.Message{}, false, err
+		return Stash{}, false, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.stashes) == 0 {
-		return authoring.Message{}, false, nil
+		return Stash{}, false, nil
 	}
 	last := len(s.stashes) - 1
 	remaining := s.stashes[:last]
 	record, err := encodeRecord(stashesName, remaining)
 	if err != nil {
-		return authoring.Message{}, false, err
+		return Stash{}, false, err
 	}
+	stash := s.stashes[last]
 	update := s.sessionUpdate(sessionID)
-	update.draft = s.stashes[last].Message
+	update.draft = stash.Message
 	if err := s.commitSessions([]sessionUpdate{update}, record); err != nil {
-		return authoring.Message{}, false, err
+		return Stash{}, false, err
 	}
 	s.stashes = slices.Delete(s.stashes, last, last+1)
-	return update.draft.Clone(), true, nil
+	return cloneStash(stash), true, nil
 }
 
 func (s *Store) DeleteStash(id string) (bool, error) {
@@ -259,5 +276,8 @@ func retainedStashes(stashes []Stash) []Stash {
 
 func cloneStash(stash Stash) Stash {
 	stash.Message = stash.Message.Clone()
+	if stash.Selection != nil {
+		stash.Selection = new(*stash.Selection)
+	}
 	return stash
 }

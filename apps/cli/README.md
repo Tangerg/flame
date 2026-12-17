@@ -95,12 +95,12 @@ Both `/` and the command palette show the configured shortcuts.
 | Follow the active response or tool | `F9` opens live output. With no active entry it lists retained session shells. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
 | Complete a previous prompt | Click the dim suffix or press `Right` or `Tab` to insert it. `Esc` hides the suggestion and `Ctrl+_` undoes an insertion. |
-| Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` to return to the original draft. Exiting while previewing also preserves that draft. |
-| Search prompt history | `Alt+R` or `/history` opens search. Repeat `Alt+R` to cycle through matches. `Enter` recalls the whole prompt, including files. In a nonempty composer, `Esc` restores the original draft and caret until you edit or send the preview. |
+| Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` or `Ctrl+C` to return to the draft. Exiting during a preview also preserves the unsent draft. |
+| Search prompt history | `Alt+R` or `/history` opens search. Repeat `Alt+R` to cycle through matches. `Enter` recalls the whole prompt, including files. In a nonempty composer this opens a preview until you edit or send it. |
 | Insert earlier text | In the main composer's history search, `Tab` inserts the selected prompt's text at the caret or replaces your selection. Files from history stay behind. Undo with `Ctrl+_`. |
 | Add files | `Alt+O` or `/attach` searches local files. Choose one to insert at the caret, or run `/attach <path>`. |
 | Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Enter` to detach one, `Esc` to keep it or `Ctrl+_` in the composer to undo a removal. `/detach` also accepts a number, name or `all`. |
-| Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to search and restore a copy while keeping the saved draft. |
+| Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to restore a copy. Both restore the caret and selection, even after a restart. |
 | Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
 | Review the Runtime approval mode | `Alt+P`, `/mode` or `/approval` |
@@ -124,6 +124,11 @@ composer initially folds pastes longer than six lines or wider than six
 rows of text. Commands remain visible. Stashing and restoring a folded
 draft preserves its text and inline files.
 
+Returning from a history preview keeps the caret, selection, attachments
+and folded paste in place. You can still undo and redo earlier edits.
+During a preview, `Ctrl+S` stashes the original draft. If you started with
+an empty composer, it stashes the preview instead.
+
 Search history and stashes by prompt text or any attachment name.
 The preview follows the match in long drafts. In these lists and other
 picker dialogs, `Ctrl+P` and `Ctrl+N` move up and down like the arrow keys.
@@ -144,7 +149,7 @@ these gestures.
 Stashes, history and queued drafts retain each inline file position.
 Cutting a line with Ctrl+U and restoring it with Ctrl+Y keeps its files in
 the same editor. Restoring the same file twice or exceeding the attachment
-limit leaves the previous draft and undo history intact. Switching targets
+limit leaves the previous draft and undo history intact. Restoring a stash
 starts a new edit history. Pasting plain text from another program never
 grants access to a file.
 

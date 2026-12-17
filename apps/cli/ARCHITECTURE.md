@@ -74,8 +74,15 @@ discards work from a retired observation when the user switches Sessions.
   transcript selection. The [composer](internal/delivery/terminal/composer.go)
   translates edits to authoring values. A completion belongs to its original
   input and target. The same scoped actions drive key handling and help.
-  During history recall, the cursor holds the unsent draft for autosave
-  until an edit or submission commits the displayed prompt.
+  During [history recall](internal/delivery/terminal/prompt_history.go),
+  the history cursor retains the original editor for autosave and return.
+  Each preview uses a separate editor. Editing or submitting the preview
+  commits it without mixing undo histories.
+  A Workbench stash may include a selection anchor and caret in logical
+  lines and UTF-8 byte offsets within each line, including inline labels.
+  Restoring starts a new undo history. Older stashes without positions
+  open at the end of the prompt. Earlier clients reject unknown Workbench
+  fields and cannot open a store containing stashes with `selection`.
   History search also supports inserting just the selected text. It
   checks the original Oolong edit target before replacing the selection.
   [Paste summaries](internal/delivery/terminal/prompt_paste.go) project

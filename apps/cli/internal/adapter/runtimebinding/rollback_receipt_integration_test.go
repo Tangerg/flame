@@ -141,7 +141,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err != nil || len(current.Runs) != 2 || current.Runs[0].ID != kept || current.Runs[1].ID != later {
 		t.Fatalf("Runs after recovery = %+v, %v; want the surviving and later Runs", current.Runs, err)
 	}
-	if _, err := restarted.StashDraft(created.ID, repeated.Draft); err != nil {
+	if _, err := restarted.StashDraft(created.ID, repeated.Draft, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := restarted.Close(); err != nil {
