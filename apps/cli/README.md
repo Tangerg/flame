@@ -376,6 +376,9 @@ command or proposed changes above the decision. Click the preview to
 read the full request with the pending choice. Press `Esc` to return.
 Use `PageUp` / `PageDown` or `Ctrl+Home` / `Ctrl+End` to scroll the preview
 without moving the choice. The heading shows the selected decision and scope.
+Press `1`–`4` to select Allow or `5`–`8` to select Deny. When space permits,
+click the opposite decision in the heading to select it for this request
+only, even from a global choice. Press `Enter` to submit.
 On an approval choice, `Left` and `Right` narrow or widen the scope within
 the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
 compare the replacement with the original. The heading identifies which

@@ -127,7 +127,9 @@ discards work from a retired observation when the user switches Sessions.
   read both on subscription, resync, session changes and approval changes.
   Only Runtime can enter or exit Plan or persist a default or rule. The
   approval form holds the choice, feedback and argument override until
-  submission. Preview scrolling and restoring the original arguments leave
+  submission. The heading shortcut selects a one-time answer through the
+  displayed form after checking the field identity and revision.
+  Preview scrolling and restoring the original arguments leave
   the interrupt open. A rule deletion carries the decision seen during review.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the
