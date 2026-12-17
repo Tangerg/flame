@@ -1,8 +1,13 @@
 package terminal
 
 import (
+	"fmt"
+	"strings"
+
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/fuzzy"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -16,6 +21,87 @@ type promptHistoryCursor = base.HistoryCursor[authoring.Message, base.EditorSnap
 type historyEntry struct {
 	cursor  promptHistoryCursor
 	message authoring.Message
+}
+
+func promptDetails(message authoring.Message) string {
+	var details []string
+	if lines := strings.Count(message.Text, "\n") + 1; lines > 1 {
+		details = append(details, countedNoun(lines, "line"))
+	}
+	if n := len(message.Attachments); n > 0 {
+		details = append(details, countedNoun(n, attachmentNoun))
+	}
+	return strings.Join(details, format.Separator)
+}
+
+func promptSearchSource(message authoring.Message) string {
+	if len(message.Attachments) == 0 {
+		return message.Text
+	}
+	var source strings.Builder
+	source.WriteString(message.Text)
+	for _, file := range message.Attachments {
+		if source.Len() > 0 {
+			source.WriteByte('\n')
+		}
+		source.WriteByte('@')
+		source.WriteString(statusLineText(file.Name))
+	}
+	return source.String()
+}
+
+func promptSearchLabel(message authoring.Message) string {
+	return strings.ReplaceAll(promptSearchSource(message), "\n", " ")
+}
+
+func (p *promptView) previewPrompt(message authoring.Message, query string, width int) []text.Line {
+	source := promptSearchSource(message)
+	// Replacing each LF with one space keeps match offsets in the original lines.
+	match, _ := fuzzy.Score(query, strings.ReplaceAll(source, "\n", " "))
+	start := 0
+	if len(match.At) != 0 {
+		// A fuzzy match may start in the body and finish several files later.
+		// Keep the part that completed the query in the first preview row.
+		last := match.At[len(match.At)-1]
+		start = strings.LastIndexByte(source[:last], '\n') + 1
+	}
+	number := strings.Count(source[:start], "\n") + 1
+	multiline := strings.Contains(message.Text, "\n")
+	ellipsis := p.box.Glyphs.Ellipsis
+	var rows []text.Line
+	for line := range strings.SplitSeq(source[start:], "\n") {
+		var offsets []int
+		for len(match.At) > 0 && match.At[0] <= start+len(line) {
+			if match.At[0] >= start {
+				offsets = append(offsets, match.At[0]-start)
+			}
+			match.At = match.At[1:]
+		}
+		body := text.Highlight(line, offsets, p.theme.Text, p.theme.Accent)
+		var prefix text.Line
+		if start < len(message.Text) && multiline {
+			prefix = text.Of(fmt.Sprintf("%d  ", number), p.theme.Subtle)
+		}
+		room := max(width-prefix.Width(), 1)
+		if len(offsets) > 0 {
+			if column := body.ColumnOf(offsets[len(offsets)-1]); column >= room {
+				from := body.OffsetAt(column - room/3)
+				body = append(text.Of(ellipsis, p.theme.Muted), body.Slice(from, len(line))...)
+			}
+		}
+		for i, row := range body.Preview(room, pickerPreviewRows-len(rows), ellipsis) {
+			if i == 1 {
+				prefix = text.Of(strings.Repeat(" ", prefix.Width()), p.theme.Subtle)
+			}
+			rows = append(rows, append(prefix, row...))
+		}
+		if len(rows) >= pickerPreviewRows {
+			break
+		}
+		number++
+		start += len(line) + 1
+	}
+	return rows
 }
 
 func (p *promptView) historyPanel() scene.Element {

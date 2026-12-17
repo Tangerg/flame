@@ -9,7 +9,10 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/text"
 )
 
 func (c *promptComposer) moveDraftToHistory(message authoring.Message) error {
@@ -74,17 +77,20 @@ func (c *promptComposer) toggleStash() error {
 func (a *app) showPromptHistory() {
 	c := a.composer
 	editor := c.Controller()
-	revision := editor.Revision()
+	target := editor.Target()
 	draft := editor.Snapshot()
 	if c.recall != nil {
 		draft = c.recall.Draft()
 	}
-	dialog, err := a.promptHistoryDialog(draft, func(entry historyEntry) {
-		if revision != editor.Revision() {
+	ready := func() bool {
+		if !target.Current(editor) {
 			a.message("draft changed · reopen history")
-			return
+			return false
 		}
-		if !a.focusPrompt() {
+		return a.focusPrompt()
+	}
+	dialog, err := a.promptHistoryDialog(draft, func(entry historyEntry) {
+		if !ready() {
 			return
 		}
 		if editor.Empty() && c.recall == nil {
@@ -93,6 +99,10 @@ func (a *app) showPromptHistory() {
 		}
 		c.recall = &entry.cursor
 		c.recallMessage(entry.message)
+	}, func(value string) {
+		if ready() {
+			editor.Insert(value)
+		}
 	})
 	if err != nil {
 		a.message(err.Error())
@@ -101,7 +111,7 @@ func (a *app) showPromptHistory() {
 	a.inputDialog = dialog
 }
 
-func (a *app) promptHistoryDialog(draft base.EditorSnapshot, choose func(historyEntry)) (*base.Dialog, error) {
+func (a *app) promptHistoryDialog(draft base.EditorSnapshot, choose func(historyEntry), insert func(string)) (*base.Dialog, error) {
 	history := a.workbench.History()
 	if len(history) == 0 {
 		return nil, errors.New("prompt history is empty")
@@ -111,37 +121,68 @@ func (a *app) promptHistoryDialog(draft base.EditorSnapshot, choose func(history
 	for message, ok := cursor.Back(); ok; message, ok = cursor.Back() {
 		entries = append(entries, historyEntry{cursor, message})
 	}
-	picker := newPickerDialog(pickerDialogConfig[historyEntry]{
+	// A printable or multi-key binding for opening history must not capture
+	// characters from the search field.
+	var cycle keymap.Map
+	for _, keys := range a.keys.application.KeysAfter(promptHistory, a.keys.global) {
+		if len(keys) == 1 && keys[0].Mods&(input.Alt|input.Ctrl|input.Super) != 0 {
+			cycle.Bind(promptHistory, keys[0])
+		}
+	}
+	var picker *pickerDialog[historyEntry]
+	picker = newPickerDialog(pickerDialogConfig[historyEntry]{
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: "Prompt history", search: "search prompts",
-		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label: func(entry historyEntry) string { return statusLineText(entry.message.Text) },
-		detail: func(entry historyEntry) string {
-			files := entry.message.Attachments
-			if len(files) == 0 {
-				return ""
+		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
+		label:  func(entry historyEntry) string { return promptSearchLabel(entry.message) },
+		detail: func(entry historyEntry) string { return promptDetails(entry.message) },
+		preview: func(entry historyEntry, width int) []text.Line {
+			return a.prompt.previewPrompt(entry.message, picker.picker.Filter().Pattern(), width)
+		},
+		key: func(key input.Key) bool {
+			filter := picker.picker.Filter()
+			if _, ok := cycle.ActionFor(key); ok {
+				if n := filter.Matched(); n > 0 {
+					filter.Select((filter.Selected() + 1) % n)
+				}
+				return true
 			}
-			return "@" + files[0].Name + format.Separator + countedNoun(len(files), attachmentNoun)
+			if insert == nil || !key.Is(input.Tab, 0) {
+				return false
+			}
+			if entry, ok := filter.PresentedCurrent(); ok && key.Transition == input.Press && entry.message.HasTextInput() {
+				picker.dialog.Dismiss()
+				insert(entry.message.Text)
+			}
+			return true
 		},
 		choose: choose,
 	})
+	hint := "· enter recall"
+	if insert != nil {
+		hint += " · tab insert text"
+	}
+	hint += " · esc close"
+	if key := firstKey(&cycle, promptHistory); key != "" {
+		hint += " · " + key + " next"
+	}
+	picker.picker.hint = hint
 	picker.show(entries)
 	return picker.dialog, nil
 }
 
 func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
-	return newPickerDialog(pickerDialogConfig[workbench.Stash]{
+	var picker *pickerDialog[workbench.Stash]
+	picker = newPickerDialog(pickerDialogConfig[workbench.Stash]{
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: "Stashed drafts", search: "search drafts or IDs",
 		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label: func(stash workbench.Stash) string {
-			if stash.Message.HasTextInput() {
-				return statusLineText(stash.Message.Text)
-			}
-			return promptSummary(stash.Message)
+		label: func(stash workbench.Stash) string { return promptSearchLabel(stash.Message) },
+		preview: func(stash workbench.Stash, width int) []text.Line {
+			return a.prompt.previewPrompt(stash.Message, picker.picker.Filter().Pattern(), width)
 		},
 		detail: func(stash workbench.Stash) string {
 			label := compactRelativeAge(stash.CreatedAt) + format.Separator + stash.ID
-			if n := len(stash.Message.Attachments); n > 0 {
-				label = countedNoun(n, attachmentNoun) + format.Separator + label
+			if details := promptDetails(stash.Message); details != "" {
+				label = details + format.Separator + label
 			}
 			return label
 		},
@@ -153,6 +194,7 @@ func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
 			a.focusPrompt()
 		},
 	})
+	return picker
 }
 
 func (a *app) showPromptStashes() {

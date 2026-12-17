@@ -258,6 +258,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.buildInterface(appearance, cfg.clientVersion)
 	stopCompletion := a.completion.popup.Bind(a.composer.Controller(), a.completion.lookup)
 	stopDraft := a.composer.Controller().Session().Subscribe(func(base.ChangeMap) {
+		a.prompt.paste = nil
 		if a.composer.recalling {
 			return
 		}

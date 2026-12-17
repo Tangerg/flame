@@ -47,6 +47,13 @@ func (a *app) newShellPicker() *shellCatalog {
 		},
 		detail: func(sh protocol.SessionShell) string { return sh.ID },
 		same:   func(left, right protocol.SessionShell) bool { return left.ID == right.ID },
+		key: func(key input.Key) bool {
+			action, ok := d.keys.ActionFor(key)
+			if ok && key.Transition == input.Press {
+				d.do(action)
+			}
+			return ok
+		},
 		preview: func(sh protocol.SessionShell, width int) []text.Line {
 			duration := shellStatus(sh.Exit)
 			if sh.Exit == nil && !sh.StartedAt.IsZero() {

@@ -41,7 +41,6 @@ type promptView struct {
 	focus      *keymap.Map
 	model      string
 	footer     scene.Snapshot[promptFooter]
-	suggestion scene.Snapshot[promptSuggestion]
 	activate   func(keymap.Action)
 	read       func(keymap.Action) bool
 	multiline  bool
@@ -49,6 +48,10 @@ type promptView struct {
 	queue      *queueView
 	notice     string
 	stopNotice func()
+
+	suggestion       scene.Snapshot[shownSuggestion]
+	hiddenSuggestion base.EditTarget
+	paste            *pastePreview
 }
 
 func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, composer *promptComposer, options authoring.RunOptions) *promptView {
@@ -64,6 +67,7 @@ func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, compos
 			Autofocus: true,
 			Measure:   layout.MeasureRows(p.HeightForWidth),
 			Paint:     p.drawPanel,
+			Preview:   p.previewEditor,
 			Handle:    p.handleFooter,
 		},
 		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
@@ -88,7 +92,7 @@ func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, compos
 func (p *promptView) Element() scene.Element { return p.rows.Element() }
 
 func (p *promptView) HeightForWidth(width int) int {
-	if p.interrupts != nil && p.interrupts.parked() != nil {
+	if (p.interrupts != nil && p.interrupts.parked() != nil) || p.pasteCollapsed() {
 		return promptPaneMinRows
 	}
 	overhead := p.box.Overhead()
@@ -184,6 +188,8 @@ type footerControl struct {
 }
 
 type promptFooter struct {
+	editor   image.Rectangle
+	paste    *pastePreview
 	entry    *transcriptEntry
 	parked   *base.Dialog
 	query    string
@@ -195,7 +201,10 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 	if height < 3 || width < 5 {
 		return
 	}
-	var footer promptFooter
+	footer := promptFooter{editor: p.box.InnerRect(image.Pt(width, height-1))}
+	if p.pasteCollapsed() {
+		footer.paste = p.paste
+	}
 	const inset = 2
 	left, right := inset, width-inset
 	row := height - 2
@@ -292,6 +301,34 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 		}
 	}
 	p.footer.Stage(frame, footer)
+}
+
+func (p *promptView) previewEditor(event scene.Event) scene.EventResult {
+	mouse, ok := event.Input().(input.Mouse)
+	if !ok || !mouse.Presses(input.ButtonLeft) {
+		return event.Result(false)
+	}
+	shown, ok := event.Read(&p.footer)
+	if !ok || !mouse.Pos.In(shown.editor) {
+		return event.Result(false)
+	}
+	if shown.paste != nil {
+		if shown.paste == p.paste && p.pasteCollapsed() {
+			p.expandPaste()
+			if err := p.composer.Controller().Element().RequestFocus(); err != nil {
+				p.composer.notify(err.Error())
+			}
+		}
+		return event.Result(true)
+	}
+	if suggestion, ok := event.Read(&p.suggestion); ok && mouse.Pos.Y == shown.editor.Min.Y {
+		x := mouse.Pos.X - shown.editor.Min.X - text.Width(p.composer.Prompt())
+		if x >= suggestion.start && x < suggestion.end {
+			p.useSuggestion(suggestion)
+			return event.Result(true)
+		}
+	}
+	return event.Result(false)
 }
 
 func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
@@ -415,6 +452,11 @@ func (p *promptView) drawHints(view grid.View) {
 		}
 	} else {
 		action(sendPrompt, "send")
+	}
+	if p.pasteCollapsed() {
+		keys := p.composer.Controller().Keys()
+		hint(firstKey(keys, base.MoveRight, p.keys), "expand")
+		hint(firstKey(keys, base.Undo, p.keys), "undo paste")
 	}
 	if p.composer.recall != nil {
 		hint("up/down", "history")

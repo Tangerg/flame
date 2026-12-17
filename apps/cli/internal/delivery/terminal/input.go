@@ -177,16 +177,13 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 
 func (a *app) handleUnboundEvent(event input.Event) bool {
 	if a.stack.hasModal() {
-		if key, ok := event.(input.Key); ok && key.Transition == input.Press && a.shellPicker.dialog.Foreground() {
-			if action, ok := a.shellPicker.keys.ActionFor(key); ok {
-				a.shellPicker.do(action)
-				return true
-			}
-		}
 		return false
 	}
 	if a.shell.TranscriptFocused() || a.prompts.parked() != nil {
 		return a.handleTranscriptInput(event)
+	}
+	if a.shell.PromptFocused() && a.prompt.handlePaste(event) {
+		return true
 	}
 	key, ok := event.(input.Key)
 	if !ok || !key.Down() || !a.shell.PromptFocused() {
@@ -266,7 +263,7 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 		if !a.focusPrompt() {
 			return true
 		}
-		return a.composer.Controller().Handle(event)
+		return a.prompt.handlePaste(event) || a.composer.Controller().Handle(event)
 	}
 	return false
 }
@@ -358,6 +355,9 @@ func (a *app) handleEscape() bool {
 		}
 		if a.composer.recall != nil {
 			a.composer.leaveHistory()
+			return true
+		}
+		if a.prompt.dismissSuggestion() {
 			return true
 		}
 	}

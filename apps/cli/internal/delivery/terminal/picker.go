@@ -2,7 +2,9 @@ package terminal
 
 import (
 	"fmt"
+	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/fuzzy"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -70,6 +72,13 @@ func (p *picker[T]) footer(frame scene.Frame) {
 		label = p.empty()
 	} else if matched == 0 {
 		label = "No matches · edit the search or press esc"
+	}
+	for text.Width(label) > frame.Bounds().Dx() {
+		end := strings.LastIndex(label, format.Separator)
+		if end < 0 {
+			break
+		}
+		label = label[:end]
 	}
 	kit.Label{Text: label, Style: p.theme.Subtle, Align: layout.End, Ellipsis: p.glyphs.Ellipsis}.Draw(frame.View)
 }
