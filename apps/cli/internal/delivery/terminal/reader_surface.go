@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -37,12 +38,14 @@ const (
 )
 
 type readerSurface struct {
-	pane   *readerPane
-	dialog *base.Dialog
-	search *findDialog
-	shown  *readerQuery
-	source *transcriptEntry
-	mode   readerMode
+	pane        *readerPane
+	dialog      *base.Dialog
+	search      *findDialog
+	shown       *readerQuery
+	source      *transcriptEntry
+	mode        readerMode
+	shell       *shellReading
+	followShell func(string, string)
 
 	tasks   taskRunner
 	status  *statusView
@@ -50,19 +53,22 @@ type readerSurface struct {
 }
 
 type readerSurfaceConfig struct {
-	theme   kit.Theme
-	glyphs  kit.Glyphs
-	syntax  highlight.Renderer
-	stack   *workspaceScene
-	loop    *program.Runtime
-	tasks   taskRunner
-	status  *statusView
-	message func(string)
+	theme        kit.Theme
+	glyphs       kit.Glyphs
+	syntax       highlight.Renderer
+	stack        *workspaceScene
+	loop         *program.Runtime
+	followShell  func(string, string)
+	confirmShell func(keymap.Action)
+	tasks        taskRunner
+	status       *statusView
+	message      func(string)
 }
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
-	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message}
+	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell}
 	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.loop.Clipboard())
+	r.pane.confirmShell = cfg.confirmShell
 	r.dialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Reader",
@@ -157,6 +163,18 @@ func (r *readerSurface) whenUnselected(refresh func()) {
 }
 
 func (r *readerSurface) refreshSource() {
+	if r.mode == readerOutput {
+		if r.shell == nil {
+			r.followRetainedCommand()
+		}
+		if r.shell != nil && r.shell.output != nil {
+			r.replace(*r.shell.output, readerKeepsPlace)
+			return
+		}
+	} else if r.shell != nil && r.source == nil {
+		r.replace(r.shell.details, readerKeepsPlace)
+		return
+	}
 	target := r.source.readerTarget(r.pane.content.Layout().Width(), r.mode)
 	if target == nil {
 		r.dismiss()
@@ -224,6 +242,7 @@ func (r *readerSurface) reload() {
 func (r *readerSurface) releaseDocument() {
 	r.tasks.operations.Cancel(readerDocumentOperation)
 	r.shown = nil
+	r.shell = nil
 	if r.source != nil {
 		r.source.watchReader(nil)
 		r.source = nil
@@ -261,7 +280,7 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	if entry != nil {
 		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() {
 			alternate = readerOutput
-			if tool.running() {
+			if tool.running() || tool.retainedCommand() != nil {
 				mode = readerOutput
 			}
 		}
@@ -279,30 +298,42 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	r.open(nil, target.readerDocument())
 	r.mode = mode
 	r.observe(entry)
-	if r.pane.alternate != "" {
-		r.pane.toggleSource = func() {
-			if r.mode == readerRendered {
-				r.mode = alternate
-			} else {
-				r.mode = readerRendered
-			}
-			r.refreshSource()
-			if r.pane.search.Query() != "" {
-				r.pane.search.step(r.pane.content, 0)
-			} else if r.mode == readerOutput {
-				r.pane.scroll.ToBottom()
-			} else if alternate == readerOutput {
-				r.pane.scroll.ToTop()
-			}
-		}
+	if mode == readerOutput {
+		r.followRetainedCommand()
 	}
-	if r.pane.live {
+	if r.pane.alternate != "" {
+		r.enableAlternate(alternate)
+	}
+	if r.pane.live || mode == readerOutput {
 		r.pane.scroll.ToBottom()
 	}
 	if id, ordinal := a.transcript.currentMatchBlock(); selected && id != 0 && a.transcript.isSelected(id) {
 		r.pane.Find(a.transcript.search.Query())
 		r.pane.search.step(r.pane.content, ordinal)
 	}
+	a.enableReaderQuotes()
+}
+
+func (r *readerSurface) enableAlternate(alternate readerMode) {
+	r.pane.toggleSource = func() {
+		if r.mode == readerRendered {
+			r.mode = alternate
+		} else {
+			r.mode = readerRendered
+		}
+		r.refreshSource()
+		if r.pane.search.Query() != "" {
+			r.pane.search.step(r.pane.content, 0)
+		} else if r.mode == readerOutput {
+			r.pane.scroll.ToBottom()
+		} else if alternate == readerOutput {
+			r.pane.scroll.ToTop()
+		}
+	}
+}
+
+func (a *app) enableReaderQuotes() {
+	r := a.reader
 	if a.prompts.parked() == nil {
 		session := a.lifecycle.state.context
 		r.pane.quote = func(value string) {

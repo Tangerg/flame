@@ -141,35 +141,46 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	if a.AutoBackgroundAfterSeconds != nil {
 		after = *a.AutoBackgroundAfterSeconds
 	}
-	timer := time.NewTimer(after.Duration())
-	defer timer.Stop()
-	preview := shellPreview{publish: executionctx.ToolOutput(ctx)}
-	var writes <-chan struct{}
-	if preview.publish != nil {
-		writes = sh.OutputReady()
+	if err := waitForShell(ctx, sh, 0, after.Duration()); err != nil {
+		return c.cancelForeground(ctx, sh)
 	}
+	return c.collect(sh, nil)
+}
+
+func waitForShell(ctx context.Context, sh *shell.Shell, offset int64, timeout time.Duration) error {
+	var deadline <-chan time.Time
+	if timeout > 0 {
+		deadline = time.After(timeout)
+	}
+	const batchWindow = 50 * time.Millisecond
+	preview := shellPreview{publish: executionctx.ToolOutput(ctx), offset: offset}
+	var writes <-chan struct{}
 	var flush <-chan time.Time
+	if preview.publish != nil {
+		// A retained command can already have output before this call starts.
+		flush = time.After(batchWindow)
+	}
 	for {
 		select {
 		case <-writes:
-			// Batch a burst from its first write, even if the process never goes quiet.
 			writes = nil
-			flush = time.After(50 * time.Millisecond)
+			flush = time.After(batchWindow)
 		case <-flush:
 			flush = nil
+			writes = sh.NextWrite()
 			preview.drain(ctx, sh)
-			if preview.publish != nil {
-				writes = sh.OutputReady()
+			if preview.publish == nil {
+				writes = nil
 			}
 		case <-sh.Done():
-			if preview.offset > 0 {
+			if preview.offset > offset {
 				preview.drain(ctx, sh)
 			}
-			return c.collect(sh, nil)
-		case <-timer.C:
-			return shellPageResult(c.shells.Retain(sh))
+			return nil
+		case <-deadline:
+			return nil
 		case <-ctx.Done():
-			return c.cancelForeground(ctx, sh)
+			return frame.ContextError(ctx)
 		}
 	}
 }
@@ -182,6 +193,10 @@ type shellPreview struct {
 func (p *shellPreview) drain(ctx context.Context, sh *shell.Shell) {
 	for p.publish != nil {
 		page, err := sh.ReadOutput(p.offset)
+		if errors.Is(err, session.ErrShellOffset) {
+			// A waiting read can address bytes the process has not written yet.
+			return
+		}
 		if err != nil {
 			slog.WarnContext(ctx, "shell: read live output", "error", err)
 			p.publish = nil
@@ -240,7 +255,7 @@ func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (string, e
 		if err != nil {
 			return "", pluginsdk.DefiniteToolFailure(err)
 		}
-		waitErr = waitForShell(ctx, sh, a.TimeoutMillis.Duration())
+		waitErr = waitForShell(ctx, sh, a.Offset, a.TimeoutMillis.Duration())
 	}
 	output, readErr := c.shells.Read(sessionID, a.ShellID, a.Offset)
 	if errors.Is(readErr, session.ErrShellNotFound) || errors.Is(readErr, session.ErrShellOffset) {
@@ -321,18 +336,4 @@ func (c *commandTools) release(ctx context.Context, a shellIDArgs) (string, erro
 		return "", err
 	}
 	return fmt.Sprintf("Released finished shell %s.", a.ShellID), nil
-}
-
-func waitForShell(ctx context.Context, sh *shell.Shell, timeout time.Duration) error {
-	var deadline <-chan time.Time
-	if timeout > 0 {
-		deadline = time.After(timeout)
-	}
-	select {
-	case <-sh.Done():
-	case <-deadline:
-	case <-ctx.Done():
-		return frame.ContextError(ctx)
-	}
-	return nil
 }

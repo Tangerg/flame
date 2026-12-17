@@ -185,7 +185,7 @@ func (s *Registry) Launch(ctx context.Context, sessionID, cwd, command string, t
 	defer s.mu.Unlock()
 	sh := &Shell{
 		sessionID: sessionID, cwd: treeIdentity, command: command,
-		done: make(chan struct{}), outputReady: make(chan struct{}, 1),
+		done: make(chan struct{}),
 	}
 	if err := s.admitShellLocked(ctx, sh); err != nil {
 		return nil, err

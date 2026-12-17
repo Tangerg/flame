@@ -254,14 +254,17 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 		if row.call.Status == conversation.ToolOK && page.ShellID != "" && page.Status != "" && row.call.ExitCode == nil {
 			status, statusStyle = statusLineText(page.Status), t.theme.Info
 			if row.call.Builtin() == builtin.Shell {
-				status = "background · /shells"
+				status = "background"
 			}
 		}
 		switch {
 		case page.Dropped:
 			status, statusStyle = "incomplete · "+status, t.theme.Warning
 		case page.HasMore:
-			status = "more output · /shells · " + status
+			status = "more output · " + status
+		}
+		if page.ShellID != "" && (page.HasMore || row.call.ExitCode == nil) {
+			status += " · /shells"
 		}
 	}
 	if row.call.Duration > 0 {
@@ -313,9 +316,23 @@ func (t *toolBlock) hasLog() bool {
 	return len(t.rows) == 1 && t.rows[0].log != nil && !t.rows[0].awaitingApproval
 }
 
+func (t *toolBlock) retainedCommand() *conversation.ToolCall {
+	if !t.hasLog() {
+		return nil
+	}
+	call := &t.rows[0].call
+	if call.Builtin() != builtin.Shell || call.OutputPage == nil || call.OutputPage.ShellID == "" {
+		return nil
+	}
+	return call
+}
+
 func (t *toolBlock) logDocument() readerDocument {
 	row := &t.rows[0]
 	header := t.rowHeader(row)
+	if row.call.Command != "" && row.call.Summary != "" {
+		header.label = statusLineText(row.call.Summary)
+	}
 	document := row.log.document(t.theme, header.label, header.status, t.running())
 	document.alternate = "details"
 	return document

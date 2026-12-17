@@ -279,10 +279,17 @@ results, including after a later history change.
 ### Shell output
 
 While an approved foreground shell runs, `toolOutput` Item deltas preview
-stdout and stderr in their combined log order. Append them only to the
-running Item. The completed Item replaces its preview. Deltas are transient
-and can be missed on a slow connection or reconnect. The command result
-preserves the original bytes, including binary output.
+stdout and stderr in their combined log order. A `read_shell_output` call
+with `wait` enabled streams from the requested byte offset while it waits.
+Each observer has an independent offset. Canceling a wait or reaching its
+timeout leaves the retained command running.
+
+Append deltas only to the running Item. The completed Item replaces its
+preview. Deltas are transient and can be missed on a slow connection or
+reconnect. The command result preserves the original bytes, including
+binary output. When the model receives an offloaded text preview, the
+Item keeps the structured command page, exit status and any retained handle.
+The full model result is stored as `modelOnly` evidence.
 
 A command started in the background or transferred there after the foreground
 deadline returns its shell ID and the first available output page. Continue at

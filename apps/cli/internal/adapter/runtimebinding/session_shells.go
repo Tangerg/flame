@@ -24,6 +24,14 @@ func (r *Connection) ListSessionShells(ctx context.Context, sessionID string) ([
 	return list.Data, nil
 }
 
+func (r *Connection) StopSessionShell(ctx context.Context, ref protocol.SessionShellRequest) error {
+	return classifyError(r.client.StopSessionShell(ctx, ref, r.callOptions()))
+}
+
+func (r *Connection) ReleaseSessionShell(ctx context.Context, ref protocol.SessionShellRequest) error {
+	return classifyError(r.client.ReleaseSessionShell(ctx, ref, r.callOptions()))
+}
+
 // A retained log can grow independently of Run events. Drain available pages
 // immediately and wait only at the live edge of the original process.
 func (r *Connection) FollowSessionShell(ctx context.Context, ref protocol.SessionShellRequest) iter.Seq2[conversation.ShellOutput, error] {
@@ -45,9 +53,9 @@ func (r *Connection) FollowSessionShell(ctx context.Context, ref protocol.Sessio
 				yield(conversation.ShellOutput{}, runtimeContractViolation("invalid shell output page at byte %d", request.Offset))
 				return
 			}
-			output := conversation.ShellOutput{Text: string(data), Dropped: page.Dropped, Issue: page.Issue}
-			if !page.HasMore {
-				output.Exit = page.Exit
+			output := conversation.ShellOutput{
+				Text: string(data), HasMore: page.HasMore,
+				Exit: page.Exit, Dropped: page.Dropped, Issue: page.Issue,
 			}
 			if first || len(data) > 0 || output.Exit != nil || output.Issue != "" || output.Dropped {
 				if !yield(output, nil) {

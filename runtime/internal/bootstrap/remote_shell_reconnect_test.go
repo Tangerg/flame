@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -145,7 +146,10 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	var launched struct {
 		ShellID string `json:"shell_id"`
 	}
-	output := call(first, "launch-remote-process", "shell", `{"command":"printf 'worker=%s\\n' \"$$\"; printf 'origin=%s\\n' \"$(cat origin.txt)\"; printf '%s' \"$$\" > ready; exec sleep 300","description":"Start a workspace watcher","run_in_background":true}`)
+	if out, err := exec.CommandContext(ctx, "mkfifo", filepath.Join(workspace, "advance")).CombinedOutput(); err != nil {
+		t.Fatalf("create watcher gate: %s %v", out, err)
+	}
+	output := call(first, "launch-remote-process", "shell", `{"command":"printf 'worker=%s\\n' \"$$\"; printf 'origin=%s\\n' \"$(cat origin.txt)\"; printf '%s' \"$$\" > ready; read -r line < advance; printf 'advanced\\n'; exec sleep 300","description":"Start a workspace watcher","run_in_background":true}`)
 	if err := json.Unmarshal([]byte(output), &launched); err != nil || launched.ShellID == "" {
 		t.Fatalf("background command has no retained identity: %s %v", output, err)
 	}
@@ -206,8 +210,43 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if result := host.Endpoint().Invoke(ctx, delivery.Name("sessions.shells.stop"), ref, options("unowned-shell-key").Metadata()); !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("shell stop admitted a key the Shell does not own: %v", result.Failure)
 	}
-	if err := second.StopSessionShell(ctx, ref, protocol.CallOptions{}); err != nil {
+	prefixLength := int64(len("distribution shell\nworker=" + string(pid) + "\n"))
+	const follow = "follow-watcher"
+	selected.Store(&chat.ToolCall{ID: follow, Name: "read_shell_output",
+		Arguments: `{"shell_id":"` + ref.ShellID + `","offset":` + strconv.FormatInt(prefixLength, 10) + `,"wait":true}`})
+	_, watcher, err := second.StartRun(ctx, protocol.StartRunRequest{
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: follow}},
+	}, options(follow))
+	if err != nil {
 		t.Fatal(err)
+	}
+	const initial = "origin=server workspace\n"
+	const tail = initial + "advanced\n"
+	var streamed string
+	for event, err := range watcher {
+		if err != nil {
+			t.Fatalf("following the retained command after %q: %v", streamed, err)
+		}
+		if delta := event.Event.Delta; delta != nil && delta.Type == protocol.DeltaToolOutput {
+			streamed += delta.Text
+			switch streamed {
+			case initial:
+				advance := exec.CommandContext(ctx, "/bin/sh", "-c", "printf 'continue\\n' > advance")
+				advance.Dir = workspace
+				if err := advance.Run(); err != nil {
+					t.Fatal(err)
+				}
+			case tail:
+				if err := second.StopSessionShell(ctx, ref, protocol.CallOptions{}); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				t.Fatalf("wrong watcher output at offset %d: %q", prefixLength, streamed)
+			}
+		}
+	}
+	if streamed != tail || !strings.Contains(toolOutput(follow), "advanced") {
+		t.Fatalf("waiting for the watcher did not stream its output: %q", streamed)
 	}
 	arguments := `{"shell_id":"` + launched.ShellID + `","wait":true}`
 	read := func(key string) string {
@@ -224,14 +263,13 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		text, _ := page.Stdout.Text()
 		return text
 	}
-	want := "distribution shell\nworker=" + string(pid) + "\norigin=server workspace\n"
+	want := "distribution shell\nworker=" + string(pid) + "\n" + tail
 	if got := read("first-log-read"); got != want {
 		t.Fatalf("original log = %q, want %q", got, want)
 	}
 	if got := read("repeat-log-read"); got != want {
 		t.Fatalf("reconnected client did not replay original log: %q", got)
 	}
-	prefixLength := int64(len("distribution shell\nworker=" + string(pid) + "\n"))
 	page, err := second.ReadSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref, Offset: prefixLength}, protocol.CallOptions{})
 	if err != nil || page.ShellID != ref.ShellID || page.Exit == nil || !page.Exit.Killed ||
 		page.Base64 != base64.StdEncoding.EncodeToString([]byte(want[prefixLength:])) ||

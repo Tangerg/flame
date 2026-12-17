@@ -132,6 +132,12 @@ func TestInteractiveReviewCommandBeforeExecution(t *testing.T) {
 	if strings.Contains(strings.Join(result.Rows(), "\n"), "done exit 7") {
 		t.Fatal("nonzero exit appeared successful")
 	}
+	clickTerminalLabel(t, session, result, "last result")
+	waitForVisibleTerminalText(t, session, "Reader", "first", "last result", "exit 7")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "Reading", "earlier lines")
+	writeTerminalInput(t, session, "\x1bq")
+	waitForVisibleTerminalText(t, session, "> first", "> last result", "enter send")
 	for _, block := range readPTYSession(t, connection).Transcript {
 		if tool := block.Tool; tool != nil && tool.ExitCode != nil && *tool.ExitCode == 7 && strings.Contains(tool.Output, "last result") {
 			quitInteractiveSession(t, session)
@@ -216,9 +222,13 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	checkSession(protocol.SessionApprovalModeYolo)
 	writeTerminalInput(t, session, "/always-approve\r")
 	waitForVisibleTerminalText(t, session, "Set default to Safe")
-	writeTerminalInput(t, session, "\x1b")
+	// The composer stays visible behind the confirmation. A bare Escape
+	// followed immediately by "/" can be decoded as Alt+/.
+	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "alt+p YOLO", "Ask flame")
-	writeTerminalInput(t, session, "/mode safe\r")
+	writeTerminalInput(t, session, "/mode safe")
+	waitForVisibleTerminalText(t, session, "alt+p YOLO", "/mode safe")
+	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Change Runtime approval mode", "Set default to Safe")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "alt+p Safe", "Ask flame")

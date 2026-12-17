@@ -199,17 +199,30 @@ chosen the fold state. The full reader and copy action include the entire entry.
 
 Shell calls show up to five recent lines while running and three after
 settlement. The preview combines stdout and stderr, keeps terminal colors
-and updates carriage-return progress in place. It flags nonzero exits
-and incomplete output. Expand a tool to inspect its command, requested changes,
-search hits with source locations or the requested lines of a file. Adjacent
-reads and searches share a fold. Press `v` for the complete recorded arguments,
-results and execution details. A shell process can have more output than
-Runtime has returned to the conversation.
+and updates progress in place, including tools that move up to redraw
+multiple lines. It flags nonzero exits and incomplete output. Click a
+preview line to open the output reader. On a folded command with output,
+`Alt+C` and `Alt+Q` copy or quote the decoded output available in the
+transcript, including hidden lines. A text selection takes precedence.
 
-Use `/shells` to find a background command or open a retained log larger than
-one result page. Select a command with `Enter` to read from its original log
-and follow new output until exit. Closing the reader leaves the process and
-log intact. The list belongs to the attached session on the serving Runtime.
+Expand a tool to inspect its command, requested changes,
+search hits with source locations or the requested lines of a file. Adjacent
+reads and searches share a fold. Press `v` for the full reader. A running
+or retained command opens at its output. Press `r` to inspect the recorded
+arguments, result page and execution details. If Runtime moves the command
+to the background, the open reader keeps following the same process.
+
+Use `/shells` to find background commands and retained logs in the attached
+session. The list updates while commands are running. Filter by command or
+shell ID and press `Enter` to read the original log across pages. Use `r` for
+the command, working directory and start time. Select lines and press
+`Enter` to quote them into the draft.
+
+In a retained log, `s` offers to stop a running process and keep the log.
+After exit, `d` offers to discard the retained log for all clients. Both
+actions show the target command and default to Cancel. Closing the reader
+leaves the process and log intact. After release or Runtime restart, the
+transcript reader still shows the recorded result page.
 In the shell list and reader, `Ctrl+C` backs out of the visible control
 without clearing the draft or canceling the Run.
 
@@ -239,7 +252,7 @@ The footer offers clickable actions. These keys work with either navigation mode
 | Switch between shell output and recorded tool details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
 | Find text and step through matches | `/` or `Ctrl+F`, then `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
 | Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
-| Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry. Undo the entire quote with `Ctrl+_`. A parked decision keeps the draft unavailable. |
+| Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. A parked decision keeps the draft unavailable. |
 | Copy the selection or the full text | `y` or `Alt+C`. Use `Y` or `Alt+Y` for a transcript command, path or entry IDs. |
 | Clear a selection, then close | `Esc`, `q` or `Ctrl+C` |
 

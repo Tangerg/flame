@@ -37,8 +37,15 @@ func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 		}
 		return
 	}
-	if g.Row == 0 && t.isSelected(g.Block) && t.selectedDisclosure() != disclosureFixed {
+	if !t.isSelected(g.Block) {
+		return
+	}
+	if g.Row == 0 && t.selectedDisclosure() != disclosureFixed {
 		t.toggleSelected()
+	} else if entry := t.entries[g.Block]; entry != nil && g.Row > 0 && t.openOutput != nil {
+		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() && !tool.expanded && g.Row <= len(tool.preview(&tool.rows[0])) {
+			t.openOutput(entry)
+		}
 	}
 }
 
@@ -210,6 +217,10 @@ func (t *transcriptView) selectedText() (string, error) {
 		return printableSource(block.source), nil
 	case *userMessageBlock:
 		return printableSource(block.source), nil
+	case *toolBlock:
+		if block.hasLog() && len(block.rows[0].log.lines) > 0 {
+			return block.rows[0].log.plainText(), nil
+		}
 	}
 	value, _ := t.content.Layout().BlockText(t.selectedID())
 	return strings.TrimRight(value, "\n"), nil

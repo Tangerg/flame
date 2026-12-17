@@ -9,7 +9,11 @@ import (
 	"github.com/Tangerg/oolong/ui/core/scene"
 )
 
-const readerSelect keymap.Action = "select rows"
+const (
+	readerSelect keymap.Action = "select rows"
+	stopShell    keymap.Action = "stop shell"
+	releaseShell keymap.Action = "release shell"
+)
 
 func readerKeys() *keymap.Map {
 	keys := base.DefaultScrollKeys()
@@ -17,6 +21,7 @@ func readerKeys() *keymap.Map {
 		'/': searchTranscript, 'n': nextMatch, 'N': previousMatch, 'x': clearSearch,
 		'j': base.ScrollDown, 'k': base.ScrollUp, 'g': base.ScrollTop, 'G': base.ScrollBottom,
 		'v': readerSelect, 'y': base.Copy, 'Y': copyMetadata, 'r': openSource,
+		's': stopShell, 'd': releaseShell,
 	} {
 		keys.Bind(action, input.Chord{Rune: key})
 	}
@@ -30,7 +35,7 @@ func readerKeys() *keymap.Map {
 	keys.Bind(quoteSelection, input.Alt.Rune('q'))
 	keys.Bind(base.Close, input.Chord{Code: input.Esc})
 	keys.Bind(base.Close, input.Chord{Rune: 'q'})
-	for _, action := range []keymap.Action{searchTranscript, clearSearch, readerSelect, base.Copy, copyMetadata, openSource, quoteSelection, base.Close} {
+	for _, action := range []keymap.Action{searchTranscript, clearSearch, readerSelect, base.Copy, copyMetadata, openSource, quoteSelection, base.Close, stopShell, releaseShell} {
 		keys.SetPressOnly(action, true)
 	}
 	return keys
@@ -112,8 +117,12 @@ func (r *readerPane) do(action keymap.Action) bool {
 		}
 		r.scroll.ToBottom()
 	case openSource:
-		if r.toggleSource != nil && !r.selection.Active() {
+		if r.toggleSource != nil && r.alternate != "" && !r.selection.Active() {
 			r.toggleSource()
+		}
+	case stopShell, releaseShell:
+		if !r.selection.Active() && r.shellAction == action {
+			r.confirmShell(action)
 		}
 	case base.Copy:
 		r.copy()

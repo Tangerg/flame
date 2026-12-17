@@ -88,8 +88,9 @@ discards work from a retired observation when the user switches Sessions.
   text and Markdown read the same accepted stream update. Oolong owns
   layout, logical selection endpoints, search matches and scrolling. The
   terminal queues navigation received before a scan completes and tracks
-  which folds to release when search ends. Only a reader opened from the
-  current conversation can quote into its draft. The streaming preview clips
+  which folds to release when search ends. Readers for the attached
+  conversation and its retained shells can quote into that session's draft.
+  The streaming preview clips
   rendered rows. It leaves the source available for search and the reader.
   The status link checks the displayed Run, Segment and live entry again
   before opening that entry independently of the transcript cursor.
@@ -98,12 +99,16 @@ discards work from a retired observation when the user switches Sessions.
   show requested snippets without reading the workspace. The full reader
   retains the recorded payload. Pending approval indicators come from the
   attached conversation's interrupts keyed by Run and Item.
-- [Shell logs](internal/delivery/terminal/shell_logs.go) feed Oolong's
-  incremental decoder from the running tool. The committed result replaces
-  that preview. For a retained process the [Runtime binding](internal/adapter/runtimebinding/session_shells.go)
-  follows the original byte offsets and checks the returned shell ID and
-  page boundaries. The reader owns observation until dismissal or session
-  change. Only Runtime owns the process and its log.
+- [Shell output](internal/delivery/terminal/shell_output.go) uses Oolong's
+  incremental scanner and decoder to render progress in logical rows.
+  The committed result replaces the tool preview. When it carries a shell
+  handle, the [reader](internal/delivery/terminal/shell_logs.go) follows
+  the original log from byte zero through the [Runtime binding](internal/adapter/runtimebinding/session_shells.go).
+  The binding checks the shell ID and page boundaries. The reader owns
+  observation across Run settlement until dismissal or session change.
+  Stop and release confirmations use the command from the serving Runtime
+  and address the captured session and shell ID. Runtime owns the process
+  and its log.
 - [Approval controls](internal/delivery/terminal/approval_policy.go) display
   the Runtime default and the effective mode of the attached Session. They
   read both on subscription, resync, session changes and approval changes.

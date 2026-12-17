@@ -15,12 +15,13 @@ import (
 )
 
 type readerDocument struct {
-	Title     string
-	Detail    string
-	Sections  []toolSection
-	body      grid.Drawable
-	live      bool
-	alternate string
+	Title       string
+	Detail      string
+	Sections    []toolSection
+	body        grid.Drawable
+	live        bool
+	alternate   string
+	shellAction keymap.Action
 }
 
 type readerTarget interface {
@@ -60,6 +61,8 @@ type readerPane struct {
 	detail         string
 	live           bool
 	alternate      string
+	shellAction    keymap.Action
+	confirmShell   func(keymap.Action)
 
 	openSearch   func()
 	close        func()
@@ -111,6 +114,7 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 	}
 	r.detail = strings.TrimSpace(document.Detail)
 	r.live, r.alternate = document.live, document.alternate
+	r.shellAction = document.shellAction
 	var blocks []readerSection
 	if document.body != nil {
 		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: 1}, body: document.body})
@@ -242,7 +246,7 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 	add := func(action keymap.Action, label string) {
 		key := firstKey(r.keys, action)
 		line := append(text.Of(key, r.theme.Accent), text.Of(" "+label, r.theme.Muted)...)
-		if x+line.Width()+text.Width(progress)+1 > width {
+		if x+line.Width()+2+text.Width(progress) > width {
 			return
 		}
 		area := grid.Area(x, y, line.Width(), 1)
@@ -277,13 +281,21 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 		if r.live && !r.scroll.FollowingEnd() {
 			add(base.ScrollBottom, "follow")
 		}
-		add(searchTranscript, "find")
-		add(readerSelect, "select")
-		add(base.Copy, "copy")
 	}
 	if !r.selection.Active() {
+		switch r.shellAction {
+		case stopShell:
+			add(stopShell, "stop")
+		case releaseShell:
+			add(releaseShell, "release")
+		}
 		if r.toggleSource != nil && r.alternate != "" {
 			add(openSource, r.alternate)
+		}
+		if footer.query == "" {
+			add(searchTranscript, "find")
+			add(readerSelect, "select")
+			add(base.Copy, "copy")
 		}
 		add(base.Close, "close")
 	}

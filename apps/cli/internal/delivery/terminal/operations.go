@@ -51,6 +51,7 @@ var (
 	searchOperation               = latestSlot()
 	readerSearchOperation         = latestSlot()
 	readerDocumentOperation       = latestSlot()
+	shellControlOperation         = exclusiveSlot("shell control")
 	pickerCatalogOperation        = latestSlot()
 	sessionCatalogOperation       = exclusiveSlot("session catalog read")
 	sessionPreviewOperation       = latestSlot()

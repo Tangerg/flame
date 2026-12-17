@@ -395,6 +395,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.reader = newReaderSurface(readerSurfaceConfig{
 		theme: theme, glyphs: glyphs, syntax: a.appearance.syntax, stack: &a.stack, loop: a.loop,
 		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
+		followShell: a.followShell, confirmShell: a.confirmShell,
 	})
 	a.activity.reader = a.reader
 	a.prompts = a.interruptForms(a.runs, theme, glyphs)
@@ -413,6 +414,11 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 
 func (a *app) wireTranscript(transcript *transcriptView) {
 	transcript.keys = transcriptKeys(a.settings.UI.VimMode)
+	transcript.openOutput = func(entry *transcriptEntry) {
+		if a.transcript == transcript && !a.stack.hasModal() {
+			a.readEntry(entry, readerOutput)
+		}
+	}
 	a.prompt.transcript = transcript
 	transcript.OnCopy(func(err error) {
 		if err != nil {

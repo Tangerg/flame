@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/scope/tools/fs"
@@ -252,7 +253,7 @@ func outputPageMetadata(page builtin.CommandOutputPage) []string {
 }
 
 func hasCommandOutput(call conversation.ToolCall) bool {
-	return call.Builtin() == builtin.Shell || call.Builtin() == builtin.ReadShellOutput
+	return call.Builtin().ResultShape() == extension.ResultShapeCommand
 }
 
 func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {

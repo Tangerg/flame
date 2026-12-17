@@ -34,6 +34,7 @@ type transcriptView struct {
 	clipboard        base.Clipboard
 	entries          map[base.BlockID]*transcriptEntry
 	onCopy           func(error)
+	openOutput       func(*transcriptEntry)
 	keys             *keymap.Map
 	tools            map[string]liveTool
 	textStreams      map[string]*liveText

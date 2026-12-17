@@ -126,7 +126,7 @@ func (i *interactionSession) investigateToolReceipt(ctx context.Context, tree sc
 
 func (i *interactionSession) publishToolReceipt(ctx context.Context, request scoperun.EffectRequest, owner *observedInteractionTool, capture toolCallCapture, receipt pluginsdk.ToolResult) (bool, error) {
 	result, outcomeErr := receipt.ToolOutcome()
-	projection, err := owner.projectToolResult(capture.Start.ToolName, result.Output, outcomeErr, nil)
+	projection, err := owner.projectToolResult(result.Output, outcomeErr, nil)
 	if err != nil {
 		return false, err
 	}
