@@ -19,11 +19,16 @@ const (
 	disclosureFixed entryDisclosure = iota
 	disclosureCollapsed
 	disclosureExpanded
-	// Streaming reasoning stays open until it settles or the reader chooses a fold.
+	// Automatic reasoning follows the tail. A search temporarily requires all rows.
 	disclosureStreaming
+	disclosureStreamingSearch
 	// Search releases only folds that it opened itself.
 	disclosureSearching
 )
+
+func (d entryDisclosure) automatic() bool {
+	return d == disclosureStreaming || d == disclosureStreamingSearch
+}
 
 func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 	if g.Kind != base.TranscriptClick {
@@ -114,7 +119,7 @@ func (t *transcriptView) selectedBlock() grid.Drawable {
 
 func (t *transcriptView) selectedDisclosure() entryDisclosure {
 	if entry := t.entries[t.selectedID()]; entry != nil {
-		return entry.disclosure()
+		return entry.disclosure(t.content.Layout().Width())
 	}
 	return disclosureFixed
 }

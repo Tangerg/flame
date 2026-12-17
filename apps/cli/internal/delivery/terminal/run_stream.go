@@ -229,6 +229,7 @@ func (r *runs) apply(event conversation.RunEvent) error {
 func (r *runs) applyPresentationEvent(envelope conversation.RunEvent) {
 	switch event := envelope.Event.(type) {
 	case conversation.SegmentStarted:
+		r.transcript().showPendingApprovals(r.execution.conversation.Interrupts())
 		if event.Run.Lineage.IsRoot() {
 			r.noteRootSegmentStarted(event)
 		}
@@ -243,6 +244,7 @@ func (r *runs) applyPresentationEvent(envelope conversation.RunEvent) {
 	case conversation.RunProgress:
 		r.noteProgress(envelope.RunID, event)
 	case conversation.SegmentFinished:
+		r.transcript().showPendingApprovals(r.execution.conversation.Interrupts())
 		r.noteSegmentFinished(envelope.RunID, event)
 	case conversation.BlockDelta, conversation.ToolArgumentsDelta:
 	default:

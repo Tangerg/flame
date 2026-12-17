@@ -29,7 +29,7 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 			if previous.isSelected(oldID) && previous.keepsSelection() {
 				t.content.SetCurrent(id)
 			}
-			if state := old.foldState(); state != disclosureStreaming {
+			if state := old.foldState(); !state.automatic() {
 				if current.setDisclosure(state) {
 					t.projectEntry(id)
 				}

@@ -249,13 +249,17 @@ func (a *app) OpenReader() {
 
 func (a *app) openTranscriptReader(mode readerMode) {
 	a.transcript.ensureSelection()
-	entry := a.transcript.entries[a.transcript.selectedID()]
+	a.readEntry(a.transcript.entries[a.transcript.selectedID()], mode)
+}
+
+func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	target := entry.readerTarget(a.transcript.readerWidth(), mode)
 	if target == nil {
 		a.status.note("select a readable transcript entry")
 		return
 	}
-	if a.transcript.Focused() && a.transcript.scroll.FollowingEnd() {
+	selected := a.transcript.entries[a.transcript.selectedID()] == entry
+	if selected && a.transcript.Focused() && a.transcript.scroll.FollowingEnd() {
 		a.transcript.revealSelected()
 	}
 	r := a.reader
@@ -278,7 +282,7 @@ func (a *app) openTranscriptReader(mode readerMode) {
 	if entry.stream != nil && !entry.stream.document.Snapshot().Final() {
 		r.pane.scroll.ToBottom()
 	}
-	if id, ordinal := a.transcript.currentMatchBlock(); id != 0 && a.transcript.isSelected(id) {
+	if id, ordinal := a.transcript.currentMatchBlock(); selected && id != 0 && a.transcript.isSelected(id) {
 		r.pane.Find(a.transcript.search.Query())
 		r.pane.search.step(r.pane.content, ordinal)
 	}

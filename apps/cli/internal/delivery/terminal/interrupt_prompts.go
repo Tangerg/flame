@@ -40,7 +40,6 @@ type interruptPrompts struct {
 
 	approval         *conversation.Approval
 	approvalOverride *conversation.ToolArgumentOverride
-	approvalSections []toolSection
 	approvalEditor   *contextEditorSession
 	approvalPane     approvalPane
 	approvalDialog   *base.Dialog
@@ -87,7 +86,8 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 		},
 		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
-		Where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
+		Where:  layout.Placement{Anchor: layout.Bottom, Height: 28},
+		Fit:    true,
 	})
 	return p
 }

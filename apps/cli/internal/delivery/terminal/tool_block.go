@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -21,10 +22,11 @@ const (
 )
 
 type toolRow struct {
-	call     conversation.ToolCall
-	label    string
-	sections []toolSection
-	body     []grid.Drawable
+	call             conversation.ToolCall
+	awaitingApproval bool
+	label            string
+	sections         []toolSection
+	body             kit.Stack
 }
 
 func (r *toolRow) expandable() bool {
@@ -62,7 +64,7 @@ func (t *toolBlock) add(call conversation.ToolCall) int {
 func (t *toolBlock) update(index int, call conversation.ToolCall) {
 	row := &t.rows[index]
 	row.call = call.Clone()
-	row.label = toolLabel(row.call)
+	row.label = text.Printable(toolLabel(row.call))
 	t.refresh(row)
 }
 
@@ -114,19 +116,19 @@ func (t *toolBlock) view() kit.Stack {
 	var details kit.Stack
 	if t.showingDetails() {
 		for i := range t.rows {
-			details = append(details, t.rowView(&t.rows[i], true))
+			details = append(details, t.rowView(&t.rows[i], true)...)
 		}
 	}
 	header := t.groupHeader()
 	if !t.expanded {
 		first, last := t.rows[0].label, t.rows[len(t.rows)-1].label
-		header.label += format.Separator + statusLineText(first)
+		header.label += format.Separator + first
 		if first != last {
-			header.label += "  " + t.glyphs.Ellipsis + "  " + statusLineText(last)
+			header.label += "  " + t.glyphs.Ellipsis + "  " + last
 		}
 		for i := range t.rows {
 			if call := t.rows[i].call; call.Status == conversation.ToolError {
-				header.preview = toolPreview(call)
+				header.preview = t.preview(call)
 				break
 			}
 		}
@@ -139,26 +141,51 @@ func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
 		row.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Syntax: t.syntax}, row.sections, inlineToolDetail)
 	}
 	header := t.rowHeader(row)
+	if len(t.rows) > 1 {
+		return kit.Stack{t.summary(header), kit.Indent{Body: row.body, Left: toolContentInset}, kit.Gap(1)}
+	}
 	if !open {
-		header.preview = toolPreview(row.call)
+		header.preview = t.preview(row.call)
+	} else if row.call.Builtin() == builtin.Shell && row.call.Command != "" {
+		header.label = toolKindLabel(row.call.Name, statusLineText(row.call.Summary))
 	}
 	return t.section(header, row.body, open)
 }
 
-func toolPreview(call conversation.ToolCall) string {
-	if call.Status == conversation.ToolError && call.Problem != nil {
-		return statusLineText(failure.String(call.Problem))
+func (t *toolBlock) preview(call conversation.ToolCall) kit.Stack {
+	if call.Problem != nil {
+		return kit.Stack{kit.Label{Text: statusLineText(failure.String(call.Problem)), Style: t.theme.Danger, Ellipsis: t.glyphs.Ellipsis}}
 	}
-	if call.Status != conversation.ToolRunning && call.Status != conversation.ToolError && (call.ExitCode == nil || *call.ExitCode == 0) {
-		return ""
+	if call.Status == conversation.ToolOK && call.Builtin().Category() != builtin.CategoryShell {
+		return nil
 	}
-	output := strings.TrimSpace(call.Output)
-	return statusLineText(output[strings.LastIndexAny(output, "\n\r")+1:])
+	output := strings.TrimRight(call.Output, "\r\n")
+	if strings.TrimSpace(output) == "" {
+		return nil
+	}
+	const previewRows = 3
+	lines := strings.Split(output, "\n")
+	var preview kit.Stack
+	if hidden := len(lines) - previewRows; hidden > 0 {
+		label := t.glyphs.Ellipsis + " " + countedNoun(hidden, "earlier line")
+		preview = append(preview, kit.Label{Text: label, Style: t.theme.Subtle, Ellipsis: t.glyphs.Ellipsis})
+		lines = lines[hidden:]
+	}
+	for _, line := range lines {
+		// A carriage return replaces an in-place progress report.
+		line = strings.TrimSuffix(line, "\r")
+		line = line[strings.LastIndexByte(line, '\r')+1:]
+		preview = append(preview, kit.Label{Text: text.Printable(line), Style: t.theme.Muted, Ellipsis: t.glyphs.Ellipsis})
+	}
+	return preview
+}
+
+func (t *toolBlock) summary(header toolHeader) kit.Split {
+	return kit.Split{Start: text.Of(header.label, t.theme.Strong), End: text.Of(header.status, header.style), Gap: 2, Ellipsis: t.glyphs.Ellipsis}
 }
 
 func (t *toolBlock) section(header toolHeader, details kit.Stack, open bool) kit.Stack {
-	summary := kit.Split{Start: text.Of(header.label, t.theme.Text), End: text.Of(header.status, header.style), Ellipsis: t.glyphs.Ellipsis}
-	disclosure := kit.Disclosure{Theme: t.theme, Glyphs: t.glyphs, Summary: summary, Open: open}
+	disclosure := kit.Disclosure{Theme: t.theme, Glyphs: t.glyphs, Summary: t.summary(header), Open: open}
 	if header.expandable {
 		if details == nil {
 			details = kit.Stack{}
@@ -166,17 +193,17 @@ func (t *toolBlock) section(header toolHeader, details kit.Stack, open bool) kit
 		disclosure.Details = details
 	}
 	body := kit.Stack{disclosure}
-	if header.preview != "" {
-		line := kit.Label{Text: header.preview, Style: t.theme.Muted, Ellipsis: t.glyphs.Ellipsis}
-		body = append(body, kit.Indent{Body: line, Left: toolContentInset})
+	if len(header.preview) > 0 {
+		body = append(body, kit.Indent{Body: header.preview, Left: toolContentInset})
 	}
-	return kit.Stack{kit.Indent{Body: body, Left: toolContentInset, Rule: t.glyphs.Vertical, RuleStyle: header.style}, kit.Gap(1)}
+	return append(body, kit.Gap(1))
 }
 
 type toolHeader struct {
-	label, status, preview string
-	style                  grid.Style
-	expandable             bool
+	label, status string
+	preview       kit.Stack
+	style         grid.Style
+	expandable    bool
 }
 
 func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
@@ -186,11 +213,14 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 	case conversation.ToolRunning:
 		status = t.glyphs.Marker + " running"
 		statusStyle = t.theme.Info
+		if row.awaitingApproval {
+			status, statusStyle = t.glyphs.Free+" awaiting approval", t.theme.Warning
+		}
 	case conversation.ToolOK:
 		status = t.glyphs.Taken + " done"
 		statusStyle = t.theme.Success
 	case conversation.ToolError:
-		status = t.glyphs.Taken + " error"
+		status = t.glyphs.Marker + " error"
 		statusStyle = t.theme.Danger
 	case conversation.ToolCanceled:
 		status = t.glyphs.Bullet + " canceled"
@@ -199,7 +229,18 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 		status = string(row.call.Status)
 	}
 	if row.call.ExitCode != nil && *row.call.ExitCode != 0 {
-		status += " exit " + strconv.Itoa(*row.call.ExitCode)
+		status, statusStyle = t.glyphs.Marker+" exit "+strconv.Itoa(*row.call.ExitCode), t.theme.Danger
+	}
+	if page := row.call.OutputPage; page != nil {
+		if row.call.Status == conversation.ToolOK && page.ShellID != "" && page.Status != "" && row.call.ExitCode == nil {
+			status, statusStyle = statusLineText(page.Status), t.theme.Info
+		}
+		switch {
+		case page.Dropped:
+			status, statusStyle = "incomplete · "+status, t.theme.Warning
+		case page.HasMore:
+			status = "more output · " + status
+		}
 	}
 	if row.call.Duration > 0 {
 		status += " " + format.Duration(row.call.Duration)
@@ -208,13 +249,16 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 }
 
 func (t *toolBlock) groupHeader() toolHeader {
-	var status string
 	label := fmt.Sprintf("%d resource operations", len(t.rows))
-	running, failed, canceled := 0, 0, 0
+	running, failed, canceled, waiting := 0, 0, 0, 0
 	for i := range t.rows {
 		switch t.rows[i].call.Status {
 		case conversation.ToolRunning:
-			running++
+			if t.rows[i].awaitingApproval {
+				waiting++
+			} else {
+				running++
+			}
 		case conversation.ToolError:
 			failed++
 		case conversation.ToolCanceled:
@@ -223,16 +267,23 @@ func (t *toolBlock) groupHeader() toolHeader {
 		}
 	}
 	style := t.theme.Success
-	switch {
-	case failed > 0:
-		status, style = countedNoun(failed, "error"), t.theme.Danger
-	case running > 0:
-		status, style = fmt.Sprintf("%d running", running), t.theme.Info
-	case canceled > 0:
-		status, style = fmt.Sprintf("%d canceled", canceled), t.theme.Warning
-	default:
-		status = fmt.Sprintf("%d done", len(t.rows))
+	var states []string
+	if running > 0 {
+		states, style = append(states, fmt.Sprintf("%d running", running)), t.theme.Info
 	}
+	if waiting > 0 {
+		states, style = append(states, fmt.Sprintf("%d awaiting approval", waiting)), t.theme.Warning
+	}
+	if canceled > 0 {
+		states, style = append(states, fmt.Sprintf("%d canceled", canceled)), t.theme.Warning
+	}
+	if failed > 0 {
+		states, style = append(states, countedNoun(failed, "error")), t.theme.Danger
+	}
+	if done := len(t.rows) - running - waiting - canceled - failed; done > 0 {
+		states = append(states, fmt.Sprintf("%d done", done))
+	}
+	status := strings.Join(states, format.Separator)
 	return toolHeader{label: label, status: status, style: style, expandable: t.expandable()}
 }
 
@@ -281,6 +332,9 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 		}
 		if strings.TrimSpace(value) == "" {
 			continue
+		}
+		if detail == inlineToolDetail && section.Title != contentSectionTitle && section.Language != codeLanguageBash {
+			blocks = append(blocks, kit.Label{Text: section.Title, Style: p.Theme.Muted, Ellipsis: p.Glyphs.Ellipsis})
 		}
 		switch section.Style {
 		case toolSectionParagraph:

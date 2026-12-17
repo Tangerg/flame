@@ -191,10 +191,18 @@ Undo either edit with `Ctrl+_`. The lower edge of the composer also offers
 actions for the selected entry. Quoting and reusing text are unavailable
 while a decision is parked.
 
-Sent prompts over six lines start folded. Reasoning opens during streaming
-and folds on completion unless you are reading, searching or have chosen
-the fold state. The full reader and copy action include the entire entry.
-Collapsed tools can show the latest output while running or a failure detail.
+Sent prompts over six lines start folded. Streaming reasoning shows the
+latest five rows after wrapping. Expand the entry to read from the start.
+Reasoning folds on completion unless you are reading, searching or have
+chosen the fold state. The full reader and copy action include the entire entry.
+
+Collapsed shell calls show the last three output lines and flag nonzero exits
+or incomplete output. Expand a tool to inspect its command, requested changes,
+search hits with source locations or the requested lines of a file. Adjacent
+reads and searches share a fold. Press `v` for the complete recorded arguments,
+results and execution details. A shell process can have more output than
+Runtime has returned to the conversation.
+
 `Ctrl+F` opens search and temporarily reveals folded prompts and reasoning.
 `F3` and `Shift+F3` or the controls above the draft move between matches
 and select the matching entry. Reopen search to edit the query. `Esc` or
@@ -205,6 +213,9 @@ the clear control ends the search and restores folds you left untouched.
 #### Full reader
 
 Open the matching entry with `v` to continue a search in the reader.
+With mouse support and enough space, click `[live]` or the tool count beside
+`[stop]` to open the latest active entry without leaving your draft or moving
+the transcript selection.
 The reader follows incoming text and tool output. Scroll up to read earlier
 lines and press `End` to follow the end again. While text is selected,
 new output waits behind a `paused` indicator. Clear the selection to catch up.
@@ -297,16 +308,23 @@ text. Press `Enter` to submit the step. Groups still require a final review.
 
 When Runtime flags a catastrophic command, the form starts on Deny once,
 even if you configured a broader remember scope. You can change the choice.
+The approval opens across the bottom of the terminal and shows the
+command or proposed changes above the decision.
+Use `PageUp` / `PageDown` or `Ctrl+Home` / `Ctrl+End` to scroll the preview
+without moving the choice. The heading shows the selected decision and scope.
 On an approval choice, `Left` and `Right` narrow or widen the scope within
 the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
-review the replacement before deciding. `Tab` focuses denial feedback.
+compare the replacement with the original. Press `Ctrl+R` on a choice to
+restore the original arguments and default choice. Neither action submits
+the decision. `Tab` focuses denial feedback.
 Typing ordinary text on a Deny row also starts feedback. Use `Tab` first
 for a leading shortcut character. `Ctrl+C` on the approval form denies once
 with the current feedback. In the argument editor or a mode confirmation,
 it closes that layer and leaves the approval pending.
 
 At the first approval or question, `Esc` lets you read the conversation while
-the decision stays pending. Press `Tab` or `Space` to resume the same field.
+the decision stays pending. Press `Tab` or `Space`, or click the waiting
+request above the shortcuts, to resume the same field.
 Submitting the decision resumes following the latest output.
 Later steps use `Esc` to go back. During generation, `Esc` leaves the Run active.
 `Ctrl+C` clears an ordinary draft to history first. With an empty composer it

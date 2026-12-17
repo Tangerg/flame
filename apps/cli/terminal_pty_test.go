@@ -583,6 +583,41 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveStreamingReasoningKeepsEarlierEvidenceAccessible(t *testing.T) {
+	resume := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 52, Rows: 20}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	const prompt = "trace a long investigation"
+	writeTerminalInput(t, session, prompt+"\r")
+	waitForVisibleTerminalText(t, session, prompt, "latest 5/", "Inspecting", "enter queue")
+	writeTerminalInput(t, session, "draft")
+	screen := waitForVisibleTerminalText(t, session, "draft", "[live]")
+	clickTerminalLabel(t, session, screen, "[live]")
+	waitForVisibleTerminalText(t, session, "Reader", "Inspecting", "100%")
+	writeTerminalInput(t, session, "\x1b[H")
+	waitForVisibleTerminalText(t, session, "Reader", "Initial evidence")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "latest 5/", "draft", "enter queue")
+	writeTerminalInput(t, session, "\x06")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript")
+	writeTerminalInput(t, session, "evidence\r")
+	waitForVisibleTerminalText(t, session, "Initial evidence", "1/1")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "latest 5/", "Inspecting", "draft")
+	writeTerminalInput(t, session, "\t\x1b[C")
+	waitForVisibleTerminalText(t, session, "Initial evidence", "left collapse")
+	writeTerminalInput(t, session, "\x1b[D")
+	waitForVisibleTerminalText(t, session, "collapsed", "right expand")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "complete", "All clear", "collapsed", "draft")
+	writeTerminalInput(t, session, "v")
+	waitForVisibleTerminalText(t, session, "Reader", "Initial evidence")
+	writeTerminalInput(t, session, "\x1b[F")
+	waitForVisibleTerminalText(t, session, "Inspecting the changes")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))

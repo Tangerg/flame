@@ -86,7 +86,7 @@ func toggleAll[T grid.Drawable](t *transcriptView) entryDisclosure {
 		if _, ok := entry.content.(T); !ok {
 			continue
 		}
-		switch entry.disclosure() {
+		switch entry.disclosure(t.content.Layout().Width()) {
 		case disclosureFixed:
 			continue
 		case disclosureCollapsed:
@@ -157,6 +157,9 @@ func (t *transcriptView) Draw(frame scene.Frame) {
 }
 
 func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
+	if !t.keepsSelection() {
+		return
+	}
 	id, current := t.content.Current()
 	if !current {
 		return

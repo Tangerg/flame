@@ -82,6 +82,12 @@ func (e *transcriptEntry) searchFolds(active bool) bool {
 	switch e.content.(type) {
 	case *markdownBlock, *userMessageBlock:
 		state := e.foldState()
+		if active && state == disclosureStreaming {
+			return e.setDisclosure(disclosureStreamingSearch)
+		}
+		if !active && state == disclosureStreamingSearch {
+			return e.setDisclosure(disclosureStreaming)
+		}
 		if active && state == disclosureCollapsed {
 			return e.setDisclosure(disclosureSearching)
 		}

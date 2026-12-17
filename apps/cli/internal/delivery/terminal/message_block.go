@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -96,6 +97,7 @@ type markdownBlock struct {
 	theme      kit.Theme
 	speaker    string
 	details    entryDisclosure
+	streaming  bool
 	doc        *markdown.Snapshot
 	source     string
 	render     markdown.IncrementalRenderer
@@ -130,19 +132,70 @@ func (m *markdownBlock) heading() text.Line {
 	if m.details != disclosureFixed {
 		return text.Of(m.glyphs.Expanded+" "+m.speaker, m.theme.Muted)
 	}
-	return append(text.Of(m.glyphs.Taken+" ", m.theme.Accent), text.Of(m.speaker, m.theme.Heading)...)
+	mark := m.glyphs.Taken
+	if m.streaming {
+		mark = m.glyphs.Marker
+	}
+	return append(text.Of(mark+" ", m.theme.Accent), text.Of(m.speaker, m.theme.Heading)...)
 }
 
 func (m *markdownBlock) report(err error) {
 	m.diagnostic = errors.Join(m.diagnostic, err)
 }
 
-func (m *markdownBlock) view() kit.Stack {
-	heading := kit.Split{Start: m.heading()}
+const reasoningPreviewRows = 5
+
+func (m *markdownBlock) insetBody() kit.Indent {
+	body := kit.Indent{Body: m.body(), Left: 2}
+	if m.details != disclosureFixed {
+		body.Rule, body.RuleStyle = m.glyphs.Vertical, m.theme.Divider
+	}
+	return body
+}
+
+func (m *markdownBlock) previewRows(width int) int {
+	if m.details == disclosureStreaming {
+		if rows := m.insetBody().HeightForWidth(width); rows > reasoningPreviewRows {
+			return rows
+		}
+	}
+	return 0
+}
+
+func (m *markdownBlock) view(width int) kit.Stack {
+	heading := kit.Split{Start: m.heading(), Ellipsis: m.glyphs.Ellipsis}
 	if m.details == disclosureCollapsed {
 		return kit.Stack{heading}
 	}
-	return kit.Stack{heading, kit.Indent{Body: m.body(), Left: 2}, kit.Gap(1)}
+	if rows := m.previewRows(width); rows > 0 {
+		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.glyphs.Collapsed, m.speaker, reasoningPreviewRows, rows)
+		heading.Start = text.Of(label, m.theme.Muted)
+		return kit.Stack{heading, reasoningTail{body: m.insetBody(), rows: rows}, kit.Gap(1)}
+	}
+	return kit.Stack{heading, m.insetBody(), kit.Gap(1)}
+}
+
+// Clip the rendered Markdown, not its source. A soft wrap at the top of the
+// preview must not join selected text to the heading.
+type reasoningTail struct {
+	body kit.Indent
+	rows int
+}
+
+func (r reasoningTail) HeightForWidth(int) int { return reasoningPreviewRows }
+
+func (r reasoningTail) Draw(view grid.View) {
+	width, _ := view.Size()
+	r.body.Draw(view.Sub(grid.Area(0, reasoningPreviewRows-r.rows, width, r.rows)))
+}
+
+func (r reasoningTail) Rows(width int) []text.Row {
+	rows := r.body.Rows(width)
+	tail := rows[max(0, len(rows)-reasoningPreviewRows):]
+	if len(tail) > 0 {
+		tail[0].Joined, tail[0].Gap = false, ""
+	}
+	return tail
 }
 
 func (m *markdownBlock) body() kit.Stack {
@@ -160,9 +213,12 @@ func (m *markdownBlock) body() kit.Stack {
 	return blocks
 }
 
-func (m *markdownBlock) HeightForWidth(width int) int { return m.view().HeightForWidth(width) }
-func (m *markdownBlock) Draw(view grid.View)          { m.view().Draw(view) }
-func (m *markdownBlock) Rows(width int) []text.Row    { return m.view().Rows(width) }
+func (m *markdownBlock) HeightForWidth(width int) int { return m.view(width).HeightForWidth(width) }
+func (m *markdownBlock) Draw(view grid.View) {
+	width, _ := view.Size()
+	m.view(width).Draw(view)
+}
+func (m *markdownBlock) Rows(width int) []text.Row { return m.view(width).Rows(width) }
 
 func markdownLook(theme kit.Theme, locale string, syntax highlight.Renderer) markdown.Look {
 	look := markdown.Look{

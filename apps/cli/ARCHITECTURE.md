@@ -89,13 +89,22 @@ discards work from a retired observation when the user switches Sessions.
   layout, logical selection endpoints, search matches and scrolling. The
   terminal queues navigation received before a scan completes and tracks
   which folds to release when search ends. Only a reader opened from the
-  current conversation can quote into its draft.
+  current conversation can quote into its draft. The streaming preview clips
+  rendered rows. It leaves the source available for search and the reader.
+  The status link checks the displayed Run, Segment and live entry again
+  before opening that entry independently of the transcript cursor.
+- [Tool presentation](internal/delivery/terminal/tool_presentation.go) uses
+  built-in request and result types for inline summaries. Edit previews
+  show requested snippets without reading the workspace. The full reader
+  retains the recorded payload. Pending approval indicators come from the
+  attached conversation's interrupts keyed by Run and Item.
 - [Approval controls](internal/delivery/terminal/approval_policy.go) display
   the Runtime default and the effective mode of the attached Session. They
   read both on subscription, resync, session changes and approval changes.
   Only Runtime can enter or exit Plan or persist a default or rule. The
-  approval form holds the choice and feedback until submission. A rule
-  deletion carries the decision seen during review.
+  approval form holds the choice, feedback and argument override until
+  submission. Preview scrolling and restoring the original arguments leave
+  the interrupt open. A rule deletion carries the decision seen during review.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the
   current transcript because a refresh can reuse local block IDs.

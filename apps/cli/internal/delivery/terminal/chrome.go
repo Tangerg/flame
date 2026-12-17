@@ -372,9 +372,10 @@ func (s *statusView) Reset() {
 
 func (a *app) statusPanel() scene.Element {
 	type statusFrame struct {
-		session      *sessionContextLease
-		run, segment string
-		stop, usage  image.Rectangle
+		session           *sessionContextLease
+		run, segment      string
+		entry             *transcriptEntry
+		stop, live, usage image.Rectangle
 	}
 	var shown scene.Snapshot[statusFrame]
 	canStop := func() bool {
@@ -392,6 +393,12 @@ func (a *app) statusPanel() scene.Element {
 				panel.stop = grid.Area(w-len(label), 0, len(label), 1)
 				frame.Text(panel.stop.Min.X, 0, label, a.status.theme.Danger)
 				w = panel.stop.Min.X - 2
+				if entry, link := a.transcript.liveEntry(); entry != nil && w >= len(link)+24 {
+					panel.entry = entry
+					panel.live = grid.Area(w-len(link), 0, len(link), 1)
+					frame.Text(panel.live.Min.X, 0, link, a.status.theme.Accent)
+					w = panel.live.Min.X - 2
+				}
 			}
 			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)))
 			shown.Stage(frame, panel)
@@ -405,15 +412,21 @@ func (a *app) statusPanel() scene.Element {
 			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() != nil {
 				return event.Result(true)
 			}
-			switch {
-			case mouse.Pos.In(panel.stop):
-				// A queued turn may have started since this button was drawn.
-				current := a.runs.conversation()
-				if canStop() && panel.run == current.RunID() && panel.segment == current.SegmentID() {
-					a.runs.cancel()
-				}
-			case mouse.Pos.In(panel.usage):
+			if mouse.Pos.In(panel.usage) {
 				a.runCommand("usage", "", func() {})
+				return event.Result(true)
+			}
+			// A queued turn may have started since these buttons were drawn.
+			current := a.runs.conversation()
+			if canStop() && panel.run == current.RunID() && panel.segment == current.SegmentID() {
+				switch {
+				case mouse.Pos.In(panel.stop):
+					a.runs.cancel()
+				case mouse.Pos.In(panel.live):
+					if entry, _ := a.transcript.liveEntry(); entry == panel.entry {
+						a.readEntry(entry, readerRendered)
+					}
+				}
 			}
 			return event.Result(true)
 		},
@@ -461,8 +474,13 @@ func (s *statusView) draw(view grid.View) image.Rectangle {
 		style = s.theme.Danger
 	}
 	left := statusLineText(s.doing)
-	if s.outcome.Status != "" {
+	switch s.outcome.Status {
+	case runoutcome.Completed:
 		left = s.glyphs.Taken + " " + left
+	case runoutcome.Canceled, runoutcome.TimedOut:
+		left = s.glyphs.Free + " " + left
+	case runoutcome.Failed, runoutcome.Lost:
+		left = "! " + left
 	}
 	usage, compact, context := format.Usage(s.usage), compactUsageLabel(s.usage), contextLabel(s.contextTokens)
 	var right string

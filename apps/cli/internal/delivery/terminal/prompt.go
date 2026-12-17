@@ -133,10 +133,10 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	case box.Title != "":
 	case p.notice != "":
 		box.Title = p.notice
-	case parked != nil:
-		box.Title, box.Theme.Border = "Waiting for you", p.theme.Warning
 	case p.transcript.search.Query() != "":
 		showSearch = true
+	case parked != nil:
+		box.Title, box.Theme.Border = "Waiting for you", p.theme.Warning
 	case p.transcript.Focused() && p.transcript.selectedID() != 0:
 		t := p.transcript
 		box.Title = fmt.Sprintf("Reading %d/%d", t.content.BlockIndex(t.selectedID())+1, t.content.Len())
@@ -165,6 +165,14 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		if parked == p.interrupts.questionDialog {
 			_, field, _ := p.interrupts.questionnaire.Current()
 			label = field.Prompt
+		} else if p.interrupts.approvalOverride != nil {
+			label += " · edited arguments"
+		} else if call := p.interrupts.approval.Tool; call != nil {
+			if call.Command != "" {
+				label += " · " + toolLabel(*call)
+			} else if call.Path != "" {
+				label += " · " + call.Path
+			}
 		}
 		kit.Label{Text: statusLineText(label), Style: p.theme.Strong, Ellipsis: box.Glyphs.Ellipsis}.Draw(inner)
 	}
@@ -177,6 +185,7 @@ type footerControl struct {
 
 type promptFooter struct {
 	entry    *transcriptEntry
+	parked   *base.Dialog
 	query    string
 	controls []footerControl
 }
@@ -204,7 +213,15 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 		footer.controls = append(footer.controls, footerControl{action: action, area: area})
 		left = area.Max.X + 1
 	}
-	parked := p.interrupts.parked() != nil
+	footer.parked = p.interrupts.parked()
+	parked := footer.parked != nil
+	if parked {
+		start := 0
+		if showSearch {
+			start = 1
+		}
+		footer.controls = append(footer.controls, footerControl{action: transcriptPrompt, area: grid.Area(0, start, width, height-2-start)})
+	}
 	t := p.transcript
 	if showSearch {
 		row = 0
@@ -289,6 +306,12 @@ func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
 		for _, control := range footer.controls {
 			if !mouse.Pos.In(control.area) {
 				continue
+			}
+			if control.action == transcriptPrompt {
+				if footer.parked == p.interrupts.parked() {
+					p.interrupts.returnToForm(footer.parked)
+				}
+				return event.Result(true)
 			}
 			if control.area.Min.Y == 0 && footer.query != p.transcript.search.Query() {
 				return event.Result(true)

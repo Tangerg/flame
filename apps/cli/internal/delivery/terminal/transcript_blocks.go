@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 )
 
@@ -86,7 +87,39 @@ func (t *transcriptView) sealToolGroup() {
 	}
 }
 
+func (t *transcriptView) showPendingApprovals(interrupts []conversation.Interrupt) {
+	pending := make(map[string]bool, len(interrupts))
+	for _, interrupt := range interrupts {
+		if approval, ok := interrupt.(conversation.Approval); ok {
+			pending[conversation.BlockKey(approval.RunID, approval.ItemID)] = true
+		}
+	}
+	for key, live := range t.tools {
+		row := &live.block.rows[live.index]
+		if row.awaitingApproval != pending[key] {
+			row.awaitingApproval = pending[key]
+			live.block.refresh(row)
+			t.projectEntry(live.id)
+		}
+	}
+}
+
 func (t *transcriptView) SealToolGroups() { t.sealToolGroup() }
+
+func (t *transcriptView) liveEntry() (*transcriptEntry, string) {
+	var latest base.BlockID
+	label := "[live]"
+	for _, stream := range t.textStreams {
+		latest = max(latest, stream.id)
+	}
+	for _, tool := range t.tools {
+		if tool.id > latest {
+			latest = tool.id
+			label = "[" + countedNoun(len(t.tools), "tool") + "]"
+		}
+	}
+	return t.entries[latest], label
+}
 
 func (t *transcriptView) present(block conversation.Block) ([]grid.Drawable, error) {
 	presentation := t.blockPresentation()

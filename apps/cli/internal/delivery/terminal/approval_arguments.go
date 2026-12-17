@@ -1,6 +1,9 @@
 package terminal
 
-import "github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+import (
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+)
 
 func (p *interruptPrompts) openApprovalArgumentEditor() {
 	if p.approval == nil {
@@ -19,15 +22,7 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 			}
 			if complete(nil) {
 				p.approvalEditor = nil
-				p.approvalOverride = override
-				p.setApprovalPreview(p.approvalPreviewSections())
-				p.setApprovalForm(p.defaultApprovalAction(), p.approvalPane.reason.Text())
-				if p.approvalPane.form != nil {
-					if err := p.approvalPane.form.Element().RequestFocusFirst(); err != nil {
-						p.run.message("could not focus the updated decision: " + err.Error())
-					}
-				}
-				p.approvalDialog.SetDescription("Arguments edited · choose how to proceed")
+				p.reviewArguments(override)
 			}
 			return nil
 		},
@@ -35,12 +30,36 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 	})
 }
 
-func (p *interruptPrompts) approvalPreviewSections() []toolSection {
-	sections := p.approvalSections
-	if p.approvalOverride == nil {
-		return sections
+func (p *interruptPrompts) reviewArguments(override *conversation.ToolArgumentOverride) {
+	p.approvalOverride = override
+	p.setApprovalPreview(p.approvalPreviewSections())
+	p.setApprovalForm(p.defaultApprovalAction(), p.approvalPane.reason.Text())
+	if err := p.approvalPane.form.Element().RequestFocusFirst(); err != nil {
+		p.run.message("could not focus the updated decision: " + err.Error())
 	}
-	return append([]toolSection{jsonSection("Edited arguments · one-shot", p.editableApprovalArguments())}, sections...)
+	description := p.approval.Title
+	if override != nil {
+		description = "Arguments edited · choose how to proceed"
+	}
+	p.approvalDialog.SetDescription(description)
+}
+
+func (p *interruptPrompts) approvalPreviewSections() []toolSection {
+	call := *p.approval.Tool
+	original := toolSections(call, fullToolDetail)
+	if p.approvalOverride == nil {
+		return original
+	}
+	for i := range original {
+		original[i].Title = "Original" + format.Separator + original[i].Title
+	}
+	var edited []toolSection
+	if preview, ok := invocationPreview(call.Builtin(), p.approvalOverride.JSON()); ok {
+		preview.Title = "Edited" + format.Separator + preview.Title
+		edited = append(edited, preview)
+	}
+	edited = append(edited, jsonSection("Edited arguments · one-shot", p.editableApprovalArguments()))
+	return append(edited, original...)
 }
 
 func (p *interruptPrompts) dismissApprovalEditor() {

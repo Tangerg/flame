@@ -23,9 +23,12 @@ type transcriptEntry struct {
 	origin  entryOrigin
 }
 
-func (e *transcriptEntry) disclosure() entryDisclosure {
+func (e *transcriptEntry) disclosure(width int) entryDisclosure {
 	state := e.foldState()
-	if state == disclosureStreaming || state == disclosureSearching {
+	if block, ok := e.content.(*markdownBlock); ok && block.previewRows(max(1, width-e.body(width).Left)) > 0 {
+		return disclosureCollapsed
+	}
+	if state.automatic() || state == disclosureSearching {
 		return disclosureExpanded
 	}
 	return state
