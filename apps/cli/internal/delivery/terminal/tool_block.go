@@ -313,7 +313,7 @@ func (t *toolBlock) groupHeader() toolHeader {
 }
 
 func (t *toolBlock) hasLog() bool {
-	return len(t.rows) == 1 && t.rows[0].log != nil && !t.rows[0].awaitingApproval
+	return len(t.rows) == 1 && t.rows[0].log != nil
 }
 
 func (t *toolBlock) retainedCommand() *conversation.ToolCall {

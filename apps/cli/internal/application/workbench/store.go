@@ -70,6 +70,8 @@ func (s Stash) Draft() Draft {
 type DraftSelection struct {
 	Anchor DraftPoint `json:"anchor"`
 	Cursor DraftPoint `json:"cursor"`
+	// A soft wrap can share one byte offset between a row end and the next row start.
+	PreferRowEnd bool `json:"preferRowEnd,omitzero"`
 }
 
 type DraftPoint struct {

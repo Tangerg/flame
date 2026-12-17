@@ -106,6 +106,15 @@ Both `/` and the command palette show the configured shortcuts.
 | Review the Runtime approval mode | `Alt+P`, `/mode` or `/approval` |
 | Start a new Session | Press `Ctrl+N` twice |
 
+The composer selects a combined character or emoji as one unit. When a wide
+character wraps, moving vertically or dragging to the end of the previous
+row keeps the caret there, even after a dialog, undo or draft restore.
+When you narrow the window, the up and down arrows stay within the new
+width and remember your previous column for when you widen it again.
+With `NO_COLOR` set to a nonempty value, reverse video marks the selection.
+Older terminals can show only part of a compound emoji. Editing, copying
+from the composer and sending use the original text.
+
 Click the approval mode, model, attachment control, Multiline label or latest hint on
 the bottom edge of the composer to use that action.
 Terminals that forward the Super modifier also support macOS-style `Cmd+A`,
@@ -231,7 +240,8 @@ Expand a tool to inspect its command, requested changes,
 search hits with source locations or the requested lines of a file. Adjacent
 reads and searches share a fold. Press `v` for the full reader. A running
 or retained command opens at its output. Press `r` to inspect the recorded
-arguments, result page and execution details. If Runtime moves the command
+arguments, result page and execution details. Pressing `F9` just after
+approval follows the output as soon as the command starts. If Runtime moves the command
 to the background, the open reader keeps following the same process.
 
 Click the running shell count in the status bar or use `/shells` to find

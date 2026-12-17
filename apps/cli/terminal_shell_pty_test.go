@@ -116,6 +116,48 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	t.Fatal("approved shell result missing from the conversation")
 }
 
+func TestInteractiveLiveOutputDuringApprovalDelivery(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	target, err := url.Parse(hosted.endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keep the command pending until the user has opened the live reader.
+	resume := make(chan struct{})
+	proxy := httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) }}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Header.Get("X-Method") == "runs.resume" {
+			select {
+			case <-req.Context().Done():
+				return
+			case <-resume:
+			}
+		}
+		proxy.ServeHTTP(w, req)
+	}))
+	t.Cleanup(server.Close)
+	hosted.endpoint = server.URL
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "exercise the shell branch\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Run contract checks", "1. Allow once")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "f9 live", "enter queue")
+	writeTerminalInput(t, session, "校对 e\u0301 ▪️ 🧑‍💻\x1b[1;2D")
+	waitForVisibleTerminalText(t, session, "esc deselect")
+	writeTerminalInput(t, session, "\x1b[20~")
+	waitForVisibleTerminalText(t, session, "Reader", "awaiting approval")
+	close(resume)
+	waitForVisibleTerminalText(t, session, "Reader", "original", "done", "r details")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "Arguments", "printf original", "r output")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "校对 e\u0301 ▪️ 🧑‍💻", "esc deselect")
+	writeTerminalInput(t, session, "OK")
+	waitForVisibleTerminalText(t, session, "校对 e\u0301 ▪️ OK", "enter send")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	// Drop only the reader's first connection, leaving the Run and the
