@@ -19,6 +19,7 @@ import {
   Icon,
   isImeKey,
   LightboxDialog,
+  ScrollFrame,
   scrollReaderWithForeignSelection,
   scrollReaderWithLocalArrow,
   Tooltip,
@@ -54,22 +55,45 @@ function bodyViewport(table: HTMLTableElement, viewport: HTMLElement) {
   };
 }
 
-function firstVisibleBodyRow(table: HTMLTableElement | null): BodyRowAnchor | null {
+function visibleBodyRows(table: HTMLTableElement | null) {
   const viewport = table?.parentElement;
-  if (!table || !viewport || viewport.scrollTop <= 0) return null;
+  if (!table || !viewport || viewport.scrollHeight <= viewport.clientHeight) return null;
 
   const { top, bottom } = bodyViewport(table, viewport);
   if (top >= bottom) return null;
 
-  for (const body of table.tBodies) {
-    for (const row of body.rows) {
-      const bounds = row.getBoundingClientRect();
-      if (bounds.height > 0 && bounds.bottom > top && bounds.top < bottom) {
-        return { row, inset: Math.max(0, top - bounds.top) };
-      }
+  const rows = table.rows;
+  const start = table.tHead?.rows.length ?? 0;
+  const end = rows.length - (table.tFoot?.rows.length ?? 0);
+  if (start >= end) return null;
+  // Cells can wrap. Locate each boundary by position without walking every
+  // preceding row on each frame of a drag.
+  const rowAt = (y: number) => {
+    let low = start;
+    let high = end - 1;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (rows[mid]!.getBoundingClientRect().bottom <= y) low = mid + 1;
+      else high = mid;
     }
-  }
-  return null;
+    return low;
+  };
+
+  // Sample one line inside each edge so a sliver of padding doesn't count.
+  // The expanded view starts at that same row. Resize keeps the exact inset.
+  const edge = Math.min((bottom - top) / 2, parseFloat(getComputedStyle(table).lineHeight));
+  const previewRow = rowAt(top + edge);
+  const first = previewRow - start + 1;
+  const last = rowAt(bottom - edge) - start + 1;
+  const row = rows[rowAt(top)]!;
+  return {
+    previewRow,
+    range: first === last ? String(first) : `${first}–${last}`,
+    anchor:
+      viewport.scrollTop > 0
+        ? { row, inset: Math.max(0, top - row.getBoundingClientRect().top) }
+        : null,
+  };
 }
 
 function anchoredScrollTop(
@@ -165,7 +189,7 @@ function revealedFocusTop(
   return min <= max ? Math.max(min, Math.min(max, plannedTop)) : plannedTop;
 }
 
-function trackTableScroll(viewport: HTMLElement) {
+function trackTableScroll(viewport: HTMLElement, showRange: (range: string) => void) {
   const direction = getComputedStyle(viewport).direction === "rtl" ? -1 : 1;
   let clientWidth = viewport.clientWidth;
   let scrollWidth = viewport.scrollWidth;
@@ -174,27 +198,22 @@ function trackTableScroll(viewport: HTMLElement) {
   let observedLeft = viewport.scrollLeft;
   let observedTop = viewport.scrollTop;
   let atEnd = false;
-  let anchor = firstVisibleBodyRow(inlineTable(viewport));
+  const readRows = (table: HTMLTableElement | null) => {
+    const rows = visibleBodyRows(table);
+    showRange(rows?.range ?? "");
+    return rows?.anchor ?? null;
+  };
+  let anchor = readRows(inlineTable(viewport));
   let focused = visibleCellFocus(viewport, inlineTable(viewport));
   const currentWidth = () =>
     viewport.clientWidth === clientWidth && viewport.scrollWidth === scrollWidth;
   const currentHeight = () =>
     viewport.clientHeight === clientHeight && viewport.scrollHeight === scrollHeight;
 
-  const showOverflow = (left: number) => {
-    const extent = Math.max(0, scrollWidth - clientWidth);
-    const offset = Math.min(extent, Math.max(0, direction * left));
-    const before = offset > 1;
-    const after = extent - offset > 1;
-    viewport.toggleAttribute("data-more-left", direction === 1 ? before : after);
-    viewport.toggleAttribute("data-more-right", direction === 1 ? after : before);
-  };
-  showOverflow(observedLeft);
   const onScroll = () => {
     // Native clamping can dispatch scroll before the new layout is observed.
     if (clientWidth <= 0 || !currentWidth()) return;
     const left = viewport.scrollLeft;
-    if (left !== observedLeft) showOverflow(left);
     if (scrollWidth > clientWidth + 1) {
       atEnd = direction * left >= scrollWidth - clientWidth - 1;
     }
@@ -203,7 +222,7 @@ function trackTableScroll(viewport: HTMLElement) {
     if (left === observedLeft && top === observedTop) return;
 
     const table = inlineTable(viewport);
-    if (top !== observedTop) anchor = firstVisibleBodyRow(table);
+    if (top !== observedTop) anchor = readRows(table);
     focused = visibleCellFocus(viewport, table);
     observedLeft = left;
     observedTop = top;
@@ -227,7 +246,7 @@ function trackTableScroll(viewport: HTMLElement) {
   const anchoredTop = (table: HTMLTableElement | null, currentTop: number) => {
     if (table && anchor && table.contains(anchor.row))
       return anchoredScrollTop(viewport, table, anchor) ?? currentTop;
-    anchor = firstVisibleBodyRow(table);
+    anchor = visibleBodyRows(table)?.anchor ?? null;
     return currentTop;
   };
   const focusRevealingTop = (table: HTMLTableElement | null, plannedTop: number) => {
@@ -270,11 +289,9 @@ function trackTableScroll(viewport: HTMLElement) {
       // Keep the row and focused control through our own scroll and native clamp.
       observedLeft = viewport.scrollLeft;
       observedTop = viewport.scrollTop;
-      if (widthChanged) showOverflow(observedLeft);
+      readRows(table);
     },
     disconnect() {
-      viewport.removeAttribute("data-more-left");
-      viewport.removeAttribute("data-more-right");
       viewport.removeEventListener("scroll", onScroll);
       viewport.removeEventListener("focusin", onFocusIn);
       viewport.removeEventListener("focusout", onFocusOut);
@@ -340,7 +357,9 @@ function previewColumnOffset(
 export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props) {
   const t = useT();
   const visible = useContentVisible();
-  const { props: scroll, vertical } = useScrollReach(visible ? trackTableScroll : undefined);
+  const [range, setRange] = useState("");
+  const track = useCallback((node: HTMLElement) => trackTableScroll(node, setRange), []);
+  const { props: scroll, vertical } = useScrollReach(visible ? track : undefined);
   const reachable = scroll.tabIndex === 0;
   const hasClippedRows = vertical && bodyRowCount > 0;
   const rowCountId = useId();
@@ -419,7 +438,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
     const table = tableRef.current;
     pendingPreview.current = open
       ? {
-          rowIndex: firstVisibleBodyRow(table)?.row.rowIndex ?? null,
+          rowIndex: visibleBodyRows(table)?.previewRow ?? null,
           headerIndex: trailingVisibleHeaderIndex(table),
         }
       : null;
@@ -456,8 +475,14 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
         data-markdown-copy="exclude"
       >
         {hasClippedRows && (
-          <span id={rowCountId} className="md-table-row-count">
-            {t("message.table.rows", { count: bodyRowCount })}
+          <span className="md-table-row-count">
+            <span id={rowCountId} className="sr-only">
+              {t("message.table.rows", { count: bodyRowCount })}
+            </span>
+            <bdi aria-hidden="true" dir="ltr">
+              {range && `${range} / `}
+              {bodyRowCount}
+            </bdi>
           </span>
         )}
         <LightboxDialog
@@ -516,8 +541,10 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
           write={writeTable}
         />
       </div>
-      <div
+      <ScrollFrame
         {...scroll}
+        pinnedHeader
+        contentElement={<table ref={tableRef} dir="auto" data-slot="prose-table" />}
         className="md-table-scroller"
         role={reachable ? "region" : undefined}
         aria-label={reachable ? t("message.table.content") : undefined}
@@ -530,10 +557,8 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
           scrollReaderWithLocalArrow(event);
         }}
       >
-        <table ref={tableRef} dir="auto" data-slot="prose-table">
-          {children}
-        </table>
-      </div>
+        {children}
+      </ScrollFrame>
     </div>
   );
 }

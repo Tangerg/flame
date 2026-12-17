@@ -159,22 +159,11 @@
 .md-table-scroller > table > :is(thead, tbody, tfoot) > tr > :is(th, td) {
   padding: 0.5em;
 }
-@media (forced-colors: none) {
-  .md-table-scroller:is([data-more-left], [data-more-right]):not(:focus-within) {
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      #000 var(--table-fade-left, 0px),
-      #000 calc(100% - var(--table-fade-right, 0px)),
-      transparent
-    );
-  }
-  .md-table-scroller[data-more-left] {
-    --table-fade-left: calc(var(--spacing) * 4);
-  }
-  .md-table-scroller[data-more-right] {
-    --table-fade-right: calc(var(--spacing) * 4);
-  }
+.md-table-scroller[data-has-overflow-y] > table > :is(thead, tbody, tfoot) > tr > :last-child {
+  padding-inline-end: 1em;
+}
+.md-table-scroller[data-has-overflow-x] > table > tbody > tr:last-child > td {
+  padding-block-end: 1em;
 }
 :is(.md-table-scroller, .md-table-preview)
   > table
@@ -238,29 +227,29 @@
 .md-table-scroller > table > thead {
   background-color: var(--color-canvas);
 }
+@media (forced-colors: none) {
+  /* WebKit counts a protruding header pseudo-element in the scroll height. */
+  .md-table-scroller[data-overflow-y-start] > table > thead {
+    box-shadow: 0 7px 7px -3px var(--color-canvas);
+  }
+}
 .md-table-preview > table > thead {
   background-color: var(--overlay);
 }
 
-.md-table-scroller,
 .md .katex-display,
-[data-slot="code-body"],
 [data-slot="mermaid-stage"] {
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 @supports not (scrollbar-color: auto) {
-  .md-table-scroller::-webkit-scrollbar-thumb,
   .md .katex-display::-webkit-scrollbar-thumb,
-  [data-slot="code-body"]::-webkit-scrollbar-thumb,
   [data-slot="mermaid-stage"]::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     background-clip: content-box;
   }
 }
 @media (forced-colors: active) {
-  .md-table-scroller,
   .md .katex-display,
-  [data-slot="code-body"],
   [data-slot="mermaid-stage"] {
     scrollbar-color: auto;
   }
