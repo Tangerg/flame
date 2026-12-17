@@ -69,7 +69,10 @@ visible with its feedback when both fit. `maintainScrollAtEndThreshold` is a
 fraction of viewport height. Zero follows only at the edge.
 
 [Document styles](src/document.css) define shared prose, tables and code.
-Keep wide material locally scrollable. A separate code renderer should expose
+Use `ScrollFrame` for independently scrolling code and tables. Its ref and
+focus props address the native viewport. Supply a `contentElement` when the
+measured content must keep its semantics, such as a table with a sticky header.
+A separate code renderer should expose
 the lines presented to readers through the [reading text API](src/reading-text.ts).
 Capture the exact material at copy time and announce success only after the
 [clipboard operation](src/clipboard.ts) succeeds.

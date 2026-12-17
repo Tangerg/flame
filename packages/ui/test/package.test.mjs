@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, Icon, ImageViewport, Label, ListBox, Popover, ProgressBar, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, Icon, ImageViewport, Label, ListBox, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { providerDisplayName } from '@flame/ui/provider-labels';
 import assert from 'node:assert/strict';
@@ -78,6 +78,11 @@ const files = [
   {path: 'docs/later.md', status: 'Renamed', added: 0, removed: 0, previous: {path: 'docs/earlier.md', label: 'Renamed from'}},
 ];
 console.log(renderToStaticMarkup(h(DiffFileList, {files, allPaths, rootLabel: 'Workspace root', label: 'Changed files', onSelect() {}})));
+const report = renderToStaticMarkup(h(ScrollFrame, {contentElement: h('table')},
+  h('tbody', null, h('tr', null, h('td', null, 'Cycle distance')))));
+assert.match(report, /<table\\b[^>]*>/);
+assert.doesNotMatch(report, /<table\\b[^>]*role="presentation"/);
+assert.match(report, /Cycle distance/);
 const items = [{value: 'review', label: 'Review'}];
 const select = (props, placeholder) => h(Select, {value: null, items, onValueChange() {}}, h(Select.Trigger, props, h(Select.Value, {placeholder}), h(Select.Indicator)), h(Select.Popover, null, h(ListBox, null, (item) => h(ListBox.Item, {id: item.value, textValue: item.label}, item.label))));
 console.log(renderToStaticMarkup(select({'aria-label': 'Choose provider for review.role'}, 'Choose provider')));
