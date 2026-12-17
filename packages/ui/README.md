@@ -73,6 +73,10 @@ Keep wide material locally scrollable. A separate code renderer should expose
 the lines presented to readers through the [reading text API](src/reading-text.ts).
 Capture the exact material at copy time and announce success only after the
 [clipboard operation](src/clipboard.ts) succeeds.
+Use `CopyButton` for a persistent copy action. It confirms success in place
+and sends failures to the receipt provider. Pass a translated `copiedLabel`
+for the announcement. Use `useCopy` for actions such as menu commands whose
+trigger disappears on activation.
 
 ## Interaction and appearance
 

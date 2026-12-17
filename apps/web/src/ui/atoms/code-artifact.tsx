@@ -25,22 +25,23 @@ const previewFocus = `:has(> ${previewButtonFocus})`;
 
 const styles = stylex.create({
   embedded: { marginBlock: 0 },
+  sourceFrame: {
+    borderWidth: 0,
+    backgroundColor: surface.surfaceSecondary,
+  },
   outputFrame: {
     flexDirection: "row",
     alignItems: "flex-start",
-    borderWidth: 0,
-    backgroundColor: surface.surfaceSecondary,
     marginBlock: "calc(var(--prose-space) * 3)",
   },
   outputBody: {
-    "--diffs-gap-block": "0px",
-    paddingBlockStart: space.s2,
-    paddingBlockEnd: space.s2,
+    paddingBlockStart: `calc(${space.s3} - var(--focus-inset-edge))`,
+    paddingBlockEnd: `calc(${space.s3} - var(--focus-inset-edge))`,
   },
   outputActions: {
     flexShrink: 0,
     paddingBlock: space.s2,
-    paddingInlineEnd: space.s1_5,
+    paddingInlineEnd: space.s2,
   },
   previewBody: {
     display: "grid",
@@ -109,6 +110,7 @@ export function CodeArtifact({
       data-markdown-copy-text={code}
       styles={[
         artifactFrame.frame,
+        !isPreview && styles.sourceFrame,
         plainOutput && styles.outputFrame,
         scrollLabel !== undefined && styles.embedded,
       ]}

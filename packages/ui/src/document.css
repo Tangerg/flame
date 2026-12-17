@@ -581,6 +581,13 @@
   overflow-wrap: break-word;
   word-break: normal;
 }
+:where([data-slot="document-body"], [data-slot="prose-table"])
+  :is(th, td)
+  > code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
 :where([data-slot="document-body"], [data-slot="prose-table"]) tbody > tr {
   > :first-child {
     border-start-start-radius: var(--shape-sm);

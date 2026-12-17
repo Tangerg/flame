@@ -34,7 +34,7 @@ export function ConfirmDialog({
       }}
       onOpenChangeComplete={onOpenChangeComplete}
     >
-      <AlertDialog.Backdrop>
+      <AlertDialog.Backdrop isKeyboardDismissDisabled={false}>
         <AlertDialog.Container size="sm" initialFocus={cancel} finalFocus={finalFocus}>
           <AlertDialog.Dialog>
             <AlertDialog.Header>

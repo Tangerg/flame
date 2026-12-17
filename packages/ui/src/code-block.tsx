@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx as cn } from "clsx";
-import { Copy, UnfoldHorizontal, WrapText } from "@flame/icons/react";
+import { UnfoldHorizontal, WrapText } from "@flame/icons/react";
 import {
-  useCallback,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
@@ -12,7 +12,7 @@ import {
   type Ref,
 } from "react";
 import { ARTIFACT_SURFACE } from "./artifact-surface";
-import { useCopy } from "./clipboard";
+import { CopyButton } from "./copy-button";
 import { isImeKey } from "./keyboard";
 import { presentCodeContent } from "./reading-text";
 import {
@@ -23,6 +23,7 @@ import {
   scrollWithHorizontalArrow,
   trackHorizontalScroll,
 } from "./scroll-region";
+import { ScrollShadow } from "./scroll-shadow";
 import {
   literalSourceStyles,
   useCodeSource,
@@ -30,7 +31,6 @@ import {
   type DiffSourceProps,
 } from "./source-renderers";
 import { color, font, leading, space, type, weight } from "./tokens.stylex";
-import { Button } from "./button";
 import { ToggleButton } from "./toggle-button";
 import { Tooltip } from "./tooltip";
 import { Icon } from "./font-scale";
@@ -57,6 +57,7 @@ function setCodeWrap(next: boolean): void {
 
 export interface CodeActionLabels {
   copy: string;
+  copied?: string;
   wrap: string;
   unwrap: string;
 }
@@ -72,12 +73,16 @@ const SOURCE_EDGE = "var(--focus-inset-edge)";
 
 const styles = stylex.create({
   frame: {
+    "--code-wrap-opacity": {
+      "@media (hover: hover)": { ":not(:hover, :focus-within)": 0 },
+    },
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
     maxWidth: "100%",
     overflow: "hidden",
   },
+  wrap: { opacity: "var(--code-wrap-opacity, 1)" },
   literalFrame: {
     minHeight: 0,
     maxHeight: "min(36rem, 80dvh)",
@@ -91,9 +96,9 @@ const styles = stylex.create({
     alignItems: "center",
     gap: space.s1,
     minHeight: "calc(var(--control-height-xs) + var(--spacing) * 2)",
-    paddingBlock: space.s1,
-    paddingInlineStart: space.s3,
-    paddingInlineEnd: space.s1_5,
+    paddingBlock: space.s1_5,
+    paddingInlineStart: space.s4,
+    paddingInlineEnd: space.s2,
     fontFamily: font.sans,
   },
   language: {
@@ -116,6 +121,7 @@ const styles = stylex.create({
     marginInlineStart: "auto",
   },
   code: {
+    "--diffs-gap-block": "0px",
     margin: 0,
     flex: "1 1 auto",
     minHeight: 0,
@@ -124,13 +130,17 @@ const styles = stylex.create({
     maxHeight: "min(28rem,60vh)",
     overflow: "auto",
     overscrollBehavior: "contain auto",
+    maskImage: {
+      ":focus-visible": "none",
+      "@media (forced-colors: active)": "none",
+    },
     borderWidth: SOURCE_EDGE,
     borderStyle: "solid",
     borderColor: "transparent",
     whiteSpace: "pre",
-    paddingInline: `calc(${space.s3} - ${SOURCE_EDGE})`,
-    paddingBlockStart: space.s0_5,
-    paddingBlockEnd: space.s3,
+    paddingInline: `calc(${space.s4} - ${SOURCE_EDGE})`,
+    paddingBlockStart: `calc(${space.s1} - ${SOURCE_EDGE})`,
+    paddingBlockEnd: `calc(${space.s4} - ${SOURCE_EDGE})`,
     fontFamily: font.mono,
     lineHeight: leading.relaxed,
     userSelect: "text",
@@ -176,6 +186,7 @@ export function CodeWrapButton({
   return (
     <Tooltip>
       <ToggleButton
+        className={stylex.props(!wrapped && styles.wrap).className}
         pressed={wrapped}
         onPressedChange={setCodeWrap}
         aria-label={label}
@@ -208,26 +219,18 @@ export function CodeActions({
   children,
   ...props
 }: Omit<ComponentPropsWithoutRef<"span">, "style"> & CodeActionsProps) {
-  const copy = useCopy(code, labels.copy);
   const styled = stylex.props(styles.actions);
   return (
     <span {...props} {...styled} className={cn(styled.className, className)}>
       {children}
       {wrappable && <CodeWrapButton labels={labels} />}
       {copyable && (
-        <Tooltip>
-          <Button
-            onClick={() => void copy()}
-            {...copyReveal}
-            aria-label={labels.copy}
-            variant="ghost"
-            isIconOnly
-            size="sm"
-          >
-            <Icon glyph={Copy} />
-          </Button>
-          <Tooltip.Content>{labels.copy}</Tooltip.Content>
-        </Tooltip>
+        <CopyButton
+          {...copyReveal}
+          material={code}
+          label={labels.copy}
+          copiedLabel={labels.copied}
+        />
       )}
     </span>
   );
@@ -252,7 +255,7 @@ export function CodeCaption({
       data-slot="code-caption"
       {...stylex.props(styles.caption, type.uiXs)}
     >
-      <span {...stylex.props(styles.language)}>{language || "text"}</span>
+      {language && <span {...stylex.props(styles.language)}>{language}</span>}
       <CodeActions
         code={code}
         labels={labels}
@@ -283,30 +286,16 @@ export function CodeBody({
   const Source = useCodeSource();
   const selectionContentRef = useRef<Element | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  const attachViewport = useCallback(
-    (node: HTMLDivElement | null) => {
-      viewport.current = node;
-      if (typeof ref === "function") {
-        const cleanup = ref(node);
-        if (cleanup)
-          return () => {
-            viewport.current = null;
-            cleanup();
-          };
-      } else if (ref) {
-        ref.current = node;
-      }
-    },
-    [ref],
-  );
+  useImperativeHandle(ref, () => viewport.current!, []);
   useLayoutEffect(() => {
     const body = viewport.current;
     if (wrapped || !body) return;
     return trackHorizontalScroll(body).disconnect;
   }, [children, language, wrapped]);
   return (
-    <div
-      ref={attachViewport}
+    <ScrollShadow
+      ref={viewport}
+      size={16}
       dir="ltr"
       role="region"
       aria-label={label}
@@ -341,7 +330,7 @@ export function CodeBody({
       ) : (
         children
       )}
-    </div>
+    </ScrollShadow>
   );
 }
 

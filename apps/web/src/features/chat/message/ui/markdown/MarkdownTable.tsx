@@ -14,6 +14,7 @@ import { copyRichText } from "@/lib/clipboard";
 import { useT } from "@/lib/i18n/index";
 import {
   Button,
+  CopyButton,
   handoffFocus,
   Icon,
   isImeKey,
@@ -22,7 +23,6 @@ import {
   scrollReaderWithLocalArrow,
   Tooltip,
   useContentVisible,
-  useCopy,
 } from "@flame/ui";
 import { type } from "@flame/ui/tokens.stylex";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
@@ -414,7 +414,6 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
       }),
     [],
   );
-  const copy = useCopy(markdownSource, t("message.code.copy"), writeTable);
 
   function handlePreviewOpenChange(open: boolean) {
     const table = tableRef.current;
@@ -510,18 +509,12 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
             </div>
           </FileReferencePresentationContext>
         </LightboxDialog>
-        <Tooltip>
-          <Button
-            onClick={() => void copy()}
-            aria-label={t("message.table.copy")}
-            variant="ghost"
-            isIconOnly
-            size="sm"
-          >
-            <Icon glyph={iconGlyph("copy")} size="xs" />
-          </Button>
-          <Tooltip.Content>{t("message.table.copy")}</Tooltip.Content>
-        </Tooltip>
+        <CopyButton
+          material={markdownSource}
+          label={t("message.table.copy")}
+          copiedLabel={t("common.copied")}
+          write={writeTable}
+        />
       </div>
       <div
         {...scroll}

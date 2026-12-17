@@ -316,17 +316,18 @@ const styles = stylex.create({
       },
     },
   },
+  alertHeader: {
+    "@layer components": {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: "0.625rem",
+    },
+  },
   alertIcon: {
     "@layer components": {
-      boxSizing: {
-        ':where(*) [data-slot="alert-dialog-default-icon"]': "content-box",
-      },
-      width: {
-        ':where(*) [data-slot="alert-dialog-default-icon"]': "1.25rem",
-      },
-      height: {
-        ':where(*) [data-slot="alert-dialog-default-icon"]': "1.25rem",
-      },
+      width: "2rem",
+      height: "2rem",
+      borderRadius: "var(--radius-2xl)",
     },
   },
   default: {
@@ -420,7 +421,8 @@ function dialogSlots({
       ).className,
     closeTrigger: () => stylex.props(styles.closeTrigger).className,
     footer: () => stylex.props(styles.footer).className,
-    header: () => stylex.props(styles.header).className,
+    header: () =>
+      stylex.props(styles.header, alert && styles.alertHeader).className,
     heading: () => stylex.props(styles.heading).className,
     icon: () =>
       stylex.props(styles.icon, status && [styles.alertIcon, styles[status]])

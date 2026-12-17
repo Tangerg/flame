@@ -381,7 +381,13 @@ function AlertDialogIcon({
       {...props}
       className={clsx(alertDialogVariants({ status }).icon(), className)}
     >
-      {children ?? <Glyph data-slot="alert-dialog-default-icon" />}
+      {children ?? (
+        <Glyph
+          data-slot="alert-dialog-default-icon"
+          width="1.25rem"
+          height="1.25rem"
+        />
+      )}
     </div>
   );
 }

@@ -37,7 +37,7 @@ const styles = stylex.create({
           "var(--toggle-active-transform, scale(var(--toggle-press-scale)))",
       },
       transition:
-        "transform 250ms var(--ease-smooth), background-color 100ms var(--ease-out), box-shadow 100ms var(--ease-out)",
+        "transform 250ms var(--ease-smooth), background-color 100ms var(--ease-out), box-shadow 100ms var(--ease-out), opacity var(--dur-fast, 100ms) var(--ease-out)",
       backgroundColor: {
         default: "var(--toggle-rest-bg, var(--toggle-bg))",
         [active]: "var(--toggle-hover)",
@@ -74,7 +74,11 @@ const styles = stylex.create({
   },
   sm: {
     "@layer components": {
-      "--toggle-size": { default: "2.25rem", [desktop]: "2rem" },
+      "--toggle-size": {
+        default: "2.25rem",
+        [desktop]:
+          "max(var(--control-target-min, 0px), var(--control-height-sm, 2rem))",
+      },
       "--toggle-press-scale": 0.98,
       "--toggle-glyph": "1rem",
       paddingInline: "0.75rem",
@@ -94,7 +98,7 @@ const styles = stylex.create({
     },
   },
   iconOnly: {
-    "@layer components": { width: "var(--toggle-size)", padding: 0 },
+    "@layer components": { width: "var(--toggle-size)", paddingInline: 0 },
   },
   fullWidth: { "@layer components": { width: "100%" } },
   ghost: {

@@ -181,7 +181,7 @@ const styles = stylex.create({
   },
   danger: {
     "@layer components": {
-      "--button-bg": "var(--danger)",
+      "--button-bg": "var(--danger-solid)",
       "--button-bg-hover": "var(--danger-hover)",
       "--button-bg-pressed": "var(--danger-hover)",
       "--button-fg": "var(--danger-foreground)",

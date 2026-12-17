@@ -1,24 +1,23 @@
-import { useCopy } from "@flame/ui";
+import { CopyButton } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { useCurrentMessage } from "@/features/chat/public/messageContext";
 import { messageCopyText } from "@/features/chat/message-actions/presentation/copyPayloads";
-import { MessageActionButton } from "@/features/chat/message-actions/MessageActionButton";
-function CopyButton() {
+
+function MessageCopyButton() {
   const t = useT();
   const msg = useCurrentMessage();
   const text = messageCopyText(msg);
-  const copy = useCopy(text, t("msgActions.copy"));
   if (!text) return null;
 
   return (
-    <MessageActionButton
+    <CopyButton
       data-message-copy=""
-      icon="copy"
-      role={msg.role}
-      aria-label={t("msgActions.copy")}
-      onClick={() => void copy()}
+      material={text}
+      label={t("msgActions.copy")}
+      copiedLabel={t("common.copied")}
+      placement={msg.role === "user" ? "top end" : "top"}
     />
   );
 }
@@ -29,7 +28,7 @@ export const messageCopy = definePlugin({
     contributeLayout(ctx.contributions, "message.actions", {
       id: "copy",
       order: 0,
-      component: CopyButton,
+      component: MessageCopyButton,
     });
   },
 });

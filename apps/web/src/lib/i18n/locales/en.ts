@@ -735,8 +735,8 @@ export const en = {
   "agent.loss.otherBuild": "This run was waiting in state written by a different Runtime version.",
   "agent.loss.waitingStateUnavailable": "This run’s waiting state couldn’t be restored.",
   "agent.loss.configurationChanged": "This run’s configuration changed while it was waiting.",
-  "agent.loss.unresolvedEffects": "External operations from this run have no confirmed result.",
-  "agent.loss.unresolvedModelCall": "Model response unconfirmed.",
+  "agent.loss.unresolvedEffects": "Some external actions have unconfirmed results.",
+  "agent.loss.unresolvedModelCall": "We couldn’t confirm whether the model finished responding.",
   "agent.activity.callingModel": "Calling the model",
   "agent.activity.modelCallFailed": "Model call failed",
   "agent.activity.applyingUserInput": "Applying your input",
@@ -753,8 +753,7 @@ export const en = {
   "agent.runTree.status.finished": "Finished",
   "agent.runTree.status.error": "Error",
   "agent.runTree.status.canceled": "Canceled",
-  "agent.unresolved.summary":
-    "This run has ended. The outcomes of these external operations are still unconfirmed.",
+  "agent.unresolved.summary": "The results of these external actions are still unconfirmed.",
   "agent.unresolved.operation": "Unconfirmed operation {{index}}",
   "agent.unresolved.processId": "Process ID",
   "agent.unresolved.effectId": "Effect ID",
@@ -767,7 +766,7 @@ export const en = {
   "agent.runOutcome.failed": "Request failed",
   "agent.runOutcome.ended": "Run ended",
   "agent.runOutcome.sourceUnavailable": "Couldn’t find the details of this run in the conversation.",
-  "agent.runOutcome.details": "Runtime details",
+  "agent.runOutcome.details": "Details",
   "agent.runOutcome.restoreMessage": "Restore original message",
   "agent.steps_one": "{{count}} step",
   "agent.steps_other": "{{count}} steps",
@@ -914,8 +913,7 @@ export const en = {
   "rpcError.vcs_unavailable": "This folder isn’t a git repository.",
   "rpcError.rate_limited":
     "The model provider is rate-limiting requests — wait a moment, then retry.",
-  "rpcError.invalid_credentials":
-    "The provider rejected the API key — check it in provider settings.",
+  "rpcError.invalid_credentials": "The API key was rejected. Check the key in Settings.",
   "rpcError.timeout":
     "The request to the model provider timed out — check your connection and retry.",
   "rpcError.provider_unavailable": "The model provider is temporarily unavailable — retry shortly.",

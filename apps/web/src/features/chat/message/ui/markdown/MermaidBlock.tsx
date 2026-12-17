@@ -11,13 +11,12 @@ import {
   useState,
 } from "react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import { LightboxDialog, Button, Tooltip, Icon } from "@flame/ui";
+import { LightboxDialog, Button, CopyButton, Icon, Tooltip, useContentVisible } from "@flame/ui";
 import { CodeArtifact } from "@/ui/index";
 import { reveal } from "@/ui/index";
 import { measureMermaidRender } from "@/lib/metrics";
 import { useReadingTypography, type ReadingTypography } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
-import { useContentVisible, useCopy } from "@flame/ui";
 import { clsx } from "clsx";
 import { motion, radius, space, surface } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
@@ -35,8 +34,8 @@ const mb = stylex.create({
   },
   tools: {
     position: "absolute",
-    top: space.s1,
-    right: space.s1_5,
+    top: space.s1_5,
+    right: space.s2,
     zIndex: 1,
     display: "flex",
     gap: space.s1,
@@ -90,7 +89,7 @@ export function MermaidBlock({ code }: Props) {
   const typography = useReadingTypography();
   const visible = useContentVisible();
   const fencedCode = useMemo(() => `\`\`\`mermaid\n${code}\n\`\`\``, [code]);
-  const copy = useCopy(fencedCode, t("message.code.copy"));
+
   const idPrefix = `mermaid-${useId().replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const [debouncedCode] = useDebouncedValue(code, { wait: 300 });
   const isSettling = code !== debouncedCode;
@@ -204,18 +203,11 @@ export function MermaidBlock({ code }: Props) {
           >
             <MermaidViewer svg={svg} onClose={() => setZoomed(false)} />
           </LightboxDialog>
-          <Tooltip>
-            <Button
-              onClick={() => void copy()}
-              aria-label={t("message.mermaid.copy")}
-              variant="ghost"
-              isIconOnly
-              size="sm"
-            >
-              <Icon glyph={iconGlyph("copy")} size="xs" />
-            </Button>
-            <Tooltip.Content>{t("message.mermaid.copy")}</Tooltip.Content>
-          </Tooltip>
+          <CopyButton
+            material={fencedCode}
+            label={t("message.mermaid.copy")}
+            copiedLabel={t("common.copied")}
+          />
         </div>
         <span className="sr-only">{t("message.mermaid.source")}</span>
         <pre className={clsx("sr-only", stylex.props(mb.sourceText).className)}>{code}</pre>

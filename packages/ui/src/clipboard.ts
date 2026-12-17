@@ -34,14 +34,19 @@ export function useCopy(
   material: string | (() => string),
   label: string,
   write: (material: string) => Promise<boolean> = copyText,
+  feedback: "receipt" | "inline" = "receipt",
 ): () => Promise<boolean> {
   const publish = useContext(Receipt);
   return useCallback(async () => {
     const id = crypto.randomUUID();
-    const accepted = await write(typeof material === "function" ? material() : material);
-    publish?.(
-      Object.freeze({ id, label, status: accepted ? "copied" : "failed" }),
+    const accepted = await write(
+      typeof material === "function" ? material() : material,
     );
+    if (!accepted || feedback === "receipt") {
+      publish?.(
+        Object.freeze({ id, label, status: accepted ? "copied" : "failed" }),
+      );
+    }
     return accepted;
-  }, [material, label, write, publish]);
+  }, [material, label, write, publish, feedback]);
 }

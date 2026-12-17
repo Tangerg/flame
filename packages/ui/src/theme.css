@@ -104,6 +104,7 @@
   --warning-foreground: var(--eclipse);
 
   --danger: oklch(0.6532 0.2328 25.74);
+  --danger-solid: color-mix(in oklab, var(--danger) 88%, var(--black));
   --danger-foreground: var(--snow);
 
   /* Component Colors */
@@ -158,11 +159,7 @@
     var(--warning) 90%,
     var(--warning-foreground) 10%
   );
-  --danger-hover: color-mix(
-    in oklab,
-    var(--danger) 90%,
-    var(--danger-foreground) 10%
-  );
+  --danger-hover: color-mix(in oklab, var(--danger-solid) 94%, var(--black));
 
   --field-hover: color-mix(
     in oklab,
@@ -297,6 +294,7 @@
   --warning-foreground: var(--eclipse);
 
   --danger: oklch(0.594 0.1967 24.63);
+  --danger-solid: color-mix(in oklab, var(--danger) 96%, var(--black));
   --danger-foreground: var(--snow);
 
   /* Component Colors */
@@ -358,11 +356,7 @@
     var(--warning) 90%,
     var(--warning-foreground) 10%
   );
-  --danger-hover: color-mix(
-    in oklab,
-    var(--danger) 90%,
-    var(--danger-foreground) 10%
-  );
+  --danger-hover: color-mix(in oklab, var(--danger-solid) 94%, var(--black));
 
   --field-hover: color-mix(
     in oklab,
