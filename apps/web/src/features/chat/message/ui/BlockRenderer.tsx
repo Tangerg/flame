@@ -266,8 +266,10 @@ export function renderMessageBlocks(
   ) => {
     const anchor = renderUnitAnchor(message.id, unit);
     const imageNumber = unit.kind === "block" ? imageNumbers.get(unit.index) : undefined;
-    const assistantText =
-      message.role === "assistant" && unit.kind === "block" && unit.block.kind === "text";
+    const inlineReply =
+      message.role === "assistant" &&
+      unit.kind === "block" &&
+      (unit.block.kind === "text" || (unit.block.kind === "reasoning" && !previous));
     const activity =
       unit.kind === "toolGroup" ||
       (unit.kind === "block" &&
@@ -276,7 +278,7 @@ export function renderMessageBlocks(
     return (
       <motion.div
         key={renderUnitKey(message.id, unit)}
-        {...(assistantText ? {} : stepEnter)}
+        {...(inlineReply ? {} : stepEnter)}
         {...{ [BLOCK_ANCHOR_ATTR]: anchor }}
         onFocusCapture={
           activity
