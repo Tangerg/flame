@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { motion, radius, space } from "@flame/ui/tokens.stylex";
 import { type ComponentPropsWithoutRef, type ReactNode, type Ref } from "react";
 import { clsx } from "clsx";
+import { Tooltip } from "@flame/ui";
 
 const compactComposer = "@container composer (width < 480px)";
 
@@ -30,13 +31,21 @@ const styles = stylex.create({
     flexShrink: 0,
     rowGap: space.s2,
     columnGap: { default: space.s2, [compactComposer]: space.s1 },
-    paddingInline: "var(--composer-footer)",
     paddingBlockEnd: "var(--composer-footer)",
+  },
+  controls: {
+    display: "flex",
+    alignItems: "center",
+    minWidth: 0,
+    maxWidth: "100%",
+    paddingInlineStart: "var(--composer-footer)",
+    gap: { default: space.s2, [compactComposer]: space.s1 },
   },
   actions: {
     display: "flex",
     flexShrink: 0,
     marginInlineStart: "auto",
+    paddingInlineEnd: "var(--composer-footer)",
     maxWidth: "100%",
     alignItems: "center",
     justifyContent: "end",
@@ -76,8 +85,12 @@ export function AgentComposerFooter({
       data-slot="composer-footer"
       className={clsx("agent-composer-footer", stylex.props(styles.footer).className)}
     >
-      {controls}
-      <div {...stylex.props(styles.actions)}>{actions}</div>
+      <Tooltip.ButtonGroup placement="start" {...stylex.props(styles.controls)}>
+        {controls}
+      </Tooltip.ButtonGroup>
+      <Tooltip.ButtonGroup placement="end" {...stylex.props(styles.actions)}>
+        {actions}
+      </Tooltip.ButtonGroup>
     </div>
   );
 }

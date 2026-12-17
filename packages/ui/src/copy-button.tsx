@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Check, Copy } from "@flame/icons/react";
 import { useEffect, useState } from "react";
-import { Button } from "./button";
 import { useCopy } from "./clipboard";
 import { Icon } from "./font-scale";
 import type { Placement } from "./overlay-placement";
@@ -54,33 +53,30 @@ export function CopyButton({
 
   return (
     <>
-      <Tooltip>
-        <Button
-          {...props}
-          aria-label={label}
-          onClick={handleCopy}
-          isPending={pending}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-        >
-          <Icon
-            glyph={Copy}
-            {...stylex.props(styles.glyph, copied && styles.hidden)}
-          />
-          <Icon
-            glyph={Check}
-            {...stylex.props(
-              styles.glyph,
-              styles.check,
-              !copied && styles.hidden,
-            )}
-          />
-        </Button>
-        <Tooltip.Content placement={placement}>
-          {copied ? copiedLabel : label}
-        </Tooltip.Content>
-      </Tooltip>
+      <Tooltip.Button
+        {...props}
+        placement={placement}
+        hint={copied ? copiedLabel : label}
+        aria-label={label}
+        onClick={handleCopy}
+        isPending={pending}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon
+          glyph={Copy}
+          {...stylex.props(styles.glyph, copied && styles.hidden)}
+        />
+        <Icon
+          glyph={Check}
+          {...stylex.props(
+            styles.glyph,
+            styles.check,
+            !copied && styles.hidden,
+          )}
+        />
+      </Tooltip.Button>
       <span className="sr-only" role="status">
         {copied && copiedLabel}
       </span>

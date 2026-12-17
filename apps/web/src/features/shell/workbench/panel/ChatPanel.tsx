@@ -4,6 +4,7 @@ import { Button, Tooltip } from "@flame/ui";
 import { PanelHost } from "@flame/ui/panel";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { useComposer } from "@/features/composer/public/composer";
 import { SettingsWindowTitleSlot } from "@/features/settings/public/windowTitle";
 import {
@@ -227,6 +228,7 @@ function StartFolderSession({ folder }: { folder: WorkspaceFolderVisit }) {
 }
 
 export function ChatPanel({ ref }: Props) {
+  const dockShortcut = useCommandShortcutLabel("view.toggle-dock");
   const pickerRef = useRef<HTMLButtonElement>(null);
   const composerAccess = useComposer();
   const workspaceAccess = useWorkspace();
@@ -509,6 +511,7 @@ export function ChatPanel({ ref }: Props) {
                 />
                 <AgentDockToggle
                   open={dockVisible}
+                  shortcut={dockShortcut}
                   onToggle={(origin) =>
                     toggleWorkspaceDock(
                       workspaceAccess,

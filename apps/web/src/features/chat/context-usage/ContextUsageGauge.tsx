@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Gauge } from "@/ui/index";
 
-import { gap, Popover, vocab, Button } from "@flame/ui";
+import { gap, Popover, vocab, Tooltip } from "@flame/ui";
 import { fmtTokens } from "@/lib/format";
 import { useT } from "@/lib/i18n/index";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
@@ -39,9 +39,15 @@ export function ContextUsageGauge() {
   const label = t("context.usage.aria", { percent: readout.percent });
   return (
     <Popover>
-      <Button aria-label={label} variant="ghost" isIconOnly size="md" {...stylex.props(cu.trigger)}>
+      <Tooltip.Button
+        aria-label={label}
+        variant="ghost"
+        isIconOnly
+        size="md"
+        {...stylex.props(cu.trigger)}
+      >
         <Gauge value={readout.ratio} label={label} />
-      </Button>
+      </Tooltip.Button>
       <Popover.Content placement="top end" aria-label={label}>
         <Popover.Dialog {...stylex.props(cu.panel)}>
           <div {...stylex.props(vocab.column, gap.s0_5, ct.centre)}>

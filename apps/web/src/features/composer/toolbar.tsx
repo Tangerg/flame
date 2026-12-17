@@ -6,7 +6,7 @@ import * as stylex from "@stylexjs/stylex";
 import { HiddenFileInput } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Kbd } from "@/ui/index";
-import { vocab, Button, Dropdown, Spinner } from "@flame/ui";
+import { vocab, Dropdown, Spinner, Tooltip } from "@flame/ui";
 import { type IconName } from "@/ui/icons/index";
 import { color, space, surface, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
@@ -127,17 +127,16 @@ function AddToMessageMenu() {
           if (open) finishInsertion.current = null;
         }}
       >
-        <Button
-          ref={popup.triggerRef}
+        <Tooltip.Button
+          {...popup.trigger}
           aria-label={t("composer.add")}
-          title={`${t("composer.add")} · ${t("settings.pane.approvals")}`}
           variant="ghost"
           isIconOnly
           {...stylex.props(composerStyles.cornerAction, vocab.hold)}
           size="md"
         >
           <Icon name="plus" size="lg" full />
-        </Button>
+        </Tooltip.Button>
         <Dropdown.Popover
           ref={popup.popupRef}
           anchor={popup.anchor}
@@ -414,11 +413,11 @@ function ApprovalMenu({
   const iconOnly = loading || effective === "balanced";
   return (
     <Dropdown onOpenChange={popup.onOpenChange}>
-      <Button
-        ref={popup.triggerRef}
+      <Tooltip.Button
+        {...popup.trigger}
         type="button"
         aria-label={`${label}, ${t("composer.changeApprovalDefault")}`}
-        title={tooltip}
+        hint={tooltip}
         aria-busy={applying || loading}
         variant="ghost"
         size="md"
@@ -435,7 +434,7 @@ function ApprovalMenu({
             {label}
           </span>
         )}
-      </Button>
+      </Tooltip.Button>
       {choices}
     </Dropdown>
   );

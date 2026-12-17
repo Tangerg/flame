@@ -1,10 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
+import { type ComponentProps } from "react";
 import { color, fontSize, motion, space, weight } from "@flame/ui/tokens.stylex";
-import { Button, type ButtonProps, vocab } from "@flame/ui";
+import { Tooltip, vocab } from "@flame/ui";
 import { Icon } from "@/ui/icons/index";
 
-interface Props extends Omit<ButtonProps, "children" | "size" | "aria-label" | "aria-labelledby"> {
+interface Props extends Omit<
+  ComponentProps<typeof Tooltip.Button>,
+  "children" | "size" | "aria-label" | "aria-labelledby" | "title"
+> {
   label: string;
   detail?: string;
   actionLabel: string;
@@ -42,14 +46,14 @@ export function AgentComposerChip({
   detail,
   actionLabel,
   className,
-  title,
+  hint,
   ...props
 }: Props) {
   const skin = stylex.props(styles.chip);
   const value = detail ? `${label}, ${detail}` : label;
   return (
-    <Button
-      title={title ?? value}
+    <Tooltip.Button
+      hint={hint ?? value}
       style={skin.style}
       className={clsx(skin.className, className)}
       {...props}
@@ -69,6 +73,6 @@ export function AgentComposerChip({
           (props["aria-expanded"] === true || props["aria-expanded"] === "true") && styles.expanded,
         )}
       />
-    </Button>
+    </Tooltip.Button>
   );
 }

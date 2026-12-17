@@ -1,7 +1,7 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
-import { useRef, type ComponentProps, type RefObject } from "react";
-import { vocab, Button, Tooltip, Icon, CatalogPicker, type CatalogPickerGroup } from "@flame/ui";
+import { useRef, type RefObject } from "react";
+import { vocab, Tooltip, Icon, CatalogPicker, type CatalogPickerGroup } from "@flame/ui";
 import { type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { iconGlyph, type IconName } from "@/ui/icons/index";
 import { fileIconName } from "@/ui/icons/fileIcon";
@@ -87,20 +87,6 @@ function useDockCatalogGroups(
   return [{ id: "open", label: t("contextDock.group.open"), items: alreadyOpen }, ...catalog];
 }
 
-function WorkspaceViewPickerTrigger({
-  "aria-label": label,
-  ...props
-}: ComponentProps<typeof Button>) {
-  return (
-    <Tooltip>
-      <Button {...props} aria-label={label} variant="ghost" isIconOnly size="sm">
-        <Icon glyph={iconGlyph("search")} size="md" />
-      </Button>
-      <Tooltip.Content>{label}</Tooltip.Content>
-    </Tooltip>
-  );
-}
-
 export function WorkspaceViewPicker({
   triggerRef,
   groups,
@@ -126,12 +112,18 @@ export function WorkspaceViewPicker({
       emptyLabel={t("dock.picker.empty")}
       clearLabel={t("common.clearSearch")}
       trigger={
-        <WorkspaceViewPickerTrigger
+        <Tooltip.Button
           ref={triggerRef}
           aria-label={label}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+          placement="bottom"
           {...dockViewMarker(activeViewId)}
           className={stylex.props(sh.toEnd).className}
-        />
+        >
+          <Icon glyph={iconGlyph("search")} size="md" />
+        </Tooltip.Button>
       }
       onSelect={(item) => {
         if (!item.active) onSelect(item.id, triggerRef.current ?? undefined);
@@ -219,18 +211,16 @@ export function DockHeader({
           {returnAction && (
             <ReturnButton label={returnAction.label} onReturn={returnAction.onReturn} />
           )}
-          <Tooltip>
-            <Button
-              aria-label={t("dock.action.expand")}
-              onClick={() => showWorkspaceDock(workspaceAccess, "main")}
-              variant="ghost"
-              isIconOnly
-              size="sm"
-            >
-              <Icon glyph={iconGlyph("maximize")} size="md" />
-            </Button>
-            <Tooltip.Content>{t("dock.action.expand")}</Tooltip.Content>
-          </Tooltip>
+          <Tooltip.Button
+            placement="bottom"
+            aria-label={t("dock.action.expand")}
+            onClick={() => showWorkspaceDock(workspaceAccess, "main")}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon glyph={iconGlyph("maximize")} size="md" />
+          </Tooltip.Button>
         </>
       )}
       {!showingCatalog && (

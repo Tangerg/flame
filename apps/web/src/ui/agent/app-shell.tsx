@@ -18,6 +18,7 @@ interface AgentAppShellProps {
   onSidebarChange(open: boolean): void;
   sidebarExpandLabel: string;
   sidebarCollapseLabel: string;
+  sidebarShortcut?: string;
   main: ReactNode;
   overlay?: ReactNode;
 }
@@ -53,6 +54,7 @@ export function AgentAppShell({
   onSidebarChange,
   sidebarExpandLabel,
   sidebarCollapseLabel,
+  sidebarShortcut,
   main,
   overlay,
 }: AgentAppShellProps) {
@@ -80,6 +82,7 @@ export function AgentAppShell({
               onToggle={() => onSidebarChange(!sidebarOpen)}
               expandLabel={sidebarExpandLabel}
               collapseLabel={sidebarCollapseLabel}
+              shortcut={sidebarShortcut}
             />
           </div>
         )}

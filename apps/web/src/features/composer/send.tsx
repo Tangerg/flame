@@ -2,6 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import { useComposer } from "@/features/composer/public/composer";
 import { use, useCallback } from "react";
 import { motion } from "motion/react";
+import { formatForDisplay, normalizeHotkey } from "@tanstack/hotkeys";
+import { useExtensionPoint } from "@/extensions/selectors/extensions";
+import { COMPOSER_KEY_BINDING } from "@/features/composer/public/extensionPoints";
 import { useMotion } from "@/lib/motion";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import { Button, Tooltip } from "@flame/ui";
@@ -39,6 +42,7 @@ function SendButton() {
   const activeSessionId = useActiveSessionId();
   const directory = useWorkingDirectory();
   const { warningId } = use(ComposerCapabilities);
+  const bindings = useExtensionPoint(COMPOSER_KEY_BINDING);
   const ready = runtimeAvailable && attachmentsReady && !deliveryPending && !warningId;
   const canSend = ready && agentCanSend;
   const needsFolder = !activeSessionId && hasInput;
@@ -58,6 +62,12 @@ function SendButton() {
   const showStop = root.running || root.status === "waiting" || stopping;
   const steering = root.running && hasInput;
   const sendEnabled = needsFolder ? ready : canSend && hasInput;
+  const disabled = showStop ? !stop || !runtimeAvailable || stopping : !sendEnabled;
+  const shortcut = bindings.find(
+    (binding) =>
+      binding.handler &&
+      binding.description === (showStop ? "composer.key.stopDesc" : "composer.key.sendDesc"),
+  )?.key;
   const label = showStop
     ? t(stopping ? "composer.action.stopping" : "composer.action.stop")
     : t(activeSessionId ? "composer.action.send" : "composer.folder.required");
@@ -98,37 +108,37 @@ function SendButton() {
         ref={releaseAction}
         {...stylex.props(composerStyles.runActions)}
       >
-        <Tooltip>
-          <Button
-            focusableWhenDisabled
-            disabled={showStop ? !stop || !runtimeAvailable || stopping : !sendEnabled}
-            isPending={showStop ? stopping : sending}
-            aria-label={label}
-            aria-describedby={showStop ? undefined : warningId}
-            aria-haspopup={!showStop && needsFolder ? "dialog" : undefined}
-            onClick={showStop ? cancel : needsFolder ? () => directory.open() : submit}
-            variant={variant}
-            isIconOnly
-            {...stylex.props(composerStyles.cornerAction)}
-            size="md"
+        <Tooltip.Button
+          shortcut={
+            !disabled && !needsFolder && shortcut
+              ? formatForDisplay(normalizeHotkey(shortcut))
+              : undefined
+          }
+          focusableWhenDisabled
+          disabled={disabled}
+          isPending={showStop ? stopping : sending}
+          aria-label={label}
+          aria-describedby={showStop ? undefined : warningId}
+          aria-haspopup={!showStop && needsFolder ? "dialog" : undefined}
+          onClick={showStop ? cancel : needsFolder ? () => directory.open() : submit}
+          variant={variant}
+          isIconOnly
+          {...stylex.props(composerStyles.cornerAction)}
+          size="md"
+        >
+          <motion.span
+            style={{ display: "flex" }}
+            initial={showStop ? { scale: 1.35, opacity: 0.5 } : { y: 3, scale: 0.8, opacity: 0.5 }}
+            animate={{ y: 0, scale: 1, opacity: 1 }}
+            transition={glyphSwapTransition}
           >
-            <motion.span
-              style={{ display: "flex" }}
-              initial={
-                showStop ? { scale: 1.35, opacity: 0.5 } : { y: 3, scale: 0.8, opacity: 0.5 }
-              }
-              animate={{ y: 0, scale: 1, opacity: 1 }}
-              transition={glyphSwapTransition}
-            >
-              <Icon
-                name={showStop ? "stop" : needsFolder ? "folder-open" : "arrow-up"}
-                size={showStop ? "composer" : "lg"}
-                full
-              />
-            </motion.span>
-          </Button>
-          <Tooltip.Content placement="end">{label}</Tooltip.Content>
-        </Tooltip>
+            <Icon
+              name={showStop ? "stop" : needsFolder ? "folder-open" : "arrow-up"}
+              size={showStop ? "composer" : "lg"}
+              full
+            />
+          </motion.span>
+        </Tooltip.Button>
       </div>
     </div>
   );

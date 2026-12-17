@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { normalizeHotkey, validateHotkey } from "@tanstack/hotkeys";
+import { formatForDisplay, normalizeHotkey, validateHotkey } from "@tanstack/hotkeys";
 import { rehydrateOrDefault } from "@/lib/persistedStore";
 import { type Paired } from "@/lib/persistedStore";
 import { type Label } from "@/lib/i18n/index";
@@ -149,4 +149,9 @@ export function useEffectiveCommands(): CommandSpec[] {
 
 export function useCommandCombo(commandId: string): string | undefined {
   return useEffectiveCommands().find((command) => command.id === commandId)?.combo;
+}
+
+export function useCommandShortcutLabel(commandId: string): string | undefined {
+  const combo = useCommandCombo(commandId);
+  return combo && formatForDisplay(normalizeHotkey(combo));
 }

@@ -47,8 +47,8 @@
   --skeleton-animation: shimmer; /* shimmer, pulse, none */
 
   /* Tooltip Default Delays */
-  --tooltip-delay: 1500ms;
-  --tooltip-close-delay: 500ms;
+  --tooltip-delay: 420ms;
+  --tooltip-close-delay: 0ms;
 }
 
 :root,

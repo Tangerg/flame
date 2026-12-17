@@ -275,6 +275,7 @@ export function AgentContextDock({
 export function AgentDockPanel({
   value,
   presentation,
+  children,
   ...props
 }: Omit<ComponentProps<"div">, "role" | "hidden" | "inert"> & {
   value: string;
@@ -289,7 +290,9 @@ export function AgentDockPanel({
       hidden={false}
       role={presentation === "dock" ? "tabpanel" : "region"}
       {...(presentation === "companion" ? { inert: false } : {})}
-    />
+    >
+      <Tooltip.Provider>{children}</Tooltip.Provider>
+    </Tabs.Panel>
   );
 }
 
@@ -375,7 +378,8 @@ export function AgentDockRow({
       data-dock={open ? "open" : "collapsed"}
       data-presentation={presentation}
     >
-      {children}
+      {/* The tab strip and the window controls share one toolbar across the split. */}
+      <Tooltip.Provider>{children}</Tooltip.Provider>
     </div>
   );
 }

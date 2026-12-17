@@ -88,7 +88,7 @@ export function NotificationsBadge() {
   const badge = notificationBadgeText(unread);
   return (
     <Popover>
-      <Button
+      <Tooltip.Button
         ref={trigger}
         aria-label={
           unread > 0
@@ -105,7 +105,7 @@ export function NotificationsBadge() {
             {badge}
           </Badge>
         )}
-      </Button>
+      </Tooltip.Button>
       <Popover.Content
         placement="top start"
         ref={panel}
