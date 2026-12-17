@@ -41,6 +41,7 @@ function SendButton() {
   const ready = runtimeAvailable && attachmentsReady && !deliveryPending && !warningId;
   const canSend = ready && agentCanSend;
   const needsFolder = !activeSessionId && hasInput;
+  const sending = deliveryPending || readingImages;
 
   const layout = composerActionLayout({
     running: root.running,
@@ -53,7 +54,7 @@ function SendButton() {
       <Button
         focusableWhenDisabled
         disabled={!stop || !runtimeAvailable || stopping}
-        aria-busy={stopping}
+        isPending={stopping}
         aria-label={t(stopping ? "composer.action.stopping" : "composer.action.stop")}
         onClick={() => {
           const restoreFocus = captureComposerFocus(composerAccess);
@@ -64,7 +65,7 @@ function SendButton() {
         {...stylex.props(composerStyles.cornerAction)}
         size="md"
       >
-        <Icon name="stop" />
+        <Icon name="stop" size="composer" full />
       </Button>
       <Tooltip.Content placement="end">
         {t(stopping ? "composer.action.stopping" : "composer.action.stop")}
@@ -77,7 +78,7 @@ function SendButton() {
       <Button
         focusableWhenDisabled
         disabled={!enabled}
-        aria-busy={deliveryPending || readingImages}
+        isPending={sending}
         aria-label={label}
         aria-describedby={warningId}
         aria-haspopup={needsFolder ? "dialog" : undefined}
@@ -87,7 +88,7 @@ function SendButton() {
         {...stylex.props(composerStyles.cornerAction)}
         size="md"
       >
-        <Icon name={needsFolder ? "folder-open" : "arrow-up"} />
+        <Icon name={needsFolder ? "folder-open" : "arrow-up"} size="lg" full />
       </Button>
       <Tooltip.Content placement="end">{label}</Tooltip.Content>
     </Tooltip>
@@ -99,7 +100,7 @@ function SendButton() {
       data-composer-steer=""
       focusableWhenDisabled
       disabled={!canSend}
-      aria-busy={deliveryPending || readingImages}
+      isPending={sending}
       aria-label={t("composer.action.steer")}
       aria-describedby={warningId}
       onClick={submit}
@@ -107,7 +108,7 @@ function SendButton() {
       size="md"
       {...stylex.props(composerStyles.cornerAction)}
     >
-      <Icon name="arrow-up" size="md" />
+      {!sending && <Icon name="arrow-up" size="composer" full />}
       {t("composer.action.steerShort")}
     </Button>
   );

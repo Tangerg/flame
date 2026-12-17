@@ -21,12 +21,19 @@ function namesOneOfMany(detail: ToolDetail | undefined, tool: ToolCall): boolean
   return detail?.kind === "path" && (tool.files ?? 1) > 1;
 }
 
+function hasDetails(tool: ToolCall): boolean {
+  if (tool.args) return true;
+  if (tool.status === "denied") return Boolean(tool.error);
+  // A live call can arrive before either its arguments or its output.
+  return tool.status !== "running" || Boolean(tool.result);
+}
+
 export function toolCardModel(t: Translate, tool: ToolCall): ToolCardModel {
   const intent = toolIntent(t, tool);
   const metaItems = toolMetaItems(t, tool);
   return {
     status: tool.status,
-    disclosable: tool.status !== "denied" || tool.args.length > 0 || Boolean(tool.error),
+    disclosable: hasDetails(tool),
     intent,
     detail: namesOneOfMany(intent.detail, tool) ? undefined : intent.detail,
     ...(tool.status === "err" && tool.error ? { error: tool.error } : {}),

@@ -7,10 +7,8 @@ import { type RememberScope } from "@/features/agent/public/hitl";
 import type { Interrupt } from "@flame/runtime-client/wire";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useT, type MessageKey } from "@/lib/i18n/index";
-import { Icon } from "@/ui/index";
-import { Surface } from "@/ui/index";
-import { Well } from "@/ui/index";
-import { Button, Disclosure, vocab, Dropdown } from "@flame/ui";
+import { Icon, Surface, Well } from "@/ui/index";
+import { Button, Disclosure, Dropdown, toneInk, vocab } from "@flame/ui";
 import { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
 import { ApprovalArgsEditor } from "@/features/chat/message/ui/cards/ApprovalArgsEditor";
@@ -18,8 +16,16 @@ import { shellApprovalPreview } from "@/features/chat/message/ui/cards/shellAppr
 import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
 const ac = stylex.create({
+  title: {
+    display: "flex",
+    alignItems: "baseline",
+    flexWrap: "wrap",
+    columnGap: space.s3,
+    rowGap: space.s1,
+  },
   target: { display: "block", marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
-  reason: { marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
+  reason: { overflowWrap: "anywhere" },
+  separate: { flexBasis: "100%" },
   shellTiming: { display: "flex", flexWrap: "wrap", columnGap: space.s4, rowGap: space.s1 },
   editPreview: {
     display: "grid",
@@ -102,39 +108,52 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
     runtimeAvailable,
   });
 
-  const headline = approvalHeadline(t, tool);
+  const reason = t(`approval.reason.${cause}`);
+  const workspaceCommand = builtin === "shell" && cause === "workspaceCommand";
+  const headline = workspaceCommand ? reason : approvalHeadline(t, tool);
+  const ordinary =
+    cause === "workspaceWrite" || cause === "workspaceCommand" || cause === "networkAccess";
+  const pathId = useId();
+  const describedBy = [!workspaceCommand && descriptionId, path && pathId]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <Surface
-      variant="card"
       inset="none"
       role="group"
       aria-labelledby={promptId}
-      aria-describedby={descriptionId}
+      aria-describedby={describedBy || undefined}
       tabIndex={-1}
       data-slot="approval-surface"
       data-chrome-focus=""
       className={stylex.props(ms.cardClip).className}
     >
       <div {...stylex.props(ms.cardHead)}>
-        <div id={promptId} {...stylex.props(ms.identity, vocab.strong, typeStep.uiMd)}>
-          <Icon
-            name={toolIconFor(tool)}
-            size="sm"
-            className={stylex.props(vocab.hold, vocab.faint).className}
-          />
-          <span {...stylex.props(vocab.wrapText)}>{headline}</span>
-        </div>
-        <div id={descriptionId}>
-          {path && (
-            <bdi dir="ltr" {...stylex.props(ac.target, typeStep.uiSm, face.mono)}>
-              {path}
-            </bdi>
-          )}
-          <div {...stylex.props(ac.reason, vocab.muted, typeStep.uiSm)}>
-            {t(`approval.reason.${cause}`)}
+        <div {...stylex.props(ac.title)}>
+          <div id={promptId} {...stylex.props(ms.identity, vocab.strong, typeStep.uiMd)}>
+            <Icon name={toolIconFor(tool)} size="md" {...stylex.props(vocab.hold, vocab.muted)} />
+            <span {...stylex.props(vocab.wrapText)}>{headline}</span>
           </div>
+          {!workspaceCommand && (
+            <div
+              id={descriptionId}
+              {...stylex.props(
+                ac.reason,
+                typeStep.uiSm,
+                !ordinary && ac.separate,
+                cause === "catastrophicCommand" ? toneInk.danger : vocab.muted,
+              )}
+            >
+              {reason}
+            </div>
+          )}
         </div>
+        {path && (
+          <bdi id={pathId} dir="ltr" {...stylex.props(ac.target, typeStep.uiSm, face.mono)}>
+            {path}
+          </bdi>
+        )}
       </div>
 
       {(command || patch || replacement || canEditArgs || showRecordedArgs) && (

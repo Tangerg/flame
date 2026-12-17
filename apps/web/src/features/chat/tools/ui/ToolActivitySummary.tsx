@@ -40,7 +40,7 @@ export function ToolActivitySummary({
 function ToolActivityStatus({ status }: { status: ToolActivityCounts }) {
   const t = useT();
   return (
-    <span {...stylex.props(styles.flow, type.uiXs, vocab.figures)}>
+    <span {...stylex.props(styles.flow, type.uiSm, vocab.figures)}>
       {status.running > 0 && (
         <span {...stylex.props(styles.status, toneInk.accent)}>
           <StatusDot tone="running" />

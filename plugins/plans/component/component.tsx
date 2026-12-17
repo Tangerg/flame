@@ -1,4 +1,10 @@
-import { Circle, CircleCheck, CircleDot } from "@flame/icons/react";
+import {
+  ChevronUp,
+  Circle,
+  CircleCheck,
+  CircleDot,
+  ListChecks,
+} from "@flame/icons/react";
 import { useEffect } from "react";
 import {
   failureText,
@@ -82,61 +88,69 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
   const description = steps[current]?.description.trim();
 
   return (
-    <div
-      style={{
-        display: "flex",
-        justifyContent: "center",
-        minInlineSize: 0,
-        maxInlineSize: "100%",
-      }}
-      data-slot="active-plan-surface"
-    >
+    <div data-slot="active-plan-surface" style={{ padding: "0.25rem" }}>
       <Popover>
         <Button
           variant="ghost"
           size="sm"
-          style={{ minInlineSize: 0 }}
-          aria-label={description ? `${description} — ${status}` : undefined}
+          fullWidth
+          style={{
+            minInlineSize: 0,
+            minHeight: "2rem",
+            paddingInline: "0.5rem",
+            justifyContent: "flex-start",
+            gap: "0.5rem",
+            fontWeight: 400,
+          }}
+          aria-label={description ? `${description} — ${status}` : status}
         >
-          {description ? (
-            <>
-              <span
-                style={{
-                  minInlineSize: 0,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {description}
-              </span>
-              <span
-                aria-hidden="true"
-                style={{
-                  flexShrink: 0,
-                  whiteSpace: "nowrap",
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                ·{" "}
-                <bdi>
-                  {current + 1}/{steps.length}
-                </bdi>
-              </span>
-            </>
-          ) : (
-            status
+          <Icon
+            glyph={current < 0 ? CircleCheck : ListChecks}
+            size="md"
+            style={{ color: "var(--muted)", marginInline: 0 }}
+          />
+          <span
+            style={{
+              minInlineSize: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {description || status}
+          </span>
+          {description && (
+            <bdi
+              aria-hidden="true"
+              style={{
+                flexShrink: 0,
+                fontVariantNumeric: "tabular-nums",
+                color: "var(--muted)",
+                fontSize: "var(--fs-ui-sm)",
+              }}
+            >
+              {current + 1}/{steps.length}
+            </bdi>
           )}
+          <Icon
+            glyph={ChevronUp}
+            size="xs"
+            style={{
+              marginInlineStart: "auto",
+              marginInlineEnd:
+                "calc((var(--control-height-md) - var(--icon-xs)) / 2)",
+              color: "var(--muted)",
+            }}
+          />
         </Button>
-        <Popover.Content placement="top" aria-label={t("title")}>
+        <Popover.Content placement="top start" aria-label={t("title")}>
           <Popover.Dialog>
             <ScrollRegion
               label={complete}
               data-slot="active-plan-reader"
               style={{
-                padding: "0.75rem",
-                width: "min(24rem, var(--available-width))",
-                maxHeight: "min(20rem, var(--available-height))",
+                width: "min(24rem, var(--available-width) - 2rem)",
+                maxHeight: "min(20rem, var(--available-height) - 2rem)",
               }}
             >
               <ProgressBar
@@ -152,7 +166,7 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
               <ul
                 style={{
                   display: "grid",
-                  gap: "0.5rem",
+                  gap: "0.75rem",
                   marginBlockStart: "0.75rem",
                   padding: 0,
                   listStyle: "none",
@@ -165,15 +179,29 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
                     style={{
                       display: "flex",
                       alignItems: "start",
+                      color:
+                        step.status === "completed"
+                          ? "var(--muted)"
+                          : undefined,
+                      fontWeight: index === current ? 500 : 400,
                       gap: "0.5rem",
                     }}
                   >
                     <span
                       role="img"
                       aria-label={t(step.status)}
-                      style={{ flexShrink: 0 }}
+                      style={{
+                        display: "grid",
+                        placeItems: "center",
+                        height: "1lh",
+                        flexShrink: 0,
+                        color:
+                          index === current
+                            ? "var(--accent-soft-foreground)"
+                            : "var(--muted)",
+                      }}
                     >
-                      <Icon glyph={marks[step.status]} size="xs" />
+                      <Icon glyph={marks[step.status]} size="md" />
                     </span>
                     <span style={{ overflowWrap: "anywhere" }}>
                       {step.description}

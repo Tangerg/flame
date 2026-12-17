@@ -130,7 +130,7 @@
   --composer-control-height: 32px;
   /* A corner action can only keep a radius up to half of its width. */
   --composer-footer: max(
-    calc(var(--spacing) * 2),
+    calc(var(--spacing) * 3),
     calc(var(--shape-composer) - var(--composer-control-height) / 2)
   );
   --control-mark-size: 18px;
@@ -1021,7 +1021,8 @@ body:has([data-slot="notification-toast"])
 }
 
 .agent-composer-surface:has([data-slot="composer-input"]:focus) {
-  --composer-fill: color-mix(in oklab, var(--default) 25%, var(--app-composer-surface));
+  --composer-fill: var(--field-background);
+  box-shadow: inset 0 0 0 1px var(--border), var(--shadow-control);
 }
 
 @media (forced-colors: active) {

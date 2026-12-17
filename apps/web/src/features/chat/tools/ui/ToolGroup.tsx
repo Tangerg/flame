@@ -3,7 +3,7 @@ import { type ComponentPropsWithoutRef, useLayoutEffect, useState } from "react"
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { toolGroupIconFor } from "@/features/agent/public/toolIcon";
 import { toolActivityStatus } from "@/features/agent/public/messagePresentation";
-import { AgentActivityDisclosure } from "@/ui/agent/index";
+import { activityLine, AgentActivityDisclosure } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import {
   toolGroupModel,
@@ -12,7 +12,7 @@ import {
 import { ToolGroupMember } from "@/features/chat/tools/ui/ToolGroupMember";
 import { ToolActivitySummary } from "@/features/chat/tools/ui/ToolActivitySummary";
 import { useAppearance } from "@/features/theme/public/appearance";
-import { space } from "@flame/ui/tokens.stylex";
+
 interface ToolGroupRowsProps {
   tools: ToolCall[];
   expandedIds: Set<string>;
@@ -23,10 +23,6 @@ interface Props extends ToolGroupRowsProps {
   superseded?: boolean;
   quoteToolId?: string;
 }
-
-const tg = stylex.create({
-  members: { display: "flex", flexDirection: "column", gap: space.s1 },
-});
 
 export function ToolGroup({ tools, expandedIds, onExpandedChange, superseded, quoteToolId }: Props) {
   const [pinned, setPinned] = useState<ToolGroupPinnedState>(null);
@@ -45,6 +41,7 @@ export function ToolGroup({ tools, expandedIds, onExpandedChange, superseded, qu
       icon={toolGroupIconFor(tools)}
       shell="line"
       contentInset="rows"
+      contentClassName={stylex.props(activityLine.group).className}
       label={<ToolActivitySummary label={model.summary} status={status} />}
       open={model.expanded}
       onOpenChange={setPinned}
@@ -68,7 +65,7 @@ export function ToolGroupRows({
   onFocusCapture,
 }: ToolGroupRowsProps & Pick<ComponentPropsWithoutRef<"div">, "onFocusCapture">) {
   return (
-    <div onFocusCapture={onFocusCapture} {...stylex.props(tg.members)}>
+    <div onFocusCapture={onFocusCapture}>
       {tools.map((tool) => (
         <ToolGroupMember
           key={tool.id}

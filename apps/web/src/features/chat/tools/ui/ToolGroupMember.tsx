@@ -5,7 +5,7 @@ import { Icon } from "@/ui/index";
 
 import { reveal } from "@/ui/index";
 import { chevron } from "@/ui/index";
-import { vocab, ButtonPrimitive, Tooltip } from "@flame/ui";
+import { vocab, ButtonPrimitive, Disclosure, Tooltip } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import {
   headlineToolMetaItem,
@@ -86,7 +86,7 @@ function MemberSummary({
   return (
     <>
       <span aria-hidden data-slot="agent-activity-mark" {...stylex.props(gm.mark, vocab.faint)}>
-        <Icon name={toolCallIconFor(tool)} size="sm" />
+        <Icon name={toolCallIconFor(tool)} size="md" />
       </span>
       <ToolText
         value={model.intent.label}
@@ -102,6 +102,15 @@ function MemberSummary({
           nativeTitle={nativeTitle}
         />
       )}
+      {headline && (
+        <span
+          data-tone={headline.tone}
+          {...stylex.props(gm.meta, toolMetaInk.member[headline.tone], typeStep.uiSm)}
+        >
+          {headline.label}
+        </span>
+      )}
+      <ToolStatusMarks status={model.status} />
       {disclosable && (
         <span
           aria-hidden
@@ -110,16 +119,6 @@ function MemberSummary({
           <Icon name="chevron-down" size="xs" />
         </span>
       )}
-      <span aria-hidden {...stylex.props(vocab.fill)} />
-      {headline && (
-        <span
-          data-tone={headline.tone}
-          {...stylex.props(gm.meta, toolMetaInk.member[headline.tone], typeStep.uiXs)}
-        >
-          {headline.label}
-        </span>
-      )}
-      <ToolStatusMarks status={model.status} />
     </>
   );
 }
@@ -129,7 +128,6 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
   const model = toolCardModel(t, tool);
 
   const summaryId = useId();
-  const bodyId = useId();
   const { controls: actions, feedback } = useToolRowActions(tool, summaryId);
   const disclosable = model.disclosable;
   const disclosed = disclosable && expanded;
@@ -138,7 +136,7 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
   const rowClassName = stylex.props(
     gm.row,
     activityLine.row,
-    typeStep.uiSm,
+    typeStep.uiMd,
     disclosed && gm.rowExpanded,
   ).className;
 
@@ -154,23 +152,26 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
   );
 
   return (
-    <div {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }}>
+    <Disclosure.Root
+      {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }}
+      open={disclosed}
+      disabled={!disclosable}
+      onOpenChange={onExpandedChange}
+    >
       <div {...stylex.props(gm.line, reveal.host)}>
         {disclosable ? (
           <Tooltip disabled={!compactPath || disclosed} canOpen={compactFilePathOverflows}>
-            <ButtonPrimitive
+            <Disclosure.Trigger
+              render={<ButtonPrimitive />}
               id={summaryId}
               data-tool={tool.name}
               data-slot="agent-activity-trigger"
               data-chrome-focus=""
               type="button"
-              aria-expanded={expanded}
-              aria-controls={bodyId}
-              onClick={() => onExpandedChange(!expanded)}
               className={rowClassName}
             >
               {summary}
-            </ButtonPrimitive>
+            </Disclosure.Trigger>
             <Tooltip.Content>
               <span aria-hidden="true" dir="ltr">
                 {compactPath}
@@ -178,7 +179,14 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
             </Tooltip.Content>
           </Tooltip>
         ) : (
-          <div id={summaryId} data-tool={tool.name} className={rowClassName}>
+          <div
+            id={summaryId}
+            data-tool={tool.name}
+            data-slot="agent-activity-trigger"
+            tabIndex={-1}
+            data-chrome-focus=""
+            className={rowClassName}
+          >
             {summary}
           </div>
         )}
@@ -187,12 +195,19 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
       <ToolActionFailureLine feedback={feedback} summaryId={summaryId} />
       <ToolFailureLine model={model} />
       {disclosable && (
-        <div id={bodyId} hidden={!expanded} {...stylex.props(gm.body)}>
-          <AgentActivityBody open={expanded}>
-            <ToolPreview tool={tool} expandedPath={expandedPath} />
-          </AgentActivityBody>
-        </div>
+        <Disclosure.Content
+          keepMounted
+          hidden={false}
+          inert={!expanded}
+          aria-hidden={!expanded || undefined}
+        >
+          <div {...stylex.props(gm.body)}>
+            <AgentActivityBody open={expanded}>
+              <ToolPreview tool={tool} expandedPath={expandedPath} />
+            </AgentActivityBody>
+          </div>
+        </Disclosure.Content>
       )}
-    </div>
+    </Disclosure.Root>
   );
 }

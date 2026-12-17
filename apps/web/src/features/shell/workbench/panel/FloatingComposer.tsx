@@ -5,18 +5,10 @@ import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { JumpToBottomButton } from "@/features/shell/workbench/panel/JumpToBottomButton";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
+import { AgentComposerTray } from "@/ui/agent/index";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 const fc = stylex.create({
-  tray: {
-    display: "flex",
-    width: "100%",
-    flexShrink: 0,
-    flexDirection: "column",
-    alignItems: "center",
-    paddingTop: { default: null, ":has([data-slot=composer-top-tray-surface])": "1px" },
-  },
-  clippedTray: { overflow: "clip" },
   overlay: {
     "--composer-transcript-gap": `calc(var(--transcript-jump-gap) + ${layout.controlGap})`,
     "--composer-available-height":
@@ -70,7 +62,7 @@ const fc = stylex.create({
   },
   scroll: {
     // Keep the open form ahead of the draft even when only one fits in the viewport.
-    display: { default: "flex", ":has([data-slot=composer-question][data-open])": "block" },
+    display: { default: "flex", ":has([data-slot=composer-question])": "block" },
     overflowY: "auto",
     overscrollBehavior: "contain",
     // Keep the composer perimeter inside the scrollport without shifting its reading edges.
@@ -131,7 +123,6 @@ function ComposerNotices({
     return () => observer.disconnect();
   }, [visible]);
 
-  const tray = stylex.props(fc.tray, floating && fc.clippedTray);
   return (
     <ScrollRegion
       ref={regionRef}
@@ -144,16 +135,14 @@ function ComposerNotices({
     >
       {children}
       <RuntimeConnectionNotice />
-      <Slot
-        name="composer.overlay.top"
-        wrapper
-        className={tray.className}
-      />
-      {!waitingForInput && (
-        <div ref={retainStatusFocus} {...tray}>
-          <Slot name="composer.status" />
-        </div>
-      )}
+      <AgentComposerTray>
+        <Slot name="composer.overlay.top" />
+        {!waitingForInput && (
+          <div ref={retainStatusFocus}>
+            <Slot name="composer.status" />
+          </div>
+        )}
+      </AgentComposerTray>
     </ScrollRegion>
   );
 }

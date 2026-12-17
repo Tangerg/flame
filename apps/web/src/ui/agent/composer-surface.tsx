@@ -15,7 +15,7 @@ const styles = stylex.create({
     containerName: "composer",
     overflow: "hidden",
     borderRadius: radius.composer,
-    transitionProperty: "background-color",
+    transitionProperty: "background-color, box-shadow",
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeState,
   },

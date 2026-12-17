@@ -2,16 +2,10 @@ import * as stylex from "@stylexjs/stylex";
 import { type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
 import { CARD_SURFACE } from "@flame/ui";
-import { layout, radius, space, surface } from "@flame/ui/tokens.stylex";
-type SurfaceVariant = "card" | "prompt";
+import { layout, space } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
   base: { minWidth: 0 },
-  prompt: {
-    borderRadius: radius.bubble,
-    backgroundColor: surface.card,
-    boxShadow: "var(--overlay-shadow)",
-  },
   insetXs: { padding: space.s2 },
   insetSm: { padding: space.s3 },
   insetMd: { padding: layout.cardPadding },
@@ -20,22 +14,11 @@ const styles = stylex.create({
 const INSET = { none: null, xs: styles.insetXs, sm: styles.insetSm, md: styles.insetMd } as const;
 
 type SurfaceProps = ComponentPropsWithRef<"div"> & {
-  variant?: SurfaceVariant;
   inset?: keyof typeof INSET;
 };
 
-export function Surface({
-  variant = "card",
-  inset = "md",
-  className,
-  children,
-  ...props
-}: SurfaceProps) {
-  const styled = stylex.props(
-    styles.base,
-    variant === "card" ? CARD_SURFACE.face : styles.prompt,
-    INSET[inset],
-  );
+export function Surface({ inset = "md", className, children, ...props }: SurfaceProps) {
+  const styled = stylex.props(styles.base, CARD_SURFACE.face, INSET[inset]);
   return (
     <div {...props} {...styled} className={clsx(styled.className, className)}>
       {children}

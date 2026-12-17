@@ -17,7 +17,6 @@ import {
   Modal,
   ButtonPrimitive,
 } from "@flame/ui";
-import { AgentComposerTray } from "@/ui/agent/index";
 import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { durationText } from "@/lib/format";
@@ -119,9 +118,15 @@ export function GoalStatusSurface() {
   if (!goal) return null;
   const writable = authorAvailable && capability;
   return (
-    <AgentComposerTray key={tupleKey(goal.sessionId, material.generation.toString())}>
-      <GoalRow key={writable ? "writable" : "read-only"} goal={goal} writable={writable} />
-    </AgentComposerTray>
+    <GoalRow
+      key={tupleKey(
+        goal.sessionId,
+        material.generation.toString(),
+        writable ? "writable" : "read-only",
+      )}
+      goal={goal}
+      writable={writable}
+    />
   );
 }
 
@@ -193,7 +198,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
         <div data-slot="goal-identity" {...stylex.props(vocab.line, gs.identity)}>
           <Icon
             name="target"
-            size="sm"
+            size="md"
             className={stylex.props(vocab.hold, vocab.faint).className}
           />
           <ButtonPrimitive
@@ -206,7 +211,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
           >
             <span
               data-slot="goal-objective"
-              {...stylex.props(gs.objective, vocab.ink, typeStep.uiSm)}
+              {...stylex.props(gs.objective, vocab.ink, typeStep.uiMd)}
             >
               {goal.objective}
             </span>

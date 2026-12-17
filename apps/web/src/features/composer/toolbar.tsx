@@ -41,6 +41,7 @@ const addMenu = stylex.create({
   },
   line: {
     display: "flex",
+    flex: 1,
     alignItems: "center",
     justifyContent: "space-between",
     gap: space.s4,
@@ -135,7 +136,7 @@ function AddToMessageMenu() {
           {...stylex.props(composerStyles.cornerAction, vocab.hold)}
           size="md"
         >
-          <Icon name="plus" />
+          <Icon name="plus" size="lg" full />
         </Button>
         <Dropdown.Popover
           ref={popup.popupRef}
@@ -324,11 +325,12 @@ function ApprovalMenu({
         )}
         {sessionId && supportsPlan && (
           <Dropdown.Item
+            {...stylex.props(toolbarStyles.describedRow)}
             textValue={planAction}
             disabled={applying || !sessionMode || busy}
             onClick={() => void onSelect("plan")}
           >
-            <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
+            <span {...stylex.props(toolbarStyles.optionGlyphBox, typeStep.uiMd)}>
               <Icon name="list-checks" size="md" />
             </span>
             <span {...stylex.props(vocab.min, styles.optionText)}>
@@ -361,12 +363,13 @@ function ApprovalMenu({
             const label = t(APPROVAL_MODE_LABEL_KEY[policy.mode]);
             return (
               <Dropdown.Item
+                {...stylex.props(toolbarStyles.describedRow)}
                 id={policy.mode}
                 textValue={label}
                 key={policy.mode}
                 disabled={applying}
               >
-                <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
+                <span {...stylex.props(toolbarStyles.optionGlyphBox, typeStep.uiMd)}>
                   <Icon
                     name={MODE_ICON[policy.mode]}
                     size="md"
@@ -384,7 +387,7 @@ function ApprovalMenu({
                     </span>
                   )}
                 </span>
-                <Dropdown.ItemIndicator />
+                <Dropdown.ItemIndicator {...stylex.props(toolbarStyles.check, typeStep.uiMd)} />
               </Dropdown.Item>
             );
           })}

@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import { color, space } from "@flame/ui/tokens.stylex";
+import { color, fontSize, motion, space, weight } from "@flame/ui/tokens.stylex";
 import { Button, type ButtonProps, vocab } from "@flame/ui";
 import { Icon } from "@/ui/icons/index";
 
@@ -22,12 +22,18 @@ const styles = stylex.create({
   detail: {
     display: { default: null, "@container composer (width < 330px)": "none" },
     color: color.muted,
+    fontSize: fontSize.uiSm,
+    fontWeight: weight.regular,
     maxWidth: "12ch",
   },
   chevron: {
     color: color.foregroundFaint,
     flexShrink: 0,
+    transitionProperty: "rotate",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeOut,
   },
+  expanded: { rotate: "180deg" },
 });
 
 export function AgentComposerChip({
@@ -55,7 +61,14 @@ export function AgentComposerChip({
         {label}
       </span>
       {detail && <span {...stylex.props(vocab.truncate, styles.detail)}>{detail}</span>}
-      <Icon name="chevron-down" size="xs" {...stylex.props(styles.chevron)} />
+      <Icon
+        name="chevron-down"
+        size="xs"
+        {...stylex.props(
+          styles.chevron,
+          (props["aria-expanded"] === true || props["aria-expanded"] === "true") && styles.expanded,
+        )}
+      />
     </Button>
   );
 }

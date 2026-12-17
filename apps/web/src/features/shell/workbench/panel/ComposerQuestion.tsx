@@ -1,12 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCallback, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { Button, handoffFocus, isImeKey } from "@flame/ui";
+import { useCallback, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { handoffFocus, isImeKey } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import {
   QuestionCard,
   type PendingQuestionRequest,
 } from "@/features/chat/public/message/rendering";
-import { useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({
   request: {
@@ -15,16 +14,9 @@ const styles = stylex.create({
     flexShrink: 0,
     flexDirection: "column",
     marginBlockEnd: space.s2,
+    // Leave the resting draft and Stop visible when both can fit.
+    maxHeight: `min(var(--composer-available-height) - var(--composer-floor-padding), max(15rem, var(--composer-available-height) - var(--composer-resting-height) - ${space.s2}))`,
   },
-  expanded: {
-    maxHeight: "max(0px, calc(var(--composer-available-height) - var(--composer-floor-padding)))",
-  },
-  bar: {
-    alignSelf: "start",
-    flexShrink: 0,
-    paddingInline: space.s1,
-  },
-  openCard: { display: "flex", minHeight: 0, flexDirection: "column", marginBlockStart: space.s2 },
 });
 
 export interface ComposerQuestionHandle {
@@ -40,8 +32,6 @@ export function ComposerQuestion({
   request: PendingQuestionRequest;
   ref?: Ref<ComposerQuestionHandle>;
 }) {
-  const t = useT();
-  const cardId = useId();
   const [opening, setOpening] = useState<{ origin: Element | null } | null>(null);
   const open = opening !== null;
   const toggle = useRef<HTMLButtonElement>(null);
@@ -66,8 +56,7 @@ export function ComposerQuestion({
     <div
       ref={retainFocus}
       data-slot="composer-question"
-      data-open={open ? "" : undefined}
-      {...stylex.props(styles.request, open && styles.expanded)}
+      {...stylex.props(styles.request)}
       onKeyDown={(event) => {
         if (
           !open ||
@@ -81,30 +70,16 @@ export function ComposerQuestion({
         close();
       }}
     >
-      <div {...stylex.props(styles.bar)}>
-        <Button
-          ref={toggle}
-          aria-controls={cardId}
-          aria-expanded={open}
-          onClick={open ? close : openQuestion}
-          variant={open ? "ghost" : "tertiary"}
-          size="sm"
-        >
-          {t(open ? "question.action.close" : "question.action.open")}
-        </Button>
-      </div>
-      <div id={cardId} hidden={!open} {...stylex.props(open && styles.openCard)}>
-        <QuestionCard
-          sessionId={sessionId}
-          status={request.block.status}
-          resumeRunId={request.resumeRunId}
-          itemId={request.itemId}
-          questions={request.block.questions}
-          answered={request.block.answered}
-          answers={request.block.answers}
-          opening={opening}
-        />
-      </div>
+      <QuestionCard
+        sessionId={sessionId}
+        status={request.block.status}
+        resumeRunId={request.resumeRunId}
+        itemId={request.itemId}
+        questions={request.block.questions}
+        answered={request.block.answered}
+        answers={request.block.answers}
+        disclosure={{ opening, toggle, onToggle: open ? close : openQuestion }}
+      />
     </div>
   );
 }

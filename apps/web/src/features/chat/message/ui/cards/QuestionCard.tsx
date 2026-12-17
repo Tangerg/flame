@@ -1,10 +1,20 @@
 import * as stylex from "@stylexjs/stylex";
 import { type BlockStatus, type QuestionItem } from "@/features/agent/public/contentBlock";
-import { useId, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
-import { ChoiceList, ChoiceOption } from "@flame/ui";
-import { Icon } from "@/ui/index";
-import { Surface } from "@/ui/index";
-import { Button, isConcealed, TextArea, Input, Chip, Tooltip } from "@flame/ui";
+import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type Ref } from "react";
+import {
+  Button,
+  ButtonPrimitive,
+  ChoiceList,
+  ChoiceOption,
+  Chip,
+  Input,
+  isConcealed,
+  Spinner,
+  TextArea,
+  Tooltip,
+  vocab,
+} from "@flame/ui";
+import { Icon, Surface } from "@/ui/index";
 import { AgentActivityDisclosure } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import {
@@ -36,7 +46,7 @@ import {
 } from "@flame/ui/tokens.stylex";
 import { chatStyles as ct } from "@/ui/agent/chatStyles";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
-import { vocab } from "@flame/ui";
+
 const qc = stylex.create({
   request: {
     display: "flex",
@@ -45,14 +55,51 @@ const qc = stylex.create({
   },
   reading: { minHeight: 0, overflowY: "auto", overscrollBehavior: "contain" },
   head: {
-    display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: space.s3,
-    paddingInline: space.s4,
-    paddingTop: { default: space.s4, "@container (max-height: 30rem)": space.s3 },
-    paddingBottom: { default: space.s2, "@container (max-height: 30rem)": space.s1 },
+    flexShrink: 0,
+    maxHeight: "min(12rem, 22cqh)",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
   },
+  prompt: {
+    display: "block",
+    paddingInline: space.s4,
+    paddingTop: space.s3,
+    paddingBottom: space.s2,
+  },
+  toggle: {
+    display: "flex",
+    alignItems: "center",
+    minHeight: "max(var(--control-target-min), var(--control-height-lg))",
+    borderRadius: radius.card,
+    width: "100%",
+    gap: space.s2,
+    paddingInline: space.s4,
+    paddingBlock: space.s2_5,
+    textAlign: "start",
+    cursor: "var(--cursor-interactive)",
+    backgroundColor: { "@media (hover: hover)": { ":hover": surface.hover } },
+    transitionProperty: "background-color",
+    transitionDuration: motion.color,
+  },
+  caret: {
+    flexShrink: 0,
+    color: color.muted,
+    transitionProperty: "rotate",
+    transitionDuration: motion.med,
+    transitionTimingFunction: motion.easeOut,
+  },
+  foldedCaret: { rotate: "180deg" },
+  panel: {
+    display: "grid",
+    minHeight: 0,
+    gridTemplateRows: "1fr",
+    opacity: 1,
+    transitionProperty: "grid-template-rows, opacity",
+    transitionTimingFunction: motion.easeOut,
+    transitionDuration: motion.med,
+  },
+  collapsed: { gridTemplateRows: "0fr", opacity: 0, transitionDuration: motion.fast },
+  content: { minHeight: 0, display: "flex", flexDirection: "column", overflow: "clip" },
   askBody: { paddingTop: space.s1, paddingBottom: space.s0_5 },
   settledLine: { display: "block", minWidth: 0 },
   settledList: { display: "flex", flexDirection: "column", gap: space.s3 },
@@ -74,7 +121,8 @@ const qc = stylex.create({
     flexShrink: 0,
     alignItems: "center",
     gap: space.s1,
-    color: color.foregroundFaint,
+    marginInlineEnd: "auto",
+    color: color.muted,
   },
   pageCount: { minWidth: space.s10, textAlign: "center", fontVariantNumeric: "tabular-nums" },
   choices: {
@@ -104,11 +152,15 @@ const qc = stylex.create({
   },
   optionDescription: { flexBasis: "100%", minWidth: 0, overflowWrap: "anywhere" },
   field: {
-    paddingInline: space.s2,
     paddingBlockStart: { default: space.s1_5, "@container (max-height: 30rem)": 0 },
     paddingBlockEnd: space.s1_5,
   },
-  textArea: { maxHeight: "calc(var(--spacing) * 40)" },
+  textArea: {
+    minHeight: "calc(3lh + 1rem)",
+    maxHeight: "min(8lh, 32dvh)",
+    display: "block",
+    resize: "none",
+  },
   // Shares ChoiceList's row geometry, so the mark sits on the choice marks and the text on
   // their labels.
   freeRow: {
@@ -144,13 +196,13 @@ const qc = stylex.create({
     backgroundColor: surface.default,
     color: color.muted,
   },
-  freeField: { height: space.s5, padding: 0, lineHeight: leading.body },
+  freeField: { minWidth: 0, flex: 1, paddingBlock: space.s1_5, lineHeight: leading.body },
   footer: {
     flexShrink: 0,
     paddingInline: { default: space.s4, "@container (max-height: 30rem)": space.s3 },
     paddingBottom: { default: space.s4, "@container (max-height: 30rem)": space.s3 },
   },
-  actions: { display: "flex", maxWidth: "100%", gap: space.s2 },
+  actions: { display: "flex", alignItems: "center", maxWidth: "100%", gap: space.s2 },
   action: { minWidth: 0, flexShrink: 1, textAlign: "center" },
   unanswered: { marginInlineEnd: "auto" },
 });
@@ -163,7 +215,11 @@ interface Props {
   questions: QuestionItem[];
   answered?: boolean;
   answers?: string[][];
-  opening?: { origin: Element | null } | null;
+  disclosure?: {
+    opening: { origin: Element | null } | null;
+    toggle: Ref<HTMLButtonElement>;
+    onToggle(): void;
+  };
 }
 
 const RECOMMENDED_SUFFIX = " (Recommended)";
@@ -220,8 +276,10 @@ export function QuestionCard({
   questions,
   answered,
   answers,
-  opening,
+  disclosure,
 }: Props) {
+  const opening = disclosure?.opening;
+  const expanded = !disclosure || opening !== null;
   const t = useT();
   const questionCardId = useId();
   const runtimeAvailable = useRuntimeCommandsAvailable();
@@ -275,10 +333,7 @@ export function QuestionCard({
         question.querySelector<HTMLElement>(
           ':is([role="radio"], [role="checkbox"], textarea, input:not([type="hidden"])):not(:disabled)',
         );
-      // Focus the prompt group when auto-scrolling to the field would hide the question.
-      if (target && target.getBoundingClientRect().bottom <= reading.getBoundingClientRect().bottom)
-        target.focus();
-      else request.focus();
+      (target ?? request).focus();
     });
     return () => {
       canceled = true;
@@ -352,7 +407,6 @@ export function QuestionCard({
   return (
     <Surface
       ref={requestRef}
-      variant="prompt"
       inset="none"
       tabIndex={-1}
       role="group"
@@ -361,171 +415,203 @@ export function QuestionCard({
       data-chrome-focus
       className={stylex.props(ms.cardClip, qc.request).className}
     >
-      <div ref={readingRef} {...stylex.props(qc.reading)}>
-        <div {...stylex.props(qc.head)}>
-          <h3 id={promptId} className={stylex.props(ms.cardPromptFlush, typeStep.uiMd).className}>
+      <h3 aria-labelledby={promptId} {...stylex.props(qc.head, ms.cardPromptFlush, typeStep.uiMd)}>
+        {disclosure ? (
+          <ButtonPrimitive
+            ref={disclosure.toggle}
+            aria-label={t(expanded ? "question.action.close" : "question.action.open")}
+            aria-describedby={promptId}
+            aria-expanded={expanded}
+            aria-controls={questionCardId}
+            data-focus-inset=""
+            onClick={disclosure.onToggle}
+            {...stylex.props(qc.toggle)}
+          >
+            <Icon name="question" size="md" {...stylex.props(vocab.hold, vocab.accent)} />
+            <span id={promptId} {...stylex.props(vocab.fill, !expanded && vocab.truncate)}>
+              {activeQuestion.prompt}
+            </span>
+            <Icon
+              name="chevron-down"
+              size="sm"
+              {...stylex.props(qc.caret, !expanded && qc.foldedCaret)}
+            />
+          </ButtonPrimitive>
+        ) : (
+          <span id={promptId} {...stylex.props(qc.prompt)}>
             {activeQuestion.prompt}
-          </h3>
-          {questions.length > 1 && (
-            <div {...stylex.props(qc.pager, typeStep.uiXs)}>
-              <Tooltip>
-                <Button
-                  disabled={activeIndex === 0}
-                  focusableWhenDisabled
-                  aria-label={t("question.action.previous")}
-                  onClick={() => navigateQuestion(activeIndex - 1)}
-                  variant="ghost"
-                  isIconOnly
-                  size="sm"
-                >
-                  <Icon name="chevron-left" size="xs" />
-                </Button>
-                <Tooltip.Content>{t("question.action.previous")}</Tooltip.Content>
-              </Tooltip>
-              <span {...stylex.props(qc.pageCount)}>
-                {t("question.progress", { current: activeIndex + 1, total: questions.length })}
-              </span>
-              <Tooltip>
-                <Button
-                  disabled={isLastQuestion}
-                  focusableWhenDisabled
-                  aria-label={t("question.action.next")}
-                  onClick={() => navigateQuestion(activeIndex + 1)}
-                  variant="ghost"
-                  isIconOnly
-                  size="sm"
-                >
-                  <Icon name="chevron-right" size="xs" />
-                </Button>
-                <Tooltip.Content>{t("question.action.next")}</Tooltip.Content>
-              </Tooltip>
-            </div>
-          )}
-        </div>
-
-        <div ref={activeQuestionRef} {...stylex.props(qc.choices)}>
-          {activeQuestion.type === "choice" && (
-            <ChoiceList
-              multiple={activeQuestion.multiple}
-              value={activeDraft.selected}
-              values={activeQuestion.options.map((option) => option.label)}
-              labelledBy={promptId}
-              disabled={!runtimeAvailable}
-              numbered
-              pending={actions.disabled}
-              onValueChange={(selected) => selectOptions(activeQuestion, selected)}
-            >
-              {activeQuestion.options.map((option, optionIndex) => {
-                const selected = activeDraft.selected.includes(option.label);
-                const recommended = option.label.endsWith(RECOMMENDED_SUFFIX);
-                const label = recommended
-                  ? option.label.slice(0, -RECOMMENDED_SUFFIX.length)
-                  : option.label;
-                return (
-                  <ChoiceOption
-                    key={option.label}
-                    multiple={activeQuestion.multiple}
-                    value={option.label}
-                    selected={selected}
-                    ordinal={optionIndex + 1}
-                    label={option.label}
-                    description={option.description}
-                    disabled={!runtimeAvailable}
-                    pending={actions.disabled}
-                  >
-                    <span {...stylex.props(qc.optionLine)}>
-                      <span {...stylex.props(qc.optionLabel, typeStep.uiMd)}>{label}</span>
-                      {recommended && <Chip>{t("question.recommended")}</Chip>}
-                      {option.description && (
-                        <span
-                          className={
-                            stylex.props(
-                              qc.optionDescription,
-                              ct.bodyLeading,
-                              vocab.muted,
-                              typeStep.uiSm,
-                            ).className
-                          }
-                        >
-                          {option.description}
-                        </span>
-                      )}
-                    </span>
-                  </ChoiceOption>
-                );
-              })}
-            </ChoiceList>
-          )}
-
-          {activeQuestion.type === "text" && (
-            <div {...stylex.props(qc.field)}>
-              <TextArea
-                rows={2}
-                value={activeDraft.text}
-                aria-label={activeQuestion.prompt}
-                placeholder={t("question.freetext.placeholder")}
-                disabled={!runtimeAvailable}
-                onChange={handleAnswerChange}
-                readOnly={actions.disabled}
-                aria-disabled={actions.disabled || undefined}
-                {...stylex.props(qc.textArea, vocab.autosize)}
-              />
-            </div>
-          )}
-
-          {activeQuestion.type === "choice" && activeQuestion.allowCustom && (
-            <div {...stylex.props(qc.freeRow)}>
-              <span
-                aria-hidden
-                {...stylex.props(
-                  qc.freeMark,
-                  corner.pill,
-                  explicitFreeform ? qc.freeMarkOn : qc.freeMarkOff,
-                )}
-              >
-                <Icon name="edit" size="xs" />
-              </span>
-              <Input
-                value={activeDraft.text}
-                aria-label={activeQuestion.prompt}
-                placeholder={t("question.freetext.placeholder")}
-                disabled={!runtimeAvailable}
-                onChange={handleAnswerChange}
-                readOnly={actions.disabled}
-                aria-disabled={actions.disabled || undefined}
-                {...stylex.props(qc.freeField)}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-      <div {...stylex.props(ms.cardActions, qc.footer)}>
-        {unansweredElsewhere > 0 && (
-          <span id={unansweredId} {...stylex.props(qc.unanswered, vocab.muted, typeStep.uiSm)}>
-            {t("question.unanswered", { count: unansweredElsewhere })}
           </span>
         )}
-        <div {...stylex.props(qc.actions)}>
-          <Button
-            disabled={actionsBlocked}
-            aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
-            onClick={skipCurrent}
-            variant="outline"
-            size="sm"
-            {...stylex.props(qc.action)}
-          >
-            {t(isLastQuestion ? "question.action.skipSubmit" : "question.action.skip")}
-          </Button>
-          <Button
-            disabled={actionsBlocked || !activeQuestionComplete}
-            aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
-            onClick={confirmCurrent}
-            variant="primary"
-            size="sm"
-            {...stylex.props(qc.action)}
-          >
-            {t(isLastQuestion ? "question.action.submit" : "question.action.advance")}
-          </Button>
+      </h3>
+      <div
+        id={questionCardId}
+        inert={!expanded}
+        {...stylex.props(qc.panel, !expanded && qc.collapsed)}
+      >
+        <div {...stylex.props(qc.content)}>
+          <div ref={readingRef} {...stylex.props(qc.reading)}>
+            <div ref={activeQuestionRef} {...stylex.props(qc.choices)}>
+              {activeQuestion.type === "choice" && (
+                <ChoiceList
+                  multiple={activeQuestion.multiple}
+                  value={activeDraft.selected}
+                  values={activeQuestion.options.map((option) => option.label)}
+                  labelledBy={promptId}
+                  disabled={!runtimeAvailable}
+                  numbered
+                  pending={actions.disabled}
+                  onValueChange={(selected) => selectOptions(activeQuestion, selected)}
+                >
+                  {activeQuestion.options.map((option, optionIndex) => {
+                    const selected = activeDraft.selected.includes(option.label);
+                    const recommended = option.label.endsWith(RECOMMENDED_SUFFIX);
+                    const label = recommended
+                      ? option.label.slice(0, -RECOMMENDED_SUFFIX.length)
+                      : option.label;
+                    return (
+                      <ChoiceOption
+                        key={option.label}
+                        multiple={activeQuestion.multiple}
+                        value={option.label}
+                        selected={selected}
+                        ordinal={optionIndex + 1}
+                        label={option.label}
+                        description={option.description}
+                        disabled={!runtimeAvailable}
+                        pending={actions.disabled}
+                      >
+                        <span {...stylex.props(qc.optionLine)}>
+                          <span {...stylex.props(qc.optionLabel, typeStep.uiMd)}>{label}</span>
+                          {recommended && <Chip>{t("question.recommended")}</Chip>}
+                          {option.description && (
+                            <span
+                              className={
+                                stylex.props(
+                                  qc.optionDescription,
+                                  ct.bodyLeading,
+                                  vocab.muted,
+                                  typeStep.uiSm,
+                                ).className
+                              }
+                            >
+                              {option.description}
+                            </span>
+                          )}
+                        </span>
+                      </ChoiceOption>
+                    );
+                  })}
+                </ChoiceList>
+              )}
+
+              {activeQuestion.type === "text" && (
+                <div {...stylex.props(qc.field)}>
+                  <TextArea
+                    fullWidth
+                    rows={3}
+                    value={activeDraft.text}
+                    aria-label={activeQuestion.prompt}
+                    placeholder={t("question.freetext.placeholder")}
+                    disabled={!runtimeAvailable}
+                    onChange={handleAnswerChange}
+                    readOnly={actions.disabled}
+                    aria-disabled={actions.disabled || undefined}
+                    {...stylex.props(vocab.autosize, qc.textArea)}
+                  />
+                </div>
+              )}
+
+              {activeQuestion.type === "choice" && activeQuestion.allowCustom && (
+                <div {...stylex.props(qc.freeRow)}>
+                  <span
+                    aria-hidden
+                    {...stylex.props(
+                      qc.freeMark,
+                      corner.pill,
+                      explicitFreeform ? qc.freeMarkOn : qc.freeMarkOff,
+                    )}
+                  >
+                    <Icon name="edit" size="xs" />
+                  </span>
+                  <Input
+                    value={activeDraft.text}
+                    aria-label={activeQuestion.prompt}
+                    placeholder={t("question.freetext.placeholder")}
+                    disabled={!runtimeAvailable}
+                    onChange={handleAnswerChange}
+                    readOnly={actions.disabled}
+                    aria-disabled={actions.disabled || undefined}
+                    {...stylex.props(qc.freeField)}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+          <div {...stylex.props(ms.cardActions, qc.footer)}>
+            {questions.length > 1 && (
+              <div {...stylex.props(qc.pager, typeStep.uiSm)}>
+                <Tooltip>
+                  <Button
+                    disabled={activeIndex === 0 || actions.pending}
+                    focusableWhenDisabled
+                    aria-label={t("question.action.previous")}
+                    onClick={() => navigateQuestion(activeIndex - 1)}
+                    variant="ghost"
+                    isIconOnly
+                    size="sm"
+                  >
+                    <Icon name="chevron-left" size="xs" />
+                  </Button>
+                  <Tooltip.Content>{t("question.action.previous")}</Tooltip.Content>
+                </Tooltip>
+                <span {...stylex.props(qc.pageCount)}>
+                  {t("question.progress", { current: activeIndex + 1, total: questions.length })}
+                </span>
+                <Tooltip>
+                  <Button
+                    disabled={isLastQuestion || actions.pending}
+                    focusableWhenDisabled
+                    aria-label={t("question.action.next")}
+                    onClick={() => navigateQuestion(activeIndex + 1)}
+                    variant="ghost"
+                    isIconOnly
+                    size="sm"
+                  >
+                    <Icon name="chevron-right" size="xs" />
+                  </Button>
+                  <Tooltip.Content>{t("question.action.next")}</Tooltip.Content>
+                </Tooltip>
+              </div>
+            )}
+            {unansweredElsewhere > 0 && (
+              <span id={unansweredId} {...stylex.props(qc.unanswered, vocab.muted, typeStep.uiSm)}>
+                {t("question.unanswered", { count: unansweredElsewhere })}
+              </span>
+            )}
+            <div {...stylex.props(qc.actions)}>
+              {actions.pending && <Spinner size="sm" aria-label={t("common.loading")} />}
+              <Button
+                disabled={actionsBlocked}
+                aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
+                onClick={skipCurrent}
+                variant="ghost"
+                size="sm"
+                {...stylex.props(qc.action)}
+              >
+                {t(isLastQuestion ? "question.action.skipSubmit" : "question.action.skip")}
+              </Button>
+              <Button
+                disabled={actionsBlocked || !activeQuestionComplete}
+                aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
+                onClick={confirmCurrent}
+                variant="primary"
+                size="sm"
+                {...stylex.props(qc.action)}
+              >
+                {t(isLastQuestion ? "question.action.submit" : "question.action.advance")}
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
     </Surface>

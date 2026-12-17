@@ -67,14 +67,14 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
         <span
           data-slot="tool-status"
           data-tone="danger"
-          {...stylex.props(styles.sans, styles.failure, typeStep.uiXs)}
+          {...stylex.props(styles.sans, styles.failure, typeStep.uiSm)}
         >
           {t("tool.state.failed")}
         </span>
       );
     case "denied":
       return (
-        <span data-slot="tool-status" {...stylex.props(styles.sans, vocab.muted, typeStep.uiXs)}>
+        <span data-slot="tool-status" {...stylex.props(styles.sans, vocab.muted, typeStep.uiSm)}>
           {t("tool.state.denied")}
         </span>
       );

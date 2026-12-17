@@ -145,7 +145,7 @@ function ToolMeta({ items }: { items: ToolMetaItem[] }) {
             tc.meta,
             item.tone !== "danger" && tc.secondaryMeta,
             toolMetaInk.card[item.tone],
-            typeStep.uiXs,
+            typeStep.uiSm,
           )}
         >
           {item.label}

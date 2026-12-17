@@ -3,7 +3,7 @@ import { useLayoutEffect, useState, type ReactNode } from "react";
 import { type MessageRenderUnit } from "@/features/agent/public/messagePresentation";
 import { summarizeActivity, toolActivityStatus } from "@/features/agent/public/messagePresentation";
 import { waveStepCount, waveToolCalls } from "@/features/agent/public/messagePresentation";
-import { AgentActivityDisclosure } from "@/ui/agent/index";
+import { activityLine, AgentActivityDisclosure } from "@/ui/agent/index";
 import { ToolActivitySummary, ToolGroupRows } from "@/features/chat/public/tools/rendering";
 import { useT } from "@/lib/i18n/index";
 import { type TurnFacts } from "@/features/agent/public/conversation";
@@ -43,6 +43,7 @@ export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Prop
     <AgentActivityDisclosure
       shell="line"
       contentInset="rows"
+      contentClassName={stylex.props(activityLine.group).className}
       icon={waveGlyph(units, tools)}
       label={<ToolActivitySummary label={summary} status={status} />}
       open={open}

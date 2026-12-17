@@ -101,9 +101,8 @@ const styles = stylex.create({
   preview: { flex: "1 1 0" },
   previewLine: { paddingInlineStart: space.s2 },
   previewCard: { paddingInlineEnd: space.s3 },
-  spacer: { minWidth: 0, flex: 1 },
   trailing: {
-    display: "flex",
+    display: { default: "flex", ":empty": "none" },
     flexShrink: 0,
     alignItems: "center",
     gap: space.s1_5,
@@ -139,8 +138,15 @@ const styles = stylex.create({
 
 export const activityLine = stylex.create({
   row: {
-    minHeight: "max(var(--control-height-sm), var(--control-target-min))",
+    minHeight: "max(var(--control-height-md), var(--control-target-min))",
     lineHeight: leading.body,
+  },
+  group: {
+    marginInlineStart: `calc(-1 * ${space.s4})`,
+    paddingInlineStart: `calc(${space.s4} - 1px)`,
+    borderInlineStartWidth: "1px",
+    borderInlineStartStyle: "solid",
+    borderInlineStartColor: surface.separator,
   },
 });
 
@@ -154,8 +160,8 @@ const SHELL_SKINS = {
   line: {
     trigger: [styles.triggerLine, activityLine.row],
     mark: styles.markLine,
-    text: type.uiSm,
-    iconSize: "sm",
+    text: type.uiMd,
+    iconSize: "md",
     preview: styles.previewLine,
     body: styles.bodyLine,
   },
@@ -281,11 +287,10 @@ export function AgentActivityDisclosure({
             {label}
           </span>
           {detailElement}
-          {disclosable && <ActivityChevron open={open} />}
-          {preview == null && <span aria-hidden {...stylex.props(styles.spacer)} />}
           {trailing != null && (
-            <span {...stylex.props(styles.trailing, type.uiXs)}>{trailing}</span>
+            <span {...stylex.props(styles.trailing, type.uiSm)}>{trailing}</span>
           )}
+          {disclosable && <ActivityChevron open={open} />}
         </TriggerShell>
         {preview != null && (
           <span
@@ -452,7 +457,13 @@ function TriggerShell({
 }) {
   if (!disclosable) {
     return (
-      <div id={id} className={className}>
+      <div
+        id={id}
+        data-slot="agent-activity-trigger"
+        tabIndex={-1}
+        data-chrome-focus=""
+        className={className}
+      >
         {children}
       </div>
     );

@@ -65,13 +65,14 @@ const cst = stylex.create({
   transcriptFrame: { containerType: "size" },
   emptyQuery: { containerName: "empty-conversation" },
   empty: {
+    "--composer-editor-min-height": "calc(2 * var(--composer-editor-line-height))",
     display: "flex",
     minHeight: 0,
     flex: 1,
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "safe center",
-    gap: { default: space.s5, [shortWelcome]: space.s3 },
+    gap: { default: space.s6, [shortWelcome]: space.s3 },
     overflowY: "auto",
     overscrollBehavior: "contain",
     scrollPaddingBlock: space.s2,
@@ -82,13 +83,13 @@ const cst = stylex.create({
     flexDirection: { default: "column", [shortWelcome]: "row" },
     alignItems: "center",
     justifyContent: "center",
-    gap: { default: space.s4, [shortWelcome]: space.s2 },
+    gap: { default: space.s3, [shortWelcome]: space.s2 },
   },
   companion: {
     display: "block",
     flexShrink: 0,
-    width: { default: space.s24, [shortWelcome]: space.s10 },
-    height: { default: space.s24, [shortWelcome]: space.s10 },
+    width: { default: space.s16, [shortWelcome]: space.s10 },
+    height: { default: space.s16, [shortWelcome]: space.s10 },
     objectFit: "contain",
   },
   heading: {
@@ -377,7 +378,7 @@ export function ChatStream() {
                   draggable={false}
                   {...stylex.props(cst.companion)}
                 />
-                <h2 {...stylex.props(cst.heading, typeStep.displayMd)}>{t("welcome.title")}</h2>
+                <h2 {...stylex.props(cst.heading, typeStep.displayLg)}>{t("welcome.title")}</h2>
               </div>
             </div>
           )}
