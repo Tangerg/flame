@@ -89,10 +89,17 @@ func (s *sessionCenterPane) title() string {
 	return "Sessions · Center"
 }
 
-func (s *sessionCenterPane) SetCatalog(catalog sessionCatalog) {
+func (s *sessionCenterPane) replaceCatalogRows(catalog sessionCatalog) bool {
 	s.catalog = catalog
 	rows, _ := s.matches(s.picker.Query().Text())
+	// Replacing the picker's source revokes the presented selection until
+	// the next frame. A change outside the filter only updates the totals.
+	if s.dashboard == nil && slices.EqualFunc(rows, s.picker.Filter().Items(), conversation.Session.Equal) {
+		s.Element().Invalidate()
+		return false
+	}
 	s.picker.SetItems(rows)
+	return true
 }
 
 type sessionFilter struct {
@@ -235,8 +242,13 @@ func (b *sessionBrowser) refreshPreview() {
 		b.tasks.operations.Cancel(sessionPreviewOperation)
 		return
 	}
+	b.loadPreview(selected.ID)
+}
+
+func (b *sessionBrowser) loadPreview(sessionID string) {
+	pane := b.pane
 	b.tasks.application(sessionPreviewOperation, func(ctx context.Context) (conversation.SessionSnapshot, error) {
-		return b.runtime.GetSession(ctx, selected.ID)
+		return b.runtime.GetSession(ctx, sessionID)
 	}, func(snapshot conversation.SessionSnapshot, err error) {
 		if d := pane.dashboard; d != nil {
 			d.activeRunID = ""
