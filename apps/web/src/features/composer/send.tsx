@@ -94,35 +94,39 @@ function SendButton() {
     </Tooltip>
   );
 
-  // While a run is going the arrow joins that run instead of starting one, so it says so.
-  const steerButton = (
-    <Button
-      data-composer-steer=""
-      focusableWhenDisabled
-      disabled={!canSend}
-      isPending={sending}
-      aria-label={t("composer.action.steer")}
-      aria-describedby={warningId}
-      onClick={submit}
-      variant="primary"
-      size="md"
-      {...stylex.props(composerStyles.cornerAction)}
-    >
-      {!sending && <Icon name="arrow-up" size="composer" full />}
-      {t("composer.action.steerShort")}
-    </Button>
-  );
+  if (layout.submit === "send")
+    return sendButton(
+      activeSessionId ? t("composer.action.send") : t("composer.folder.required"),
+      needsFolder ? ready : canSend && hasInput,
+    );
 
+  const steering = layout.submit === "steer";
   return (
-    <>
-      {layout.submit === "steer" && steerButton}
-      {layout.submit === "send" &&
-        sendButton(
-          activeSessionId ? t("composer.action.send") : t("composer.folder.required"),
-          needsFolder ? ready : canSend && hasInput,
-        )}
+    <div {...stylex.props(composerStyles.runActions)}>
+      <div
+        inert={!steering}
+        {...stylex.props(composerStyles.steerSlot, steering && composerStyles.steerOpen)}
+      >
+        <div {...stylex.props(composerStyles.steerClip)}>
+          <Button
+            data-composer-steer={steering ? "" : undefined}
+            focusableWhenDisabled
+            disabled={!steering || !canSend}
+            isPending={sending}
+            aria-label={t("composer.action.steer")}
+            aria-describedby={warningId}
+            onClick={submit}
+            variant="primary"
+            size="md"
+            {...stylex.props(composerStyles.cornerAction, composerStyles.steerAction)}
+          >
+            {!sending && <Icon name="arrow-up" size="composer" full />}
+            {t("composer.action.steerShort")}
+          </Button>
+        </div>
+      </div>
       {layout.stop && stopButton(layout.stop === "emphasized")}
-    </>
+    </div>
   );
 }
 

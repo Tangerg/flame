@@ -25,7 +25,7 @@ export const VISUAL_MODELS: Model[] = [
       maxInputTokens: 922_000,
       maxOutputTokens: 128_000,
     },
-    knowledgeCutoff: "2026-02-16T00:00:00Z",
+    knowledgeCutoff: "2026-02-16",
   },
   {
     id: "qwen-mt-plus",

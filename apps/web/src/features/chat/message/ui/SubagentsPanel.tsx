@@ -602,15 +602,7 @@ function SubagentTranscript({
         sessionId={narrative.run.sessionId}
         isRunning={agentRunIsRunning(narrative.run)}
       />
-      <AgentJumpToBottom
-        visible={reader?.atEnd === false}
-        onClick={() => {
-          if (!reader) return;
-          reader.list.getScrollableNode()?.focus({ preventScroll: true });
-          void reader.list.scrollToEnd({ animated: false });
-        }}
-        placement="reader-footer"
-      />
+      <AgentJumpToBottom reader={reader} placement="reader-footer" />
     </SubagentReadingSurface>
   );
 }

@@ -30,7 +30,13 @@ import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPo
 import { modelPickerDetails } from "@/features/composer/ui/ModelPickerDetails";
 
 const styles = stylex.create({
-  configureAction: { paddingInline: space.s2 },
+  configureAction: { paddingInline: space.s2, gap: space.s1_5 },
+  secondaryAction: { color: color.muted },
+  unavailable: {
+    color: color.muted,
+    overflowWrap: "anywhere",
+    padding: space.s1,
+  },
   effort: {
     display: "flex",
     alignItems: "center",
@@ -38,22 +44,26 @@ const styles = stylex.create({
     flexWrap: "wrap",
     gap: space.s1,
     width: "100%",
-    paddingInlineStart: space.s2,
     color: color.muted,
   },
+  effortLabel: { paddingInlineStart: space.s2 },
   levels: {
     flexWrap: "wrap",
     justifyContent: "start",
+    gap: space.s0_5,
     maxWidth: "100%",
     maxHeight: "5.5rem",
     overflowY: "auto",
-    padding: space.s1,
+    padding: space.s0_5,
   },
   level: {
     minWidth: "max(2rem, var(--control-target-min))",
     minHeight: "var(--control-target-min)",
     maxWidth: "100%",
-    paddingInline: space.s1_5,
+    paddingInline: space.s1,
+    outline: { ":focus-visible": "var(--focus-ring)" },
+    outlineOffset: "var(--focus-inset-offset)",
+    boxShadow: { ":focus-visible": "none" },
   },
 });
 
@@ -179,6 +189,7 @@ export function ModelPicker() {
       variant={readFailed ? "tertiary" : "ghost"}
       isIconOnly={!readFailed}
       size="sm"
+      {...stylex.props(!readFailed && styles.secondaryAction)}
       isPending={isFetching}
     >
       <Icon name="loop" size="sm" />
@@ -216,14 +227,9 @@ export function ModelPicker() {
       feedback={
         <>
           {selectionUnlisted && (
-            <Alert status="default">
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Description>
-                  {label} · {t("composer.model.unavailable")}
-                </Alert.Description>
-              </Alert.Content>
-            </Alert>
+            <div role="status" {...stylex.props(styles.unavailable, typeStep.uiSm)}>
+              <bdi>{label}</bdi> · {t("composer.model.unavailable")}
+            </div>
           )}
           {isError ? (
             <Alert status="warning">
@@ -251,7 +257,7 @@ export function ModelPicker() {
         <>
           {selected && effort !== undefined && (
             <div {...stylex.props(styles.effort, typeStep.uiSm)}>
-              {t("composer.reasoningEffort")}
+              <span {...stylex.props(styles.effortLabel)}>{t("composer.reasoningEffort")}</span>
               <ToggleButtonGroup
                 aria-label={t("composer.switchReasoningEffort")}
                 className={stylex.props(styles.levels).className}
@@ -274,7 +280,7 @@ export function ModelPicker() {
                     key={level}
                     value={level}
                     variant="ghost"
-                    className={stylex.props(styles.level).className}
+                    className={stylex.props(styles.level, typeStep.uiSm).className}
                   >
                     <span {...stylex.props(vocab.truncate)}>{reasoningEffortLabel(level, t)}</span>
                   </ToggleButton>
@@ -285,7 +291,11 @@ export function ModelPicker() {
           <Button
             variant={emptyCatalog ? "tertiary" : "ghost"}
             size="sm"
-            {...stylex.props(styles.configureAction)}
+            {...stylex.props(
+              styles.configureAction,
+              !emptyCatalog && styles.secondaryAction,
+              typeStep.uiSm,
+            )}
             onClick={() =>
               openWorkspaceSettingsPane(
                 workspace,
@@ -294,6 +304,7 @@ export function ModelPicker() {
               )
             }
           >
+            <Icon name="settings" size="sm" />
             {configureLabel}
           </Button>
           {readFailed ? (

@@ -1,13 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { providerDisplayName } from "@flame/ui/provider-labels";
-import { color, face, space, type } from "@flame/ui/tokens.stylex";
+import { color, face, space, surface, type } from "@flame/ui/tokens.stylex";
 import { type SelectableModel } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
 import { fmtTokens } from "@/lib/format";
 import { activeLocale, localeToBcp47, type MessageKey, type Translate } from "@/lib/i18n/index";
 
 const styles = stylex.create({
-  content: { display: "grid", gap: space.s3, overflowWrap: "anywhere" },
+  content: { display: "grid", gap: space.s2, overflowWrap: "anywhere" },
   identity: {
     display: "flex",
     flexWrap: "wrap",
@@ -19,12 +19,18 @@ const styles = stylex.create({
   modelId: { color: color.muted, userSelect: "text" },
   facts: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))",
-    gap: `${space.s1_5} ${space.s3}`,
+    gap: space.s1_5,
+    borderBlockStart: `1px solid ${surface.separator}`,
     margin: 0,
     padding: 0,
+    paddingBlockStart: space.s2,
     listStyle: "none",
-    color: color.muted,
+    color: color.foregroundSoft,
+  },
+  factRow: { display: "flex", flexWrap: "wrap", gap: `${space.s1} ${space.s3}` },
+  fact: {
+    flex: "1 1 0",
+    minWidth: "min(100%, 7rem)",
   },
 });
 
@@ -45,56 +51,63 @@ function formatModalities(modalities: readonly string[], list: Intl.ListFormat, 
   );
 }
 
-function modelInputFacts(model: SelectableModel, list: Intl.ListFormat, t: Translate) {
-  const contextWindow = model.tokenLimits?.contextWindow;
-  const facts: string[] = [];
-  if (contextWindow !== undefined)
-    facts.push(t("composer.model.contextWindow", { tokens: fmtTokens(contextWindow) }));
-  if (model.inputModalities.length)
-    facts.push(
+export function modelPickerDetails(model: SelectableModel, t: Translate) {
+  const locale = localeToBcp47(activeLocale());
+  const list = new Intl.ListFormat(locale);
+  const limits = model.tokenLimits;
+  const cutoff = model.knowledgeCutoff;
+  const facts: string[][] = [];
+  function addRow(...items: (string | false)[]) {
+    const values = items.filter((item) => typeof item === "string");
+    if (values.length) facts.push(values);
+  }
+
+  if (limits?.contextWindow !== undefined) {
+    addRow(t("composer.model.contextWindow", { tokens: fmtTokens(limits.contextWindow) }));
+  }
+  addRow(
+    limits?.maxInputTokens !== undefined &&
+      limits.maxInputTokens !== limits.contextWindow &&
+      t("composer.model.maxInput", { tokens: fmtTokens(limits.maxInputTokens) }),
+    limits?.maxOutputTokens !== undefined &&
+      t("composer.model.maxOutput", { tokens: fmtTokens(limits.maxOutputTokens) }),
+  );
+  if (model.inputModalities.length) {
+    addRow(
       t("composer.model.inputModalities", {
         modalities: formatModalities(model.inputModalities, list, t),
       }),
     );
-  return facts;
-}
-
-function modelDetails(model: SelectableModel, list: Intl.ListFormat, t: Translate) {
-  const tokenLimits = model.tokenLimits;
-  return [
-    ...modelInputFacts(model, list, t),
-    model.reasoning
-      ? model.reasoningLevels.length
-        ? t("composer.model.reasoningLevels", {
-            levels: list.format(
-              model.reasoningLevels.map((level) => reasoningEffortLabel(level, t)),
-            ),
-          })
-        : t("composer.model.reasoning")
-      : null,
-    tokenLimits?.maxInputTokens !== undefined &&
-    tokenLimits.maxInputTokens !== tokenLimits.contextWindow
-      ? t("composer.model.maxInput", { tokens: fmtTokens(tokenLimits.maxInputTokens) })
-      : null,
-    tokenLimits?.maxOutputTokens !== undefined
-      ? t("composer.model.maxOutput", { tokens: fmtTokens(tokenLimits.maxOutputTokens) })
-      : null,
-    model.outputModalities.length
-      ? t("composer.model.outputModalities", {
-          modalities: formatModalities(model.outputModalities, list, t),
-        })
-      : null,
-    model.toolUse ? t("composer.model.toolUse") : null,
-    model.structuredOutput ? t("composer.model.structuredOutput") : null,
-    model.knowledgeCutoff
-      ? t("composer.model.knowledgeCutoff", { cutoff: model.knowledgeCutoff })
-      : null,
-  ].filter((fact) => fact !== null);
-}
-
-export function modelPickerDetails(model: SelectableModel, t: Translate) {
-  const list = new Intl.ListFormat(localeToBcp47(activeLocale()));
-  const facts = modelDetails(model, list, t);
+  }
+  if (model.outputModalities.length) {
+    addRow(
+      t("composer.model.outputModalities", {
+        modalities: formatModalities(model.outputModalities, list, t),
+      }),
+    );
+  }
+  if (model.reasoning) {
+    const levels = model.reasoningLevels.map((level) => reasoningEffortLabel(level, t));
+    addRow(
+      levels.length
+        ? t("composer.model.reasoningLevels", { levels: list.format(levels) })
+        : t("composer.model.reasoning"),
+    );
+  }
+  addRow(
+    model.toolUse && t("composer.model.toolUse"),
+    model.structuredOutput && t("composer.model.structuredOutput"),
+  );
+  if (cutoff) {
+    addRow(
+      t("composer.model.knowledgeCutoff", {
+        cutoff: new Date(cutoff).toLocaleDateString(locale, {
+          dateStyle: "medium",
+          timeZone: "UTC",
+        }),
+      }),
+    );
+  }
   return {
     title: model.label,
     body: (
@@ -109,8 +122,14 @@ export function modelPickerDetails(model: SelectableModel, t: Translate) {
         </p>
         {facts.length > 0 && (
           <ul {...stylex.props(styles.facts)}>
-            {facts.map((fact) => (
-              <li key={fact}>{fact}</li>
+            {facts.map((row) => (
+              <li key={row[0]} {...stylex.props(styles.factRow)}>
+                {row.map((fact) => (
+                  <span key={fact} {...stylex.props(styles.fact)}>
+                    {fact}
+                  </span>
+                ))}
+              </li>
             ))}
           </ul>
         )}

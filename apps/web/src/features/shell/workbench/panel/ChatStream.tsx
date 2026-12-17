@@ -37,9 +37,9 @@ import { useTranscriptReveal, useTranscriptReader } from "@/ui/agent/transcript-
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
-import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { color, motion, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
-import { useAgentShellElement } from "@/ui/agent/index";
+import { AgentJumpToBottom, useAgentShellElement } from "@/ui/agent/index";
 import {
   NOTIFICATION_BOTTOM_PROPERTY,
   NOTIFICATION_TOP_PROPERTY,
@@ -65,6 +65,9 @@ const cst = stylex.create({
   transcriptFrame: { containerType: "size" },
   emptyQuery: { containerName: "empty-conversation" },
   empty: {
+    "--welcome-opacity": {
+      ':has([data-slot="composer-footer"] [aria-expanded="true"])': 0,
+    },
     "--composer-editor-min-height": "calc(2 * var(--composer-editor-line-height))",
     display: "flex",
     minHeight: 0,
@@ -80,6 +83,10 @@ const cst = stylex.create({
   },
   identity: {
     display: "flex",
+    opacity: "var(--welcome-opacity, 1)",
+    transitionProperty: "opacity",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeOut,
     flexDirection: { default: "column", [shortWelcome]: "row" },
     alignItems: "center",
     justifyContent: "center",
@@ -280,7 +287,7 @@ export function ChatStream() {
     const transcript = transcriptRef.current;
     const overlay = composerOverlayRef.current;
     if (!pane || !layout || !overlay) return;
-    const jump = jumpRef.current;
+    const jump = reader?.atEnd === false ? jumpRef.current : null;
 
     const publish = () => {
       const layoutRect = layout.getBoundingClientRect();
@@ -290,7 +297,7 @@ export function ChatStream() {
       if (footerHeight !== undefined)
         pane.style.setProperty("--composer-footer-height", `${footerHeight}px`);
       const overlayRect = overlay.getBoundingClientRect();
-      const jumpRect = jump && !jump.hidden ? jump.getBoundingClientRect() : undefined;
+      const jumpRect = jump?.getBoundingClientRect();
       if (transcript) {
         const overlap = jumpRect
           ? Math.max(0, transcript.getBoundingClientRect().bottom - jumpRect.top)
@@ -342,7 +349,7 @@ export function ChatStream() {
       shell?.style.removeProperty(NOTIFICATION_TOP_PROPERTY);
       shell?.style.removeProperty(NOTIFICATION_BOTTOM_PROPERTY);
     };
-  }, [started, visible, shell, composerFooter]);
+  }, [started, visible, shell, composerFooter, reader?.atEnd]);
 
   return (
     <div ref={paneRef} {...stylex.props(sh.paneAnchored, cst.queryable)}>
@@ -384,7 +391,7 @@ export function ChatStream() {
           )}
           <FloatingComposer
             overlayRef={composerOverlayRef}
-            jumpRef={jumpRef}
+            jump={<AgentJumpToBottom reader={reader} placement="above-composer" dockRef={jumpRef} />}
             floating={started}
             waitingForInput={root.status === "waiting"}
             notices={<ChatBanners sessionId={sessionId} />}

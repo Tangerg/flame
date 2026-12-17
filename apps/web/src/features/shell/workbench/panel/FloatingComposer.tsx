@@ -3,7 +3,6 @@ import { handoffFocus, ScrollRegion, useContentVisible } from "@flame/ui";
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
-import { JumpToBottomButton } from "@/features/shell/workbench/panel/JumpToBottomButton";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
 import { AgentComposerTray } from "@/ui/agent/index";
 import { layout, space } from "@flame/ui/tokens.stylex";
@@ -156,14 +155,14 @@ export function composerFocusRegion(target: Element): "editing" | "overlay" | nu
 
 export function FloatingComposer({
   overlayRef,
-  jumpRef,
+  jump,
   floating,
   waitingForInput,
   notices,
   children,
 }: {
   overlayRef: RefObject<HTMLDivElement | null>;
-  jumpRef: RefObject<HTMLDivElement | null>;
+  jump: ReactNode;
   floating: boolean;
   waitingForInput: boolean;
   notices: ReactNode;
@@ -177,7 +176,7 @@ export function FloatingComposer({
       {...stylex.props(rc.box, floating ? fc.overlay : fc.bounded)}
     >
       <div {...stylex.props(rc.gutter, fc.floor, floating && fc.floatingFloor)}>
-        {floating && <JumpToBottomButton dockRef={jumpRef} />}
+        {floating && jump}
         <div data-slot="composer-scrollport" {...stylex.props(fc.holder, floating && fc.scroll)}>
           <ComposerNotices floating={floating} waitingForInput={waitingForInput}>
             {notices}

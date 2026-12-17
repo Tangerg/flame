@@ -1,10 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
-import { type Ref } from "react";
-import { Button, Tooltip, Icon } from "@flame/ui";
-import { corner, layout, space } from "@flame/ui/tokens.stylex";
+import { type Ref, useLayoutEffect, useRef } from "react";
+import { Button, handoffFocus, Tooltip } from "@flame/ui";
+import { corner, layout, motion, space, surface } from "@flame/ui/tokens.stylex";
+import { useMotionScale } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
-import { iconGlyph } from "@/ui/icons/index";
+import { Icon } from "@/ui/icons/index";
+import type { TranscriptReader } from "./transcript-reader";
+
 type JumpDockPlacement = "above-composer" | "reader-footer";
+
 const styles = stylex.create({
   dock: { pointerEvents: "none" },
   aboveComposer: {
@@ -22,47 +26,69 @@ const styles = stylex.create({
     paddingBlockStart: layout.controlGap,
     paddingBlockEnd: "var(--transcript-jump-gap)",
   },
-  shown: { translate: "0 0", opacity: 1, pointerEvents: "auto" },
-  hidden: { translate: `0 ${space.s1}`, opacity: 0, pointerEvents: "none" },
+  reveal: {
+    display: "flex",
+    transitionProperty: "translate, opacity",
+    transitionTimingFunction: motion.easeOut,
+    transitionDuration: motion.fast,
+  },
+  hidden: { translate: `0 ${space.s1_5}`, opacity: 0, transitionDuration: motion.instant },
+  button: {
+    "--button-bg": surface.floating,
+    boxShadow: { ":not(:focus-visible)": "var(--surface-shadow)" },
+  },
+  shown: { pointerEvents: "auto" },
 });
 
 export function AgentJumpToBottom({
-  visible,
-  onClick,
+  reader,
   placement,
   dockRef,
 }: {
-  visible: boolean;
-  onClick: () => void;
+  reader: Pick<TranscriptReader, "list" | "atEnd"> | null;
   placement: JumpDockPlacement;
   dockRef?: Ref<HTMLDivElement>;
 }) {
   const t = useT();
+  const motionScale = useMotionScale();
+  const button = useRef<HTMLButtonElement>(null);
+  const visible = reader?.atEnd === false;
+  useLayoutEffect(() => {
+    if (reader?.atEnd && button.current)
+      handoffFocus(button.current, reader.list.getScrollableNode());
+  }, [reader]);
+
   const label = t("chat.jumpToBottom");
   const aboveComposer = placement === "above-composer";
   return (
     <div
       ref={dockRef}
       data-slot={aboveComposer ? "composer-jump" : undefined}
-      hidden={aboveComposer && !visible}
       {...stylex.props(styles.dock, aboveComposer ? styles.aboveComposer : styles.readerFooter)}
     >
-      <Tooltip>
-        <Button
-          type="button"
-          aria-label={label}
-          aria-hidden={!visible}
-          onClick={onClick}
-          tabIndex={visible ? 0 : -1}
-          {...stylex.props(corner.pill, visible ? styles.shown : styles.hidden)}
-          variant="tertiary"
-          isIconOnly
-          size="md"
-        >
-          <Icon glyph={iconGlyph("chevron-down")} size="md" />
-        </Button>
-        <Tooltip.Content>{label}</Tooltip.Content>
-      </Tooltip>
+      <div {...stylex.props(styles.reveal, !visible && styles.hidden)}>
+        <Tooltip>
+          <Button
+            ref={button}
+            type="button"
+            aria-label={label}
+            aria-hidden={!visible}
+            onClick={() => {
+              if (!visible) return;
+              reader.list.getScrollableNode()?.focus({ preventScroll: true });
+              void reader.list.scrollToEnd({ animated: motionScale > 0 });
+            }}
+            tabIndex={visible ? 0 : -1}
+            {...stylex.props(corner.pill, styles.button, visible && styles.shown)}
+            variant="tertiary"
+            isIconOnly
+            size="md"
+          >
+            <Icon name="arrow-down" size="lg" full />
+          </Button>
+          <Tooltip.Content>{label}</Tooltip.Content>
+        </Tooltip>
+      </div>
     </div>
   );
 }

@@ -22,6 +22,8 @@ import { Popover } from "./popover";
 import { SearchField } from "./search-field";
 import type { Placement as OverlayPlacement } from "./overlay-placement";
 import { clsx } from "clsx";
+import { motion } from "motion/react";
+import { selectionTransition } from "./selection-motion";
 import {
   color,
   layout,
@@ -77,6 +79,7 @@ const styles = stylex.create({
     "--layout-menu-inset": space.s1_5,
     "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
     display: "flex",
+    width: "300px",
     maxWidth: "var(--available-width)",
     flexDirection: "column",
     overflow: "hidden",
@@ -84,10 +87,8 @@ const styles = stylex.create({
   },
   stackedPopup: {
     maxHeight: "min(38rem, var(--available-height))",
-    width: "300px",
   },
   rankedPopup: {
-    width: "336px",
     maxHeight:
       "min(320px + var(--control-target-min), var(--available-height))",
   },
@@ -122,13 +123,14 @@ const styles = stylex.create({
     gap: space.s1_5,
   },
   rankedList: {
-    // On short screens let the body scroll before the footer consumes the choices.
-    minHeight: "calc(2 * max(var(--control-height-md), var(--control-target-min)) + var(--spacing))",
+    // Keep a choice reachable before the footer takes over the scrollport.
+    minHeight: "max(var(--control-height-md), var(--control-target-min))",
     overscrollBehavior: "auto",
     gap: space.s0_5,
     "--catalog-info-opacity": { [hoverOnly]: "0" },
     "--catalog-info-events": { [hoverOnly]: "none" },
   },
+  rankedEmpty: { paddingBlock: space.s2 },
   group: {
     display: "flex",
     flexDirection: "column",
@@ -161,7 +163,11 @@ const styles = stylex.create({
     "--catalog-info-opacity": "1",
     "--catalog-info-events": "auto",
   },
-  modelChoice: { fontFamily: "inherit", gap: space.s2 },
+  modelChoice: {
+    fontFamily: "inherit",
+    gap: space.s2,
+    paddingInlineEnd: space.s1,
+  },
   modelDetailsAction: {
     color: color.muted,
     opacity: { default: "var(--catalog-info-opacity, 1)", ":focus-visible": 1 },
@@ -169,6 +175,8 @@ const styles = stylex.create({
       default: "var(--catalog-info-events, auto)",
       ":focus-visible": "auto",
     },
+  },
+  insetFocus: {
     boxShadow: { ":focus-visible": "none" },
     outline: { ":focus-visible": "var(--focus-ring)" },
     outlineOffset: "var(--focus-inset-offset)",
@@ -181,17 +189,23 @@ const styles = stylex.create({
     alignItems: "center",
     justifyContent: "space-between",
     flexWrap: "wrap",
-    gap: space.s2,
+    gap: space.s1,
     flexShrink: 0,
     minInlineSize: 0,
-    paddingBlock: `${space.s1} ${space.s0_5}`,
+    borderBlockStart: `1px solid ${surface.separator}`,
+    paddingBlockStart: space.s1,
+  },
+  detail: {
+    display: "flex",
+    flexDirection: "column",
+    minHeight: 0,
   },
   detailHeader: {
     display: "flex",
     alignItems: "center",
     gap: space.s2,
     flexShrink: 0,
-    padding: space.s1,
+    paddingInlineEnd: space.s2,
   },
   detailTitle: {
     margin: 0,
@@ -199,12 +213,11 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
   },
   detailBody: {
-    flex: 1,
     minHeight: 0,
     overflowY: "auto",
     overscrollBehavior: "contain",
     paddingInline: space.s2,
-    paddingBlock: `${space.s1} ${space.s2}`,
+    paddingBlock: `${space.s1_5} ${space.s2}`,
   },
   feedback: { display: "grid", gap: space.s1, paddingInline: space.s1 },
   rowCurrent: {
@@ -664,6 +677,7 @@ export function RankedCatalogPicker({
     setOpen(next);
     setHoveredId(undefined);
     onOpenChange?.(next);
+    if (!next) return;
     setQuery("");
     setHeldHeight(undefined);
     setDetails(undefined);
@@ -685,8 +699,9 @@ export function RankedCatalogPicker({
     )
       return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      const choices = listRef.current?.querySelectorAll<HTMLButtonElement>(
-        '[data-slot="catalog-choice"]',
+      // Enter through the row so GridList updates its focused key before focusing the child.
+      const choices = listRef.current?.querySelectorAll<HTMLElement>(
+        '[data-slot="catalog-row"]',
       );
       const choice =
         event.key === "ArrowDown"
@@ -730,6 +745,7 @@ export function RankedCatalogPicker({
     <GridListItem
       key={item.id}
       id={item.id}
+      data-slot="catalog-row"
       textValue={item.label}
       focusMode="child"
       allowsArrowNavigation
@@ -747,14 +763,16 @@ export function RankedCatalogPicker({
     >
       <button
         type="button"
-        data-slot="catalog-choice"
         data-current={item.active ? "" : undefined}
         data-focus-inset=""
         title={item.label}
         aria-current={item.active || undefined}
         aria-description={item.warning}
         onClick={() => onSelect(item)}
-        {...stylex.props(floatingRow("flex", "md"), styles.modelChoice)}
+        {...stylex.props(
+          floatingRow(item.leading ? "pick" : "pickPlain", "md"),
+          styles.modelChoice,
+        )}
       >
         <CatalogChoiceContents item={item} groupLabel={groupLabel} />
       </button>
@@ -765,11 +783,10 @@ export function RankedCatalogPicker({
           variant="ghost"
           isIconOnly
           size="sm"
-          {...stylex.props(styles.modelDetailsAction)}
+          {...stylex.props(styles.modelDetailsAction, styles.insetFocus)}
           onClick={(event) => {
             const content = renderDetails(item);
             if (!content) return;
-            if (!searching) setHeldHeight(popupRef.current?.offsetHeight);
             detailOrigin.current = event.currentTarget;
             setHoveredId(undefined);
             setDetails(content);
@@ -803,7 +820,7 @@ export function RankedCatalogPicker({
         aria-label={label}
         placement={placement}
         style={
-          heldHeight && (searching || showingDetails)
+          heldHeight && searching && !showingDetails
             ? { height: `min(${heldHeight}px, var(--available-height))` }
             : undefined
         }
@@ -813,8 +830,13 @@ export function RankedCatalogPicker({
           contentClassName,
         )}
       >
-        <div
+        <motion.div
           hidden={showingDetails}
+          initial={false}
+          animate={
+            showingDetails ? { x: -10, opacity: 0 } : { x: 0, opacity: 1 }
+          }
+          transition={selectionTransition}
           onFocusCapture={(event) => {
             // A stationary pointer must not highlight another row during keyboard navigation.
             if (event.target.matches(":focus-visible")) setHoveredId(undefined);
@@ -831,7 +853,7 @@ export function RankedCatalogPicker({
             event.stopPropagation();
             changeOpen(false);
           }}
-          {...stylex.props(styles.rankedBody)}
+          className={stylex.props(styles.rankedBody).className}
         >
           <CatalogSearchField
             value={query}
@@ -860,7 +882,9 @@ export function RankedCatalogPicker({
             )}
             renderEmptyState={() =>
               emptyLabel == null ? null : (
-                <div {...stylex.props(styles.empty, type.uiSm)}>
+                <div
+                  {...stylex.props(styles.empty, styles.rankedEmpty, type.uiSm)}
+                >
                   {emptyLabel}
                 </div>
               )
@@ -889,12 +913,18 @@ export function RankedCatalogPicker({
             })}
           </GridList>
           {actions && <div {...stylex.props(styles.footer)}>{actions}</div>}
-        </div>
+        </motion.div>
         {details && (
-          <>
+          <motion.div
+            className={stylex.props(styles.detail).className}
+            initial={{ x: 10, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={selectionTransition}
+          >
             <div {...stylex.props(styles.detailHeader)}>
               <Button
                 ref={detailBackRef}
+                {...stylex.props(styles.insetFocus)}
                 aria-label={backLabel}
                 title={backLabel}
                 variant="ghost"
@@ -904,7 +934,7 @@ export function RankedCatalogPicker({
               >
                 <Icon glyph={ArrowLeft} size="sm" />
               </Button>
-              <h2 {...stylex.props(styles.detailTitle, type.uiSm)}>
+              <h2 {...stylex.props(styles.detailTitle, type.uiMd)}>
                 {details.title}
               </h2>
             </div>
@@ -917,7 +947,7 @@ export function RankedCatalogPicker({
             >
               {details.body}
             </div>
-          </>
+          </motion.div>
         )}
       </Popover.Content>
     </Popover>
