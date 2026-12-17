@@ -437,7 +437,7 @@ func (a *app) statusPanel() scene.Element {
 					a.runs.cancel()
 				case mouse.Pos.In(panel.live):
 					if entry, _ := a.transcript.liveEntry(); entry == panel.entry {
-						a.readEntry(entry, readerRendered)
+						a.readEntry(entry, readerOutput)
 					}
 				}
 			}

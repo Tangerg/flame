@@ -481,7 +481,7 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		return true
 	case showLiveOutput:
 		if entry, _ := a.transcript.liveEntry(); entry != nil {
-			a.readEntry(entry, readerRendered)
+			a.readEntry(entry, readerOutput)
 		} else {
 			a.showShells()
 		}
