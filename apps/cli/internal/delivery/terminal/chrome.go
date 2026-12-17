@@ -409,7 +409,7 @@ func (a *app) statusPanel() scene.Element {
 					w = panel.shells.Min.X - 2
 				}
 			}
-			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)))
+			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), a.search.dialog.Open())
 			shown.Stage(frame, panel)
 		},
 		Handle: func(event scene.Event) scene.EventResult {
@@ -446,7 +446,7 @@ func (a *app) statusPanel() scene.Element {
 	})
 }
 
-func (s *statusView) draw(view grid.View) image.Rectangle {
+func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 	width, height := view.Size()
 	if width <= 0 || height <= 0 {
 		return image.Rectangle{}
@@ -494,6 +494,11 @@ func (s *statusView) draw(view grid.View) image.Rectangle {
 		left = s.glyphs.Free + " " + left
 	case runoutcome.Failed, runoutcome.Lost:
 		left = "! " + left
+	default:
+		// The search bar replaces idle notices, including the last query's count.
+		if finding && s.phase == statusIdle {
+			left = ""
+		}
 	}
 	usage, compact, context := format.Usage(s.usage), compactUsageLabel(s.usage), contextLabel(s.contextTokens)
 	var right string

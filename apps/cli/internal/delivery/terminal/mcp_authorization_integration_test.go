@@ -61,17 +61,17 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	if !host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to search the MCP directory")
 	}
-	host.Shows(t, "Search reader")
+	host.Shows(t, "Find in the reader")
 	candidate.Name, candidate.Enabled = "a-refresh", false
 	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), candidate); err != nil {
 		t.Fatal(err)
 	}
 	host.Shows(t, candidate.Name)
-	host.Shows(t, "Search reader")
+	host.Shows(t, "Find in the reader")
 	if !host.Press(input.Esc) {
 		t.Fatal("terminal refused to close the directory search")
 	}
-	host.Hides(t, "Search reader")
+	host.Hides(t, "Find in the reader")
 	if !host.Press(input.Esc) {
 		t.Fatal("terminal refused to close the MCP directory")
 	}

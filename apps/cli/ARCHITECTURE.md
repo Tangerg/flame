@@ -93,7 +93,11 @@ discards work from a retired observation when the user switches Sessions.
   text and Markdown read the same accepted stream update. Oolong owns
   layout, logical selection endpoints, search matches and scrolling. The
   terminal queues navigation received before a scan completes and tracks
-  which folds to release when search ends. Readers for the attached
+  which folds to release when search ends. The [search bar](internal/delivery/terminal/find_dialog.go)
+  previews edits through that same scanner. Cancel restores the previous
+  Oolong reading state, mapped through any intervening transcript or reader
+  replacements. A visible match stays in view on restore unless the reader
+  was following the tail. Readers for the attached
   conversation and its retained shells can quote into that session's draft.
   Log output and command details retain separate Oolong reading states
   across view changes. Each state refers to logical sections, so the
@@ -123,7 +127,9 @@ discards work from a retired observation when the user switches Sessions.
   read both on subscription, resync, session changes and approval changes.
   Only Runtime can enter or exit Plan or persist a default or rule. The
   approval form holds the choice, feedback and argument override until
-  submission. Preview scrolling and restoring the original arguments leave
+  submission. The heading shortcut selects a one-time answer through the
+  displayed form after checking the field identity and revision.
+  Preview scrolling and restoring the original arguments leave
   the interrupt open. A rule deletion carries the decision seen during review.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the

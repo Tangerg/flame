@@ -7,12 +7,9 @@ import (
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
-
-const findPlaceholder = "text"
 
 const clearSearch keymap.Action = "clear-search"
 
@@ -22,9 +19,82 @@ type readingSearch struct {
 	base.TranscriptSearch
 	waiting bool
 	steps   *int // A queued zero reveals the current match after a view switch.
+	preview *searchBookmark
+	body    scene.Snapshot[searchRows]
+	folds   func(bool)
+	problem error
+}
+
+type searchRows struct{ first, end int }
+
+func (s *readingSearch) stage(frame scene.Frame, window base.TranscriptView) {
+	_, rows := window.Body.Size()
+	s.body.Stage(frame, searchRows{window.BodyFrom, window.BodyFrom + rows})
+}
+
+// The editor previews results in the real transcript. Only the return point
+// survives cancellation, mapped by the same identities as the visible search.
+type searchBookmark struct {
+	state   base.ReadingState
+	targets map[base.BlockID]base.BlockID
+	steps   *int
+}
+
+func (s *readingSearch) bookmark(content *base.Transcript) {
+	if s.preview != nil {
+		return
+	}
+	ids := make(map[base.BlockID]base.BlockID, content.Len())
+	for _, id := range content.BlockIDs() {
+		ids[id] = id
+	}
+	s.preview = &searchBookmark{state: s.Capture(content), targets: ids, steps: s.restoreSteps(content)}
+}
+
+func (s *readingSearch) restoreSteps(content *base.Transcript) *int {
+	if s.steps != nil || s.Query() == "" || content.Scroll().FollowingEnd() {
+		return s.steps
+	}
+	// A restored top row can push the last visible hit below a resized or
+	// refreshed viewport. Don't pull readers back to a hit they scrolled past.
+	layout, rows := content.Layout(), s.body.Value()
+	current := content.CurrentMatch(layout)
+	for index := range content.MatchesIn(layout, rows.first, rows.end) {
+		if index == current {
+			return new(int)
+		}
+	}
+	return nil
+}
+
+func (b *searchBookmark) remap(targets map[base.BlockID]base.BlockID) {
+	if b == nil {
+		return
+	}
+	for origin, current := range b.targets {
+		b.targets[origin] = targets[current]
+	}
+}
+
+func (s *readingSearch) cancelPreview(content *base.Transcript) {
+	before := s.preview
+	if before == nil {
+		return
+	}
+	s.preview, s.problem, s.steps = nil, nil, before.steps
+	s.Restore(content, before.state, before.targets)
+	s.waiting = s.Query() != ""
+	if s.folds != nil {
+		s.folds(s.waiting)
+	}
 }
 
 func (s *readingSearch) begin(content *base.Transcript, query string) {
+	query = strings.TrimSpace(query)
+	if s.folds != nil && (s.Query() == "") != (query == "") {
+		s.folds(query != "")
+	}
+	s.problem = nil
 	s.waiting, s.steps = query != "", nil
 	s.Find(content, query)
 }
@@ -47,14 +117,12 @@ func matchCount(count int) string {
 	return fmt.Sprintf("%d matches", count)
 }
 
-func (t *transcriptView) Find(query string) {
-	query = strings.TrimSpace(query)
+func (t *transcriptView) searchFolds(active bool) {
 	for _, id := range t.content.BlockIDs() {
-		if t.entries[id].searchFolds(query != "") {
+		if t.entries[id].searchFolds(active) {
 			t.projectEntry(id)
 		}
 	}
-	t.search.begin(t.content, query)
 }
 
 func (t *transcriptView) currentMatchBlock() (base.BlockID, int) {
@@ -98,11 +166,6 @@ func (e *transcriptEntry) searchFolds(active bool) bool {
 	return false
 }
 
-type findDialog struct {
-	dialog *base.Dialog
-	field  *base.Text
-}
-
 type liveSearch struct {
 	*findDialog
 	transcript func() *transcriptView
@@ -112,60 +175,36 @@ type liveSearch struct {
 
 func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, tasks taskRunner, transcript func() *transcriptView, notify func(string)) *liveSearch {
 	p := &liveSearch{transcript: transcript, tasks: tasks, notify: notify}
-	p.findDialog = newFindDialog(stack, theme, glyphs, "Search", "Find in the live transcript", nil, p.find)
-	return p
-}
-
-func newFindDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, title, label string, parent *base.Dialog, find func(string)) *findDialog {
-	p := &findDialog{}
-	field := base.NewText(base.TextConfig{Label: label, Placeholder: findPlaceholder, Check: requiredText})
-	p.field = field
-	form := kit.FormConfig{
-		Behavior: base.FormConfig{
-			Fields: []base.Field{field},
+	p.findDialog = newFindDialog(stack, theme, glyphs, findConfig{
+		title: "Find in the live transcript", clipboard: transcript().clipboard,
+		target: func() (*readingSearch, *base.Transcript) {
+			view := transcript()
+			return &view.search, view.content
 		},
-		Scope:  theme.Scope(),
-		Glyphs: glyphs,
-		Hints:  []keymap.Action{base.Submit, base.Cancel},
-	}
-	form.Behavior.Keys = base.DefaultFormKeys()
-	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
-		if !p.dialog.Open() || parent != nil && !parent.Open() {
-			return scene.Unchanged, nil
-		}
-		p.dialog.Dismiss()
-		find(field.Text())
-		return scene.Applied, nil
-	}
-
-	dressed := kit.NewForm(form)
-	p.dialog = stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   title,
-			Content: dressed.Element(),
+		accept: func() {
+			view := transcript()
+			switch {
+			case view.search.Query() == "":
+				p.notify("search cleared")
+			case view.search.problem != nil:
+				p.notify(fmt.Sprintf("search failed: %v", view.search.problem))
+			case !view.search.waiting:
+				p.reportMatches(view, true)
+			}
 		},
-		Scope:  theme.Scope(),
-		Glyphs: glyphs,
-		Where:  layout.Placement{Width: compactDialogWidth, Height: findDialogHeight},
 	})
 	return p
 }
 
-func (p *findDialog) show(query string) {
-	p.field.Reset(query)
-	if query != "" {
-		p.field.Do(base.SelectAll)
-	}
-	p.dialog.Show()
-}
-
 func (p *liveSearch) find(query string) {
-	p.transcript().Find(query)
+	view := p.transcript()
+	view.search.begin(view.content, query)
 	p.notify("searching for " + query)
 }
 
 func (p *liveSearch) clear() {
-	p.transcript().Find("")
+	view := p.transcript()
+	view.search.begin(view.content, "")
 	p.notify("search cleared")
 }
 
@@ -198,6 +237,9 @@ func (p *liveSearch) reportMatches(view *transcriptView, navigate bool) {
 func (p *liveSearch) listen() {
 	view := p.transcript()
 	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate, moved bool) {
+		if view.search.preview != nil {
+			return
+		}
 		switch {
 		case update.Err != nil:
 			p.notify(fmt.Sprintf("search failed: %v", update.Err))
@@ -218,8 +260,14 @@ func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, curre
 				return current()
 			},
 			Updated: func(update base.SearchUpdate) {
-				moved := update.Err == nil && search.steps != nil && search.Step(current(), *search.steps)
-				updated(update, moved)
+				search.problem = update.Err
+				moved := false
+				if update.Err == nil && search.steps != nil {
+					moved = search.Step(current(), *search.steps) && *search.steps != 0
+				}
+				if updated != nil {
+					updated(update, moved)
+				}
 				search.waiting, search.steps = false, nil
 			},
 		})

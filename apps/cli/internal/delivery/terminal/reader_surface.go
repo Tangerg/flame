@@ -40,7 +40,6 @@ const (
 type readerSurface struct {
 	pane        *readerPane
 	dialog      *base.Dialog
-	search      *findDialog
 	shown       *readerQuery
 	source      *transcriptEntry
 	mode        readerMode
@@ -79,24 +78,16 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 		Glyphs: cfg.glyphs,
 		Where:  layout.Placement{},
 	})
-	r.pane.close = func() { r.dialog.Dismiss() }
-	r.search = newFindDialog(cfg.stack, cfg.theme, cfg.glyphs, "Search reader", "Find in the reader", r.dialog, r.pane.Find)
-	r.pane.openSearch = func() {
-		if r.dialog.Open() {
-			r.search.show(r.pane.search.Query())
-		}
-	}
-	r.listenForSearch()
-	return r
-}
-
-func (r *readerSurface) listenForSearch() {
-	r.tasks.watchSearch(readerSearchOperation, &r.pane.search, func() *base.Transcript { return r.pane.content }, func(update base.SearchUpdate, _ bool) {
-		r.pane.problem = ""
-		if update.Err != nil {
-			r.pane.problem = "search: " + update.Err.Error()
-		}
+	r.pane.close = r.dismiss
+	r.pane.find = newFindDialog(cfg.stack, cfg.theme, cfg.glyphs, findConfig{
+		title: "Find in the reader", clipboard: r.pane.clipboard,
+		target: func() (*readingSearch, *base.Transcript) {
+			return &r.pane.search, r.pane.content
+		},
+		accept: r.pane.clearSelection,
 	})
+	r.tasks.watchSearch(readerSearchOperation, &r.pane.search, func() *base.Transcript { return r.pane.content }, nil)
+	return r
 }
 
 func (r *readerSurface) show(query *readerQuery) {
@@ -244,6 +235,7 @@ func (r *readerSurface) reload() {
 }
 
 func (r *readerSurface) releaseDocument() {
+	r.pane.find.dialog.Dismiss()
 	r.tasks.operations.Cancel(readerDocumentOperation)
 	r.shown = nil
 	r.shell = nil
@@ -260,7 +252,6 @@ func (r *readerSurface) releaseDocument() {
 }
 
 func (r *readerSurface) dismiss() {
-	r.search.dialog.Dismiss()
 	r.dialog.Dismiss()
 }
 
@@ -332,7 +323,6 @@ func (r *readerSurface) enableAlternate(alternate readerMode) {
 		if alternate == readerOutput {
 			place := other
 			other = r.pane.placement()
-			r.pane.search.steps = nil
 			r.showSource(place)
 			if r.mode == readerOutput && place.sections == nil {
 				r.pane.scroll.ToBottom()

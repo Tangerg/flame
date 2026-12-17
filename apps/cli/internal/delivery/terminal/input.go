@@ -73,6 +73,12 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		return true
 	case cancelRun:
 		switch {
+		case a.search.dialog.Foreground():
+			a.search.dialog.Dismiss()
+			return true
+		case a.reader.pane.find.dialog.Foreground():
+			a.reader.pane.find.dialog.Dismiss()
+			return true
 		case a.confirm.dialog != nil && a.confirm.dialog.Foreground():
 			a.confirm.dismiss()
 			return true
@@ -84,9 +90,6 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			return true
 		case a.prompts.approvalEditor != nil:
 			a.prompts.dismissApprovalEditor()
-			return true
-		case a.reader.search.dialog.Foreground():
-			a.reader.search.dialog.Dismiss()
 			return true
 		case a.reader.dialog.Foreground():
 			a.reader.pane.leave()
@@ -504,7 +507,7 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 	case chooseModel, editPrompt, stashPrompt, attachFile, manageAttachments:
 		return a.handlePromptAction(action)
 	case searchTranscript:
-		a.search.show(a.transcript.search.Query())
+		a.search.show()
 		return true
 	case clearSearch:
 		a.search.clear()

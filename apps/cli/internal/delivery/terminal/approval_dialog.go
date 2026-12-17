@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -31,13 +32,22 @@ type approvalPane struct {
 	view        *kit.Transcript
 	group       *scene.Group
 	heading     scene.Element
+	shortcut    scene.Snapshot[approvalShortcut]
 	description scene.Element
 	form        *kit.Form
 	choice      *base.Select[approvalAction]
 	reason      *base.Text
 	edited      bool
 	inspect     func()
+	notify      func(string)
 	leave       func()
+}
+
+type approvalShortcut struct {
+	field    *base.Select[approvalAction]
+	revision uint64
+	index    int
+	area     image.Rectangle
 }
 
 func (action approvalAction) answer(reason string, override *conversation.ToolArgumentOverride) conversation.ApprovalAnswer {
@@ -54,7 +64,7 @@ func (action approvalAction) answer(reason string, override *conversation.ToolAr
 }
 
 func (a *approvalPane) initialize() {
-	a.heading = scene.NewElement(scene.ElementConfig{Paint: a.drawHeading})
+	a.heading = scene.NewElement(scene.ElementConfig{Paint: a.drawHeading, Handle: a.clickDecision})
 	a.description = scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { a.detail.Draw(frame.View) }})
 	a.group = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Element: scene.ElementConfig{
 		Measure: layout.MeasureRows(func(width int) int {
@@ -123,7 +133,56 @@ func (a *approvalPane) replacePreview(blocks kit.Stack) {
 }
 
 func (a *approvalPane) drawHeading(frame scene.Frame) {
-	kit.Split{Start: text.Of(a.title, a.theme.Strong), End: a.decision(), Gap: 2, Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View)
+	title, decision := text.Of(a.title, a.theme.Strong), a.decision()
+	width, _ := frame.Size()
+	var shortcut approvalShortcut
+	index, link := a.oppositeOnce()
+	x := width - link.Width()
+	if index >= 0 && x >= title.Width()+decision.Width()+4 {
+		shortcut = approvalShortcut{a.choice, a.choice.Revision(), index, grid.Area(x, 0, link.Width(), 1)}
+		link.Draw(frame.View, x, 0)
+		width = x - 2
+	}
+	a.shortcut.Stage(frame, shortcut)
+	kit.Split{Start: title, End: decision, Gap: 2, Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View.Sub(grid.Area(0, 0, width, 1)))
+}
+
+func (a *approvalPane) oppositeOnce() (int, text.Line) {
+	if a.choice == nil {
+		return -1, nil
+	}
+	chosen, ok := a.choice.Chosen()
+	if !ok || chosen.Value.decision == "" {
+		return -1, nil
+	}
+	for i, option := range a.choice.Options() {
+		other := option.Value
+		if other.decision != "" && other.decision != chosen.Value.decision && other.remember == "" {
+			label := strings.ToLower(other.heading(a.theme, a.edited).String())
+			return i, text.Of(fmt.Sprintf("[%d %s]", i+1, label), a.theme.Accent)
+		}
+	}
+	return -1, nil
+}
+
+func (a *approvalPane) clickDecision(event scene.Event) scene.EventResult {
+	mouse, ok := event.Input().(input.Mouse)
+	if !ok || !mouse.Presses(input.ButtonLeft) {
+		return event.Result(false)
+	}
+	link, ok := event.Read(&a.shortcut)
+	if !ok || !event.CurrentLayout() || !mouse.Pos.In(link.area) {
+		return event.Result(false)
+	}
+	if link.field != a.choice || link.revision != a.choice.Revision() {
+		return event.Result(true)
+	}
+	if err := a.choice.Element().RequestFocusFirst(); err != nil {
+		a.notify("could not focus the approval decision: " + err.Error())
+		return event.Result(true)
+	}
+	chooseNumber(a.choice, link.index)
+	return event.Result(true)
 }
 
 func (a *approvalPane) decision() text.Line {
@@ -192,7 +251,7 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback string) {
 	review, approval := p.review, p.approval
 	p.approvalPane.edited = p.approvalOverride != nil
-	label := "1–9 select · ←/→ scope · e edit arguments"
+	label := "1–4 allow · 5–8 deny · ←/→ scope · e edit arguments"
 	if p.approvalOverride != nil {
 		label = "ctrl+r restore original · " + label
 	}
