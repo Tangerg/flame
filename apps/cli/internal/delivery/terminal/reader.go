@@ -55,7 +55,6 @@ type readerPane struct {
 	group          *scene.Group
 	surface        *kit.Transcript
 	search         readingSearch
-	problem        string
 	refreshFailure string
 	title          string
 	detail         string
@@ -64,7 +63,7 @@ type readerPane struct {
 	shellAction    keymap.Action
 	confirmShell   func(keymap.Action)
 
-	openSearch   func()
+	find         *findDialog
 	close        func()
 	toggleSource func()
 	backToShells func()
@@ -102,6 +101,7 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 type readerPlacement struct {
 	state    base.ReadingState
 	sections map[readerSectionKey]base.BlockID
+	steps    *int
 }
 
 func (r *readerPane) placement() readerPlacement {
@@ -109,6 +109,7 @@ func (r *readerPane) placement() readerPlacement {
 	// At the top a directory refresh must expose newly prepended entries.
 	if r.scroll.Offset() != 0 || r.scroll.FollowingEnd() || r.search.Query() != "" {
 		place.state = r.search.Capture(r.content)
+		place.steps = r.search.restoreSteps(r.content)
 	}
 	return place
 }
@@ -169,10 +170,12 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 			targets[id] = item.ID()
 		}
 	}
+	r.search.preview.remap(targets)
 	if !r.search.Restore(r.content, placement.state, targets) {
 		r.scroll.ToTop()
 	}
 	r.search.waiting = r.search.Query() != ""
+	r.search.steps = placement.steps
 	if err := r.group.Set(
 		scene.Item{Size: layout.Measured(1, 0), Element: scene.NewElement(scene.ElementConfig{
 			Measure: layout.MeasureRows(r.headingRows),
@@ -188,7 +191,7 @@ func (r *readerPane) Element() scene.Element { return r.group.Element() }
 
 func (r *readerPane) heading(width int) grid.Drawable {
 	title := text.Of(r.title, r.theme.Strong)
-	if query := r.search.Query(); query != "" {
+	if query := r.search.Query(); query != "" && !r.find.dialog.Open() {
 		label := text.Of(" /"+statusLineText(query), r.theme.Accent).Truncate(width/2, r.glyphs.Ellipsis)
 		title = append(title.Truncate(width-label.Width(), r.glyphs.Ellipsis), label...)
 	}
@@ -213,10 +216,16 @@ func (r *readerPane) drawHeading(frame scene.Frame) {
 func (r *readerPane) drawBody(frame scene.Frame) {
 	width, height := frame.Size()
 	rows := max(height-1, 0)
+	finding := r.find.dialog.Open()
+	if finding {
+		// The bottom search panel covers the reader's border and footer.
+		rows = max(height-(findDialogHeight-1), 0)
+	}
 	window := r.surface.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
+	r.search.stage(frame, window)
 	footer := readerFooter{content: r.content, query: r.search.Query(), rows: rows}
 	footer.start, footer.end = r.selection.Range()
-	if height > 0 {
+	if height > 0 && !finding {
 		r.drawFooter(frame.View.Sub(grid.Area(0, rows, width, 1)), window, &footer)
 	}
 	r.footer.Stage(frame, footer)
@@ -224,11 +233,13 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 
 func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, footer *readerFooter) {
 	width, _ := view.Size()
-	for _, problem := range []string{r.refreshFailure, r.problem} {
-		if problem != "" {
-			kit.Label{Text: problem, Style: r.theme.Danger, Ellipsis: r.glyphs.Ellipsis}.Draw(view)
-			return
-		}
+	problem := r.refreshFailure
+	if problem == "" && r.search.problem != nil {
+		problem = "search: " + statusLineText(r.search.problem.Error())
+	}
+	if problem != "" {
+		kit.Label{Text: problem, Style: r.theme.Danger, Ellipsis: r.glyphs.Ellipsis}.Draw(view)
+		return
 	}
 	content := window.Content
 	total := content.Height()
@@ -322,8 +333,7 @@ func (r *readerPane) RefreshFailed(message string) {
 
 func (r *readerPane) Find(query string) {
 	r.clearSelection()
-	r.problem = ""
-	r.search.begin(r.content, strings.TrimSpace(query))
+	r.search.begin(r.content, query)
 }
 
 func (r *readerPane) copy() {

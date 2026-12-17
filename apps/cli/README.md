@@ -254,10 +254,19 @@ recorded result page.
 In the shell list and reader, `Ctrl+C` backs out of the visible control
 without clearing the draft or canceling the Run.
 
-`Ctrl+F` opens search and temporarily reveals folded prompts and reasoning.
-`F3` and `Shift+F3` or the controls above the draft move between matches
-and select the matching entry. Reopen search to edit the query. `Esc` or
-the clear control ends the search and restores folds you left untouched.
+`Ctrl+F` opens a search bar below the conversation. Type to preview matches,
+including text inside folded prompts and reasoning. The same bar works in
+the reader. Results update as new text arrives.
+
+Use `Up` / `Down`, `Shift+F3` / `F3` or `Ctrl+P` / `Ctrl+N` to preview the
+previous or next match. You can also click the controls below the query.
+`Enter` keeps the search and its current match. `Esc` or `Ctrl+C` returns
+to the previous query and reading position without interrupting a Run.
+
+After closing the bar, `F3` and `Shift+F3` or the controls above the draft
+move between matches and select the matching entry. Reopen search to edit
+the query. In the conversation, `Esc` or the clear control ends the search
+and restores folds you left untouched.
 `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 `Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
 
@@ -279,7 +288,7 @@ The footer offers clickable actions. These keys work with either navigation mode
 | Scroll or jump | `Up` / `Down` or `k` / `j`, `PageUp` / `PageDown`, `Home` / `End` or `g` / `G` |
 | Switch between rendered text and Markdown for a reply or reasoning | `r` or `Alt+M` reveals the current match in the new view. |
 | Switch between shell output and recorded tool details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
-| Find text and step through matches | `/` or `Ctrl+F`, then `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
+| Find text and step through matches | `/` or `Ctrl+F` opens the search bar. After `Enter`, use `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
 | Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
 | Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. A parked decision keeps the draft unavailable. |
 | Copy the selection or the full text | `y` or `Alt+C`. Use `Y` or `Alt+Y` for a transcript command, path or entry IDs. |

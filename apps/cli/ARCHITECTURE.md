@@ -93,7 +93,11 @@ discards work from a retired observation when the user switches Sessions.
   text and Markdown read the same accepted stream update. Oolong owns
   layout, logical selection endpoints, search matches and scrolling. The
   terminal queues navigation received before a scan completes and tracks
-  which folds to release when search ends. Readers for the attached
+  which folds to release when search ends. The [search bar](internal/delivery/terminal/find_dialog.go)
+  previews edits through that same scanner. Cancel restores the previous
+  Oolong reading state, mapped through any intervening transcript or reader
+  replacements. A visible match stays in view on restore unless the reader
+  was following the tail. Readers for the attached
   conversation and its retained shells can quote into that session's draft.
   Log output and command details retain separate Oolong reading states
   across view changes. Each state refers to logical sections, so the

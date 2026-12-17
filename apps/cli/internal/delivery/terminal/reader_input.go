@@ -88,7 +88,7 @@ func (r *readerPane) do(action keymap.Action) bool {
 	case clearSearch:
 		r.Find("")
 	case searchTranscript:
-		r.openSearch()
+		r.find.show()
 	case nextMatch, previousMatch:
 		delta := 1
 		if action == previousMatch {

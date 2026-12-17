@@ -54,8 +54,16 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 			t.Fatalf("terminal control data or replaced progress was displayed: %s", rows)
 		}
 	}
-	writeTerminalInput(t, session, "preserve my draft")
-	screen = waitForVisibleTerminalText(t, session, "preserve my draft", "[1 tool]")
+	writeTerminalInput(t, session, "\x1b[200~检查构建日志\nkeep this context\npreserve my draft!\x1b[201~")
+	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "[1 tool]")
+	writeTerminalInput(t, session, "\x1b[D\x06")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript")
+	writeTerminalInput(t, session, "stage 35")
+	waitForVisibleTerminalText(t, session, "1/1", "esc cancel")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "[1 tool]")
+	writeTerminalInput(t, session, " here")
+	screen = waitForVisibleTerminalText(t, session, "keep this context", "preserve my draft here!", "[1 tool]")
 	clickTerminalLabel(t, session, screen, "[1 tool]")
 	screen = waitForVisibleTerminalText(t, session, "Reader", "stage 36", "进度 25%", "r details")
 	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "compile queued") || strings.Contains(rows, "link pending") {
@@ -84,8 +92,14 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 			t.Fatalf("progress update left stale output %q", stale)
 		}
 	}
+	writeTerminalInput(t, session, "/")
+	waitForVisibleTerminalText(t, session, "Find in the reader")
+	writeTerminalInput(t, session, "built 36 targets")
+	waitForVisibleTerminalText(t, session, "No matches", "built 36 targets")
 	finish()
-	waitForVisibleTerminalText(t, session, "Reader", "built 36 targets", "done")
+	waitForVisibleTerminalText(t, session, "Find in the reader", "1/1", "done")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "Reader", "built 36 targets", "done", "100%")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Command · Build the workspace", "Arguments")
 	writeTerminalInput(t, session, "q")

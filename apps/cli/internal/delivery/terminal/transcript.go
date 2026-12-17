@@ -132,6 +132,7 @@ func newTranscriptView(appearance terminalAppearance, retain int, details bool, 
 		pendingQuestions: make(map[string]trackedQuestion),
 		history:          newTranscriptHistory(),
 	}
+	c.search.folds = c.searchFolds
 	c.resetWindow()
 
 	return c
@@ -146,6 +147,7 @@ func (t *transcriptView) mount(pane *scene.Group) {
 
 func (t *transcriptView) Draw(frame scene.Frame) {
 	window := t.surface.Draw(frame)
+	t.search.stage(frame, window)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
 		_, height := frame.Size()
 		bar := kit.Scrollbar{Total: window.Content.Height(), Window: height,
@@ -409,7 +411,7 @@ func (t *transcriptView) projectEntry(id base.BlockID) {
 func (t *transcriptView) Reset() {
 	t.resetWindow()
 	clear(t.textStreams)
-	t.Find("")
+	t.search.begin(t.content, "")
 	clear(t.tools)
 	clear(t.pendingQuestions)
 	t.history.Reset()

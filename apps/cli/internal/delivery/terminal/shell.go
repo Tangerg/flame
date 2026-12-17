@@ -99,7 +99,9 @@ func (a *app) newShellView(version string) *shellView {
 				return scene.EventResult{}
 			},
 		},
-		Layout: s.layout,
+		Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
+			return s.layout(space, items, a.search.dialog.Open())
+		},
 	})
 	return s
 }
@@ -139,7 +141,7 @@ func (a *app) planPanel() scene.Element {
 	return scene.NewElement(config)
 }
 
-func (s *shellView) layout(space image.Point, items []scene.Item) []image.Rectangle {
+func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) []image.Rectangle {
 	const (
 		header = iota
 		chat
@@ -168,7 +170,9 @@ func (s *shellView) layout(space image.Point, items []scene.Item) []image.Rectan
 	budget := space.Y - headerRows - queueRows - 1 - conversationMinRows
 	planRows = max(0, min(planRows, budget-promptPaneMinRows))
 	editor := layout.Fixed(1)
-	if !density.usesMinimalPrompt() {
+	if finding {
+		editor = layout.Fixed(findDialogHeight)
+	} else if !density.usesMinimalPrompt() {
 		editor = layout.Measured(promptPaneMinRows, min(promptPaneMaxRows, budget-planRows))
 	}
 	slots := []layout.Slot{
@@ -183,6 +187,9 @@ func (s *shellView) layout(space image.Point, items []scene.Item) []image.Rectan
 		split := space.X - min(42, space.X/4)
 		areas[chat].Max.X = split
 		areas[sidebar] = grid.Area(split, body.Min.Y, space.X-split, body.Dy())
+	}
+	if finding {
+		return areas
 	}
 	available := image.Rect(0, 0, space.X, areas[prompt].Min.Y)
 	areas[completion] = s.prompt.completion.area(available)
