@@ -26,9 +26,10 @@ type pickerDialogConfig[T any] struct {
 	status    func(bool, error)
 	same      func(T, T) bool
 	where     layout.Placement
+	footer    scene.Element
 	label     func(T) string
 	detail    func(T) string
-	preview   func(T) []text.Line
+	preview   func(T, int) []text.Line
 	choose    func(T)
 	dismissed func()
 }
@@ -36,6 +37,7 @@ type pickerDialogConfig[T any] struct {
 func newPickerDialog[T any](cfg pickerDialogConfig[T]) *pickerDialog[T] {
 	d := &pickerDialog[T]{}
 	d.picker = newPicker(cfg.theme, cfg.glyphs, pickerConfig[T]{
+		footer:      cfg.footer,
 		placeholder: cfg.search, source: cfg.source, status: cfg.status, same: cfg.same, label: cfg.label, detail: cfg.detail,
 		choose: func(item T) {
 			if !d.dialog.Open() {
@@ -63,11 +65,15 @@ func newPickerDialog[T any](cfg pickerDialogConfig[T]) *pickerDialog[T] {
 		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
 		Where:  cfg.where,
+		Fit:    cfg.preview != nil,
 	})
 	return d
 }
 
-func (p *picker[T]) withPreview(lines func(T) []text.Line) scene.Element {
+func (p *picker[T]) withPreview(lines func(T, int) []text.Line) scene.Element {
+	const maxPreviewRows = 5
+	// Size for the unfiltered list so typing never moves the search field.
+	listRows := func() int { return 2 + max(p.Filter().Len(), 1) }
 	preview := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
 		item, ok := p.Current()
 		if !ok {
@@ -75,7 +81,7 @@ func (p *picker[T]) withPreview(lines func(T) []text.Line) scene.Element {
 		}
 		w, h := frame.Size()
 		text.Of(p.glyphs.Rule, p.theme.Divider).Tile(frame.View, 0)
-		for i, line := range lines(item) {
+		for i, line := range lines(item, w) {
 			if i+1 >= h {
 				break
 			}
@@ -83,11 +89,14 @@ func (p *picker[T]) withPreview(lines func(T) []text.Line) scene.Element {
 		}
 	}})
 	return scene.NewGroup(scene.GroupConfig{
+		Element: scene.ElementConfig{Measure: layout.MeasureRows(func(int) int {
+			return listRows() + maxPreviewRows
+		})},
 		Items: []scene.Item{{Element: p.Element()}, {Element: preview}},
 		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
 			rows := 0
-			if space.Y >= 9 {
-				rows = min(5, space.Y/3)
+			if space.Y >= 7 {
+				rows = min(maxPreviewRows, max(space.Y/3, space.Y-listRows()))
 			}
 			return []image.Rectangle{grid.Area(0, 0, space.X, space.Y-rows), grid.Area(0, space.Y-rows, space.X, rows)}
 		},

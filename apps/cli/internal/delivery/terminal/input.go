@@ -177,9 +177,11 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 
 func (a *app) handleUnboundEvent(event input.Event) bool {
 	if a.stack.hasModal() {
-		if key, ok := event.(input.Key); ok && key.Transition == input.Press && key.IsRune('r', input.Ctrl) && a.shellPicker.dialog.Foreground() {
-			a.shellPicker.toggleRunning()
-			return true
+		if key, ok := event.(input.Key); ok && key.Transition == input.Press && a.shellPicker.dialog.Foreground() {
+			if action, ok := a.shellPicker.keys.ActionFor(key); ok {
+				a.shellPicker.do(action)
+				return true
+			}
 		}
 		return false
 	}

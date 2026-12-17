@@ -35,6 +35,8 @@ type approvalPane struct {
 	form        *kit.Form
 	choice      *base.Select[approvalAction]
 	reason      *base.Text
+	edited      bool
+	inspect     func()
 	leave       func()
 }
 
@@ -99,7 +101,17 @@ func (a *approvalPane) replacePreview(blocks kit.Stack) {
 		a.view.Controller().Close()
 	}
 	a.body = blocks
-	a.view = kit.NewTranscript(kit.TranscriptConfig{Behavior: base.TranscriptConfig{Key: "approval-preview", MaxItems: 1}, Scope: a.theme.Scope(), Glyphs: a.glyphs})
+	a.view = kit.NewTranscript(kit.TranscriptConfig{
+		Behavior: base.TranscriptConfig{
+			Key: "approval-preview", MaxItems: 1,
+			Gesture: func(gesture base.TranscriptGesture) {
+				if gesture.Kind == base.TranscriptClick {
+					a.inspect()
+				}
+			},
+		},
+		Scope: a.theme.Scope(), Glyphs: a.glyphs,
+	})
 	a.view.Element().SetFocusable(func() bool { return false })
 	a.view.Controller().Scroll().ToTop()
 	if len(blocks) > 0 {
@@ -111,21 +123,30 @@ func (a *approvalPane) replacePreview(blocks kit.Stack) {
 }
 
 func (a *approvalPane) drawHeading(frame scene.Frame) {
-	var decision text.Line
-	if a.choice != nil {
-		if chosen, ok := a.choice.Chosen(); ok {
-			decision = chosen.Value.heading(a.theme)
-		}
-	}
-	kit.Split{Start: text.Of(a.title, a.theme.Strong), End: decision, Gap: 2, Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View)
+	kit.Split{Start: text.Of(a.title, a.theme.Strong), End: a.decision(), Gap: 2, Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View)
 }
 
-func (action approvalAction) heading(theme kit.Theme) text.Line {
+func (a *approvalPane) decision() text.Line {
+	if a.choice != nil {
+		if chosen, ok := a.choice.Chosen(); ok {
+			return chosen.Value.heading(a.theme, a.edited)
+		}
+	}
+	return nil
+}
+
+func (action approvalAction) heading(theme kit.Theme, edited bool) text.Line {
 	label, style := "Allow", theme.Success
 	switch action.decision {
 	case protocol.ApprovalDeny:
 		label, style = "Deny", theme.Danger
+		if edited {
+			label = "Deny original"
+		}
 	case protocol.ApprovalApprove:
+		if edited {
+			label = "Allow edited"
+		}
 	default:
 		return text.Of("Edit arguments", theme.Accent)
 	}
@@ -147,22 +168,30 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 	}
 	footer := frame.View.Sub(grid.Area(0, rows, width, 1))
 	text.Of(a.glyphs.Rule, a.theme.Divider).Tile(footer, 0)
-	if total := window.Content.Height(); total > rows {
-		start := window.BodyFrom - window.Content.StartRow()
-		rangeLabel := fmt.Sprintf(" %d–%d/%d", start+1, min(start+rows, total), total)
-		kit.Split{Start: text.Of("pgup/pgdn scroll ", a.theme.Accent), End: text.Of(rangeLabel, a.theme.Muted), Ellipsis: a.glyphs.Ellipsis}.Draw(footer)
-	} else if a.choice != nil {
+	var hint, position text.Line
+	if a.choice != nil {
 		chosen, ok := a.choice.Chosen()
-		if ok && chosen.Value.remember == protocol.RememberGlobal {
-			kit.Label{Text: "Matches across workspaces ", Style: a.theme.Warning, Ellipsis: a.glyphs.Ellipsis}.Draw(footer)
-		} else if ok && chosen.Value.decision == protocol.ApprovalApprove && strings.TrimSpace(a.reason.Text()) != "" {
-			kit.Label{Text: "Only denials send feedback ", Style: a.theme.Muted, Ellipsis: a.glyphs.Ellipsis}.Draw(footer)
+		switch {
+		case ok && chosen.Value.remember == protocol.RememberGlobal:
+			hint = text.Of("Matches across workspaces ", a.theme.Warning)
+		case ok && chosen.Value.decision == protocol.ApprovalApprove && strings.TrimSpace(a.reason.Text()) != "":
+			hint = text.Of("Only denials send feedback ", a.theme.Muted)
 		}
 	}
+	if total := window.Content.Height(); total > rows {
+		start := window.BodyFrom - window.Content.StartRow()
+		position = text.Of(fmt.Sprintf(" %d–%d/%d", start+1, min(start+rows, total), total), a.theme.Muted)
+		if hint.Width()+position.Width() > width {
+			position = nil
+		}
+		hint = append(hint, text.Of("pgup/pgdn scroll ", a.theme.Accent)...)
+	}
+	kit.Split{Start: hint, End: position, Ellipsis: a.glyphs.Ellipsis}.Draw(footer)
 }
 
 func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback string) {
 	review, approval := p.review, p.approval
+	p.approvalPane.edited = p.approvalOverride != nil
 	label := "1–9 select · ←/→ scope · e edit arguments"
 	if p.approvalOverride != nil {
 		label = "ctrl+r restore original · " + label

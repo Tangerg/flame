@@ -49,7 +49,7 @@ func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) 
 		},
 		detail: func(model protocol.Model) string { return model.Provider + "/" + model.ID },
 		same:   func(a, b protocol.Model) bool { return a.Provider == b.Provider && a.ID == b.ID },
-		preview: func(model protocol.Model) []text.Line {
+		preview: func(model protocol.Model, _ int) []text.Line {
 			lines := []text.Line{text.Of(model.Provider+"/"+model.ID, theme.Strong)}
 			for _, line := range modelCatalogLines(model) {
 				lines = append(lines, text.Of(line, theme.Muted))

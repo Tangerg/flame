@@ -127,7 +127,7 @@ func (r *readerSurface) load(query *readerQuery, read func(context.Context) (rea
 func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 	r.releaseDocument()
 	r.shown = query
-	r.replace(document, readerAtTop)
+	r.replace(document, readerPlacement{})
 	r.dialog.Show()
 }
 
@@ -163,16 +163,20 @@ func (r *readerSurface) whenUnselected(refresh func()) {
 }
 
 func (r *readerSurface) refreshSource() {
+	r.showSource(r.pane.placement())
+}
+
+func (r *readerSurface) showSource(place readerPlacement) {
 	if r.mode == readerOutput {
 		if r.shell == nil {
 			r.followRetainedCommand()
 		}
 		if r.shell != nil && r.shell.output != nil {
-			r.replace(*r.shell.output, readerKeepsPlace)
+			r.replace(*r.shell.output, place)
 			return
 		}
 	} else if r.shell != nil && r.source == nil {
-		r.replace(r.shell.details, readerKeepsPlace)
+		r.replace(r.shell.details, place)
 		return
 	}
 	target := r.source.readerTarget(r.pane.content.Layout().Width(), r.mode)
@@ -181,7 +185,7 @@ func (r *readerSurface) refreshSource() {
 		return
 	}
 	r.pane.metadata = r.source.metadata()
-	r.replace(target.readerDocument(), readerKeepsPlace)
+	r.replace(target.readerDocument(), place)
 }
 
 func (r *readerSurface) restoreSource(entry *transcriptEntry) {
@@ -207,7 +211,7 @@ func (r *readerSurface) showing(query *readerQuery) bool {
 
 func (r *readerSurface) update(query *readerQuery, document readerDocument) {
 	if r.showing(query) {
-		r.replace(document, readerKeepsPlace)
+		r.replace(document, r.pane.placement())
 	}
 }
 
@@ -316,19 +320,28 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 }
 
 func (r *readerSurface) enableAlternate(alternate readerMode) {
+	var other readerPlacement
 	r.pane.toggleSource = func() {
 		if r.mode == readerRendered {
 			r.mode = alternate
 		} else {
 			r.mode = readerRendered
 		}
+		// Details and log output are separate documents. Rendered Markdown
+		// and its source share the same search and occurrence.
+		if alternate == readerOutput {
+			place := other
+			other = r.pane.placement()
+			r.pane.search.steps = nil
+			r.showSource(place)
+			if r.mode == readerOutput && place.sections == nil {
+				r.pane.scroll.ToBottom()
+			}
+			return
+		}
 		r.refreshSource()
 		if r.pane.search.Query() != "" {
 			r.pane.search.step(r.pane.content, 0)
-		} else if r.mode == readerOutput {
-			r.pane.scroll.ToBottom()
-		} else if alternate == readerOutput {
-			r.pane.scroll.ToTop()
 		}
 	}
 }

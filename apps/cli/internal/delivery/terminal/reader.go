@@ -95,16 +95,23 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 			Preview: r.preview,
 		},
 	})
-	r.resetContent(nil, readerAtTop)
+	r.resetContent(nil, readerPlacement{})
 	return r
 }
 
-type readerPlacement uint8
+type readerPlacement struct {
+	state    base.ReadingState
+	sections map[readerSectionKey]base.BlockID
+}
 
-const (
-	readerAtTop readerPlacement = iota
-	readerKeepsPlace
-)
+func (r *readerPane) placement() readerPlacement {
+	place := readerPlacement{sections: r.sections}
+	// At the top a directory refresh must expose newly prepended entries.
+	if r.scroll.Offset() != 0 || r.scroll.FollowingEnd() || r.search.Query() != "" {
+		place.state = r.search.Capture(r.content)
+	}
+	return place
+}
 
 func (r *readerPane) replace(document readerDocument, placement readerPlacement) {
 	r.refreshFailure = ""
@@ -138,15 +145,8 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 }
 
 func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacement) {
-	var state base.ReadingState
-	previous := r.sections
 	r.sections = make(map[readerSectionKey]base.BlockID, len(blocks))
 	if r.content != nil {
-		// At the top a directory refresh must expose newly prepended entries.
-		// An active match, a scrolled viewport or following the end has its own anchor.
-		if placement == readerKeepsPlace && (r.scroll.Offset() != 0 || r.scroll.FollowingEnd() || r.search.Query() != "") {
-			state = r.search.Capture(r.content)
-		}
 		r.content.Close()
 	}
 	view := kit.NewTranscript(kit.TranscriptConfig{
@@ -165,11 +165,11 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 			panic(err)
 		}
 		r.sections[block.key] = item.ID()
-		if id, ok := previous[block.key]; ok {
+		if id, ok := placement.sections[block.key]; ok {
 			targets[id] = item.ID()
 		}
 	}
-	if !r.search.Restore(r.content, state, targets) {
+	if !r.search.Restore(r.content, placement.state, targets) {
 		r.scroll.ToTop()
 	}
 	r.search.waiting = r.search.Query() != ""
@@ -188,6 +188,10 @@ func (r *readerPane) Element() scene.Element { return r.group.Element() }
 
 func (r *readerPane) heading(width int) grid.Drawable {
 	title := text.Of(r.title, r.theme.Strong)
+	if query := r.search.Query(); query != "" {
+		label := text.Of(" /"+statusLineText(query), r.theme.Accent).Truncate(width/2, r.glyphs.Ellipsis)
+		title = append(title.Truncate(width-label.Width(), r.glyphs.Ellipsis), label...)
+	}
 	detail := text.Of(r.detail, r.theme.Subtle)
 	if r.detail == "" || title.Width()+1+detail.Width() <= width {
 		return kit.Split{Start: title, End: detail, Ellipsis: r.glyphs.Ellipsis}
@@ -280,12 +284,11 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 		add(previousMatch, "prev")
 		add(readerSelect, "select")
 		add(clearSearch, "clear")
-	default:
+	}
+	if !r.selection.Active() {
 		if r.live && !r.scroll.FollowingEnd() {
 			add(base.ScrollBottom, "follow")
 		}
-	}
-	if !r.selection.Active() {
 		switch r.shellAction {
 		case stopShell:
 			add(stopShell, "stop")
