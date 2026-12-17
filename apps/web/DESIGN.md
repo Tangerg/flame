@@ -87,8 +87,10 @@ rail when the margin narrows. Leave the title and reading measure in place.
 Animate nearby jumps only when motion is enabled.
 
 Follow incoming output while the reader stays at the end. Scrolling up,
-selecting text or working in a row must leave the passage in place. The jump
-control returns focus to the reading region before it disappears. A paused
+selecting text or working in a row must leave the passage in place. Scroll
+text behind the floating jump control down to the composer edge. Keep the
+gap after the last reply inside the transcript. The jump control returns
+focus to the reading region before it disappears. A paused
 reader returns to the same position after inspecting another surface.
 
 Smooth reveal keeps words together. Typewriter advances by grapheme. Keep

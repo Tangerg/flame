@@ -17,6 +17,7 @@ import { useHistoryLoading } from "./historyLoading";
 
 const ms = stylex.create({
   start: { paddingBlockStart: space.s4 },
+  end: { height: "var(--composer-transcript-gap)" },
   history: {
     display: "flex",
     justifyContent: "center",
@@ -53,6 +54,8 @@ export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
       className="msg-scroll-viewport transcript-edges"
       rows={rows}
       renderAll={renderAll}
+      // Let the gap below the final reply scroll away with the reply.
+      footer={<div aria-hidden="true" {...stylex.props(ms.end)} />}
       header={
         <div
           {...stylex.props(

@@ -38,7 +38,7 @@ import { useTranscriptReveal, useTranscriptReader } from "@/ui/agent/transcript-
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
-import { color, motion, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { color, layout, motion, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
 import { AgentJumpToBottom, useAgentShellElement } from "@/ui/agent/index";
 import {
@@ -61,6 +61,7 @@ const cst = stylex.create({
   queryable: {
     containerType: "inline-size",
     "--transcript-jump-gap": space.s2,
+    "--composer-transcript-gap": `calc(var(--transcript-jump-gap) + ${layout.controlGap})`,
   },
   layoutFrame: { containerType: "size" },
   transcriptFrame: { containerType: "size" },
