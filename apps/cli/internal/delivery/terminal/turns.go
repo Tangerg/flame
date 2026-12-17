@@ -59,14 +59,14 @@ func (a *app) newTurnPicker() *pickerDialog[turnChoice] {
 		where:  layout.Placement{Width: wideDialogWidth, Height: standardDialogHeight},
 		label:  func(turn turnChoice) string { return statusLineText(turn.source) },
 		detail: func(turn turnChoice) string { return shortIdentity(turn.origin.run) },
-		preview: func(turn turnChoice) []text.Line {
-			return a.transcript.previewTurn(turn.origin)
+		preview: func(turn turnChoice, width int) []text.Line {
+			return a.transcript.previewTurn(turn.origin, width)
 		},
 		choose: func(turn turnChoice) { a.goToTurn(turn.origin) },
 	})
 }
 
-func (t *transcriptView) previewTurn(origin entryOrigin) []text.Line {
+func (t *transcriptView) previewTurn(origin entryOrigin, width int) []text.Line {
 	var prompt *userMessageBlock
 	var reply string
 	calls := 0
@@ -97,7 +97,8 @@ func (t *transcriptView) previewTurn(origin entryOrigin) []text.Line {
 	if prompt == nil {
 		return []text.Line{text.Of("Turn no longer in the live transcript", t.theme.Warning)}
 	}
-	lines := []text.Line{append(text.Of("You    ", t.theme.Accent), text.Of(statusLineText(prompt.source), t.theme.Strong)...)}
+	promptLine := append(text.Of("You    ", t.theme.Accent), text.Of(statusLineText(prompt.source), t.theme.Strong)...)
+	lines := promptLine.Preview(width, 2, t.glyphs.Ellipsis)
 	if reply != "" {
 		lines = append(lines, append(text.Of("Flame  ", t.theme.Info), text.Of(statusLineText(reply), t.theme.Text)...))
 	}

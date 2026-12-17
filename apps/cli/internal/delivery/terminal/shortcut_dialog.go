@@ -36,12 +36,14 @@ func (a *app) ShowShortcuts() {
 	})
 	guide.picker.hint = "· up/down move · enter show hint · esc close"
 	a.inputDialog = guide.dialog
-	guide.show(collectShortcutRows(a.keys.keyBindings, a.transcript.keys, a.reader.pane.keys, guideKeys))
+	guide.show(a.shortcutRows(guideKeys))
 }
 
 const shortcutAreaGuide = "Guide"
 
-func collectShortcutRows(keys keyBindings, transcriptKeys, readerKeys, guideKeys *keymap.Map) []shortcutRow {
+func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
+	keys := a.keys.keyBindings
+	transcriptKeys, readerKeys, shellKeys := a.transcript.keys, a.reader.pane.keys, &a.shellPicker.keys
 	applicationKeys := keys.application
 	definitions := []shortcutDefinition{
 		{area: shortcutAreaGuide, action: base.SelectPrev, description: "previous shortcut", keys: guideKeys},
@@ -119,10 +121,17 @@ func collectShortcutRows(keys keyBindings, transcriptKeys, readerKeys, guideKeys
 		{area: commandCategoryTranscript, action: reusePrompt, description: "insert a previous prompt as text without its files", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: copyMetadata, description: "copy command, path or entry IDs", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: transcriptPrompt, description: "return to draft or pending decision", keys: transcriptKeys},
+		{area: shellPickerTitle, action: toggleRunningShells, description: "toggle running shells only", keys: shellKeys},
+		{area: shellPickerTitle, action: stopShell, description: "review stopping the selected shell", keys: shellKeys},
+		{area: shellPickerTitle, action: releaseShell, description: "review releasing the selected log", keys: shellKeys},
 		{area: "Reader", action: readerSelect, description: "select the current match row or first visible line", keys: readerKeys},
 		{area: "Reader", action: base.ScrollUp, description: "scroll up or extend the selection", keys: readerKeys},
 		{area: "Reader", action: base.ScrollDown, description: "scroll down or extend the selection", keys: readerKeys},
 		{area: "Reader", action: openSource, description: "switch text and Markdown or shell output and details", keys: readerKeys},
+		{area: "Reader", action: backToShells, description: "return to the filtered shell list", keys: readerKeys},
+		{area: "Reader", action: stopShell, description: "review stopping this shell", keys: readerKeys},
+		{area: "Reader", action: releaseShell, description: "review releasing this shell log", keys: readerKeys},
+		{area: "Reader", action: base.ScrollBottom, description: "follow the latest output", keys: readerKeys},
 		{area: "Reader", action: quoteSelection, description: "quote selected transcript text in the draft", keys: readerKeys},
 		{area: "Reader", action: base.Copy, description: "copy selected text or full content", keys: readerKeys},
 		{area: "Reader", action: copyMetadata, description: "copy command, path or entry IDs", keys: readerKeys},
@@ -141,7 +150,7 @@ func collectShortcutRows(keys keyBindings, transcriptKeys, readerKeys, guideKeys
 			earlier = keys.reading
 		case keys.editor:
 			earlier = applicationKeys
-		case readerKeys:
+		case readerKeys, shellKeys:
 			earlier = keys.global
 		}
 		bindings := formatKeyBindings(definition.keys, definition.action, " / ", earlier)

@@ -68,7 +68,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 		shell: cfg.shell, reader: cfg.reader,
 		stack: cfg.stack, theme: cfg.theme, glyphs: cfg.glyphs, syntax: cfg.syntax, clipboard: cfg.clipboard,
 	}
-	p.approvalPane = approvalPane{theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text)}
+	p.approvalPane = approvalPane{theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text), inspect: p.showReviewDetails}
 	p.approvalPane.initialize()
 	p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove}, "")
 	p.approvalDialog = cfg.stack.dialog(kit.DialogConfig{

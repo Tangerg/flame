@@ -11,7 +11,7 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 	}
 	p.approvalEditor = p.editContext(contextEditorRequest{
 		Title:       "Edit tool arguments",
-		Description: "The replacement applies once. Use {} to clear the arguments.",
+		Description: "Review the edited request and choose its scope after saving. Use {} to clear the arguments.",
 		Content:     p.editableApprovalArguments(),
 		Placeholder: "{\n  \"argument\": \"replacement\"\n}",
 		Save: func(value string, complete func(error) bool) error {
@@ -58,7 +58,7 @@ func (p *interruptPrompts) approvalPreviewSections() []toolSection {
 		preview.Title = "Edited" + format.Separator + preview.Title
 		edited = append(edited, preview)
 	}
-	edited = append(edited, jsonSection("Edited arguments · one-shot", p.editableApprovalArguments()))
+	edited = append(edited, jsonSection("Edited arguments", p.editableApprovalArguments()))
 	return append(edited, original...)
 }
 

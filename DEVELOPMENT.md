@@ -91,8 +91,8 @@ each assembled in a staging directory before publication.
 Owner checks can be run directly, for example `go test ./runtime/...` or
 `npm run typecheck --workspace @flame/web`. Use `npm ci` only at the root, then
 `make setup`/`make generate` for prerequisites. Do not create package-local
-locks or install graphs. `make check-generated` seeds stale Go wire enum and
-validator files and a stale discovery sample version in a disposable copy. It
+locks or install graphs. `make check-generated` seeds stale Go wire enums,
+validators, backend method names and a discovery sample version in a disposable copy. It
 reruns generation and checks for added, deleted and changed outputs.
 
 Only edit hand-authored sources. Registry-owned Go methods and metadata,
@@ -104,7 +104,8 @@ Generation refreshes the version in samples that carry it from
 `protocol.Version` before publishing the SDK copies.
 SDK generation binds closed wire enums to their typed Go constants first.
 The build runs the compiled Runtime contract generator in a scratch directory
-with Go module lookup disabled.
+with Go module lookup disabled. The backend SDK then generates the Node
+descriptors from the refreshed Go methods.
 
 Run `go mod tidy` for dependency changes and inspect every manifest/checksum
 diff. Run `git diff --check`. Do not change global Go/npm configuration.

@@ -215,11 +215,20 @@ to the background, the open reader keeps following the same process.
 Click the running shell count in the status bar or use `/shells` to find
 background commands and retained logs in the attached session. Running
 commands appear first. The list refreshes when a shell
-is retained, exits or is released. Filter by command or shell ID and press
-`Ctrl+R` to toggle between running commands and all logs. Press `Enter`
-to read the original log, `r` for the command, directory and start time,
-and `b` to return to the filtered list. Select lines and press `Enter`
-to quote them into the draft.
+is retained, exits or is released. Filter by command or shell ID. Click the
+footer actions or use these keys while the filter has focus.
+
+| In the shell list | Action |
+| --- | --- |
+| `Ctrl+R` | Switch between running commands and all retained logs. |
+| `Alt+S` | Review stopping the selected process and keeping its log. |
+| `Alt+D` | Review releasing the selected finished log for all clients. |
+| `Enter` | Read the original log. Press `b` to return to the filtered list. |
+
+In the log, press `r` for the command, directory and start time. Log output
+and command details keep separate reading positions and search matches.
+Switching back resumes following if you left the log at its live edge.
+Select lines and press `Enter` to quote them into the draft.
 
 Runtime pushes new output and the final exit status to each open reader.
 After a connection loss, the reader shows `reconnecting` and resumes at
@@ -227,8 +236,9 @@ the last received byte offset, including output produced while offline.
 
 In a retained log, `s` offers to stop a running process and keep the log.
 After exit, `d` offers to discard the retained log for all clients. Both
-actions show the target command and default to Cancel. If another client
-releases the log during confirmation, the prompt closes and the downloaded
+actions show the target command and default to Cancel in both views.
+If the process exits or another client releases its log while you are
+confirming the corresponding action, the prompt closes. Already downloaded
 text stays readable. Closing the reader leaves the process and log intact.
 After release or Runtime restart, the transcript reader still shows the
 recorded result page.
@@ -344,12 +354,16 @@ text. Press `Enter` to submit the step. Groups still require a final review.
 When Runtime flags a catastrophic command, the form starts on Deny once,
 even if you configured a broader remember scope. You can change the choice.
 The approval opens across the bottom of the terminal and shows the
-command or proposed changes above the decision.
+command or proposed changes above the decision. Click the preview to
+read the full request with the pending choice. Press `Esc` to return.
 Use `PageUp` / `PageDown` or `Ctrl+Home` / `Ctrl+End` to scroll the preview
 without moving the choice. The heading shows the selected decision and scope.
 On an approval choice, `Left` and `Right` narrow or widen the scope within
 the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
-compare the replacement with the original. Press `Ctrl+R` on a choice to
+compare the replacement with the original. The heading identifies which
+request the decision covers. Allowing uses the edited arguments and any
+remembered rule applies to that request. Denying applies to the original
+request and discards the edits. Press `Ctrl+R` on a choice to
 restore the original arguments and default choice. Neither action submits
 the decision. `Tab` focuses denial feedback.
 Typing ordinary text on a Deny row also starts feedback. Use `Tab` first

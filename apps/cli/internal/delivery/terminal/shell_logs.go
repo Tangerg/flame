@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -42,170 +41,6 @@ func shellStatus(exit *protocol.ShellExit) string {
 	return label + format.Separator + format.Duration(time.Duration(exit.DurationMillis)*time.Millisecond)
 }
 
-const shellPickerTitle = "Session shells"
-
-type shellCatalog struct {
-	*pickerDialog[protocol.SessionShell]
-	shells      []protocol.SessionShell
-	runningOnly bool
-	stopClock   func()
-}
-
-func (a *app) newShellPicker() *shellCatalog {
-	theme, glyphs := a.appearance.theme, a.appearance.glyphs
-	d := &shellCatalog{}
-	d.pickerDialog = newPickerDialog(pickerDialogConfig[protocol.SessionShell]{
-		stack: &a.stack, theme: theme, glyphs: glyphs,
-		title: shellPickerTitle, search: "search commands or shell IDs", where: layout.Placement{Width: standardDialogWidth, Height: 14},
-		label: func(sh protocol.SessionShell) string {
-			return shellStatus(sh.Exit) + format.Separator + "$ " + statusLineText(sh.Command)
-		},
-		detail: func(sh protocol.SessionShell) string { return sh.ID },
-		same:   func(left, right protocol.SessionShell) bool { return left.ID == right.ID },
-		preview: func(sh protocol.SessionShell) []text.Line {
-			duration := shellStatus(sh.Exit)
-			if sh.Exit == nil && !sh.StartedAt.IsZero() {
-				duration += " " + max(time.Since(sh.StartedAt), 0).Truncate(time.Second).String()
-			}
-			return []text.Line{
-				text.Of(duration+format.Separator+sh.ID, theme.Muted),
-				text.Of(statusLineText(sh.Directory), theme.Text),
-				text.Of("$ "+statusLineText(sh.Command), theme.Strong),
-			}
-		},
-		choose:    a.openShell,
-		dismissed: d.pauseClock,
-	})
-	d.picker.indicator = func(sh protocol.SessionShell) text.Line {
-		style := theme.Success
-		switch {
-		case sh.Exit == nil:
-			style = theme.Info
-		case sh.Exit.Killed:
-			style = theme.Warning
-		case sh.Exit.Code != 0:
-			style = theme.Danger
-		}
-		return text.Of(glyphs.Taken+" ", style)
-	}
-	d.picker.empty = func() string {
-		if len(d.shells) > 0 {
-			return "No running shells · ctrl+r show all"
-		}
-		return "Reading session shells" + glyphs.Ellipsis
-	}
-	return d
-}
-
-func (a *app) showShells() {
-	if a.lifecycle.state.current.ID == "" {
-		a.message("no session shells yet")
-		return
-	}
-	d := a.shellPicker
-	d.runningOnly = false
-	d.picker.Reset()
-	a.reopenShells()
-}
-
-func (a *app) reopenShells() {
-	d := a.shellPicker
-	d.dialog.Show()
-	// Replacing a displayed picker invalidates its pending activation.
-	// The status bar already follows this catalog while the picker is closed.
-	if len(d.shells) == 0 {
-		d.dialog.SetTitle(shellPickerTitle)
-		d.picker.SetItems(nil)
-		a.refreshShells()
-		return
-	}
-	a.displayShells()
-}
-
-func (d *shellCatalog) pauseClock() {
-	if d.stopClock != nil {
-		d.stopClock()
-		d.stopClock = nil
-	}
-}
-
-func (d *shellCatalog) toggleRunning() {
-	d.runningOnly = !d.runningOnly
-	d.display()
-}
-
-func (d *shellCatalog) running() int {
-	running := 0
-	for running < len(d.shells) && d.shells[running].Exit == nil {
-		running++
-	}
-	return running
-}
-
-func (d *shellCatalog) display() {
-	running := d.running()
-	d.dialog.SetTitle(fmt.Sprintf("%s · %d running · %d done", shellPickerTitle, running, len(d.shells)-running))
-	items, toggle := d.shells, "running only"
-	if d.runningOnly {
-		items, toggle = items[:running], "show all"
-	}
-	d.picker.hint = "· enter read log · ctrl+r " + toggle + " · esc close"
-	d.picker.SetItems(items)
-}
-
-func (a *app) displayShells() {
-	d := a.shellPicker
-	d.display()
-	if d.running() == 0 {
-		d.pauseClock()
-	} else if d.stopClock == nil {
-		d.stopClock = a.every(time.Second, d.dialog.Element().Invalidate)
-	}
-}
-
-func (a *app) refreshShells() {
-	sessionID := a.lifecycle.state.current.ID
-	if sessionID == "" {
-		return
-	}
-	d := a.shellPicker
-	a.tasks.application(shellCatalogOperation, func(ctx context.Context) ([]protocol.SessionShell, error) {
-		return a.runtime.ListSessionShells(ctx, sessionID)
-	}, func(shells []protocol.SessionShell, err error) {
-		if a.lifecycle.state.current.ID != sessionID {
-			return
-		}
-		if err != nil {
-			d.shells = nil
-			if d.dialog.Open() {
-				d.dialog.Dismiss()
-			}
-			a.message("list session shells: " + statusLineText(err.Error()))
-			return
-		}
-		slices.SortStableFunc(shells, func(x, y protocol.SessionShell) int {
-			if (x.Exit == nil) == (y.Exit == nil) {
-				return y.StartedAt.Compare(x.StartedAt)
-			}
-			if x.Exit == nil {
-				return -1
-			}
-			return 1
-		})
-		d.shells = shells
-		a.checkRetainedLog(shells)
-		if !d.dialog.Open() {
-			return
-		}
-		if len(shells) == 0 {
-			d.dialog.Dismiss()
-			a.message("no retained shells in this session")
-			return
-		}
-		a.displayShells()
-	})
-}
-
 // The log stream ends on exit. A different client can still release the
 // handle while this reader is open, including during confirmation.
 func (a *app) checkRetainedLog(shells []protocol.SessionShell) {
@@ -219,7 +54,6 @@ func (a *app) checkRetainedLog(shells []protocol.SessionShell) {
 	}
 	shell.output.shellAction = ""
 	shell.output.Detail = "released · " + shell.output.Detail
-	a.confirm.withdrawUnavailable()
 	if r.mode == readerOutput {
 		r.whenUnselected(r.refreshSource)
 	}
@@ -234,8 +68,9 @@ type shellReading struct {
 func (a *app) openShell(sh protocol.SessionShell) {
 	title := "$ " + statusLineText(sh.Command)
 	r := a.reader
-	r.open(nil, readerDocument{Title: "Output" + format.Separator + title, Detail: "loading", live: true,
-		body: kit.NewParagraph("Reading command output…", r.pane.theme.Muted)})
+	loading := readerDocument{Title: "Output" + format.Separator + title, Detail: "loading", live: true,
+		body: kit.NewParagraph("Reading command output…", r.pane.theme.Muted)}
+	r.open(nil, loading)
 	r.mode = readerOutput
 	r.pane.backToShells = func() {
 		r.dismiss()
@@ -245,6 +80,7 @@ func (a *app) openShell(sh protocol.SessionShell) {
 	r.pane.scroll.ToBottom()
 	a.enableReaderQuotes()
 	a.followShell(sh.ID, title)
+	r.shell.output = &loading
 	r.shell.details = readerDocument{
 		Title: "Shell " + sh.ID, alternate: "output",
 		Sections: []toolSection{
@@ -350,33 +186,55 @@ func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page con
 }
 
 func (a *app) confirmShell(action keymap.Action) {
-	r := a.reader
-	shell := r.shell
-	current := func() bool {
-		return shell != nil && r.shell == shell && r.mode == readerOutput && shell.output != nil && shell.output.shellAction == action
+	r, d := a.reader, a.shellPicker
+	var ref protocol.SessionShellRequest
+	var available func() bool
+	dialog, problem := r.dialog, r.pane.RefreshFailed
+	if d.dialog.Foreground() {
+		sh, ok := d.picker.Filter().PresentedCurrent()
+		if !ok || shellAction(sh) != action {
+			return
+		}
+		ref = protocol.SessionShellRequest{SessionID: a.lifecycle.state.current.ID, ShellID: sh.ID}
+		dialog, problem = d.dialog, d.dialog.SetDescription
+		available = func() bool {
+			selected, ok := d.picker.Current()
+			return ok && selected.ID == ref.ShellID && shellAction(selected) == action
+		}
+	} else {
+		shell := r.shell
+		if shell == nil {
+			return
+		}
+		ref = shell.ref
+		available = func() bool {
+			return r.shell == shell && r.mode == readerOutput && shell.output != nil && shell.output.shellAction == action
+		}
 	}
-	if !current() {
+	showing := dialog.Presentation()
+	current := func() bool { return showing.Valid() && available() }
+	if !current() || !dialog.Foreground() {
 		return
 	}
 	// Resolve the command from the live handle, never from imported history.
 	check := func(ctx context.Context) (protocol.SessionShell, error) {
-		shells, err := a.runtime.ListSessionShells(ctx, shell.ref.SessionID)
+		shells, err := a.runtime.ListSessionShells(ctx, ref.SessionID)
 		if err != nil {
 			return protocol.SessionShell{}, err
 		}
 		for _, sh := range shells {
-			if sh.ID == shell.ref.ShellID && (sh.Exit == nil) == (action == stopShell) {
+			if sh.ID == ref.ShellID && shellAction(sh) == action {
 				return sh, nil
 			}
 		}
 		return protocol.SessionShell{}, errors.New("shell state changed · reopen /shells")
 	}
 	if !a.tasks.session(shellControlOperation, check, func(sh protocol.SessionShell, err error) {
-		if !current() || !r.dialog.Foreground() {
+		if !current() || !dialog.Foreground() {
 			return
 		}
 		if err != nil {
-			r.pane.RefreshFailed("check shell: " + statusLineText(err.Error()))
+			problem("check shell: " + statusLineText(err.Error()))
 			return
 		}
 		detail := sh.ID + "\n" + statusLineText(sh.Directory) + "\n\n$ " + printableSource(sh.Command)
@@ -385,40 +243,45 @@ func (a *app) confirmShell(action keymap.Action) {
 			title, question, label = "Release shell log", "Discard the retained log for all clients?", "Release log"
 		}
 		a.confirm.askWhile(title, question, label, detail, current, func() {
-			a.controlShell(shell, action)
+			a.controlShell(ref, action)
 		})
 	}) {
-		r.pane.RefreshFailed(shellControlOperation.busy().Error())
+		problem(shellControlOperation.busy().Error())
 	}
 }
 
-func (a *app) controlShell(shell *shellReading, action keymap.Action) {
+func (a *app) controlShell(ref protocol.SessionShellRequest, action keymap.Action) {
 	run := func(ctx context.Context) (struct{}, error) {
 		switch action {
 		case stopShell:
-			return struct{}{}, a.runtime.StopSessionShell(ctx, shell.ref)
+			return struct{}{}, a.runtime.StopSessionShell(ctx, ref)
 		case releaseShell:
-			return struct{}{}, a.runtime.ReleaseSessionShell(ctx, shell.ref)
+			return struct{}{}, a.runtime.ReleaseSessionShell(ctx, ref)
 		default:
 			return struct{}{}, errors.New("unknown shell action")
 		}
 	}
+	reading := func() bool { return a.reader.shell != nil && a.reader.shell.ref == ref }
+	problem := func(message string) {
+		if reading() {
+			a.reader.pane.RefreshFailed(message)
+		} else if a.shellPicker.dialog.Open() {
+			a.shellPicker.dialog.SetDescription(message)
+		}
+		a.message(message)
+	}
 	if !a.tasks.session(shellControlOperation, run, func(_ struct{}, err error) {
 		if err != nil {
-			message := string(action) + ": " + statusLineText(err.Error())
-			if a.reader.shell == shell {
-				a.reader.pane.RefreshFailed(message)
-			}
-			a.message(message)
+			problem(string(action) + ": " + statusLineText(err.Error()))
 			return
 		}
 		if action == releaseShell {
-			if a.reader.shell == shell {
+			if reading() {
 				a.reader.dismiss()
 			}
 			a.message("released shell log")
 		}
 	}) {
-		a.reader.pane.RefreshFailed(shellControlOperation.busy().Error())
+		problem(shellControlOperation.busy().Error())
 	}
 }

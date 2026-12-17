@@ -106,7 +106,10 @@ await buildBackend({
 Run `make generate` after changing a Go contract. The compiled
 `flame-sdk backend-protocol` command takes `--node-release` and `--directory`
 and writes both files to that directory. `src/protocol.generated.json` projects
-the Runtime, host, receipt and Tool contracts and unit constants from the Go SDK.
+the Go SDK's unit constants, fixed `imports` and fixed `exports`. Each
+`runtime.<namespace>` import has an independent Frame descriptor. Setup binds
+all of them from the same host into a single client, so a call such as
+`runtime["usage.summary"]` still uses the full method name.
 The same admitted Tool descriptor supplies the request and result types in
 `src/tools.generated.ts`. Rebuild and rebind providers when a digest changes.
 Use `admitInvocation` to recover persisted caller evidence before interpreting

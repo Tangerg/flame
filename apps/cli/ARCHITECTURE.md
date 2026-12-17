@@ -90,6 +90,9 @@ discards work from a retired observation when the user switches Sessions.
   terminal queues navigation received before a scan completes and tracks
   which folds to release when search ends. Readers for the attached
   conversation and its retained shells can quote into that session's draft.
+  Log output and command details retain separate Oolong reading states
+  across view changes. Each state refers to logical sections, so the
+  hidden view can receive new output without keeping a second transcript.
   The streaming preview clips
   rendered rows. It leaves the source available for search and the reader.
   The status link checks the displayed Run, Segment and live entry again
@@ -106,8 +109,9 @@ discards work from a retired observation when the user switches Sessions.
   the original log from byte zero through the [Runtime binding](internal/adapter/runtimebinding/session_shells.go).
   The binding checks the shell ID and page boundaries. The reader owns
   observation across Run settlement until dismissal or session change.
-  Stop and release confirmations use the command from the serving Runtime
-  and address the captured session and shell ID. Runtime owns the process
+  The [shell list](internal/delivery/terminal/shell_catalog.go) and reader
+  share stop and release confirmations. They use the command from the serving
+  Runtime and address the captured session and shell ID. Runtime owns the process
   and its log.
 - [Approval controls](internal/delivery/terminal/approval_policy.go) display
   the Runtime default and the effective mode of the attached Session. They

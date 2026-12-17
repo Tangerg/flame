@@ -148,6 +148,7 @@ func (p *interruptPrompts) showReviewDetails() {
 		summary := toolSection{Title: "Request", Style: toolSectionParagraph, Text: p.approval.Title + "\nRisk · " + string(p.approval.Risk) + "\n" + p.approvalSummary()}
 		p.reader.open(&p.details, readerDocument{
 			Title:    "Tool approval",
+			Detail:   "Pending · " + p.approvalPane.decision().String(),
 			Sections: append([]toolSection{summary}, p.approvalPreviewSections()...),
 		})
 		return

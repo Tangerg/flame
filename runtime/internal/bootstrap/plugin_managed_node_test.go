@@ -99,7 +99,8 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	runID := r.runText(session.ID, "Read accounting with the managed tool.", "run")
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
 	data, err := json.Marshal(items)
-	if err != nil || !strings.Contains(string(data), "captured-tool-owner:") {
+	host := r.must(delivery.RuntimeDiscover, struct{}{}, "").(*protocol.DiscoverResponse)
+	if err != nil || !strings.Contains(string(data), "captured-tool-owner:"+host.ServerInfo.InstanceID+":") {
 		t.Fatalf("ordinary managed Tool did not retain its call-scoped grant: %s: %v", data, err)
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")

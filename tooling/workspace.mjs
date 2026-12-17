@@ -63,18 +63,6 @@ async function generateRuntimeContract(repository, env) {
       "sdk/go",
     );
     await writeFile(overlay, JSON.stringify({ Replace: { [validator]: "" } }));
-    go(
-      [
-        "run",
-        "./cmd/flame-sdk",
-        "backend-protocol",
-        "--node-release",
-        join(sourceRoot, "packages/local-runtime/node-release.json"),
-        "--directory",
-        join(typescriptSDK, "backend/src"),
-      ],
-      "sdk/go",
-    );
     const memory = join(temporary, "memory.json");
     await writeFile(
       memory,
@@ -169,6 +157,19 @@ async function generateRuntimeContract(repository, env) {
       ],
       temporary,
       { ...env, GOWORK: "off", GOPROXY: "off" },
+    );
+    // The backend descriptors consume the Runtime methods just generated above.
+    go(
+      [
+        "run",
+        "./cmd/flame-sdk",
+        "backend-protocol",
+        "--node-release",
+        join(sourceRoot, "packages/local-runtime/node-release.json"),
+        "--directory",
+        join(typescriptSDK, "backend/src"),
+      ],
+      "sdk/go",
     );
   } finally {
     await rm(temporary, { recursive: true, force: true });
@@ -271,6 +272,16 @@ export async function checkGenerated() {
     await writeFile(
       join(scratch, wireEnumVocabulary),
       "package protocol\n\nfunc (RemovedWireEnum) wireEnumValues() []string { return nil }\n",
+    );
+    // One generation must also repair the downstream Node descriptors.
+    const runtimeMethods = join(
+      scratch,
+      "sdk/go/protocol/runtime_capability.generated.go",
+    );
+    const methods = await readFile(runtimeMethods, "utf8");
+    await writeFile(
+      runtimeMethods,
+      methods.replace('"runtime.discover"', '"runtime.stale"'),
     );
     const discoverySample = join(
       scratch,

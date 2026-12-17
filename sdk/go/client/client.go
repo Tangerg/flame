@@ -34,7 +34,7 @@ type RemoteConfig struct {
 type Client struct {
 	endpoint        string
 	token           string
-	runtime         frame.Service
+	runtime         map[string]frameBinding
 	http            *http.Client
 	maxMessageBytes int
 	mu              sync.Mutex

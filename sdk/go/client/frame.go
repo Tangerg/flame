@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"reflect"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -12,25 +13,40 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-// NewFrame reaches Runtime through a plugin backend's host import. The host
+type frameBinding struct {
+	method  frame.Method
+	service frame.Service
+}
+
+// NewFrame reaches Runtime through a plugin backend's host imports. The host
 // owns the idempotency namespace and replay cursor of every call it carries, so
 // a caller cannot choose them.
-func NewFrame(runtime frame.Service) (*Client, error) {
-	if runtime == nil {
-		return nil, errors.New("runtime: host service is required")
+func NewFrame(services map[string]frame.Service) (*Client, error) {
+	imports, err := protocol.RuntimeCapabilities()
+	if err != nil {
+		return nil, err
 	}
-	return &Client{runtime: runtime, calls: make(map[*remoteCall]struct{})}, nil
+	if len(services) != len(imports) {
+		return nil, fmt.Errorf("runtime: expected %d host imports, got %d", len(imports), len(services))
+	}
+	bindings := make(map[string]frameBinding)
+	for slot, capability := range imports {
+		service := services[slot]
+		if service == nil {
+			return nil, fmt.Errorf("runtime: missing host import %q", slot)
+		}
+		for _, method := range capability.Methods() {
+			bindings[method.Name()] = frameBinding{method: method, service: service}
+		}
+	}
+	return &Client{runtime: bindings, calls: make(map[*remoteCall]struct{})}, nil
 }
 
 func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, parameters any, options protocol.CallMetadata, operation operation) (protocol.OperationResult, error) {
 	if options.IdempotencyNamespace != "" || options.AfterEventID != "" {
 		return protocol.OperationResult{}, protocol.InvalidParameters(errors.New("runtime: the host owns the namespace and replay cursor of a plugin's calls"))
 	}
-	capability, err := protocol.RuntimeCapability()
-	if err != nil {
-		return protocol.OperationResult{}, err
-	}
-	method, found := capability.Method(name)
+	binding, found := r.runtime[name]
 	if !found {
 		return protocol.OperationResult{}, protocol.NewFailure(protocol.ErrMethodNotFound, "runtime operation is not available to plugins")
 	}
@@ -43,7 +59,7 @@ func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, 
 		return protocol.OperationResult{}, protocol.InvalidParameters(err)
 	}
 	var invocation frame.Invocation
-	if method.Kind() == frame.Command {
+	if binding.method.Kind() == frame.Command {
 		id := options.IdempotencyKey
 		if id == "" {
 			id = rand.Text()
@@ -59,9 +75,9 @@ func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, 
 	if err != nil {
 		return protocol.OperationResult{}, err
 	}
-	if !method.Streaming() {
+	if !binding.method.Streaming() {
 		defer call.finish(nil)
-		reply, err := r.runtime.Invoke(call.ctx, invocation)
+		reply, err := binding.service.Invoke(call.ctx, invocation)
 		if err != nil {
 			return protocol.OperationResult{}, frameFailure(err, operation)
 		}
@@ -71,7 +87,7 @@ func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, 
 		}
 		return protocol.OperationResult{Value: value}, nil
 	}
-	streaming, ok := r.runtime.(frame.StreamingService)
+	streaming, ok := binding.service.(frame.StreamingService)
 	if !ok {
 		call.finish(nil)
 		return protocol.OperationResult{}, frame.ErrContractMismatch

@@ -87,17 +87,22 @@ func (h *Host) Setup(ctx context.Context, setup framehost.Setup) ([]framehost.Ex
 	if err != nil {
 		return nil, err
 	}
-	runtime, hosted, err := plugins.HostExports()
+	exports, err := plugins.HostExports()
 	if err != nil {
 		return nil, err
 	}
 	served := hostService{host: h, actor: actor, backend: framehost.UnitRef{
 		InstallationID: binding.Source.InstallationID, Release: binding.Source.Release, UnitID: plugins.BackendUnit(server),
 	}}
-	return []framehost.ExportValue{
-		{Name: runtime.Name, Contract: runtime.Contract, Value: frame.Service(runtimeService{served})},
-		{Name: hosted.Name, Contract: hosted.Contract, Value: frame.Service(hostServices{served})},
-	}, nil
+	values := make([]framehost.ExportValue, 0, len(exports))
+	for _, export := range exports {
+		var service frame.Service = runtimeService{served}
+		if export.Name == sdkbackend.HostImport {
+			service = hostServices{served}
+		}
+		values = append(values, framehost.ExportValue{Name: export.Name, Contract: export.Contract, Value: service})
+	}
+	return values, nil
 }
 
 // backendActor is the Runtime identity of one backend of an installation's

@@ -28,6 +28,7 @@ type picker[T any] struct {
 
 type pickerConfig[T any] struct {
 	placeholder string
+	footer      scene.Element
 	source      func(string, func(string, []T, error)) func()
 	status      func(bool, error)
 	label       func(T) string
@@ -38,11 +39,14 @@ type pickerConfig[T any] struct {
 
 func newPicker[T any](theme kit.Theme, glyphs kit.Glyphs, config pickerConfig[T]) *picker[T] {
 	p := &picker[T]{theme: theme, glyphs: glyphs, label: config.label, detail: config.detail}
+	if config.footer.IsZero() {
+		config.footer = scene.NewElement(scene.ElementConfig{Paint: p.footer})
+	}
 	p.Picker = kit.NewPicker(kit.PickerConfig[T]{
 		Scope: theme.Scope(), Glyphs: glyphs, Placeholder: config.placeholder, Text: p.itemText,
 		Filter: base.FilterConfig[T]{Row: p.row, Same: config.same, Activate: func(_ int, item T) { config.choose(item) }},
 		Source: config.source, Status: config.status,
-		Footer: scene.NewElement(scene.ElementConfig{Paint: p.footer}),
+		Footer: config.footer,
 	})
 	return p
 }
