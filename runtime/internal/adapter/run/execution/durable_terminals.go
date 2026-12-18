@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -45,8 +46,17 @@ func (i *interactionSession) terminalFacts(tree scoperun.Log) ([]runs.ExecutorEv
 }
 
 // Scope exits a terminated process while its Unknown Effects stay Unknown, so the
-// Run is lost unless a classified model failure already decided it.
+// Run is lost unless a classified model failure already decided it. A
+// cancellation abandons every model reply in flight, so only an Effect outside a
+// model call leaves a canceled subtree's outcome unknown.
 func (i *interactionSession) terminalFact(processID scoperun.ProcessID, termination scoperun.Termination, unknown []unresolvedExecutionEffect, duration time.Duration) (runs.SegmentEnded, error) {
+	cancellation, canceled := cancellationFromTermination(termination)
+	unresolvedBeyondModel := slices.ContainsFunc(unknown, func(pending unresolvedExecutionEffect) bool {
+		return processID.Contains(pending.id.Process) && !pending.modelCall
+	})
+	if canceled && !unresolvedBeyondModel {
+		return runs.NewCancellationEnded(cancellation, duration), nil
+	}
 	effects, loss, err := i.unresolvedEvidence(processID, unknown, unresolvedCause{cause: run.UnresolvedAtTermination})
 	if err != nil {
 		return runs.SegmentEnded{}, err
@@ -57,9 +67,6 @@ func (i *interactionSession) terminalFact(processID scoperun.ProcessID, terminat
 			ending = run.Failed{Failure: classified}
 		}
 		return runs.NewSegmentEnded(ending, duration).WithUnresolvedEffects(effects), nil
-	}
-	if cancellation, ok := cancellationFromTermination(termination); ok {
-		return runs.NewCancellationEnded(cancellation, duration), nil
 	}
 	return runs.NewSegmentEnded(i.endingForProcess(processID, termination), duration), nil
 }

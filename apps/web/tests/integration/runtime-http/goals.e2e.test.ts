@@ -4,17 +4,6 @@ import { createProviderGate } from "./fakeProvider";
 import { collectRunEvents, originalOpeningEvents, watchGoal, within } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
-const unconfirmedModelOutcome = {
-  type: "lost",
-  loss: expect.objectContaining({ reason: "unresolvedModelCall" }),
-  unresolvedEffects: [
-    expect.objectContaining({
-      cause: "termination",
-      detail: expect.stringContaining("model provider: exchange is unconfirmed"),
-    }),
-  ],
-};
-
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
   const fixture = useRuntimeFixture("goals", { packages: ["goals", "providers"] });
 
@@ -213,7 +202,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     await waitForGoal(null);
   }, 30_000);
 
-  it("stops an active goal, preserves its unconfirmed run and resumes from durable usage", async () => {
+  it("stops an active goal, cancels its run and resumes from durable usage", async () => {
     const gate = createProviderGate("E2E_GOAL_STOP");
     fixture.providerGate = gate;
     try {
@@ -242,7 +231,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         data: [
           expect.objectContaining({
-            outcome: expect.objectContaining(unconfirmedModelOutcome),
+            outcome: { type: "canceled" },
             status: "finished",
           }),
         ],
@@ -257,7 +246,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       await waitForGoal(null);
       const runs = await fixture.client.runs.list({ sessionId });
       expect(runs.data).toHaveLength(2);
-      expect(runs.data.filter((run) => run.outcome?.type === "lost")).toHaveLength(1);
+      expect(runs.data.filter((run) => run.outcome?.type === "canceled")).toHaveLength(1);
       expect(runs.data.filter((run) => run.outcome?.type === "completed")).toHaveLength(1);
     } finally {
       gate.release.resolve();

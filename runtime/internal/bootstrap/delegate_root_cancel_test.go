@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -11,23 +10,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/invocation"
 )
 
-func TestCancelingTheRootMidDelegationSettlesEveryUnconfirmedChild(t *testing.T) {
-	testCancelDelegatedTree(t, false)
-}
-
-func TestConfirmedRootCancellationSettlesEveryDelegateFirst(t *testing.T) {
-	testCancelDelegatedTree(t, true)
-}
-
-func testCancelDelegatedTree(t *testing.T, confirmed bool) {
-	t.Helper()
+func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	childEntered := make(chan string, 2)
-	model := delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: childEntered, confirmed: confirmed}.Call)}
+	model := delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: childEntered}.Call)}
 
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
 		ProtocolVersion: new(protocol.Version),
@@ -64,12 +53,8 @@ func testCancelDelegatedTree(t *testing.T, confirmed bool) {
 
 	request := protocol.CancelRunRequest{RunID: started.RunID, Reason: "stop the whole tree"}
 	canceled, err := api.CancelRun(ctx, request)
-	if confirmed {
-		if err != nil || canceled == nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Detail != request.Reason {
-			t.Fatalf("the canceled delegation did not settle: %+v, %v", canceled, err)
-		}
-	} else if canceled != nil || !errors.Is(err, protocol.ErrRunFinished) {
-		t.Fatalf("unconfirmed delegation became a confirmed cancellation: %+v, %v", canceled, err)
+	if err != nil || canceled == nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Detail != request.Reason {
+		t.Fatalf("the canceled delegation did not settle: %+v, %v", canceled, err)
 	}
 	observed := waitForRunEvents(t, collected, "canceled delegation tree")
 
@@ -77,12 +62,9 @@ func testCancelDelegatedTree(t *testing.T, confirmed bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if confirmed {
-		if root.Outcome == nil || root.Outcome.Type != runoutcome.Canceled || root.Outcome.Detail != request.Reason {
-			t.Fatalf("the root did not retain its confirmed cancellation: %+v", root.Outcome)
-		}
-	} else if root.Outcome == nil || root.Outcome.Type != runoutcome.Lost || root.Outcome.Loss == nil || root.Outcome.Loss.Reason != protocol.LossUnresolvedEffects {
-		t.Fatalf("root cancellation lost its original uncertainty: %+v", root.Outcome)
+	if root.Outcome == nil || root.Outcome.Type != runoutcome.Canceled || root.Outcome.Detail != request.Reason ||
+		len(root.Outcome.UnresolvedEffects) != 0 {
+		t.Fatalf("the root did not retain its cancellation: %+v", root.Outcome)
 	}
 
 	childRunIDs := map[string]struct{}{}
@@ -99,14 +81,9 @@ func testCancelDelegatedTree(t *testing.T, confirmed bool) {
 		if childErr != nil {
 			t.Fatal(childErr)
 		}
-		if confirmed {
-			if child.Outcome == nil || child.Outcome.Type != runoutcome.Canceled || child.Outcome.Detail != request.Reason ||
-				child.FinishedAt.After(root.FinishedAt) {
-				t.Fatalf("child %s did not finish its cancellation before the root: %+v", childRunID, child.Outcome)
-			}
-		} else if child.Outcome == nil || child.Outcome.Type != runoutcome.Lost || child.Outcome.Loss == nil ||
-			child.Outcome.Loss.Reason != protocol.LossUnresolvedModelCall || len(child.Outcome.UnresolvedEffects) != 1 {
-			t.Fatalf("child %s cancellation lost its original uncertainty: %+v", childRunID, child.Outcome)
+		if child.Outcome == nil || child.Outcome.Type != runoutcome.Canceled || child.Outcome.Detail != request.Reason ||
+			len(child.Outcome.UnresolvedEffects) != 0 || child.FinishedAt.After(root.FinishedAt) {
+			t.Fatalf("child %s did not finish its cancellation before the root: %+v", childRunID, child.Outcome)
 		}
 	}
 
@@ -141,11 +118,10 @@ func testCancelDelegatedTree(t *testing.T, confirmed bool) {
 	}
 }
 
-// cancelTreeScript delegates two children that block until canceled; a
-// confirmed cancellation reports that the child's model call never executed.
+// cancelTreeScript delegates two children that block until canceled and then
+// fail as a provider does when its open exchange is abandoned.
 type cancelTreeScript struct {
 	childEntered chan<- string
-	confirmed    bool
 }
 
 func (s cancelTreeScript) Call(ctx context.Context, request *chat.Request) (*chat.Response, error) {
@@ -155,9 +131,6 @@ func (s cancelTreeScript) Call(ctx context.Context, request *chat.Request) (*cha
 	case delegatedChild != "":
 		s.childEntered <- delegatedChild
 		<-ctx.Done()
-		if s.confirmed {
-			return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
-		}
 		return nil, ctx.Err()
 	case hasResult:
 		stop := chat.NewAssistantMessage(chat.NewTextPart("parent done"))

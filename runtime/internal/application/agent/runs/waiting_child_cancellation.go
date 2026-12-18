@@ -47,11 +47,7 @@ func (c *Cancellations) cancelWaitingChild(
 		return CancelResult{}, err
 	}
 	target, _ := plan.pending.continuationForRun(cmd.RunID)
-	request, err := newWaitingSubtreeCancellationRequest(
-		continuation,
-		target.MemberID,
-		cmd.Reason,
-	)
+	request, err := newWaitingSubtreeCancellationRequest(continuation, target.MemberID)
 	if err != nil {
 		return CancelResult{}, fmt.Errorf("runs: prepare waiting child cancellation request: %w", err)
 	}

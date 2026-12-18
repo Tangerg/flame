@@ -24,9 +24,7 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	model := delegateRestartModel{chat.ModelFunc(cancelTreeScript{
-		childEntered: make(chan string, 2), confirmed: true,
-	}.Call)}
+	model := delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: make(chan string, 2)}.Call)}
 	stores, reserving, releaseReservation := holdChildCommitReply(t, home, "AFTER INSERT ON child_run_start_reservations")
 	_, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	defer releaseReservation()
