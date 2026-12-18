@@ -1,7 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { handoffFocus, ScrollRegion, useContentVisible } from "@flame/ui";
+import { motion } from "motion/react";
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useT } from "@/lib/i18n/index";
+import { useMotion } from "@/lib/motion";
 import { Slot } from "@/extensions/host/Slot";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
 import { AgentComposerTray } from "@/ui/agent/index";
@@ -166,6 +168,7 @@ export function FloatingComposer({
   notices: ReactNode;
   children: ReactNode;
 }) {
+  const { placementTransition } = useMotion();
   return (
     <div
       ref={overlayRef}
@@ -173,7 +176,13 @@ export function FloatingComposer({
       data-floating={floating ? "" : undefined}
       {...stylex.props(rc.box, floating ? fc.overlay : fc.bounded)}
     >
-      <div {...stylex.props(rc.gutter, fc.floor, floating && fc.floatingFloor)}>
+      {/* The overlay settles at once so notification insets stay exact; only the floor glides. */}
+      <motion.div
+        layout="position"
+        layoutDependency={floating}
+        transition={placementTransition}
+        {...stylex.props(rc.gutter, fc.floor, floating && fc.floatingFloor)}
+      >
         {floating && jump}
         <div data-slot="composer-scrollport" {...stylex.props(fc.holder, floating && fc.scroll)}>
           <ComposerNotices floating={floating} waitingForInput={waitingForInput}>
@@ -181,7 +190,7 @@ export function FloatingComposer({
           </ComposerNotices>
           {children}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }
