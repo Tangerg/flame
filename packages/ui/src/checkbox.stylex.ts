@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "./control.styles";
 export const checkbox = stylex.defineMarker();
+// Focus reaches the control by descent; an ancestor `:has()` restyles the page on every insertion.
+export const checkboxFocus = stylex.defineMarker();
 const styles = stylex.create({
   root: {
     "@layer components": {
@@ -120,7 +122,7 @@ const styles = stylex.create({
       },
       boxShadow: {
         default: "var(--checkbox-shadow)",
-        [stylex.when.ancestor(":has(> :focus-visible)", checkbox)]:
+        [stylex.when.ancestor(":focus-visible", checkboxFocus)]:
           "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus), var(--checkbox-shadow)",
       },
       outline: "none",
@@ -253,7 +255,7 @@ export function checkboxVariants({ variant }: CheckboxVariants = {}) {
         styles.root,
         disabled && [controlStyles.disabled, styles.disabledHelp],
       ).className,
-    content: () => stylex.props(styles.content).className,
+    content: () => stylex.props(styles.content, checkboxFocus).className,
     control: (checked: boolean, indeterminate?: boolean, invalid?: boolean) => {
       const marked = checked || indeterminate;
       return stylex.props(

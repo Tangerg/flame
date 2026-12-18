@@ -1,4 +1,8 @@
-export { AgentAppShell, useAgentShellElement } from "@/ui/agent/app-shell";
+export {
+  AgentAppShell,
+  useAgentNotificationLayer,
+  useAgentShellElement,
+} from "@/ui/agent/app-shell";
 export {
   activityLine,
   AgentActivityBody,

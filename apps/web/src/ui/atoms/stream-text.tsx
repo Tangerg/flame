@@ -35,8 +35,9 @@ function BlurIn({ born, text }: { born: number; text: string }) {
 }
 
 function standIn(letter: string, index: number, tick: number) {
+  // Real ideographs would read as words; full-width symbols fill the same box without meaning.
   const alphabet = CJK.test(letter)
-    ? "天地日月山水木火星光风云上下左右"
+    ? "＋－＝＊＃％＆／＜＞"
     : /^[ijlftrI1!.,;:'"|()[\]-]$/.test(letter)
       ? "il1!:;|."
       : "acenorsuvxz0235689=+*";

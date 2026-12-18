@@ -312,26 +312,24 @@ body,
   background: var(--app-drawer-surface);
 }
 
-body:has([data-slot="notification-toast"])
-  .agent-shell
-  [data-slot="composer-overlay"][data-floating] {
+.agent-notification-layer {
+  display: contents;
+}
+
+.agent-shell[data-toasts] [data-slot="composer-overlay"][data-floating] {
   --notification-composer-clearance: var(--notification-reading-space);
 }
 
-body:has([data-slot="notification-toast"])
-  .agent-shell
-  [data-slot="composer-overlay"]:not([data-floating]) {
+.agent-shell[data-toasts] [data-slot="composer-overlay"]:not([data-floating]) {
   --notification-empty-composer-limit: calc(100% - 2 * var(--notification-reading-space));
 }
 
 @container empty-conversation (max-height: 20rem) {
-  body:has([data-slot="notification-toast"]) .agent-shell [data-slot="empty-conversation-layout"] {
+  .agent-shell[data-toasts] [data-slot="empty-conversation-layout"] {
     --notification-empty-inset: 0px;
   }
 
-  body:has([data-slot="notification-toast"])
-    .agent-shell
-    [data-slot="composer-overlay"]:not([data-floating]) {
+  .agent-shell[data-toasts] [data-slot="composer-overlay"]:not([data-floating]) {
     --notification-empty-composer-limit: calc(100% - var(--notification-min-reading-height));
     position: sticky;
     top: var(--notification-min-reading-height);
@@ -411,6 +409,26 @@ body:has([data-slot="notification-toast"])
   initial-value: transparent;
 }
 
+/* Scroll edges and the jump button change these; inherited, each change would restyle every
+   transcript row. Untyped for the same WebKit zoom reason as below. */
+@property --transcript-jump-overlap {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --transcript-fade-start {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --transcript-fade-end {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* Resolve these expressions at the consumer; typed lengths compound native WebKit page zoom. */
 @property --notification-composer-clearance {
   syntax: "*";
@@ -466,8 +484,10 @@ body:has([data-slot="notification-toast"])
   transition: box-shadow var(--dur-drawer) var(--ease-drawer);
 }
 
+/* The rail takes no width, so its hit region reports through `data-separator`, never `:hover`. */
 :root[data-layout="classic"]
-  .agent-shell:has(.agent-seam-rail:is(:hover, :focus-visible, :active))
+  .agent-seam-rail:is([data-separator="hover"], [data-separator="active"], :focus-visible)
+  ~ *
   .agent-content-card {
   --shell-boundary: var(--boundary-emphasis);
 }

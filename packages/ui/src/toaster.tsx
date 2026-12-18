@@ -32,6 +32,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function useToastsPresent(): boolean {
+  return Toast.useToastManager().toasts.length > 0;
+}
+
 export function useToast() {
   const { add, close } = Toast.useToastManager();
   return useCallback(

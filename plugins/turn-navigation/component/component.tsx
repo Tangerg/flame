@@ -235,9 +235,10 @@ function TurnRail({
       );
       item?.scrollIntoView({ block: "nearest", inline: "nearest" });
     };
+    // The first report arrives after layout, so following a new turn never forces a
+    // layout while the transcript commits it.
     const observer = new ResizeObserver(follow);
     observer.observe(strip);
-    follow();
     return () => observer.disconnect();
   }, [current, turns.length]);
 

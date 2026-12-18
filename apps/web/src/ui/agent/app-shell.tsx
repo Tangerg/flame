@@ -2,7 +2,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { type ReactNode } from "react";
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useMemo, useRef, useState } from "react";
 import { ContentVisibility } from "@flame/ui";
 import { AgentCompactSidebar, AgentSidebar } from "@/ui/agent/sidebar";
 import { AgentDrawerToggle } from "@/ui/agent/surface-header";
@@ -41,10 +41,18 @@ const styles = stylex.create({
   hidden: { visibility: "hidden" },
 });
 
-const AgentShellContext = createContext<HTMLDivElement | null>(null);
+const AgentShellContext = createContext<{
+  shell: HTMLDivElement | null;
+  notificationLayer: HTMLDivElement | null;
+}>({ shell: null, notificationLayer: null });
 
 export function useAgentShellElement() {
-  return useContext(AgentShellContext);
+  return useContext(AgentShellContext).shell;
+}
+
+/** The element notifications render into and read their free band from. */
+export function useAgentNotificationLayer() {
+  return useContext(AgentShellContext).notificationLayer;
 }
 
 export function AgentAppShell({
@@ -64,6 +72,8 @@ export function AgentAppShell({
   overlay,
 }: AgentAppShellProps) {
   const [shell, setShell] = useState<HTMLDivElement | null>(null);
+  const [notificationLayer, setNotificationLayer] = useState<HTMLDivElement | null>(null);
+  const elements = useMemo(() => ({ shell, notificationLayer }), [shell, notificationLayer]);
   const drawerRef = useRef<HTMLDivElement>(null);
   const hasSidebar = sidebar !== undefined;
   const showSidebar = hasSidebar && !sidebarCovered;
@@ -80,7 +90,7 @@ export function AgentAppShell({
         showSidebar ? (compactSidebar ? "compact" : sidebarOpen ? "expanded" : "collapsed") : "absent"
       }
     >
-      <AgentShellContext.Provider value={shell}>
+      <AgentShellContext.Provider value={elements}>
         {dockedSidebar && showSidebar && (
           <div className="agent-window-sidebar-control">
             <AgentDrawerToggle
@@ -153,6 +163,8 @@ export function AgentAppShell({
           </Panel>
         </Group>
         {overlay}
+        {/* Band insets change with the composer; published here, they restyle only notifications. */}
+        <div ref={setNotificationLayer} className="agent-notification-layer" />
       </AgentShellContext.Provider>
     </div>
   );

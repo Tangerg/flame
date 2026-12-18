@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { type RefCallback } from "react";
 function allowsScrolling(overflow: string): boolean {
   return overflow === "auto" || overflow === "scroll";
@@ -26,15 +26,16 @@ export function useScrollReach(
     );
   }, []);
 
-  useLayoutEffect(measure);
-
   const ref = useCallback(
     (node: HTMLElement | null) => {
       nodeRef.current = node;
       if (!node) return;
-      const tracking = trackViewport?.(node);
+      // Tracking starts by reading layout, so it waits for the first post-layout notification
+      // instead of forcing one while a streamed table mounts.
+      let tracking: ReturnType<NonNullable<typeof trackViewport>> | undefined;
       const update = () => {
-        tracking?.measure();
+        if (tracking) tracking.measure();
+        else tracking = trackViewport?.(node);
         measure();
       };
       const observer = new ResizeObserver(update);
@@ -49,10 +50,20 @@ export function useScrollReach(
           if (!observed.has(child)) observer.observe(child);
         }
         observed = next;
-        update();
       };
-      const content = new MutationObserver(observe);
-      content.observe(node, { childList: true, characterData: true, subtree: true });
+      const content = new MutationObserver(() => {
+        observe();
+        // Re-observing defers the read until after the next layout; reading here would
+        // force a layout for every streamed delta.
+        observer.unobserve(node);
+        observer.observe(node);
+      });
+      content.observe(node, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+        attributeFilter: ["class", "style"],
+      });
       observe();
       return () => {
         observer.disconnect();

@@ -96,7 +96,7 @@ export { ColorPickerInput } from "./color-picker-input";
 export { MENU_SURFACE, CARD_SURFACE, CHOICE_SURFACE } from "./control-surface";
 export { dayKey, formatClock, formatDay, formatRelative } from "./date-time";
 export { Drawer } from "./drawer";
-export { ToastProvider, useToast, Toaster } from "./toaster";
+export { ToastProvider, useToast, useToastsPresent, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";
 export {
   CatalogList,

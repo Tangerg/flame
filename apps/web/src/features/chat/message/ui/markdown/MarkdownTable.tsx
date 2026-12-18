@@ -396,9 +396,9 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
     const actions = actionsRef.current;
     const table = tableRef.current;
     if (!visible || !root || !actions || !table) return;
-    const head = table.querySelector(":scope > thead");
-    const cell = table.querySelector(":scope > tbody > tr > :is(td, th)");
     const measure = () => {
+      const head = table.querySelector(":scope > thead");
+      const cell = table.querySelector(":scope > tbody > tr > :is(td, th)");
       const toolbar = actions.getBoundingClientRect();
       const header = head?.getBoundingClientRect();
       const style = getComputedStyle(root);
@@ -435,15 +435,16 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
     });
     resize.observe(root);
     resize.observe(actions);
-    if (head) resize.observe(head);
-    if (cell) resize.observe(cell);
+    // The table resizes with its header and rows, so streamed cells are measured after
+    // layout instead of on every render.
+    resize.observe(table);
     return () => {
       resize.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
       delete root.dataset.tableActions;
       root.style.removeProperty("--table-min-height");
     };
-  }, [children, visible, reachable]);
+  }, [visible, reachable]);
   const writeTable = useCallback(
     (plainText: string) =>
       copyRichText({

@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { ReadingList, type ReadingListHandle } from "@flame/ui";
 import {
   memo,
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -21,7 +22,10 @@ import { MessageTurn } from "@/features/chat/message/ui/MessageTurn";
 import { readingColumn as rc } from "@/features/chat/message/ui/readingColumn";
 import { TurnErrorBoundary } from "@/features/chat/message/ui/TurnErrorBoundary";
 import { ToolPathRoot, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
-import { resultsByMessage } from "@/features/chat/message/application/turnResults";
+import {
+  resultsByMessage,
+  type TurnResults,
+} from "@/features/chat/message/application/turnResults";
 import { TranscriptStreams } from "./markdown/MarkdownMessage";
 import { StreamPacer } from "@/ui/atoms/stream-reveal";
 
@@ -73,6 +77,66 @@ function transcriptDayBreaks(rows: readonly TranscriptRow[]): readonly boolean[]
   });
 }
 
+interface TranscriptItem {
+  row: TranscriptRow;
+  previous?: Message;
+  next?: Message;
+  isLast: boolean;
+  opensDay: boolean;
+  turnResults?: TurnResults;
+}
+
+const itemKey = (item: TranscriptItem) => item.row.message.id;
+
+function sameResults(a?: TurnResults, b?: TurnResults): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.outputs.length === b.outputs.length &&
+    a.outputs.every(
+      (output, index) =>
+        output.tool === b.outputs[index]!.tool && output.renderer === b.outputs[index]!.renderer,
+    ) &&
+    a.activity.length === b.activity.length &&
+    a.activity.every((tool, index) => tool === b.activity[index]) &&
+    a.files.size === b.files.size &&
+    [...a.files].every(([path, tool]) => b.files.get(path) === tool)
+  );
+}
+
+// The list re-renders and re-measures every row whose item changed, so a streamed
+// delta must leave the items of untouched rows as they were.
+const itemByRow = new WeakMap<TranscriptRow, TranscriptItem>();
+
+function transcriptItems(
+  rows: readonly TranscriptRow[],
+  results: ReadonlyMap<string, TurnResults> | undefined,
+): TranscriptItem[] {
+  const dayBreaks = transcriptDayBreaks(rows);
+  return rows.map((row, index) => {
+    const item: TranscriptItem = {
+      row,
+      previous: rows[index - 1]?.message,
+      next: rows[index + 1]?.message,
+      isLast: index === rows.length - 1,
+      opensDay: dayBreaks[index] ?? false,
+      turnResults: results?.get(row.message.id),
+    };
+    const kept = itemByRow.get(row);
+    if (
+      kept &&
+      kept.previous === item.previous &&
+      kept.next === item.next &&
+      kept.isLast === item.isLast &&
+      kept.opensDay === item.opensDay &&
+      sameResults(kept.turnResults, item.turnResults)
+    )
+      return kept;
+    itemByRow.set(row, item);
+    return item;
+  });
+}
+
 const TranscriptTurn = memo(function TranscriptTurn({
   opensDay,
   ...props
@@ -113,7 +177,26 @@ export function MessageTranscript({
         : undefined,
     [ctx.childRunId, rows, standaloneToolResult, workspacePath],
   );
-  const dayBreaks = transcriptDayBreaks(rows);
+  const items = useMemo(() => transcriptItems(rows, results), [rows, results]);
+  const renderItem = useCallback(
+    (item: TranscriptItem) => (
+      <TurnErrorBoundary key={item.row.message.id} resetKey={item.row.message.id}>
+        <TranscriptTurn
+          row={item.row}
+          ctx={ctx}
+          sessionId={sessionId}
+          isLast={item.isLast}
+          isRunning={isRunning}
+          standaloneToolResult={standaloneToolResult}
+          turnResults={item.turnResults}
+          previous={item.previous}
+          next={item.next}
+          opensDay={item.opensDay}
+        />
+      </TurnErrorBoundary>
+    ),
+    [ctx, sessionId, isRunning, standaloneToolResult],
+  );
   // Text already present when opening a transcript is a snapshot, even during a run.
   const [streams] = useState(() => {
     const initial = new Map<string, StreamPacer>();
@@ -136,8 +219,8 @@ export function MessageTranscript({
           role="group"
           ref={listRef}
           className={className}
-          data={rows}
-          keyExtractor={(row) => row.message.id}
+          data={items}
+          keyExtractor={itemKey}
           label={t("chat.conversation")}
           header={header}
           footer={footer}
@@ -146,22 +229,7 @@ export function MessageTranscript({
           initialEndLayoutReady={initialEndLayoutReady}
           maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
           onFollowChange={onFollowChange}
-          renderItem={(row, index) => (
-            <TurnErrorBoundary key={row.message.id} resetKey={row.message.id}>
-              <TranscriptTurn
-                row={row}
-                ctx={ctx}
-                sessionId={sessionId}
-                isLast={index === rows.length - 1}
-                isRunning={isRunning}
-                standaloneToolResult={standaloneToolResult}
-                turnResults={results?.get(row.message.id)}
-                previous={rows[index - 1]?.message}
-                next={rows[index + 1]?.message}
-                opensDay={dayBreaks[index] ?? false}
-              />
-            </TurnErrorBoundary>
-          )}
+          renderItem={renderItem}
         />
       </ToolPathRoot>
     </TranscriptStreams>
