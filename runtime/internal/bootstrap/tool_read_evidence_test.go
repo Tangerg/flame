@@ -38,12 +38,15 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	}
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: work}, Title: "read evidence"}, "session").(*protocol.Session)
 	const patch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-applied\n+finished\n"
+	const stalePatch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-missing\n+finished\n"
 	script.steps = []readEvidenceStep{
 		{call: chat.ToolCall{ID: "directory_edit", Name: "edit", Arguments: `{"path":"folder","old_string":"before","new_string":"applied"}`}, refusal: "unsupported file mode"},
 		{call: chat.ToolCall{ID: "read_before", Name: "read", Arguments: `{"path":"notes.txt"}`}},
 		{call: chat.ToolCall{ID: "first_edit", Name: "edit", Arguments: fmt.Sprintf(`{"path":%q,"old_string":"before","new_string":"applied"}`, filepath.Join(session.Workspace.Ref.Path, "notes.txt"))}},
 		{call: chat.ToolCall{ID: "unread_edit", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"applied","new_string":"overwritten"}`}, refusal: "before changing it"},
 		{call: chat.ToolCall{ID: "read_after", Name: "read", Arguments: `{"path":"notes.txt"}`}},
+		// A patch that fails leaves the file as read, so the next change still holds that read.
+		{call: chat.ToolCall{ID: "stale_patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, scopefs.ApplyPatchRequest{Patch: stalePatch}).String()}, refusal: "no file was changed"},
 		{call: chat.ToolCall{ID: "patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, scopefs.ApplyPatchRequest{Patch: patch}).String()}},
 	}
 	run := runtime.runText(session.ID, "update notes", "update")
@@ -56,7 +59,7 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	}
 	var receipt builtin.PatchResult
 	index := slices.IndexFunc(items, func(item protocol.Item) bool {
-		return item.Tool != nil && item.Tool.Name == string(builtin.ApplyPatch)
+		return item.Tool != nil && item.Tool.Name == string(builtin.ApplyPatch) && item.Error == nil
 	})
 	if index < 0 {
 		t.Fatal("the applied patch has no Tool receipt")

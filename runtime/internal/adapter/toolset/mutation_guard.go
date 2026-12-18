@@ -73,7 +73,7 @@ func withMutationGuard(inner toolcontract.Tool, tr *readTracker, root *filesyste
 			return toolcontract.Result{}, definiteFailure(ctx, err)
 		}
 		sessionID := executionctx.SessionID(ctx)
-		targets, blocked, err := admitMutationPaths(ctx, tr, root, sessionID, paths)
+		admitted, blocked, err := admitMutationPaths(ctx, tr, root, sessionID, paths)
 		if err != nil {
 			return toolcontract.Result{}, definiteFailure(ctx, err)
 		}
@@ -86,11 +86,36 @@ func withMutationGuard(inner toolcontract.Tool, tr *readTracker, root *filesyste
 			}
 			return toolcontract.Result{}, definiteFailure(ctx, failure)
 		}
-		for _, target := range targets {
-			tr.forget(sessionID, target)
+		// A change spends the read it relied on, so a concurrent change of the
+		// same file must read again.
+		for _, path := range admitted {
+			tr.forget(sessionID, path.target)
 		}
-		return next.Call(ctx, invocation)
+		result, err := next.Call(ctx, invocation)
+		restoreUnchangedReads(ctx, tr, root, sessionID, admitted)
+		return result, err
 	})
+}
+
+type admittedMutation struct {
+	target   string
+	relative string
+	// read is the content the session last read, absent for a file the change creates.
+	read *contentFingerprint
+}
+
+// A change that failed or rewrote nothing leaves the bytes the session read,
+// so that read still describes the file.
+func restoreUnchangedReads(ctx context.Context, tr *readTracker, root *filesystemRoot, sessionID identity.SessionID, admitted []admittedMutation) {
+	for _, path := range admitted {
+		if path.read == nil {
+			continue
+		}
+		observation, exists, err := observeFile(ctx, root, path.relative)
+		if err == nil && exists && observation.fingerprint == *path.read {
+			tr.record(sessionID, path.target, *path.read)
+		}
+	}
 }
 
 // definiteFailure classifies a failure a decorator establishes itself: it
@@ -102,15 +127,14 @@ func definiteFailure(ctx context.Context, cause error) error {
 	return pluginsdk.DefiniteToolFailure(cause)
 }
 
-func admitMutationPaths(ctx context.Context, tr *readTracker, root *filesystemRoot, sessionID identity.SessionID, paths []string) ([]string, string, error) {
-	targets := make([]string, 0, len(paths))
+func admitMutationPaths(ctx context.Context, tr *readTracker, root *filesystemRoot, sessionID identity.SessionID, paths []string) ([]admittedMutation, string, error) {
+	admitted := make([]admittedMutation, 0, len(paths))
 	for _, path := range paths {
 		relative, err := resolveRootPath(root, path)
 		if err != nil {
 			return nil, "", fmt.Errorf("resolve mutation path: %w", err)
 		}
 		target := filepath.Join(root.identity, relative)
-		targets = append(targets, target)
 		observation, exists, err := observeFile(ctx, root, relative)
 		if errors.Is(err, errRuntimeReadFileTooLarge) {
 			return nil, unreadableMutationMessage(path), nil
@@ -119,13 +143,15 @@ func admitMutationPaths(ctx context.Context, tr *readTracker, root *filesystemRo
 			return nil, "", fmt.Errorf("fingerprint mutation path %s: %w", path, err)
 		}
 		if !exists {
+			admitted = append(admitted, admittedMutation{target: target, relative: relative})
 			continue
 		}
 		if verdict := tr.check(sessionID, target, observation.fingerprint); !verdict.allowed() {
 			return nil, mutationGuardMessage(verdict, path), nil
 		}
+		admitted = append(admitted, admittedMutation{target: target, relative: relative, read: &observation.fingerprint})
 	}
-	return targets, "", nil
+	return admitted, "", nil
 }
 
 func mutationGuardMessage(verdict guardVerdict, path string) string {
