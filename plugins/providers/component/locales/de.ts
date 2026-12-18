@@ -60,6 +60,7 @@ export const de: Record<string, string> = {
     "Diese Einstellung konnte nicht geladen werden, ihr aktueller Wert ist unbekannt.",
   "providers.role.stale":
     "Zeigt den zuletzt bekannten Wert – die Aktualisierung ist fehlgeschlagen.",
+  "providers.notConfigured": "Nicht konfiguriert",
   "providers.role.unlisted": "Das aktuelle Modell steht nicht im Katalog.",
   "providers.setup.done":
     "Ein Anbieter ist bereit. Schließe die Einstellungen, um zurückzukehren – dein Entwurf ist noch da.",

@@ -3,13 +3,15 @@ import { Component, createRef, useState, type ReactNode } from "react";
 import { StreamPacer, useStreamReveal } from "@/ui/atoms/stream-reveal";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
-import { Disclosure, vocab, isConcealed } from "@flame/ui";
+import { ButtonPrimitive, Disclosure, vocab, isConcealed } from "@flame/ui";
+import { Icon } from "@/ui/icons/index";
+import { chevron } from "@/ui/atoms/chevron";
 import { useT } from "@/lib/i18n/index";
 import {
   toolInspectorModel,
   type ToolInspectorBody,
 } from "@/features/chat/tools/application/toolInspectorModel";
-import { radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, motion, radius, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const ti = stylex.create({
   body: {
     display: "flex",
@@ -20,7 +22,51 @@ const ti = stylex.create({
   },
   result: { minWidth: 0, borderRadius: radius.lg },
   empty: { margin: 0 },
+  trigger: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: space.s1,
+    paddingBlock: space.s0_5,
+    fontWeight: weight.regular,
+    color: { default: color.muted, ":hover": color.foreground },
+    transitionProperty: "color",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
+  },
+  indicator: { display: "flex", color: color.foregroundFaint },
+  section: { paddingBlockStart: space.s1 },
 });
+
+function InspectorSection({
+  label,
+  defaultOpen = false,
+  children,
+}: {
+  label: string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <Disclosure open={open} onOpenChange={setOpen}>
+      <Disclosure.Heading>
+        <Disclosure.Trigger
+          render={<ButtonPrimitive />}
+          type="button"
+          className={stylex.props(ti.trigger, typeStep.uiSm).className}
+        >
+          {label}
+          <span {...stylex.props(chevron.base, ti.indicator, !open && chevron.shut)}>
+            <Icon name="chevron-down" size="xs" />
+          </span>
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <div {...stylex.props(ti.section)}>{children}</div>
+      </Disclosure.Content>
+    </Disclosure>
+  );
+}
 
 function ToolSource({
   body,
@@ -139,36 +185,19 @@ export function ToolInspector({
   );
 
   return (
-    <div {...stylex.props(ti.body)}>
+    <div {...stylex.props(ti.body, typeStep.uiMd)}>
       {collapseResult && resultPanel ? (
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t("toolInspector.result")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <Disclosure.Body>{resultPanel}</Disclosure.Body>
-          </Disclosure.Content>
-        </Disclosure>
+        <InspectorSection label={t("toolInspector.result")}>{resultPanel}</InspectorSection>
       ) : (
         resultPanel
       )}
       {model.args.text && (
-        <Disclosure defaultOpen={!hasResult && !tool.readWithoutLines && children === undefined}>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t("toolInspector.arguments")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <Disclosure.Body>
-              <ToolSource body={model.args} running={tool.status === "running"} args />
-            </Disclosure.Body>
-          </Disclosure.Content>
-        </Disclosure>
+        <InspectorSection
+          label={t("toolInspector.arguments")}
+          defaultOpen={!hasResult && !tool.readWithoutLines && children === undefined}
+        >
+          <ToolSource body={model.args} running={tool.status === "running"} args />
+        </InspectorSection>
       )}
     </div>
   );

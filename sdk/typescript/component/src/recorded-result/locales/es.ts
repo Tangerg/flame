@@ -2,6 +2,7 @@ export const es: Record<string, string> = {
   "output.byteRange": "Intervalo de bytes [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",
   "output.details": "Detalles de la salida",
+  "output.caption": "Salida",
   "output.partial": "Fragmento posterior de la salida",
   "output.running": "El comando seguía en ejecución al capturar la salida",
   "output.incomplete": "El registro de la salida está incompleto.",
