@@ -131,7 +131,12 @@ export async function renderMermaid(
   );
   scopeReferences(root);
   const theme = Array.from(THEME, ([name, value]) => `${name}:${value}`).join(";");
-  root.setAttribute("style", `${root.getAttribute("style") ?? ""};${theme};background:transparent`);
+  const width = Number(root.getAttribute("width"));
+  const natural = Number.isFinite(width) && width > 0 ? `;--diagram-width:${width}px` : "";
+  root.setAttribute(
+    "style",
+    `${root.getAttribute("style") ?? ""};${theme};background:transparent${natural}`,
+  );
   return new XMLSerializer().serializeToString(root) as RenderedMermaidSvg;
 }
 

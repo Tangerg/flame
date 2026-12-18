@@ -231,11 +231,16 @@
 .reading-list-content > :has([data-reading-key]) {
   min-inline-size: 0 !important;
 }
+/* Legend paint-contains each row, which clips card edges and focus rings at
+   the row boundary. Windowing already bounds the painted rows. */
+.reading-list-content :has(> [data-reading-key]) {
+  contain: layout style !important;
+}
 
 .reading-unwrapped-rows {
   overscroll-behavior-x: contain;
 }
-/* A paint-contained Legend item must fit its row before the viewport can scroll it. */
+/* A layout-contained Legend item must fit its row before the viewport can scroll it. */
 .reading-unwrapped-rows :has(> [data-reading-key]) {
   min-inline-size: max-content;
 }

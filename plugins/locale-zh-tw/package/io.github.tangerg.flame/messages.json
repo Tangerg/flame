@@ -832,7 +832,7 @@
   "context.usage.label": "上下文視窗：",
   "context.usage.statusFull": "已使用 {{percent}}%",
   "context.usage.statusLeft": "已使用 {{percent}}%（剩餘 {{remaining}}%）",
-  "context.usage.tooltip": "已使用 {{used}} 個權杖，共 {{window}} 個",
+  "context.usage.tooltip": "已用 {{used}} / {{window}} tokens",
   "approvals.toolClass.write": "編輯",
   "approvals.toolClass.exec": "命令",
   "approvals.toolClass.network": "網路",

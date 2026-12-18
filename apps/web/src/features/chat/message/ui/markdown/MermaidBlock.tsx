@@ -11,7 +11,15 @@ import {
   useState,
 } from "react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import { LightboxDialog, Button, CopyButton, Icon, Tooltip, useContentVisible } from "@flame/ui";
+import {
+  LightboxDialog,
+  Button,
+  CopyButton,
+  Icon,
+  ScrollFrame,
+  Tooltip,
+  useContentVisible,
+} from "@flame/ui";
 import { CodeArtifact } from "@/ui/index";
 import { reveal } from "@/ui/index";
 import { measureMermaidRender } from "@/lib/metrics";
@@ -35,7 +43,7 @@ const mb = stylex.create({
   tools: {
     position: "absolute",
     top: space.s1_5,
-    right: space.s2,
+    right: space.s4,
     zIndex: 1,
     display: "flex",
     gap: space.s1,
@@ -53,7 +61,9 @@ const mb = stylex.create({
     placeItems: "center",
     overflow: "hidden",
   },
-  stage: { overflowX: "auto", padding: space.s4 },
+  // A tall diagram scrolls within its block like code, so the reply after it stays near.
+  stage: { maxHeight: "min(36rem, 70dvh)", overscrollBehavior: "contain auto" },
+  canvas: { padding: space.s4 },
   viewerShell: {
     width: "min(92vw, 1400px)",
     height: "min(85dvh, 900px)",
@@ -166,16 +176,17 @@ export function MermaidBlock({ code }: Props) {
         data-markdown-copy-text={fencedCode}
         data-wide-markdown-block="true"
       >
-        <div
+        <ScrollFrame
           ref={stage}
           role="img"
           aria-label={t("markdown.diagram")}
-          tabIndex={-1}
           dir="ltr"
           data-slot="mermaid-stage"
+          data-focus-inset=""
           className={stylex.props(mb.stage).className}
-          dangerouslySetInnerHTML={{ __html: svg }}
-        />
+        >
+          <div {...stylex.props(mb.canvas)} dangerouslySetInnerHTML={{ __html: svg }} />
+        </ScrollFrame>
         <div
           data-reveal="hover"
           {...stylex.props(mb.tools, reveal.shown)}

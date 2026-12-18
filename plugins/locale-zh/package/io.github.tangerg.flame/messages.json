@@ -417,7 +417,7 @@
   "context.usage.label": "背景信息窗口：",
   "context.usage.statusFull": "{{percent}}% 已用",
   "context.usage.statusLeft": "{{percent}}% 已用（剩余 {{remaining}}%）",
-  "context.usage.tooltip": "已用 {{used}} 标记，共 {{window}}",
+  "context.usage.tooltip": "已用 {{used}} / {{window}} tokens",
   "approvals.mode": "默认审批方式",
   "approvals.mode.scope": "对 {{runtime}} 上所有会话的后续操作生效，包括进行中的任务。计划模式保持只读。",
   "approvals.mode.currentSession": "当前会话 · {{mode}}",

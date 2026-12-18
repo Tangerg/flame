@@ -114,13 +114,15 @@ function isFileRef(path: string): boolean {
   return ROOTED.test(path) || segments.length >= 3 || hasFileExtension(segments.at(-1) ?? "");
 }
 
-// Prose has no marker, and writers join alternatives with slashes ("`Get`/Put", "增/删/改"):
-// a path there needs an extension, or ASCII names under a directory.
-function isProseFileRef(path: string): boolean {
+// Prose has no marker. Writers name products like files ("Node.js"), join alternatives with
+// slashes ("DATA/HEADERS", "增/删/改") and write URL paths ("/api/v1"), and a bare name is
+// ambiguous in a monorepo. A prose reference needs a directory or a line, and a path without
+// an extension needs explicit relative syntax.
+function isProseFileRef(path: string, hasLine: boolean): boolean {
   if (!isFileRef(path)) return false;
-  const segments = path.split("/").filter(Boolean);
-  if (hasFileExtension(segments.at(-1) ?? "")) return true;
-  return HAS_ASCII_LETTER.test(path) && (RELATIVE.test(path) || segments.length >= 2);
+  if (!path.includes("/")) return hasLine;
+  if (hasFileExtension(path.slice(path.lastIndexOf("/") + 1))) return true;
+  return RELATIVE.test(path) && HAS_ASCII_LETTER.test(path);
 }
 
 function isBareFileMention(path: string): boolean {
@@ -150,7 +152,7 @@ export function parseFileRefs(text: string): RefSegment[] {
   for (const m of text.matchAll(TOKEN)) {
     const rawPath = m[1]!;
     const path = m[2] || /\/\.{1,2}$/.test(rawPath) ? rawPath : rawPath.replace(/\.+$/, "");
-    if (!isProseFileRef(path)) continue;
+    if (!isProseFileRef(path, m[2] !== undefined)) continue;
     const start = m.index;
     if (start > last) out.push(text.slice(last, start));
     out.push({ path, line: m[2] ? Number(m[2]) : 0, column: m[3] ? Number(m[3]) : 0 });
