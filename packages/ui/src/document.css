@@ -704,7 +704,8 @@
     border-start-end-radius: var(--shape-sm);
     border-end-end-radius: var(--shape-sm);
   }
-  &:nth-child(odd) > :is(th, td) {
+  /* One or two shaded rows read as a selection, not as a reading aid. */
+  :where(tbody:has(> tr:nth-child(3))) > &:nth-child(odd) > :is(th, td) {
     background-color: var(--default-soft);
   }
   @media (hover: hover) {

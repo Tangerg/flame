@@ -8,7 +8,7 @@ import { Icon } from "@/ui/index";
 import { Kbd } from "@/ui/index";
 import { vocab, Dropdown, Spinner, Tooltip } from "@flame/ui";
 import { type IconName } from "@/ui/icons/index";
-import { color, motion, space, surface, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { color, motion, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
@@ -83,11 +83,6 @@ const styles = stylex.create({
     maxWidth: "42ch",
     whiteSpace: "normal",
     overflowWrap: "anywhere",
-  },
-  scope: {
-    marginTop: space.s1,
-    maxWidth: "44ch",
-    fontWeight: weight.regular,
   },
 });
 
@@ -239,7 +234,6 @@ function ApprovalMenu() {
     return () => window.clearTimeout(timer);
   }, [receipt]);
   const titleId = useId();
-  const scopeId = useId();
   const sessionModeId = useId();
   const supportsPlan = useRuntimeCapability("plan");
   const root = useCurrentRootMaterial();
@@ -306,7 +300,6 @@ function ApprovalMenu() {
       ref={popup.popupRef}
       finalFocus={popup.finalFocus}
       aria-labelledby={sessionId ? `${sessionModeId} ${titleId}` : titleId}
-      aria-describedby={scopeId}
     >
       <Dropdown.Menu>
         {sessionId && (
@@ -340,11 +333,8 @@ function ApprovalMenu() {
             </span>
           </Dropdown.Item>
         )}
-        <div {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
-          <span id={titleId}>{t("approvals.mode")}</span>
-          <span id={scopeId} {...stylex.props(toolbarStyles.optionDetail, styles.scope)}>
-            {scope}
-          </span>
+        <div id={titleId} {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
+          {t("approvals.mode")}
         </div>
         <Dropdown.Section
           selectionMode="single"
@@ -376,11 +366,6 @@ function ApprovalMenu() {
                   <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
                     {describeApprovalMode(policy, t, locale)}
                   </span>
-                  {policy.mode === "auto" && (
-                    <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
-                      {t("approvals.mode.auto.detail")}
-                    </span>
-                  )}
                 </span>
                 <Dropdown.ItemIndicator {...stylex.props(toolbarStyles.check, typeStep.uiMd)} />
               </Dropdown.Item>
