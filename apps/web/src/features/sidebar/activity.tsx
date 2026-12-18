@@ -1,5 +1,6 @@
 import { DataView } from "@/ui/index";
 import { useAgentSessions } from "@/features/agent/public/session";
+import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { AttentionSection } from "@/features/sidebar/ui/AttentionSection";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
@@ -28,11 +29,14 @@ function PinnedSection() {
 
 function RecentSection() {
   const catalog = useAgentSessions();
+  const { phase } = useRuntimeServiceStatus();
   const { activeSessionId, recents } = useSidebar().index;
   const actions = useWorkIndexActions();
   const sessions = recents.filter((session) => !session.favorite);
 
   if (catalog.data !== undefined && sessions.length === 0) return null;
+  // The connection notice explains an outage, and reconnecting reloads the catalog.
+  if (catalog.isError && (phase === "unavailable" || phase === "reconnecting")) return null;
 
   return (
     <CollectionSection section="recent">
@@ -42,6 +46,7 @@ function RecentSection() {
         failure={catalog.data === undefined ? catalog.error : undefined}
         onRetry={() => void catalog.refetch()}
         skeletonVariant="compact"
+        error={{ size: "compact" }}
       >
         {(items) => (
           <SessionList sessions={items} activeSessionId={activeSessionId} actions={actions} />

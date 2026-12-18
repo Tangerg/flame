@@ -48,18 +48,22 @@ export function RuntimeConnectionNotice() {
               <Icon glyph={unavailable ? AlertGlyph : Refresh} size="md" />
             </Alert.Indicator>
             <Alert.Content>
-              <Alert.Description>
+              <Alert.Title>
                 {t(
                   tokenProblem ??
                     (unavailable
                       ? "runtime.connection.unavailable"
                       : "runtime.connection.reconnecting"),
-                )}{" "}
-                <code>{endpoint.currentRuntimeEndpoint()}</code>
-                {unavailable && !tokenProblem && (
-                  <> {t("runtime.connection.start", { command: "./flame-runtime" })}</>
                 )}
+              </Alert.Title>
+              <Alert.Description>
+                <code>{endpoint.currentRuntimeEndpoint()}</code>
               </Alert.Description>
+              {unavailable && !tokenProblem && (
+                <Alert.Description>
+                  {t("runtime.connection.start", { command: "./flame-runtime" })}
+                </Alert.Description>
+              )}
             </Alert.Content>
             {unavailable && (
               <Button

@@ -550,7 +550,7 @@
   "agent.acceptedRunRetired": "Los datos de la ejecución aceptada ya no están disponibles.",
   "agent.synchronizationIncomplete": "La sincronización está incompleta. Vuelve a abrir la sesión para reintentarlo.",
   "runtime.connection.reconnecting": "Se perdió la conexión con el Runtime. Reconectando…",
-  "runtime.connection.start": "Ejecuta {{command}} en el directorio de distribución del equipo que aloja el Runtime y vuelve a conectar.",
+  "runtime.connection.start": "Si el Runtime no se está ejecutando, inicia {{command}} desde su carpeta de instalación.",
   "runtime.connection.unavailable": "El Runtime no está disponible. Flame seguirá intentando reconectarse.",
   "runtime.connection.tokenRequired": "El Runtime requiere un token de acceso.",
   "runtime.connection.tokenRejected": "El Runtime ha rechazado el token de acceso.",

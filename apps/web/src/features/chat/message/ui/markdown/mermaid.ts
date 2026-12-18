@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import { type TextMeasurer } from "pele/lazy";
 import { color, surface } from "@flame/ui/tokens.stylex";
 import { type ReadingTypography } from "@/lib/appearance";
 
@@ -55,6 +56,50 @@ function scopeReferences(root: Element, prefix?: string): void {
   }
 }
 
+// Pele's style flags and the scale it applies to subscripts and superscripts.
+const BOLD = 1;
+const ITALIC = 2;
+const MONO = 4;
+const SCRIPT = 8 | 16;
+const SCRIPT_SCALE = 1.2;
+const MEASURED_LIMIT = 20_000;
+
+const measurers = new Map<string, TextMeasurer>();
+
+// Pele's own measurer confirms each new label with document.fonts.check, which resolves every
+// system family again on each call. A width measured while no face is loading is final.
+function readingMeasurer({ fontFamily, fontFamilyMono }: ReadingTypography): TextMeasurer {
+  const families = `${fontFamily}\n${fontFamilyMono}`;
+  const known = measurers.get(families);
+  if (known) return known;
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) throw new Error("Mermaid text measurement needs a 2D canvas");
+  const widths = new Map<string, number>();
+  let font = "";
+  const measurer: TextMeasurer = {
+    width(text, size, style) {
+      const next =
+        (style & ITALIC ? "italic " : "") +
+        (style & BOLD ? "bold " : "") +
+        `${style & SCRIPT ? size / SCRIPT_SCALE : size}px ` +
+        (style & MONO ? fontFamilyMono : fontFamily);
+      const key = `${next}\n${text}`;
+      let width = widths.get(key);
+      if (width === undefined) {
+        if (next !== font) context.font = font = next;
+        width = context.measureText(text).width;
+        if (document.fonts.status === "loaded") {
+          if (widths.size >= MEASURED_LIMIT) widths.clear();
+          widths.set(key, width);
+        }
+      }
+      return width;
+    },
+  };
+  measurers.set(families, measurer);
+  return measurer;
+}
+
 export async function renderMermaid(
   code: string,
   idPrefix: string,
@@ -71,6 +116,7 @@ export async function renderMermaid(
   const { svg } = await renderAsync(code, {
     idPrefix,
     ...typography,
+    measurer: readingMeasurer(typography),
     autoDirection: false,
     links: false,
     images: false,

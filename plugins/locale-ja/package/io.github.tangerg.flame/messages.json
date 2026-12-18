@@ -534,7 +534,7 @@
   "agent.acceptedRunRetired": "受理された実行のデータは利用できなくなりました。",
   "agent.synchronizationIncomplete": "実行の同期が完了していません。セッションを開き直して再試行してください。",
   "runtime.connection.reconnecting": "Runtime への接続が切れました。再接続しています…",
-  "runtime.connection.start": "Runtime を実行するマシンの配布ディレクトリで {{command}} を起動し、再接続してください。",
+  "runtime.connection.start": "Runtime が起動していない場合は、インストール先で {{command}} を実行してください。",
   "runtime.connection.unavailable": "Runtime を利用できません。Flame は再接続を続けます。",
   "runtime.connection.tokenRequired": "Runtime への接続にはアクセストークンが必要です。",
   "runtime.connection.tokenRejected": "Runtime がアクセストークンを拒否しました。",
