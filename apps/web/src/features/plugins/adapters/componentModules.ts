@@ -334,7 +334,7 @@ export class ComponentModules {
       },
       signal,
     );
-    // Frame evaluates these captured bytes as a data URL, so the module holds no Runtime resource.
+    // Frame evaluates these captured bytes itself, so the module holds no Runtime resource.
     const binary = atob(resource.body);
     const bytes = new Uint8Array(binary.length);
     for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
