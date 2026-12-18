@@ -13,7 +13,6 @@ export interface SettingsPaneSpec {
   intent?: string;
   label: Label;
   localizedTitles?: Readonly<Record<string, string>>;
-  description?: MessageKey;
   order?: number;
   group?: string;
   keywords?: readonly Label[];

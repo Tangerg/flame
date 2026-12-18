@@ -7,7 +7,6 @@ import { isUnsupportedMethod } from "@/lib/rpcErrors";
 import { ModeSection } from "@/features/approvals/ui/ModeSection";
 import { RulesSection } from "@/features/approvals/ui/RulesSection";
 import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
-import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { tupleKey } from "@/lib/tupleKey";
@@ -31,12 +30,11 @@ export function ApprovalsPane() {
     <RuntimeApprovalsPane
       key={tupleKey(generation.endpoint, generation.storeNamespace, generation.processGeneration)}
       generation={generation}
-      label={runtimeLocationLabel(runtime, generation, t)}
     />
   );
 }
 
-function RuntimeApprovalsPane({ generation, label }: { generation: RuntimeConnectionGeneration; label: string }) {
+function RuntimeApprovalsPane({ generation }: { generation: RuntimeConnectionGeneration }) {
   const t = useT();
   const { data: approval, error, isError, refetch } = useApprovalMode(generation);
   return (
@@ -51,7 +49,7 @@ function RuntimeApprovalsPane({ generation, label }: { generation: RuntimeConnec
       ) : isError ? (
         <DataError onRetry={() => refetch()} title={t("approvals.error.loadMode")} />
       ) : (
-        <ModeSection approval={approval} generation={generation} runtimeLabel={label} />
+        <ModeSection approval={approval} generation={generation} />
       )}
       <RulesSection generation={generation} />
     </>

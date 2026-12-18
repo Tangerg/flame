@@ -73,9 +73,8 @@ export function SessionRow({ session, qualifier, active, indented = false, onSel
   const running = sessionIsRunning(session);
   const title = sessionDisplayTitle(t, session.title);
   const project =
-    session.projectName ?? t(session.projectId ? "projects.unknown" : "projects.move.none");
-  const time =
-    `${formatDay(locale, session.time)} ${formatClock(locale, session.time, "second")}`.trim();
+    session.projectName ?? (session.projectId ? t("projects.unknown") : undefined);
+  const time = `${formatDay(locale, session.time)} ${formatClock(locale, session.time)}`.trim();
 
   return (
     <SessionActionsMenu
@@ -108,13 +107,9 @@ export function SessionRow({ session, qualifier, active, indented = false, onSel
                       {title}
                     </bdi>
                     <span {...stylex.props(sr.metadata, typeStep.uiXs)}>
-                      <bdi>{project}</bdi>
-                      {time && (
-                        <>
-                          {" "}
-                          · <time dateTime={session.time}>{time}</time>
-                        </>
-                      )}
+                      {project && <bdi>{project}</bdi>}
+                      {project && time && " · "}
+                      {time && <time dateTime={session.time}>{time}</time>}
                     </span>
                     <bdi dir="ltr" {...stylex.props(sr.metadata, typeStep.uiXs)}>
                       {session.workspacePath}

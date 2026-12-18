@@ -32,7 +32,6 @@ import { useComposerText } from "@/features/composer/public/draft";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
 import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
-import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 
 const addMenu = stylex.create({
   // The menu returns focus to the editor on unmount. An animated exit can swallow the next keys.
@@ -244,9 +243,7 @@ function ApprovalMenu() {
   );
   if (!generation || isError || approval === undefined) return null;
   const { mode, modes } = approval;
-  const scope = t("approvals.mode.scope", {
-    runtime: runtimeLocationLabel(runtime, generation, t),
-  });
+  const scope = t("approvals.mode.scope");
   const sessionMode = sessionApproval.isSuccess ? sessionApproval.data.mode : undefined;
   const sessionModeLabel =
     sessionMode === undefined

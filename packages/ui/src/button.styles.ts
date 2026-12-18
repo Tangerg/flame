@@ -164,9 +164,11 @@ const styles = stylex.create({
   },
   leadingGhost: {
     "@layer components": {
-      // Keep the text edge steady while the hover fill can extend into the gutter.
+      // Keep the text edge steady while the hover fill can extend into the gutter. An open
+      // popup inserts focus guards before its trigger; they must not end the trigger's lead.
       insetInlineStart: {
-        ":first-child": "calc(-1 * var(--ghost-hang, 0) * var(--button-inset))",
+        ":nth-child(1 of :not([data-base-ui-focus-guard]))":
+          "calc(-1 * var(--ghost-hang, 0) * var(--button-inset))",
       },
     },
   },

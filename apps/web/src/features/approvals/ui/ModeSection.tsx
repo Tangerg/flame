@@ -27,11 +27,9 @@ const m = stylex.create({
 export function ModeSection({
   approval,
   generation,
-  runtimeLabel,
 }: {
   approval: ApprovalModeResult | undefined;
   generation: RuntimeConnectionGeneration;
-  runtimeLabel: string;
 }) {
   const t = useT();
   const labelId = useId();
@@ -39,7 +37,7 @@ export function ModeSection({
   return (
     <PanelSection
       title={<span id={labelId}>{t(APPROVAL_FIELDS.mode)}</span>}
-      description={<span id={scopeId}>{t("approvals.mode.scope", { runtime: runtimeLabel })}</span>}
+      description={<span id={scopeId}>{t("approvals.mode.scope")}</span>}
     >
       {approval === undefined ? (
         <SkeletonList

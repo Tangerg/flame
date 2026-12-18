@@ -162,11 +162,6 @@ function ProvidersPane({
           </Tooltip>
         }
       />
-      <Metadata>
-        {context.runtimeLabel
-          ? t("providers.scope.named", { runtime: context.runtimeLabel })
-          : t("providers.scope")}
-      </Metadata>
       {onboarding.settings === settings &&
         onboarding.cameUnset &&
         providers !== undefined &&

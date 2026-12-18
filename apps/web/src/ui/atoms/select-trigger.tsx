@@ -63,7 +63,9 @@ export function SelectTrigger({
           {detail}
         </span>
       )}
-      <Icon name="chevron-down" size="sm" className={slots.indicator()} />
+      <span data-slot="select-indicator" className={slots.indicator()}>
+        <Icon name="chevron-down" size="sm" />
+      </span>
     </ButtonPrimitive>
   );
 }

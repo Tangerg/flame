@@ -37,7 +37,7 @@ export function toolIconFor(tool: Pick<ToolCall, "source">): IconName {
 
 export function toolCallIconFor(tool: ToolCall): IconName {
   if (tool.status === "err") return "x";
-  if (tool.status === "denied") return "stop";
+  if (tool.status === "denied") return "circle-minus";
   return toolIconFor(tool);
 }
 
