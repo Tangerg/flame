@@ -542,7 +542,7 @@
   "agent.acceptedRunRetired": "Die Daten des angenommenen Laufs sind nicht mehr verfügbar.",
   "agent.synchronizationIncomplete": "Die Synchronisierung ist unvollständig. Öffne die Sitzung erneut.",
   "runtime.connection.reconnecting": "Die Runtime-Verbindung wurde unterbrochen. Verbindung wird wiederhergestellt…",
-  "runtime.connection.start": "Starten Sie {{command}} auf dem Runtime-Rechner im Distributionsverzeichnis und verbinden Sie sich erneut.",
+  "runtime.connection.start": "Falls die Runtime nicht läuft, starten Sie {{command}} in ihrem Installationsverzeichnis.",
   "runtime.connection.unavailable": "Die Runtime ist nicht verfügbar. Flame versucht weiterhin, die Verbindung herzustellen.",
   "runtime.connection.tokenRequired": "Die Runtime benötigt ein Zugriffstoken.",
   "runtime.connection.tokenRejected": "Die Runtime hat das Zugriffstoken abgelehnt.",

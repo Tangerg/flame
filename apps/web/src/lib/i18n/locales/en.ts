@@ -606,7 +606,7 @@ export const en = {
     "Run synchronization is incomplete. Reopen the session to retry.",
   "runtime.connection.reconnecting": "Runtime connection was lost. Reconnecting…",
   "runtime.connection.start":
-    "On the Runtime machine, run {{command}} from its distribution directory and reconnect.",
+    "If it isn’t running, start {{command}} where the Runtime is installed.",
   "runtime.connection.unavailable": "Runtime is unavailable. Flame will keep trying.",
   "runtime.connection.tokenRequired": "Runtime needs an access token.",
   "runtime.connection.tokenRejected": "Runtime rejected the access token.",

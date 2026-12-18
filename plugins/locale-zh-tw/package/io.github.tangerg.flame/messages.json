@@ -552,7 +552,7 @@
   "agent.acceptedRunRetired": "已受理的執行資料已無法使用。",
   "agent.synchronizationIncomplete": "執行同步未完成。請重新開啟工作階段以重試。",
   "runtime.connection.reconnecting": "Runtime 連線已中斷，正在重新連線…",
-  "runtime.connection.start": "在執行機器的 Runtime 發行目錄執行 {{command}}，然後重新連線。",
+  "runtime.connection.start": "如果 Runtime 沒有執行，請在它的安裝目錄啟動 {{command}}。",
   "runtime.connection.unavailable": "Runtime 暫時無法使用，Flame 會繼續嘗試連線。",
   "runtime.connection.tokenRequired": "連線至 Runtime 需要存取權杖。",
   "runtime.connection.tokenRejected": "Runtime 拒絕了存取權杖。",

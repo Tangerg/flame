@@ -95,8 +95,10 @@ const WORKSPACE_FILE_HREF = /^([^?#]+)#L([0-9]+)(?:-L([0-9]+))?$/;
 const INVALID_FILE_HREF_SEGMENT = /[/:\\\p{Cc}]/u;
 
 const HAS_LETTER = /\p{L}/u;
+const HAS_ASCII_LETTER = /[A-Za-z]/;
 
 const ROOTED = /^\.{0,2}\//;
+const RELATIVE = /^\.{1,2}\//;
 
 function hasFileExtension(name: string): boolean {
   const dot = name.lastIndexOf(".");
@@ -110,6 +112,15 @@ function isFileRef(path: string): boolean {
   if (!HAS_LETTER.test(path)) return false;
   const segments = path.split("/").filter(Boolean);
   return ROOTED.test(path) || segments.length >= 3 || hasFileExtension(segments.at(-1) ?? "");
+}
+
+// Prose has no marker, and writers join alternatives with slashes ("`Get`/Put", "增/删/改"):
+// a path there needs an extension, or ASCII names under a directory.
+function isProseFileRef(path: string): boolean {
+  if (!isFileRef(path)) return false;
+  const segments = path.split("/").filter(Boolean);
+  if (hasFileExtension(segments.at(-1) ?? "")) return true;
+  return HAS_ASCII_LETTER.test(path) && (RELATIVE.test(path) || segments.length >= 2);
 }
 
 function isBareFileMention(path: string): boolean {
@@ -139,7 +150,7 @@ export function parseFileRefs(text: string): RefSegment[] {
   for (const m of text.matchAll(TOKEN)) {
     const rawPath = m[1]!;
     const path = m[2] || /\/\.{1,2}$/.test(rawPath) ? rawPath : rawPath.replace(/\.+$/, "");
-    if (!isFileRef(path)) continue;
+    if (!isProseFileRef(path)) continue;
     const start = m.index;
     if (start > last) out.push(text.slice(last, start));
     out.push({ path, line: m[2] ? Number(m[2]) : 0, column: m[3] ? Number(m[3]) : 0 });
