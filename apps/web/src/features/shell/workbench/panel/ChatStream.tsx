@@ -40,7 +40,7 @@ import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
 import { color, layout, motion, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
-import { AgentJumpToBottom, useAgentShellElement } from "@/ui/agent/index";
+import { AgentJumpToBottom, useAgentNotificationLayer } from "@/ui/agent/index";
 import {
   NOTIFICATION_BOTTOM_PROPERTY,
   NOTIFICATION_TOP_PROPERTY,
@@ -159,7 +159,7 @@ export function ChatStream() {
   const composerQuestion = useRef<ComposerQuestionHandle>(null);
 
   const visible = useContentVisible();
-  const shell = useAgentShellElement();
+  const notificationLayer = useAgentNotificationLayer();
   const { messages } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
   const reader = useTranscriptReader();
@@ -298,42 +298,43 @@ export function ChatStream() {
 
   useLayoutEffect(() => {
     if (!visible) return;
-    const pane = paneRef.current;
     const layout = layoutRef.current;
     const transcript = transcriptRef.current;
     const overlay = composerOverlayRef.current;
-    if (!pane || !layout || !overlay) return;
+    if (!layout || !overlay) return;
     const jump = reader?.atEnd === false ? jumpRef.current : null;
+    const edges = reader?.list.getScrollableNode();
 
     const publish = () => {
+      // Every read precedes every write, so a publish costs at most one layout; a box that
+      // moves in response is observed and published again.
       const layoutRect = layout.getBoundingClientRect();
       const footerHeight = composerFooter?.getBoundingClientRect().height;
-      // Native hidden reflow can clamp scrolling before cleanup; retain this published frame.
-      pane.style.setProperty("--composer-frame-height", `${layoutRect.height}px`);
-      if (footerHeight !== undefined)
-        pane.style.setProperty("--composer-footer-height", `${footerHeight}px`);
       const overlayRect = overlay.getBoundingClientRect();
       const jumpRect = jump?.getBoundingClientRect();
-      if (transcript) {
-        const overlap = jumpRect
-          ? Math.max(0, transcript.getBoundingClientRect().bottom - jumpRect.top)
-          : 0;
-        transcript.style.setProperty("--transcript-jump-overlap", `${overlap}px`);
+      const edgesBottom = jumpRect && edges?.getBoundingClientRect().bottom;
+      const viewportHeight = document.documentElement.clientHeight;
+      // Native hidden reflow can clamp scrolling before cleanup; retain this published frame.
+      // Only the composer reads these, and an inherited property set on the pane would
+      // restyle every transcript row whenever it changes.
+      overlay.style.setProperty("--composer-frame-height", `${layoutRect.height}px`);
+      if (footerHeight !== undefined)
+        overlay.style.setProperty("--composer-footer-height", `${footerHeight}px`);
+      if (edges) {
+        const overlap =
+          jumpRect && edgesBottom !== undefined ? Math.max(0, edgesBottom - jumpRect.top) : 0;
+        edges.style.setProperty("--transcript-jump-overlap", `${overlap}px`);
       }
-      if (!shell) return;
+      if (!notificationLayer) return;
       const footprint = jumpRect
         ? {
             top: Math.min(overlayRect.top, jumpRect.top),
             bottom: Math.max(overlayRect.bottom, jumpRect.bottom),
           }
         : overlayRect;
-      const insets = notificationInsets(
-        layoutRect,
-        footprint,
-        document.documentElement.clientHeight,
-      );
-      shell.style.setProperty(NOTIFICATION_TOP_PROPERTY, `${insets.top}px`);
-      shell.style.setProperty(NOTIFICATION_BOTTOM_PROPERTY, `${insets.bottom}px`);
+      const insets = notificationInsets(layoutRect, footprint, viewportHeight);
+      notificationLayer.style.setProperty(NOTIFICATION_TOP_PROPERTY, `${insets.top}px`);
+      notificationLayer.style.setProperty(NOTIFICATION_BOTTOM_PROPERTY, `${insets.bottom}px`);
     };
 
     publish();
@@ -362,10 +363,10 @@ export function ChatStream() {
       observer.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
       layout.removeEventListener("scroll", publish, true);
-      shell?.style.removeProperty(NOTIFICATION_TOP_PROPERTY);
-      shell?.style.removeProperty(NOTIFICATION_BOTTOM_PROPERTY);
+      notificationLayer?.style.removeProperty(NOTIFICATION_TOP_PROPERTY);
+      notificationLayer?.style.removeProperty(NOTIFICATION_BOTTOM_PROPERTY);
     };
-  }, [welcome, visible, shell, composerFooter, reader?.atEnd]);
+  }, [welcome, visible, notificationLayer, composerFooter, reader?.atEnd]);
 
   return (
     <div ref={paneRef} {...stylex.props(sh.paneAnchored, cst.queryable)}>

@@ -315,6 +315,13 @@ function readerKeyDown(
   }
 }
 
+// A streamed delta replaces an item without moving the end; following it would
+// force a full layout per delta. Its growth arrives as an item layout instead.
+const FOLLOW_END = {
+  animated: false,
+  on: { dataAppend: true, itemLayout: true, footerLayout: true, layout: true },
+} as const;
+
 // The first windowed list, before any complete render handed it an anchor.
 function freshWindow(windowed: {
   generation: number;
@@ -574,7 +581,7 @@ export function ReadingList<T>({
         estimatedItemSize={160}
         recycleItems={false}
         maintainVisibleContentPosition
-        maintainScrollAtEnd={focused === null && { animated: false }}
+        maintainScrollAtEnd={focused === null && FOLLOW_END}
         maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
         onReady={initialEnd.onReady}
         onLayout={initialEnd.onLayout}

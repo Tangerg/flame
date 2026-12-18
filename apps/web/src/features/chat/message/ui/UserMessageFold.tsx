@@ -53,6 +53,7 @@ export function UserMessageFold({ children }: { children: ReactNode }) {
   const toggle = useRef<HTMLButtonElement>(null);
   const [overflows, setOverflows] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const wasExpanded = useRef(expanded);
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -66,18 +67,30 @@ export function UserMessageFold({ children }: { children: ReactNode }) {
       }
       setOverflows(nextOverflows);
     };
-    measure();
-    const observer = new ResizeObserver(measure);
+    // The observer reports after layout and before paint, including on mount, so the fold
+    // settles in its first frame without forcing a layout while the transcript commits.
+    const observer = new ResizeObserver(() => flushSync(measure));
+    const observeChildren = () => {
+      for (const child of element.children) observer.observe(child);
+    };
     observer.observe(element);
-    for (const child of element.children) observer.observe(child);
-    return () => observer.disconnect();
-  }, [expanded, children]);
+    observeChildren();
+    const content = new MutationObserver(observeChildren);
+    content.observe(element, { childList: true });
+    return () => {
+      observer.disconnect();
+      content.disconnect();
+    };
+  }, [expanded]);
 
   useLayoutEffect(() => {
     const element = frame.current;
+    const collapsed = wasExpanded.current && !expanded;
+    wasExpanded.current = expanded;
     if (!element) return;
     if (!expanded) {
-      element.scrollTop = 0;
+      // Writing scrollTop forces a layout, so only a collapse rewinds the frame.
+      if (collapsed) element.scrollTop = 0;
       return;
     }
     const focused = element.ownerDocument.activeElement;

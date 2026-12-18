@@ -288,7 +288,7 @@ export function CodeBody({
     const body = viewport.current;
     if (wrapped || !body) return;
     return trackHorizontalScroll(body).disconnect;
-  }, [children, language, wrapped]);
+  }, [wrapped]);
   return (
     <ScrollFrame
       ref={viewport}

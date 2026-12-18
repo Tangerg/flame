@@ -6,6 +6,7 @@ const operableContent =
   '[data-slot="switch-content"]:not(:disabled, [data-disabled], [aria-disabled="true"], [aria-readonly="true"])';
 
 export const toggle = stylex.defineMarker();
+export const toggleFocus = stylex.defineMarker();
 const styles = stylex.create({
   root: {
     "@layer components": {
@@ -125,7 +126,7 @@ const styles = stylex.create({
         [stylex.when.ancestor(":active", toggle)]: "var(--switch-fill-hover)",
       },
       boxShadow: {
-        [stylex.when.ancestor(":has(> :focus-visible)", toggle)]:
+        [stylex.when.ancestor(":focus-visible", toggleFocus)]:
           "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
       },
       transition:
@@ -212,7 +213,7 @@ export function switchVariants({ size = "md" }: SwitchVariants = {}) {
         pressed && styles.pressed,
         disabled && [controlStyles.disabled, styles.disabledHelp],
       ).className,
-    content: () => stylex.props(styles.content).className,
+    content: () => stylex.props(styles.content, toggleFocus).className,
     control: (checked: boolean) =>
       stylex.props(
         styles.control,

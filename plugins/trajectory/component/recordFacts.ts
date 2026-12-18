@@ -178,6 +178,7 @@ export function matches(
   query: string,
   t: Translate,
 ): boolean {
+  if (!query) return true;
   const { state, approval, approvalInline } = readable(row, t);
   return [searchable(row), state, approval, approvalInline].some((text) =>
     text?.toLocaleLowerCase().includes(query),

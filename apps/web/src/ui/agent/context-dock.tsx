@@ -237,7 +237,7 @@ const styles = stylex.create({
   activeClose: {
     visibility: {
       default: "visible",
-      ":is([data-dock-tab-row]:has([data-dock-sort-handle]:focus) *)": "hidden",
+      ":is([data-dock-sort-handle]:focus ~ *)": "hidden",
     },
   },
   badge: { flexShrink: 0, fontFamily: font.mono, lineHeight: 1, color: color.foregroundFaint },
