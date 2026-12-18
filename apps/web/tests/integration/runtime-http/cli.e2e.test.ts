@@ -6,17 +6,6 @@ import { createProviderGate } from "./fakeProvider";
 import { collectRunEvents, originalOpeningEvents, within } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
-const unconfirmedModelOutcome = {
-  type: "lost",
-  loss: expect.objectContaining({ reason: "unresolvedModelCall" }),
-  unresolvedEffects: [
-    expect.objectContaining({
-      cause: "termination",
-      detail: expect.stringContaining("model provider: exchange is unconfirmed"),
-    }),
-  ],
-};
-
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
   const fixture = useRuntimeFixture("cli", { packages: ["providers"] });
   const sessionIDs = async () =>
@@ -255,7 +244,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     }
   }, 30_000);
 
-  it("interrupts the one-shot CLI while preserving its unconfirmed Run and shared Runtime", async () => {
+  it("interrupts the one-shot CLI by canceling its Run while preserving the shared Runtime", async () => {
     const observer = fixture.createSharedClient();
     const gate = createProviderGate("E2E_SHARED_CANCEL");
     fixture.providerGate = gate;
@@ -283,7 +272,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       await expect(
         observer.runs.list({ sessionId: asSessionId(session.id) }),
       ).resolves.toMatchObject({
-        data: [{ status: "finished", outcome: unconfirmedModelOutcome }],
+        data: [{ status: "finished", outcome: { type: "canceled" } }],
       });
       const next = await observer.sessions.create({
         workspace: { path: fixture.root },

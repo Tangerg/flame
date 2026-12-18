@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { iconGlyph } from "@/ui/icons/index";
-import { type ComponentPropsWithoutRef } from "react";
+import { type ComponentPropsWithoutRef, type MouseEvent } from "react";
 import { clsx } from "clsx";
 import { Tooltip, Icon, GlyphSwap } from "@flame/ui";
 type AgentHeaderCorner = "window" | "drawer";
@@ -37,6 +37,15 @@ export function AgentSurfaceHeader({
   );
 }
 
+// Changing the available writing space should not end an editor selection.
+function retainDraftFocus(event: MouseEvent<HTMLButtonElement>) {
+  if (
+    event.button === 0 &&
+    event.currentTarget.ownerDocument.activeElement?.matches('[data-slot="composer-input"]')
+  )
+    event.preventDefault();
+}
+
 export function AgentDockToggle({
   open,
   onToggle,
@@ -56,6 +65,7 @@ export function AgentDockToggle({
       placement="bottom end"
       aria-expanded={open}
       aria-label={open ? hideLabel : showLabel}
+      onMouseDown={retainDraftFocus}
       onClick={(event) => onToggle(event.currentTarget)}
       variant="ghost"
       isIconOnly
@@ -98,12 +108,20 @@ export function AgentDrawerToggle({
       placement="bottom start"
       aria-expanded={!collapsed}
       aria-label={collapsed ? expandLabel : collapseLabel}
+      onMouseDown={retainDraftFocus}
       onClick={onToggle}
       variant="ghost"
       isIconOnly
       size="sm"
     >
-      <Icon glyph={iconGlyph("panel-l")} size="md" />
+      {collapsed ? (
+        <Icon glyph={iconGlyph("panel-l")} size="md" />
+      ) : (
+        <GlyphSwap
+          rest={<Icon glyph={iconGlyph("panel-l")} size="md" />}
+          hover={<Icon glyph={iconGlyph("sidebar-close")} size="md" />}
+        />
+      )}
     </Tooltip.Button>
   );
 }

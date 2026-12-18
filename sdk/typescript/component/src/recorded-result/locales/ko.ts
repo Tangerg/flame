@@ -2,6 +2,7 @@ export const ko: Record<string, string> = {
   "output.byteRange": "바이트 범위 [{{start}}, {{end}})",
   "output.shell": "셸 {{id}}",
   "output.details": "출력 세부 정보",
+  "output.caption": "출력",
   "output.partial": "출력의 뒷부분",
   "output.running": "기록할 때 명령이 실행 중이었습니다",
   "output.incomplete": "출력 기록이 불완전합니다.",

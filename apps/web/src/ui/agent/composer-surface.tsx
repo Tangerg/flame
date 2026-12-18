@@ -24,7 +24,7 @@ const styles = stylex.create({
     display: "flex",
     flexWrap: {
       default: "nowrap",
-      [compactComposer]: { ":has([data-composer-goal], [data-slot=permission-label])": "wrap" },
+      [compactComposer]: { ":has([data-composer-goal])": "wrap" },
       "@container composer (max-width: 540px)": { ":has([data-composer-steer])": "wrap" },
     },
     alignItems: "center",
@@ -43,13 +43,13 @@ const styles = stylex.create({
   },
   actions: {
     display: "flex",
-    flexShrink: 0,
+    minWidth: 0,
     marginInlineStart: "auto",
     paddingInlineEnd: "var(--composer-footer)",
     maxWidth: "100%",
     alignItems: "center",
     justifyContent: "end",
-    gap: space.s2,
+    gap: { default: space.s2, [compactComposer]: space.s1 },
   },
 });
 

@@ -21,7 +21,7 @@ import { toolRenderers } from "@/features/chat/tools/application/toolResultRende
 
 const styles = stylex.create({
   path: { display: "block", marginBlockEnd: space.s1_5 },
-  refusal: {
+  reason: {
     margin: 0,
     marginBlockEnd: space.s2,
     whiteSpace: "pre-wrap",
@@ -100,6 +100,9 @@ export function ToolPreview({
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
   const match = toolRenderers(renderers, inspected);
   const { renderer, control } = useRendererChoice("tool", match?.target, match?.candidates ?? []);
+  // Some failures return the same diagnostic as both the error and the copyable result.
+  const showReason =
+    declined || (tool.status === "err" && (renderer || tool.error !== tool.result));
   return (
     <>
       {expandedPath !== undefined && (
@@ -116,8 +119,11 @@ export function ToolPreview({
           {control}
         </div>
       )}
-      {declined && tool.error && (
-        <p data-copyable="" {...stylex.props(styles.refusal, vocab.muted, typeStep.uiSm)}>
+      {showReason && tool.error && (
+        <p
+          data-copyable=""
+          {...stylex.props(styles.reason, declined && vocab.muted, typeStep.uiSm)}
+        >
           {tool.error}
         </p>
       )}

@@ -2,6 +2,7 @@ export const ja: Record<string, string> = {
   "output.byteRange": "バイト範囲 [{{start}}, {{end}})",
   "output.shell": "シェル {{id}}",
   "output.details": "出力の詳細",
+  "output.caption": "出力",
   "output.partial": "出力の途中から表示",
   "output.running": "記録時にコマンドは実行中でした",
   "output.incomplete": "出力の記録が不完全です。",

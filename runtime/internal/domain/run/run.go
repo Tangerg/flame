@@ -385,11 +385,6 @@ func (r Run) Ending() (Ending, bool) {
 	return terminal.Ending, ok
 }
 
-func (r Run) CancellationDetail() string {
-	canceled, _ := r.termination().Ending.(Canceled)
-	return canceled.Detail
-}
-
 func (r Run) Canceled() bool {
 	_, canceled := r.termination().Ending.(Canceled)
 	return canceled

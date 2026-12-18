@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, type Ref } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { CodeActions, CodeBody, CodeCaption, CodeFrame } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { clsx } from "clsx";
@@ -63,6 +63,30 @@ const styles = stylex.create({
   compact: { maxHeight: "calc(var(--spacing) * 60)" },
 });
 
+// A capped block would otherwise stream its newest lines below its fold.
+// The reader releases the tail by scrolling away from it.
+function useStreamTail(live: boolean) {
+  const [body, setBody] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const content = body?.firstElementChild;
+    if (!live || !body || !content) return;
+    let pinned = true;
+    const observer = new ResizeObserver(() => {
+      if (pinned) body.scrollTop = body.scrollHeight;
+    });
+    const release = () => {
+      pinned = body.scrollHeight - body.clientHeight - body.scrollTop <= 1;
+    };
+    observer.observe(content);
+    body.addEventListener("scroll", release, { passive: true });
+    return () => {
+      observer.disconnect();
+      body.removeEventListener("scroll", release);
+    };
+  }, [live, body]);
+  return setBody;
+}
+
 export function CodeArtifact({
   lang,
   code,
@@ -75,6 +99,7 @@ export function CodeArtifact({
 }: Props) {
   const labels = useCodeActionLabels();
   const t = useT();
+  const followTail = useStreamTail(stream !== undefined);
   const isPreview = preview !== undefined;
   const plainOutput = !isPreview && (lang === "text" || lang === "plaintext" || lang === "txt");
   const body = isPreview ? (
@@ -83,7 +108,7 @@ export function CodeArtifact({
     </div>
   ) : (
     <CodeBody
-      ref={sourceBodyRef}
+      ref={stream ? followTail : sourceBodyRef}
       label={scrollLabel ?? t(plainOutput ? "message.code.textContent" : "message.code.content")}
       language={plainOutput ? "text" : lang === "svg" ? "xml" : lang}
       styles={[scrollLabel !== undefined && styles.compact, plainOutput && styles.outputBody]}

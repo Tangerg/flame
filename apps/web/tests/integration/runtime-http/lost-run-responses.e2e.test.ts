@@ -11,17 +11,6 @@ import {
 import { useRuntimeFixture } from "./fixture";
 import { faultStreamOpening, replayAfterCommitLoss } from "./transportFaults";
 
-const unconfirmedModelOutcome = {
-  type: "lost",
-  loss: expect.objectContaining({ reason: "unresolvedModelCall" }),
-  unresolvedEffects: [
-    expect.objectContaining({
-      cause: "termination",
-      detail: expect.stringContaining("model provider: exchange is unconfirmed"),
-    }),
-  ],
-};
-
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost responses", () => {
   const fixture = useRuntimeFixture("lost-run-responses", { packages: ["goals", "providers"] });
 
@@ -77,7 +66,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
         data: [
           expect.objectContaining({
             status: "finished",
-            outcome: expect.objectContaining(unconfirmedModelOutcome),
+            outcome: { type: "canceled" },
           }),
         ],
       });
@@ -96,7 +85,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       const resumedRuns = await fixture.client.runs.list({ sessionId });
       expect(resumedRuns.data).toHaveLength(2);
       expect(resumedRuns.data.filter((run) => run.status === "running")).toHaveLength(1);
-      expect(resumedRuns.data.filter((run) => run.outcome?.type === "lost")).toHaveLength(1);
+      expect(resumedRuns.data.filter((run) => run.outcome?.type === "canceled")).toHaveLength(1);
 
       await expect(fixture.client.goals.stop(started)).resolves.toBeUndefined();
       await within(resumedGate.closed.promise, "the cleanup Goal provider connection to close");

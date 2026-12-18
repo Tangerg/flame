@@ -31,13 +31,21 @@ function createMotion(appearance: AppearanceProjection) {
 
   const glyphSwapTransition: Transition = scaledSpring("slowMs");
 
+  const placementTransition: Transition = scaled("slowMs");
+
   const enterUp = {
     initial: { y: 6 },
     animate: { y: 0 },
     transition: disclosureTransition,
   };
 
-  return { disclosureTransition, disclosureExitTransition, glyphSwapTransition, enterUp };
+  return {
+    disclosureTransition,
+    disclosureExitTransition,
+    glyphSwapTransition,
+    placementTransition,
+    enterUp,
+  };
 }
 
 export function useMotion() {

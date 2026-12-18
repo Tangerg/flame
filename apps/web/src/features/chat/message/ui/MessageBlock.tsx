@@ -136,6 +136,8 @@ function DraftReplacementDialog({
 
 // Reclaim only the focus the stream took: a child that had focus and is now
 // unmounted. One still in the DOM means the user blurred to body on purpose.
+// Pointer focus has no keyboard position to keep, and a focused row would
+// stop the transcript from following the stream.
 function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
   const lastFocused = useRef<{ element: Element; block: Element | null; runId?: string } | null>(
     null,
@@ -158,6 +160,10 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
   return {
     onFocusCapture: (event: FocusEvent<HTMLDivElement>) => {
       const element = event.target;
+      if (!element.matches(":focus-visible")) {
+        lastFocused.current = null;
+        return;
+      }
       const block = element.closest(`[${BLOCK_ANCHOR_ATTR}]`);
       lastFocused.current = {
         element,

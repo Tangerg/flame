@@ -2,6 +2,7 @@ export const fr: Record<string, string> = {
   "output.byteRange": "Plage d’octets [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",
   "output.details": "Détails de la sortie",
+  "output.caption": "Sortie",
   "output.partial": "Extrait situé plus loin dans la sortie",
   "output.running": "La commande était en cours lors de la capture",
   "output.incomplete": "L’enregistrement de la sortie est incomplet.",

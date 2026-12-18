@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/scope/agent/interaction"
@@ -14,6 +13,7 @@ import (
 )
 
 const modelProcessStopReason = "model call cannot continue"
+const runCancellationStopReason = "run cancellation requested"
 const modelStopCorrelation = "flame.model-stop"
 const unresolvedEffectsCorrelation = "flame.unresolved-effects"
 
@@ -32,7 +32,7 @@ func waitingControl(request runs.WaitingSubtreeCancellationRequest) (scoperun.Ca
 	if err != nil {
 		return scoperun.Cancellation{}, err
 	}
-	return scoperun.Cancellation{Target: target, Reason: run.Diagnostic(errors.New(request.Reason())), CorrelationID: "waiting:" + runID.String()}, nil
+	return scoperun.Cancellation{Target: target, Reason: runCancellationStopReason, CorrelationID: "waiting:" + runID.String()}, nil
 }
 
 func cancellationFromTermination(termination scoperun.Termination) (runs.CancellationID, bool) {

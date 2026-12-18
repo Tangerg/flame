@@ -65,7 +65,7 @@ export function planRenderUnits(
         : undefined;
     const placement =
       tool && !approval && !ownedByInterrupt(tool) ? toolResultPlacement?.(tool) : undefined;
-    if (isProcess(block) && !placement && !approval && !tool?.approvalDecision) {
+    if (isProcess(block) && !placement && !approval) {
       wave.push({ block, index });
       return;
     }

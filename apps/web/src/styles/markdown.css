@@ -96,16 +96,24 @@
   max-height: min(36rem, 80dvh);
   margin-block: calc(var(--prose-space) * 4);
 }
-.md-table-container[data-actions-beside] {
-  grid-template-columns: minmax(0, max-content) max-content;
+.md-table-container[data-table-actions] {
   grid-template-rows: minmax(0, 1fr);
 }
-.md-table-container[data-actions-beside] .md-table-actions {
+.md-table-container[data-table-actions="beside"] {
+  grid-template-columns: minmax(0, max-content) max-content;
+}
+.md-table-container[data-table-actions="beside"] .md-table-actions {
   grid-column: 2;
   grid-row: 1;
 }
+.md-table-container[data-table-actions="header"] > * {
+  grid-area: 1 / 1;
+}
+.md-table-container[data-table-actions="header"] .md-table-actions {
+  z-index: var(--layer-card);
+}
 /* Share the caption line only with the two icon actions. Overflow needs its own labeled row. */
-.md > [data-prose-level]:has(+ .md-table-container:not([data-clipped], [data-actions-beside])) {
+.md > [data-prose-level]:has(+ .md-table-container:not([data-clipped], [data-table-actions])) {
   min-block-size: var(--table-action-size);
   /* A heading with dir=auto can read in the opposite direction from its table. */
   padding-right: var(--table-space-right, var(--table-action-space));
@@ -116,13 +124,13 @@
   --table-space-right: 0px;
   --table-space-left: var(--table-action-space);
 }
-.md > [data-prose-level] + .md-table-container:not([data-clipped], [data-actions-beside]) {
+.md > [data-prose-level] + .md-table-container:not([data-clipped], [data-table-actions]) {
   margin-block-start: 0;
   row-gap: calc(2 * var(--prose-space));
 }
 .md
   > [data-prose-level]
-  + .md-table-container:not([data-clipped], [data-actions-beside])
+  + .md-table-container:not([data-clipped], [data-table-actions])
   > .md-table-actions {
   margin-block-start: calc(-1 * var(--table-action-size));
   padding-block-start: 0;
@@ -149,7 +157,7 @@
 }
 @container conversation (width >= 480px) {
   /* Adjacent actions need the intrinsic table width to know when to move away on resize. */
-  .md-table-container:not([data-actions-beside]) .md-table-scroller > table {
+  .md-table-container:not([data-table-actions="beside"]) .md-table-scroller > table {
     inline-size: fit-content;
   }
   .md-table-scroller > table > tbody > tr > td:not(.md-table-cell-numeric) {

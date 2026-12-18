@@ -2,6 +2,7 @@ export const zhTW: Record<string, string> = {
   "output.byteRange": "位元組範圍 [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",
   "output.details": "輸出詳細資料",
+  "output.caption": "輸出",
   "output.partial": "這是輸出的後續片段",
   "output.running": "記錄時指令仍在執行",
   "output.incomplete": "輸出記錄不完整。",

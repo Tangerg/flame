@@ -11,7 +11,7 @@ import {
   type SetStateAction,
 } from "react";
 import * as token from "@flame/ui/tokens.stylex";
-import { ArrowDownToLine, Search } from "@flame/icons/react";
+import { ArrowDownToLine, CircleInfo, Search } from "@flame/icons/react";
 import {
   ReadingList,
   type ReadingListHandle,
@@ -204,9 +204,9 @@ function OutputPageDetails({ page, t }: { page: OutputPage; t: Translate }) {
   const label = t("output.details");
   return (
     <Popover>
-      <Button variant="ghost" size="sm">
-        {label}
-      </Button>
+      <Tooltip.Button aria-label={label} variant="ghost" isIconOnly size="sm">
+        <Icon glyph={CircleInfo} size="xs" />
+      </Tooltip.Button>
       <Popover.Content placement="top end" aria-label={label}>
         <Popover.Dialog>
           <div
@@ -378,7 +378,7 @@ function OutputReader({
   return (
     <CodeFrame>
       <CodeCaption
-        language={t("caption.output")}
+        language={t("output.caption")}
         code={source}
         labels={resultActions(t, t("output.copy"))}
       >

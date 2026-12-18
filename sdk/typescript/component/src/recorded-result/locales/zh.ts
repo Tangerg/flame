@@ -2,6 +2,7 @@ export const zh: Record<string, string> = {
   "output.byteRange": "字节范围 [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",
   "output.details": "输出详情",
+  "output.caption": "输出",
   "output.partial": "这是输出的后续片段",
   "output.running": "记录时命令仍在运行",
   "output.incomplete": "输出记录不完整。",

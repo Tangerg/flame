@@ -675,6 +675,15 @@
 :where([data-slot="document-body"], [data-slot="prose-table"]) td {
   overflow-wrap: break-word;
 }
+@container (max-width: 600px) {
+  :where([data-slot="document-body"]) :is(th, td) {
+    padding-inline: 0.5em;
+  }
+  /* Leave three em for short headings and measurements beside a long column. */
+  :where([data-slot="document-body"]) th:not([scope="row"]) {
+    min-inline-size: 4em;
+  }
+}
 :where([data-slot="document-body"], [data-slot="prose-table"]) td code {
   overflow-wrap: break-word;
   word-break: normal;
@@ -695,7 +704,8 @@
     border-start-end-radius: var(--shape-sm);
     border-end-end-radius: var(--shape-sm);
   }
-  &:nth-child(odd) > :is(th, td) {
+  /* One or two shaded rows read as a selection, not as a reading aid. */
+  :where(tbody:has(> tr:nth-child(3))) > &:nth-child(odd) > :is(th, td) {
     background-color: var(--default-soft);
   }
   @media (hover: hover) {

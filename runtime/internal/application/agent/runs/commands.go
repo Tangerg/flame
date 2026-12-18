@@ -250,17 +250,10 @@ func CancellationKey(receipt CancellationReceipt) string {
 	return receipt.Key()
 }
 
-const (
-	defaultCancelReason = "user canceled the run"
-
-	MaxCancellationReasonCharacters = 1024
-)
+const MaxCancellationReasonCharacters = 1024
 
 func (c CancelCommand) normalizeReason() (CancelCommand, error) {
 	c.Reason = strings.TrimSpace(c.Reason)
-	if c.Reason == "" {
-		c.Reason = defaultCancelReason
-	}
 	if !utf8.ValidString(c.Reason) || utf8.RuneCountInString(c.Reason) > MaxCancellationReasonCharacters {
 		return CancelCommand{}, fmt.Errorf(
 			"%w: reason must be valid UTF-8 containing at most %d characters",

@@ -38,15 +38,14 @@ export class NotificationFeed {
   readonly snapshot = (): readonly NotificationEntry[] => this.#history.getState().log;
   readonly subscribe = (listener: () => void): (() => void) => this.#history.subscribe(listener);
 
-  record(input: {
-    plugin: string;
-    level: NotificationLevel;
-    message: string;
-  }): NotificationEntry | undefined {
-    return this.#append(input);
+  record(
+    input: Pick<NotificationEntry, "plugin" | "level" | "message" | "read"> & { description?: string },
+  ): NotificationEntry | undefined {
+    const { description, message, ...entry } = input;
+    return this.#append({ ...entry, message: description ? `${message} — ${description}` : message });
   }
 
-  #append(input: Pick<NotificationEntry, "plugin" | "level" | "message" | "operation">) {
+  #append(input: Pick<NotificationEntry, "plugin" | "level" | "message" | "read" | "operation">) {
     if (!this.#active) return;
     const entry: NotificationEntry = {
       ...input,
@@ -96,7 +95,8 @@ export class NotificationFeed {
     this.record({
       plugin: options?.source ?? "app",
       level,
-      message: options?.description ? `${message} — ${options.description}` : message,
+      message,
+      description: options?.description,
     });
     this.show({ level, message, description: options?.description });
   }

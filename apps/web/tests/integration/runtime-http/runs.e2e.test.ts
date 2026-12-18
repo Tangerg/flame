@@ -29,17 +29,6 @@ import {
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 
-const unconfirmedModelOutcome = {
-  type: "lost",
-  loss: expect.objectContaining({ reason: "unresolvedModelCall" }),
-  unresolvedEffects: [
-    expect.objectContaining({
-      cause: "termination",
-      detail: expect.stringContaining("model provider: exchange is unconfirmed"),
-    }),
-  ],
-};
-
 const sseCursorLine = /^id: .+\n/m;
 
 function patchSSEEnvelope(frame: string, fields: Record<string, JSONValue>): string {
@@ -944,7 +933,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     }
   }, 30_000);
 
-  it("preserves an unconfirmed model outcome when cancellation closes its stream", async () => {
+  it("cancels the run when cancellation closes its model stream", async () => {
     const gate = createProviderGate("E2E_CANCEL");
     fixture.providerGate = gate;
     try {
@@ -959,10 +948,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       const runId = asRunId(started.result.runId);
       await within(gate.arrived.promise, "the cancel model request");
 
+      const canceled = { type: "canceled", detail: "HTTP cancellation E2E" };
       await expect(
         fixture.client.runs.cancel(runId, "HTTP cancellation E2E"),
-      ).rejects.toMatchObject({
-        data: { type: "run_finished" },
+      ).resolves.toMatchObject({
+        run: { id: runId, status: "finished", outcome: canceled },
       });
       await within(gate.closed.promise, "the canceled provider connection to close");
 
@@ -972,12 +962,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       );
       expect(events.at(-1)?.event).toMatchObject({
         type: "segment.finished",
-        run: { status: "finished", outcome: unconfirmedModelOutcome },
+        run: { status: "finished", outcome: canceled },
       });
       await expect(fixture.client.runs.get(runId)).resolves.toMatchObject({
         id: runId,
         status: "finished",
-        outcome: unconfirmedModelOutcome,
+        outcome: canceled,
       });
     } finally {
       gate.release.resolve();

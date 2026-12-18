@@ -3,7 +3,7 @@ import { createRef, type Ref, useId } from "react";
 import { create } from "zustand";
 import { DataView } from "@/ui/index";
 import { TextButton } from "@/ui/index";
-import { vocab } from "@flame/ui";
+import { Disclosure, vocab } from "@flame/ui";
 import { AgentWorkIndexGroupList, useAgentShellElement } from "@/ui/agent/index";
 import { useSidebarDrawer } from "@/features/workspace/public/sidebarDrawer";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
@@ -46,7 +46,7 @@ function ProjectGroupNode({
   const open = expanded.has(key);
   const sessionsId = useId();
   return (
-    <div {...stylex.props(vocab.column)}>
+    <Disclosure open={open} {...stylex.props(vocab.column)}>
       <ProjectRow
         project={group.project}
         active={shown}
@@ -60,8 +60,8 @@ function ProjectGroupNode({
         onNewSession={() => actions.createSession(group.project.id)}
         canCreateSession={actions.canCreateSession}
       />
-      <div id={sessionsId} hidden={!open}>
-        {open && group.sessions.length > 0 && (
+      <Disclosure.Content id={sessionsId} inert={!open}>
+        {group.sessions.length > 0 && (
           <SessionList
             sessions={group.sessions}
             actions={actions}
@@ -69,8 +69,8 @@ function ProjectGroupNode({
             indented
           />
         )}
-      </div>
-    </div>
+      </Disclosure.Content>
+    </Disclosure>
   );
 }
 

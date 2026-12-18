@@ -52,13 +52,14 @@ export function ProjectRow({
               data-chrome-focus=""
               aria-label={t("workIndex.row.projectSessions", { name: project.name })}
               aria-controls={sessionsId}
+              data-sidebar-chevron=""
               aria-expanded={open}
               onClick={onToggle}
               variant="ghost"
               isIconOnly
               size="sm"
             >
-              <Icon glyph={iconGlyph(open ? "chevron-down" : "chevron-right")} size="sm" />
+              <Icon glyph={iconGlyph("chevron-right")} size="sm" />
             </Button>
             <Tooltip.Content>
               {t("workIndex.row.projectSessions", { name: project.name })}

@@ -166,7 +166,7 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 	if err != nil {
 		return err
 	}
-	revival.request, err = newWaitingSubtreeCancellationRequest(continuation, accepted.targetMemberID(), target.CancellationDetail())
+	revival.request, err = newWaitingSubtreeCancellationRequest(continuation, accepted.targetMemberID())
 	if err != nil {
 		return err
 	}

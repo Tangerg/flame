@@ -113,7 +113,14 @@ export function Composer({
         }}
       >
         {dropping && <ComposerFileDropCue acceptsImages={acceptsImages} />}
-        <div {...stylex.props(composerStyles.editorInset)}>
+        <div
+          {...stylex.props(composerStyles.editorInset)}
+          onMouseDown={(event) => {
+            if (event.target !== event.currentTarget || event.button !== 0 || draftLoading) return;
+            event.preventDefault();
+            composer.focus();
+          }}
+        >
           <ComposerPersistenceNotice />
           <ComposerAttachments parts={before} {...attachmentActions} />
           {draftLoading ? (

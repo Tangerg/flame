@@ -44,6 +44,8 @@ measure. An icon-only action needs an accessible name on its control.
 - Keep the active Session identifiable when its list scrolls. Show pending
   decisions before routine history. Preserve the user's expansion and search
   choices across resize. A compact drawer must return focus when dismissed.
+  Slide the desktop sidebar at its open width. Keep labels on one line and
+  remove a closing section from keyboard navigation as soon as it folds.
 - The Session title and sidebar row expose the same actions. Keep the title
   visible while its details load. Show the welcome layout only for a draft or
   a confirmed empty Session. Let the dialog finish closing before releasing
@@ -55,7 +57,9 @@ measure. An icon-only action needs an accessible name on its control.
   Save a ratio only after an explicit resize. When the reader and conversation
   cannot both fit, give the reader the available width. Restore the split when
   space returns. Respect an explicit full-width choice. Keep the reading
-  width of a hidden pane during the transition. Dragging follows the pointer.
+  width of a hidden pane and its tab strip during the transition. Dragging
+  follows the pointer. A pointer toggle preserves the draft selection unless
+  the newly opened view needs focus for input.
 - A plain file open reuses the preview. Pinning reserves the tab and reading
   position. Reopening a pinned path returns to that reader. An explicit line
   jump replaces its position. Keep the visible passage through reflow and
@@ -73,13 +77,18 @@ measure. An icon-only action needs an accessible name on its control.
 
 Keep prompt, response and tool activity on one reading measure. Group by
 turn and use tighter spacing within a response. Wide code, tables and diagrams
-scroll within the content block. For clipped code and tables, keep a thin
-position indicator visible and widen it in place on approach. Count only body
-rows in a table's reading range. Open the expanded reader at the first row
-shown in that range. Copy selected cells as a grid, including when the
-selection starts or ends partway through a cell. Keep line numbers and pinned
-headers clear of selected text. Highlight the focused reading surface outside
-its scroll mask.
+scroll within the content block. Fit table actions beside a short table or
+in unused header space when they clear the label. For clipped code and
+tables, keep a thin position indicator visible and widen it in place on
+approach. Count only body rows in a table's reading range. Open the
+expanded reader at the first row shown in that range. Copy selected cells
+as a grid, including when the selection starts or ends partway through a
+cell. Keep line numbers and pinned headers clear of selected text. Highlight
+the focused reading surface outside its scroll mask.
+
+When a reply's table separator is off by one cell, use the matching header
+and data widths to recover the grid. Preserve the original Markdown for
+copying. Leave ambiguous rows as written so no values disappear.
 
 Use a quieter heading scale in replies than in standalone documents.
 Keep list markers, quote rules and inline code neutral. Underline links.
@@ -127,11 +136,14 @@ relevant Run to settle.
 
 ## Authoring and decisions
 
-Keep the draft, model and delivery action visible together. Anchor pickers
-outside the writing area. Open hints beside their toolbar group so they
-clear the draft and approval actions. When a pointer opens a picker from
-the draft, Escape restores the selection. With keyboard navigation, Escape
-returns to the trigger.
+Group attachments and permissions at the start of the toolbar. Keep the
+model beside Send. Let the draft grow above these controls without clipping
+the caret or moving Send. Confirm permission changes on the control and in
+history, leaving the approval buttons clear and the unread count unchanged.
+Anchor pickers outside the writing area. Open hints beside their toolbar
+group so they clear the draft and approval actions. When a pointer opens
+a picker from the draft, Escape restores the selection. With keyboard
+navigation, Escape returns to the trigger.
 
 A narrow or short window gives suggestions and the tray their own
 scrolling space. Keep attachments in authored order when

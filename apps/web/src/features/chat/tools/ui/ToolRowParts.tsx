@@ -20,7 +20,6 @@ import {
 import { reportPluginError } from "@/extensions/errors";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import {
-  type ToolCardModel,
   toolCardActions,
   toolCardViewOpener,
 } from "@/features/chat/tools/application/toolCardModel";
@@ -83,19 +82,6 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
   }
 }
 
-export function ToolFailureLine({ model }: { model: ToolCardModel }) {
-  if (model.error === undefined) return null;
-  return (
-    <p
-      data-slot="tool-error"
-      data-copyable=""
-      {...stylex.props(styles.failureLine, styles.preWrap, typeStep.uiSm)}
-    >
-      {model.error}
-    </p>
-  );
-}
-
 export function ToolActionFailureLine({
   feedback,
   summaryId,
@@ -152,9 +138,8 @@ export function useToolRowActions(tool: ToolCall, summaryId: string) {
   };
 
   const controls = actions.map((action) => (
-    <Tooltip>
+    <Tooltip key={action.id}>
       <Button
-        key={action.id}
         data-reveal="hover"
         aria-label={labelText(action.title, t)}
         aria-describedby={summaryId}
@@ -180,9 +165,8 @@ export function useToolRowActions(tool: ToolCall, summaryId: string) {
   ));
   if (opener) {
     controls.push(
-      <Tooltip>
+      <Tooltip key="open-view">
         <Button
-          key="open-view"
           data-reveal="hover"
           data-slot="tool-open-view"
           aria-label={labelText(opener.label(tool), t)}

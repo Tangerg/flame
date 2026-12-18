@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -15,7 +14,6 @@ import (
 type WaitingSubtreeCancellationRequest struct {
 	continuation ExecutionContinuation
 	targetIndex  int
-	reason       string
 }
 
 func (r WaitingSubtreeCancellationRequest) executorRef() ExecutorRef {
@@ -25,13 +23,9 @@ func (r WaitingSubtreeCancellationRequest) executorRef() ExecutorRef {
 func newWaitingSubtreeCancellationRequest(
 	continuation ExecutionContinuation,
 	targetMemberID string,
-	reason string,
 ) (WaitingSubtreeCancellationRequest, error) {
 	if err := continuation.Validate(); err != nil {
 		return WaitingSubtreeCancellationRequest{}, fmt.Errorf("runs: waiting subtree continuation: %w", err)
-	}
-	if strings.TrimSpace(reason) == "" || reason != strings.TrimSpace(reason) {
-		return WaitingSubtreeCancellationRequest{}, errors.New("runs: waiting subtree reason is required without surrounding whitespace")
 	}
 	for index, member := range continuation.Members {
 		if member.MemberID != targetMemberID {
@@ -40,7 +34,7 @@ func newWaitingSubtreeCancellationRequest(
 		if member.ParentRunID.IsZero() {
 			return WaitingSubtreeCancellationRequest{}, errors.New("runs: waiting subtree target is the root member")
 		}
-		return WaitingSubtreeCancellationRequest{continuation: continuation.Clone(), targetIndex: index, reason: reason}, nil
+		return WaitingSubtreeCancellationRequest{continuation: continuation.Clone(), targetIndex: index}, nil
 	}
 	return WaitingSubtreeCancellationRequest{}, errors.New("runs: waiting subtree target is absent from the continuation")
 }
@@ -53,7 +47,6 @@ func (w WaitingSubtreeCancellationRequest) Target() (identity.RunID, string) {
 	member := w.continuation.Members[w.targetIndex]
 	return member.RunID, member.MemberID
 }
-func (w WaitingSubtreeCancellationRequest) Reason() string { return w.reason }
 
 func NewExecutionContinuation(draft ExecutionContinuation) (ExecutionContinuation, error) {
 	continuation := draft.Clone()

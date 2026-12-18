@@ -2,6 +2,7 @@ export const en: Record<string, string> = {
   "output.byteRange": "Byte range [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",
   "output.details": "Output details",
+  "output.caption": "Output",
   "output.partial": "Later excerpt of the output",
   "output.running": "Command was running when captured",
   "output.incomplete": "Output recording is incomplete.",
