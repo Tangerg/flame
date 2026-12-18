@@ -238,7 +238,8 @@ export function TaskOverview() {
     copyLabel,
   );
   const canCopy =
-    session && (root.runId || goal || steps.length || requests.length || failures.length);
+    !!session &&
+    (!!root.runId || !!goal || steps.length > 0 || requests.length > 0 || failures.length > 0);
   const folder = session?.workspace;
   const latestFinishedRun =
     session && root.runId && root.status === "finished"
