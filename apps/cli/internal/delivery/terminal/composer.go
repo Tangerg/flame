@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/program"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -274,7 +275,11 @@ func editorDraft(editor *base.Editor) (workbench.Draft, error) {
 		// A missing position already opens at the end, including in older records.
 		return draft, nil
 	}
-	draft.Selection = &workbench.DraftSelection{Anchor: workbench.DraftPoint(anchor), Cursor: workbench.DraftPoint(cursor)}
+	draft.Selection = &workbench.DraftSelection{
+		Anchor:       workbench.DraftPoint(anchor),
+		Cursor:       workbench.DraftPoint(cursor),
+		PreferRowEnd: snapshot.Affinity == text.Backward,
+	}
 	return draft, nil
 }
 
@@ -296,7 +301,11 @@ func restoreDraftSelection(editor *base.Editor, selection *workbench.DraftSelect
 		editor.SetCursor(base.Caret(selection.Anchor))
 		editor.Anchor()
 	}
-	editor.SetCursor(base.Caret(selection.Cursor))
+	affinity := text.Forward
+	if selection.PreferRowEnd {
+		affinity = text.Backward
+	}
+	editor.SetCursorWithAffinity(base.Caret(selection.Cursor), affinity)
 }
 
 func (c *promptComposer) persistDraft() error {

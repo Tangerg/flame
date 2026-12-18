@@ -289,9 +289,13 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	if entry != nil {
 		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() {
 			alternate = readerOutput
-			if tool.running() || tool.retainedCommand() != nil {
+			// Inspecting a pending command starts on its arguments. A request
+			// to follow output stays there while approval is in flight.
+			if tool.running() && !tool.rows[0].awaitingApproval || tool.retainedCommand() != nil {
 				mode = readerOutput
 			}
+		} else if mode == readerOutput {
+			mode = readerRendered
 		}
 	}
 	target := entry.readerTarget(a.transcript.readerWidth(), mode)

@@ -80,8 +80,10 @@ discards work from a retired observation when the user switches Sessions.
   commits it without mixing undo histories.
   Workbench session drafts and stashes store the selection anchor and caret
   as logical lines and UTF-8 byte offsets within each line, including inline
-  labels. A missing position means the end of the prompt. Earlier clients
-  reject stores containing a `selection` field they do not recognize.
+  labels. At a shared soft-wrap offset, `preferRowEnd` keeps the caret on the
+  earlier row when there is space for it. A missing flag uses the next row.
+  A missing position means the end of the prompt. Earlier clients reject
+  stores containing unknown `selection` or `preferRowEnd` fields.
   Session activation saves position changes but transfers only edited content
   when typing continues during navigation. A detached Oolong editor retains
   undo and redo for the same draft in this process. Restarting, merging

@@ -165,6 +165,9 @@ func newTerminalAppearance(loop *program.Runtime) (terminalAppearance, error) {
 		return terminalAppearance{}, fmt.Errorf("terminal appearance: %w", err)
 	}
 	theme := kit.Suited(ground)
+	if loop.Environment().Color() == grid.NoColor {
+		theme.Selection = grid.Style{Attr: grid.Reverse}
+	}
 	theme.Accent.FG = flameOrange
 	if ground.Light() {
 		theme.Accent.FG = grid.RGBColor(175, 62, 12)
