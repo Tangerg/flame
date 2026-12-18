@@ -42,9 +42,9 @@ export function WorkingDirectoryDialog() {
   const { target } = selection;
   const inspecting = target.kind === "inspect";
   const project = projects.data?.find(({ id }) => id === target.projectId);
-  const projectName = target.projectId
-    ? (project?.name ?? t(projects.isPending ? "common.loading" : "projects.unknown"))
-    : t("projects.move.none");
+  const projectName =
+    target.projectId &&
+    (project?.name ?? t(projects.isPending ? "common.loading" : "projects.unknown"));
   const browse = async () => {
     const current = directoryAccess.selection();
     if (current?.owner !== selection.owner || current.busy) return;
@@ -113,8 +113,8 @@ export function WorkingDirectoryDialog() {
           label={t("session.environment.label")}
           styles={[styles.context, type.uiSm]}
         >
-          <bdi>{projectName}</bdi>
-          {" · "}
+          {projectName && <bdi>{projectName}</bdi>}
+          {projectName && " · "}
           <RuntimeLocation endpoint={selection.endpoint} onThisComputer={selection.canBrowse} />
         </ScrollRegion>
       }

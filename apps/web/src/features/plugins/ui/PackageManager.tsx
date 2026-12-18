@@ -98,6 +98,8 @@ const styles = stylex.create({
   installedList: { "--disclosure-row-padding": space.s1_5 },
   releaseSummary: {
     display: "flex",
+    flex: "1 1 auto",
+    minInlineSize: 0,
     flexWrap: "wrap",
     alignItems: "center",
     columnGap: layout.contentGap,

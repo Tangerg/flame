@@ -131,12 +131,9 @@ export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
   const hasChildFailure = Boolean(
     session && unreadChildFailures(session, childFailureReads).length,
   );
-  const waiting = useCurrentRootMaterial().status === "waiting";
-  const { isCurrent } = usePendingRunInputs();
-  const attention = (waiting && isCurrent) || hasChildFailure;
   const open = dock.open && dock.activeViewId === TASK_OVERVIEW_ID;
   const title = t("taskOverview.title");
-  const label = attention ? `${title} · ${t("workIndex.section.pending")}` : title;
+  const label = hasChildFailure ? `${title} · ${t("workIndex.section.pending")}` : title;
   return (
     <Tooltip.Button
       placement="bottom"
@@ -153,7 +150,8 @@ export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
       {...stylex.props(styles.trigger)}
     >
       <Icon name={TASK_OVERVIEW_ICON} size="md" />
-      {attention && (
+      {/* The header's run status already says when the turn waits. */}
+      {hasChildFailure && (
         <StatusDot tone="waiting" className={stylex.props(styles.attention).className} />
       )}
     </Tooltip.Button>

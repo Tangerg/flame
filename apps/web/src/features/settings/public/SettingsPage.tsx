@@ -82,14 +82,10 @@ export function SettingsPage() {
         }),
         terms: [
           labelText(p.label, t),
-          ...(p.description ? [t(p.description)] : []),
           ...(p.keywords ?? []).map((keyword) => labelText(keyword, t)),
         ].map((term) => term.toLocaleLowerCase()),
         content: (
-          <SettingsPaneFrame
-            title={labelText(p.label, t)}
-            description={p.description ? t(p.description) : undefined}
-          >
+          <SettingsPaneFrame title={labelText(p.label, t)}>
             <PluginBoundary plugin={`settings:${p.id}`} label={labelText(p.label, t)}>
               <Suspense fallback={<SkeletonList count={4} label={t("common.loading")} />}>
                 <p.component />
@@ -193,21 +189,13 @@ export function SettingsPage() {
   );
 }
 
-function SettingsPaneFrame({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: ReactNode;
-  children: ReactNode;
-}) {
+function SettingsPaneFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <HeadingLevel value={1}>
       <Panel
         label={title}
         className={stylex.props(sp.frame).className}
-        header={<PanelHeader title={title} description={description} />}
+        header={<PanelHeader title={title} />}
       >
         <div {...stylex.props(sp.body)}>{children}</div>
       </Panel>

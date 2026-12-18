@@ -24,7 +24,7 @@ import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { failureMessage } from "@/lib/diagnostics";
-import { basename, splitFilePath } from "@/lib/path";
+import { splitFilePath } from "@/lib/path";
 
 const FILE_LIMIT = 12;
 const RECENT_SESSIONS = 5;
@@ -33,7 +33,8 @@ const styles = stylex.create({
     display: "grid",
     gap: space.s0_5,
     paddingInline: space.s2,
-    paddingBlockEnd: space.s2,
+    // The status region stays mounted so its updates are announced; it takes room only when it speaks.
+    paddingBlockEnd: { default: 0, ":has(> :not(:empty))": space.s2 },
     color: color.muted,
   },
   row: {
@@ -65,7 +66,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   const agent = useAgent();
   const { messages } = useNotifications();
   const descriptionId = useId();
-  const { connection, endpoint } = runtime;
+  const { connection } = runtime;
   const generation = useSyncExternalStore(
     connection.subscribeConnection,
     connection.connectionGeneration,
@@ -146,8 +147,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
 
   const sessionItems = catalog
     ? catalog.matches(term, RECENT_SESSIONS).map((session) => {
-        const project =
-          session.project ?? t(session.projectId ? "projects.unknown" : "projects.move.none");
+        const project = session.project ?? (session.projectId ? t("projects.unknown") : undefined);
         const exactTime =
           `${formatDay(locale, session.time)} ${formatClock(locale, session.time, "second")}`.trim();
         return {
@@ -169,7 +169,8 @@ export function useWorkbenchSearch(open: boolean, query: string) {
                 title={session.path}
                 {...stylex.props(styles.detail, type.uiXs, vocab.truncate)}
               >
-                {project} · <bdi>{session.workspace}</bdi>
+                {project && `${project} · `}
+                <bdi>{session.workspace}</bdi>
               </span>
             </span>
           ),
@@ -188,11 +189,6 @@ export function useWorkbenchSearch(open: boolean, query: string) {
       </span>
     ),
   }));
-  const address = generation?.endpoint ?? endpoint.currentRuntimeEndpoint();
-  const trusted = endpoint.trustedRuntime();
-  const runtimeLabel = trusted?.endpoint === address ? trusted.name : address;
-  const projectLabel = projects.data?.find((project) => project.id === active?.projectId)?.name;
-  const folderLabel = cwd && [projectLabel, basename(cwd)].filter(Boolean).join(" · ");
   const outcomes = !available
     ? t("runtime.connection.unavailable")
     : sessions.isError
@@ -215,15 +211,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     files: { key: "files", label: t("workbenchSearch.files"), items: fileItems },
     notice: (
       <div {...stylex.props(styles.notice, type.uiXs)}>
-        <div id={descriptionId}>
-          {t("workbenchSearch.runtimeScope", { runtime: runtimeLabel })}
-          {" · "}
-          <span title={cwd}>
-            {folderLabel
-              ? t("workbenchSearch.fileScope", { folder: folderLabel })
-              : t("workbenchSearch.noWorkspace")}
-          </span>
-        </div>
+        {!cwd && term && <div id={descriptionId}>{t("workbenchSearch.noWorkspace")}</div>}
         <div role="status">{outcomes ?? (pending ? t("common.loading") : null)}</div>
       </div>
     ),
