@@ -7,6 +7,7 @@ export const WELL_SURFACE = stylex.create({
     paddingInline: space.s3,
     paddingBlock: space.s2_5,
     fontFamily: font.mono,
+    fontVariantLigatures: "none",
     lineHeight: leading.relaxed,
   },
 });

@@ -32,6 +32,7 @@ import {
   InlineToolResult,
   ToolActivitySummary,
   ToolStatusMarks,
+  useToolPathRoot,
 } from "@/features/chat/public/tools/rendering";
 import { type TurnResults } from "@/features/chat/message/application/turnResults";
 
@@ -100,6 +101,7 @@ function TurnResultsDetails({
   sessionId: string;
 }) {
   const t = useT();
+  const pathRoot = useToolPathRoot();
   const workspace = useWorkspace();
   const openSource = useOpenReferenceSource();
   const diffViews = useWorkspaceViews().filter(({ material }) => material === "diff");
@@ -185,7 +187,7 @@ function TurnResultsDetails({
         <PanelSection title={t("agent.turnResults.activity")}>
           <RecordGroup variant="list">
             {results.activity.map((tool) => {
-              const { label, detail } = toolIntent(t, tool);
+              const { label, detail } = toolIntent(t, tool, pathRoot);
               const subject = tool.command && tool.fnKind === "prose" ? undefined : detail;
               const exit = toolMetaItems(t, tool).find(({ id }) => id === "exit");
               return (

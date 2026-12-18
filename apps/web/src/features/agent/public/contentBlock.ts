@@ -36,7 +36,13 @@ interface ContentBlockMap {
   };
   image: { kind: "image"; mime: string; data: string; itemId?: string };
   reference: { kind: "reference"; label: string; text: string; itemId?: string };
-  reasoning: { kind: "reasoning"; itemId: string; text: string; status: BlockStatus };
+  reasoning: {
+    kind: "reasoning";
+    itemId: string;
+    text: string;
+    status: BlockStatus;
+    startedAt: string;
+  };
   tool: { kind: "tool"; itemId: string };
   question: {
     kind: "question";

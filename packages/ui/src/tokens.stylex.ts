@@ -176,7 +176,11 @@ export const type = stylex.create({
 
 export const face = stylex.create({
   text: { fontFamily: "var(--font-sans)" },
-  mono: { fontFamily: "var(--font-mono)", letterSpacing: 0 },
+  mono: {
+    fontFamily: "var(--font-mono)",
+    letterSpacing: 0,
+    fontVariantLigatures: "none",
+  },
 });
 
 // Row padding reads this so a list without a visible card can narrow it (see RecordGroup).

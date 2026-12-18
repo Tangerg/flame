@@ -87,6 +87,7 @@ const styles = stylex.create({
     minHeight: 0,
     maxHeight: "min(36rem, 80dvh)",
     fontFamily: font.mono,
+    fontVariantLigatures: "none",
     lineHeight: leading.relaxed,
   },
   caption: {
@@ -138,6 +139,7 @@ const styles = stylex.create({
     paddingBlockStart: `calc(${space.s1} - ${SOURCE_EDGE})`,
     paddingBlockEnd: `calc(${space.s4} - ${SOURCE_EDGE})`,
     fontFamily: font.mono,
+    fontVariantLigatures: "none",
     lineHeight: leading.relaxed,
   },
 });

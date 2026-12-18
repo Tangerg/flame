@@ -266,7 +266,7 @@ export function foldReasoning(
     state,
     item,
     (b) => b.kind === "reasoning" && b.itemId === item.id,
-    () => ({ kind: "reasoning", itemId: item.id, text, status }),
+    () => ({ kind: "reasoning", itemId: item.id, text, status, startedAt: item.createdAt }),
     (b) => (b.kind === "reasoning" ? { ...b, text: text || b.text, status } : b),
   );
 }

@@ -58,21 +58,26 @@ function recordedPath(path: string, workspacePath?: string): string {
   return (prefix && clean.startsWith(prefix) ? clean.slice(prefix.length) : clean) || path;
 }
 
-export function toolIntent(t: Translate, tool: ToolCall): ToolIntent {
-  const changes = appliedPatchChanges(tool);
-  const count = changes?.length ?? 0;
-  if (count > 1) return { label: { kind: "prose", value: t("tool.done.changedFiles", { count }) } };
-  const file = changes?.[0];
-  if (file)
+export function toolIntent(t: Translate, tool: ToolCall, workspacePath?: string): ToolIntent {
+  const changed = recordedChangedPaths(tool, workspacePath);
+  if (changed.length > 1) {
+    const value = t("tool.done.changedFiles", { count: changed.length });
+    return { label: { kind: "prose", value } };
+  }
+  if (changed[0] !== undefined)
     return {
       label: { kind: "prose", value: t("tool.done.changedPath") },
-      detail: { kind: "path", value: file.path },
+      detail: { kind: "path", value: changed[0] },
     };
   const tense = tool.status === "running" ? "doing" : tool.status === "ok" ? "done" : "action";
   const command = text(tool.command);
   const described = command !== undefined && tool.fn !== command.value;
   const argument: ToolDetail | undefined =
-    tool.fn === tool.name ? undefined : { kind: tool.fnKind ?? "machine", value: tool.fn };
+    tool.fn === tool.name
+      ? undefined
+      : tool.fnKind === "path"
+        ? { kind: "path", value: recordedPath(tool.fn, workspacePath) }
+        : { kind: tool.fnKind ?? "machine", value: tool.fn };
   const label = described
     ? { kind: "prose" as const, value: tool.fn }
     : toolActionLabel(t, tool, tense);
@@ -81,11 +86,17 @@ export function toolIntent(t: Translate, tool: ToolCall): ToolIntent {
   const detail =
     command ??
     (described ? undefined : argument) ??
-    (failedPatch ? patchRequestDetail(t, parseToolArgs(tool.args)?.patch) : undefined);
+    (failedPatch
+      ? patchRequestDetail(t, parseToolArgs(tool.args)?.patch, workspacePath)
+      : undefined);
   return detail && detail.value === label.value ? { label } : { label, detail };
 }
 
-function patchRequestDetail(t: Translate, patch: unknown): ToolDetail | undefined {
+function patchRequestDetail(
+  t: Translate,
+  patch: unknown,
+  workspacePath?: string,
+): ToolDetail | undefined {
   if (typeof patch !== "string" || patch === "") return undefined;
   // Interpret the requested targets for display without promoting them to recorded changes.
   let files;
@@ -98,7 +109,7 @@ function patchRequestDetail(t: Translate, patch: unknown): ToolDetail | undefine
   }
   if (files.length > 1) return { kind: "prose", value: t("tool.meta.files", { count: files.length }) };
   const path = files[0]?.name;
-  return path ? { kind: "path", value: path } : undefined;
+  return path ? { kind: "path", value: recordedPath(path, workspacePath) } : undefined;
 }
 
 export function toolMetaItems(t: Translate, tool: ToolCall): ToolMetaItem[] {

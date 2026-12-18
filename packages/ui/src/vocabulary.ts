@@ -26,7 +26,11 @@ export const vocab = stylex.create({
   wrapText: { whiteSpace: "pre-wrap", overflowWrap: "break-word" },
   pretty: { textWrap: "pretty" },
   figures: { fontVariantNumeric: "tabular-nums" },
-  mono: { fontFamily: font.mono, "::placeholder": { fontFamily: font.sans } },
+  mono: {
+    fontFamily: font.mono,
+    fontVariantLigatures: "none",
+    "::placeholder": { fontFamily: font.sans },
+  },
   // A text area grows with its content up to a reading height, then scrolls.
   autosize: {
     resize: "vertical",
