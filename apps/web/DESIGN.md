@@ -132,7 +132,8 @@ A selection copies visible text. Follow the [UI selection rules](../../packages/
 Check cross-message selection in the native WebKit host. Controls, gutters
 and paragraph gaps must stay clear. Keep actions reachable by keyboard and
 touch without shifting adjacent text. Editing or regenerating waits for the
-relevant Run to settle.
+relevant Run to settle. A Run stopped before its answer still offers
+regenerate on its last row.
 
 ## Authoring and decisions
 

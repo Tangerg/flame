@@ -13,7 +13,6 @@ function MessageCopyButton() {
 
   return (
     <CopyButton
-      data-message-copy=""
       material={text}
       label={t("msgActions.copy")}
       copiedLabel={t("common.copied")}
