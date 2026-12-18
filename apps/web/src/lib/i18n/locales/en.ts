@@ -599,7 +599,6 @@ export const en = {
   "agent.steer.retired":
     "Task history unavailable. Delivery to the model is unconfirmed.",
   "agent.run.modelCallLimit": "Model call limit {{limit}}",
-  "agent.steer.applied": "Delivered to the model",
   "agent.steer.notApplied": "The task ended before the model received these instructions.",
   "agent.acceptedRunRetired": "The accepted run is no longer available.",
   "agent.synchronizationIncomplete":
@@ -762,7 +761,7 @@ export const en = {
   "agent.unresolved.causes.runtimeFailure": "When the Runtime failed",
   "agent.unresolved.reason": "Runtime diagnostic",
   "agent.unresolved.output": "Observed output (outcome unconfirmed)",
-  "agent.runOutcome.canceled": "Canceled",
+  "agent.runOutcome.canceled": "Stopped",
   "agent.runOutcome.failed": "Request failed",
   "agent.runOutcome.ended": "Run ended",
   "agent.runOutcome.sourceUnavailable": "Couldn’t find the details of this run in the conversation.",

@@ -6,14 +6,14 @@ import { useT } from "@/lib/i18n/index";
 import { type SteerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
 const styles = stylex.create({ text: { overflowWrap: "anywhere", whiteSpace: "normal" } });
 
+// Applied input is simply the user message in the transcript; only other deliveries need a word.
 const LABELS = {
   pending: "agent.steer.pending",
   unknown: "agent.command.unknown",
   accepted: "agent.steer.accepted",
-  applied: "agent.steer.applied",
   notApplied: "agent.steer.notApplied",
   retired: "agent.steer.retired",
-} as const satisfies Record<SteerInputFeedback, string>;
+} as const satisfies Record<Exclude<SteerInputFeedback, "applied">, string>;
 
 export function SteerInputStatus({
   feedback,
@@ -25,7 +25,7 @@ export function SteerInputStatus({
   const agentAccess = useAgent();
 
   const t = useT();
-  if (!feedback) return null;
+  if (!feedback || feedback === "applied") return null;
   return (
     <>
       <Chip {...stylex.props(styles.text)}>{t(LABELS[feedback])}</Chip>

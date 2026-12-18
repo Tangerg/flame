@@ -13,14 +13,15 @@ import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex
 import { UnresolvedRunEffects } from "@/features/chat/message/ui/UnresolvedRunEffects";
 const ro = stylex.create({
   frame: { marginTop: space.s4, display: "flex", flexDirection: "column", gap: space.s3 },
+  // The activity line's mark box and gap, so the outcome shares the text edge of the rows above it.
   line: {
     display: "flex",
     minWidth: 0,
     alignItems: "flex-start",
-    // TranscriptMark's gap, so stacked quiet lines share one text edge.
-    gap: space.s1_5,
+    gap: space.s2,
     color: color.foregroundFaint,
   },
+  mark: { width: space.s4, justifyContent: "center" },
   text: {
     minWidth: 0,
     whiteSpace: "pre-wrap",
@@ -117,9 +118,9 @@ export function RootRunOutcome({
         </Alert>
       )}
       {canceled && (
-        <div {...stylex.props(ro.line, typeStep.uiSm)}>
-          <span {...stylex.props(vocab.hold, vocab.firstLine)}>
-            <Icon glyph={Stop} size="xs" />
+        <div {...stylex.props(ro.line, typeStep.uiMd)}>
+          <span {...stylex.props(vocab.hold, vocab.firstLine, ro.mark)}>
+            <Icon glyph={Stop} size="md" />
           </span>
           <span id={reasonId} {...stylex.props(ro.text)}>
             <span>{t("agent.runOutcome.canceled")}</span>

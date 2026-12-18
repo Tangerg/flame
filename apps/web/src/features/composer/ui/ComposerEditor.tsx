@@ -237,7 +237,16 @@ function MenuPlacement({
         const range = selection.getRangeAt(0).cloneRange();
         const start = selection.anchorOffset - tokenLength;
         if (node.nodeType === Node.TEXT_NODE && start >= 0) range.setStart(node, start);
-        return range.getClientRects()[0] ?? range.getBoundingClientRect();
+        const token = range.getClientRects()[0] ?? range.getBoundingClientRect();
+        // Follow the token across but open beyond the composer's edge, not over its frame.
+        const surface = editorRoot.closest('[data-slot="composer-root"]')?.getBoundingClientRect();
+        if (!surface || surface.top > token.top) return token;
+        return DOMRect.fromRect({
+          x: token.left,
+          y: surface.top,
+          width: token.width,
+          height: token.bottom - surface.top,
+        });
       },
     }),
     [anchor, editorRoot, tokenLength],

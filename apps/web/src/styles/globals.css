@@ -968,9 +968,10 @@ body,
 }
 
 @media (hover: hover) and (pointer: fine) {
-  /* Keep the action row in flow so revealing it cannot move the reading position. */
+  /* Keep the action row in flow so revealing it cannot move the reading position. The leading
+     action (copy, or regenerate for a reply that ended without text) stays in view. */
   [data-slot="latest-reply-actions"]:not(:has([aria-pressed="true"]))
-    button:not([data-message-copy]) {
+    button:not([data-slot="latest-reply-actions"] > :first-child) {
     opacity: var(--reveal, 1);
     pointer-events: var(--reveal-events, auto);
   }
@@ -1125,9 +1126,11 @@ body,
   }
 }
 
+/* A wide diagram shrinks to the column only while its labels stay legible, then scrolls. */
 [data-slot="mermaid-stage"] svg {
   height: auto;
   max-width: 100%;
+  min-width: calc(var(--diagram-width, 0px) * 0.8);
   margin-inline: auto;
 }
 [data-slot="mermaid-full"] svg {

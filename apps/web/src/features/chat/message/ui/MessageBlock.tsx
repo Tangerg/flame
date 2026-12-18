@@ -290,17 +290,18 @@ function MessageBlockInner({
     acceptedActionMaterialization,
     visibleMaterialGeneration,
   );
-  const actionsVisibility =
-    msg.phase === "commentary"
-      ? "absent"
-      : messageActionsVisibility({
-          materialization: actionMaterialization,
-          isRunning,
-          isLast,
-        });
+  const terminalRun = row.terminalRun;
+  // A Run stopped or failed before its answer ends on commentary, which then needs the reply actions.
+  const closesReply = msg.phase !== "commentary" || terminalRun !== undefined;
+  const actionsVisibility = closesReply
+    ? messageActionsVisibility({
+        materialization: actionMaterialization,
+        isRunning,
+        isLast,
+      })
+    : "absent";
 
   const focusReclaim = useStreamFocusReclaim(columnRef);
-  const terminalRun = row.terminalRun;
   const submittedMessage = terminalRun?.submittedMessage;
   const footer = (
     <>
@@ -398,12 +399,12 @@ function MessageBlockInner({
         owner={visibleMaterialOwner}
         generation={visibleMaterialGeneration}
       >
-        {msg.phase === "commentary" ? (
-          messageColumn
-        ) : (
+        {closesReply ? (
           <MessageContextMenu msg={msg} label={roleLabel}>
             {messageColumn}
           </MessageContextMenu>
+        ) : (
+          messageColumn
         )}
         {footer}
       </MessageVisibleMaterialProvider>

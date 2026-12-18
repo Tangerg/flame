@@ -14,10 +14,11 @@ import {
   useCopy,
   vocab,
 } from "@flame/ui";
-import { space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { fmtTokens } from "@/lib/format";
 import { Icon } from "@/ui/index";
+import { type IconName } from "@/ui/icons/index";
 import { DataError } from "@/ui/atoms/data-error";
 import { StatusDot } from "@/ui/atoms/status-dot";
 import { Slot } from "@/extensions/host/Slot";
@@ -45,6 +46,7 @@ import {
   useEarlierHistoryCursor,
 } from "@/features/agent/public/conversation";
 import { useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
+import { type PlanStep } from "@/features/agent/public/sessionView";
 import { useContextUsage } from "@/features/chat/public/contextUsage";
 import { ImageBlock, ReferenceBlock } from "@/features/chat/public/message/rendering";
 import { delegatedRunSummary } from "@/features/chat/public/message/subagents";
@@ -106,15 +108,19 @@ const styles = stylex.create({
     margin: 0,
   },
   usageValue: { margin: 0, minInlineSize: 0, overflowWrap: "anywhere" },
-  step: {
-    display: "flex",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: space.s2,
-    overflowWrap: "anywhere",
-  },
+  step: { display: "flex", alignItems: "flex-start", gap: space.s2, overflowWrap: "anywhere" },
+  stepDone: { color: color.muted },
+  stepMark: { color: color.muted },
+  stepMarkActive: { color: color.accentSoftForeground },
   text: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
+
+// The plan reader's marks, so one Plan reads the same above the draft and in the overview.
+const STEP_MARKS = {
+  done: "circle-check",
+  active: "circle-dot",
+  pending: "circle",
+} as const satisfies Record<PlanStep["status"], IconName>;
 
 export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
   const t = useT();
@@ -232,7 +238,8 @@ export function TaskOverview() {
     copyLabel,
   );
   const canCopy =
-    session && (root.runId || goal || steps.length || requests.length || failures.length);
+    !!session &&
+    (!!root.runId || !!goal || steps.length > 0 || requests.length > 0 || failures.length > 0);
   const folder = session?.workspace;
   const latestFinishedRun =
     session && root.runId && root.status === "finished"
@@ -358,11 +365,22 @@ export function TaskOverview() {
           {steps.length > 0 && (
             <ul {...stylex.props(styles.steps)}>
               {steps.map((step) => (
-                <li key={step.id} {...stylex.props(styles.step)}>
-                  <bdi>{step.text}</bdi>
-                  <span {...stylex.props(typeStep.uiSm, vocab.muted, vocab.hold)}>
-                    {t(`taskOverview.step.${step.status}`)}
+                <li
+                  key={step.id}
+                  {...stylex.props(styles.step, step.status === "done" && styles.stepDone)}
+                >
+                  <span
+                    role="img"
+                    aria-label={t(`taskOverview.step.${step.status}`)}
+                    {...stylex.props(
+                      vocab.firstLine,
+                      styles.stepMark,
+                      step.status === "active" && styles.stepMarkActive,
+                    )}
+                  >
+                    <Icon name={STEP_MARKS[step.status]} size="md" />
                   </span>
+                  <bdi>{step.text}</bdi>
                 </li>
               ))}
             </ul>
