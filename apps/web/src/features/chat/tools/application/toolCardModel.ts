@@ -27,8 +27,8 @@ function hasDetails(tool: ToolCall): boolean {
   return tool.status !== "running" || Boolean(tool.result);
 }
 
-export function toolCardModel(t: Translate, tool: ToolCall): ToolCardModel {
-  const intent = toolIntent(t, tool);
+export function toolCardModel(t: Translate, tool: ToolCall, workspacePath?: string): ToolCardModel {
+  const intent = toolIntent(t, tool, workspacePath);
   const metaItems = toolMetaItems(t, tool);
   return {
     status: tool.status,

@@ -6,6 +6,8 @@ import { Loader } from "@/ui/index";
 import { ReadingList } from "@flame/ui";
 import { AgentActivityDisclosure } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
+import { durationText } from "@/lib/format";
+import { useElapsedMillis } from "@/lib/useElapsedMillis";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
 
@@ -23,9 +25,31 @@ const rb = stylex.create({
 interface Props {
   text: string;
   status: BlockStatus;
+  startedAt: string;
 }
 
-export function ReasoningBlock({ text, status }: Props) {
+const GIST_LIMIT = 240;
+
+// Settled thoughts read as their first line, so a run of them does not repeat one label.
+function reasoningGist(text: string): string | undefined {
+  for (const line of text.slice(0, 2048).split("\n")) {
+    const gist = line
+      .replace(/^\s*(?:#{1,6}|[-*+>]|\d+[.)])\s+/, "")
+      .replace(/\*\*|__|`/g, "")
+      .trim();
+    if (gist) return gist.slice(0, GIST_LIMIT);
+  }
+  return undefined;
+}
+
+function ThinkingElapsed({ startedAt }: { startedAt: string }) {
+  const t = useT();
+  const start = Date.parse(startedAt);
+  const elapsed = useElapsedMillis(Number.isNaN(start) ? null : start);
+  return elapsed >= 1000 ? durationText(t, start, start + elapsed) : null;
+}
+
+export function ReasoningBlock({ text, status, startedAt }: Props) {
   const t = useT();
   const streaming = status === "running";
   const [isOpen, setOpen] = useState(false);
@@ -42,6 +66,8 @@ export function ReasoningBlock({ text, status }: Props) {
       shell="line"
       ink="dim"
       label={streaming ? <Loader text={label} /> : label}
+      detail={streaming ? undefined : reasoningGist(text)}
+      trailing={streaming ? <ThinkingElapsed startedAt={startedAt} /> : undefined}
       open={isOpen}
       onOpenChange={setOpen}
       contentClassName={stylex.props(rb.aside).className}

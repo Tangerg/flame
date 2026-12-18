@@ -232,7 +232,12 @@ export function AgentActivityDisclosure({
   const labelClipped = useClampedText(labelRef, tooltipLabel ?? "");
   const detailElement = detail != null && (
     <span {...stylex.props(styles.detail, vocab.truncate, skin.text)}>
-      {detail}
+      {/* Text in a flex box clips without an ellipsis. */}
+      {typeof detail === "string" ? (
+        <span {...stylex.props(vocab.truncate)}>{detail}</span>
+      ) : (
+        detail
+      )}
     </span>
   );
   return (

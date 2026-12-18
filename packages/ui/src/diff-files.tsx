@@ -74,6 +74,7 @@ const styles = stylex.create({
   directory: {
     color: color.muted,
     fontFamily: font.mono,
+    fontVariantLigatures: "none",
     fontWeight: weight.regular,
     overflowWrap: "anywhere",
     minWidth: 0,

@@ -128,7 +128,14 @@ function renderBlock(
       return renderToolBlock(facts.toolCalls[block.itemId], facts, ctx, inlineRenderer);
 
     case "reasoning":
-      return <ReasoningBlock key={block.itemId} text={block.text} status={block.status} />;
+      return (
+        <ReasoningBlock
+          key={block.itemId}
+          text={block.text}
+          status={block.status}
+          startedAt={block.startedAt}
+        />
+      );
 
     case "question":
       return (

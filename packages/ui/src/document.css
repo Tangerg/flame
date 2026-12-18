@@ -53,6 +53,8 @@
   :where(code, kbd, samp, pre) {
     font-family: var(--font-mono);
     font-size: 1em;
+    /* Code is read character by character; ligatures would show != and -> as other glyphs. */
+    font-variant-ligatures: none;
   }
 
   :where(img, svg, video, canvas, iframe) {
@@ -291,6 +293,9 @@
   overflow-wrap: anywhere;
   line-height: var(--leading-prose);
   text-wrap: pretty;
+  /* Mixed Chinese and Latin text: an opening bracket starts flush, and runs get a hair of space. */
+  text-spacing-trim: trim-start;
+  text-autospace: normal;
 }
 :where([data-prose]) :where(p) {
   margin: 0;
@@ -615,6 +620,7 @@
   font-family: var(--font-mono);
   font-size: var(--fs-code);
   letter-spacing: 0;
+  font-variant-ligatures: none;
 }
 :where([data-slot="file-reference"]) {
   -webkit-user-select: text;

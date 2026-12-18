@@ -17,6 +17,7 @@ import { activityLine, AgentActivityBody, ToolText } from "@/ui/agent/index";
 import { compactFilePathOverflows } from "@/ui/atoms/file-path";
 import { color, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { toolMetaInk } from "@/features/chat/tools/ui/toolMetaInk";
+import { useToolPathRoot } from "@/features/chat/tools/ui/toolPathRoot";
 import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import {
   ToolActionFailureLine,
@@ -124,7 +125,7 @@ function MemberSummary({
 
 export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
   const t = useT();
-  const model = toolCardModel(t, tool);
+  const model = toolCardModel(t, tool, useToolPathRoot());
 
   const summaryId = useId();
   const { controls: actions, feedback } = useToolRowActions(tool, summaryId);
