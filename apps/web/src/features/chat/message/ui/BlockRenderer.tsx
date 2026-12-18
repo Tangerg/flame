@@ -42,6 +42,7 @@ import { DelegatedRunLink } from "@/features/chat/message/ui/DelegatedRunLink";
 import { NarrativeWave } from "@/features/chat/message/ui/NarrativeWave";
 import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
 import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
+import { SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
@@ -194,6 +195,8 @@ function renderUnit(
   return renderBlock(unit.block, unit.index, facts, ctx, inlineRenderer, imageNumber);
 }
 
+const SETTLED_APPROVAL_SELECTOR = `[data-slot="${SETTLED_APPROVAL_SLOT}"]`;
+
 const standingTool = (name: string) =>
   lookupExtensionByKey(TOOL_STANDING_SURFACE, name) !== undefined;
 
@@ -270,9 +273,12 @@ export function renderMessageBlocks(
       message.role === "assistant" &&
       unit.kind === "block" &&
       (unit.block.kind === "text" || (unit.block.kind === "reasoning" && !previous));
+    // Approval controls and the focus they hand back to the settled row hold
+    // no reader state, so they must not keep the process from folding.
     const activity =
       unit.kind === "toolGroup" ||
       (unit.kind === "block" &&
+        !unit.approval &&
         (unit.block.kind === "reasoning" ||
           (unit.block.kind === "tool" && !standaloneResults.has(unit.block.itemId))));
     return (
@@ -283,7 +289,10 @@ export function renderMessageBlocks(
         onFocusCapture={
           activity
             ? (event) => {
-                if (event.nativeEvent.composedPath().includes(event.currentTarget))
+                if (
+                  event.nativeEvent.composedPath().includes(event.currentTarget) &&
+                  !event.target.matches(SETTLED_APPROVAL_SELECTOR)
+                )
                   retainActivity(anchor);
               }
             : undefined

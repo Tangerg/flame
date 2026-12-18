@@ -138,9 +138,8 @@ export function useToolRowActions(tool: ToolCall, summaryId: string) {
   };
 
   const controls = actions.map((action) => (
-    <Tooltip>
+    <Tooltip key={action.id}>
       <Button
-        key={action.id}
         data-reveal="hover"
         aria-label={labelText(action.title, t)}
         aria-describedby={summaryId}
@@ -166,9 +165,8 @@ export function useToolRowActions(tool: ToolCall, summaryId: string) {
   ));
   if (opener) {
     controls.push(
-      <Tooltip>
+      <Tooltip key="open-view">
         <Button
-          key="open-view"
           data-reveal="hover"
           data-slot="tool-open-view"
           aria-label={labelText(opener.label(tool), t)}
