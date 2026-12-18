@@ -14,7 +14,9 @@ const styles = stylex.create({
     "@layer components": {
       opacity: 1,
       height: "var(--collapsible-panel-height)",
-      overflow: "clip",
+      // Only the animated axis clips, so rows inside can still bleed their fills sideways.
+      overflowX: "visible",
+      overflowY: "clip",
       transition: {
         default:
           "height 200ms var(--ease-out-quad), opacity 200ms var(--ease-out)",

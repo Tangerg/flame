@@ -236,7 +236,8 @@ const styles = stylex.create({
   },
   activeClose: {
     visibility: {
-      default: "visible",
+      // Inherit so a hidden workspace (behind Settings) keeps the close hidden too.
+      default: "inherit",
       ":is([data-dock-sort-handle]:focus ~ *)": "hidden",
     },
   },

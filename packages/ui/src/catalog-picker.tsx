@@ -136,13 +136,15 @@ const styles = stylex.create({
     flexDirection: "column",
     flexShrink: 0,
     gap: space.s0_5,
+    // A heading sits closer to its own options than to the group above.
+    marginBlockStart: { default: null, ":not(:first-child)": space.s2 },
   },
   groupLabel: {
     display: "flex",
     alignItems: "center",
     gap: space.s2,
     paddingInline: space.s2,
-    paddingBlock: `${space.s1_5} ${space.s1}`,
+    paddingBlock: `${space.s1_5} ${space.s0_5}`,
     color: color.foregroundFaint,
     fontWeight: weight.medium,
     userSelect: "none",

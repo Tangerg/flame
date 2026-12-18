@@ -14,7 +14,7 @@ export const reveal = stylex.create({
   },
   pointerAffordance: {
     opacity: { default: "var(--reveal-pointer, 1)", "@media (hover: none)": 1 },
-    visibility: { default: "var(--reveal-visibility, visible)", "@media (hover: none)": "visible" },
+    visibility: { default: "var(--reveal-visibility, visible)", "@media (hover: none)": "inherit" },
   },
   displaced: {
     opacity: { default: "var(--rest, 1)", "@media (hover: none)": 0 },

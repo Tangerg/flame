@@ -226,6 +226,14 @@
   outline: none;
 }
 
+/* A borderless record list bleeds into the gutter for row fills; a disclosure row has none,
+   so it takes the inset back to keep its mark and text on the column edge. */
+@layer components {
+  :where([data-slot="record-list"] > [data-slot="disclosure"]) {
+    padding-inline: var(--layout-row-inset);
+  }
+}
+
 /* Legend can retain an inline min-width measured while a hidden list returns.
    Rows must still wrap to the current viewport when it narrows. */
 .reading-list-content > :has([data-reading-key]) {
