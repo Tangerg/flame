@@ -1147,7 +1147,7 @@ body,
 @media (hover: none) {
   [data-reveal="hover"] {
     opacity: 1;
-    visibility: visible;
+    visibility: inherit;
     pointer-events: auto;
   }
   [data-reveal="rest"] {

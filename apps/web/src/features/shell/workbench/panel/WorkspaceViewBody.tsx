@@ -45,6 +45,13 @@ interface Props {
 }
 
 const styles = stylex.create({
+  // Keep a Panel's gutters so the placeholder starts where the view's content will.
+  pending: {
+    paddingInline: {
+      default: layout.pageGutter,
+      "@container (max-width: 600px)": layout.compactGutter,
+    },
+  },
   viewport: {
     display: "flex",
     flex: 1,
@@ -221,7 +228,7 @@ export function WorkspaceViewBody({
   );
   useImperativeHandle(ref, () => element.current!, []);
   const waiting = (
-    <div data-surface-pending="">
+    <div data-surface-pending="" {...stylex.props(styles.pending)}>
       <SkeletonList count={6} label={t("common.loading")} />
     </div>
   );

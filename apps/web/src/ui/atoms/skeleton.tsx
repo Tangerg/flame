@@ -27,7 +27,6 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: space.s2,
-    paddingInline: space.s3,
     paddingBlock: space.s2,
   },
   listCompact: {
