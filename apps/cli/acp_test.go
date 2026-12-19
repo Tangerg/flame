@@ -277,7 +277,7 @@ func TestProductionACPAgent(t *testing.T) {
 		cancelACPTurn(t, ctx, turn)
 		receiveACP(t, ctx, providerStopped)
 
-		checkRun(t, streaming, protocol.RunStatusFinished, runoutcome.Lost)
+		checkRun(t, streaming, protocol.RunStatusFinished, runoutcome.Canceled)
 	})
 	holdPermission.Store(true)
 	scenario("cancel a parked permission", func(t *testing.T, ctx context.Context) {

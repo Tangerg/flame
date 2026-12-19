@@ -349,14 +349,18 @@ func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "x")
 	screen = waitForVisibleTerminalText(t, session, "[stop]", "❯ unfinished text", "enter queue")
 	clickTerminalLabel(t, session, screen, "[stop]")
-	// The provider never acknowledged a result for the dispatched call.
-	waitForVisibleTerminalText(t, session, "lost", "❯ unfinished text", "enter send")
+	waitForVisibleTerminalText(t, session, "canceled", "❯ unfinished text", "enter send")
 	snapshot := readPTYSession(t, connection)
-	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Status != runoutcome.Lost ||
-		snapshot.Runs[0].Outcome.Loss == nil || snapshot.Runs[0].Outcome.Loss.Reason != protocol.LossUnresolvedModelCall {
-		t.Fatalf("expected only the interrupted model call, got %v", snapshot.Runs)
-	}
+	requireSingleCanceledRun(t, snapshot.Runs)
 	quitInteractiveSession(t, session)
+}
+
+func requireSingleCanceledRun(t *testing.T, runs []conversation.Run) {
+	t.Helper()
+	if len(runs) != 1 || runs[0].Status != protocol.RunStatusFinished ||
+		runs[0].Outcome.Status != runoutcome.Canceled || runs[0].Outcome.Loss != nil {
+		t.Fatalf("expected only the canceled run, got %+v", runs)
+	}
 }
 
 func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *testing.T) {
@@ -920,16 +924,17 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 	writeTerminalInput(t, session, "\x18")
 	waitForVisibleTerminalText(t, session, "Stop the current run", "Cancel")
 	writeTerminalInput(t, session, "\x1b[B\r")
-	waitForVisibleTerminalText(t, session, "1 running", "lost", "You · "+other)
+	waitForVisibleTerminalText(t, session, "1 running", "canceled", "You · "+other)
 	stopped, err := connection.GetSession(t.Context(), agents[other])
-	if err != nil || len(stopped.Runs) != 1 || stopped.Runs[0].Outcome.Loss == nil || stopped.Runs[0].Outcome.Loss.Reason != protocol.LossUnresolvedModelCall {
-		t.Fatalf("stopped agent with an in-flight model call = %+v, %v", stopped.Runs, err)
+	if err != nil {
+		t.Fatal(err)
 	}
+	requireSingleCanceledRun(t, stopped.Runs)
 	writeTerminalInput(t, session, "\x06\x1b[H")
 	waitForVisibleTerminalText(t, session, "3/3 loaded sessions", "You · "+target, "2 queued")
 	close(resume)
 	waitForVisibleTerminalText(t, session, "You · report back", "0 running", "All clear")
-	writeTerminalInput(t, session, "s:lost")
+	writeTerminalInput(t, session, "s:canceled")
 	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "You · "+other)
 	writeTerminalInput(t, session, "\x06s:completed")
 	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "You · report back")

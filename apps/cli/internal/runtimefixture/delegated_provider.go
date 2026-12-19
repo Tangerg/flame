@@ -20,20 +20,35 @@ func ServeDelegatedApproval(w http.ResponseWriter, r *http.Request) {
 }
 
 func serveModelTurn(w http.ResponseWriter, r *http.Request, choose func(modelRequest) (modelTurn, bool)) {
+	request, ok := readToolRequest(w, r)
+	if !ok {
+		return
+	}
+	turn, ok := choose(request)
+	if !ok {
+		http.Error(w, "unexpected model request", http.StatusBadRequest)
+		return
+	}
+	writeModelTurn(w, request, turn)
+}
+
+func readToolRequest(w http.ResponseWriter, r *http.Request) (modelRequest, bool) {
 	var request modelRequest
 	if err := json.UnmarshalRead(r.Body, &request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+		return modelRequest{}, false
 	}
-	turn := modelTurn{content: MaintenanceReply}
-	if len(request.Tools) > 0 {
-		var scripted bool
-		turn, scripted = choose(request)
-		if !scripted {
-			http.Error(w, "unexpected model request", http.StatusBadRequest)
-			return
-		}
+	if request.Stream {
+		w.Header().Set(headerContentType, "text/event-stream")
 	}
+	if len(request.Tools) == 0 {
+		writeModelTurn(w, request, modelTurn{content: MaintenanceReply})
+		return modelRequest{}, false
+	}
+	return request, true
+}
+
+func writeModelTurn(w http.ResponseWriter, request modelRequest, turn modelTurn) {
 	response := turn.response(request)
 	if !request.Stream {
 		w.Header().Set(headerContentType, "application/json")
@@ -45,7 +60,6 @@ func serveModelTurn(w http.ResponseWriter, r *http.Request, choose func(modelReq
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set(headerContentType, "text/event-stream")
 	_, _ = fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", data)
 }
 

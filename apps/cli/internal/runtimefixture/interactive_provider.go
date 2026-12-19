@@ -13,33 +13,38 @@ import (
 // The test releases the second chunk after interacting with the first.
 func StreamReasoning(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		serveModelTurn(w, r, func(request modelRequest) (modelTurn, bool) {
-			if !request.Stream {
-				return modelTurn{}, false
+		request, ok := readToolRequest(w, r)
+		if !ok {
+			return
+		}
+		if !request.Stream {
+			http.Error(w, "expected a streaming request", http.StatusBadRequest)
+			return
+		}
+		first := "Inspecting"
+		for _, message := range request.Messages {
+			if message.Role == wireRoleUser && strings.Contains(string(message.Content), "trace a long investigation") {
+				first = "Initial evidence\n\n" + strings.Repeat("- Reviewing the previous result and checking 中文换行\n", 12) + "\nInspecting"
+				break
 			}
-			w.Header().Set(headerContentType, "text/event-stream")
-			first := "Inspecting"
-			for _, message := range request.Messages {
-				if message.Role == wireRoleUser && strings.Contains(string(message.Content), "trace a long investigation") {
-					first = "Initial evidence\n\n" + strings.Repeat("- Reviewing the previous result and checking 中文换行\n", 12) + "\nInspecting"
-					break
-				}
+		}
+		send := func(chunk string) error {
+			if _, err := fmt.Fprintf(w, `data: {"id":"chatcmpl_probe","object":"chat.completion.chunk","created":1,"model":%q,"choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":%q},"finish_reason":null}]}`+"\n\n", request.Model, chunk); err != nil {
+				return err
 			}
-			for index, chunk := range []string{first, " the changes"} {
-				if index > 0 {
-					select {
-					case <-resume:
-					case <-t.Context().Done():
-						return modelTurn{}, false
-					case <-r.Context().Done():
-						return modelTurn{}, false
-					}
-				}
-				_, _ = fmt.Fprintf(w, `data: {"id":"chatcmpl_probe","object":"chat.completion.chunk","created":1,"model":%q,"choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":%q},"finish_reason":null}]}`+"\n\n", request.Model, chunk)
-				w.(http.Flusher).Flush()
+			return http.NewResponseController(w).Flush()
+		}
+		if send(first) != nil {
+			return
+		}
+		select {
+		case <-resume:
+			if send(" the changes") == nil {
+				writeModelTurn(w, request, modelTurn{content: "**All clear**\n\n    pass"})
 			}
-			return modelTurn{content: "**All clear**\n\n    pass"}, true
-		})
+		case <-t.Context().Done():
+		case <-r.Context().Done():
+		}
 	}
 }
 
