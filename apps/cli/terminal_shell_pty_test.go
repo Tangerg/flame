@@ -62,7 +62,7 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "1/1", "esc cancel")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "[1 tool]")
-	writeTerminalInput(t, session, " here")
+	writeTerminalInput(t, session, "\x06stage 23\x03 here")
 	screen = waitForVisibleTerminalText(t, session, "keep this context", "preserve my draft here!", "[1 tool]")
 	clickTerminalLabel(t, session, screen, "[1 tool]")
 	screen = waitForVisibleTerminalText(t, session, "Reader", "stage 36", "进度 25%", "r details")

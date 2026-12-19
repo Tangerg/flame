@@ -47,6 +47,9 @@ func newFindDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, co
 	})
 	body := scene.NewGroup(scene.GroupConfig{
 		Axis: layout.Down,
+		Element: scene.ElementConfig{Shortcut: func(event scene.Event) scene.EventResult {
+			return p.typeAhead(stack, event)
+		}},
 		Items: []scene.Item{
 			{Element: editor.Element(), Size: layout.Fixed(1)},
 			{Element: footer, Size: layout.Fixed(1)},
@@ -82,6 +85,30 @@ func (p *findDialog) show() {
 	p.field.Session().Reset(search.Query())
 	p.field.SelectAll()
 	p.dialog.Show()
+}
+
+// A user can type /query and keep or cancel it before the bar's first frame.
+// This shortcut belongs only to the local search. Tab must still address a
+// review the user has seen, and decision forms keep their presentation guard.
+func (p *findDialog) typeAhead(stack *workspaceScene, event scene.Event) scene.EventResult {
+	key, ok := event.Input().(input.Key)
+	if !ok || !key.Down() || key.Code == input.Tab || !p.dialog.Foreground() {
+		return event.Result(false)
+	}
+	if _, shown := p.footer.Presented(p.dialog.Element()); shown {
+		return event.Result(false)
+	}
+	if result := stack.preview(event); result.Consumed {
+		return result
+	}
+	if key.Is(input.Esc, 0) && key.Transition == input.Press {
+		p.do(base.Cancel)
+		return event.Result(true)
+	}
+	if key.Typed() != "" || key.Is(input.Backspace, 0) {
+		return event.Result(p.field.Handle(key))
+	}
+	return p.preview(event)
 }
 
 func (p *findDialog) preview(event scene.Event) scene.EventResult {
