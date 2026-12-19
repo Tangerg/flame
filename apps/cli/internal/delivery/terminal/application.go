@@ -303,7 +303,7 @@ func (a *app) stopWithError(err error) {
 func (a *app) after(delay time.Duration, apply func()) func() {
 	timer, err := a.scope.After(delay, apply)
 	if err != nil {
-		if !a.clockCanceled(err) {
+		if !scopeCanceled(a.ctx, a.scope, err) {
 			a.stopWithError(fmt.Errorf("terminal delayed action: %w", err))
 		}
 		return nil
@@ -314,17 +314,12 @@ func (a *app) after(delay time.Duration, apply func()) func() {
 func (a *app) every(interval time.Duration, apply func()) func() {
 	timer, err := a.scope.Every(interval, apply)
 	if err != nil {
-		if !a.clockCanceled(err) {
+		if !scopeCanceled(a.ctx, a.scope, err) {
 			a.stopWithError(fmt.Errorf("terminal animation: %w", err))
 		}
 		return nil
 	}
 	return timer.Stop
-}
-
-func (a *app) clockCanceled(err error) bool {
-	return (errors.Is(err, program.ErrScopeClosed) || errors.Is(err, program.ErrStopped)) &&
-		(a.ctx.Err() != nil || a.scope.Context().Err() != nil)
 }
 
 func (a *app) setProgress(progress term.Progress) {
