@@ -171,7 +171,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		footer.editor = editor
 		if label != "" {
 			area := grid.Area(editor.Max.X, 0, width-editor.Max.X, 1)
-			frame.Text(area.Min.X, 0, label, p.theme.Warning)
+			frame.Text(area.Min.X, 0, label, reviewShortcutStyle(p.theme))
 			footer.controls = append(footer.controls, footerControl{action: openReview, area: area})
 		}
 		p.footer.Stage(frame, footer)
@@ -281,6 +281,9 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 	left, right := inset, width-inset
 	row := height - 2
 	add := func(action keymap.Action, label string, style grid.Style) {
+		if action == openReview {
+			label = text.Of(label, style).Truncate(max(0, right-left-2), p.box.Glyphs.Ellipsis).String()
+		}
 		line := text.Of(" "+label+" ", style)
 		if label == "" || line.Width() > right-left {
 			return
@@ -316,8 +319,7 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 		if t.Focused() && !showSearch {
 			footer.controls = append(footer.controls, footerControl{action: openReview, area: grid.Area(0, 0, width, 1)})
 		}
-		link := text.Of(p.reviewLabel(footer.review), p.theme.Warning)
-		add(openReview, link.Truncate(max(0, right-left-2), p.box.Glyphs.Ellipsis).String(), p.theme.Warning)
+		add(openReview, p.reviewLabel(footer.review), reviewShortcutStyle(p.theme))
 	}
 	if !t.scroll.FollowingEnd() && t.content.Len() > 0 {
 		label := "latest"
@@ -327,8 +329,7 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 		add(scrollBottom, p.box.Glyphs.Descending+" "+label, p.theme.Accent)
 	}
 	if parked {
-		summary := text.Of(p.interrupts.requestLabel(), p.theme.Strong)
-		add(openReview, summary.Truncate(max(0, right-left-2), p.box.Glyphs.Ellipsis).String(), p.theme.Strong)
+		add(openReview, p.interrupts.requestLabel(), p.theme.Text)
 	}
 	if t.Focused() && t.selectedID() != 0 {
 		footer.entry = t.entries[t.selectedID()]

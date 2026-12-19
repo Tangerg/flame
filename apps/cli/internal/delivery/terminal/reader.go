@@ -231,13 +231,17 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 	r.footer.Stage(frame, footer)
 }
 
+func reviewShortcutStyle(theme kit.Theme) grid.Style {
+	return theme.Strong.Merge(theme.Accent)
+}
+
 // Reserve the right edge so a new request never moves the controls under the pointer.
 func (s reviewShortcut) draw(view grid.View, row int, theme kit.Theme, controls *[]footerControl) int {
 	width, _ := view.Size()
 	if s.request == nil {
 		return width
 	}
-	line := text.Of("tab "+s.label, theme.Warning)
+	line := text.Of("tab "+s.label, reviewShortcutStyle(theme))
 	x := max(0, width-line.Width())
 	line.Draw(view, x, 0)
 	*controls = append(*controls, footerControl{action: openReview, area: grid.Area(x, row, width-x, 1)})
