@@ -61,7 +61,7 @@ func (e EventCommit) durability() boundaryDurability {
 
 func (c ExecutionTreeCommit) durability() boundaryDurability {
 	for _, event := range c.Events {
-		if event.State == StateTerminalize || event.durability() == retryUntilCommitted {
+		if event.EndsRun() || event.durability() == retryUntilCommitted {
 			return retryUntilCommitted
 		}
 	}

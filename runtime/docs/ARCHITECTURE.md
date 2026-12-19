@@ -72,6 +72,15 @@ a tree. A logical invocation identifies the model or Tool operation in Runtime.
 A physical provider attempt records one actual call. Keep those identities
 separate when tracing a retry or computing [usage](../internal/domain/run/accounting).
 
+Each execution fact produces ordered events and at most one durable write.
+When a write carries a Run, its state selects the operation. A running Run
+advances progress with its receipt, a waiting Run belongs to the tree barrier,
+and a finished Run closes its segment. Publication follows the commit.
+Approval requests arrive before dispatch. Tools already in progress at the
+barrier retain their Item identities for resumption, including tools that
+asked a question. The live prompt and the restored prompt both come from
+the same open request and Item.
+
 - **Before dispatch** prepare the complete imminent request, including applicable
   instructions, Tool definitions and output allowance. Use the selected model's
   capacity to decide whether to compact. Capture the provider, model, options

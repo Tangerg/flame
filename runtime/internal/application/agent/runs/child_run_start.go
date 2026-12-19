@@ -180,7 +180,7 @@ type preparedChildStart struct {
 	parent       *executorRoute
 	spawningItem transcript.Item
 	route        *executorRoute
-	batch        reductionBatch
+	events       []ProjectionEvent
 	started      StartedChildRun
 	reservation  ChildRunStartReservation
 }
@@ -240,27 +240,6 @@ func (c *Segments) prepareChildStart(
 	}, nil
 }
 
-func (p *preparedChildStart) openingEvents(sessionID identity.SessionID, projected reductionBatch) ([]EventCommit, error) {
-	if len(projected.events) == 0 || projected.parkCommit != nil {
-		return nil, fmt.Errorf("runs: child member %q produced an invalid opening batch", p.member.MemberID)
-	}
-	events := []EventCommit{{
-		RunID:     p.parent.runID,
-		SessionID: sessionID,
-		SegmentID: p.parent.segmentID,
-		Items:     newItemWrites(p.spawningItem),
-	}}
-	for _, reduced := range projected.events {
-		if reduced.Event.Kind().Terminal() || reduced.FileChange != nil {
-			return nil, fmt.Errorf("runs: child member %q produced an invalid opening event", p.member.MemberID)
-		}
-		if reduced.Commit != nil {
-			events = append(events, *reduced.Commit)
-		}
-	}
-	return events, nil
-}
-
 func (c *Segments) finalizeChildOpening(
 	spec segmentSpec,
 	prepared *preparedChildStart,
@@ -287,22 +266,25 @@ func (c *Segments) finalizeChildOpening(
 		Isolated:     spec.Isolated,
 		Now:          c.publications.nowUTC,
 	})
-	projected, err := child.reducer.open()
+	projected, err := child.reducer.open(spec.Opening)
 	if err != nil {
 		return fmt.Errorf("runs: reduce child member %q opening: %w", prepared.member.MemberID, err)
 	}
-	events, err := prepared.openingEvents(spec.SessionID, projected)
-	if err != nil {
+	if err := projected.validateRoute(child, spec.SessionID); err != nil {
 		return err
 	}
-	if err := validateRouteReductionBatch(child, spec.SessionID, projected); err != nil {
-		return err
+	events := []EventCommit{{
+		RunID: prepared.parent.runID, SessionID: spec.SessionID, SegmentID: prepared.parent.segmentID,
+		Items: []ItemWrite{{item: prepared.spawningItem}},
+	}}
+	if projected.commit != nil {
+		events = append(events, *projected.commit)
 	}
 	started, err := newStartedChildRun(prepared.reservation, model, startedAt, events)
 	if err != nil {
 		return fmt.Errorf("runs: child member %q opening: %w", prepared.member.MemberID, err)
 	}
-	prepared.batch = projected
+	prepared.events = projected.events
 	prepared.started = started
 	return nil
 }

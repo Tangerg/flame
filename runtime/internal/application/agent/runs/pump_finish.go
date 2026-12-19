@@ -64,7 +64,7 @@ func (s *segmentPump) synthesizeUnfinished() {
 
 func (s *segmentPump) synthesizeRoute(ctx context.Context, route *executorRoute) bool {
 	next := route.reducer.clone()
-	var reductions reductionBatch
+	var reductions reduction
 	var cancellation CancellationID
 	var err error
 	if route == s.routes.root && s.deferredRootTerminal != nil {
@@ -84,7 +84,8 @@ func (s *segmentPump) synthesizeRoute(ctx context.Context, route *executorRoute)
 		s.fail(err)
 		return false
 	}
-	if err := s.publisher.publishTerminalAtomically(ctx, route, next, reductions, abortOnFailure, cancellation); err != nil {
+	p := routedProjection{route: route, next: next, reduction: reductions}
+	if err := s.publisher.publishFact(ctx, p, abortOnFailure, cancellation); err != nil {
 		s.fail(err)
 		return false
 	}

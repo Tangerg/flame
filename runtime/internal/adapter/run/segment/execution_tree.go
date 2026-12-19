@@ -122,7 +122,7 @@ func (e *Effects) reconcileExecutionTreeEvents(readCtx context.Context, commits 
 		}
 		var confirmed bool
 		var lookupErr error
-		if last[commit.RunID].State == runs.StateTerminalize {
+		if last[commit.RunID].EndsRun() {
 			confirmed, lookupErr = e.executionTrees.ExecutionResultCommitted(readCtx, commit.SessionID, receipt)
 		} else {
 			confirmed, lookupErr = e.runState.ResultPublicationCommitted(readCtx, commit.SessionID, commit.RunID, commit.SegmentID, receipt)

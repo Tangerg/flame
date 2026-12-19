@@ -56,7 +56,7 @@ func (c *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*e
 	if opening.ModelOnlyInput && opening.GoalIncarnationID.IsZero() {
 		return nil, errors.New("runs: model-only opening input requires a Goal root")
 	}
-	if len(opening.Input) > 0 && (opening.ConversationInput == nil ||
+	if (len(opening.Input) > 0 || opening.ConversationInput != nil) && (opening.ConversationInput == nil ||
 		opening.ConversationInput.Role != corechat.RoleUser || opening.ConversationInput.Validate() != nil) {
 		return nil, errors.New("runs: fresh root requires its exact composed conversation input")
 	}
@@ -70,7 +70,6 @@ func (c *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*e
 		rootRunID: spec.RunID,
 		reducer: newReducer(reducerConfig{
 			Opened: opened, WorkspaceCWD: spec.WorkspaceCWD, Isolated: spec.Isolated,
-			UserInput: opening.Input, ConversationInput: opening.ConversationInput, ModelOnlyInput: opening.ModelOnlyInput,
 			Now: c.publications.nowUTC,
 		}),
 	}

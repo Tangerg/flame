@@ -252,11 +252,11 @@ func (s *segmentStartup) activate(requestContext context.Context) (iter.Seq2[Eve
 
 func (s *segmentStartup) publishOpenings(openings []routeOpening) error {
 	for _, opening := range openings {
-		for _, reduced := range opening.batch.events {
+		for _, event := range opening.events {
 			if err := s.journal.append(s.segments.publications.event(
 				opening.route.runID,
 				opening.route.segmentID,
-				reduced,
+				event,
 			)); err != nil {
 				return fmt.Errorf("runs: publish opening replay position: %w", err)
 			}
@@ -305,8 +305,8 @@ func (s *segmentStartup) activateExecutor(ctx context.Context) error {
 }
 
 type routeOpening struct {
-	route *executorRoute
-	batch reductionBatch
+	route  *executorRoute
+	events []ProjectionEvent
 }
 
 func (c *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *executorRoutes) ([]routeOpening, error) {
@@ -317,7 +317,7 @@ func (c *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *
 	if err != nil {
 		return nil, fmt.Errorf("runs: order opening tree: %w", err)
 	}
-	openings, events, err := reduceOpenings(spec.SessionID, ordered)
+	openings, events, err := reduceOpenings(spec, ordered)
 	if err != nil {
 		return nil, err
 	}
@@ -341,32 +341,21 @@ func (c *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *
 	return openings, nil
 }
 
-func reduceOpenings(sessionID identity.SessionID, ordered []*executorRoute) ([]routeOpening, []EventCommit, error) {
+func reduceOpenings(spec segmentSpec, ordered []*executorRoute) ([]routeOpening, []EventCommit, error) {
 	openings := make([]routeOpening, 0, len(ordered))
 	events := make([]EventCommit, 0, len(ordered))
 	for _, route := range ordered {
-		projected, err := route.reducer.open()
+		projected, err := route.reducer.open(spec.Opening)
 		if err != nil {
 			return nil, nil, fmt.Errorf("runs: reduce opening for Run %q: %w", route.runID, err)
 		}
-		if len(projected.events) == 0 {
-			return nil, nil, fmt.Errorf("runs: reducer for Run %q produced no opening events", route.runID)
-		}
-		if projected.parkCommit != nil {
-			return nil, nil, fmt.Errorf("runs: opening for Run %q cannot park", route.runID)
-		}
-		if err := validateRouteReductionBatch(route, sessionID, projected); err != nil {
+		if err := projected.validateRoute(route, spec.SessionID); err != nil {
 			return nil, nil, err
 		}
-		for _, reduced := range projected.events {
-			if reduced.Event.Kind().Terminal() || reduced.FileChange != nil {
-				return nil, nil, fmt.Errorf("runs: invalid opening event for Run %q", route.runID)
-			}
-			if reduced.Commit != nil {
-				events = append(events, *reduced.Commit)
-			}
+		if projected.commit != nil {
+			events = append(events, *projected.commit)
 		}
-		openings = append(openings, routeOpening{route: route, batch: projected})
+		openings = append(openings, routeOpening{route: route, events: projected.events})
 	}
 	return openings, events, nil
 }

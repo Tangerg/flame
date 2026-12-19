@@ -206,7 +206,7 @@ func (e *Effects) CommitEvent(ctx context.Context, commit runs.EventCommit) erro
 	if commit.CommitID.IsZero() {
 		return errors.New("segment: event commit identity is required")
 	}
-	if commit.State == runs.StateSuspend {
+	if commit.SuspendsRun() {
 		return errors.New("segment: per-Run suspend commit is not allowed")
 	}
 	err := e.runCheckpointTx(ctx, commit.CommitID.String(), commit.ExecutionContext, func(ctx context.Context) error {

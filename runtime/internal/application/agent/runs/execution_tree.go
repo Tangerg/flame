@@ -132,13 +132,13 @@ func (t ExecutionTreeCommit) validatePublications() error {
 		}
 	}
 	for index, commit := range t.Events {
-		if commit.SessionID != t.Update.Head.SessionID || commit.CommitID.IsZero() || commit.State == StateSuspend {
+		if commit.SessionID != t.Update.Head.SessionID || commit.CommitID.IsZero() || commit.SuspendsRun() {
 			return errors.New("runs: invalid execution tree product commit")
 		}
 		if err := commit.Validate(); err != nil {
 			return err
 		}
-		if commit.State == StateTerminalize && commit.Run.Lineage().IsRoot() &&
+		if commit.EndsRun() && commit.Run.Lineage().IsRoot() &&
 			(commit.ObsoleteCheckpointRootID != t.Update.Head.RootID || index != len(t.Events)-1) {
 			return errors.New("runs: execution tree requires its root terminal after child facts")
 		}

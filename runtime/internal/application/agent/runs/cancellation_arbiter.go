@@ -138,7 +138,7 @@ func (r *runTreeOwner) childCancellationTerminalLocked(attempt *childCancellatio
 		return terminal.run, true
 	}
 	for _, staged := range prior {
-		if staged.RunID == attempt.targetRunID && staged.State == StateTerminalize && staged.cancellation == attempt.id {
+		if staged.RunID == attempt.targetRunID && staged.EndsRun() && staged.cancellation == attempt.id {
 			return *staged.Run, true
 		}
 	}

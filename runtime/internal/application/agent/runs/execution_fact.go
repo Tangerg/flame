@@ -215,14 +215,6 @@ func NewTreeInterrupted(
 	return barrier, nil
 }
 
-func (t TreeInterrupted) Checkpoint() ExecutorCheckpoint {
-	return t.checkpoint.Clone()
-}
-
-func (t TreeInterrupted) Interruptions() []MemberInterruption {
-	return cloneMemberInterruptions(t.interruptions)
-}
-
 func cloneMemberInterruptions(values []MemberInterruption) []MemberInterruption {
 	interruptions := make([]MemberInterruption, len(values))
 	for index, value := range values {
