@@ -346,7 +346,7 @@ func (a *app) newPromptEditor() *kit.Editor {
 	})
 	editor.Controller().Element().SetPaint(func(frame scene.Frame) { a.prompt.drawEditor(frame) })
 	// A modal may restore its opener after a decision has replaced the draft.
-	editor.Controller().Element().SetFocusable(func() bool { return a.prompts.parked() == nil })
+	editor.Controller().Element().SetFocusable(func() bool { return !a.prompts.parked() })
 	return editor
 }
 

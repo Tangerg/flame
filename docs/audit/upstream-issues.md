@@ -4,6 +4,21 @@ Keep a workaround here only while Flame depends on an upstream contract
 that cannot yet meet the application's needs. Record the affected boundary
 and the condition for removing the workaround.
 
+## Oolong frame admission and physical clicks
+
+With `oolong/ui` v0.38.3, the writer can finish a frame before the scene
+commits its hit map. A PTY can then see the complete frame and click a
+control while the scene has withdrawn its input geometry. The click is
+discarded even when the writer proves that exact frame had reached the
+terminal before input arrived. This affected review shortcuts and clearing
+transcript search.
+
+Exercise newly displayed review targets with the acknowledged Oolong host
+and the real Runtime. Keep physical mouse input through the standalone PTY
+for terminal reporting and routing. Recheck both interactions when Oolong
+can bind input to a completed frame during admission without routing
+uncertain clicks to a different frame.
+
 ## MCP Go SDK fork
 
 Scope, Frame and Flame use `Tangerg/go-sdk`, upstream

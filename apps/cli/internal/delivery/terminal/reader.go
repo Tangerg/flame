@@ -236,7 +236,7 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 // Reserve the right edge so a new request never moves the controls under the pointer.
 func (s reviewShortcut) draw(view grid.View, row int, theme kit.Theme, controls *[]footerControl) int {
 	width, _ := view.Size()
-	if s.request == nil {
+	if s.dialog == nil {
 		return width
 	}
 	line := text.Of("tab "+s.label, theme.Warning)
@@ -291,7 +291,7 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 	}
 	switch {
 	case r.selection.Active():
-		if r.quote != nil && footer.review.request == nil {
+		if r.quote != nil && footer.review.dialog == nil {
 			add(quoteSelection, "quote")
 		}
 		add(base.Copy, "copy")

@@ -10,7 +10,7 @@ func (a *app) agentDraftCurrent(d *agentDashboard) func() bool {
 }
 
 func (a *app) dictateAgentPrompt(d *agentDashboard) error {
-	if a.prompts.parked() != nil || a.operations.Active(sessionChangeOperation) {
+	if a.prompts.parked() || a.operations.Active(sessionChangeOperation) {
 		return errors.New("finish the current session action before dictating")
 	}
 	if err := d.editor.Element().RequestFocusFirst(); err != nil {

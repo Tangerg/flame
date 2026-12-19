@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"errors"
 	"fmt"
 	"image"
 	"strings"
@@ -58,7 +57,7 @@ func (action approvalAction) answer(reason string, override *conversation.ToolAr
 			decision.Reason = "denied by the user in the terminal"
 		}
 	} else {
-		decision.ArgumentOverride = override.Clone()
+		decision.ArgumentOverride = override
 	}
 	return decision
 }
@@ -284,16 +283,15 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 	})
 }
 
-func (p *interruptPrompts) prepareApproval(approval conversation.Approval) {
-	cloned := approval.Clone()
-	p.approval = &cloned
+func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previous conversation.Answer) {
+	p.approval = &approval
 	var feedback string
 	p.approvalOverride = nil
 	initial := p.defaultApprovalAction()
-	if answer, ok := p.review.CurrentAnswer().(conversation.ApprovalAnswer); ok {
+	if answer, ok := previous.(conversation.ApprovalAnswer); ok {
 		initial = approvalAction{answer.Decision, answer.Remember}
 		feedback = answer.Reason
-		p.approvalOverride = answer.ArgumentOverride.Clone()
+		p.approvalOverride = answer.ArgumentOverride
 	}
 	p.setApprovalForm(initial, feedback)
 	p.approvalPane.title = approval.Title
@@ -336,57 +334,6 @@ func (p *interruptPrompts) setApprovalPreview(sections []toolSection) {
 	p.approvalPane.replacePreview(blocks)
 }
 
-func (p *interruptPrompts) open(interrupts []conversation.Interrupt) bool {
-	if p.review != nil {
-		p.run.fail(errors.New("runtime opened interrupts while another set is active"))
-		return false
-	}
-	review, err := newInterruptReview(interrupts)
-	if err != nil {
-		p.run.fail(fmt.Errorf("runtime interrupts: %w", err))
-		return false
-	}
-	p.review = review
-	// Keep in-flight keystrokes with the dialog that already owns them.
-	// A dashboard review is opened explicitly by the user.
-	if p.leaveReview == nil && p.stack.hasModal() {
-		p.prepareCurrentInterrupt()
-	} else {
-		p.openCurrentInterrupt()
-	}
-	return true
-}
-
-func (p *interruptPrompts) openCurrentInterrupt() {
-	if p.review == nil {
-		return
-	}
-	if p.review.Reviewing() {
-		p.openInterruptSummary()
-		return
-	}
-	p.prepareCurrentInterrupt()
-	if dialog := p.parked(); dialog != nil {
-		p.returnToForm(dialog)
-	}
-}
-
-func (p *interruptPrompts) prepareCurrentInterrupt() {
-	interrupt, ok := p.review.Current()
-	if !ok {
-		p.run.fail(errors.New("interrupt review has no current item"))
-		return
-	}
-	switch item := interrupt.(type) {
-	case conversation.Approval:
-		p.prepareApproval(item)
-	case conversation.Question:
-		p.prepareQuestion(item)
-	default:
-		p.run.fail(fmt.Errorf("%w: %T", conversation.ErrUnsupportedInterrupt, interrupt))
-	}
-}
-
 func (p *interruptPrompts) answerApproval(action approvalAction) {
 	if p.approval == nil || p.approvalPane.reason == nil {
 		return
@@ -395,77 +342,15 @@ func (p *interruptPrompts) answerApproval(action approvalAction) {
 		p.openApprovalArgumentEditor()
 		return
 	}
-	p.submitApproval(action.answer(p.approvalPane.reason.Text(), p.approvalOverride))
+	p.acceptAnswer(action.answer(p.approvalPane.reason.Text(), p.approvalOverride))
 }
 
-func (p *interruptPrompts) submitApproval(decision conversation.ApprovalAnswer) {
-	if p.review == nil {
-		return
-	}
-	if err := p.review.Record(decision); err != nil {
-		p.run.fail(fmt.Errorf("record approval: %w", err))
-		return
-	}
-	p.clearApprovalProjection()
-	p.approvalDialog.Dismiss()
-	p.advanceInterruptReview()
-}
-
-func (p *interruptPrompts) advanceInterruptReview() {
-	if p.review == nil {
-		return
-	}
-	if p.review.Advance() || p.review.Reviewing() {
-		p.openCurrentInterrupt()
-		return
-	}
-	p.run.resumeInterrupts(p.review)
-}
-
-func (p *interruptPrompts) backInterrupt() bool {
-	if p.review == nil || !p.review.Back() {
-		return false
-	}
-	if p.approval != nil {
-		p.clearApprovalProjection()
-		p.approvalDialog.Dismiss()
-	}
-	if p.questionnaire != nil {
-		p.questionnaire = nil
-		p.questionDialog.Dismiss()
-		p.questionDialog = nil
-	}
-	if p.reviewDialog != nil {
-		p.reviewDialog.Dismiss()
-		p.reviewDialog = nil
-	}
-	p.openCurrentInterrupt()
-	return true
-}
-
-func (p *interruptPrompts) reopenCompletedInterruptReview(review *interruptReview) error {
-	if review == nil || p.review != review {
-		return errors.New("completed interrupt review is no longer active")
-	}
-	if !review.completed() {
-		return errors.New("interrupt review is not complete")
-	}
-	if review.Reviewing() {
-		p.openInterruptSummary()
-		return nil
-	}
-	if !review.Back() {
-		return errors.New("interrupt review cannot return to its submitted answer")
-	}
-	p.openCurrentInterrupt()
-	return nil
-}
-
-func (p *interruptPrompts) clearApprovalProjection() {
+func (p *interruptPrompts) closeApproval() {
 	p.approval = nil
 	p.approvalOverride = nil
 	p.dismissApprovalEditor()
 	p.approvalPane.setForm(nil, nil, nil, nil)
+	p.approvalDialog.Dismiss()
 }
 
 func nonEmptyStrings(values []string) []string {

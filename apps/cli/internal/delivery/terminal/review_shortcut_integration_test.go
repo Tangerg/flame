@@ -1,0 +1,114 @@
+package terminal
+
+import (
+	"context"
+	"image"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/uitest"
+	"github.com/Tangerg/oolong/ui/uitest/ptytest"
+)
+
+func TestTerminalReviewShortcutsRestoreTheDisplayedForm(t *testing.T) {
+	provider, respond := runtimefixture.PausedInteractiveModel(t)
+	connection, session := openTerminalIntegrationRuntime(t, provider)
+	host := openSessionNavigationTerminal(t, connection, session)
+	if !host.Type("exercise the shell branch") || !host.Press(input.Enter) {
+		t.Fatal("terminal refused the shell request")
+	}
+	host.Shows(t, "calling model")
+	if !host.Press(input.Tab) || !host.Type("v") {
+		t.Fatal("terminal refused to open the reader")
+	}
+	host.Shows(t, "Reader")
+	host.Type("/")
+	host.Shows(t, "Find in the reader")
+	host.Type("shell branch")
+	host.Shows(t, "1/1")
+	respond()
+	clickReviewShortcut(t, host, "tab approval")
+	host.Shows(t, "Run contract checks")
+	host.Type("5")
+	host.Press(input.Tab)
+	host.Type("read only")
+	host.Shows(t, "read only")
+	host.Press(input.Esc)
+	host.Shows(t, "❯ shell branch")
+	host.Press(input.Enter)
+	host.Shows(t, "1 match")
+	clickReviewShortcut(t, host, "tab approval")
+	host.Shows(t, "Deny once")
+	host.Shows(t, "read only")
+	host.Press(input.Esc)
+	host.Shows(t, "/shell branch")
+	host.Type("q")
+	host.Shows(t, "tab approval")
+	snapshot, err := connection.GetSession(t.Context(), session.ID)
+	if err != nil || len(snapshot.Interrupts) != 1 {
+		t.Fatalf("opening the form resolved the request: %+v, %v", snapshot.Interrupts, err)
+	}
+}
+
+func TestTerminalLiveSearchOpensTheDisplayedQuestion(t *testing.T) {
+	provider, respond := runtimefixture.PausedInteractiveModel(t)
+	connection, session := openTerminalIntegrationRuntime(t, provider)
+	host := openSessionNavigationTerminal(t, connection, session)
+	if !host.Type("exercise the question branch") || !host.Press(input.Enter) {
+		t.Fatal("terminal refused the question request")
+	}
+	host.Shows(t, "calling model")
+	host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Ctrl})
+	host.Shows(t, "Find in the live transcript")
+	host.Type("exercise")
+	host.Shows(t, "1/1")
+	respond()
+	clickReviewShortcut(t, host, "tab question")
+	host.Shows(t, "Question · 1/3")
+	host.Shows(t, "Describe intent")
+	host.Type(" ")
+	host.Press(input.Enter)
+	host.Shows(t, "one non-empty text value is required")
+	host.Press(input.Backspace)
+	host.Type("Review the proposal")
+	host.Press(input.Enter)
+	host.Shows(t, "Choose platform")
+	host.Press(input.Esc)
+	host.Shows(t, "Review the proposal")
+	host.Press(input.Esc)
+	host.Shows(t, "❯ exercise")
+	host.Shows(t, "tab question")
+}
+
+func clickReviewShortcut(t *testing.T, host *uitest.Host, label string) {
+	t.Helper()
+	// A PTY can see the last byte before Oolong commits the matching hit map.
+	// Repaint acknowledges both. Pointer binds the click before it is queued.
+	host.Shows(t, label)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	frame, err := host.Repaint(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen, err := ptytest.DecodeScreen(ptytest.Size{Cols: frame.Width, Rows: frame.Height}, frame.Frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for y, row := range screen.Rows() {
+		if before, _, found := strings.Cut(row, label); found {
+			pos := image.Pt(text.Width(before), y)
+			for _, action := range []input.MouseAction{input.MouseDown, input.MouseUp} {
+				if !host.Pointer(input.Mouse{Pos: pos, Button: input.ButtonLeft, Action: action}) {
+					t.Fatalf("terminal refused pointer action %v on %q", action, label)
+				}
+			}
+			return
+		}
+	}
+	t.Fatalf("no visible cell for %q", label)
+}

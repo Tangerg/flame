@@ -23,7 +23,7 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 	b := a.sessions
 	if d.previewID == d.currentID {
 		b.dismissCatalog()
-		if parked := a.prompts.parked(); parked != nil {
+		if parked := a.prompts.shortcut().dialog; parked != nil {
 			a.prompts.returnToForm(parked)
 		}
 		return

@@ -90,9 +90,13 @@ func (p *findDialog) preview(event scene.Event) scene.EventResult {
 		return event.Result(false)
 	}
 	switch {
-	case key.Is(input.Tab, 0) && p.footer.Value().review.request != nil:
+	case key.Is(input.Tab, 0):
+		shown, ok := p.footer.Presented(p.dialog.Element())
+		if !ok || shown.review.dialog == nil {
+			return event.Result(false)
+		}
 		if key.Transition == input.Press {
-			p.prompts.resumeReview(p.footer.Value().review)
+			p.prompts.resumeReview(shown.review)
 		}
 	case key.Is(input.Enter, 0):
 		if key.Transition == input.Press {
