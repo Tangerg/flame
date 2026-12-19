@@ -1653,6 +1653,36 @@ func TestInteractiveVoiceFailurePreservesDraftDuringRun(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T) {
+	hosted := startPTYRuntime(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		io.WriteString(w, `{"error":{"type":"invalid_request_error","message":"Request declined","code":"invalid_request_error"}}`)
+	})
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 80, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "review the changes\r")
+	waitForVisibleTerminalText(t, session, "model call failed", "/status for details", "enter send")
+	writeTerminalInput(t, session, "Follow up!\x1b[D\x10")
+	waitForVisibleTerminalText(t, session, "Commands", "search commands")
+	writeTerminalInput(t, session, "status")
+	waitForVisibleTerminalText(t, session, "❯ status", "❯ /status")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Reader", "Runtime status", "Last run · failed", protocol.ProblemProviderRejected, "session approval mode", "esc close")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "Follow up!", "model call failed", "enter send")
+	writeTerminalInput(t, session, " here")
+	resumed := waitForVisibleTerminalText(t, session, "Follow up here!", "review the changes")
+	if strings.Contains(strings.Join(resumed.Rows(), "\n"), protocol.ProblemProviderRejected) {
+		t.Fatal("the status report leaked into the conversation")
+	}
+	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint))
+	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Status != runoutcome.Failed {
+		t.Fatalf("reading the error changed the run: %+v", snapshot.Runs)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)

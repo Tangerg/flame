@@ -50,7 +50,6 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.options = &runOptionScreens{
 		screenHost: host, service: a.runtime, options: &a.options, lifecycle: a.lifecycle,
 		observing: a.runs.observing, displayOptions: a.displayOptions, presentOptions: a.presentOptions,
-		appendNote: a.appendNote,
 	}
 	a.screens.options.buildModelPicker(host.theme, host.glyphs)
 	a.screens.approvals = newApprovalScreens(host, a.runtime, a.runs.blocksAdmission)

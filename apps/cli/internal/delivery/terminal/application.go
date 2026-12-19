@@ -584,7 +584,3 @@ func (a *app) enterSessionHealth() {
 func (a *app) presentOptions() {
 	a.prompt.SetOptions(a.displayOptions())
 }
-
-func (a *app) appendNote(label, body string) {
-	a.transcript.Append(&kit.Entry{Theme: a.transcript.theme, Label: label, Body: kit.NewParagraph(body, a.transcript.theme.Text)})
-}

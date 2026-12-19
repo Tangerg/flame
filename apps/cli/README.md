@@ -155,6 +155,11 @@ draft. The final status comes from Runtime. Click the Queue heading to manage
 waiting prompts or a row to edit that prompt. Click token counts or cost to
 inspect Runtime usage.
 
+Open `/status` to read the model, approval policy and Runtime information.
+If the latest run failed or was lost, its diagnostic appears first.
+With a draft in progress, press `Ctrl+P`, select `/status`, then press
+`Esc` to return to the same draft. The report stays out of the transcript.
+
 Completions follow the caret. Wait for the new selection to appear before
 accepting a suggestion or acting on a search result, queued prompt, run
 or agent. If a shortcut takes over Tab, the completion panel shows the
