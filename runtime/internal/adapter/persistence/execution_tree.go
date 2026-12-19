@@ -79,10 +79,7 @@ func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head
 }
 
 func (s *ExecutorCheckpointStore) SaveExecutionTree(ctx context.Context, update runs.ExecutionTreeUpdate) error {
-	if err := update.Validate(); err != nil {
-		return err
-	}
-	next := update.Head
+	next := update.Head()
 	return s.db.write(ctx, func(ctx context.Context) error {
 		current, found, err := s.LoadExecutionTree(ctx, next.SessionID, next.RootID)
 		if err != nil {
@@ -105,7 +102,7 @@ func (s *ExecutorCheckpointStore) SaveExecutionTree(ctx context.Context, update 
 		if err != nil {
 			return err
 		}
-		_, err = db.ExecContext(ctx, `INSERT INTO execution_tree_commits(root_id,sequence,commit_id,batch) VALUES(?,?,?,?)`, next.RootID, next.Sequence, next.CommitID, update.Batch)
+		_, err = db.ExecContext(ctx, `INSERT INTO execution_tree_commits(root_id,sequence,commit_id,batch) VALUES(?,?,?,CAST(? AS BLOB))`, next.RootID, next.Sequence, next.CommitID, update.EncodedBatch())
 		return err
 	})
 }

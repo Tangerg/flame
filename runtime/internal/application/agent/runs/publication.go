@@ -35,6 +35,15 @@ func (t treePublisher) prepareFact(p routedProjection, cancellation Cancellation
 		t.bindTerminalCancellation(commit)
 	}
 	t.owner.bindChildCancellationReceipt(commit, prior)
+	if commit.CommitID.IsZero() {
+		return fmt.Errorf("%w: execution fact has no commit identity", errReducerInvariant)
+	}
+	if commit.SuspendsRun() {
+		return fmt.Errorf("%w: only the tree barrier can suspend a Run", errReducerInvariant)
+	}
+	if err := commit.Validate(); err != nil {
+		return fmt.Errorf("runs: validate execution fact: %w", err)
+	}
 	return nil
 }
 
@@ -43,9 +52,6 @@ func (t treePublisher) publishFact(ctx context.Context, p routedProjection, endi
 		return err
 	}
 	if commit := p.commit; commit != nil {
-		if err := commit.Validate(); err != nil {
-			return fmt.Errorf("runs: validate execution fact: %w", err)
-		}
 		durability := commit.durability()
 		if ending == retryUntilCommitted {
 			durability = retryUntilCommitted

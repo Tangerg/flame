@@ -2,7 +2,6 @@ package execution
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"iter"
@@ -47,7 +46,7 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 	if err := i.logCache.stage(history); err != nil {
 		return err
 	}
-	update, err := i.treeUpdate(head, history, owned)
+	update, err := runs.NewExecutionTreeUpdate(i.start.SessionID, head, owned)
 	if err != nil {
 		i.logCache.forget()
 		return err
@@ -56,28 +55,12 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 		i.logCache.forget()
 		return err
 	}
-	if err := i.logCache.committed(update.Head, history); err != nil {
+	if err := i.logCache.committed(update.Head(), history); err != nil {
 		return err
 	}
 	i.lifetime.wakeState()
 	i.lifetime.wakeUnknown()
 	return nil
-}
-
-func (i *interactionSession) treeUpdate(previous runs.ExecutionTreeHead, history scoperun.Log, batch scoperun.Batch) (runs.ExecutionTreeUpdate, error) {
-	encoded, err := json.Marshal(batch, json.Deterministic(true))
-	if err != nil {
-		return runs.ExecutionTreeUpdate{}, err
-	}
-	return runs.ExecutionTreeUpdate{
-		PreviousWriter: previous.Writer, PreviousCommit: previous.CommitID,
-		Batch: encoded,
-		Head: runs.ExecutionTreeHead{
-			SessionID: i.start.SessionID, RootID: batch.Root.String(),
-			Writer: strconv.FormatUint(uint64(history.Epoch()), 10), Sequence: uint64(history.Head()),
-			CommitID: scoperun.ComputeDigest(encoded).String(),
-		},
-	}, nil
 }
 
 func (i *interactionSession) Load(ctx context.Context, root scoperun.ProcessID) (scoperun.Log, bool, error) {
@@ -144,6 +127,7 @@ func (i *interactionSession) Read(ctx context.Context, root scoperun.ProcessID, 
 	}
 }
 
+// A storage deadline must not abandon a receipt that can still commit.
 func (i *interactionSession) commitTree(ctx context.Context, tree scoperun.Log, update runs.ExecutionTreeUpdate, records []scoperun.Record) error {
 	ctx, cancel := i.lifetime.publicationContext(ctx)
 	defer cancel()
@@ -177,7 +161,7 @@ func (i *interactionSession) commitTree(ctx context.Context, tree scoperun.Log, 
 		}
 	}
 	orderExecutionFacts(tree, settled.fact.Facts)
-	if err := i.persistSettledTree(ctx, tree.Root, update, settled.fact); err != nil {
+	if err := i.persistSettledTree(ctx, settled.fact); err != nil {
 		return fmt.Errorf("execution: commit execution tree: %w", scopeCommitConflict(err))
 	}
 	i.publishChildBindings(settled.fact.Children)
@@ -191,14 +175,11 @@ func (i *interactionSession) commitTree(ctx context.Context, tree scoperun.Log, 
 	return nil
 }
 
-// A storage deadline must not abandon a receipt that can still commit.
-func (i *interactionSession) persistSettledTree(ctx context.Context, root scoperun.ProcessID, update runs.ExecutionTreeUpdate, fact runs.ExecutionTreeSettled) error {
+func (i *interactionSession) persistSettledTree(ctx context.Context, fact runs.ExecutionTreeSettled) error {
 	if fact.AdvancesHeadOnly() {
-		return i.saveExecutionTree(ctx, update)
+		return i.saveExecutionTree(ctx, fact.Update)
 	}
-	publication, stop := i.lifetime.publicationContext(ctx)
-	defer stop()
-	return i.commitFact(publication, runs.ExecutorMember{MemberID: root.String()}, fact)
+	return i.commitFact(ctx, runs.ExecutorMember{MemberID: fact.Update.Head().RootID}, fact)
 }
 
 type settledTree struct {
@@ -245,9 +226,10 @@ func (i *interactionSession) saveExecutionTree(ctx context.Context, update runs.
 	err := i.executionTrees.SaveExecutionTree(ctx, update)
 	if err != nil {
 		readCtx, stop := i.lifetime.publicationContext(ctx)
-		head, found, readErr := i.executionTrees.LoadExecutionTree(readCtx, update.Head.SessionID, update.Head.RootID)
+		expected := update.Head()
+		head, found, readErr := i.executionTrees.LoadExecutionTree(readCtx, expected.SessionID, expected.RootID)
 		stop()
-		if readErr == nil && found && head.SameCommit(update.Head) {
+		if readErr == nil && found && head == expected {
 			err = nil
 		} else {
 			err = errors.Join(err, readErr)

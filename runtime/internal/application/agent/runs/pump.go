@@ -88,7 +88,7 @@ func (s *segmentPump) commitAuthoritative(member ExecutorMember, commit Executio
 		s.fail(err)
 		return false
 	}
-	fact := commit.Fact()
+	fact := commit.fact
 	err := s.handleAuthoritativeFact(member, fact)
 	commit.Complete(err)
 	if err == nil && s.routes.root.boundary.closed() {

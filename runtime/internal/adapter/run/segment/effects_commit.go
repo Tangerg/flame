@@ -200,23 +200,11 @@ func (e *Effects) admitOpening(ctx context.Context, opening runs.OpeningCommit) 
 // A tree interruption must use CommitTreeBarrier so no individual Run can publish
 // a partial barrier.
 func (e *Effects) CommitEvent(ctx context.Context, commit runs.EventCommit) error {
-	if err := commit.Validate(); err != nil {
-		return fmt.Errorf("segment: invalid event commit: %w", err)
-	}
-	if commit.CommitID.IsZero() {
-		return errors.New("segment: event commit identity is required")
-	}
-	if commit.SuspendsRun() {
-		return errors.New("segment: per-Run suspend commit is not allowed")
-	}
 	err := e.runCheckpointTx(ctx, commit.CommitID.String(), commit.ExecutionContext, func(ctx context.Context) error {
 		if err := e.applyCommit(ctx, commit); err != nil {
 			return err
 		}
 		if commit.ExecutionContext != nil {
-			if err := commit.ExecutionContext.ValidateOwnership(commit.ExecutionContext.RootMemberID, commit.SessionID); err != nil {
-				return err
-			}
 			if err := e.executorCheckpoints.SaveCheckpoint(ctx, *commit.ExecutionContext); err != nil {
 				return err
 			}

@@ -84,6 +84,11 @@ func commitRunBoundary(ctx context.Context, sessionID identity.SessionID, runID 
 		if err == nil || durability == abortOnFailure {
 			return err
 		}
+		// A stale predecessor cannot become current again. The executor must
+		// observe the refusal to release this writer and settle its Run.
+		if errors.Is(err, ErrExecutionTreeWriterConflict) || errors.Is(err, ErrExecutionTreeCommitConflict) {
+			return err
+		}
 		if !reported {
 			slog.ErrorContext(ctx, "runs: boundary commit failed, retrying until it commits", telemetry.SessionID(sessionID), telemetry.RunID(runID), telemetry.Error(err))
 			reported = true

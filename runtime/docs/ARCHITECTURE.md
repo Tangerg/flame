@@ -76,6 +76,10 @@ Each execution fact produces ordered events and at most one durable write.
 When a write carries a Run, its state selects the operation. A running Run
 advances progress with its receipt, a waiting Run belongs to the tree barrier,
 and a finished Run closes its segment. Publication follows the commit.
+Validate the entire write before retrying a terminal transaction. A newer
+execution writer or a different predecessor permanently rejects the batch.
+Return that conflict to Scope so it can stop the displaced writer.
+
 Approval requests arrive before dispatch. Tools already in progress at the
 barrier retain their Item identities for resumption, including tools that
 asked a question. The live prompt and the restored prompt both come from

@@ -8,19 +8,11 @@ import (
 )
 
 func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
-	if err := tree.Update.Validate(); err != nil {
+	if err := tree.validateFor(s.routes.root.runID); err != nil {
 		return err
 	}
 	if err := s.bindTreeRoot(tree.Update); err != nil {
 		return err
-	}
-	for _, acceptance := range tree.InputAcceptances {
-		if err := tree.Update.validateSteerAcceptance(acceptance); err != nil {
-			return err
-		}
-		if acceptance.RunID != s.routes.root.runID {
-			return errors.New("runs: foreign steer acceptance")
-		}
 	}
 	commit := ExecutionTreeCommit{Update: tree.Update, Context: tree.Context, InputAcceptances: tree.InputAcceptances}
 	children, startedRoutes, err := s.stageChildPublications(tree.Children, &commit)
@@ -29,6 +21,9 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 	}
 	projections, err := s.stageTreeFacts(tree.Facts, startedRoutes, &commit)
 	if err != nil {
+		return err
+	}
+	if err := commit.validatePublications(); err != nil {
 		return err
 	}
 	write := func() error { return s.segments.publications.events.CommitExecutionTree(s.ownerCtx, commit) }
@@ -48,13 +43,13 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 
 func (s *segmentPump) bindTreeRoot(update ExecutionTreeUpdate) error {
 	if s.routes.root.member.MemberID == "" {
-		member := ExecutorMember{MemberID: update.Head.RootID}
+		member := ExecutorMember{MemberID: update.head.RootID}
 		route, err := s.routes.resolve(member)
 		if err != nil || route != s.routes.root {
 			return errors.Join(errors.New("runs: tree activation has no product root"), err)
 		}
 	}
-	if update.Head.SessionID != s.spec.SessionID || update.Head.RootID != s.routes.root.member.MemberID {
+	if update.head.SessionID != s.spec.SessionID || update.head.RootID != s.routes.root.member.MemberID {
 		return fmt.Errorf("runs: foreign execution tree")
 	}
 	return nil

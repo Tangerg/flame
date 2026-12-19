@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 
@@ -23,40 +24,58 @@ type ExecutionTreeHead struct {
 	CommitID  string
 }
 
+// ExecutionTreeUpdate owns the exact bytes the writer will publish. Keeping
+// the encoded batch immutable lets the receipt and the store share its digest.
 type ExecutionTreeUpdate struct {
-	PreviousWriter string
-	PreviousCommit string
-	Head           ExecutionTreeHead
-	Batch          []byte
+	previous ExecutionTreeHead
+	head     ExecutionTreeHead
+	batch    string
 }
 
-func (u ExecutionTreeUpdate) Validate() error {
-	if u.Head.SessionID.IsZero() || u.Head.RootID == "" || u.Head.Writer == "" || u.Head.Sequence == 0 || u.Head.CommitID == "" || len(u.Batch) == 0 || (u.PreviousWriter == "") != (u.PreviousCommit == "") {
-		return errors.New("runs: invalid execution tree update")
+func NewExecutionTreeUpdate(sessionID identity.SessionID, previous ExecutionTreeHead, batch scoperun.Batch) (ExecutionTreeUpdate, error) {
+	if err := sessionID.Validate(); err != nil {
+		return ExecutionTreeUpdate{}, err
 	}
-	if scoperun.ComputeDigest(u.Batch).String() != u.Head.CommitID {
-		return errors.New("runs: execution batch differs from its commit")
+	if previous.Sequence != 0 && (previous.SessionID != sessionID || previous.RootID != batch.Root.String()) {
+		return ExecutionTreeUpdate{}, errors.New("runs: execution batch belongs to a different tree")
 	}
-	return nil
+	if uint64(batch.After) != previous.Sequence {
+		return ExecutionTreeUpdate{}, ErrExecutionTreeCommitConflict
+	}
+	data, err := batch.MarshalJSON()
+	if err != nil {
+		return ExecutionTreeUpdate{}, err
+	}
+	entries := batch.Entries()
+	last := entries[len(entries)-1]
+	return ExecutionTreeUpdate{
+		previous: previous,
+		head: ExecutionTreeHead{
+			SessionID: sessionID, RootID: batch.Root.String(),
+			Writer: strconv.FormatUint(uint64(last.Epoch), 10), Sequence: uint64(last.LSN),
+			CommitID: scoperun.ComputeDigest(data).String(),
+		},
+		batch: string(data),
+	}, nil
 }
+
+func (u ExecutionTreeUpdate) Head() ExecutionTreeHead { return u.head }
+
+func (u ExecutionTreeUpdate) EncodedBatch() string { return u.batch }
 
 // The store admits the batch and its product facts in one transaction.
 // Only the same current commit can acknowledge a retried publication.
 func (u ExecutionTreeUpdate) Admit(current ExecutionTreeHead, recorded bool) (replayed bool, err error) {
-	next := u.Head
-	if current.CommitID != "" && u.PreviousWriter == next.Writer && current.Writer != next.Writer {
+	if u.head.CommitID == "" {
+		return false, errors.New("runs: empty execution tree update")
+	}
+	if recorded && current == u.head {
+		return true, nil
+	}
+	if current.Writer != u.previous.Writer {
 		return false, ErrExecutionTreeWriterConflict
 	}
-	if recorded {
-		if current.SameCommit(next) {
-			return true, nil
-		}
-		return false, ErrExecutionTreeCommitConflict
-	}
-	if current.Writer != u.PreviousWriter {
-		return false, ErrExecutionTreeWriterConflict
-	}
-	if current.CommitID != u.PreviousCommit || next.Sequence <= current.Sequence {
+	if recorded || current != u.previous {
 		return false, ErrExecutionTreeCommitConflict
 	}
 	return false, nil
@@ -96,50 +115,37 @@ type ExecutionTreeCommit struct {
 	Events           []EventCommit
 }
 
-func (u ExecutionTreeUpdate) validateSteerAcceptance(acceptance CommandAcceptance) error {
-	if acceptance.Operation != CommandSteerInput || acceptance.SessionID != u.Head.SessionID {
-		return errors.New("runs: foreign steer acceptance")
-	}
-	return acceptance.Validate()
-}
-
-func (t ExecutionTreeCommit) Validate() error {
-	if err := t.Update.Validate(); err != nil {
-		return err
-	}
+func (t ExecutionTreeSettled) validateFor(rootID identity.RunID) error {
 	if t.Context != nil {
-		if err := t.Context.ValidateOwnership(t.Update.Head.RootID, t.Update.Head.SessionID); err != nil {
+		if err := t.Context.ValidateOwnership(t.Update.head.RootID, t.Update.head.SessionID); err != nil {
 			return err
 		}
 	}
 	for _, acceptance := range t.InputAcceptances {
-		if err := t.Update.validateSteerAcceptance(acceptance); err != nil {
+		if acceptance.Operation != CommandSteerInput || acceptance.SessionID != t.Update.head.SessionID || acceptance.RunID != rootID {
+			return errors.New("runs: foreign steer acceptance")
+		}
+		if err := acceptance.Validate(); err != nil {
 			return err
 		}
 	}
-	return t.validatePublications()
+	return nil
 }
 
 func (t ExecutionTreeCommit) validatePublications() error {
 	for _, started := range t.StartedChildren {
-		if started.Reservation().SessionID != t.Update.Head.SessionID {
+		if started.Reservation().SessionID != t.Update.head.SessionID {
 			return errors.New("runs: foreign child Run publication")
 		}
 	}
 	for _, aborted := range t.AbortedChildren {
-		if aborted.SessionID != t.Update.Head.SessionID {
+		if aborted.SessionID != t.Update.head.SessionID {
 			return errors.New("runs: foreign child Run withdrawal")
 		}
 	}
 	for index, commit := range t.Events {
-		if commit.SessionID != t.Update.Head.SessionID || commit.CommitID.IsZero() || commit.SuspendsRun() {
-			return errors.New("runs: invalid execution tree product commit")
-		}
-		if err := commit.Validate(); err != nil {
-			return err
-		}
 		if commit.EndsRun() && commit.Run.Lineage().IsRoot() &&
-			(commit.ObsoleteCheckpointRootID != t.Update.Head.RootID || index != len(t.Events)-1) {
+			(commit.ObsoleteCheckpointRootID != t.Update.head.RootID || index != len(t.Events)-1) {
 			return errors.New("runs: execution tree requires its root terminal after child facts")
 		}
 	}
@@ -154,7 +160,6 @@ func (e ExecutionTreeSettled) clone() (ExecutionTreeSettled, bool) {
 	if e.Context != nil {
 		e.Context = new(e.Context.Clone())
 	}
-	e.Update.Batch = slices.Clone(e.Update.Batch)
 	e.Children = slices.Clone(e.Children)
 	e.Facts = slices.Clone(e.Facts)
 	for index := range e.Facts {
@@ -174,8 +179,4 @@ func (e ExecutionTreeSettled) clone() (ExecutionTreeSettled, bool) {
 		e.Facts[index].Payload = owned
 	}
 	return e, true
-}
-
-func (h ExecutionTreeHead) SameCommit(other ExecutionTreeHead) bool {
-	return h.SessionID == other.SessionID && h.RootID == other.RootID && h.Writer == other.Writer && h.Sequence == other.Sequence && h.CommitID == other.CommitID
 }
