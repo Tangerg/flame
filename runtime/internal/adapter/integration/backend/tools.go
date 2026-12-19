@@ -45,14 +45,6 @@ func (t Tool) MCPSource() mcpserver.Source          { return t.server.Source }
 func (t Tool) SourceFingerprint() framevalue.Digest { return t.server.AuthorityFingerprint() }
 func (t Tool) ServerSummary() string                { return t.summary }
 
-// ConcurrencyPolicy lets calls of a Tool that changes no state overlap.
-func (t Tool) ConcurrencyPolicy() func(toolcontract.Invocation) (string, bool) {
-	if t.definition.Effect != toolcontract.EffectSafe {
-		return nil
-	}
-	return func(toolcontract.Invocation) (string, bool) { return "", true }
-}
-
 func (t Tool) InstallationActivation() (plugin.Activation, error) {
 	if t.held != nil {
 		return t.held.activation, nil

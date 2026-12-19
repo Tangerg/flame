@@ -41,7 +41,6 @@ func (r DiagnosticRegistry) List(context.Context) (_ []tool.Tool, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("toolset: bind diagnostic catalog: %w", err)
 	}
-	interpreter := Interpreter{}
 	out := make([]tool.Tool, 0, len(manifest.Visible))
 	for _, definition := range registry.Definitions() {
 		ref, err := tool.BuiltIn(builtincontract.Name(definition.Name))
@@ -50,7 +49,7 @@ func (r DiagnosticRegistry) List(context.Context) (_ []tool.Tool, err error) {
 		}
 		out = append(out, tool.Tool{
 			Definition:  definition,
-			SafetyClass: interpreter.SafetyClass(ref),
+			SafetyClass: ref.SafetyClass(),
 		})
 	}
 	return out, nil

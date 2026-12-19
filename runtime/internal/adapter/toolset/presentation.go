@@ -22,7 +22,7 @@ type PresentationContract struct {
 
 func PresentationContracts() []PresentationContract {
 	var contracts []PresentationContract
-	for name := range descriptors() {
+	for _, name := range builtincontract.Names() {
 		result, ok := resultContractFor(name)
 		if !ok {
 			continue

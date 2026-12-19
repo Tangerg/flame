@@ -24,7 +24,6 @@ func (o *observedInteractionTool) authorizationRequest(callID string, arguments 
 		SessionID: o.start.SessionID, WorkspaceCWD: o.start.WorkspaceCWD,
 		CallID: callID, Tool: o.ref, Title: definition.Title, QualifiedName: definition.Name != o.ref.ModelName(),
 		SourceFingerprint: o.sourceFingerprint, Arguments: arguments,
-		SafetyClass:  o.interpreter.SafetyClass(o.ref),
 		FileMutation: fileMutationScope(o.inner, arguments, o.start.CWD),
 		ShellCommand: o.interpreter.ShellCommand(o.ref, arguments.Canonical()),
 	}
@@ -95,12 +94,6 @@ func (o *observedInteractionTool) authorize(ctx context.Context, request *ToolAu
 			return ToolAuthorizationDecision{}, err
 		}
 		request.ScriptRequiresApproval = required
-	}
-	if !o.interpreter.UsesStandardPolicy(o.ref) {
-		if request.RequireApproval {
-			return denyTool("a lifecycle hook requires approval, but approval is unavailable"), nil
-		}
-		return allowTool(), nil
 	}
 	return o.authorizer.AuthorizeTool(ctx, *request)
 }

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
@@ -14,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -41,7 +39,6 @@ type observedInteractionTool struct {
 	hooks             interactionToolHooks
 	offloadPolicy     toolResultOffloadPolicy
 	start             runs.RootExecutionStart
-	concurrent        func(toolcontract.Invocation) (string, bool)
 	// scriptCatalog holds every Tool of the Run when this Tool is run_script.
 	scriptCatalog map[tool.Ref]*observedInteractionTool
 }
@@ -52,8 +49,10 @@ func (o *observedInteractionTool) Definition() toolcontract.Definition {
 
 func (o *observedInteractionTool) Unwrap() toolcontract.Tool { return o.inner }
 
-func (o *observedInteractionTool) ConcurrencyPolicy() func(toolcontract.Invocation) (string, bool) {
-	return o.concurrent
+// Scope reads capabilities through Unwrap. An admitted call may pause for
+// approval or have its arguments rewritten, even if the inner tool is read-only.
+func (*observedInteractionTool) ConcurrencyPolicy() func(toolcontract.Invocation) (string, bool) {
+	return nil
 }
 
 func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.Invocation) (result toolcontract.Result, err error) {
@@ -91,7 +90,7 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	start := runs.ToolCallStarted{
 		CallID: callID, ModelCallSequence: attribution.ModelCallSequence(),
 		ToolCallIndex: attribution.ToolCallIndex(), SourceCallID: call.ID, ToolName: call.Name, Title: o.Definition().Title, Source: o.ref,
-		Input: transcript.AdmittedInput(arguments), SafetyClass: o.interpreter.SafetyClass(o.ref),
+		Input: transcript.AdmittedInput(arguments), SafetyClass: o.ref.SafetyClass(),
 	}
 	if err := o.commitStart(ctx, invocation, member, start, prepared.runs()); err != nil {
 		return toolcontract.Result{}, err
@@ -430,9 +429,6 @@ func (w toolWrapping) observe(ctx context.Context, executable toolcontract.Tool)
 	if err != nil {
 		return nil, err
 	}
-	if class := w.config.ToolInterpreter.SafetyClass(ref); !class.Valid() {
-		return nil, fmt.Errorf("execution: Interaction Tool %q has invalid safety class %q", binding.Contract().Definition().Name, class)
-	}
 	observed := &observedInteractionTool{
 		ref: ref, sourceFingerprint: fingerprint, inner: executable, binding: binding, session: w.session, interpreter: w.config.ToolInterpreter,
 		presenter: w.config.ToolPresenter, authorizer: w.config.ToolAuthorizer,
@@ -445,28 +441,7 @@ func (w toolWrapping) observe(ctx context.Context, executable toolcontract.Tool)
 	if ref.IsBuiltIn(builtincontract.RunScript) {
 		observed.scriptCatalog = w.owners
 	}
-	// Proposals, policy prompts and approval interrupts can pause or reshape a
-	// call, so they rule out concurrency.
-	if len(w.session.toolProposals) == 0 && !w.config.ToolInterpreter.UsesStandardPolicy(ref) &&
-		!slices.Contains(w.start.InterruptTypes, run.InterruptApproval) {
-		if concurrent, found := toolcontract.As[interaction.ConcurrentTool](executable); found {
-			observed.concurrent = keyFreeConcurrency(concurrent.ConcurrencyPolicy())
-		}
-	}
 	return observed, nil
-}
-
-// Lifecycle hooks are live configuration that may rewrite arguments after Scope
-// classifies a call, so a resource key derived from the original arguments
-// cannot be trusted; only key-free classifications stay concurrent.
-func keyFreeConcurrency(classify func(toolcontract.Invocation) (string, bool)) func(toolcontract.Invocation) (string, bool) {
-	if classify == nil {
-		return nil
-	}
-	return func(invocation toolcontract.Invocation) (string, bool) {
-		key, concurrent := classify(invocation)
-		return "", concurrent && key == ""
-	}
 }
 
 func (o *observedInteractionTool) captureReceiptSource(ctx context.Context, results originalToolResults) error {

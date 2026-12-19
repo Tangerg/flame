@@ -28,10 +28,6 @@ func (t authorizedTool) MCPSource() mcpserver.Source          { return t.source.
 func (t authorizedTool) SourceFingerprint() framevalue.Digest { return t.source.SourceFingerprint() }
 func (t authorizedTool) ServerSummary() string                { return t.source.ServerSummary() }
 
-func (t authorizedTool) ConcurrencyPolicy() func(toolcontract.Invocation) (string, bool) {
-	return t.source.ConcurrencyPolicy()
-}
-
 func (t authorizedTool) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 	if err := t.verifySource(ctx); err != nil {
 		return toolcontract.Result{}, err

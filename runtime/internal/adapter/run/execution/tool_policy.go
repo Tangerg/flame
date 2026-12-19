@@ -84,7 +84,7 @@ func (t *ToolAuthorizer) AuthorizeTool(
 			QualifiedName:     request.QualifiedName,
 			SourceFingerprint: request.SourceFingerprint,
 			Arguments:         request.Arguments.Canonical(),
-			SafetyClass:       request.SafetyClass,
+			SafetyClass:       request.Tool.SafetyClass(),
 			Cause:             plan.PromptCause(),
 		}
 		return askToolApproval(prompt)
@@ -102,7 +102,6 @@ func (t *ToolAuthorizer) plan(ctx context.Context, request ToolAuthorizationRequ
 		Mode:                   mode,
 		Tool:                   request.Tool,
 		RequireApproval:        request.RequireApproval,
-		SafetyClass:            request.SafetyClass,
 		FileMutation:           request.FileMutation,
 		ShellCommand:           request.ShellCommand,
 		ScriptRequiresApproval: request.ScriptRequiresApproval,
@@ -129,7 +128,7 @@ func (t *ToolAuthorizer) AsksForTool(ctx context.Context, scope ToolApprovalScop
 	if err != nil {
 		return false, fmt.Errorf("execution: read Tool approval mode: %w", err)
 	}
-	plan := (approval.ToolCallInput{Mode: mode, Tool: scope.Tool, SafetyClass: scope.SafetyClass, FileMutation: tool.FileMutationNone}).Plan()
+	plan := (approval.ToolCallInput{Mode: mode, Tool: scope.Tool, FileMutation: tool.FileMutationNone}).Plan()
 	if plan.Action() != approval.GatePrompt {
 		return false, nil
 	}
@@ -180,9 +179,6 @@ func validateToolAuthorizationRequest(request ToolAuthorizationRequest) error {
 	}
 	if request.CallID == "" || request.CallID != strings.TrimSpace(request.CallID) {
 		return errors.New("execution: Tool authorization CallID is required without surrounding whitespace")
-	}
-	if !request.SafetyClass.Valid() {
-		return fmt.Errorf("execution: Tool authorization has invalid safety class %q", request.SafetyClass)
 	}
 	if !request.FileMutation.Valid() {
 		return fmt.Errorf("execution: Tool authorization has invalid file mutation scope %q", request.FileMutation)

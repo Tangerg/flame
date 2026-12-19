@@ -2,20 +2,15 @@ package execution
 
 import (
 	"errors"
-	"math"
 
 	"github.com/samber/lo"
 )
 
-const (
-	defaultInteractionDeltaBuffer         = 256
-	defaultInteractionConcurrentToolCalls = 8
-)
+const defaultInteractionDeltaBuffer = 256
 
 type interactionExecutionPolicy struct {
-	deltaBufferCapacity    int
-	maxConcurrentToolCalls int
-	toolResultOffload      toolResultOffloadPolicy
+	deltaBufferCapacity int
+	toolResultOffload   toolResultOffloadPolicy
 }
 
 func newInteractionExecutionPolicy(config InteractionExecutorConfig) (interactionExecutionPolicy, error) {
@@ -23,25 +18,12 @@ func newInteractionExecutionPolicy(config InteractionExecutorConfig) (interactio
 	if deltaBuffer <= 0 {
 		return interactionExecutionPolicy{}, errors.New("execution: interaction policy: delta buffer capacity must be positive")
 	}
-	toolConcurrency := lo.FromPtrOr(config.MaxConcurrentToolCalls, defaultInteractionConcurrentToolCalls)
-	if toolConcurrency <= 0 {
-		return interactionExecutionPolicy{}, errors.New("execution: interaction policy: maximum concurrent Tool calls must be positive")
-	}
-	// Tool concurrency reaches the Framework as agent.TreeLimits.MaxActiveChildren,
-	// a uint32. Refusing the excess here is what lets every later conversion be a
-	// conversion rather than a silent wrap to a smaller limit.
-	if uint64(toolConcurrency) > math.MaxUint32 {
-		return interactionExecutionPolicy{}, errors.New(
-			"execution: Interaction policy: maximum concurrent Tool calls exceeds the Framework tree limit range",
-		)
-	}
 	toolResultOffload, err := newToolResultOffloadPolicy(config.ToolResultOffloadBytes)
 	if err != nil {
 		return interactionExecutionPolicy{}, err
 	}
 	return interactionExecutionPolicy{
-		deltaBufferCapacity:    deltaBuffer,
-		maxConcurrentToolCalls: toolConcurrency,
-		toolResultOffload:      toolResultOffload,
+		deltaBufferCapacity: deltaBuffer,
+		toolResultOffload:   toolResultOffload,
 	}, nil
 }
