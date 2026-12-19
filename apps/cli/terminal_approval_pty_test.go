@@ -39,8 +39,8 @@ func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 
 	// The digit is draft text, even though it would broaden the approval scope in the form.
 	writeTerminalInput(t, session, "2\x03")
-	parked := waitForVisibleTerminalText(t, session, "检查第2项", "tab approval", "enter queue")
-	clickTerminalLabel(t, session, parked, "tab approval")
+	waitForVisibleTerminalText(t, session, "检查第2项", "tab approval", "enter queue")
+	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "Tool approval", "● 1. Allow once", "esc back")
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 12}); err != nil {
 		t.Fatal(err)

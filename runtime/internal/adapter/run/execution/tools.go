@@ -3,7 +3,6 @@ package execution
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -24,8 +23,6 @@ type interactionToolResolver interface {
 }
 
 type interactionToolInterpreter interface {
-	SafetyClass(ref tool.Ref) tool.SafetyClass
-	UsesStandardPolicy(ref tool.Ref) bool
 	ApprovalSubject(ref tool.Ref, arguments tool.Arguments) (string, error)
 	ShellCommand(ref tool.Ref, arguments string) string
 	ProjectOutcome(ctx context.Context, sessionID identity.SessionID, ref tool.Ref, succeeded bool) (runs.ExecutionFact, error)
@@ -46,7 +43,6 @@ type ToolAuthorizationRequest struct {
 	QualifiedName          bool
 	SourceFingerprint      framevalue.Digest
 	Arguments              tool.Arguments
-	SafetyClass            tool.SafetyClass
 	FileMutation           tool.FileMutationScope
 	ShellCommand           string
 	RequireApproval        bool
@@ -59,7 +55,6 @@ type ToolApprovalScope struct {
 	WorkspaceCWD      string
 	Tool              tool.Ref
 	SourceFingerprint framevalue.Digest
-	SafetyClass       tool.SafetyClass
 }
 
 type ToolAuthorizationDecision struct {
@@ -73,13 +68,6 @@ func denyTool(reason string) ToolAuthorizationDecision {
 	return ToolAuthorizationDecision{reason: refusalReason(reason, policyRefusal)}
 }
 
-func askToolApproval(prompt runs.ApprovalPrompt) (ToolAuthorizationDecision, error) {
-	if err := prompt.Validate(); err != nil {
-		return ToolAuthorizationDecision{}, fmt.Errorf("execution: invalid Tool approval plan: %w", err)
-	}
-	return ToolAuthorizationDecision{approval: &prompt}, nil
-}
-
 func validateToolApprovalPrompt(request ToolAuthorizationRequest, prompt runs.ApprovalPrompt) error {
 	if err := validateToolAuthorizationRequest(request); err != nil {
 		return err
@@ -88,7 +76,7 @@ func validateToolApprovalPrompt(request ToolAuthorizationRequest, prompt runs.Ap
 		return err
 	}
 	if prompt.CallID != request.CallID || prompt.Tool != request.Tool || prompt.QualifiedName != request.QualifiedName || prompt.SourceFingerprint != request.SourceFingerprint ||
-		prompt.Arguments != request.Arguments.Canonical() || prompt.SafetyClass != request.SafetyClass {
+		prompt.Arguments != request.Arguments {
 		return errors.New("execution: Tool approval prompt differs from its invocation")
 	}
 	return nil

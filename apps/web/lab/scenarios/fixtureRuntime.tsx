@@ -1,3 +1,4 @@
+import { isVisualAgentState } from "./agentFixtureStates";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { WindowNotifications } from "@/features/notifications/toaster/window";
 import { bindClientPageLifecycle } from "@/app/pageLifecycle";
@@ -35,10 +36,8 @@ import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
 import { APP_LAYOUTS, STREAM_REVEALS, UI_DENSITY_MODES } from "@/features/theme/kit/appearance";
 import { VisualFoundationFixture } from "./VisualFoundationFixture";
 import {
-  VISUAL_AGENT_STATES,
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
   type RuntimeAgentSessionSnapshot,
-  type VisualAgentState,
   delegatedApprovalSnapshot,
 } from "./agentSessionSnapshots";
 import {
@@ -103,9 +102,7 @@ function fixtureSelection(query: URLSearchParams) {
 
   const requestedState = query.get("state");
 
-  const state: VisualAgentState = VISUAL_AGENT_STATES.includes(requestedState as VisualAgentState)
-    ? (requestedState as VisualAgentState)
-    : "running";
+  const state = isVisualAgentState(requestedState) ? requestedState : "running";
 
   const workIndexState: VisualWorkIndexState = VISUAL_WORK_INDEX_STATES.includes(
     requestedState as VisualWorkIndexState,
@@ -381,11 +378,10 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           import("./VisualWorkspaceFixture"),
           import("./installVisualWorkspaceFixture"),
         ]);
+        const agentState = query.get("agent-state");
         const runtimeInput = visualWorkspaceRuntime(
           workspaceState,
-          VISUAL_AGENT_STATES.includes(query.get("agent-state") as VisualAgentState)
-            ? (query.get("agent-state") as VisualAgentState)
-            : undefined,
+          isVisualAgentState(agentState) ? agentState : undefined,
           requestedReviewFiles,
           query.get("review-path") ?? undefined,
         );

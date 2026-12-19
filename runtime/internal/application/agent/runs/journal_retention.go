@@ -76,9 +76,11 @@ func retainedItemBytes(item transcript.Item) int {
 		bytes += len(payload.Summary)
 	case transcript.ToolCallBody:
 		bytes += len(payload.SafetyClass)
-		if payload.Approval != nil {
-			bytes += stringsBytes(string(payload.Approval.Decision), payload.Approval.EditedArguments,
-				payload.Approval.Reason, string(payload.Approval.RememberScope))
+		if decision := payload.Approval; decision != nil {
+			bytes += stringsBytes(string(decision.Decision()), decision.Reason(), string(decision.RememberScope()))
+			if edit := decision.EditedArguments(); edit != nil {
+				bytes += len(edit.Canonical())
+			}
 		}
 		bytes += retainedToolInvocationBytes(payload.Invocation)
 		bytes += retainedToolFailureBytes(payload.Failure)

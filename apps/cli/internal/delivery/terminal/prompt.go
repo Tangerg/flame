@@ -165,8 +165,11 @@ func (p *promptView) clearNotice() {
 
 func (p *promptView) drawPanel(frame scene.Frame) {
 	width, height := frame.Size()
+	review := p.interrupts.shortcut()
+	// A one-row panel still shows the keyboard hint.
+	staged := p.footer.Stage(frame, promptFooter{review: review})
 	if height <= 1 {
-		footer := promptFooter{review: p.interrupts.shortcut()}
+		footer := promptFooter{review: review}
 		editor, label := p.compactEditor(image.Pt(width, height), footer.review)
 		footer.editor = editor
 		if label != "" {
@@ -174,7 +177,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 			frame.Text(area.Min.X, 0, label, reviewShortcutStyle(p.theme))
 			footer.controls = append(footer.controls, footerControl{action: openReview, area: area})
 		}
-		p.footer.Stage(frame, footer)
+		staged.Set(footer)
 		return
 	}
 	box := p.box
@@ -190,7 +193,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		box.Title = p.notice
 	case p.transcript.search.Query() != "":
 		showSearch = true
-	case p.interrupts.parked() != nil && p.transcript.Focused():
+	case review.dialog != nil && p.transcript.Focused():
 		box.Title, box.Theme.Border = "Waiting for you", p.theme.Warning
 	case p.transcript.Focused() && p.transcript.selectedID() != 0:
 		t := p.transcript
@@ -214,7 +217,9 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		box.Title = " " + box.Title + " "
 	}
 	box.Draw(frame.View.Sub(grid.Area(0, 0, width, height-1)))
-	p.drawFooter(frame, showSearch)
+	if height >= 3 && width >= 5 {
+		staged.Set(p.drawFooter(frame, showSearch, review))
+	}
 }
 
 func (p *promptView) reviewKey() input.Chord {
@@ -229,12 +234,6 @@ func (p *promptView) reviewKey() input.Chord {
 	return input.Chord{}
 }
 
-func (p *promptView) openShownReview() {
-	if footer, ok := p.footer.Presented(p.Element()); ok {
-		p.interrupts.resumeReview(footer.review)
-	}
-}
-
 func (p *promptView) reviewLabel(review reviewShortcut) string {
 	if p.transcript.Focused() {
 		return firstKey(p.transcript.keys, transcriptPrompt, p.reading) + " " + review.label
@@ -246,7 +245,7 @@ func (p *promptView) reviewLabel(review reviewShortcut) string {
 }
 
 func (p *promptView) compactEditor(space image.Point, review reviewShortcut) (image.Rectangle, string) {
-	if review.request == nil {
+	if review.dialog == nil {
 		return image.Rectangle{Max: space}, ""
 	}
 	label := " " + p.reviewLabel(review)
@@ -268,12 +267,9 @@ type promptFooter struct {
 	controls []footerControl
 }
 
-func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
+func (p *promptView) drawFooter(frame scene.Frame, showSearch bool, review reviewShortcut) promptFooter {
 	width, height := frame.Size()
-	if height < 3 || width < 5 {
-		return
-	}
-	footer := promptFooter{editor: p.box.InnerRect(image.Pt(width, height-1))}
+	footer := promptFooter{editor: p.box.InnerRect(image.Pt(width, height-1)), review: review}
 	if p.pasteCollapsed() {
 		footer.paste = p.paste
 	}
@@ -297,8 +293,7 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 		footer.controls = append(footer.controls, footerControl{action: action, area: area})
 		left = area.Max.X + 1
 	}
-	footer.review = p.interrupts.shortcut()
-	parked := footer.review.request != nil
+	parked := review.dialog != nil
 	t := p.transcript
 	if showSearch {
 		row = 0
@@ -377,7 +372,7 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 			add(chooseModel, model.String(), p.theme.Muted)
 		}
 	}
-	p.footer.Stage(frame, footer)
+	return footer
 }
 
 func (p *promptView) previewEditor(event scene.Event) scene.EventResult {
@@ -406,6 +401,12 @@ func (p *promptView) previewEditor(event scene.Event) scene.EventResult {
 		}
 	}
 	return event.Result(false)
+}
+
+func (p *promptView) resumeReview() {
+	if shown, ok := p.footer.Presented(p.Element()); ok {
+		p.interrupts.resumeReview(shown.review)
+	}
 }
 
 func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
@@ -460,7 +461,7 @@ func (p *promptView) drawHints(view grid.View) {
 		if transcriptKey(toggleFolds) != "" {
 			hint("VIM", "j/k move")
 		}
-		if p.interrupts.parked() == nil {
+		if !p.interrupts.parked() {
 			hint(transcriptKey(transcriptPrompt), "prompt")
 		} else if t.search.Query() == "" && !t.selection.Active() {
 			action(base.Dismiss, "draft")
@@ -478,7 +479,7 @@ func (p *promptView) drawHints(view grid.View) {
 			if _, ok := t.selectedBlock().(*markdownBlock); ok {
 				hint(transcriptKey(openSource), "source")
 			}
-			if p.interrupts.parked() == nil {
+			if !p.interrupts.parked() {
 				hint(transcriptKey(quoteSelection), "quote")
 				if user, ok := t.userTurn(t.selectedID()); ok && user.prompt != "" {
 					hint(transcriptKey(reusePrompt), "reuse")
@@ -519,7 +520,7 @@ func (p *promptView) drawHints(view grid.View) {
 	}
 	empty := p.composer.Controller().Empty()
 	queued := len(p.queue.snapshot.Waiting())
-	parked := p.interrupts.parked() != nil
+	parked := p.interrupts.parked()
 	if p.busy {
 		if _, ok := p.queue.snapshot.Next(); !parked && empty && ok {
 			action(sendPrompt, "send next")

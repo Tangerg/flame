@@ -64,7 +64,7 @@ func (a *app) drawSidebar(view grid.View) []func() {
 		kit.Split{Start: text.Of(label, theme.Muted), End: text.Of(keys, theme.Accent)}.Draw(view.Sub(grid.Area(0, end, w, 1)))
 		rows[end] = func() { a.handleConfiguredAction(action) }
 	}
-	if a.prompts.parked() == nil && h >= 6 {
+	if !a.prompts.parked() && h >= 6 {
 		hint(showTimeline, "Full timeline")
 	}
 	if !t.scroll.FollowingEnd() && h >= 7 {
@@ -78,7 +78,7 @@ func (a *app) drawSidebar(view grid.View) []func() {
 		}
 		y = n + 1
 	}
-	if a.prompts.parked() == nil && len(a.header.changes) > 0 && end-y >= 7 {
+	if !a.prompts.parked() && len(a.header.changes) > 0 && end-y >= 7 {
 		count := min(len(a.header.changes), (end-y)/3)
 		end -= count + 1
 		a.drawChangedFiles(view.Sub(grid.Area(0, end, w, count+1)), rows[end:end+count+1])
@@ -124,7 +124,7 @@ func (a *app) drawChangedFiles(view grid.View, rows []func()) {
 	title := fmt.Sprintf("Changes  %d", len(changes))
 	kit.Split{Start: text.Of(title, theme.Heading), End: text.Of("/changes", theme.Accent)}.Draw(view.Sub(grid.Area(0, 0, w, 1)))
 	rows[0] = func() {
-		if a.prompts.parked() == nil {
+		if !a.prompts.parked() {
 			a.screens.inspection.ShowWorkspaceChanges(root)
 		}
 	}
@@ -138,7 +138,7 @@ func (a *app) drawChangedFiles(view grid.View, rows []func()) {
 			Gap: 1, Ellipsis: glyphs.Ellipsis,
 		}.Draw(view.Sub(grid.Area(0, i+1, w, 1)))
 		rows[i+1] = func() {
-			if a.prompts.parked() == nil {
+			if !a.prompts.parked() {
 				a.screens.inspection.showDiff(workspace.DiffRequest{
 					Workspace: root, Path: change.Path, Mode: protocol.DiffModeWorktree, Format: protocol.DiffFormatRows,
 				})

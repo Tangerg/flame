@@ -193,17 +193,9 @@ func registerItemConditions(s *Shapes) {
 	})
 }
 
-func builtInNames() []string {
-	names := make([]string, 0, len(builtincontract.Names()))
-	for _, name := range builtincontract.Names() {
-		names = append(names, string(name))
-	}
-	return names
-}
-
 func registerToolRefUnion(s *Shapes) {
 	s.union(UnionSpec{GoType: typeOf[protocol.ToolRef](), Variants: []VariantSpec{
-		{Tag: string(protocol.ToolRefBuiltIn), Required: []string{"name"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtInNames()}}},
+		{Tag: string(protocol.ToolRefBuiltIn), Required: []string{"name"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtincontract.Name("").Values()}}},
 		{Tag: string(protocol.ToolRefMCP), Required: []string{"server", "name"}},
 	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.SetApprovalRuleRequest](), Rules: []ConditionalRule{

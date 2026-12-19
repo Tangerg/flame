@@ -190,10 +190,7 @@ func (t treePublisher) reduceInterruptedRoute(
 			MemberID: interruption.MemberID, RequestID: interruption.RequestID,
 		}
 		if approval, ok := interruption.Interrupt.(ApprovalPrompt); ok {
-			request.Approval = &ApprovalReview{
-				ToolCallID: approval.CallID, ToolRef: approval.Tool, SourceFingerprint: approval.SourceFingerprint,
-				Cause: approval.Cause,
-			}
+			request.Approval = new(approval.Review())
 		}
 		open[index] = request
 	}

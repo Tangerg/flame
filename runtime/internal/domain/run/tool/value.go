@@ -6,15 +6,15 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"strings"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-// The bytes are the identity resume and cache lookups compare, so the escape
-// options reproduce what encoding/json wrote; a different spelling would stop
-// matching.
+// Resume and cache lookups compare bytes. Order every object, including
+// nested raw values, without rounding numbers or changing their spelling.
 var canonicalJSON = json.JoinOptions(
-	json.Deterministic(true),
+	jsontext.ReorderRawObjects(true),
 	jsontext.EscapeForHTML(true),
 	jsontext.EscapeForJS(true),
 )
@@ -31,31 +31,37 @@ type Arguments struct {
 const emptyArguments = "{}"
 
 func ParseArguments(raw string) (Arguments, error) {
-	if len(bytes.TrimSpace([]byte(raw))) == 0 {
+	if strings.TrimSpace(raw) == "" {
 		return Arguments{}, nil
 	}
-	var value map[string]any
-	if err := decodeValue([]byte(raw), &value); err != nil {
-		return Arguments{}, fmt.Errorf("%w: %w", ErrInvalidArguments, err)
-	}
-	if value == nil {
-		return Arguments{}, fmt.Errorf("%w: expected an object", ErrInvalidArguments)
-	}
-	return ArgumentsFromMap(value)
+	return TakeArguments([]byte(raw))
 }
 
 func ArgumentsFromMap(value map[string]any) (Arguments, error) {
 	if value == nil {
 		return Arguments{}, fmt.Errorf("%w: expected an object", ErrInvalidArguments)
 	}
-	encoded, err := json.Marshal(value, canonicalJSON)
+	encoded, err := json.Marshal(value)
 	if err != nil {
 		return Arguments{}, fmt.Errorf("%w: %w", ErrInvalidArguments, err)
 	}
-	if string(encoded) == emptyArguments {
+	return TakeArguments(encoded)
+}
+
+// TakeArguments may reuse the caller's buffer while ordering the object.
+// Callers must own the bytes, including when admission fails.
+func TakeArguments(data []byte) (Arguments, error) {
+	raw := jsontext.Value(data)
+	if err := raw.Format(canonicalJSON); err != nil {
+		return Arguments{}, fmt.Errorf("%w: %w", ErrInvalidArguments, err)
+	}
+	if raw.Kind() != '{' {
+		return Arguments{}, fmt.Errorf("%w: expected an object", ErrInvalidArguments)
+	}
+	if string(raw) == emptyArguments {
 		return Arguments{}, nil
 	}
-	return Arguments{raw: string(encoded)}, nil
+	return Arguments{raw: string(raw)}, nil
 }
 
 func (a Arguments) Canonical() string {
@@ -69,7 +75,7 @@ func (a Arguments) Equal(other Arguments) bool { return a.Canonical() == other.C
 
 func (a Arguments) Map() map[string]any {
 	var value map[string]any
-	if err := decodeValue([]byte(a.Canonical()), &value); err != nil {
+	if err := json.Unmarshal([]byte(a.Canonical()), &value, exactNumbers); err != nil {
 		panic(fmt.Sprintf("tool: corrupt Arguments invariant: %v", err))
 	}
 	return value
@@ -84,10 +90,12 @@ func (a Arguments) StringField(name string) (string, bool) {
 	return text, ok
 }
 
+func (Arguments) JSONSchemaModel() any { return map[string]any{} }
+
 func (a Arguments) MarshalJSON() ([]byte, error) { return []byte(a.Canonical()), nil }
 
 func (a *Arguments) UnmarshalJSON(data []byte) error {
-	parsed, err := ParseArguments(string(data))
+	parsed, err := TakeArguments(bytes.Clone(data))
 	if err != nil {
 		return err
 	}
@@ -112,23 +120,16 @@ func NewResult(value any) (Result, error) {
 }
 
 func ParseResult(data []byte) (Result, error) {
-	if len(bytes.TrimSpace(data)) == 0 {
-		return Result{}, fmt.Errorf("%w: empty JSON document", errInvalidResult)
-	}
-	var value any
-	if err := decodeValue(data, &value); err != nil {
-		return Result{}, fmt.Errorf("%w: %w", errInvalidResult, err)
-	}
-	encoded, err := json.Marshal(value, canonicalJSON)
+	encoded, err := jsontext.AppendFormat(nil, data, canonicalJSON)
 	if err != nil {
-		return Result{}, fmt.Errorf("%w: normalize: %w", errInvalidResult, err)
+		return Result{}, fmt.Errorf("%w: %w", errInvalidResult, err)
 	}
 	return Result{raw: string(encoded)}, nil
 }
 
 func (r Result) Any() any {
 	var value any
-	if err := decodeValue([]byte(r.Canonical()), &value); err != nil {
+	if err := json.Unmarshal([]byte(r.Canonical()), &value, exactNumbers); err != nil {
 		panic(fmt.Sprintf("tool: corrupt Result invariant: %v", err))
 	}
 	return value
@@ -156,9 +157,4 @@ func (r *Result) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// framevalue.Numbers keeps identifiers past IEEE-754's exact range; repeated
-// members are refused because a provider document must not mean two things by
-// position.
-func decodeValue(data []byte, destination any) error {
-	return json.Unmarshal(data, destination, framevalue.Numbers())
-}
+var exactNumbers = framevalue.Numbers()

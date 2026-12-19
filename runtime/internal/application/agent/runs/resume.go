@@ -9,8 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
@@ -105,10 +103,6 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	if err != nil {
 		return preparedResume{}, fmt.Errorf("runs: prepare resume acceptance: %w", err)
 	}
-	ruleCandidates, err := rememberedRuleCandidates(sessionID, sess.Workspace().Path(), pending, parked.items, answers)
-	if err != nil {
-		return preparedResume{}, fmt.Errorf("runs: prepare remembered rule candidates: %w", err)
-	}
 	rootContinuation := pending.Root()
 	if rootContinuation.RunID.IsZero() {
 		return preparedResume{}, errors.New("runs: pending interrupt set has no root continuation")
@@ -121,7 +115,7 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	if err != nil {
 		return preparedResume{}, fmt.Errorf("runs: prepare waiting continuation: %w", err)
 	}
-	requests, err := c.continuation.PrepareContinuation(ctx, waiting, answers, ruleCandidates)
+	requests, err := c.continuation.PrepareContinuation(ctx, waiting, answers)
 	if err != nil {
 		return preparedResume{}, err
 	}
@@ -210,53 +204,6 @@ func (c *Coordinator) openResumedSegment(
 		result.UserItemID = prepared.input.ItemID()
 	}
 	return result, nil
-}
-
-func rememberedRuleCandidates(
-	sessionID identity.SessionID, workspaceDir string,
-	pending Pending,
-	items map[identity.ItemID]transcript.Item,
-	answers []InterruptAnswer,
-) ([]RememberedRuleCandidate, error) {
-	candidates := make([]RememberedRuleCandidate, 0, len(answers))
-	for index, answer := range answers {
-		resolution := answer.Resolution.Approval()
-		if resolution == nil || resolution.RememberScope == "" {
-			continue
-		}
-		open := pending.Interrupts[index]
-		effective, err := effectiveApprovalArguments(items[answer.InterruptItemID], *resolution)
-		if err != nil {
-			return nil, fmt.Errorf("item %q: %w", answer.InterruptItemID, err)
-		}
-		candidates = append(candidates, RememberedRuleCandidate{
-			Request: approval.RememberRequest{
-				Scope:             resolution.RememberScope,
-				SessionID:         sessionID,
-				WorkspaceDir:      workspaceDir,
-				Tool:              open.Approval.ToolRef,
-				SourceFingerprint: open.Approval.SourceFingerprint,
-				Decision:          resolution.Decision,
-			},
-			RequestID:          open.RequestID,
-			EffectiveArguments: effective,
-		})
-	}
-	return candidates, nil
-}
-
-func effectiveApprovalArguments(item transcript.Item, resolution approval.Resolution) (tool.Arguments, error) {
-	if resolution.EditedArguments != "" {
-		return tool.ParseArguments(resolution.EditedArguments)
-	}
-	call, ok := item.ToolCall()
-	if !ok {
-		return tool.Arguments{}, errors.New("approval item carries no tool invocation")
-	}
-	if rejected, ok := call.Invocation.Input.Rejected(); ok {
-		return tool.ParseArguments(rejected)
-	}
-	return call.Invocation.Input.Arguments(), nil
 }
 
 func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (session.Session, ownership.RunAdmission, error) {

@@ -4,10 +4,25 @@ Runtime keys approval on the exact source authority, subject and scope.
 A model label can change and two sources can publish the same Tool name.
 Neither a display name nor exposure in the MCP catalog grants permission.
 
-Built-in descriptors define built-in behavior. The external MCP connector
-owns the server directory and authorization attempts. An installation owns
-its backend units. Runtime binds transport grants and execution evidence
-to the source that obtained them.
+The [SDK catalog](../../sdk/go/builtin) defines built-in names and display
+metadata. Runtime derives admission policy from the
+[Tool reference](../../runtime/internal/domain/run/tool/safety.go).
+The external MCP connector owns the server directory and authorization
+attempts. An installation owns its backend units. Runtime binds transport
+grants and execution evidence to the source that obtained them.
+
+Resume and cache comparisons use the same [JSON representation](../../runtime/internal/domain/run/tool/value.go)
+for Go inputs, model proposals and restored records. Object keys are
+ordered recursively by UTF-16 code units. Duplicate keys are invalid.
+Number spellings survive exactly, including identifiers larger than
+the integer precision of a floating-point number.
+
+The waiting Tool owns the proposed arguments after hooks and proposals.
+An approval can replace the entire object, including with `{}`. Only an
+omitted edit keeps the proposal. [Rule preparation](../../runtime/internal/adapter/run/execution/preflight.go)
+and execution use the same [decision](../../runtime/internal/domain/run/approval/policy.go)
+against that captured call. Recovery delivers committed answers without
+creating rules again.
 
 Callbacks and retries retain the admitted source, activation, contract and
 command identity. Selecting a new release cannot redirect pending work.

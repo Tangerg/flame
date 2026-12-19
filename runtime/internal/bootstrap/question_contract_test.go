@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/flame/sdk/go/runevent"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -118,6 +119,10 @@ func TestQuestionContractRejectsTheSameFieldAndPersistsExplicitSkips(t *testing.
 	if !completed {
 		t.Fatal("accepted skip did not appear in the completion stream")
 	}
+	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		t.Fatalf("question results did not reach the model: %+v, %v", finished, err)
+	}
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -165,6 +170,9 @@ func questionContractScript(_ context.Context, request *chat.Request) (*chat.Res
 			}
 			if len(part.ToolResult.Output.Content) != 1 || !strings.Contains(part.ToolResult.Output.Content[0].Text, "custom, one") {
 				return nil, errors.New("question result changed the literal custom value")
+			}
+			if strings.Count(part.ToolResult.Output.Content[0].Text, "skipped") != 2 {
+				return nil, errors.New("question result omitted explicit skips")
 			}
 			message := chat.NewAssistantMessage(chat.NewTextPart("completed"))
 			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, &chat.ResponseMetadata{Model: "claude-test"})

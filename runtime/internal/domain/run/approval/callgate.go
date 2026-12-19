@@ -12,7 +12,6 @@ type ToolCallInput struct {
 	Mode                   Mode
 	Tool                   tool.Ref
 	RequireApproval        bool
-	SafetyClass            tool.SafetyClass
 	FileMutation           tool.FileMutationScope
 	ShellCommand           string
 	ScriptRequiresApproval bool
@@ -74,7 +73,7 @@ func (c PromptCause) Risk() RiskLevel {
 func (c PromptCause) Valid() bool { return c.Risk() != "" }
 
 func (t ToolCallInput) Plan() ToolCallPlan {
-	action := GateFor(t.SafetyClass, t.Mode)
+	action := GateFor(t.Tool.SafetyClass(), t.Mode)
 	if action == GateDeny {
 		return ToolCallPlan{action: GateDeny, denial: DenialPlanMode}
 	}
@@ -92,7 +91,7 @@ func (t ToolCallInput) Plan() ToolCallPlan {
 
 // Script declarations lack the actual arguments. Only review concrete local calls.
 func (t ToolCallInput) reviewable() bool {
-	switch t.SafetyClass {
+	switch t.Tool.SafetyClass() {
 	case tool.SafetyClassWrite:
 		return t.Tool.Kind() == tool.BuiltInKind && t.FileMutation == tool.FileMutationWithinWorkspace
 	case tool.SafetyClassExec:
@@ -122,7 +121,7 @@ func (t ToolCallInput) escalation() PromptCause {
 }
 
 func (t ToolCallInput) promptCause() PromptCause {
-	switch t.SafetyClass {
+	switch t.Tool.SafetyClass() {
 	case tool.SafetyClassSafe:
 		return PromptHook
 	case tool.SafetyClassWrite:

@@ -493,16 +493,9 @@ func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 
 func startPausedInteractiveModel(t *testing.T) (hostedTestRuntime, func()) {
 	t.Helper()
-	respond := make(chan struct{})
-	hosted := startPTYRuntime(t, func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case <-respond:
-			runtimefixture.ServeInteractiveModel(w, r)
-		case <-r.Context().Done():
-		case <-t.Context().Done():
-		}
-	})
-	return hosted, func() { close(respond) }
+	requirePTY(t)
+	provider, respond := runtimefixture.PausedInteractiveModel(t)
+	return startTestRuntime(t, provider), respond
 }
 
 func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
@@ -529,8 +522,8 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Find in the reader", "❯ shell branch", "1/1", "tab approval")
 	writeTerminalInput(t, session, "\r")
-	screen := waitForVisibleTerminalText(t, session, "Reader", "/shell branch", "1 match", "tab approval")
-	clickTerminalLabel(t, session, screen, "tab approval")
+	waitForVisibleTerminalText(t, session, "Reader", "/shell branch", "1 match", "tab approval")
+	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "Deny once", "read only")
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Pending · Deny once", "printf original", "esc close")
@@ -571,8 +564,8 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	writeTerminalInput(t, session, "exercise")
 	waitForVisibleTerminalText(t, session, "❯ exercise", "1/1")
 	respond()
-	screen := waitForVisibleTerminalText(t, session, "Find in the live transcript", "tab question", "❯ exercise")
-	clickTerminalLabel(t, session, screen, "tab question")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript", "tab question", "❯ exercise")
+	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "Describe intent", "esc back")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "❯ exercise", "tab question", "esc cancel")

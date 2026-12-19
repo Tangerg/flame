@@ -40,7 +40,8 @@ type builtInTool struct {
 
 func (t builtInTool) Definition() toolcontract.Definition {
 	definition := t.Tool.Definition()
-	definition.Title = BuiltInTitle(t.ref)
+	name, _ := t.ref.BuiltIn()
+	definition.Title = name.Title()
 	return definition
 }
 

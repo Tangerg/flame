@@ -64,8 +64,10 @@ type ExecutionContinuer interface {
 		ctx context.Context,
 		continuation ExecutionContinuation,
 		answers []InterruptAnswer,
-		candidates []RememberedRuleCandidate,
 	) ([]approval.RememberRequest, error)
+	// Rules were already committed with the answers. Recovery can see a
+	// partially delivered set of waits and must not prepare rules again.
+	ValidateAcceptedContinuation(ctx context.Context, continuation ExecutionContinuation, answers []InterruptAnswer) error
 	// Live continuation proves its checkpoint before acceptance while its writer
 	// stays parked until the acceptance commits.
 	StageColdContinuation(ctx context.Context, continuation ExecutionContinuation) (*ExecutorRef, error)
@@ -76,12 +78,6 @@ type ExecutionContinuer interface {
 		answers []InterruptAnswer,
 		input *ResumeInput,
 	) error
-}
-
-type RememberedRuleCandidate struct {
-	Request            approval.RememberRequest
-	RequestID          string
-	EffectiveArguments tool.Arguments
 }
 
 type approvalRulePreparer interface {

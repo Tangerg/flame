@@ -6,11 +6,9 @@ import { AppToaster } from "@/features/notifications/toaster/index";
 import { useActiveWorkspaceViewId, useWorkspaceDock } from "@/features/workspace/public/navigation";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { SessionWorkbenchShell } from "@/features/shell/public/SessionWorkbenchShell";
-import { AgentRow } from "@/ui/agent/index";
+import { ScenarioList } from "./ScenarioList";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
-import { useLocale } from "@/lib/i18n";
 import {
-  VISUAL_WORKSPACE_SCENARIOS,
   type VisualWorkspaceState,
   type VisualDirectoryState,
   VISUAL_DIRECTORY_PATH,
@@ -18,9 +16,7 @@ import {
 } from "./workspaceFixtureStates";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";
-import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { observationTargetName } from "../observations";
-import { localize } from "../story";
 
 function WorkspaceStateSidebar({
   state,
@@ -33,47 +29,10 @@ function WorkspaceStateSidebar({
   observeLayout: boolean;
   onObserveLayoutChange: (observe: boolean) => void;
 }) {
-  const locale = useLocale() === "zh" ? "zh-CN" : "en";
-  const listRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const land = () => {
-      const target =
-        list.querySelector<HTMLElement>(":focus") ??
-        list.querySelector<HTMLElement>("[data-active]");
-      if (!target) return;
-      const bounds = target.getBoundingClientRect();
-      const frame = list.getBoundingClientRect();
-      const top = frame.top + list.clientTop;
-      const bottom = top + list.clientHeight;
-      if (bounds.top < top) list.scrollTop += bounds.top - top;
-      else if (bounds.bottom > bottom) {
-        list.scrollTop += bounds.bottom - bottom;
-      }
-      list.scrollTop = Math.floor(list.scrollTop);
-    };
-    land();
-    const observer = new ResizeObserver(land);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [state]);
   return (
     <div data-fixture-chrome="" {...stylex.props(fx.pane)}>
       <AgentSurfaceHeader corner="drawer" divider={false} />
-      <div ref={listRef} {...stylex.props(fx.scroller)}>
-        <span {...stylex.props(fx.listHead, typeStep.uiMd)}>Workspace states</span>
-        {VISUAL_WORKSPACE_SCENARIOS.map(({ id, title }) => (
-          <AgentRow
-            key={id}
-            icon={id === "settings" ? "settings" : id.includes("error") ? "alert" : "panel-r"}
-            active={id === state}
-            revealOverflow
-          >
-            {localize(title, locale)}
-          </AgentRow>
-        ))}
-      </div>
+      <ScenarioList fixture="workspace" state={state} />
       <div {...stylex.props(fx.footGap)} />
       <div {...stylex.props(fx.listFoot, fx.ink)}>
         <Checkbox checked={observeLayout} onCheckedChange={onObserveLayoutChange}>

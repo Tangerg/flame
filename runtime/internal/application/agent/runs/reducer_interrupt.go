@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -196,19 +195,16 @@ func (r *reducer) approvalInterrupt(prompt ApprovalPrompt) (transcript.Item, tra
 }
 
 func (r *reducer) approvalItem(prompt ApprovalPrompt, ref *openTool) (transcript.Item, bool, error) {
-	arguments, err := tool.ParseArguments(prompt.Arguments)
-	if err != nil {
-		return transcript.Item{}, false, fmt.Errorf("approval tool %q arguments: %w", prompt.Tool.PublishedName(prompt.QualifiedName), err)
-	}
+	name, arguments := prompt.ToolCall()
 	if ref != nil {
 		call, _ := ref.item.ToolCall()
-		if !call.Invocation.MatchesSource(prompt.Tool.PublishedName(prompt.QualifiedName), prompt.Tool) {
+		if !call.Invocation.MatchesSource(name, prompt.Tool) {
 			return transcript.Item{}, false, errors.New("approval prompt changes Tool identity")
 		}
 		return ref.item, false, nil
 	}
 	item, reused, err := r.reuseOrCreateToolItem(
-		prompt.CallID, *newToolInvocation(prompt.Tool, prompt.Tool.PublishedName(prompt.QualifiedName), prompt.Title, arguments, nil), prompt.SafetyClass,
+		prompt.CallID, *newToolInvocation(prompt.Tool, name, prompt.Title, arguments, nil), prompt.Tool.SafetyClass(),
 	)
 	if err != nil {
 		return transcript.Item{}, false, err

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -15,14 +14,6 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
 )
-
-var resolutionSchema = sync.OnceValues(func() (jsonschema.Schema, error) {
-	schema, err := jsonschema.For[resolutionPayload]()
-	if err != nil {
-		return jsonschema.Schema{}, fmt.Errorf("run input: derive resolution schema: %w", err)
-	}
-	return schema, nil
-})
 
 type capabilityContextKey struct{}
 
@@ -41,9 +32,9 @@ func Request(ctx context.Context, prompt runs.Interrupt) (*toolcontract.InputReq
 	if err != nil {
 		return nil, err
 	}
-	schema, err := resolutionSchema()
+	schema, err := jsonschema.For[resolutionPayload]()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("run input: derive resolution schema: %w", err)
 	}
 	// Scope returns the frozen state and answer on re-entry. The canonical
 	// prompt itself carries all the information needed to resume this call.
@@ -72,15 +63,6 @@ func Resolve(ctx context.Context, continued toolcontract.Continuation, prompt ru
 		return run.InterruptResolution{}, errors.New("run input: answer kind differs from the persisted prompt")
 	}
 	return resolution, nil
-}
-
-func Require(ctx context.Context, invocation toolcontract.Invocation, prompt runs.Interrupt) (run.InterruptResolution, *toolcontract.InputRequest, error) {
-	if continued, ok := invocation.Continuation(); ok {
-		resolution, err := Resolve(ctx, continued, prompt)
-		return resolution, nil, err
-	}
-	request, err := Request(ctx, prompt)
-	return run.InterruptResolution{}, request, err
 }
 
 func admitRequirement(ctx context.Context, prompt runs.Interrupt) (jsontext.Value, error) {

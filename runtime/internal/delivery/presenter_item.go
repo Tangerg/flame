@@ -42,7 +42,7 @@ func presentRecordedItem(item transcript.Item, body transcript.Body) protocol.It
 	case transcript.ToolCallBody:
 		out.SafetyClass = safetyClasses.mustWire(payload.SafetyClass)
 		if payload.Approval != nil {
-			out.ApprovalDecision = approvalVerdicts.mustWire(payload.Approval.Decision)
+			out.ApprovalDecision = approvalVerdicts.mustWire(payload.Approval.Decision())
 		}
 		out.StartedAt = item.OccurredAt()
 		out.FinishedAt = payload.FinishedAt

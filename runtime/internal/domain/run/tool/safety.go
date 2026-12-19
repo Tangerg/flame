@@ -1,5 +1,7 @@
 package tool
 
+import "github.com/Tangerg/flame/sdk/go/builtin"
+
 type SafetyClass string
 
 const (
@@ -16,6 +18,26 @@ func (s SafetyClass) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// External tools and new built-ins require execution privileges until
+// Runtime explicitly grants a narrower class.
+const DefaultSafetyClass = SafetyClassExec
+
+func (r Ref) SafetyClass() SafetyClass {
+	name, _ := r.BuiltIn()
+	switch name {
+	case builtin.Read, builtin.Glob, builtin.Grep, builtin.ReadShellOutput,
+		builtin.ListSkills, builtin.LoadSkill, builtin.ReadSkillResource, builtin.SearchTools,
+		builtin.AskUser, builtin.EnterPlanMode, builtin.ExitPlanMode, builtin.SetPlan,
+		builtin.ReadToolResult, builtin.RunScript, builtin.CreateGoal, builtin.GetGoal,
+		builtin.ReportGoalOutcome, builtin.ProposeSkill:
+		return SafetyClassSafe
+	case builtin.Edit, builtin.ApplyPatch:
+		return SafetyClassWrite
+	default:
+		return DefaultSafetyClass
 	}
 }
 

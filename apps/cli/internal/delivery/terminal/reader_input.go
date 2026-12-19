@@ -63,7 +63,9 @@ func (r *readerPane) preview(event scene.Event) scene.EventResult {
 		if ev.Down() {
 			action, _ := r.keys.ActionFor(ev)
 			if action == openReview {
-				r.prompts.resumeReview(r.footer.Value().review)
+				if shown, ok := r.footer.Presented(r.Element()); ok {
+					r.prompts.resumeReview(shown.review)
+				}
 				return event.Result(true)
 			}
 			return event.Result(r.do(action))

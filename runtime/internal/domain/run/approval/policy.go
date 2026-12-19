@@ -50,14 +50,11 @@ const (
 	ScopeGlobal    Scope = "global"
 )
 
-func (s Scope) Valid() bool {
-	switch s {
-	case ScopeSession, ScopeWorkspace, ScopeGlobal:
-		return true
-	default:
-		return false
-	}
+func (Scope) JSONSchemaEnum() []string {
+	return []string{string(ScopeSession), string(ScopeWorkspace), string(ScopeGlobal)}
 }
+
+func (s Scope) Valid() bool { return slices.Contains(s.JSONSchemaEnum(), string(s)) }
 
 type Decision string
 
@@ -66,37 +63,59 @@ const (
 	Deny  Decision = "deny"
 )
 
-func (d Decision) Valid() bool { return d == Allow || d == Deny }
+func (Decision) JSONSchemaEnum() []string { return []string{string(Allow), string(Deny)} }
+
+func (d Decision) Valid() bool { return slices.Contains(d.JSONSchemaEnum(), string(d)) }
 
 type Resolution struct {
-	Decision        Decision
-	EditedArguments string
-	Reason          string
-	RememberScope   Scope
+	decision Decision
+	scope    Scope
+	reason   string
+	edit     tool.Arguments
+	edited   bool
 }
 
-func (r Resolution) Validate() error {
-	if !r.Decision.Valid() {
-		return fmt.Errorf("approval: unknown decision %q", r.Decision)
+// An explicit {} replaces the entire proposal. Store the edit by value so
+// retained decisions stay immutable and compare by content across restarts.
+func Resolve(decision Decision, scope Scope, edit *tool.Arguments, reason string) (Resolution, error) {
+	if !decision.Valid() {
+		return Resolution{}, fmt.Errorf("approval: unknown decision %q", decision)
 	}
-	if r.RememberScope != "" && !r.RememberScope.Valid() {
-		return fmt.Errorf("approval: unknown remember scope %q", r.RememberScope)
+	if scope != "" && !scope.Valid() {
+		return Resolution{}, fmt.Errorf("approval: unknown remember scope %q", scope)
 	}
-	if r.EditedArguments != "" {
-		if r.Decision != Allow {
-			return errors.New("approval: denial cannot edit arguments")
-		}
-		if _, err := tool.ParseArguments(r.EditedArguments); err != nil {
-			return fmt.Errorf("approval: edited arguments: %w", err)
-		}
+	if decision == Deny && edit != nil {
+		return Resolution{}, errors.New("approval: denial cannot edit arguments")
 	}
-	if r.Reason != strings.TrimSpace(r.Reason) {
-		return errors.New("approval: denial reason has surrounding whitespace")
+	if decision == Allow && reason != "" {
+		return Resolution{}, errors.New("approval: approval cannot carry a denial reason")
 	}
-	if r.Decision == Allow && r.Reason != "" {
-		return errors.New("approval: approval cannot carry a denial reason")
+	if reason != strings.TrimSpace(reason) {
+		return Resolution{}, errors.New("approval: denial reason has surrounding whitespace")
 	}
-	return nil
+	r := Resolution{decision: decision, scope: scope, reason: reason}
+	if edit != nil {
+		r.edit, r.edited = *edit, true
+	}
+	return r, nil
+}
+
+func (r Resolution) Decision() Decision   { return r.decision }
+func (r Resolution) RememberScope() Scope { return r.scope }
+func (r Resolution) Reason() string       { return r.reason }
+
+func (r Resolution) EditedArguments() *tool.Arguments {
+	if !r.edited {
+		return nil
+	}
+	return new(r.edit)
+}
+
+func (r Resolution) EffectiveArguments(original tool.Arguments) tool.Arguments {
+	if r.edited {
+		return r.edit
+	}
+	return original
 }
 
 type Rule struct {

@@ -1,6 +1,6 @@
 import { COMPOSITION_SAMPLES } from "./scenarios/compositionFixtureStates";
 import { COMPUTER_FIXTURE_VARIANTS } from "./scenarios/computerFixtureStates";
-import { VISUAL_AGENT_STATES } from "./scenarios/agentFixtureStates";
+import { VISUAL_AGENT_SCENARIOS } from "./scenarios/agentFixtureStates";
 import { VISUAL_WORK_INDEX_STATES } from "./scenarios/shellFixtureStates";
 import {
   VISUAL_SETTINGS_PANES,
@@ -198,7 +198,11 @@ export const businessStories: readonly LabStory[] = [
     source: "apps/web/lab/scenarios/installVisualAgentFixture.ts",
     ...PRODUCT_PREVIEW,
     variants: [
-      ...fixtureVariants(VISUAL_AGENT_STATES, (state) => ({ fixture: "agent", state })),
+      ...variantsFrom(VISUAL_AGENT_SCENARIOS, ({ id, title }) => ({
+        id,
+        title,
+        target: { fixture: "agent", state: id },
+      })),
       {
         id: "file-list-error",
         title: { en: "File suggestions: failed listing", "zh-CN": "文件候选：列表加载失败" },

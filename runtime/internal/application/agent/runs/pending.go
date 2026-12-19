@@ -36,10 +36,8 @@ type memberToolCallIdentity struct {
 }
 
 type InterruptAnswer struct {
-	InterruptItemID identity.ItemID
-	MemberID        string
-	RequestID       string
-	Resolution      run.InterruptResolution
+	OpenInterrupt
+	Resolution run.InterruptResolution
 }
 
 type OpenInterrupt struct {

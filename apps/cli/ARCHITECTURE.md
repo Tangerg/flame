@@ -154,10 +154,12 @@ discards work from a retired observation when the user switches Sessions.
   automatically at an empty prompt following the latest output. Drafts,
   transcript navigation and dialogs keep keyboard focus when a request
   arrives. The composer, reader and search bar bind the review shortcut
-  to the displayed request. The existing editor retains its selection and
-  undo history. Oolong restores focus when the form pauses. Request details
-  use a separate reader to preserve the original search, scroll position
-  and live output subscription.
+  to the displayed item and dialog. The existing editor retains its selection
+  and undo history. Oolong restores focus when the form pauses. Form
+  submission checks the current field before the questionnaire advances.
+  The review accepts an answer and advances to the next interrupt in one
+  operation. Request details use a separate reader to preserve the original
+  search, scroll position and live output subscription.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the
   current transcript because a refresh can reuse local block IDs.
@@ -183,4 +185,7 @@ start a packaged Runtime with private roots and a loopback provider. For a
 delivery failure, inspect the original command and resulting Session through
 the Runtime binding. For terminal input, resize and restoration, drive the
 [standalone binary through a PTY](terminal_pty_test.go) and check the resulting
-interaction and terminal modes.
+interaction and terminal modes. To target a newly displayed review, use
+[Oolong's acknowledged repaint and pointer capture](internal/delivery/terminal/review_shortcut_integration_test.go)
+with the same Runtime. A PTY can read the last byte of a frame before the
+terminal event loop has committed its hit map.

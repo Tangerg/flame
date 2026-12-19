@@ -36,7 +36,7 @@ func (v *voiceCapture) stop() {
 }
 
 func (a *app) startVoice() error {
-	if a.stack.hasModal() || a.prompts.parked() != nil || a.operations.Active(sessionChangeOperation) {
+	if a.stack.hasModal() || a.prompts.parked() || a.operations.Active(sessionChangeOperation) {
 		return errors.New("return to the prompt before dictating")
 	}
 	if !a.shell.PromptFocused() {

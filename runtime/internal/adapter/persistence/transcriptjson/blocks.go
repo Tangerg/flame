@@ -1,5 +1,5 @@
-// Package transcriptjson is the durable representation of message blocks shared
-// by history Items, command receipts and executor checkpoints.
+// Package transcriptjson holds durable values shared by history Items,
+// command receipts and executor checkpoints.
 package transcriptjson
 
 import (

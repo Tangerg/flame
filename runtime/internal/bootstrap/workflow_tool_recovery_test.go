@@ -7,6 +7,7 @@ import (
 	"iter"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -38,7 +39,16 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 				return nil, fmt.Errorf("%s returned an error: %+v", next.Name, result)
 			}
 		}
-		return completedTextResponse("Plan approved"), nil
+		for _, result := range clonedToolResults(request.Messages) {
+			if result.ID == "second-review" {
+				return completedTextResponse("Plan approved"), nil
+			}
+		}
+		review := toolResultNamed(request, string(builtin.ExitPlanMode))
+		if len(review.Output.Content) != 1 || !strings.Contains(review.Output.Content[0].Text, "skipped") {
+			t.Errorf("skipped review changed the user's intent: %+v", review.Output)
+		}
+		return toolCallResponse(chat.ToolCall{ID: "second-review", Name: string(builtin.ExitPlanMode), Arguments: `{"revision":1}`}), nil
 	})})
 	if err != nil {
 		t.Fatal(err)
@@ -115,21 +125,27 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 	checkMode(planning, protocol.SessionApprovalModePlan)
 	checkMode(regular, protocol.SessionApprovalModeSafe)
 
-	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: opened.RunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
-		t.Fatalf("Plan approval was not pending: %+v, %v", pending, err)
+	resumeReview := func(answer []string) <-chan runEventCollection {
+		t.Helper()
+		pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: opened.RunID})
+		if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+			t.Fatalf("Plan approval was not pending: %+v, %v", pending, err)
+		}
+		_, replies, err := api.ResumeRun(ctx, protocol.ResumeRunRequest{
+			RunID: opened.RunID,
+			Responses: []protocol.InterruptResponse{{
+				ItemID:   pending.Data[0].Interrupts[0].ItemID,
+				Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{answer}},
+			}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return collectRunEvents(replies)
 	}
-	_, events, err = api.ResumeRun(ctx, protocol.ResumeRunRequest{
-		RunID: opened.RunID,
-		Responses: []protocol.InterruptResponse{{
-			ItemID:   pending.Data[0].Interrupts[0].ItemID,
-			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Approve"}}},
-		}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	resumedEvents := collectRunEvents(events)
+	waitForRunEvents(t, resumeReview(nil), "skip Plan review")
+	checkMode(planning, protocol.SessionApprovalModePlan)
+	resumedEvents := resumeReview([]string{"Approve"})
 	awaitChange()
 	checkMode(planning, protocol.SessionApprovalModeSafe)
 	waitForRunEvents(t, resumedEvents, "complete Plan approval")

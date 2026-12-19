@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/infra/shell"
@@ -28,11 +27,10 @@ type BuildConfig struct {
 	ResolveScript    ScriptResolver
 	Plan             builtin.PlanUseCases
 	PlanMode         builtin.PlanModePolicy
-	Interrupt        runs.InterruptFunc
 	ToolResults      builtin.ToolResultStore
 	SkillUsage       builtin.SkillUsageRecorder
 	SkillProposals   builtin.SkillProposalSubmitter
-	GoalReader       goalReader
+	GoalReader       builtin.GoalReader
 	GoalReporter     builtin.GoalOutcomeReporter
 
 	ListMCPExposure     func(context.Context) ([]tool.Ref, error)
@@ -46,10 +44,6 @@ type BuildConfig struct {
 	Files                workspace.FileBrowser
 
 	CodingWorkspaceTools bool
-}
-
-type goalReader interface {
-	builtin.GoalReader
 }
 
 type Built struct {
@@ -88,12 +82,12 @@ func Build(config BuildConfig) (_ Built, err error) {
 		}
 	}
 
-	askUserTool, err := builtin.NewAskUser(config.Interrupt)
+	askUserTool, err := builtin.NewAskUser()
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build ask_user: %w", err)
 	}
 
-	planFamily, err := builtin.BuildPlan(config.PlanMode, config.Plan, config.PlanAvailable, config.Interrupt)
+	planFamily, err := builtin.BuildPlan(config.PlanMode, config.Plan, config.PlanAvailable)
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build Plan family: %w", err)
 	}

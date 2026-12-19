@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
-	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
@@ -192,7 +191,6 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		PlanAvailable:    commandCalls.PlanAvailable,
 		ResolveScript:    commandCalls.ResolveScriptTool,
 		Plan:             environment.plans,
-		Interrupt:        runinput.Require,
 		ListMCPExposure:  cfg.stores.MCPServers.ListExposure,
 		RestoreInstalledMCP: func(ctx context.Context, refs []tool.Ref, activations []plugin.Activation) ([]toolcontract.Tool, func() error, error) {
 			return deps.framework.backends.RestoreInstalledTools(ctx, refs, activations)

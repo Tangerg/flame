@@ -156,10 +156,7 @@ func (p *interruptPrompts) showReviewDetails() {
 	if p.questionnaire == nil {
 		return
 	}
-	_, field, ok := p.questionnaire.Current()
-	if !ok {
-		return
-	}
+	field := p.questionnaire.Current().field
 	lines := []string{questionFieldLabel(field)}
 	for _, option := range numberedOptions(questionOptions(field)) {
 		lines = append(lines, option.Label)

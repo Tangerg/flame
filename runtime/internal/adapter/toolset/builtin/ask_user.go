@@ -2,15 +2,11 @@ package builtin
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
@@ -60,16 +56,8 @@ func (a askUserArgs) toFields() []transcript.QuestionField {
 	return fields
 }
 
-func (a askUserArgs) arguments() (string, error) {
-	b, err := json.Marshal(a)
-	if err != nil {
-		return "", fmt.Errorf("%s: encode arguments: %w", builtincontract.AskUser, err)
-	}
-	return string(b), nil
-}
-
-func NewAskUser(interrupt runs.InterruptFunc) (toolcontract.Tool, error) {
-	return newInterruptTool[askUserArgs](
+func NewAskUser() (toolcontract.Tool, error) {
+	return newQuestionTool(
 		toolcontract.FuncConfig{
 			Name: string(builtincontract.AskUser),
 			Description: fmt.Sprintf("Ask the user up to %d questions and wait for the answers.\n\n"+
@@ -77,42 +65,33 @@ func NewAskUser(interrupt runs.InterruptFunc) (toolcontract.Tool, error) {
 				"For a multiple-choice question give %d to %d options with your recommended option first; the user can still type their own answer. Omit options for a free-text question.",
 				questioncontract.MaximumFields, questioncontract.MinimumOptions, questioncontract.MaximumOptions),
 		},
-		interrupt,
 		askUserPlan,
-		askUserResolve,
 	)
 }
 
-func askUserPlan(_ context.Context, args askUserArgs) (runs.Interrupt, error) {
-	arguments, err := args.arguments()
-	if err != nil {
-		return nil, err
-	}
-	pending := runs.QuestionPrompt{
-		ToolName:  string(builtincontract.AskUser),
-		Arguments: arguments,
-		Fields:    args.toFields(),
-	}
-	if err := pending.Validate(); err != nil {
-		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.AskUser, err))
-	}
-	return pending, nil
+func askUserPlan(_ context.Context, args askUserArgs) (questionPlan, error) {
+	fields := args.toFields()
+	return questionPlan{fields: fields, answer: func(answers [][]string) (string, error) {
+		return answerText(fields, answers), nil
+	}}, nil
 }
 
-func askUserResolve(_ context.Context, args askUserArgs, resolution run.InterruptResolution) (string, error) {
-	in := runs.QuestionPrompt{ToolName: string(builtincontract.AskUser), Fields: args.toFields()}
-	return answerText(in, resolution.Question().Answers()), nil
-}
-
-func answerText(in runs.QuestionPrompt, answers [][]string) string {
-	if len(in.Fields) == 1 {
+func answerText(fields []transcript.QuestionField, answers [][]string) string {
+	if len(fields) == 1 {
+		if len(answers[0]) == 0 {
+			return "The user skipped this question."
+		}
 		return strings.Join(answers[0], "\n")
 	}
 	var b strings.Builder
-	for i, q := range in.Fields {
+	for i, q := range fields {
 		label := q.Header
 		if label == "" {
 			label = q.Prompt
+		}
+		if len(answers[i]) == 0 {
+			fmt.Fprintf(&b, "%s (skipped)\n", label)
+			continue
 		}
 		fmt.Fprintf(&b, "%s: %s\n", label, strings.Join(answers[i], ", "))
 	}

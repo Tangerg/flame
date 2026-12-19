@@ -23,38 +23,25 @@ func newInterruptReview(items []conversation.Interrupt) (*interruptReview, error
 	return &interruptReview{decisions: decisions}, nil
 }
 
-func (i *interruptReview) Current() (conversation.Interrupt, bool) {
-	if i.current < 0 || i.current >= len(i.decisions) {
-		return nil, false
+// Current borrows the review's request and prior answer for a read-only projection.
+func (i *interruptReview) Current() (conversation.InterruptDecision, bool) {
+	if i.current == len(i.decisions) {
+		return conversation.InterruptDecision{}, false
 	}
-	return conversation.CloneInterrupt(i.decisions[i.current].Interrupt), true
+	return i.decisions[i.current], true
 }
 
-func (i *interruptReview) CurrentAnswer() conversation.Answer {
-	if i.current < 0 || i.current >= len(i.decisions) {
-		return nil
-	}
-	return conversation.CloneAnswer(i.decisions[i.current].Answer)
-}
-
-func (i *interruptReview) Record(answer conversation.Answer) error {
-	item, ok := i.Current()
+func (i *interruptReview) Accept(answer conversation.Answer) error {
+	decision, ok := i.Current()
 	if !ok {
 		return errors.New("interrupt review has no current item")
 	}
-	if err := conversation.ValidateAnswer(item, answer); err != nil {
+	if err := conversation.ValidateAnswer(decision.Interrupt, answer); err != nil {
 		return err
 	}
 	i.decisions[i.current].Answer = conversation.CloneAnswer(answer)
-	return nil
-}
-
-func (i *interruptReview) Advance() bool {
-	if i.current >= len(i.decisions) || i.decisions[i.current].Answer == nil {
-		return false
-	}
 	i.current++
-	return i.current < len(i.decisions)
+	return nil
 }
 
 func (i *interruptReview) Back() bool {

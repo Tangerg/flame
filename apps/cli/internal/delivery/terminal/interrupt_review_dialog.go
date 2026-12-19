@@ -15,15 +15,9 @@ import (
 )
 
 const (
-	reviewChoiceRows            = 3
-	interruptReviewDialogHeight = 22
+	interruptReviewDialogHeight       = 22
+	interruptReviewCancellationReason = "interrupts canceled during terminal review"
 )
-
-type interruptSummaryPane = confirmationContentPane
-
-// The reason a cancel decision carries, not a fourth decision; inside the
-// decision block it would read as a member.
-const interruptReviewCancellationReason = "interrupts canceled during terminal review"
 
 type interruptReviewDecision uint8
 
@@ -33,28 +27,20 @@ const (
 	interruptReviewCancel
 )
 
-func (d interruptReviewDecision) Validate() error {
-	switch d {
-	case interruptReviewSubmit, interruptReviewBack, interruptReviewCancel:
-		return nil
-	default:
-		return fmt.Errorf("interrupt review decision %d is invalid", d)
-	}
-}
-
 func (p *interruptPrompts) openInterruptSummary() {
 	review := p.review
 	if review == nil || !review.Reviewing() {
 		return
 	}
+	options := []base.Option[interruptReviewDecision]{
+		{Label: "Submit all decisions", Value: interruptReviewSubmit},
+		{Label: "Go back and edit", Value: interruptReviewBack},
+		{Label: "Cancel the run", Value: interruptReviewCancel},
+	}
 	choice := base.NewSelect(base.SelectConfig[interruptReviewDecision]{
 		Same:  base.Equal[interruptReviewDecision],
-		Label: "Review complete", Initial: interruptReviewSubmit, Rows: reviewChoiceRows,
-		Options: []base.Option[interruptReviewDecision]{
-			{Label: "Submit all decisions", Value: interruptReviewSubmit},
-			{Label: "Go back and edit", Value: interruptReviewBack},
-			{Label: "Cancel the run", Value: interruptReviewCancel},
-		}})
+		Label: "Review complete", Initial: interruptReviewSubmit, Rows: len(options), Options: options,
+	})
 	summary := &interruptSummaryDialog{prompts: p, review: review, choice: choice}
 	form := kit.FormConfig{
 		Behavior: base.FormConfig{
@@ -69,7 +55,7 @@ func (p *interruptPrompts) openInterruptSummary() {
 	dressed := kit.NewForm(form)
 	paragraph := kit.NewParagraph(interruptSummary(review), p.theme.Text)
 	viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(paragraph))})
-	pane := &interruptSummaryPane{viewport: viewport, form: dressed}
+	pane := &confirmationContentPane{viewport: viewport, form: dressed}
 	summary.dialog = p.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Review interrupts",
@@ -88,17 +74,10 @@ type interruptSummaryDialog struct {
 	review  *interruptReview
 	choice  *base.Select[interruptReviewDecision]
 	dialog  *base.Dialog
-	settled bool
 }
 
 func (d *interruptSummaryDialog) current() bool {
-	return !d.settled && d.prompts.review == d.review && d.prompts.reviewDialog == d.dialog
-}
-
-func (d *interruptSummaryDialog) settle() {
-	d.settled = true
-	d.dialog.Dismiss()
-	d.prompts.reviewDialog = nil
+	return d.prompts.review == d.review && d.prompts.reviewDialog == d.dialog
 }
 
 func (d *interruptSummaryDialog) submit(base.SubmissionID) (scene.ActionState, error) {
@@ -109,19 +88,16 @@ func (d *interruptSummaryDialog) submit(base.SubmissionID) (scene.ActionState, e
 	if !chosen {
 		return scene.Unchanged, fmt.Errorf("review decision is required")
 	}
-	decision := selected.Value
-	if err := decision.Validate(); err != nil {
-		d.prompts.run.fail(err)
-		return scene.Unchanged, nil
-	}
-	d.settle()
-	switch decision {
+	switch selected.Value {
 	case interruptReviewSubmit:
-		d.prompts.run.resumeInterrupts(d.prompts.review)
+		d.prompts.closeForm()
+		d.prompts.run.resumeInterrupts(d.review)
 	case interruptReviewBack:
 		d.prompts.backInterrupt()
 	case interruptReviewCancel:
 		d.prompts.abort(interruptReviewCancellationReason)
+	default:
+		return scene.Unchanged, fmt.Errorf("interrupt review decision %d is invalid", selected.Value)
 	}
 	return scene.Applied, nil
 }
@@ -130,10 +106,7 @@ func (d *interruptSummaryDialog) leave() {
 	if !d.current() {
 		return
 	}
-	d.settle()
-	if !d.prompts.backInterrupt() {
-		d.prompts.abort(interruptReviewCancellationReason)
-	}
+	d.prompts.backInterrupt()
 }
 
 func interruptSummary(review *interruptReview) string {

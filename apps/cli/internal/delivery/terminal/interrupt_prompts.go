@@ -1,6 +1,9 @@
 package terminal
 
 import (
+	"errors"
+	"fmt"
+
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -45,9 +48,8 @@ type interruptPrompts struct {
 	approvalPane     approvalPane
 	approvalDialog   *base.Dialog
 
-	questionnaire  *questionnaire
-	questionDialog *base.Dialog
-	reviewDialog   *base.Dialog
+	questionnaire *questionnaire
+	reviewDialog  *base.Dialog
 }
 
 type interruptPromptsConfig struct {
@@ -138,43 +140,39 @@ func (p *interruptPrompts) park(dialog *base.Dialog) {
 	}
 }
 
-func (p *interruptPrompts) parked() *base.Dialog {
-	switch {
-	case p.approval != nil && !p.approvalDialog.Open():
-		return p.approvalDialog
-	case p.questionDialog != nil && !p.questionDialog.Open():
-		return p.questionDialog
-	default:
-		return nil
-	}
-}
-
 type reviewShortcut struct {
-	request *interruptReview
-	label   string
+	dialog *base.Dialog
+	itemID string
+	label  string
 }
 
 func (p *interruptPrompts) shortcut() reviewShortcut {
-	if p == nil || p.parked() == nil {
+	switch {
+	case p == nil:
+		return reviewShortcut{}
+	case p.approval != nil && !p.approvalDialog.Open():
+		// One approval dialog serves multiple items in a review.
+		return reviewShortcut{p.approvalDialog, p.approval.ItemID, "approval"}
+	case p.questionnaire != nil && p.questionnaire.dialog != nil && !p.questionnaire.dialog.Open():
+		return reviewShortcut{p.questionnaire.dialog, p.questionnaire.itemID, "question"}
+	default:
 		return reviewShortcut{}
 	}
-	label := "approval"
-	if p.questionnaire != nil {
-		label = "question"
-	}
-	return reviewShortcut{p.review, label}
+}
+
+func (p *interruptPrompts) parked() bool {
+	return p.shortcut().dialog != nil
 }
 
 func (p *interruptPrompts) resumeReview(shown reviewShortcut) {
-	if shown.request != nil && shown == p.shortcut() {
-		p.returnToForm(p.parked())
+	if shown.dialog != nil && shown == p.shortcut() {
+		p.returnToForm(shown.dialog)
 	}
 }
 
 func (p *interruptPrompts) requestLabel() string {
 	if p.questionnaire != nil {
-		_, field, _ := p.questionnaire.Current()
-		return statusLineText(field.Prompt)
+		return statusLineText(p.questionnaire.Current().field.Prompt)
 	}
 	label := p.approvalPane.title
 	if p.approvalOverride != nil {
@@ -225,10 +223,7 @@ func (p *interruptPrompts) release() {
 }
 
 func (p *interruptPrompts) abort(reason string) {
-	p.clearApprovalProjection()
-	p.questionnaire = nil
-	p.review = nil
-	p.closeReviewDialog()
+	p.dismiss()
 	p.run.abortRun(reason)
 }
 
@@ -236,20 +231,111 @@ func (p *interruptPrompts) dismiss() {
 	if p.reader.showing(&p.details) {
 		p.reader.dismiss()
 	}
-	p.clearApprovalProjection()
-	p.questionnaire = nil
 	p.review = nil
-	p.approvalDialog.Dismiss()
-	if p.questionDialog != nil {
-		p.questionDialog.Dismiss()
-		p.questionDialog = nil
-	}
-	p.closeReviewDialog()
+	p.closeForm()
 }
 
-func (p *interruptPrompts) closeReviewDialog() {
-	if p.reviewDialog != nil {
-		p.reviewDialog.Dismiss()
-		p.reviewDialog = nil
+func (p *interruptPrompts) closeForm() {
+	if p.approval != nil {
+		p.closeApproval()
 	}
+	if review := p.questionnaire; review != nil {
+		p.questionnaire = nil
+		review.dismissField()
+	}
+	if dialog := p.reviewDialog; dialog != nil {
+		p.reviewDialog = nil
+		dialog.Dismiss()
+	}
+}
+
+func (p *interruptPrompts) open(interrupts []conversation.Interrupt) bool {
+	if p.review != nil {
+		p.run.fail(errors.New("runtime opened interrupts while another set is active"))
+		return false
+	}
+	review, err := newInterruptReview(interrupts)
+	if err != nil {
+		p.run.fail(fmt.Errorf("runtime interrupts: %w", err))
+		return false
+	}
+	p.review = review
+	// A digit or Enter intended for the draft must never select a scope or
+	// answer a new request. Dashboard reviews are opened explicitly.
+	if p.leaveReview == nil && (p.stack.hasModal() || p.shell.TranscriptFocused() || !p.shell.promptIdle()) {
+		p.prepareCurrentInterrupt()
+	} else {
+		p.openCurrentInterrupt()
+	}
+	return true
+}
+
+func (p *interruptPrompts) openCurrentInterrupt() {
+	if p.review == nil {
+		return
+	}
+	if p.review.Reviewing() {
+		p.openInterruptSummary()
+		return
+	}
+	p.prepareCurrentInterrupt()
+	if dialog := p.shortcut().dialog; dialog != nil {
+		p.returnToForm(dialog)
+	}
+}
+
+func (p *interruptPrompts) prepareCurrentInterrupt() {
+	decision, ok := p.review.Current()
+	if !ok {
+		p.run.fail(errors.New("interrupt review has no current item"))
+		return
+	}
+	switch item := decision.Interrupt.(type) {
+	case conversation.Approval:
+		p.prepareApproval(item, decision.Answer)
+	case conversation.Question:
+		p.prepareQuestion(item, decision.Answer)
+	default:
+		p.run.fail(fmt.Errorf("%w: %T", conversation.ErrUnsupportedInterrupt, decision.Interrupt))
+	}
+}
+
+func (p *interruptPrompts) acceptAnswer(answer conversation.Answer) {
+	if err := p.review.Accept(answer); err != nil {
+		p.run.fail(fmt.Errorf("record interrupt answer: %w", err))
+		return
+	}
+	p.closeForm()
+	if p.review.completed() && !p.review.Reviewing() {
+		p.run.resumeInterrupts(p.review)
+		return
+	}
+	p.openCurrentInterrupt()
+}
+
+func (p *interruptPrompts) backInterrupt() bool {
+	if p.review == nil || !p.review.Back() {
+		return false
+	}
+	p.closeForm()
+	p.openCurrentInterrupt()
+	return true
+}
+
+func (p *interruptPrompts) reopenCompletedInterruptReview(review *interruptReview) error {
+	if review == nil || p.review != review {
+		return errors.New("completed interrupt review is no longer active")
+	}
+	if !review.completed() {
+		return errors.New("interrupt review is not complete")
+	}
+	if review.Reviewing() {
+		p.openInterruptSummary()
+		return nil
+	}
+	if !review.Back() {
+		return errors.New("interrupt review cannot return to its submitted answer")
+	}
+	p.openCurrentInterrupt()
+	return nil
 }

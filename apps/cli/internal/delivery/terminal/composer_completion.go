@@ -144,7 +144,7 @@ func (c *promptCompletion) currentToken() (base.Token, bool) {
 	if !ok || token.Trigger.Prefix != commandPrefix {
 		return token, ok
 	}
-	if token.Line != 0 || c.prompt != nil && c.prompt.interrupts.parked() != nil {
+	if token.Line != 0 || c.prompt != nil && c.prompt.interrupts.parked() {
 		return base.Token{}, false
 	}
 	prefix := editor.Session().Capture(0, token.PrefixStart())

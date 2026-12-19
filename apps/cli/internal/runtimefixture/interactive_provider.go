@@ -102,6 +102,21 @@ func ReadWindows(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
 	}
 }
 
+func PausedInteractiveModel(t *testing.T) (string, func()) {
+	t.Helper()
+	respond := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-respond:
+			ServeInteractiveModel(w, r)
+		case <-r.Context().Done():
+		case <-t.Context().Done():
+		}
+	}))
+	t.Cleanup(server.Close)
+	return server.URL, func() { close(respond) }
+}
+
 func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 	serveModelTurn(w, r, func(request modelRequest) (modelTurn, bool) {
 		for _, message := range slices.Backward(request.Messages) {

@@ -317,6 +317,10 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 		response protocol.InterruptResponseValue
 		reason   string
 	}{
+		{name: "empty object replaces the original command", response: protocol.InterruptResponseValue{
+			Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove,
+			EditedArgs: map[string]any{}, Remember: &protocol.RememberScope{Scope: protocol.RememberGlobal},
+		}},
 		{name: "invalid approved arguments", response: protocol.InterruptResponseValue{
 			Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove,
 			EditedArgs: map[string]any{"command": true, "description": "Invalid command type"},

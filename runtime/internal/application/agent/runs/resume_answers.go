@@ -90,12 +90,7 @@ func (p Pending) settledAnswers(sessionID identity.SessionID, items map[identity
 		if resolution.Type() != open.Type() {
 			return nil, fmt.Errorf("runs: accepted continuation Item %q has a resolution of another kind", open.ItemID)
 		}
-		answers = append(answers, InterruptAnswer{
-			InterruptItemID: open.ItemID,
-			MemberID:        open.MemberID,
-			RequestID:       open.RequestID,
-			Resolution:      resolution,
-		})
+		answers = append(answers, InterruptAnswer{OpenInterrupt: open, Resolution: resolution})
 	}
 	return answers, nil
 }
