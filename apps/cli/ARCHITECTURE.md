@@ -130,8 +130,10 @@ discards work from a retired observation when the user switches Sessions.
 - [Tool presentation](internal/delivery/terminal/tool_presentation.go) uses
   built-in request and result types for inline summaries. Edit previews
   show requested snippets without reading the workspace. The full reader
-  retains the recorded payload. Pending approval indicators come from the
-  attached conversation's interrupts keyed by Run and Item.
+  retains the recorded payload. A `tool_rejected` problem can carry
+  feedback in the output field. It cannot supply a command log or file
+  contents. Pending approval indicators come from the attached
+  conversation's interrupts keyed by Run and Item.
 - [Shell output](internal/delivery/terminal/shell_output.go) uses Oolong's
   incremental scanner and decoder to render progress in logical rows.
   The committed result replaces the tool preview. When it carries a shell

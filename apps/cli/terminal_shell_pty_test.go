@@ -178,6 +178,14 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 }
 
 func TestInteractiveLiveOutputDuringApprovalDelivery(t *testing.T) {
+	for _, decision := range []protocol.ApprovalDecision{protocol.ApprovalApprove, protocol.ApprovalDeny} {
+		t.Run(string(decision), func(t *testing.T) {
+			testLiveOutputDuringApprovalDelivery(t, decision)
+		})
+	}
+}
+
+func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.ApprovalDecision) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	target, err := url.Parse(hosted.endpoint)
 	if err != nil {
@@ -202,6 +210,10 @@ func TestInteractiveLiveOutputDuringApprovalDelivery(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "Run contract checks", "1. Allow once")
+	if decision == protocol.ApprovalDeny {
+		writeTerminalInput(t, session, "5\tmanual review")
+		waitForVisibleTerminalText(t, session, "Deny once", "manual review")
+	}
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "f9 live", "enter queue")
 	writeTerminalInput(t, session, "校对 e\u0301 ▪️ 🧑‍💻\x1b[1;2D")
@@ -209,9 +221,16 @@ func TestInteractiveLiveOutputDuringApprovalDelivery(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[20~")
 	waitForVisibleTerminalText(t, session, "Reader", "awaiting approval")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "Reader", "original", "done", "r details")
-	writeTerminalInput(t, session, "r")
-	waitForVisibleTerminalText(t, session, "Arguments", "printf original", "r output")
+	if decision == protocol.ApprovalDeny {
+		denied := waitForVisibleTerminalText(t, session, "Reader", "denied", "manual review", protocol.ProblemToolRejected)
+		if screen := strings.Join(denied.Rows(), "\n"); strings.Contains(screen, "r output") || strings.Contains(screen, "r details") {
+			t.Fatal("the live reader retained a log after denial")
+		}
+	} else {
+		waitForVisibleTerminalText(t, session, "Reader", "original", "done", "r details")
+		writeTerminalInput(t, session, "r")
+		waitForVisibleTerminalText(t, session, "Arguments", "printf original", "r output")
+	}
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "校对 e\u0301 ▪️ 🧑‍💻", "esc deselect")
 	writeTerminalInput(t, session, "OK")

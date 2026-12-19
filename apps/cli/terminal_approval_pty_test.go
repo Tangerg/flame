@@ -259,7 +259,19 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 		t.Fatalf("canceled default change = %+v, %v", mode, err)
 	}
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "branch completed", "enter send")
+	completed := waitForVisibleTerminalText(t, session, "branch completed", "enter send", "denied", "Feedback · "+feedback)
+	clickTerminalLabel(t, session, completed, "$ printf original")
+	expanded := waitForVisibleTerminalText(t, session, "shell · Run contract checks", "printf original", "Feedback", feedback, "Read full")
+	if strings.Contains(strings.Join(expanded.Rows(), "\n"), "Output") {
+		t.Fatal("approval feedback appeared as command output")
+	}
+	writeTerminalInput(t, session, "v")
+	details := waitForVisibleTerminalText(t, session, "Reader", "denied", protocol.ProblemToolRejected, feedback, "esc close")
+	if strings.Contains(strings.Join(details.Rows(), "\n"), "r output") {
+		t.Fatal("a rejected command offered an output log")
+	}
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "branch completed", "Read full", feedback)
 	snapshot := readPTYSession(t, connection)
 	for _, block := range snapshot.Transcript {
 		if tool := block.Tool; tool != nil && tool.Name == "shell" {

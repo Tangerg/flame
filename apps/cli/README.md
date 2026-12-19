@@ -422,6 +422,10 @@ for a leading shortcut character. `Ctrl+C` on the approval form denies once
 with the current feedback. In the argument editor or a mode confirmation,
 it closes that layer and leaves the approval pending.
 
+After a denial, the tool shows `denied` and any feedback you sent.
+A tool rejected before execution has no output log. Select the tool and
+press `v` to inspect its arguments and the recorded rejection.
+
 If an approval or question arrives while you are writing a draft, reading
 earlier output or searching, keep typing or scrolling. The pending request
 appears at the bottom. Press `Tab` or click the request to review it.
