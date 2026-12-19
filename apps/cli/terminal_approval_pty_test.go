@@ -196,17 +196,23 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Tool approval", "1. Allow once")
 	writeTerminalInput(t, session, "e")
 	waitForVisibleTerminalText(t, session, "Edit tool arguments", "printf original")
-	writeTerminalInput(t, session, "\x1ba"+`{"command":"printf replacement","description":"Review replacement"}`+"\x13")
+	writeTerminalInput(t, session, "\x1ba"+`{"command":"\n\t  \n    printf replacement\nprintf final","description":"Review replacement"}`+"\x13")
 	waitForVisibleTerminalText(t, session, "Edited arguments", "Allow edited once", "ctrl+r restore original", "printf replacement")
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 12}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "Allow edited once", "Edited · $ printf replacement", "ctrl+r restore original")
+	waitForVisibleTerminalText(t, session, "Allow edited once", "Edited · $ printf replacement …", "ctrl+r restore original")
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 11}); err != nil {
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "5")
 	waitForVisibleTerminalText(t, session, "Deny original once", "Risk · high", "Original · $ printf original")
+	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 14}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "Deny original once", "Edited · Command · Review replacement", "printf replacement", "Original · $ printf original")
+	writeTerminalInput(t, session, "8")
+	waitForVisibleTerminalText(t, session, "Deny original · global", "Matches across workspaces")
 	if err := session.Resize(ptytest.Size{Cols: 40, Rows: 12}); err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +231,7 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	writeTerminalInput(t, session, "printf replacement")
 	waitForVisibleTerminalText(t, session, "enter keep", "esc cancel", "1/2")
 	writeTerminalInput(t, session, "\x1b[B")
-	waitForVisibleTerminalText(t, session, "2/2", `"command": "printf replacement"`)
+	waitForVisibleTerminalText(t, session, "2/2", `"command": "\n\t  \n    printf replacement\nprintf final"`)
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "Reader", "Pending · Allow edited · global", "esc close")
 	writeTerminalInput(t, session, "\x1b[27u")

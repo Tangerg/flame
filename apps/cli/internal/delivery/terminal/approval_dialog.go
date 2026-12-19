@@ -264,17 +264,22 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 	}
 	footer := frame.View.Sub(grid.Area(0, rows, width, 1))
 	text.Of(a.glyphs.Rule, a.theme.Divider).Tile(footer, 0)
+	total := window.Content.Height()
 	var hint, position text.Line
 	if a.choice != nil {
 		chosen, ok := a.choice.Chosen()
+		scrollableComparison := a.edited && a.preview.command != "" && rows > 1 && total > rows
 		switch {
 		case ok && chosen.Value.remember == protocol.RememberGlobal:
 			hint = text.Of("Matches across workspaces ", a.theme.Warning)
+		case ok && chosen.Value.decision == protocol.ApprovalDeny && scrollableComparison:
+			// The comparison starts with the replacement, but a denial applies to the original.
+			hint = text.Of(a.preview.command+" ", a.theme.Strong)
 		case ok && chosen.Value.decision == protocol.ApprovalApprove && strings.TrimSpace(a.reason.Text()) != "":
 			hint = text.Of("Only denials send feedback ", a.theme.Muted)
 		}
 	}
-	if total := window.Content.Height(); total > rows {
+	if total > rows {
 		start := window.BodyFrom - window.Content.StartRow()
 		position = text.Of(fmt.Sprintf(" %d–%d/%d", start+1, min(start+rows, total), total), a.theme.Muted)
 		if hint.Width()+position.Width() > width {
@@ -365,6 +370,10 @@ func (p *interruptPrompts) setApprovalPreview() {
 	presentation := blockPresentation{Theme: pane.theme, Glyphs: pane.glyphs, Syntax: p.syntax}
 	var blocks []grid.Drawable
 	for _, section := range pane.preview.sections {
+		if section.Language == codeLanguageBash {
+			// Leave the full request intact for the details reader.
+			section.Text = shellPreviewText(section.Text)
+		}
 		for _, block := range renderToolSections(presentation, []toolSection{section}, fullToolDetail) {
 			blocks = append(blocks, newReaderSectionBlock(pane.theme, section.Title, block))
 		}

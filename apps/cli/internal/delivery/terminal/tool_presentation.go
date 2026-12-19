@@ -102,8 +102,12 @@ func toolLabel(call conversation.ToolCall) string {
 	}
 }
 
+func shellPreviewText(command string) string {
+	return strings.TrimLeft(command, " \t\r\n")
+}
+
 func shellCommandLabel(command string) string {
-	first, _, multiline := strings.Cut(command, "\n")
+	first, _, multiline := strings.Cut(shellPreviewText(command), "\n")
 	if multiline {
 		first += " …"
 	}
