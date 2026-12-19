@@ -42,8 +42,18 @@ func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 	parked := waitForVisibleTerminalText(t, session, "检查第2项", "tab approval", "enter queue")
 	clickTerminalLabel(t, session, parked, "tab approval")
 	waitForVisibleTerminalText(t, session, "Tool approval", "● 1. Allow once", "esc back")
+	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
 	writeTerminalInput(t, session, "5\tread only")
-	waitForVisibleTerminalText(t, session, "Deny once", "read only")
+	compact := waitForVisibleTerminalText(t, session, "Deny once", "read only", "Risk · high", "ctrl+f details")
+	if rows := strings.Join(compact.Rows(), "\n"); !strings.Contains(rows, "printf original") {
+		t.Fatalf("the short approval hid the command behind its description:\n%s", rows)
+	}
+	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "Command · Run contract checks", "printf original", "read only")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "tab approval", "检查第2项")
 	writeTerminalInput(t, session, "\x1f")
@@ -188,6 +198,24 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Edit tool arguments", "printf original")
 	writeTerminalInput(t, session, "\x1ba"+`{"command":"printf replacement","description":"Review replacement"}`+"\x13")
 	waitForVisibleTerminalText(t, session, "Edited arguments", "Allow edited once", "ctrl+r restore original", "printf replacement")
+	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "Allow edited once", "Edited · $ printf replacement", "ctrl+r restore original")
+	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 11}); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "5")
+	waitForVisibleTerminalText(t, session, "Deny original once", "Risk · high", "Original · $ printf original")
+	if err := session.Resize(ptytest.Size{Cols: 40, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "1")
+	waitForVisibleTerminalText(t, session, "Allow edited once", "Risk · high", "Edited · $ printf replacement", "ctrl+f details")
+	if err := session.Resize(ptytest.Size{Cols: 104, Rows: 27}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "Edited · Command · Review replacement", "Original · Command")
 	writeTerminalInput(t, session, "4")
 	global := waitForVisibleTerminalText(t, session, "Allow edited · global", "Matches across workspaces")
 	clickTerminalLabel(t, session, global, "Edited arguments")

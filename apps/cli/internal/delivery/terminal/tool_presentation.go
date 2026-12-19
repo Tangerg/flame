@@ -86,11 +86,7 @@ func toolLabel(call conversation.ToolCall) string {
 		if primary == "" {
 			return string(category)
 		}
-		first, _, multiline := strings.Cut(primary, "\n")
-		if multiline {
-			first += " …"
-		}
-		return "$ " + first
+		return shellCommandLabel(primary)
 	case builtin.CategoryEdit, builtin.CategoryRead:
 		path := toolPrimary(call.Path, call.Summary)
 		if call.FirstLine > 0 {
@@ -104,6 +100,14 @@ func toolLabel(call conversation.ToolCall) string {
 	default:
 		return toolKindLabel(call.Name, strings.TrimSpace(call.Summary))
 	}
+}
+
+func shellCommandLabel(command string) string {
+	first, _, multiline := strings.Cut(command, "\n")
+	if multiline {
+		first += " …"
+	}
+	return "$ " + first
 }
 
 // Previews describe the requested operation, never the current workspace. An

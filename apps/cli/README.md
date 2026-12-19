@@ -397,8 +397,11 @@ text. Press `Enter` to submit the step. Groups still require a final review.
 When Runtime flags a catastrophic command, the form starts on Deny once,
 even if you configured a broader remember scope. You can change the choice.
 The approval opens across the bottom of the terminal and shows the
-command or proposed changes above the decision. Click the preview to
-read the full request with the pending choice. Press `Esc` to return.
+command or proposed changes above the decision. If only one preview row
+fits, it shows the first line of the shell command. After an edit, the
+short preview follows the choice between allowing the replacement and
+denying the original. Press `Ctrl+F` or click the preview to inspect the
+full request and pending choice. Press `Esc` to return.
 Use `PageUp` / `PageDown` or `Ctrl+Home` / `Ctrl+End` to scroll the preview
 without moving the choice. The heading shows the selected decision and scope.
 Press `1`–`4` to select Allow or `5`–`8` to select Deny. When space permits,
