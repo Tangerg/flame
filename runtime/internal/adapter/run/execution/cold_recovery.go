@@ -31,9 +31,7 @@ func (i *InteractionExecutor) StageUncertainExecution(ctx context.Context, activ
 }
 
 type uncertainRecoveryPlan struct {
-	rootID       scoperun.ProcessID
 	checkpoint   interactionCheckpointState
-	inspection   scoperun.TreeInspection
 	proofs       map[scoperun.EffectID]toolCallCapture
 	tools        []runs.RecoveredTool
 	ref          runs.ExecutorRef
@@ -42,15 +40,11 @@ type uncertainRecoveryPlan struct {
 
 func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active runs.ActiveExecution) (uncertainRecoveryPlan, bool, error) {
 	root := active.Run
-	retained, checkpoint, rootID, available, err := i.loadRetainedRootCheckpoint(ctx, root)
+	retained, checkpoint, available, err := i.loadRetainedRootCheckpoint(ctx, root)
 	if err != nil || !available {
 		return uncertainRecoveryPlan{}, false, err
 	}
-	inspection, err := checkpoint.tree.Inspect()
-	if err != nil {
-		return uncertainRecoveryPlan{}, false, err
-	}
-	proofs, err := checkpoint.recoverableReceipts(inspection)
+	proofs, err := checkpoint.recoverableReceipts()
 	if err != nil || len(proofs) == 0 {
 		return uncertainRecoveryPlan{}, false, err
 	}
@@ -62,7 +56,7 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 	continuation, err := runs.NewExecutionContinuation(runs.ExecutionContinuation{
 		Session: active.Session, ExecutorID: ref.ExecutorID, RootRunID: root.ID(),
 		Checkpoint: retained, Capabilities: root.Capabilities(), GoalIncarnationID: root.GoalIncarnationID(),
-		Members: []runs.ExecutionMember{{RunID: root.ID(), MemberID: rootID.String(), ModelSelection: root.ModelSelection()}},
+		Members: []runs.ExecutionMember{{RunID: root.ID(), MemberID: checkpoint.tree.head.RootID, ModelSelection: root.ModelSelection()}},
 	})
 	if err != nil {
 		return uncertainRecoveryPlan{}, false, err
@@ -73,45 +67,45 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 		}
 		return uncertainRecoveryPlan{}, false, err
 	}
-	available, err = i.originalSourcesAvailable(ctx, checkpoint, inspection, proofs)
+	available, err = i.originalSourcesAvailable(ctx, checkpoint, proofs)
 	if err != nil || !available {
 		return uncertainRecoveryPlan{}, false, err
 	}
 	return uncertainRecoveryPlan{
-		rootID: rootID, checkpoint: checkpoint, inspection: inspection, proofs: proofs,
+		checkpoint: checkpoint, proofs: proofs,
 		tools: tools, ref: ref, continuation: continuation,
 	}, true, nil
 }
 
-func (i *InteractionExecutor) loadRetainedRootCheckpoint(ctx context.Context, root run.Run) (runs.ExecutorCheckpoint, interactionCheckpointState, scoperun.ProcessID, bool, error) {
+func (i *InteractionExecutor) loadRetainedRootCheckpoint(ctx context.Context, root run.Run) (runs.ExecutorCheckpoint, interactionCheckpointState, bool, error) {
 	start := interactionStartID(root.SessionID(), root.ID())
 	if !start.Valid() {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, scoperun.ProcessID{}, false, scoperun.ErrInvalidStart
+		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, scoperun.ErrInvalidStart
 	}
 	rootID := start.Root()
 	retained, err := i.config.ExecutionTrees.LoadCheckpoint(ctx, rootID.String())
 	if errors.Is(err, runs.ErrExecutorCheckpointNotFound) {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, rootID, false, nil
+		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, nil
 	}
 	if err != nil || !i.acceptsBuild(retained.BuildID) {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, rootID, false, err
+		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
 	}
 	checkpoint, err := decodeRunCheckpoint(retained, root.SessionID(), root.ID())
 	if err != nil {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, rootID, false, err
+		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
 	}
 	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, root.SessionID(), rootID.String())
 	if err != nil {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, rootID, false, err
+		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
 	}
 	if !found {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, rootID, false, errors.New("execution: retained context has no acknowledged tree")
+		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, errors.New("execution: retained context has no acknowledged tree")
 	}
 	checkpoint.tree, err = readExecutionTree(ctx, i.config.ExecutionTrees, head, rootID)
 	if err != nil {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, rootID, false, err
+		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
 	}
-	return retained, checkpoint, rootID, true, nil
+	return retained, checkpoint, true, nil
 }
 
 func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan uncertainRecoveryPlan) (_ runs.UncertainRecovery, resultErr error) {
@@ -136,28 +130,24 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 			resultErr = errors.Join(resultErr, i.discardInteraction(session))
 		}
 	}()
-	if err := session.restorable(ctx, checkpoint.tree); err != nil {
+	if err := session.restorable(ctx, checkpoint.tree.log); err != nil {
 		if errors.Is(err, runs.ErrExecutorStateLost) {
 			return runs.RecoveryUnavailable{}, nil
 		}
 		return nil, err
 	}
-	if err := session.verifySettledTools(ctx, checkpoint.tree, plan.proofs, plan.tools); err != nil {
+	if err := session.verifySettledTools(ctx, checkpoint.tree.log, plan.proofs, plan.tools); err != nil {
 		return nil, err
 	}
-	if err := session.validateCapturedTools(checkpoint.tree, plan.inspection, plan.proofs); err != nil {
+	if err := session.validateCapturedTools(checkpoint.tree, plan.proofs); err != nil {
 		return nil, err
 	}
-	session.calibrations.restore(checkpoint.contextByProcess)
-	session.state.toolMetadata = checkpoint.toolMetadata
-	session.state.pendingInputs = checkpoint.pendingInputs
-	session.state.restoreTree = checkpoint.tree
-	session.state.holdBoundary(interactionBoundaryRecovery)
+	session.stageRecovery(checkpoint, interactionBoundaryRecovery)
 	if err := i.publishInteraction(ctx, session); err != nil {
 		return nil, err
 	}
 	session = nil
-	return runs.StagedRecovery{Ref: plan.ref, MemberID: plan.rootID.String(), Tools: plan.tools}, nil
+	return runs.StagedRecovery{Ref: plan.ref, MemberID: checkpoint.tree.head.RootID, Tools: plan.tools}, nil
 }
 
 func recoverSegmentTools(active runs.ActiveExecution, checkpoint interactionCheckpointState) ([]runs.RecoveredTool, bool, error) {
@@ -202,8 +192,9 @@ func (i *InteractionExecutor) BeginUncertainExecution(ctx context.Context, ref r
 	return nil
 }
 
-func (i interactionCheckpointState) recoverableReceipts(inspection scoperun.TreeInspection) (map[scoperun.EffectID]toolCallCapture, error) {
-	rootID := i.tree.Root
+func (i interactionCheckpointState) recoverableReceipts() (map[scoperun.EffectID]toolCallCapture, error) {
+	inspection := i.tree.inspection
+	rootID := inspection.Root
 	proofs := make(map[scoperun.EffectID]toolCallCapture)
 	for _, metadata := range i.toolMetadata {
 		if metadata.Receipt == nil {
@@ -292,10 +283,10 @@ func (i *interactionSession) verifySettledTools(ctx context.Context, tree scoper
 	return nil
 }
 
-func (i *InteractionExecutor) originalSourcesAvailable(ctx context.Context, checkpoint interactionCheckpointState, inspection scoperun.TreeInspection, proofs map[scoperun.EffectID]toolCallCapture) (bool, error) {
+func (i *InteractionExecutor) originalSourcesAvailable(ctx context.Context, checkpoint interactionCheckpointState, proofs map[scoperun.EffectID]toolCallCapture) (bool, error) {
 	for id, metadata := range proofs {
 		proof := metadata.Receipt
-		if _, found := inspection.Process(id.Process); !found {
+		if _, found := checkpoint.tree.inspection.Process(id.Process); !found {
 			return false, errors.New("execution: retained Tool process is missing")
 		}
 		activation, err := originalToolActivation(metadata.Start.Source, proof.Release, checkpoint.bindings)
@@ -316,9 +307,9 @@ func (i *InteractionExecutor) originalSourcesAvailable(ctx context.Context, chec
 // validateCapturedTools checks each retained Tool against the compiled Program:
 // its request must still execute the captured proposal, and its effective
 // arguments must still satisfy the Tool's contract.
-func (i *interactionSession) validateCapturedTools(tree scoperun.Log, inspection scoperun.TreeInspection, proofs map[scoperun.EffectID]toolCallCapture) error {
+func (i *interactionSession) validateCapturedTools(tree *executionTree, proofs map[scoperun.EffectID]toolCallCapture) error {
 	for id, metadata := range proofs {
-		process, found := inspection.Process(id.Process)
+		process, found := tree.inspection.Process(id.Process)
 		if !found {
 			return errors.New("execution: retained Tool process is missing")
 		}
@@ -326,12 +317,12 @@ func (i *interactionSession) validateCapturedTools(tree scoperun.Log, inspection
 			if pending.Request.ID() != id {
 				continue
 			}
-			attribution, err := i.toolAttribution(tree, pending.Request.ProgramRef(), id)
+			attribution, err := i.toolAttribution(tree.log, pending.Request.ProgramRef(), id)
 			if err != nil {
 				return err
 			}
 			call := attribution.ToolCall()
-			if attribution.Reference().Process != tree.Root ||
+			if attribution.Reference().Process != tree.log.Root ||
 				attribution.ModelCallSequence() != metadata.Start.ModelCallSequence ||
 				attribution.ToolCallIndex() != metadata.Start.ToolCallIndex ||
 				call.ID != metadata.Start.SourceCallID || call.Name != metadata.Start.ToolName {

@@ -28,10 +28,14 @@ func (i *InteractionExecutor) restoreContinuationTree(
 	if err != nil {
 		return nil, err
 	}
-	if boundary == interactionBoundaryWaiting {
+	switch boundary {
+	case interactionBoundaryWaiting:
 		if err := requireWaitingBoundary(checkpoint); err != nil {
 			return nil, err
 		}
+	case interactionBoundaryAccepted:
+	default:
+		return nil, errors.New("execution: invalid restored Interaction boundary")
 	}
 	if subtree != nil {
 		continuation, err = subtree.bindMembers(continuation, checkpoint)
@@ -49,14 +53,10 @@ func (i *InteractionExecutor) restoreContinuationTree(
 			err = errors.Join(err, i.discardInteraction(session))
 		}
 	}()
-	if err := session.validateContinuationTree(ctx, continuation, checkpoint, subtree == nil && boundary == interactionBoundaryAccepted); err != nil {
+	if err := session.bindContinuationTree(ctx, continuation, checkpoint, subtree == nil && boundary == interactionBoundaryAccepted); err != nil {
 		return nil, fmt.Errorf("execution: validate continuation tree: %w", err)
 	}
-	// Recover commits activation without replaying process admission. Its first
-	// Store callback must already see the original product ownership projection.
-	if err := session.restoreContinuationProjection(continuation, checkpoint, boundary); err != nil {
-		return nil, err
-	}
+	session.stageRecovery(checkpoint, boundary)
 	if err := i.publishRestored(ctx, session, checkpoint, boundary, subtree); err != nil {
 		return nil, err
 	}
@@ -103,10 +103,7 @@ func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuati
 }
 
 func requireWaitingBoundary(checkpoint interactionCheckpointState) error {
-	inspection, err := checkpoint.tree.Inspect()
-	if err != nil {
-		return err
-	}
+	inspection := checkpoint.tree.inspection
 	if root, found := inspection.Process(checkpoint.handoff.rootID); !found || !isInteractionWaitingBoundary(root.Status) {
 		return fmt.Errorf("%w: Interaction restore requires a product waiting boundary", runs.ErrExecutorStateLost)
 	}
@@ -117,7 +114,7 @@ func (i *InteractionExecutor) publishWaitingInteraction(ctx context.Context, ses
 	if err := session.recoverInputHandoff(ctx); err != nil {
 		return err
 	}
-	interruptions, err := session.pendingInterruptions(checkpoint.tree)
+	interruptions, err := session.memberInterruptions(checkpoint.tree.inspection)
 	if err != nil {
 		return fmt.Errorf("%w: inspect restored Interaction input: %w", runs.ErrExecutorStateLost, err)
 	}

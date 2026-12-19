@@ -64,15 +64,11 @@ func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuatio
 		return continuationRelease{}, err
 	}
 	tree := checkpoint.tree
-	retired, err := continuationRetiredProcesses(checkpoint.handoff, tree, continuation.Members)
+	retired, err := continuationRetiredProcesses(checkpoint.handoff, tree.log, continuation.Members)
 	if err != nil {
 		return continuationRelease{}, err
 	}
-	inspection, err := tree.Inspect()
-	if err != nil {
-		return continuationRelease{}, err
-	}
-	return planContinuationRelease(checkpoint.handoff, inspection, retired, answers)
+	return planContinuationRelease(checkpoint.handoff, tree.inspection, retired, answers)
 }
 
 func (i *InteractionExecutor) rememberedApprovalRequest(continuation runs.ExecutionContinuation, planned continuationAnswer, verdict approval.Resolution) (approval.RememberRequest, error) {

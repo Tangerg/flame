@@ -81,7 +81,7 @@ type interactionCheckpointState struct {
 	toolGroups       map[domaintool.Group]toolset.Capture
 	options          corechat.Options
 	toolMetadata     map[string]toolCallMetadata
-	tree             scoperun.Log
+	tree             *executionTree
 	handoff          interactionHandoff
 	contextByProcess map[scoperun.ProcessID]ModelContextTokenCalibration
 	instructions     []corechat.Message

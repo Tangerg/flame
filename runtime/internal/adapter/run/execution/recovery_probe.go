@@ -92,7 +92,7 @@ func (i *InteractionExecutor) probeAssembledTree(ctx context.Context, continuati
 			err = errors.Join(err, cleanupErr)
 		}
 	}()
-	if err := assembled.validateContinuationTree(ctx, continuation, state, false); err != nil {
+	if err := assembled.bindContinuationTree(ctx, continuation, state, false); err != nil {
 		if errors.Is(err, runs.ErrExecutorStateLost) {
 			return unresumable(ctx, continuation, run.LossConfigurationChanged, "waiting tree validation failed", err)
 		}

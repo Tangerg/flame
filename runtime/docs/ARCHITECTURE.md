@@ -80,6 +80,13 @@ Validate the entire write before retrying a terminal transaction. A newer
 execution writer or a different predecessor permanently rejects the batch.
 Return that conflict to Scope so it can stop the displaced writer.
 
+An execution tree's durable head identifies the exact committed batch. Two
+writers can propose different records at the same position in one epoch.
+[Readers](../internal/adapter/run/execution/log_cache.go) use the log and
+inspection from a single matching head. An append may compute the next
+inspection privately, but only the commit makes it visible. Recovery checks
+that same head before activating the bindings it inspected.
+
 Approval requests arrive before dispatch. Tools already in progress at the
 barrier retain their Item identities for resumption, including tools that
 asked a question. The live prompt and the restored prompt both come from

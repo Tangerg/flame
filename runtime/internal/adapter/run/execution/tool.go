@@ -202,11 +202,11 @@ func (o *observedInteractionTool) capturePreparedTool(ctx context.Context, invoc
 	if err := o.session.rememberToolMetadata(toolCallMetadata{toolCallCapture: capture}); err != nil {
 		return runs.ToolCallPrepared{}, o.projectionFailure(err)
 	}
-	tree, err := o.session.committedTree(ctx, o.session.rootID)
+	tree, err := o.session.committedTree(ctx)
 	if err != nil {
 		return runs.ToolCallPrepared{}, o.projectionFailure(err)
 	}
-	checkpoint, err := o.session.executorCheckpoint(tree)
+	checkpoint, err := o.session.executorCheckpoint(tree.inspection)
 	if err != nil {
 		return runs.ToolCallPrepared{}, o.projectionFailure(err)
 	}
@@ -288,11 +288,11 @@ func (o *observedInteractionTool) attributedInvocation(
 	if !ok || invocation.IdempotencyKey() != bound.IdempotencyKey() || invocation.ToolCall().Name != o.Definition().Name {
 		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, errors.New("execution: Tool invocation differs from its dispatch")
 	}
-	history, err := o.session.committedTree(ctx, o.session.rootID)
+	tree, err := o.session.committedTree(ctx)
 	if err != nil {
 		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, err
 	}
-	attribution, err := o.session.toolAttribution(history, invocation.ProgramRef(), invocation.EffectID())
+	attribution, err := o.session.toolAttribution(tree.log, invocation.ProgramRef(), invocation.EffectID())
 	return invocation, attribution, err
 }
 

@@ -75,16 +75,12 @@ func (i *interactionSession) prepareContinuationRelease(
 	if err != nil {
 		return continuationRelease{}, fmt.Errorf("%w: decode staged Interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
 	}
-	head, err := i.committedTree(ctx, checkpointState.handoff.rootID)
+	head, err := i.committedTree(ctx)
 	if err != nil {
 		return continuationRelease{}, err
 	}
-	inspection, err := i.logCache.inspect(head)
-	if err != nil {
-		return continuationRelease{}, err
-	}
-	retired := i.acceptedRetiredProcesses(checkpointState.handoff, head)
-	return planContinuationRelease(checkpointState.handoff, inspection, retired, answers)
+	retired := i.acceptedRetiredProcesses(checkpointState.handoff, head.log)
+	return planContinuationRelease(checkpointState.handoff, head.inspection, retired, answers)
 }
 
 type continuationAnswer struct {

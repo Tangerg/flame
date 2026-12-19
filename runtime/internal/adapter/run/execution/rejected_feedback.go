@@ -14,11 +14,11 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 	if preparation.sequence < 2 {
 		return nil
 	}
-	history, err := i.committedTree(ctx, preparation.effect.Process.Root())
+	tree, err := i.committedTree(ctx)
 	if err != nil {
 		return err
 	}
-	calls, settled, err := i.unexecutedProposals(history, preparation.effect.Process, preparation.sequence-1)
+	calls, settled, err := i.unexecutedProposals(tree.log, preparation.effect.Process, preparation.sequence-1)
 	if err != nil || len(calls) == 0 {
 		return err
 	}

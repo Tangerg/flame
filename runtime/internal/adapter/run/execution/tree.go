@@ -85,30 +85,32 @@ func (i *interactionSession) releaseSubtreeCancellation() {
 
 func (i *interactionSession) captureHumanInputBarrier(
 	ctx context.Context,
-) (scoperun.Log, []runs.MemberInterruption, bool, error) {
+) (scoperun.TreeInspection, []runs.MemberInterruption, bool, error) {
 	root := i.state.processHandle()
 	if root == nil {
-		return scoperun.Log{}, nil, false, runs.ErrExecutorNotLive
+		return scoperun.TreeInspection{}, nil, false, runs.ErrExecutorNotLive
 	}
 	inspection, err := i.inspectCommittedTree(ctx)
 	if err != nil {
-		return scoperun.Log{}, nil, false, err
+		return scoperun.TreeInspection{}, nil, false, err
 	}
 	if !hasWaitingBarrier(inspection, root.ID()) {
-		return scoperun.Log{}, nil, false, nil
+		return scoperun.TreeInspection{}, nil, false, nil
 	}
 	interruptions, err := i.memberInterruptions(inspection)
 	if err != nil || len(interruptions) == 0 {
-		return scoperun.Log{}, nil, false, err
+		return scoperun.TreeInspection{}, nil, false, err
 	}
 	tree, held, err := root.TryQuiesce(ctx, inspection, interactionBarrierPauseReason)
 	if errors.Is(err, scoperun.ErrProcessFinished) {
-		return scoperun.Log{}, nil, false, nil
+		return scoperun.TreeInspection{}, nil, false, nil
 	}
-	if err != nil {
-		return scoperun.Log{}, nil, false, err
+	if err != nil || !held {
+		return scoperun.TreeInspection{}, nil, false, err
 	}
-	return tree, interruptions, held, nil
+	// Quiescence commits the pause after the observed waiting state.
+	paused, err := tree.Inspect()
+	return paused, interruptions, err == nil, err
 }
 
 func hasWaitingBarrier(inspection scoperun.TreeInspection, root scoperun.ProcessID) bool {
@@ -151,16 +153,6 @@ func inputRequestID(process scoperun.ProcessID, wait scoperun.WaitKey) string {
 	return "input:" + scoperun.ComputeDigest([]byte(process.String()+"\x00"+wait.String())).String()
 }
 
-func (i *interactionSession) pendingInterruptions(
-	tree scoperun.Log,
-) ([]runs.MemberInterruption, error) {
-	inspection, err := tree.Inspect()
-	if err != nil {
-		return nil, fmt.Errorf("execution: inspect pending Interaction inputs: %w", err)
-	}
-	return i.memberInterruptions(inspection)
-}
-
 func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspection) ([]runs.MemberInterruption, error) {
 	pendingInputs := i.pendingInputs(inspection)
 	interruptions := make([]runs.MemberInterruption, 0, len(pendingInputs))
@@ -188,15 +180,10 @@ func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspect
 }
 
 func (i *interactionSession) unknownEffectIDs(ctx context.Context) ([]scoperun.EffectID, error) {
-	root := i.state.processHandle()
-	if root == nil {
+	if i.state.processHandle() == nil {
 		return nil, runs.ErrExecutorNotLive
 	}
-	history, err := i.committedTree(ctx, root.ID().Root())
-	if err != nil {
-		return nil, err
-	}
-	inspection, err := i.logCache.inspect(history)
+	inspection, err := i.inspectCommittedTree(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -216,29 +203,14 @@ func (i *interactionSession) unknownEffectIDs(ctx context.Context) ([]scoperun.E
 	return ids, nil
 }
 
-func (i *interactionSession) stagedTree(ctx context.Context) (scoperun.Log, error) {
-	i.state.mu.Lock()
-	checkpoint := i.state.waitingCheckpoint.Clone()
-	i.state.mu.Unlock()
-	state, err := decodeExecutorCheckpoint(checkpoint)
-	if err != nil {
-		return scoperun.Log{}, err
-	}
-	return i.committedTree(ctx, state.handoff.rootID)
-}
-
 func (i *interactionSession) pausedProcessIDs(ctx context.Context) ([]scoperun.ProcessID, error) {
-	tree, err := i.stagedTree(ctx)
+	tree, err := i.committedTree(ctx)
 	if err != nil {
 		return nil, err
 	}
-	parents := capturedParents(tree)
-	inspection, err := tree.Inspect()
-	if err != nil {
-		return nil, err
-	}
+	parents := capturedParents(tree.log)
 	paused := make([]scoperun.ProcessID, 0)
-	for _, snapshot := range inspection.Processes {
+	for _, snapshot := range tree.inspection.Processes {
 		if snapshot.Status != scoperun.StatusPaused {
 			continue
 		}

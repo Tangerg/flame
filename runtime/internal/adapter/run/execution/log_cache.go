@@ -2,93 +2,108 @@ package execution
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strconv"
-	"sync"
+	"sync/atomic"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-// executionLogCache holds the live tree's log with its Fold, so a read after an
-// append replays only the appended entries. commit is empty while an appended
-// log awaits its commit, so decode never returns uncommitted entries.
-type executionLogCache struct {
-	mu     sync.Mutex
-	commit string
-	log    scoperun.Log
-	fold   scoperun.Fold
+// The log prefix and its inspection stay together for the lifetime of a
+// reader. Only one successor may reuse the Fold and the spare slice capacity.
+type executionTree struct {
+	head         runs.ExecutionTreeHead
+	log          scoperun.Log
+	inspection   scoperun.TreeInspection
+	continuation atomic.Pointer[scoperun.Fold]
 }
 
-func (c *executionLogCache) decode(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead, root scoperun.ProcessID) (scoperun.Log, error) {
-	c.mu.Lock()
-	if c.commit == head.CommitID && c.log.Root == root && uint64(c.log.Head()) == head.Sequence && strconv.FormatUint(uint64(c.log.Epoch()), 10) == head.Writer {
-		history := c.log
-		c.mu.Unlock()
-		return history, nil
+func foldExecutionTree(head runs.ExecutionTreeHead, history scoperun.Log, fold *scoperun.Fold) (*executionTree, error) {
+	if err := fold.Advance(history, nil); err != nil {
+		return nil, err
 	}
-	c.mu.Unlock()
-	history, err := readExecutionEntries(ctx, store, head, root)
+	inspection, err := fold.Inspect()
 	if err != nil {
-		return scoperun.Log{}, err
+		return nil, err
 	}
-	return history, c.hold(head.CommitID, history)
+	tree := &executionTree{head: head, log: history, inspection: inspection}
+	tree.continuation.Store(fold)
+	return tree, nil
 }
 
-// stage folds an appended log before it is committed, so an invalid batch is
-// refused before it is persisted.
-func (c *executionLogCache) stage(history scoperun.Log) error {
-	return c.hold("", history)
-}
-
-func (c *executionLogCache) committed(head runs.ExecutionTreeHead, history scoperun.Log) error {
-	return c.hold(head.CommitID, history)
-}
-
-func (c *executionLogCache) forget() {
-	c.mu.Lock()
-	c.commit, c.log, c.fold = "", scoperun.Log{}, scoperun.Fold{}
-	c.mu.Unlock()
-}
-
-func (c *executionLogCache) hold(commit string, history scoperun.Log) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !c.extendedBy(history) {
-		c.fold = scoperun.Fold{}
+func (t *executionTree) extend(head runs.ExecutionTreeHead, batch scoperun.Batch) (*executionTree, error) {
+	entries := batch.Entries()
+	if err := ownRecords(entries); err != nil {
+		return nil, err
 	}
-	if err := c.fold.Advance(history, nil); err != nil {
-		c.commit, c.log = "", scoperun.Log{}
-		return err
+	history := t.log
+	fold := t.continuation.Swap(nil)
+	if fold == nil {
+		// Another append took the Fold, possibly for a commit that failed.
+		// Rebuild from the immutable prefix without writing into its tail.
+		history.Entries = slices.Clip(history.Entries)
+		fold = new(scoperun.Fold)
 	}
-	c.commit, c.log = commit, history
+	history.Entries = append(history.Entries, entries...)
+	return foldExecutionTree(head, history, fold)
+}
+
+// Scope and the store each own the records they retain. The slice is private
+// to the caller, and the entries have already passed admission or replay.
+func ownRecords(entries []scoperun.Entry) error {
+	for index, entry := range entries {
+		owned, err := entry.Clone()
+		if err != nil {
+			return err
+		}
+		entries[index] = owned
+	}
 	return nil
 }
 
-// A log extends the cached one when it still holds the cached head from the
-// same writer, so Scope folds only the entries after it.
-func (c *executionLogCache) extendedBy(history scoperun.Log) bool {
-	head := c.log.Head()
-	if head == 0 || history.Root != c.log.Root || history.Head() < head {
-		return false
+func readExecutionTree(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead, root scoperun.ProcessID) (*executionTree, error) {
+	entries, err := store.ReadExecutionEntries(ctx, head, 0)
+	if err != nil {
+		return nil, err
 	}
-	first := history.Entries[0].LSN
-	return first <= head && history.Entries[head-first].Epoch == c.log.Epoch()
+	history := scoperun.Log{Root: root, Entries: entries}
+	if strconv.FormatUint(uint64(history.Epoch()), 10) != head.Writer || uint64(history.Head()) != head.Sequence {
+		return nil, errors.New("execution: execution log storage identity mismatch")
+	}
+	return foldExecutionTree(head, history, new(scoperun.Fold))
+}
+
+func (i *interactionSession) treeAt(ctx context.Context, head runs.ExecutionTreeHead, root scoperun.ProcessID) (*executionTree, error) {
+	cached := i.treeCache.Load()
+	if cached != nil && cached.head == head {
+		return cached, nil
+	}
+	tree, err := readExecutionTree(ctx, i.executionTrees, head, root)
+	if err != nil {
+		return nil, err
+	}
+	i.treeCache.CompareAndSwap(cached, tree)
+	return tree, nil
+}
+
+func (i *interactionSession) committedTree(ctx context.Context) (*executionTree, error) {
+	root := i.rootID
+	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, root.String())
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, errors.New("execution: committed execution tree is missing")
+	}
+	return i.treeAt(ctx, head, root)
 }
 
 func (i *interactionSession) inspectCommittedTree(ctx context.Context) (scoperun.TreeInspection, error) {
-	history, err := i.committedTree(ctx, i.rootID)
+	tree, err := i.committedTree(ctx)
 	if err != nil {
 		return scoperun.TreeInspection{}, err
 	}
-	return i.logCache.inspect(history)
-}
-
-func (c *executionLogCache) inspect(history scoperun.Log) (scoperun.TreeInspection, error) {
-	c.mu.Lock()
-	if c.log.Head() != 0 && c.log.Root == history.Root && c.log.Head() == history.Head() && c.log.Epoch() == history.Epoch() {
-		defer c.mu.Unlock()
-		return c.fold.Inspect()
-	}
-	c.mu.Unlock()
-	return history.Inspect()
+	return tree.inspection, nil
 }

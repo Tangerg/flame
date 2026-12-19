@@ -15,14 +15,11 @@ type subtreeCancellationRestore struct {
 }
 
 func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState) (runs.ExecutionContinuation, error) {
-	inspection, err := checkpoint.tree.Inspect()
-	if err != nil {
-		return runs.ExecutionContinuation{}, err
-	}
+	inspection := checkpoint.tree.inspection
 	retired := s.retiredProcesses(checkpoint)
 	if _, _, err := acceptedReleaseBoundary(checkpoint.handoff, inspection, retired); err != nil {
 		if s.disposition == runs.WaitingSubtreeResumesRunning && checkpoint.handoff.rootID == inspection.Root {
-			admitted, afterExit, evidenceErr := recordedWaitingSubtreeCancellation(checkpoint.tree, s.control)
+			admitted, afterExit, evidenceErr := recordedWaitingSubtreeCancellation(checkpoint.tree.log, s.control)
 			if evidenceErr != nil {
 				return runs.ExecutionContinuation{}, evidenceErr
 			}
@@ -33,7 +30,7 @@ func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionConti
 		return runs.ExecutionContinuation{}, err
 	}
 	exited := make(map[string]bool, len(retired))
-	for _, entry := range checkpoint.tree.Entries {
+	for _, entry := range checkpoint.tree.log.Entries {
 		if record, ok := entry.Record.(scoperun.Exited); ok && retired[record.Process] {
 			exited[record.Process.String()] = true
 		}
@@ -58,7 +55,7 @@ func survivedScopeResume(cut interactionHandoff, retired map[scoperun.ProcessID]
 }
 
 func (s subtreeCancellationRestore) retiredProcesses(checkpoint interactionCheckpointState) map[scoperun.ProcessID]bool {
-	return retiredHandoffProcesses(checkpoint.handoff, checkpoint.tree, map[scoperun.ProcessID]bool{s.control.Target: true})
+	return retiredHandoffProcesses(checkpoint.handoff, checkpoint.tree.log, map[scoperun.ProcessID]bool{s.control.Target: true})
 }
 
 func (s subtreeCancellationRestore) retireProjection(session *interactionSession, checkpoint interactionCheckpointState) {

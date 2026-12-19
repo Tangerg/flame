@@ -49,12 +49,8 @@ type interactionHandoff struct {
 	inputs   map[string]interactionInputTarget
 }
 
-func (i *interactionSession) encodeInteractionHandoff(tree scoperun.Log) (*interactionHandoffWire, error) {
-	inspection, err := tree.Inspect()
-	if err != nil {
-		return nil, err
-	}
-	wire := &interactionHandoffWire{RootID: tree.Root.String()}
+func (i *interactionSession) encodeInteractionHandoff(inspection scoperun.TreeInspection) (*interactionHandoffWire, error) {
+	wire := &interactionHandoffWire{RootID: inspection.Root.String()}
 	for _, snapshot := range inspection.Processes {
 		parent, _ := snapshot.ID.Parent()
 		owner := i.executorMember(snapshot.ID)

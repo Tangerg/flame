@@ -20,77 +20,57 @@ func hasUnknownEffects(process scoperun.ProcessInspection) bool {
 	return false
 }
 
-func (i *interactionSession) validateContinuationTree(ctx context.Context, continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState, accepted bool) error {
-	inspection, err := checkpoint.tree.Inspect()
-	if err != nil {
-		return err
-	}
-	snapshots := make(map[scoperun.ProcessID]scoperun.ProcessInspection)
+func (i *interactionSession) bindContinuationTree(ctx context.Context, continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState, accepted bool) error {
+	inspection := checkpoint.tree.inspection
+	snapshots := make(map[scoperun.ProcessID]scoperun.ProcessInspection, len(inspection.Processes))
 	for _, snapshot := range inspection.Processes {
 		snapshots[snapshot.ID] = snapshot
 		if hasUnknownEffects(snapshot) {
 			return fmt.Errorf("%w: waiting tree contains unresolved effects", runs.ErrExecutorStateLost)
 		}
 	}
-	if err := i.restorable(ctx, checkpoint.tree); err != nil {
+	if err := i.restorable(ctx, checkpoint.tree.log); err != nil {
 		return err
 	}
-	members, err := i.restoredExecutionMembers(continuation, snapshots, checkpoint.tree.Root)
+	members, err := i.restoredExecutionMembers(continuation, snapshots, inspection.Root)
 	if err != nil {
 		return fmt.Errorf("%w: waiting members: %w", runs.ErrExecutorStateLost, err)
 	}
-	_, children, err := i.restoreDelegateCalls(checkpoint.tree, snapshots, members)
+	calls, children, err := i.restoreDelegateCalls(checkpoint.tree.log, snapshots, members)
 	if err != nil {
 		return fmt.Errorf("%w: waiting Delegate bindings: %w", runs.ErrExecutorStateLost, err)
 	}
 	if accepted {
-		_, _, err := acceptedReleaseBoundary(checkpoint.handoff, inspection, acceptedRetiredProcesses(checkpoint.handoff, checkpoint.tree, children))
-		return err
+		retired := acceptedRetiredProcesses(checkpoint.handoff, checkpoint.tree.log, children)
+		if _, _, err := acceptedReleaseBoundary(checkpoint.handoff, inspection, retired); err != nil {
+			return err
+		}
 	}
-	return nil
-}
-
-func (i *interactionSession) restoreContinuationProjection(
-	continuation runs.ExecutionContinuation,
-	checkpoint interactionCheckpointState,
-	boundary interactionBoundary,
-) error {
-	if boundary != interactionBoundaryWaiting && boundary != interactionBoundaryAccepted {
-		return errors.New("invalid restored Interaction boundary")
-	}
-	inspection, err := checkpoint.tree.Inspect()
-	if err != nil {
-		return err
-	}
-	snapshots := make(map[scoperun.ProcessID]scoperun.ProcessInspection, len(inspection.Processes))
-	for _, snapshot := range inspection.Processes {
-		snapshots[snapshot.ID] = snapshot
-	}
-	members, err := i.restoredExecutionMembers(continuation, snapshots, checkpoint.tree.Root)
-	if err != nil {
-		return err
-	}
-	delegateCalls, delegateChildren, err := i.restoreDelegateCalls(checkpoint.tree, snapshots, members)
-	if err != nil {
-		return fmt.Errorf("%w: restore Delegate bindings: %w", runs.ErrExecutorStateLost, err)
-	}
-	i.calibrations.restore(checkpoint.contextByProcess)
+	// Recover commits activation without replaying admission. Its first Store
+	// callback must see precisely the bindings checked against this tree.
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
 	if i.state.phase != interactionPending || i.state.process != nil {
 		return runs.ErrExecutionClaimed
 	}
-	i.state.restoreTree = checkpoint.tree
+	i.state.delegateCalls = calls
+	i.state.delegateChildren = children
+	i.state.waitingCheckpoint = continuation.Checkpoint.Clone()
+	return nil
+}
+
+func (i *interactionSession) stageRecovery(checkpoint interactionCheckpointState, boundary interactionBoundary) {
+	i.calibrations.restore(checkpoint.contextByProcess)
+	i.state.mu.Lock()
+	defer i.state.mu.Unlock()
+	i.treeCache.Store(checkpoint.tree)
+	i.state.restoreHead = checkpoint.tree.head
+	i.state.pendingInputs = checkpoint.pendingInputs
+	i.state.toolMetadata = checkpoint.toolMetadata
 	if boundary == interactionBoundaryWaiting {
 		i.state.phase = interactionBegun
 	}
 	i.state.holdBoundary(boundary)
-	i.state.waitingCheckpoint = continuation.Checkpoint.Clone()
-	i.state.delegateCalls = delegateCalls
-	i.state.delegateChildren = delegateChildren
-	i.state.pendingInputs = checkpoint.pendingInputs
-	i.state.toolMetadata = checkpoint.toolMetadata
-	return nil
 }
 
 func (i *interactionSession) recoverTree() error {
@@ -100,7 +80,7 @@ func (i *interactionSession) recoverTree() error {
 	}
 	i.state.mu.Lock()
 	i.state.process = process
-	i.state.restoreTree = scoperun.Log{}
+	i.state.restoreHead = runs.ExecutionTreeHead{}
 	i.state.mu.Unlock()
 	return nil
 }

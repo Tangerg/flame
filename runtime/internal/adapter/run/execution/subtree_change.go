@@ -185,11 +185,11 @@ func (i *interactionSession) settleWaitingSubtree(ctx context.Context, control s
 	defer cancelDeadline()
 	targetID := control.Target
 	target, found := i.engine.Process(targetID)
-	tree, err := i.committedTree(ctx, i.rootID)
+	tree, err := i.committedTree(ctx)
 	if err != nil {
 		return err
 	}
-	admitted, afterExit, err := recordedWaitingSubtreeCancellation(tree, control)
+	admitted, afterExit, err := recordedWaitingSubtreeCancellation(tree.log, control)
 	if err != nil || afterExit != nil {
 		return err
 	}
