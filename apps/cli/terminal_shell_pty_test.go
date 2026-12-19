@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -114,6 +115,33 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 		}
 	}
 	t.Fatal("approved shell result missing from the conversation")
+}
+
+func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	advance := shellGate(t, hosted.workspace, "advance")
+	finish := shellGate(t, hosted.workspace, "finish")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 64, Rows: 18}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "follow the build log\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Build the workspace", "1. Allow once")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "进度 25%", "f9 live")
+	writeTerminalInput(t, session, "\x1b[20~")
+	waitForVisibleTerminalText(t, session, "Reader", "进度 25%")
+	writeTerminalInput(t, session, "/stage 12\r")
+	before := waitForVisibleTerminalText(t, session, "/stage 12", "1 match", "stage 13", "running")
+	advance()
+	finish()
+	after := waitForVisibleTerminalText(t, session, "/stage 12", "1 match", "stage 13", "done")
+	// The duration and line count grow, but the line under the pointer must not move.
+	isHit := func(row string) bool { return strings.Contains(row, "stage 12") && !strings.Contains(row, "/stage 12") }
+	if y := slices.IndexFunc(before.Rows(), isHit); y < 0 || slices.IndexFunc(after.Rows(), isHit) != y {
+		t.Fatalf("finishing the shell moved the search hit:\n%s\n---\n%s", strings.Join(before.Rows(), "\n"), strings.Join(after.Rows(), "\n"))
+	}
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "branch completed", "enter send")
+	quitInteractiveSession(t, session)
 }
 
 func TestInteractiveLiveOutputDuringApprovalDelivery(t *testing.T) {

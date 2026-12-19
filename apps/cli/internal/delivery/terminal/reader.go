@@ -56,6 +56,7 @@ type readerPane struct {
 	surface        *kit.Transcript
 	search         readingSearch
 	refreshFailure string
+	mode           readerMode
 	title          string
 	detail         string
 	live           bool
@@ -116,7 +117,9 @@ func (r *readerPane) placement() readerPlacement {
 	return place
 }
 
-func (r *readerPane) replace(document readerDocument, placement readerPlacement) {
+// A nil placement refreshes the current view. Opening a document or switching
+// between details and output supplies the destination's own reading state.
+func (r *readerPane) replace(document readerDocument, placement *readerPlacement) {
 	r.refreshFailure = ""
 	r.copyNotice = ""
 	r.title = strings.TrimSpace(document.Title)
@@ -126,6 +129,19 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 	r.detail = strings.TrimSpace(document.Detail)
 	r.live, r.alternate = document.live, document.alternate
 	r.shellAction = document.shellAction
+	if placement == nil {
+		// Consecutive log deliveries can precede a frame. A new transcript
+		// cannot recapture an anchor it has not presented yet.
+		if r.mode == readerOutput && document.body != nil {
+			if err := r.content.Replace(r.content.FirstBlock(), document.body); err != nil {
+				panic(err)
+			}
+			r.search.scanned = base.TranscriptLayout{}
+			return
+		}
+		current := r.placement()
+		placement = &current
+	}
 	var blocks []readerSection
 	if document.body != nil {
 		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: 1}, body: document.body})
@@ -144,7 +160,7 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 	if len(blocks) == 0 {
 		blocks = append(blocks, readerSection{body: &kit.Entry{Theme: r.theme, Body: kit.NewParagraph("No content is available for this entry.", r.theme.Text)}})
 	}
-	r.resetContent(blocks, placement)
+	r.resetContent(blocks, *placement)
 }
 
 func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacement) {
@@ -191,11 +207,18 @@ func (r *readerPane) Element() scene.Element { return r.group.Element() }
 
 func (r *readerPane) heading(width int) grid.Drawable {
 	title := text.Of(r.title, r.theme.Strong)
-	if query := r.search.Query(); query != "" && !r.find.dialog.Open() {
-		label := text.Of(" /"+statusLineText(query), r.theme.Accent).Truncate(width/2, r.glyphs.Ellipsis)
-		title = append(title.Truncate(width-label.Width(), r.glyphs.Ellipsis), label...)
-	}
 	detail := text.Of(r.detail, r.theme.Subtle)
+	room := width
+	// A growing line count or an exit duration should shorten the log title,
+	// not push the selected output down a row. Long diagnostics still wrap.
+	if r.mode == readerOutput && detail.Width()+1 < width {
+		room -= detail.Width() + 1
+		title = title.Truncate(room, r.glyphs.Ellipsis)
+	}
+	if query := r.search.Query(); query != "" && !r.find.dialog.Open() {
+		label := text.Of(" /"+statusLineText(query), r.theme.Accent).Truncate(room/2, r.glyphs.Ellipsis)
+		title = append(title.Truncate(room-label.Width(), r.glyphs.Ellipsis), label...)
+	}
 	if r.detail == "" || title.Width()+1+detail.Width() <= width {
 		return kit.Split{Start: title, End: detail, Ellipsis: r.glyphs.Ellipsis}
 	}

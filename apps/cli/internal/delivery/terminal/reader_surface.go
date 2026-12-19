@@ -42,7 +42,6 @@ type readerSurface struct {
 	dialog      *base.Dialog
 	shown       *readerQuery
 	source      *transcriptEntry
-	mode        readerMode
 	shell       *shellReading
 	followShell func(string, string)
 
@@ -119,7 +118,7 @@ func (r *readerSurface) load(query *readerQuery, read func(context.Context) (rea
 func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 	r.releaseDocument()
 	r.shown = query
-	r.replace(document, readerPlacement{})
+	r.replace(document, &readerPlacement{})
 	r.dialog.Show()
 }
 
@@ -155,11 +154,11 @@ func (r *readerSurface) whenUnselected(refresh func()) {
 }
 
 func (r *readerSurface) refreshSource() {
-	r.showSource(r.pane.placement())
+	r.showSource(nil)
 }
 
-func (r *readerSurface) showSource(place readerPlacement) {
-	if r.mode == readerOutput {
+func (r *readerSurface) showSource(place *readerPlacement) {
+	if r.pane.mode == readerOutput {
 		if r.shell == nil {
 			r.followRetainedCommand()
 		}
@@ -171,7 +170,7 @@ func (r *readerSurface) showSource(place readerPlacement) {
 		r.replace(r.shell.details, place)
 		return
 	}
-	target := r.source.readerTarget(r.pane.content.Layout().Width(), r.mode)
+	target := r.source.readerTarget(r.pane.content.Layout().Width(), r.pane.mode)
 	if target == nil {
 		r.dismiss()
 		return
@@ -192,7 +191,7 @@ func (r *readerSurface) restoreSource(entry *transcriptEntry) {
 	r.followSource()
 }
 
-func (r *readerSurface) replace(document readerDocument, placement readerPlacement) {
+func (r *readerSurface) replace(document readerDocument, placement *readerPlacement) {
 	r.pane.replace(document, placement)
 	r.dialog.SetDescription(r.pane.title)
 }
@@ -203,7 +202,7 @@ func (r *readerSurface) showing(query *readerQuery) bool {
 
 func (r *readerSurface) update(query *readerQuery, document readerDocument) {
 	if r.showing(query) {
-		r.replace(document, r.pane.placement())
+		r.replace(document, nil)
 	}
 }
 
@@ -240,6 +239,7 @@ func (r *readerSurface) releaseDocument() {
 	r.tasks.operations.Cancel(r.documentOperation)
 	r.shown = nil
 	r.shell = nil
+	r.pane.mode = readerRendered
 	if r.source != nil {
 		r.source.watchReader(nil)
 		r.source = nil
@@ -309,7 +309,7 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	}
 	r := a.reader
 	r.open(nil, target.readerDocument())
-	r.mode = mode
+	r.pane.mode = mode
 	r.observe(entry)
 	if mode == readerOutput {
 		r.followRetainedCommand()
@@ -330,18 +330,18 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 func (r *readerSurface) enableAlternate(alternate readerMode) {
 	var other readerPlacement
 	r.pane.toggleSource = func() {
-		if r.mode == readerRendered {
-			r.mode = alternate
+		if r.pane.mode == readerRendered {
+			r.pane.mode = alternate
 		} else {
-			r.mode = readerRendered
+			r.pane.mode = readerRendered
 		}
 		// Details and log output are separate documents. Rendered Markdown
 		// and its source share the same search and occurrence.
 		if alternate == readerOutput {
 			place := other
 			other = r.pane.placement()
-			r.showSource(place)
-			if r.mode == readerOutput && place.sections == nil {
+			r.showSource(&place)
+			if r.pane.mode == readerOutput && place.sections == nil {
 				r.pane.scroll.ToBottom()
 			}
 			return

@@ -54,7 +54,7 @@ func (a *app) checkRetainedLog(shells []protocol.SessionShell) {
 	}
 	shell.output.shellAction = ""
 	shell.output.Detail = "released · " + shell.output.Detail
-	if r.mode == readerOutput {
+	if r.pane.mode == readerOutput {
 		r.whenUnselected(r.refreshSource)
 	}
 }
@@ -71,7 +71,7 @@ func (a *app) openShell(sh protocol.SessionShell) {
 	loading := readerDocument{Title: "Output" + format.Separator + title, Detail: "loading", live: true,
 		body: kit.NewParagraph("Reading command output…", r.pane.theme.Muted)}
 	r.open(nil, loading)
-	r.mode = readerOutput
+	r.pane.mode = readerOutput
 	r.pane.backToShells = func() {
 		r.dismiss()
 		a.reopenShells()
@@ -180,7 +180,7 @@ func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page con
 	}
 	doc.alternate = "details"
 	r.shell.output = &doc
-	if r.mode == readerOutput {
+	if r.pane.mode == readerOutput {
 		r.whenUnselected(r.refreshSource)
 	}
 }
@@ -208,7 +208,7 @@ func (a *app) confirmShell(action keymap.Action) {
 		}
 		ref = shell.ref
 		available = func() bool {
-			return r.shell == shell && r.mode == readerOutput && shell.output != nil && shell.output.shellAction == action
+			return r.shell == shell && r.pane.mode == readerOutput && shell.output != nil && shell.output.shellAction == action
 		}
 	}
 	showing := dialog.Presentation()

@@ -119,7 +119,9 @@ discards work from a retired observation when the user switches Sessions.
   Log output and command details retain separate Oolong reading states
   across view changes. Each state refers to logical sections, so the
   hidden view can receive new output without keeping a second transcript.
-  The streaming preview clips
+  While output is visible, new log deliveries replace the body of the same
+  Oolong block. This preserves its scroll position even when multiple
+  deliveries arrive before the next frame. The streaming preview clips
   rendered rows. It leaves the source available for search and the reader.
   The status link checks the displayed Run, Segment and live entry again
   before opening that entry independently of the transcript cursor.
