@@ -1,6 +1,6 @@
 import { createContext, use, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import { DangerIcon, InfoIcon, SuccessIcon, WarningIcon } from "./icons";
+import { STATUS_ICON } from "./status-icon";
 import { alertVariants, type AlertVariants } from "./alert.styles";
 
 type Status = NonNullable<AlertVariants["status"]>;
@@ -9,14 +9,6 @@ const AlertContext = createContext<{
   slots: ReturnType<typeof alertVariants>;
   status: Status;
 }>({ slots: alertVariants(), status: "default" });
-
-const STATUS_ICON = {
-  default: InfoIcon,
-  accent: InfoIcon,
-  success: SuccessIcon,
-  warning: WarningIcon,
-  danger: DangerIcon,
-} satisfies Record<Status, unknown>;
 
 export interface AlertProps
   extends ComponentPropsWithRef<"div">, AlertVariants {}

@@ -17,13 +17,18 @@ interface FixtureDelivery {
   updates: readonly (() => void)[];
 }
 
-function StateSidebar({
+export function VisualAgentStateFixture({
   state,
+  view,
   delivery,
 }: {
   state: VisualAgentState;
+  view: AgentSessionView;
   delivery?: FixtureDelivery;
 }) {
+  const attention = selectCurrentRootAttention(view);
+
+  // A Dock layout change can remount the sidebar during a delivery.
   const [queued, setQueued] = useState(false);
   useEffect(() => {
     if (!queued || !delivery) return;
@@ -32,7 +37,7 @@ function StateSidebar({
     );
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [queued, delivery]);
-  return (
+  const sidebar = (
     <div data-fixture-chrome="" {...stylex.props(fx.pane)}>
       <AgentSurfaceHeader corner="drawer" divider={false} />
       {delivery && (
@@ -47,18 +52,6 @@ function StateSidebar({
       </div>
     </div>
   );
-}
-
-export function VisualAgentStateFixture({
-  state,
-  view,
-  delivery,
-}: {
-  state: VisualAgentState;
-  view: AgentSessionView;
-  delivery?: FixtureDelivery;
-}) {
-  const attention = selectCurrentRootAttention(view);
 
   return (
     <SessionWorkbenchShell
@@ -66,7 +59,7 @@ export function VisualAgentStateFixture({
       sidebarResizeLabel="Resize the agent fixture sidebar"
       sidebarExpandLabel="Expand the agent fixture sidebar"
       sidebarCollapseLabel="Collapse the agent fixture sidebar"
-      sidebar={<StateSidebar state={state} delivery={delivery} />}
+      sidebar={sidebar}
       main={
         <div
           {...stylex.props(fx.contents)}

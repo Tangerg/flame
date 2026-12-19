@@ -340,6 +340,7 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
             label={activeLabel}
             labels={{
               fit: t("message.image.fit"),
+              actualSize: t("message.media.centerActualSize"),
               zoomIn: t("message.image.zoomIn"),
               zoomOut: t("message.image.zoomOut"),
             }}

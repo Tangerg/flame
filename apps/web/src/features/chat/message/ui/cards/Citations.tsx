@@ -38,7 +38,7 @@ export function Citations({ citations }: { citations: readonly Citation[] }) {
   return (
     <AgentActivityDisclosure
       data-message-reference=""
-      icon="crosshair"
+      icon="quote"
       shell="line"
       label={single ? name(single) : t("message.sources", { count: citations.length })}
       revealClippedLabel

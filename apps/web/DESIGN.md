@@ -157,6 +157,9 @@ the choice. Return to the same query and focused option. Preserve the user's
 editor selection through a popup and let input methods finish composition
 before acting on Enter or a search change.
 
+Clicking **Allow once** or **Deny** while writing preserves the draft selection.
+A keyboard decision moves focus to the settled row when it remains visible.
+
 Keep Send and Stop in the same position with separate press targets. When
 an action disappears under keyboard focus, return focus to the draft. Leave
 the user's focus alone if it moved elsewhere. An opening message pending

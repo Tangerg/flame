@@ -9,13 +9,12 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
-  File,
-  Folder,
   FolderOpen,
 } from "@flame/icons/react";
 import {
   Button,
   ContextMenu,
+  FileIcon,
   Icon,
   Tooltip,
   handoffFocus,
@@ -413,7 +412,11 @@ function Item({
               <span aria-hidden="true" />
             )}
             <span style={styles.firstLine}>
-              <Icon glyph={folder ? Folder : File} size="sm" />
+              <FileIcon
+                path={entry.path}
+                type={entry.type}
+                expanded={isExpanded}
+              />
             </span>
             <div style={styles.copy}>
               <bdi style={styles.identity}>

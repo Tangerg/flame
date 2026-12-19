@@ -1,7 +1,7 @@
+import { X } from "@flame/icons/react";
 import { Button as BaseButton } from "@base-ui/react/button";
 import type { ComponentPropsWithRef } from "react";
 import { composeClassName } from "./class-name";
-import { CloseIcon } from "./icons";
 import { usePressFeedback } from "./press-feedback";
 import {
   closeButtonVariants,
@@ -33,7 +33,7 @@ export function CloseButton({
         className,
       )}
     >
-      {children ?? <CloseIcon data-slot="close-button-icon" />}
+      {children ?? <X data-slot="close-button-icon" />}
     </BaseButton>
   );
 }

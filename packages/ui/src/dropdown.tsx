@@ -1,3 +1,4 @@
+import { Check, ChevronRight } from "@flame/icons/react";
 import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { ContextMenu as BaseContextMenu } from "@base-ui/react/context-menu";
 import {
@@ -14,7 +15,6 @@ import {
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { FieldContext, HeaderContext } from "./field-text";
-import { IconChevronRight } from "./icons";
 import { usePressFeedback } from "./press-feedback";
 import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
@@ -364,45 +364,18 @@ function DropdownItemIndicator({
     ) : children ? (
       children
     ) : type === "dot" ? (
-      <svg
-        aria-hidden="true"
+      <span
         data-slot="menu-item-indicator--dot"
         className={(item?.slots ?? menuItemVariants()).dot(
           isSelected,
           multiple,
         )}
-        fill="currentColor"
-        fillRule="evenodd"
-        role="presentation"
-        viewBox="0 0 16 16"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          clipRule="evenodd"
-          d="M8 15A7 7 0 1 0 8 1a7 7 0 0 0 0 14"
-          fillRule="evenodd"
-        />
-      </svg>
+      />
     ) : (
-      <svg
-        aria-hidden="true"
+      <Check
         data-slot="menu-item-indicator--checkmark"
-        className={(item?.slots ?? menuItemVariants()).checkmark(
-          isSelected,
-          multiple,
-        )}
-        fill="none"
-        role="presentation"
-        stroke="currentColor"
-        strokeDasharray={22}
-        strokeDashoffset={isSelected ? 44 : 66}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        viewBox="0 0 17 18"
-      >
-        <polyline points="1 9 7 14 15 4" />
-      </svg>
+        className={(item?.slots ?? menuItemVariants()).checkmark(isSelected)}
+      />
     );
   return (
     <span
@@ -432,7 +405,7 @@ function DropdownSubmenuIndicator({
       {...props}
       className={clsx(item.slots.submenuIndicator(), className)}
     >
-      {children ?? <IconChevronRight />}
+      {children ?? <ChevronRight size={14} />}
     </span>
   );
 }

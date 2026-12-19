@@ -54,7 +54,15 @@ import {
   type RangeSelection,
   type TextNode,
 } from "lexical";
-import { isImeKey, useContentVisible, Button, ButtonPrimitive, MENU_SURFACE } from "@flame/ui";
+import type { FileEntryType } from "@flame/runtime-client/wire";
+import {
+  FileIcon,
+  isImeKey,
+  useContentVisible,
+  Button,
+  ButtonPrimitive,
+  MENU_SURFACE,
+} from "@flame/ui";
 import { FLOATING_PANEL } from "@flame/ui/floating-surface";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useComposer } from "@/features/composer/public/composer";
@@ -156,10 +164,11 @@ const styles = stylex.create({
   },
   fileOption: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    alignItems: "start",
-    gap: space.s0_5,
+    gridTemplateColumns: "auto minmax(0, 1fr)",
+    alignItems: "center",
+    rowGap: space.s0_5,
   },
+  fileIcon: { gridRow: "span 2", color: color.muted },
   selected: { backgroundColor: surface.hover },
   fileName: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   optionDescription: {
@@ -299,11 +308,10 @@ function MenuPlacement({
 }
 class Candidate extends MenuOption {
   constructor(
-    readonly kind: "file" | "slash",
     readonly label: string,
-    readonly description?: Label,
+    readonly source: { kind: "file"; type: FileEntryType } | { kind: "slash"; description?: Label },
   ) {
-    super(kind + ":" + label);
+    super(source.kind + ":" + label);
   }
 }
 
@@ -384,10 +392,15 @@ function Suggestions() {
       query === null
         ? []
         : kind === "file"
-          ? (listing.data?.data ?? []).map((entry) => new Candidate("file", entry.path))
+          ? (listing.data?.data ?? []).map(
+              (entry) => new Candidate(entry.path, { kind: "file", type: entry.type }),
+            )
           : commands
               .filter(({ command }) => command.toLowerCase().startsWith("/" + query.toLowerCase()))
-              .map(({ command, description }) => new Candidate("slash", command, description)),
+              .map(
+                ({ command, description }) =>
+                  new Candidate(command, { kind: "slash", description }),
+              ),
     [query, kind, listing.data, commands],
   );
   const renderMenu: MenuRenderFn<Candidate> = (
@@ -411,8 +424,8 @@ function Suggestions() {
                   role="option"
                   id={optionId(index)}
                   aria-selected={selectedIndex === index}
-                  aria-label={kind === "file" ? option.label : undefined}
-                  title={kind === "file" ? option.label : undefined}
+                  aria-label={option.source.kind === "file" ? option.label : undefined}
+                  title={option.source.kind === "file" ? option.label : undefined}
                   tabIndex={-1}
                   key={option.key}
                   ref={(node) => option.setRefElement(node)}
@@ -425,18 +438,19 @@ function Suggestions() {
                     selectedIndex === index && styles.selected,
                   )}
                 >
-                  {kind === "file" ? (
+                  {option.source.kind === "file" ? (
                     <FileOption
                       path={option.label}
+                      type={option.source.type}
                       locations={fileLocations}
                       rootLabel={t("composer.mention.root")}
                     />
                   ) : (
                     <>
                       <span>{option.label}</span>
-                      {option.description && (
+                      {option.source.description && (
                         <span {...stylex.props(styles.optionDescription)}>
-                          {labelText(option.description, t)}
+                          {labelText(option.source.description, t)}
                         </span>
                       )}
                     </>
@@ -484,15 +498,15 @@ function Suggestions() {
       onQueryChange={setQuery}
       triggerFn={trigger}
       onSelectOption={(option, node, close) => {
-        const prefix = option.kind === "file" ? "@" : "/";
+        const prefix = option.source.kind === "file" ? "@" : "/";
         const selection = query !== null ? $selectSuggestionToken(prefix + query, node) : null;
         if (selection) {
           const replacement =
-            option.kind === "file"
+            option.source.kind === "file"
               ? $createFileReference(option.label)
               : $createTextNode(option.label);
           selection.insertNodes([replacement]);
-          const suffix = option.kind === "file" ? replacement.getNextSibling() : null;
+          const suffix = option.source.kind === "file" ? replacement.getNextSibling() : null;
           if (
             $isTextNode(suffix) &&
             suffix.isSimpleText() &&
@@ -512,10 +526,12 @@ function Suggestions() {
 }
 function FileOption({
   path,
+  type,
   locations,
   rootLabel,
 }: {
   path: string;
+  type: FileEntryType;
   locations: ReadonlyMap<string, string>;
   rootLabel: string;
 }) {
@@ -525,6 +541,7 @@ function FileOption({
     : rootLabel;
   return (
     <>
+      <FileIcon path={path} type={type} size="lg" {...stylex.props(styles.fileIcon)} />
       <span dir="auto" {...stylex.props(styles.fileName)}>
         {name}
       </span>

@@ -1,7 +1,7 @@
+import { ArrowUpRight } from "@flame/icons/react";
 import { useRender } from "@base-ui/react/use-render";
 import type { ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import { ExternalLinkIcon } from "./icons";
 import { usePressFeedback } from "./press-feedback";
 import { linkVariants } from "./link.styles";
 
@@ -38,7 +38,7 @@ function LinkIcon({
       {...props}
       className={clsx(slots.icon(children == null), className)}
     >
-      {children ?? <ExternalLinkIcon data-slot="link-default-icon" />}
+      {children ?? <ArrowUpRight size={12} data-slot="link-default-icon" />}
     </span>
   );
 }

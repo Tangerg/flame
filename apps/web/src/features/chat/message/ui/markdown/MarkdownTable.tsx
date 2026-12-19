@@ -533,7 +533,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
               size="sm"
               isIconOnly={!reachable}
             >
-              <Icon glyph={iconGlyph("maximize")} size="xs" />
+              <Icon glyph={iconGlyph("maximize")} />
               {reachable && expandLabel}
             </Button>
           }

@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { FileIcon } from "./file-icon";
 import { DiffStat } from "./diff-stat";
 import { useHeadingTag } from "./heading-level";
 import { RecordButton, RecordGroup } from "./records";
@@ -43,6 +44,7 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
   },
+  fileIcon: { alignSelf: "center", color: color.muted },
   inlineDirectory: {
     flexShrink: 0,
     minWidth: 0,
@@ -226,6 +228,7 @@ function DiffFileListRow({
           )}
         </span>
         <span aria-hidden="true" {...stylex.props(styles.listIdentity)}>
+          <FileIcon path={file.path} {...stylex.props(styles.fileIcon)} />
           <span
             dir="ltr"
             data-diff-path-part=""

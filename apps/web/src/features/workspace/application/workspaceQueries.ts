@@ -65,7 +65,7 @@ export interface WorkspaceFileContent extends FileContent {
   endLine: number;
 }
 
-interface WorkspaceFileRead {
+export interface WorkspaceFileRead {
   file: WorkspaceFileContent;
   connection: RuntimeConnectionGeneration | null;
 }

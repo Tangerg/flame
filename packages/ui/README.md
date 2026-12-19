@@ -26,6 +26,11 @@ Install the stylesheet once in the host. Installed components share the
 host's React and UI providers. Supply translated callout titles through
 `CalloutLabelsProvider` and clipboard feedback through `ClipboardReceiptProvider`.
 
+Use `FileIcon` for workspace entries. Pass the entry type for folders and
+symbolic links, and `expanded` for an open folder. The host supplies its path
+resolver through `FileIconContext` so installed components and file previews
+use the same language and file type recognition.
+
 Use the [public exports](src/index.ts) for components and [package exports](package.json)
 for subpaths. Ordinary imports load compiled JavaScript and declarations.
 Hosts compiling StyleX select the `stylex` condition for shared and local styles

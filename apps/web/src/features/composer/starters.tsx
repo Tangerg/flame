@@ -36,7 +36,7 @@ export function StarterItems({
       <Header>{t("composer.starters")}</Header>
       {material && (
         <Dropdown.Item onClick={() => onReference(t(`composer.starters.${material}.prompt`))}>
-          <Icon name="file-text" size="md" />
+          <Icon name={material === "compare" ? "file-spreadsheet" : "file-text"} size="md" />
           <span>{t(`composer.starters.${material}`)}</span>
         </Dropdown.Item>
       )}
