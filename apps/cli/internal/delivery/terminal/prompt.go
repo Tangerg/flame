@@ -301,9 +301,9 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool) {
 		row = 0
 		footer.query = t.search.Query()
 		content := t.content.Layout()
-		position := fmt.Sprintf("%d/%d", t.content.CurrentMatch(content)+1, t.content.MatchCount(content))
-		if t.search.waiting {
-			position = p.box.Glyphs.Ellipsis
+		position := p.box.Glyphs.Ellipsis
+		if !t.search.pending(content) {
+			position = fmt.Sprintf("%d/%d", t.content.CurrentMatch(content)+1, t.content.MatchCount(content))
 		}
 		query := text.Of(statusLineText(footer.query), p.theme.Text).Truncate(max(width/3, 1), p.box.Glyphs.Ellipsis)
 		add(searchTranscript, "Find "+query.String()+"  "+position, p.theme.Accent)

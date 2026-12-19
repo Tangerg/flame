@@ -139,13 +139,13 @@ func (p *findDialog) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.G
 	shown := findFooter{revision: p.field.Revision(), review: p.prompts.shortcut()}
 	width := shown.review.draw(frame.View, 0, theme, &shown.controls)
 	status, style := "", theme.Accent
+	view := content.Layout()
 	switch {
+	case search.pending(view):
+		status = "Searching" + glyphs.Ellipsis
 	case search.problem != nil:
 		status, style = "Search failed · "+statusLineText(search.problem.Error()), theme.Danger
-	case search.waiting:
-		status = "Searching" + glyphs.Ellipsis
 	case search.Query() != "":
-		view := content.Layout()
 		if count := content.MatchCount(view); count > 0 {
 			status = fmt.Sprintf("%d/%d", content.CurrentMatch(view)+1, count)
 		} else {

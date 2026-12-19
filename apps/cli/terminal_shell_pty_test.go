@@ -402,13 +402,17 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Find in the reader")
 	writeTerminalInput(t, session, "stage 000\r")
 	waitForVisibleTerminalText(t, session, "match 1/9")
+	if err := session.Resize(ptytest.Size{Cols: 78, Rows: 22}); err != nil {
+		t.Fatal(err)
+	}
+	// Keep the next keystroke even if the new width is still being searched.
 	writeTerminalInput(t, session, "n")
 	waitForVisibleTerminalText(t, session, "stage 0002", "match 2/9")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Command", "r output")
 	writeTerminalInput(t, session, "r")
-	waitForVisibleTerminalText(t, session, "stage 0002", "match 2/9")
-	writeTerminalInput(t, session, "q")
+	screen = waitForVisibleTerminalText(t, session, "stage 0002", "match 2/9", "esc close")
+	clickTerminalLabel(t, session, screen, "esc close")
 	waitForVisibleTerminalText(t, session, "Reading", "stage 4096", "exit 7")
 	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "enter send")

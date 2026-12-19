@@ -106,8 +106,9 @@ discards work from a retired observation when the user switches Sessions.
   displayed transcript entry across refreshes by Runtime origin. Rendered
   text and Markdown read the same accepted stream update. Oolong owns
   layout, logical selection endpoints, search matches and scrolling. The
-  terminal queues navigation received before a scan completes and tracks
-  which folds to release when search ends. The [search bar](internal/delivery/terminal/find_dialog.go)
+  terminal checks the layout of the last accepted scan before reporting
+  results. It queues navigation during reflow and tracks which folds to
+  release when search ends. The [search bar](internal/delivery/terminal/find_dialog.go)
   previews edits through that same scanner. Cancel restores the previous
   Oolong reading state, mapped through any intervening transcript or reader
   replacements. A visible match stays in view on restore unless the reader

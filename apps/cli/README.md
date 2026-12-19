@@ -279,7 +279,8 @@ without clearing the draft or canceling the Run.
 
 `Ctrl+F` opens a search bar below the conversation. Type to preview matches,
 including text inside folded prompts and reasoning. The same bar works in
-the reader. Results update as new text arrives.
+the reader. Results update as new text arrives. If you resize the terminal,
+you can keep stepping through matches while the text reflows.
 
 Use `Up` / `Down`, `Shift+F3` / `F3` or `Ctrl+P` / `Ctrl+N` to preview the
 previous or next match. You can also click the controls below the query.

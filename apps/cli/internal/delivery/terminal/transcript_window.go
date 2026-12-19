@@ -40,10 +40,9 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 			t.projectEntry(id)
 		}
 	}
-	t.search.Restore(t.content, state, targets)
+	t.search.restore(t.content, state, targets, previous.search.restoreSteps(previous.content))
 	t.search.preview = previous.search.preview
 	t.search.preview.remap(targets)
-	t.search.waiting, t.search.steps = searching, previous.search.restoreSteps(previous.content)
 	return replacement
 }
 

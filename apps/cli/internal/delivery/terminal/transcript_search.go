@@ -13,11 +13,11 @@ import (
 
 const clearSearch keymap.Action = "clear-search"
 
-// An action can arrive after a query or document change but before Oolong
-// publishes its first scan. Keep the requested movement, never a second cursor.
+// A width or content change invalidates the matches even for the same query.
+// Keep the requested movement until Oolong admits a scan for that layout.
 type readingSearch struct {
 	base.TranscriptSearch
-	waiting bool
+	scanned base.TranscriptLayout
 	steps   *int // A queued zero reveals the current match after a view switch.
 	preview *searchBookmark
 	body    scene.Snapshot[searchRows]
@@ -81,12 +81,16 @@ func (s *readingSearch) cancelPreview(content *base.Transcript) {
 	if before == nil {
 		return
 	}
-	s.preview, s.problem, s.steps = nil, nil, before.steps
-	s.Restore(content, before.state, before.targets)
-	s.waiting = s.Query() != ""
+	s.preview = nil
+	s.restore(content, before.state, before.targets, before.steps)
 	if s.folds != nil {
-		s.folds(s.waiting)
+		s.folds(s.Query() != "")
 	}
+}
+
+func (s *readingSearch) restore(content *base.Transcript, state base.ReadingState, targets map[base.BlockID]base.BlockID, steps *int) bool {
+	s.scanned, s.steps, s.problem = base.TranscriptLayout{}, steps, nil
+	return s.Restore(content, state, targets)
 }
 
 func (s *readingSearch) begin(content *base.Transcript, query string) {
@@ -94,13 +98,16 @@ func (s *readingSearch) begin(content *base.Transcript, query string) {
 	if s.folds != nil && (s.Query() == "") != (query == "") {
 		s.folds(query != "")
 	}
-	s.problem = nil
-	s.waiting, s.steps = query != "", nil
+	s.scanned, s.steps, s.problem = base.TranscriptLayout{}, nil, nil
 	s.Find(content, query)
 }
 
+func (s *readingSearch) pending(layout base.TranscriptLayout) bool {
+	return s.Query() != "" && (s.scanned.Width() == 0 || !s.scanned.SameProjection(layout))
+}
+
 func (s *readingSearch) step(content *base.Transcript, delta int) bool {
-	if s.waiting {
+	if s.pending(content.Layout()) {
 		if s.steps != nil {
 			delta += *s.steps
 		}
@@ -188,7 +195,7 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 				p.notify("search cleared")
 			case view.search.problem != nil:
 				p.notify(fmt.Sprintf("search failed: %v", view.search.problem))
-			case !view.search.waiting:
+			case !view.search.pending(view.content.Layout()):
 				p.reportMatches(view, true)
 			}
 		},
@@ -214,7 +221,7 @@ func (p *liveSearch) step(delta int) {
 		p.notify("no active search matches")
 		return
 	}
-	if !view.search.waiting {
+	if !view.search.pending(view.content.Layout()) {
 		p.reportMatches(view, true)
 	}
 }
@@ -236,15 +243,14 @@ func (p *liveSearch) reportMatches(view *transcriptView, navigate bool) {
 
 func (p *liveSearch) listen() {
 	view := p.transcript()
-	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate, moved bool) {
+	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate, navigate bool) {
 		if view.search.preview != nil {
 			return
 		}
-		switch {
-		case update.Err != nil:
+		if update.Err != nil {
 			p.notify(fmt.Sprintf("search failed: %v", update.Err))
-		case update.Initial || moved || view.search.waiting:
-			p.reportMatches(view, update.Initial || moved)
+		} else {
+			p.reportMatches(view, navigate)
 		}
 	})
 }
@@ -260,15 +266,17 @@ func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, curre
 				return current()
 			},
 			Updated: func(update base.SearchUpdate) {
+				content := current()
 				search.problem = update.Err
 				moved := false
 				if update.Err == nil && search.steps != nil {
-					moved = search.Step(current(), *search.steps) && *search.steps != 0
+					moved = search.Step(content, *search.steps) && *search.steps != 0
 				}
-				if updated != nil {
-					updated(update, moved)
+				first := search.scanned.Width() == 0
+				search.scanned, search.steps = content.Layout(), nil
+				if updated != nil && (first || moved || update.Err != nil) {
+					updated(update, update.Initial || moved)
 				}
-				search.waiting, search.steps = false, nil
 			},
 		})
 		r.operations.failDelivery(err)
