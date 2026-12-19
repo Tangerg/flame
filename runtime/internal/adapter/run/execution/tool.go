@@ -59,7 +59,7 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	if err := o.session.awaitDispatchSegment(ctx); err != nil {
 		return toolcontract.Result{}, err
 	}
-	invocation, attribution, arguments, err := o.attributedInvocation(ctx, bound)
+	invocation, attribution, err := o.attributedInvocation(ctx, bound)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
@@ -78,14 +78,14 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	ctx = o.session.modelCallContext(ctx, member, callID)
 	ctx = operation.Adopt(ctx, callID, extension.Model, member.MemberID)
 	ctx = runinput.WithCapabilities(ctx, o.start.InterruptTypes)
-	prepared, err := o.prepare(ctx, bound, callID, arguments)
+	prepared, err := o.prepare(ctx, bound, callID)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
 	if prepared.input != nil {
 		return toolcontract.Result{InputRequest: prepared.input}, nil
 	}
-	arguments = prepared.arguments
+	arguments := prepared.arguments
 
 	start := runs.ToolCallStarted{
 		CallID: callID, ModelCallSequence: attribution.ModelCallSequence(),
@@ -283,21 +283,17 @@ func (o *observedInteractionTool) projectionFailure(cause error) error {
 func (o *observedInteractionTool) attributedInvocation(
 	ctx context.Context,
 	bound toolcontract.Invocation,
-) (interaction.ToolInvocation, interaction.ToolAttribution, tool.Arguments, error) {
+) (interaction.ToolInvocation, interaction.ToolAttribution, error) {
 	invocation, ok := interaction.ToolInvocationFromContext(ctx)
 	if !ok || invocation.IdempotencyKey() != bound.IdempotencyKey() || invocation.ToolCall().Name != o.Definition().Name {
-		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, tool.Arguments{}, errors.New("execution: Tool invocation differs from its dispatch")
-	}
-	arguments, err := tool.ParseArguments(string(bound.Arguments()))
-	if err != nil {
-		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, tool.Arguments{}, err
+		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, errors.New("execution: Tool invocation differs from its dispatch")
 	}
 	history, err := o.session.committedTree(ctx, o.session.rootID)
 	if err != nil {
-		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, tool.Arguments{}, err
+		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, err
 	}
 	attribution, err := o.session.toolAttribution(history, invocation.ProgramRef(), invocation.EffectID())
-	return invocation, attribution, arguments, err
+	return invocation, attribution, err
 }
 
 func (o *observedInteractionTool) projectToolOutcome(

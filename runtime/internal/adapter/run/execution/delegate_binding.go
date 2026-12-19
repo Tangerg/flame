@@ -204,7 +204,7 @@ func decodeDelegateCall(call corechat.ToolCall, descriptor scoperun.Descriptor) 
 	if _, err := erased.Decode[delegateInput](); err != nil {
 		return tool.Arguments{}, err
 	}
-	return tool.ParseArguments(string(erased.JSON()))
+	return tool.TakeArguments(erased.JSON())
 }
 
 func (i *interactionSession) executorMember(processID scoperun.ProcessID) runs.ExecutorMember {

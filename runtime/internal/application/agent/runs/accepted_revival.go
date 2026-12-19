@@ -136,7 +136,7 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	if err != nil {
 		return acceptedResumption{}, unrestorableError{err}
 	}
-	_, err = c.continuation.PrepareContinuation(ctx, waiting, answers, nil)
+	err = c.continuation.ValidateAcceptedContinuation(ctx, waiting, answers)
 	if errors.Is(err, ErrExecutorStateLost) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
 		return acceptedResumption{}, unrestorableError{err}
 	}

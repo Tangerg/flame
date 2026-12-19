@@ -17,6 +17,13 @@ ordered recursively by UTF-16 code units. Duplicate keys are invalid.
 Number spellings survive exactly, including identifiers larger than
 the integer precision of a floating-point number.
 
+The waiting Tool owns the proposed arguments after hooks and proposals.
+An approval can replace the entire object, including with `{}`. Only an
+omitted edit keeps the proposal. [Rule preparation](../../runtime/internal/adapter/run/execution/preflight.go)
+and execution use the same [decision](../../runtime/internal/domain/run/approval/policy.go)
+against that captured call. Recovery delivers committed answers without
+creating rules again.
+
 Callbacks and retries retain the admitted source, activation, contract and
 command identity. Selecting a new release cannot redirect pending work.
 [Run history](../../runtime/docs/ARCHITECTURE.md#execution-and-recovery)

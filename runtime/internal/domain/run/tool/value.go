@@ -1,6 +1,7 @@
 package tool
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -33,7 +34,7 @@ func ParseArguments(raw string) (Arguments, error) {
 	if strings.TrimSpace(raw) == "" {
 		return Arguments{}, nil
 	}
-	return argumentsFromJSON(jsontext.Value(raw))
+	return TakeArguments([]byte(raw))
 }
 
 func ArgumentsFromMap(value map[string]any) (Arguments, error) {
@@ -44,10 +45,13 @@ func ArgumentsFromMap(value map[string]any) (Arguments, error) {
 	if err != nil {
 		return Arguments{}, fmt.Errorf("%w: %w", ErrInvalidArguments, err)
 	}
-	return argumentsFromJSON(encoded)
+	return TakeArguments(encoded)
 }
 
-func argumentsFromJSON(raw jsontext.Value) (Arguments, error) {
+// TakeArguments may reuse the caller's buffer while ordering the object.
+// Callers must own the bytes, including when admission fails.
+func TakeArguments(data []byte) (Arguments, error) {
+	raw := jsontext.Value(data)
 	if err := raw.Format(canonicalJSON); err != nil {
 		return Arguments{}, fmt.Errorf("%w: %w", ErrInvalidArguments, err)
 	}
@@ -86,10 +90,12 @@ func (a Arguments) StringField(name string) (string, bool) {
 	return text, ok
 }
 
+func (Arguments) JSONSchemaModel() any { return map[string]any{} }
+
 func (a Arguments) MarshalJSON() ([]byte, error) { return []byte(a.Canonical()), nil }
 
 func (a *Arguments) UnmarshalJSON(data []byte) error {
-	parsed, err := ParseArguments(string(data))
+	parsed, err := TakeArguments(bytes.Clone(data))
 	if err != nil {
 		return err
 	}

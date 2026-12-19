@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -46,7 +45,7 @@ type PlanTools struct {
 	Exit  toolcontract.Tool
 }
 
-func BuildPlan(modes PlanModePolicy, plans PlanUseCases, available func(context.Context) (bool, error), interrupt runs.InterruptFunc) (PlanTools, error) {
+func BuildPlan(modes PlanModePolicy, plans PlanUseCases, available func(context.Context) (bool, error)) (PlanTools, error) {
 	enter, err := newEnter(modes, available)
 	if err != nil {
 		return PlanTools{}, fmt.Errorf("plan: build enter_plan_mode: %w", err)
@@ -55,7 +54,7 @@ func BuildPlan(modes PlanModePolicy, plans PlanUseCases, available func(context.
 	if err != nil {
 		return PlanTools{}, fmt.Errorf("plan: build set_plan: %w", err)
 	}
-	exit, err := newExit(modes, plans, interrupt)
+	exit, err := newExit(modes, plans)
 	if err != nil {
 		return PlanTools{}, fmt.Errorf("plan: build exit_plan_mode: %w", err)
 	}

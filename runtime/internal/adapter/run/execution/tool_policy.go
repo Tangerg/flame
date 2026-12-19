@@ -83,11 +83,10 @@ func (t *ToolAuthorizer) AuthorizeTool(
 			Title:             request.Title,
 			QualifiedName:     request.QualifiedName,
 			SourceFingerprint: request.SourceFingerprint,
-			Arguments:         request.Arguments.Canonical(),
-			SafetyClass:       request.Tool.SafetyClass(),
+			Arguments:         request.Arguments,
 			Cause:             plan.PromptCause(),
 		}
-		return askToolApproval(prompt)
+		return ToolAuthorizationDecision{approval: &prompt}, nil
 	default:
 		return ToolAuthorizationDecision{}, errors.New("execution: Tool approval policy returned an unknown action")
 	}
@@ -182,9 +181,6 @@ func validateToolAuthorizationRequest(request ToolAuthorizationRequest) error {
 	}
 	if !request.FileMutation.Valid() {
 		return fmt.Errorf("execution: Tool authorization has invalid file mutation scope %q", request.FileMutation)
-	}
-	if request.Arguments.Canonical() == "" {
-		return errors.New("execution: Tool authorization arguments are required")
 	}
 	return nil
 }

@@ -3,7 +3,6 @@ package execution
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -69,13 +68,6 @@ func denyTool(reason string) ToolAuthorizationDecision {
 	return ToolAuthorizationDecision{reason: refusalReason(reason, policyRefusal)}
 }
 
-func askToolApproval(prompt runs.ApprovalPrompt) (ToolAuthorizationDecision, error) {
-	if err := prompt.Validate(); err != nil {
-		return ToolAuthorizationDecision{}, fmt.Errorf("execution: invalid Tool approval plan: %w", err)
-	}
-	return ToolAuthorizationDecision{approval: &prompt}, nil
-}
-
 func validateToolApprovalPrompt(request ToolAuthorizationRequest, prompt runs.ApprovalPrompt) error {
 	if err := validateToolAuthorizationRequest(request); err != nil {
 		return err
@@ -84,7 +76,7 @@ func validateToolApprovalPrompt(request ToolAuthorizationRequest, prompt runs.Ap
 		return err
 	}
 	if prompt.CallID != request.CallID || prompt.Tool != request.Tool || prompt.QualifiedName != request.QualifiedName || prompt.SourceFingerprint != request.SourceFingerprint ||
-		prompt.Arguments != request.Arguments.Canonical() || prompt.SafetyClass != request.Tool.SafetyClass() {
+		prompt.Arguments != request.Arguments {
 		return errors.New("execution: Tool approval prompt differs from its invocation")
 	}
 	return nil

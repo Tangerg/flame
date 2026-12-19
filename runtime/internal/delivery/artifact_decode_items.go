@@ -106,8 +106,13 @@ func portableToolCallFromArtifact(path string, artifact protocol.ArtifactItem) (
 		return transcript.ToolCallBody{}, invalidArtifact(path+".safetyClass", "unknown value %q", artifact.SafetyClass)
 	}
 	call := transcript.ToolCallBody{Invocation: invocation, SafetyClass: safetyClass, Failure: failure, FinishedAt: artifact.FinishedAt}
-	if decision, ok := approvalVerdicts.domain(artifact.ApprovalDecision); ok {
-		call.Approval = &approval.Resolution{Decision: decision}
+	if artifact.ApprovalDecision != "" {
+		decision, _ := approvalVerdicts.domain(artifact.ApprovalDecision)
+		resolution, err := approval.Resolve(decision, "", nil, "")
+		if err != nil {
+			return transcript.ToolCallBody{}, invalidArtifact(path+".approvalDecision", "%v", err)
+		}
+		call.Approval = &resolution
 	}
 	if artifact.DurationMillis != nil {
 		call.ExecutionDuration = new(time.Duration(*artifact.DurationMillis) * time.Millisecond)

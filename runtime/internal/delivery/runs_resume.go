@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"iter"
@@ -13,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
@@ -121,20 +121,24 @@ func decodeApprovalResponse(wire protocol.InterruptResponseValue) (run.Interrupt
 	if !ok {
 		return run.InterruptResolution{}, fmt.Errorf("unknown approval decision %q", wire.Decision)
 	}
-	resolution := approval.Resolution{Decision: decision, Reason: strings.TrimSpace(wire.Reason)}
+	var scope approval.Scope
 	if wire.Remember != nil {
-		scope, ok := rememberScopeFromWire(wire.Remember.Scope)
+		scope, ok = rememberScopeFromWire(wire.Remember.Scope)
 		if !ok {
 			return run.InterruptResolution{}, fmt.Errorf("unknown approval remember scope %q", wire.Remember.Scope)
 		}
-		resolution.RememberScope = scope
 	}
+	var edit *tool.Arguments
 	if wire.EditedArgs != nil {
-		encoded, err := json.Marshal(wire.EditedArgs, json.Deterministic(true))
+		arguments, err := tool.ArgumentsFromMap(wire.EditedArgs)
 		if err != nil {
 			return run.InterruptResolution{}, fmt.Errorf("edited arguments: %w", err)
 		}
-		resolution.EditedArguments = string(encoded)
+		edit = &arguments
+	}
+	resolution, err := approval.Resolve(decision, scope, edit, strings.TrimSpace(wire.Reason))
+	if err != nil {
+		return run.InterruptResolution{}, err
 	}
 	return run.NewApprovalAnswer(resolution)
 }
