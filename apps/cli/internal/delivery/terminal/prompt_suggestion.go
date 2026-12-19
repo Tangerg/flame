@@ -67,7 +67,11 @@ func (p *promptView) drawEditor(frame scene.Frame) {
 	x := text.Width(suggestion.prefix)
 	hint := ""
 	room := frame.Bounds().Dx() - line.Width()
-	for _, key := range []string{firstKey(editor.Keys(), base.MoveRight, p.keys), firstKey(p.focus, base.FocusNext, p.keys)} {
+	keys := []string{firstKey(editor.Keys(), base.MoveRight, p.keys)}
+	if p.interrupts.parked() == nil {
+		keys = append(keys, firstKey(p.focus, base.FocusNext, p.keys))
+	}
+	for _, key := range keys {
 		if key == "" {
 			continue
 		}

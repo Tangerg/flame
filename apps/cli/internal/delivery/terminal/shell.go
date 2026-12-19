@@ -212,6 +212,11 @@ func (s *shellView) TranscriptFocused() bool { return s.transcript.Focused() }
 func (s *shellView) FocusPrompt() error      { return s.prompt.Element().RequestFocusFirst() }
 func (s *shellView) FocusTranscript() error  { return s.pane.Element().RequestFocusFirst() }
 
+func (s *shellView) promptIdle() bool {
+	// Paging through earlier output can leave the caret in an empty prompt.
+	return s.prompt.composer.Controller().Empty() && s.transcript.scroll.FollowingEnd()
+}
+
 func (s *shellView) SetTranscript(transcript *transcriptView) error {
 	s.transcript.pane = nil
 	s.transcript = transcript

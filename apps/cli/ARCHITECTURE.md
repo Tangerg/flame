@@ -145,11 +145,13 @@ discards work from a retired observation when the user switches Sessions.
   displayed form after checking the field identity and revision.
   Preview scrolling and restoring the original arguments leave
   the interrupt open. A rule deletion carries the decision seen during review.
-- [Interrupt forms](internal/delivery/terminal/interrupt_prompts.go) wait
-  behind an active dialog until the user opens the pending request. The
-  reader and search bar bind that action to the displayed review. Oolong
-  restores focus when the form pauses. The request details use a separate
-  reader so opening them preserves the original search, scroll position
+- [Interrupt forms](internal/delivery/terminal/interrupt_prompts.go) open
+  automatically at an empty prompt following the latest output. Drafts,
+  transcript navigation and dialogs keep keyboard focus when a request
+  arrives. The composer, reader and search bar bind the review shortcut
+  to the displayed request. The existing editor retains its selection and
+  undo history. Oolong restores focus when the form pauses. Request details
+  use a separate reader to preserve the original search, scroll position
   and live output subscription.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the

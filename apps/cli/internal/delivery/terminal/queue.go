@@ -60,7 +60,11 @@ func (a *app) queuePanel() scene.Element {
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.queueView.HeightForWidth),
 		Paint: func(frame scene.Frame) {
-			rows := a.queueView.draw(frame.View, firstKey(a.keys.application, manageQueue))
+			var shortcut string
+			if a.prompts.parked() == nil {
+				shortcut = firstKey(a.keys.application, manageQueue)
+			}
+			rows := a.queueView.draw(frame.View, shortcut)
 			shown.Stage(frame, queueFrame{a.lifecycle.state.context, rows})
 		},
 		Handle: func(event scene.Event) scene.EventResult {

@@ -12,7 +12,7 @@ import (
 const (
 	statusWorking           = "working"
 	statusCanceling         = "canceling"
-	statusWaitingForAnswers = "waiting for your answers"
+	statusWaitingForAnswers = "waiting for your input"
 )
 
 func (l *sessionLifecycle) restore(snapshot conversation.SessionSnapshot) {

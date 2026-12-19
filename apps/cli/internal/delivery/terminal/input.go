@@ -114,8 +114,11 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			a.queueEditor.drawer.cancelEdit()
 			return true
 		}
-		// A parked decision must not be answered from the transcript or its overlays.
+		// Only the active form may interpret cancellation as a decision.
 		if a.prompts.parked() != nil {
+			if a.shell.PromptFocused() && a.composer.recall != nil {
+				a.prompt.leaveHistory()
+			}
 			return true
 		}
 		if a.queueEditor.dialog.Foreground() {
@@ -142,8 +145,12 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	}
 	if a.prompts.parked() != nil {
 		switch action {
-		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, jumpTurn, toggleSidebar, showPlan, approvalMode, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
+		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, jumpTurn, toggleSidebar, showPlan, approvalMode, searchTranscript, clearSearch, nextMatch, previousMatch, toggleDetails, showShortcuts:
 			return a.handleSessionAction(action)
+		case sendPrompt, insertNewline, historyPrevious, historyNext, toggleMultiline, stashPrompt:
+			if !a.shell.PromptFocused() {
+				return false
+			}
 		default:
 			return false
 		}
@@ -178,17 +185,26 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 	if a.stack.hasModal() {
 		return false
 	}
-	if a.shell.TranscriptFocused() || a.prompts.parked() != nil {
+	if a.shell.TranscriptFocused() {
 		return a.handleTranscriptInput(event)
 	}
-	if a.shell.PromptFocused() && a.prompt.handlePaste(event) {
-		return true
-	}
-	key, ok := event.(input.Key)
-	if !ok || !key.Down() || !a.shell.PromptFocused() {
+	if !a.shell.PromptFocused() {
 		return false
 	}
-	if a.prompt.handleSelection(key) || a.completion.popup.Handle(key) || a.prompt.acceptSuggestion(key) {
+	key, ok := event.(input.Key)
+	if !ok {
+		return a.prompt.handlePaste(event)
+	}
+	if !key.Down() {
+		return false
+	}
+	if key.Code == input.Tab && a.prompts.parked() != nil && key.Chord() == a.prompt.reviewKey() {
+		if key.Transition == input.Press {
+			a.prompt.openShownReview()
+		}
+		return true
+	}
+	if a.prompt.handlePaste(key) || a.prompt.handleSelection(key) || a.completion.popup.Handle(key) || a.prompt.acceptSuggestion(key) {
 		return true
 	}
 	if key.Mods != 0 {
@@ -196,7 +212,7 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 	}
 	switch key.Code {
 	case input.Up:
-		if a.composer.Controller().Empty() && a.queueEditor.openLatest() {
+		if a.prompts.parked() == nil && a.composer.Controller().Empty() && a.queueEditor.openLatest() {
 			return true
 		}
 		if a.composer.Controller().Empty() || a.composer.recall != nil {
@@ -244,9 +260,11 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 			return a.handleTranscriptAction(action)
 		}
 	}
-	if parked := a.prompts.parked(); parked != nil {
+	if a.prompts.parked() != nil {
 		if key, ok := event.(input.Key); ok && key.Down() && key.Is(input.Tab, input.Shift) {
-			a.prompts.returnToForm(parked)
+			if key.Transition == input.Press {
+				a.prompt.openShownReview()
+			}
 			return true
 		}
 		return isPromptTextEvent(event)
@@ -273,7 +291,7 @@ func (a *app) handleTranscriptAction(action keymap.Action) bool {
 			a.focusPrompt()
 			return true
 		}
-		a.prompts.returnToForm(parked)
+		a.prompt.openShownReview()
 		return true
 	case commandPalette:
 		if parked == nil {
@@ -361,6 +379,11 @@ func (a *app) handleEscape() bool {
 		return true
 	}
 	if a.prompts.parked() != nil {
+		if a.shell.TranscriptFocused() {
+			a.focusPrompt()
+		} else if err := a.shell.FocusTranscript(); err != nil {
+			a.message("could not focus the conversation: " + err.Error())
+		}
 		return true
 	}
 	if a.runs.blocksAdmission() || a.operations.Active(inputPreparationOperation) {

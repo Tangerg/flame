@@ -118,7 +118,7 @@ func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
 		leave = "back"
 	} else if p.leaveReview != nil {
 		leave = "dashboard"
-	} else if p.stack.hasModal() {
+	} else if p.stack.hasModal() || p.shell.PromptFocused() && !p.shell.promptIdle() {
 		leave = "back"
 	}
 	p.keys.Bind(leave, input.Chord{Code: input.Esc})
@@ -131,6 +131,11 @@ func (p *interruptPrompts) park(dialog *base.Dialog) {
 		return
 	}
 	dialog.Pause()
+	if !p.stack.hasModal() && p.shell.PromptFocused() && p.shell.promptIdle() {
+		if err := p.shell.FocusTranscript(); err != nil {
+			p.run.message("could not focus the conversation: " + err.Error())
+		}
+	}
 }
 
 func (p *interruptPrompts) parked() *base.Dialog {
@@ -164,6 +169,29 @@ func (p *interruptPrompts) resumeReview(shown reviewShortcut) {
 	if shown.request != nil && shown == p.shortcut() {
 		p.returnToForm(p.parked())
 	}
+}
+
+func (p *interruptPrompts) requestLabel() string {
+	if p.questionnaire != nil {
+		_, field, _ := p.questionnaire.Current()
+		return statusLineText(field.Prompt)
+	}
+	label := p.approvalPane.title
+	if p.approvalOverride != nil {
+		return statusLineText(label + " · edited arguments")
+	}
+	if call := p.approval.Tool; call != nil {
+		_, total := p.review.Position()
+		switch {
+		case call.Command != "" && total == 1:
+			label = toolLabel(*call)
+		case call.Command != "":
+			label += " · " + toolLabel(*call)
+		case call.Path != "":
+			label += " · " + call.Path
+		}
+	}
+	return statusLineText(string(p.approval.Risk) + " risk · " + label)
 }
 
 func (p *interruptPrompts) restoreDraftFocus() {

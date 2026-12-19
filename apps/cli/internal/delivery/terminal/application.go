@@ -345,8 +345,6 @@ func (a *app) newPromptEditor() *kit.Editor {
 		Prompt: appearance.glyphs.Marker + " ",
 	})
 	editor.Controller().Element().SetPaint(func(frame scene.Frame) { a.prompt.drawEditor(frame) })
-	// A modal may restore its opener after a decision has replaced the draft.
-	editor.Controller().Element().SetFocusable(func() bool { return a.prompts.parked() == nil })
 	return editor
 }
 
@@ -375,7 +373,9 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.prompt.completion = a.completion
 	a.prompt.read = a.handleTranscriptAction
 	a.prompt.activate = func(action keymap.Action) {
-		if action == scrollBottom || action == approvalMode || a.focusPrompt() {
+		if a.prompts.parked() != nil {
+			a.handleConfiguredAction(action)
+		} else if action == scrollBottom || action == approvalMode || a.focusPrompt() {
 			a.handleSessionAction(action)
 		}
 	}
@@ -489,6 +489,10 @@ func (a *app) submit() {
 		return
 	}
 	if name, arg, command := parseSlashCommand(message.Text); command {
+		if a.prompts.parked() != nil {
+			a.message("answer the pending request before running a command")
+			return
+		}
 		a.runCommand(name, arg, func() {
 			a.composer.replaceDraft(message.WithText(""))
 		})
@@ -534,7 +538,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 }
 
 func (a *app) sendNextQueuedIfBusy() {
-	if !a.runs.blocksAdmission() {
+	if !a.runs.blocksAdmission() || a.prompts.parked() != nil {
 		return
 	}
 	id, ok := a.queue.Snapshot(a.lifecycle.state.current.ID).Next()

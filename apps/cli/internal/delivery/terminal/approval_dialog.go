@@ -347,9 +347,9 @@ func (p *interruptPrompts) open(interrupts []conversation.Interrupt) bool {
 		return false
 	}
 	p.review = review
-	// Keep in-flight keystrokes with the dialog that already owns them.
-	// A dashboard review is opened explicitly by the user.
-	if p.leaveReview == nil && p.stack.hasModal() {
+	// A digit or Enter intended for the draft must never select a scope or
+	// answer a new request. Dashboard reviews are opened explicitly.
+	if p.leaveReview == nil && (p.stack.hasModal() || p.shell.TranscriptFocused() || !p.shell.promptIdle()) {
 		p.prepareCurrentInterrupt()
 	} else {
 		p.openCurrentInterrupt()

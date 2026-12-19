@@ -313,7 +313,7 @@ The footer offers clickable actions. These keys work with either navigation mode
 | Switch between shell output and recorded tool details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
 | Find text and step through matches | `/` or `Ctrl+F` opens the search bar. After `Enter`, use `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
 | Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
-| Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. A parked decision keeps the draft unavailable. |
+| Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. Quoting is unavailable while a decision is pending. |
 | Copy the selection or the full text | `y` or `Alt+C`. Use `Y` or `Alt+Y` for a transcript command, path or entry IDs. |
 | Clear a selection, then close | `Esc`, `q` or `Ctrl+C` |
 
@@ -415,16 +415,24 @@ for a leading shortcut character. `Ctrl+C` on the approval form denies once
 with the current feedback. In the argument editor or a mode confirmation,
 it closes that layer and leaves the approval pending.
 
-If an approval or question arrives while the reader or a search bar is
-open, you can keep typing and scrolling. Press `Tab` or click `tab approval` or
-`tab question` at the bottom right to open the request. You can search
-its details separately. Press `Esc` at the first step to return to the
-same search or reading position with the decision still pending.
+If an approval or question arrives while you are writing a draft, reading
+earlier output or searching, keep typing or scrolling. The pending request
+appears at the bottom. Press `Tab` or click the request to review it.
+During file completion, `Tab` still accepts the file and `Shift+Tab` opens
+the request. Use `Right` to accept a dim suggestion. With custom bindings,
+follow the shortcut shown next to the request.
 
-In the conversation, `Esc` at the first step lets you read the chat.
-Press `Tab` or `Space`, or click the waiting request above the shortcuts,
-to resume the same field. Later steps use `Esc` to go back. Submitting
-the decision resumes following the latest output in the conversation.
+While the request waits, `Enter` on a follow-up queues it for a later turn.
+An empty prompt leaves the queue alone. Finish the review before running
+slash commands or managing the queue. Outside the form, `Ctrl+C` leaves
+the request pending. In the composer it also preserves the draft.
+
+On the first step, `Esc` returns to your draft, search or reading position
+without answering. When the form opens automatically on an empty prompt,
+`Esc` lets you read the chat. With a decision pending, use `Esc` to switch
+between the chat and the draft after clearing any selection or search.
+From the chat, `Tab` or `Space` resumes the same field. Later steps use
+`Esc` to go back. Submitting the decision resumes following the latest output.
 
 During generation, `Esc` leaves the Run active.
 `Ctrl+C` clears an ordinary draft to history first. With an empty composer it

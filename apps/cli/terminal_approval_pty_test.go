@@ -25,6 +25,119 @@ func expectApprovalCommandFailure(t *testing.T, env []string, reason string, arg
 	}
 }
 
+func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
+	hosted, respond := startPausedInteractiveModel(t)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "exercise the shell branch\r")
+	waitForVisibleTerminalText(t, session, "calling model", "enter queue")
+	writeTerminalInput(t, session, "\x1b[200~Follow up\n检查第几项\x1b[201~\x1b[D\x1b[1;2D")
+	waitForVisibleTerminalText(t, session, "检查第几项", "esc deselect")
+	respond()
+	waitForVisibleTerminalText(t, session, "tab approval", "printf original", "esc deselect")
+
+	// The digit is draft text, even though it would broaden the approval scope in the form.
+	writeTerminalInput(t, session, "2\x03")
+	parked := waitForVisibleTerminalText(t, session, "检查第2项", "tab approval", "enter queue")
+	clickTerminalLabel(t, session, parked, "tab approval")
+	waitForVisibleTerminalText(t, session, "Tool approval", "● 1. Allow once", "esc back")
+	writeTerminalInput(t, session, "5\tread only")
+	waitForVisibleTerminalText(t, session, "Deny once", "read only")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "tab approval", "检查第2项")
+	writeTerminalInput(t, session, "\x1f")
+	waitForVisibleTerminalText(t, session, "检查第几项", "tab approval")
+	writeTerminalInput(t, session, "\x1b[1;2C")
+	waitForVisibleTerminalText(t, session, "检查第几项", "esc deselect")
+	writeTerminalInput(t, session, "3")
+	waitForVisibleTerminalText(t, session, "检查第3项", "tab approval")
+	if pending := readPTYSession(t, connection).Interrupts; len(pending) != 1 {
+		t.Fatalf("editing the draft answered the request: %v", pending)
+	}
+	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Deny once", "read only")
+	writeTerminalInput(t, session, " please\r")
+	waitForVisibleTerminalText(t, session, "branch completed", "Follow up", "检查第3项", "enter send")
+	writeTerminalInput(t, session, "、4")
+	waitForVisibleTerminalText(t, session, "检查第3、4项")
+	for _, block := range readPTYSession(t, connection).Transcript {
+		if tool := block.Tool; tool != nil && tool.Name == "shell" && tool.Status == conversation.ToolCanceled && strings.Contains(tool.Output, "read only please") {
+			quitInteractiveSession(t, session)
+			return
+		}
+	}
+	t.Fatal("the pending command did not receive the reviewed denial")
+}
+
+func TestInteractiveApprovalLeavesTheQueuedPasteForTheNextTurn(t *testing.T) {
+	hosted, respond := startPausedInteractiveModel(t)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	const prompt = "exercise the shell branch"
+	const paste = "review later\none\ntwo\nthree\nfour\n五\nshow the release checklist"
+	writeTerminalInput(t, s, prompt+"\r")
+	waitForVisibleTerminalText(t, s, "calling model")
+	writeTerminalInput(t, s, "\x1b[200~"+paste+"\x1b[201~")
+	waitForVisibleTerminalText(t, s, "Pasted 7 lines")
+	respond()
+	waitForVisibleTerminalText(t, s, "Pasted 7 lines", "tab approval")
+	writeTerminalInput(t, s, "\t")
+	waitForVisibleTerminalText(t, s, "Tool approval", "esc back")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "Pasted 7 lines", "right expand", "tab approval")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "1 queued", "1. review later", "tab approval")
+	writeTerminalInput(t, s, "\rnext!\x1b[D")
+	waitForVisibleTerminalText(t, s, "1 queued", "next!", "tab approval")
+	pending := readPTYSession(t, connection)
+	if len(pending.Runs) != 1 || len(pending.Interrupts) != 1 {
+		t.Fatalf("queueing changed the waiting run: %d runs, %d interrupts", len(pending.Runs), len(pending.Interrupts))
+	}
+	writeTerminalInput(t, s, "\t")
+	waitForVisibleTerminalText(t, s, "Tool approval", "printf original", "esc back")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "item 你好", "enter send", "next!")
+	writeTerminalInput(t, s, " turn")
+	waitForVisibleTerminalText(t, s, "next turn!")
+	snapshot := readPTYSession(t, connection)
+	messages := submittedUserTexts(snapshot)
+	if len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 || len(messages) != 2 || messages[0] != prompt || messages[1] != paste {
+		t.Fatalf("got %d runs, %d interrupts, prompts %q", len(snapshot.Runs), len(snapshot.Interrupts), messages)
+	}
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveApprovalWaitsForVimReading(t *testing.T) {
+	hosted, respond := startPausedInteractiveModel(t)
+	connection := observePTYRuntime(t, hosted.endpoint)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--vim-mode", "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "exercise the shell branch\r")
+	waitForVisibleTerminalText(t, s, "calling model")
+	writeTerminalInput(t, s, "draft!\x1b[D\t")
+	waitForVisibleTerminalText(t, s, "draft!", "VIM", "i prompt")
+	respond()
+	waitForVisibleTerminalText(t, s, "VIM", "i approval", "draft!")
+	writeTerminalInput(t, s, "g2\x03v")
+	waitForVisibleTerminalText(t, s, "Reader", "exercise the shell branch", "tab approval")
+	writeTerminalInput(t, s, "q")
+	waitForVisibleTerminalText(t, s, "VIM", "i approval", "esc draft")
+	writeTerminalInput(t, s, "\x1b[27u more")
+	waitForVisibleTerminalText(t, s, "draft more!", "tab approval", "esc read")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "VIM", "i approval")
+	writeTerminalInput(t, s, "i")
+	waitForVisibleTerminalText(t, s, "Tool approval", "● 1. Allow once", "esc read chat")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "branch completed", "draft more!", "enter send")
+	if rules, err := connection.ListApprovalRules(t.Context(), readPTYSession(t, connection).Session.ID); err != nil || len(rules) != 0 {
+		t.Fatalf("reading changed the approval scope: %v, %v", rules, err)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveCatastrophicApprovalStartsOnDenyOnce(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 27}, map[string]string{
