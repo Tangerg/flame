@@ -258,7 +258,7 @@ func TestWorkspaceDirectoryListingTreatsNamesAsLiteralPaths(t *testing.T) {
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
 	const rules, hidden, visible = ".gitignore", ":(literal)hidden.txt", ":(glob)visible.txt"
 	for _, file := range []struct{ name, content string }{
-		{rules, hidden + "\n"},
+		{rules, hidden + "\ncache*/\nreport*\n"},
 		{hidden, "ignored\n"},
 		{visible, "visible\n"},
 	} {
@@ -266,6 +266,17 @@ func TestWorkspaceDirectoryListingTreatsNamesAsLiteralPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	for _, directory := range []string{"cache*", "cache-data"} {
+		if err := os.Mkdir(filepath.Join(source, directory), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"cache-data/tracked", "report*", "report.txt"} {
+		if err := os.WriteFile(filepath.Join(source, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("add", "--force", "--", "cache-data/tracked", "report.txt")
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
@@ -280,7 +291,7 @@ func TestWorkspaceDirectoryListingTreatsNamesAsLiteralPaths(t *testing.T) {
 		paths = append(paths, entry.Path)
 	}
 	slices.Sort(paths)
-	if want := []string{rules, visible}; !slices.Equal(paths, want) {
+	if want := []string{rules, visible, "cache-data", "report.txt"}; !slices.Equal(paths, want) {
 		t.Fatalf("directory listing = %q; want %q", paths, want)
 	}
 }
