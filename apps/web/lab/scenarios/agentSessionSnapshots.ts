@@ -21,7 +21,6 @@ import { VISUAL_CONTEXT_TOKENS, VISUAL_COMPONENT_INSTALLATION } from "./agentFix
 import { GENUI_REPORT } from "./genuiReport";
 import WEB_PAGES from "./web-pages.json" with { type: "json" };
 import { type VisualAgentState } from "./agentFixtureStates";
-export { VISUAL_AGENT_STATES, type VisualAgentState } from "./agentFixtureStates";
 
 function installedSource(server: string, name: string) {
   return {

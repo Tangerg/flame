@@ -1,3 +1,4 @@
+import type { VisualAgentState } from "./agentFixtureStates";
 import type { Scheme } from "@/lib/appearance";
 import { visualFilePage } from "./filePage";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
@@ -98,7 +99,6 @@ import {
   LONG_RESPONSE_MARKDOWN,
   READING_BLOCKS_MARKDOWN,
   VISUAL_SESSION_ID,
-  type VisualAgentState,
 } from "./agentSessionSnapshots";
 import { installVisualAgentFixture } from "./installVisualAgentFixture";
 import { loadPluginsForTest } from "@/test/kernel";

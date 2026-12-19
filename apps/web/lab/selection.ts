@@ -10,6 +10,7 @@ import type { LabLocale, LabMotion, LabStory } from "./story";
 
 export const LAB_PATH = "/lab/";
 export const LAB_INSTANCE_QUERY = "lab-instance";
+export const SCENARIO_REQUEST = "flame.component-lab.select-scenario";
 const LAB_DEFAULT_LOCALE: LabLocale = "zh-CN";
 export const FIXTURE_DEFAULT_LOCALE = "en";
 export const LAB_FONT_SIZES = Array.from(
@@ -145,8 +146,12 @@ export function readSelection(search: string, catalog: StoryCatalog): LabSelecti
   };
 }
 
-export function selectStory(selection: LabSelection, story: LabStory): LabSelection {
-  return { ...selection, storyId: story.id, variantId: story.variants[0].id };
+export function selectStory(
+  selection: LabSelection,
+  story: LabStory,
+  variantId = story.variants[0].id,
+): LabSelection {
+  return { ...selection, storyId: story.id, variantId };
 }
 
 export function selectionSearch(selection: LabSelection, catalog: StoryCatalog): string {
@@ -162,6 +167,32 @@ export function selectionSearch(selection: LabSelection, catalog: StoryCatalog):
     mode: selection.mode,
     compare: selection.compare ? "on" : "off",
   }).toString();
+}
+
+// Only appearance follows a standalone scenario link. Inputs such as
+// stream-arrival or resume-ready are valid for specific snapshots.
+export function scenarioSearch(query: URLSearchParams, fixture: "agent" | "workspace") {
+  const next = new URLSearchParams({ fixture });
+  for (const key of [
+    "locale",
+    "theme",
+    "motion",
+    "font-size",
+    "ui-font",
+    "smoothing",
+    "radius",
+    "density",
+    "layout",
+    "stream-reveal",
+    "accent",
+    "contrast",
+    "custom-bg",
+    "custom-fg",
+  ]) {
+    const value = query.get(key);
+    if (value !== null) next.set(key, value);
+  }
+  return next.toString();
 }
 
 export function previewURL(story: LabStory, selection: LabSelection, instanceId: string): string {
