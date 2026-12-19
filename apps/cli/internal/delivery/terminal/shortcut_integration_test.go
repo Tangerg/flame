@@ -56,6 +56,38 @@ func TestTerminalReviewShortcutsRestoreTheDisplayedForm(t *testing.T) {
 	}
 }
 
+func TestTerminalEditedApprovalClicksKeepTheDecisionPending(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(runtimefixture.ServeInteractiveModel))
+	t.Cleanup(provider.Close)
+	connection, session := openTerminalIntegrationRuntime(t, provider.URL)
+	host := openSessionNavigationTerminal(t, connection, session)
+	host.Type("exercise the shell branch")
+	host.Press(input.Enter)
+	host.Shows(t, "e edit arguments")
+	host.Type("e")
+	host.Shows(t, "Edit tool arguments")
+	host.Send(input.Key{Code: input.Character, Rune: 'a', Mods: input.Alt})
+	host.Type(`{"command":"printf replacement","description":"Review replacement"}`)
+	host.Send(input.Key{Code: input.Character, Rune: 's', Mods: input.Ctrl})
+	host.Shows(t, "Allow edited once")
+	host.Type("4")
+	host.Shows(t, "Matches across workspaces")
+	clickDisplayedLabel(t, host, "Edited arguments")
+	host.Shows(t, "Pending · Allow edited · global")
+	host.Shows(t, "printf original")
+	host.Shows(t, "printf replacement")
+	host.Press(input.Esc)
+	clickDisplayedLabel(t, host, "[5 deny original once]")
+	host.Shows(t, "Deny original once")
+	clickDisplayedLabel(t, host, "[1 allow edited once]")
+	host.Shows(t, "Allow edited once")
+	host.Shows(t, "printf replacement")
+	snapshot, err := connection.GetSession(t.Context(), session.ID)
+	if err != nil || len(snapshot.Interrupts) != 1 {
+		t.Fatalf("inspecting and changing the decision resolved the request: %+v, %v", snapshot.Interrupts, err)
+	}
+}
+
 func TestTerminalLiveSearchOpensTheDisplayedQuestion(t *testing.T) {
 	provider, respond := runtimefixture.PausedInteractiveModel(t)
 	connection, session := openTerminalIntegrationRuntime(t, provider)
