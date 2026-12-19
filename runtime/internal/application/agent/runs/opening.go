@@ -197,7 +197,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if err != nil {
 		return StartResult{}, err
 	}
-	defer runAdmission.Release()
+	defer runAdmission.Discard()
 
 	cmd = preparation.command
 	draft := preparation.draft
@@ -297,7 +297,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 			MaxModelCalls:     cmd.MaxModelCalls,
 		},
 		CommandAcceptance: cmd.Acceptance,
-		admission:         &runAdmission,
+		admission:         runAdmission,
 		staged:            staged,
 		DetachActivation:  true,
 		BeginExecution: func(beginCtx context.Context) error {
@@ -332,7 +332,7 @@ func (c *Openings) admitRootStart(
 		// A new Session validates its workspace under the Run's tree reservation.
 		preparation, err := c.prepareRootStart(ctx, cmd)
 		if err != nil {
-			admission.Release()
+			admission.Discard()
 			return ownership.RunAdmission{}, rootStartPreparation{}, err
 		}
 		return admission, preparation, nil
@@ -348,13 +348,13 @@ func (c *Openings) admitRootStart(
 		}
 		committed, err := c.sessionReader.Get(ctx, preparation.session.ID())
 		if err != nil {
-			runAdmission.Release()
+			runAdmission.Discard()
 			return ownership.RunAdmission{}, rootStartPreparation{}, err
 		}
 		if committed.Revision() == preparation.session.Revision() {
 			return runAdmission, preparation, nil
 		}
-		runAdmission.Release()
+		runAdmission.Discard()
 	}
 }
 
@@ -475,11 +475,11 @@ func (c *Openings) claimFreshRun(ctx context.Context, sessionID identity.Session
 	}
 	conflict, err := c.activeRootConflict(ctx, sessionID)
 	if err != nil {
-		runAdmission.Release()
+		runAdmission.Discard()
 		return ownership.RunAdmission{}, err
 	}
 	if conflict != nil {
-		runAdmission.Release()
+		runAdmission.Discard()
 		return ownership.RunAdmission{}, conflict
 	}
 	if !ok {

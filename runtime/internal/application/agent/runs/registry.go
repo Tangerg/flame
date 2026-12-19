@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"fmt"
 	"sync"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -26,27 +27,26 @@ type registry struct {
 func (r *registry) Open(record Record, owner *runTreeOwner, commit func() error) error {
 	r.opening.Lock()
 	defer r.opening.Unlock()
+	if _, live := r.Get(record.ID); live {
+		return fmt.Errorf("runs: Run %q already has an active Segment", record.ID)
+	}
 	if err := commit(); err != nil {
 		return err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.initLocked()
 	r.runs[record.ID] = liveSegment{record: record, owner: owner}
 	return nil
 }
 
 // An older pump must never delete a newer Segment entry merely because both share
 // the Run ID.
-func (r *registry) RemoveSegment(id identity.RunID, segmentID identity.SegmentID) (segment liveSegment, ok bool) {
+func (r *registry) RemoveSegment(id identity.RunID, segmentID identity.SegmentID) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	segment, ok = r.runs[id]
-	if !ok || segment.record.SegmentID != segmentID {
-		return liveSegment{}, false
+	if segment, ok := r.runs[id]; ok && segment.record.SegmentID == segmentID {
+		delete(r.runs, id)
 	}
-	delete(r.runs, id)
-	return segment, ok
 }
 
 func (r *registry) Get(id identity.RunID) (liveSegment, bool) {
@@ -60,10 +60,4 @@ func (r *registry) Running(id identity.RunID) (liveSegment, bool) {
 	r.opening.RLock()
 	defer r.opening.RUnlock()
 	return r.Get(id)
-}
-
-func (r *registry) initLocked() {
-	if r.runs == nil {
-		r.runs = map[identity.RunID]liveSegment{}
-	}
 }

@@ -192,9 +192,7 @@ func (s *segmentStartup) activate(requestContext context.Context) (iter.Seq2[Eve
 		if err != nil {
 			return err
 		}
-		if spec.admission != nil && !spec.admission.Admit(spec.RunID) {
-			panic("runs: committed opening without a pending admission")
-		}
+		spec.admission.Admit(spec.SessionID)
 		return nil
 	})
 	if err != nil {

@@ -361,7 +361,7 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 					t.Fatalf("Session admission did not retain the cleanup failure: %t, %v", ok, err)
 				}
 				if admission, ok, err := f.gate.AcquireRun(t.Context(), testsupport.MustSessionID("ses_retirement"), f.workspace); ok || !errors.Is(err, refusal) {
-					admission.Release()
+					admission.Discard()
 					t.Fatalf("Run admission did not retain the cleanup failure: %t, %v", ok, err)
 				}
 				if err := f.stores.bundle.Runs.Admit(t.Context(), run.Draft{

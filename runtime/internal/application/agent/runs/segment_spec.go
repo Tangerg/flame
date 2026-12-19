@@ -24,7 +24,7 @@ type segmentSpec struct {
 	ExecutorID        string
 	Opening           segmentOpening
 	CommandAcceptance *CommandIdentity
-	admission         *ownership.RunAdmission
+	admission         ownership.RunAdmission
 	staged            *stagedExecutionHandoff
 	BeginExecution    func(context.Context) error
 	DetachActivation  bool

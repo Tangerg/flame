@@ -79,7 +79,7 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, a
 	if !acquired {
 		return rundomain.ErrSessionBusy
 	}
-	defer admission.Release()
+	defer admission.Discard()
 	retained, err := c.acceptedSubtreeCancellations.SubtreeCancellations(ctx, accepted.RootRunID())
 	if err != nil {
 		return err
@@ -121,7 +121,7 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, a
 			return err
 		}
 		staged.transfer()
-	} else if err := c.reviveRunningSubtreeCancellation(ctx, revival, &admission, recovered, staged); err != nil {
+	} else if err := c.reviveRunningSubtreeCancellation(ctx, revival, admission, recovered, staged); err != nil {
 		return err
 	}
 	return revival.retire(ctx, c.acceptedSubtreeCancellations)
@@ -193,7 +193,7 @@ func (c *Cancellations) reviveWaitingSubtreeCancellation(ctx context.Context, re
 func (c *Cancellations) reviveRunningSubtreeCancellation(
 	ctx context.Context,
 	revival acceptedSubtreeRevival,
-	admission *ownership.RunAdmission,
+	admission ownership.RunAdmission,
 	recovered RecoveredSubtreeCancellation,
 	staged *stagedExecutionHandoff,
 ) error {

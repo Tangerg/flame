@@ -45,11 +45,6 @@ func (c *Cancellations) planWaitingChildCancellation(ctx context.Context, runID 
 		return waitingCancellationPlan{}, fmt.Errorf("%w: Run %q is %s", rundomain.ErrSessionBusy, runID, target.State())
 	}
 	rootID := target.Lineage().RootRunID()
-	if live, found := c.segments.registry.Get(rootID); found {
-		if err := live.owner.wait(ctx); err != nil {
-			return waitingCancellationPlan{}, err
-		}
-	}
 	pending, found, err := c.interrupts.Get(ctx, rootID)
 	if err != nil {
 		return waitingCancellationPlan{}, err

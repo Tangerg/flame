@@ -28,7 +28,7 @@ func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) (StartResul
 	if err != nil {
 		return StartResult{}, err
 	}
-	defer runAdmission.Release()
+	defer runAdmission.Discard()
 	parked, err := c.readParkedTree(ctx, cmd)
 	if err != nil {
 		return StartResult{}, err
@@ -37,7 +37,7 @@ func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) (StartResul
 	if err != nil {
 		return StartResult{}, err
 	}
-	return c.openResumedSegment(ctx, sess, &runAdmission, parked, prepared, cmd)
+	return c.openResumedSegment(ctx, sess, runAdmission, parked, prepared, cmd)
 }
 
 type parkedTree struct {
@@ -139,7 +139,7 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 func (c *Coordinator) openResumedSegment(
 	ctx context.Context,
 	sess session.Session,
-	runAdmission *ownership.RunAdmission,
+	runAdmission ownership.RunAdmission,
 	parked parkedTree,
 	prepared preparedResume,
 	cmd ResumeCommand,

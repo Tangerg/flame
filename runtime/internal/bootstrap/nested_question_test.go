@@ -62,7 +62,7 @@ func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
 			if err := first.Close(); err != nil {
 				t.Fatal(err)
 			}
-			second, api, _ := openProtocolRuntime(t, nestedQuestionModel())
+			_, api, _ = openProtocolRuntime(t, nestedQuestionModel())
 			if branch == runoutcome.Canceled {
 				if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: leaf.ParentRunID, Reason: "cancel the entire branch"}); err != nil {
 					t.Fatal(err)
@@ -90,12 +90,8 @@ func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
 					t.Fatalf("Run %s should be %s: %s", id, expected, data)
 				}
 			}
-			// A terminal Run may still hold the Session during maintenance.
-			// Read the durable conversation after that Runtime has shut down.
-			if err := second.Close(); err != nil {
-				t.Fatal(err)
-			}
-			_, api, _ = openProtocolRuntime(t, nestedQuestionModel())
+			// CancelRun can complete before root maintenance. Export should
+			// join that work as soon as the terminal Run is observable.
 			archive, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
 			if err != nil {
 				t.Fatal(err)

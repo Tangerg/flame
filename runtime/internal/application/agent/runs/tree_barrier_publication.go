@@ -38,6 +38,7 @@ func (t treePublisher) publishTreeBarrier(
 		if err != nil {
 			return err
 		}
+		t.rootSpec.admission.BeginSettlement()
 		return t.publications.barriers.CommitTreeBarrier(interruptCtx, commit)
 	})
 	if err != nil {

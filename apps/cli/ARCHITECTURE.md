@@ -68,8 +68,10 @@ discards work from a retired observation when the user switches Sessions.
   session preview. Only attaching changes the active Session.
   The dashboard can observe other Sessions and submit to
   their queues. [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
-  advances queues submitted in this terminal. Saved queues from earlier visits
-  require review.
+  advances queues submitted in this terminal. Runtime waits for a closing
+  Segment to release its Session. If a competing Run wins admission, the
+  dashboard observes that Run before dispatching again. Other refusals keep
+  the prompt for review, as do saved queues from earlier visits.
 - Oolong owns editor elements, completion tokens, undo, reading anchors and
   transcript selection. The [composer](internal/delivery/terminal/composer.go)
   translates edits to authoring values. A completion belongs to its original

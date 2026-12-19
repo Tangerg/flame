@@ -25,10 +25,10 @@ func (t treePublisher) prepareFact(p routedProjection, cancellation Cancellation
 	if commit == nil {
 		return nil
 	}
+	if commit.endsRoot() {
+		commit.ObsoleteCheckpointRootID = p.route.member.MemberID
+	}
 	if commit.EndsRun() {
-		if p.route.member.ParentID == "" {
-			commit.ObsoleteCheckpointRootID = p.route.member.MemberID
-		}
 		if commit.Run.Canceled() {
 			commit.cancellation = cancellation
 		}
@@ -55,6 +55,9 @@ func (t treePublisher) publishFact(ctx context.Context, p routedProjection, endi
 		durability := commit.durability()
 		if ending == retryUntilCommitted {
 			durability = retryUntilCommitted
+		}
+		if commit.endsRoot() {
+			t.rootSpec.admission.BeginSettlement()
 		}
 		write := func() error { return t.publications.events.CommitEvent(ctx, *commit) }
 		if err := commitRunBoundary(ctx, commit.SessionID, commit.RunID, write, durability); err != nil {

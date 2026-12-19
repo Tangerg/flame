@@ -102,8 +102,11 @@ func (s *segmentPump) tearDownExecutor() {
 }
 
 func (s *segmentPump) finishBoundary() {
-	defer s.segments.registry.RemoveSegment(s.spec.RunID, s.spec.SegmentID)
+	// Retire the old Segment before admitting its successor, and make the
+	// Session available before delivering the closing event.
 	defer s.closeJournal()
+	defer s.spec.admission.Finish()
+	defer s.segments.registry.RemoveSegment(s.spec.RunID, s.spec.SegmentID)
 	s.settleMaintenanceFence()
 }
 
@@ -117,14 +120,9 @@ func (s *segmentPump) closeJournal() {
 // Maintenance runs while admission still holds the Session and working tree so a
 // following Run cannot write into this Run's snapshot.
 func (s *segmentPump) settleMaintenanceFence() {
-	releaseMaintenance, maintenanceHeld := s.segments.admission.BeginMaintenance(s.spec.RunID)
-	if maintenanceHeld {
-		defer releaseMaintenance()
-	}
 	boundary := s.routes.root.boundary
-	entry, tracked := s.segments.registry.Get(s.spec.RunID)
-	if tracked && boundary != boundaryParked {
-		entry.owner.stop()
+	if boundary != boundaryParked {
+		s.owner.stop()
 	}
 	if !boundary.closed() {
 		s.segments.admission.ReportUnsettled()
@@ -134,6 +132,7 @@ func (s *segmentPump) settleMaintenanceFence() {
 	defer cancel()
 	finish := Finish{
 		SessionID: s.spec.SessionID, RunID: s.spec.RunID, WorkspaceCWD: s.spec.WorkspaceCWD,
+		OpeningUserText: s.spec.openingUserText(),
 	}
 	if boundary != boundaryParked {
 		terminal, _ := s.owner.committedRunTerminal(s.spec.RunID)
@@ -143,9 +142,6 @@ func (s *segmentPump) settleMaintenanceFence() {
 			return
 		}
 		finish.ending = ending
-	}
-	if maintenanceHeld {
-		finish.OpeningUserText = s.spec.openingUserText()
 	}
 	if err := s.segments.finalizer.Finish(ctx, finish); err != nil {
 		recordRunCleanupError(ctx, err)

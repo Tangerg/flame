@@ -80,6 +80,13 @@ Validate the entire write before retrying a terminal transaction. A newer
 execution writer or a different predecessor permanently rejects the batch.
 Return that conflict to Scope so it can stop the displaced writer.
 
+The [admission gate](../internal/application/ownership/admission.go) keeps
+one claim on a Session through opening, execution and settlement. A root
+completion or pause can become visible while the Segment still holds its
+workspace. Foreground commands arriving during settlement wait for that
+claim to be released or their context to end. A competing active Run still
+reports a conflict. The closing stream event follows admission release.
+
 An execution tree's durable head identifies the exact committed batch. Two
 writers can propose different records at the same position in one epoch.
 [Readers](../internal/adapter/run/execution/log_cache.go) use the log and
