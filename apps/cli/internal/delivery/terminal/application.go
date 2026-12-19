@@ -281,6 +281,9 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	}
 	a.runs.sessions = a.lifecycle
 	a.buildScreens(cfg)
+	if err := a.prepareSearchResize(); err != nil {
+		return nil, err
+	}
 	a.registerCommands()
 	if result := cfg.recoveredSteer; result.Outcome() == mutation.Confirmed {
 		a.steering.receipts.confirm(result)

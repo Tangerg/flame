@@ -108,13 +108,15 @@ discards work from a retired observation when the user switches Sessions.
   layout, logical selection endpoints, search matches and scrolling. The
   terminal checks the layout of the last accepted scan before reporting
   results. It queues navigation during reflow and tracks which folds to
-  release when search ends. The [search bar](internal/delivery/terminal/find_dialog.go)
-  previews edits through that same scanner. It accepts a query typed
-  immediately after the opening key, even before the first frame reaches
-  the terminal. Opening a pending review still requires a displayed target.
+  release when search ends. The [search bar](internal/delivery/terminal/find_bar.go)
+  shares a layer with its opener so typed input and bracketed pastes
+  reach the same editor even before the first paint. An Oolong focus
+  bookmark returns focus to the opener. Opening a pending review still
+  requires a displayed target.
   Cancel restores the previous Oolong reading state, mapped through any
-  intervening transcript or reader replacements. A visible match stays in
-  view on restore unless the reader was following the tail. Readers for the
+  intervening transcript or reader replacements. On resize or restore,
+  the terminal asks Oolong to reveal a previously visible match unless
+  the reader was following the tail or had scrolled away. Readers for the
   attached conversation and its retained shells can quote into that session's draft.
   Log output and command details retain separate Oolong reading states
   across view changes. Each state refers to logical sections, so the

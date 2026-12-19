@@ -20,16 +20,70 @@ type readingSearch struct {
 	scanned base.TranscriptLayout
 	steps   *int // A queued zero reveals the current match after a view switch.
 	preview *searchBookmark
-	body    scene.Snapshot[searchRows]
+	body    scene.Snapshot[searchWindow]
 	folds   func(bool)
 	problem error
 }
 
-type searchRows struct{ first, end int }
+type searchWindow struct{ width, first, end int }
+
+// A terminal resize reaches Oolong before any input handler. Renew the reveal
+// before layout so the smaller window can include the hit on its first frame.
+func (a *app) prepareSearchResize() error {
+	cols, rows := a.loop.Size()
+	return a.loop.SetFramePreparation(func(width, height int) (bool, error) {
+		if width != cols || height < rows {
+			a.transcript.search.revealVisible(a.transcript.content)
+			for _, reader := range []*readerSurface{a.reader, a.reviewReader} {
+				if reader.dialog.Open() {
+					reader.pane.search.revealVisible(reader.pane.content)
+				}
+			}
+		}
+		cols, rows = width, height
+		return true, nil
+	})
+}
+
+func (s *readingSearch) revealVisible(content *base.Transcript) {
+	if s.steps == nil && s.visibleMatch(content) {
+		s.Step(content, 0)
+	}
+}
+
+func (s *readingSearch) visibleMatch(content *base.Transcript) bool {
+	return s.Query() != "" && !content.Scroll().FollowingEnd() && s.body.Value().showsCurrent(content, content.Layout())
+}
 
 func (s *readingSearch) stage(frame scene.Frame, window base.TranscriptView) {
 	_, rows := window.Body.Size()
-	s.body.Stage(frame, searchRows{window.BodyFrom, window.BodyFrom + rows})
+	s.body.Stage(frame, searchWindow{window.Content.Width(), window.BodyFrom, window.BodyFrom + rows})
+}
+
+func (w searchWindow) showsCurrent(content *base.Transcript, layout base.TranscriptLayout) bool {
+	if w.width != layout.Width() {
+		return false
+	}
+	current := content.CurrentMatch(layout)
+	for index := range content.MatchesIn(layout, w.first, w.end) {
+		if index == current {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *readingSearch) resize(content *base.Transcript, before, after searchWindow) {
+	if s.steps != nil || s.Query() == "" || content.Scroll().FollowingEnd() {
+		return
+	}
+	if before.width == after.width && before.end-before.first <= after.end-after.first {
+		return
+	}
+	// Preserve a visible occurrence, never one the reader already scrolled past.
+	if before.showsCurrent(content, s.scanned) && !after.showsCurrent(content, content.Layout()) {
+		s.step(content, 0)
+	}
 }
 
 // The editor previews results in the real transcript. Only the return point
@@ -52,19 +106,12 @@ func (s *readingSearch) bookmark(content *base.Transcript) {
 }
 
 func (s *readingSearch) restoreSteps(content *base.Transcript) *int {
-	if s.steps != nil || s.Query() == "" || content.Scroll().FollowingEnd() {
-		return s.steps
-	}
 	// A restored top row can push the last visible hit below a resized or
 	// refreshed viewport. Don't pull readers back to a hit they scrolled past.
-	layout, rows := content.Layout(), s.body.Value()
-	current := content.CurrentMatch(layout)
-	for index := range content.MatchesIn(layout, rows.first, rows.end) {
-		if index == current {
-			return new(int)
-		}
+	if s.steps == nil && s.visibleMatch(content) {
+		return new(int)
 	}
-	return nil
+	return s.steps
 }
 
 func (b *searchBookmark) remap(targets map[base.BlockID]base.BlockID) {
@@ -174,16 +221,15 @@ func (e *transcriptEntry) searchFolds(active bool) bool {
 }
 
 type liveSearch struct {
-	*findDialog
+	*findBar
 	transcript func() *transcriptView
 	tasks      taskRunner
-	notify     func(string)
 }
 
 func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, tasks taskRunner, transcript func() *transcriptView, notify func(string)) *liveSearch {
-	p := &liveSearch{transcript: transcript, tasks: tasks, notify: notify}
-	p.findDialog = newFindDialog(stack, theme, glyphs, findConfig{
-		title: "Find in the live transcript", clipboard: transcript().clipboard,
+	p := &liveSearch{transcript: transcript, tasks: tasks}
+	p.findBar = newFindBar(stack, theme, glyphs, findConfig{
+		title: "Find in the live transcript", clipboard: transcript().clipboard, notify: notify,
 		target: func() (*readingSearch, *base.Transcript) {
 			view := transcript()
 			return &view.search, view.content
@@ -192,9 +238,9 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 			view := transcript()
 			switch {
 			case view.search.Query() == "":
-				p.notify("search cleared")
+				notify("search cleared")
 			case view.search.problem != nil:
-				p.notify(fmt.Sprintf("search failed: %v", view.search.problem))
+				notify(fmt.Sprintf("search failed: %v", view.search.problem))
 			case !view.search.pending(view.content.Layout()):
 				p.reportMatches(view, true)
 			}
@@ -206,19 +252,19 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 func (p *liveSearch) find(query string) {
 	view := p.transcript()
 	view.search.begin(view.content, query)
-	p.notify("searching for " + query)
+	p.config.notify("searching for " + query)
 }
 
 func (p *liveSearch) clear() {
 	view := p.transcript()
 	view.search.begin(view.content, "")
-	p.notify("search cleared")
+	p.config.notify("search cleared")
 }
 
 func (p *liveSearch) step(delta int) {
 	view := p.transcript()
 	if !view.search.step(view.content, delta) {
-		p.notify("no active search matches")
+		p.config.notify("no active search matches")
 		return
 	}
 	if !view.search.pending(view.content.Layout()) {
@@ -238,7 +284,7 @@ func (p *liveSearch) reportMatches(view *transcriptView, navigate bool) {
 			view.selection.Clear()
 		}
 	}
-	p.notify(label)
+	p.config.notify(label)
 }
 
 func (p *liveSearch) listen() {
@@ -248,7 +294,7 @@ func (p *liveSearch) listen() {
 			return
 		}
 		if update.Err != nil {
-			p.notify(fmt.Sprintf("search failed: %v", update.Err))
+			p.config.notify(fmt.Sprintf("search failed: %v", update.Err))
 		} else {
 			p.reportMatches(view, navigate)
 		}
@@ -257,13 +303,22 @@ func (p *liveSearch) listen() {
 
 func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, current func() *base.Transcript, updated func(base.SearchUpdate, bool)) {
 	r.operations.Go(slot, func(ctx context.Context, lease *operationLease) {
+		var last searchWindow
 		err := search.Watch(ctx, base.SearchWatch{
-			Dispatch: r.dispatch.Dispatch, Changes: r.scene.Changes,
+			Changes:  r.scene.Changes,
+			Dispatch: r.dispatch.Dispatch,
 			Content: func() *base.Transcript {
 				if !r.operations.Current(lease) {
 					return nil
 				}
-				return current()
+				// A growing draft can shorten the viewport without a new scan.
+				// Reflow can also move the occurrence after the initial reveal.
+				content := current()
+				if next := search.body.Value(); next != last {
+					search.resize(content, last, next)
+					last = next
+				}
+				return content
 			},
 			Updated: func(update base.SearchUpdate) {
 				content := current()

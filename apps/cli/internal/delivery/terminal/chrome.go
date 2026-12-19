@@ -409,7 +409,7 @@ func (a *app) statusPanel() scene.Element {
 					w = panel.shells.Min.X - 2
 				}
 			}
-			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), a.search.dialog.Open())
+			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), a.search.bar.Alive())
 			shown.Stage(frame, panel)
 		},
 		Handle: func(event scene.Event) scene.EventResult {

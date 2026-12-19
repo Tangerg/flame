@@ -68,10 +68,11 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell, documentOperation: latestSlot()}
 	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.loop.Clipboard())
 	r.pane.confirmShell = cfg.confirmShell
+	layers := base.NewLayers(base.LayersConfig{Content: r.pane.Element()})
 	r.dialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Reader",
-			Content: r.pane.Element(), Dismissed: r.releaseDocument,
+			Content: layers.Element(), Dismissed: r.releaseDocument,
 			CloseRequest: r.pane.leave,
 		},
 		Scope:  cfg.theme.Scope(),
@@ -79,8 +80,8 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 		Where:  layout.Placement{},
 	})
 	r.pane.close = r.dismiss
-	r.pane.find = newFindDialog(cfg.stack, cfg.theme, cfg.glyphs, findConfig{
-		title: "Find in the reader", clipboard: r.pane.clipboard,
+	r.pane.find = newFindBar(cfg.stack, cfg.theme, cfg.glyphs, findConfig{
+		title: "Find in the reader", clipboard: r.pane.clipboard, notify: cfg.message, reader: layers,
 		target: func() (*readingSearch, *base.Transcript) {
 			return &r.pane.search, r.pane.content
 		},
@@ -235,7 +236,7 @@ func (r *readerSurface) reload() {
 }
 
 func (r *readerSurface) releaseDocument() {
-	r.pane.find.dialog.Dismiss()
+	r.pane.find.dismiss()
 	r.tasks.operations.Cancel(r.documentOperation)
 	r.shown = nil
 	r.shell = nil
@@ -258,8 +259,8 @@ func (r *readerSurface) dismiss() {
 
 func (r *readerSurface) cancel() bool {
 	switch {
-	case r.pane.find.dialog.Foreground():
-		r.pane.find.dialog.Dismiss()
+	case r.pane.find.bar.FocusedWithin():
+		r.pane.find.dismiss()
 	case r.dialog.Foreground():
 		r.pane.leave()
 	default:

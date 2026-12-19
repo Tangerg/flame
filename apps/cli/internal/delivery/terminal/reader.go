@@ -64,7 +64,7 @@ type readerPane struct {
 	shellAction    keymap.Action
 	confirmShell   func(keymap.Action)
 
-	find         *findDialog
+	find         *findBar
 	prompts      *interruptPrompts
 	close        func()
 	toggleSource func()
@@ -95,6 +95,7 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 		Element: scene.ElementConfig{
 			Key:     "reader",
 			Preview: r.preview,
+			Enabled: func() bool { return !r.find.bar.Alive() },
 		},
 	})
 	r.resetContent(nil, readerPlacement{})
@@ -215,7 +216,7 @@ func (r *readerPane) heading(width int) grid.Drawable {
 		room -= detail.Width() + 1
 		title = title.Truncate(room, r.glyphs.Ellipsis)
 	}
-	if query := r.search.Query(); query != "" && !r.find.dialog.Open() {
+	if query := r.search.Query(); query != "" && !r.find.bar.Alive() {
 		label := text.Of(" /"+statusLineText(query), r.theme.Accent).Truncate(room/2, r.glyphs.Ellipsis)
 		title = append(title.Truncate(room-label.Width(), r.glyphs.Ellipsis), label...)
 	}
@@ -239,10 +240,9 @@ func (r *readerPane) drawHeading(frame scene.Frame) {
 func (r *readerPane) drawBody(frame scene.Frame) {
 	width, height := frame.Size()
 	rows := max(height-1, 0)
-	finding := r.find.dialog.Open()
+	finding := r.find.bar.Alive()
 	if finding {
-		// The bottom search panel covers the reader's border and footer.
-		rows = max(height-(findDialogHeight-1), 0)
+		rows = max(height-readerFindHeight, 0)
 	}
 	window := r.surface.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
 	r.search.stage(frame, window)

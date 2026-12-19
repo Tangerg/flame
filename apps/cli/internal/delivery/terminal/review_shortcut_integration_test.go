@@ -72,7 +72,7 @@ func TestTerminalReviewShortcutsRestoreTheDisplayedForm(t *testing.T) {
 	host.Shows(t, "read only")
 	host.Press(input.Esc)
 	host.Shows(t, "/shell branch")
-	host.Type("q")
+	clickReviewShortcut(t, host, "esc close")
 	host.Shows(t, "tab approval")
 	snapshot, err := connection.GetSession(t.Context(), session.ID)
 	if err != nil || len(snapshot.Interrupts) != 1 {

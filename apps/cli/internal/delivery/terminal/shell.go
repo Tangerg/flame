@@ -85,6 +85,7 @@ func (a *app) newShellView(version string) *shellView {
 			{Element: a.completion.panel.Element()},
 		},
 		Element: scene.ElementConfig{
+			Enabled: func() bool { return !a.search.bar.Alive() },
 			Preview: a.stack.preview, Handle: func(event scene.Event) scene.EventResult {
 				key, ok := event.Input().(input.Key)
 				if ok {
@@ -100,7 +101,7 @@ func (a *app) newShellView(version string) *shellView {
 			},
 		},
 		Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
-			return s.layout(space, items, a.search.dialog.Open())
+			return s.layout(space, items, a.search.bar.Alive())
 		},
 	})
 	return s
@@ -171,7 +172,7 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	planRows = max(0, min(planRows, budget-promptPaneMinRows))
 	editor := layout.Fixed(1)
 	if finding {
-		editor = layout.Fixed(findDialogHeight)
+		editor = layout.Fixed(findBarHeight)
 	} else if !density.usesMinimalPrompt() {
 		editor = layout.Measured(promptPaneMinRows, min(promptPaneMaxRows, budget-planRows))
 	}

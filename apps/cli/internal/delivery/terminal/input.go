@@ -73,8 +73,8 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		return true
 	case cancelRun:
 		switch {
-		case a.search.dialog.Foreground():
-			a.search.dialog.Dismiss()
+		case a.search.bar.FocusedWithin():
+			a.search.dismiss()
 			return true
 		case a.reviewReader.cancel() || a.reader.cancel():
 			return true

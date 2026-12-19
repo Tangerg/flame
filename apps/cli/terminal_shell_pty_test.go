@@ -63,6 +63,10 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "1/1", "esc cancel")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "[1 tool]")
+	writeTerminalInput(t, session, "\x06\x1b[200~进度 25%\x1b[201~")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript", "❯ 进度 25%", "1/1")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "f9 live")
 	writeTerminalInput(t, session, "\x06stage 23\x03 here")
 	screen = waitForVisibleTerminalText(t, session, "keep this context", "preserve my draft here!", "[1 tool]")
 	clickTerminalLabel(t, session, screen, "[1 tool]")
@@ -76,6 +80,22 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Reader", "进度 25%", "100%", "running")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
+	writeTerminalInput(t, session, "/\x1b[200~stage 32\x1b[201~")
+	waitForVisibleTerminalText(t, session, "Find in the reader", "❯ stage 32", "1/1", "│ stage 32")
+	// Shrinking only the height leaves the scan valid. Changing the width
+	// needs a new scan. Both must keep the actual log line in view.
+	for _, size := range []ptytest.Size{{Cols: 96, Rows: 14}, {Cols: 64, Rows: 10}} {
+		if err := session.Resize(size); err != nil {
+			t.Fatal(err)
+		}
+		waitForVisibleTerminalText(t, session, "❯ stage 32", "1/1", "│ stage 32")
+	}
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
+	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 23}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "stage 01", "stage 16", "below")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Command · Build the workspace", "r output")
 	writeTerminalInput(t, session, "r")
@@ -139,6 +159,19 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	if y := slices.IndexFunc(before.Rows(), isHit); y < 0 || slices.IndexFunc(after.Rows(), isHit) != y {
 		t.Fatalf("finishing the shell moved the search hit:\n%s\n---\n%s", strings.Join(before.Rows(), "\n"), strings.Join(after.Rows(), "\n"))
 	}
+	if err := session.Resize(ptytest.Size{Cols: 64, Rows: 10}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "/stage 12", "1 match", "│ stage 12")
+	writeTerminalInput(t, session, "\x1b[H")
+	waitForVisibleTerminalText(t, session, "stage 01", "1 match", "done")
+	// A retained query must not undo a manual scroll during reflow.
+	if err := session.Resize(ptytest.Size{Cols: 78, Rows: 11}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "stage 01", "stage 07", "1 match", "done")
+	writeTerminalInput(t, session, "n")
+	waitForVisibleTerminalText(t, session, "│ stage 12", "1 match")
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "branch completed", "enter send")
 	quitInteractiveSession(t, session)
@@ -439,8 +472,8 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Command", "r output")
 	writeTerminalInput(t, session, "r")
-	screen = waitForVisibleTerminalText(t, session, "stage 0002", "match 2/9", "esc close")
-	clickTerminalLabel(t, session, screen, "esc close")
+	waitForVisibleTerminalText(t, session, "stage 0002", "match 2/9", "esc close")
+	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Reading", "stage 4096", "exit 7")
 	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "enter send")
