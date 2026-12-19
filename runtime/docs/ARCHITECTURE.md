@@ -98,7 +98,12 @@ the same open request and Item.
   and source that will execute the operation.
 - **While waiting** retain the tree, its build identity, members, input requests,
   Items and approvals. Resume and subtree cancellation address the captured
-  requests. The [build identity](../internal/bootstrap/build_identity.go)
+  requests. The [handoff](../internal/adapter/run/execution/handoff.go) stores
+  progress by Scope process ID. Each path defines its ancestors. The nearest
+  member on that path owns a wait, and the process and wait key identify its
+  request. Subtree cancellation closes the calls made inside that path.
+  The surviving parent still receives its own delegate result.
+  The [build identity](../internal/bootstrap/build_identity.go)
   depends on executable bytes. Keep the original distribution until waiting
   work settles.
 - **After a crash** inspect the retained tree and durable evidence before

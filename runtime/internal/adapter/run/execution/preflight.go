@@ -63,12 +63,11 @@ func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuatio
 	if err != nil {
 		return continuationRelease{}, err
 	}
-	tree := checkpoint.tree
-	retired, err := continuationRetiredProcesses(checkpoint.handoff, tree.log, continuation.Members)
+	retired, err := continuationRetiredProcesses(checkpoint.handoff, continuation.Members)
 	if err != nil {
 		return continuationRelease{}, err
 	}
-	return planContinuationRelease(checkpoint.handoff, tree.inspection, retired, answers)
+	return planContinuationRelease(checkpoint.handoff, checkpoint.tree.inspection, retired, answers)
 }
 
 func (i *InteractionExecutor) rememberedApprovalRequest(continuation runs.ExecutionContinuation, planned continuationAnswer, verdict approval.Resolution) (approval.RememberRequest, error) {
@@ -103,19 +102,18 @@ func (i *InteractionExecutor) rememberedApprovalRequest(continuation runs.Execut
 	}, nil
 }
 
-func continuationRetiredProcesses(cut interactionHandoff, head scoperun.Log, members []runs.ExecutionMember) (map[scoperun.ProcessID]bool, error) {
+func continuationRetiredProcesses(cut interactionHandoff, members []runs.ExecutionMember) (retiredSubtrees, error) {
 	survivors, err := continuationSurvivors(cut, members)
 	if err != nil {
 		return nil, err
 	}
-	retiredRoots := make(map[scoperun.ProcessID]bool)
+	retired := make(retiredSubtrees)
 	for id, progress := range cut.progress {
-		if progress.OwnerID == id.String() && id != cut.rootID {
-			_, survives := survivors[id]
-			retiredRoots[id] = !survives
+		if _, survives := survivors[id]; !survives && progress.Member && id != cut.rootID {
+			retired[id] = struct{}{}
 		}
 	}
-	return retiredHandoffProcesses(cut, head, retiredRoots), nil
+	return retired, nil
 }
 
 func continuationSurvivors(cut interactionHandoff, members []runs.ExecutionMember) (map[scoperun.ProcessID]runs.ExecutionMember, error) {
@@ -126,7 +124,7 @@ func continuationSurvivors(cut interactionHandoff, members []runs.ExecutionMembe
 			return nil, err
 		}
 		captured := cut.progress[id]
-		if captured.Status != scoperun.StatusPaused || captured.OwnerID != member.MemberID {
+		if captured.Status != scoperun.StatusPaused || !captured.Member {
 			return nil, fmt.Errorf("%w: continuation member has no captured paused owner", runs.ErrExecutorStateLost)
 		}
 		survivors[id] = member
@@ -139,10 +137,8 @@ func continuationSurvivors(cut interactionHandoff, members []runs.ExecutionMembe
 			}
 			continue
 		}
-		for child && cut.progress[parent].OwnerID != parent.String() {
-			parent, child = parent.Parent()
-		}
-		if !child || survivors[parent].RunID != member.ParentRunID {
+		owner, found := cut.progress.member(parent)
+		if !found || survivors[owner].RunID != member.ParentRunID {
 			return nil, fmt.Errorf("%w: child lineage changed", runs.ErrExecutorStateLost)
 		}
 	}

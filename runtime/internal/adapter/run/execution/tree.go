@@ -204,35 +204,18 @@ func (i *interactionSession) unknownEffectIDs(ctx context.Context) ([]scoperun.E
 }
 
 func (i *interactionSession) pausedProcessIDs(ctx context.Context) ([]scoperun.ProcessID, error) {
-	tree, err := i.committedTree(ctx)
+	inspection, err := i.inspectCommittedTree(ctx)
 	if err != nil {
 		return nil, err
 	}
-	parents := capturedParents(tree.log)
+	retired := i.retiredSubtrees()
 	paused := make([]scoperun.ProcessID, 0)
-	for _, snapshot := range tree.inspection.Processes {
-		if snapshot.Status != scoperun.StatusPaused {
-			continue
+	for _, snapshot := range inspection.Processes {
+		if snapshot.Status == scoperun.StatusPaused && !retired.contains(snapshot.ID) {
+			paused = append(paused, snapshot.ID)
 		}
-		processID := snapshot.ID
-		if i.retiredSubtreeMember(processID, parents) {
-			continue
-		}
-		paused = append(paused, processID)
 	}
 	return paused, nil
-}
-
-func (i *interactionSession) retiredSubtreeMember(
-	processID scoperun.ProcessID,
-	parents map[scoperun.ProcessID]scoperun.ProcessID,
-) bool {
-	for id := processID; id.Valid(); id = parents[id] {
-		if i.state.projectedDelegate(id) {
-			return true
-		}
-	}
-	return false
 }
 
 func (i *interactionSession) resumePausedProcesses(

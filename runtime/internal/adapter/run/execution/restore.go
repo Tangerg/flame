@@ -41,7 +41,7 @@ func (i *interactionSession) bindContinuationTree(ctx context.Context, continuat
 		return fmt.Errorf("%w: waiting Delegate bindings: %w", runs.ErrExecutorStateLost, err)
 	}
 	if accepted {
-		retired := acceptedRetiredProcesses(checkpoint.handoff, checkpoint.tree.log, children)
+		retired := projectedSubtrees(children)
 		if _, _, err := acceptedReleaseBoundary(checkpoint.handoff, inspection, retired); err != nil {
 			return err
 		}

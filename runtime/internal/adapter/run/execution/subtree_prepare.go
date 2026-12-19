@@ -74,7 +74,7 @@ func (i *interactionSession) prepareWaitingSubtreeCancellation(
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, fmt.Errorf("execution: capture waiting Interaction subtree: %w", err)
 	}
-	canceled := i.canceledSubtree(tree, targetID)
+	canceled := i.canceledSubtree(tree.inspection, targetID)
 	checkpoint, err := i.executorCheckpoint(tree.inspection)
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
@@ -183,21 +183,20 @@ func (i *interactionSession) completeSubtreePreparation(
 }
 
 func (i *interactionSession) canceledSubtree(
-	tree *executionTree,
+	inspection scoperun.TreeInspection,
 	targetID scoperun.ProcessID,
 ) []scoperun.ProcessID {
 	i.state.mu.Lock()
 	deployments := i.state.deployments
 	i.state.mu.Unlock()
-	parents := capturedParents(tree.log)
 	canceled := make([]scoperun.ProcessID, 0)
-	for _, snapshot := range tree.inspection.Processes {
+	for _, snapshot := range inspection.Processes {
 		if snapshot.Status.Terminal() ||
 			(deployments != nil && deployments.interactionChild(snapshot.Program)) {
 			continue
 		}
 		processID := snapshot.ID
-		if descendsFrom(parents, processID, targetID) {
+		if targetID.Contains(processID) {
 			canceled = append(canceled, processID)
 		}
 	}
@@ -205,34 +204,4 @@ func (i *interactionSession) canceledSubtree(
 		return strings.Compare(left.String(), right.String())
 	})
 	return canceled
-}
-
-func capturedParents(tree scoperun.Log) map[scoperun.ProcessID]scoperun.ProcessID {
-	parents := make(map[scoperun.ProcessID]scoperun.ProcessID)
-	for _, entry := range tree.Entries {
-		if started, ok := entry.Record.(scoperun.Started); ok {
-			if parent, child := started.Process.Parent(); child {
-				parents[started.Process] = parent
-			}
-		}
-	}
-	return parents
-}
-
-func descendsFrom(
-	parents map[scoperun.ProcessID]scoperun.ProcessID,
-	processID scoperun.ProcessID,
-	ancestorID scoperun.ProcessID,
-) bool {
-	for range len(parents) + 1 {
-		if processID == ancestorID {
-			return true
-		}
-		parentID, child := parents[processID]
-		if !child {
-			return false
-		}
-		processID = parentID
-	}
-	return false
 }

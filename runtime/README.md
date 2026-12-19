@@ -225,7 +225,9 @@ Clients refresh their projections on `approvals.changed`.
 
 Use a fresh `FLAME_HOME` for the current schema. The stored transcript and
 waiting checkpoints carry argument objects and grouped approval decisions.
-Keep the previous directory separate.
+A waiting checkpoint now keys its progress by the Scope process path. Finish
+pending work with its original distribution and keep the previous directory
+separate.
 
 An approval interrupt carries the original tool invocation, a required `cause`
 and its derived `risk`. Clients localize the cause. Every approval accepts an

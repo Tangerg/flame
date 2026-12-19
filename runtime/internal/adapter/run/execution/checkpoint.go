@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -32,25 +31,24 @@ type installationDependencyWire struct {
 }
 
 type interactionCheckpointPayloadWire struct {
-	RestrictedTools *[]background.ToolAccess             `json:"restrictedTools,omitzero"`
-	ModelProvider   jsontext.Value                       `json:"modelProvider"`
-	ToolProposals   *[]contributionBindingWire           `json:"toolProposals"`
-	ModelInputs     *[]contributionBindingWire           `json:"modelInputs"`
-	ModelContexts   *[]contributionBindingWire           `json:"modelContexts"`
-	ModelObservers  *[]contributionBindingWire           `json:"modelObservers"`
-	ToolGroups      map[domaintool.Group]toolset.Capture `json:"toolGroups"`
-	Options         *corechat.Options                    `json:"options"`
-	ToolCalls       []toolCallCaptureWire                `json:"toolCalls,omitempty"`
-	Handoff         *interactionHandoffWire              `json:"handoff"`
-	Instructions    *[]corechat.Message                  `json:"instructions"`
-	Contexts        []interactionModelContextWire        `json:"contexts,omitempty"`
-	PendingInputs   []interactionPendingInputWire        `json:"pendingInputs,omitempty"`
+	RestrictedTools *[]background.ToolAccess                           `json:"restrictedTools,omitzero"`
+	ModelProvider   jsontext.Value                                     `json:"modelProvider"`
+	ToolProposals   *[]contributionBindingWire                         `json:"toolProposals"`
+	ModelInputs     *[]contributionBindingWire                         `json:"modelInputs"`
+	ModelContexts   *[]contributionBindingWire                         `json:"modelContexts"`
+	ModelObservers  *[]contributionBindingWire                         `json:"modelObservers"`
+	ToolGroups      map[domaintool.Group]toolset.Capture               `json:"toolGroups"`
+	Options         *corechat.Options                                  `json:"options"`
+	ToolCalls       []toolCallCaptureWire                              `json:"toolCalls,omitempty"`
+	Handoff         *interactionHandoffWire                            `json:"handoff"`
+	Instructions    *[]corechat.Message                                `json:"instructions"`
+	Contexts        map[scoperun.ProcessID]interactionModelContextWire `json:"contexts,omitempty"`
+	PendingInputs   []interactionPendingInputWire                      `json:"pendingInputs,omitempty"`
 }
 
 type interactionModelContextWire struct {
-	ProcessID       string `json:"processId"`
-	ReportedTokens  int64  `json:"reportedTokens"`
-	EstimatedTokens int    `json:"estimatedTokens"`
+	ReportedTokens  int64 `json:"reportedTokens"`
+	EstimatedTokens int   `json:"estimatedTokens"`
 }
 
 // Pending inputs carry no order: Scope's mailbox owns it.
@@ -120,35 +118,21 @@ func (wire interactionCheckpointPayloadWire) encode() ([]byte, error) {
 
 func encodeInteractionModelContexts(
 	contexts map[scoperun.ProcessID]ModelContextTokenCalibration,
-	processes []interactionProgressWire,
-) ([]interactionModelContextWire, error) {
-	retained := make(map[string]struct{}, len(processes))
-	for _, process := range processes {
-		retained[process.ProcessID] = struct{}{}
-	}
-	values := make([]interactionModelContextWire, 0, len(contexts))
-	for processID, calibration := range contexts {
-		if _, found := retained[processID.String()]; !found {
+	processes handoffProgress,
+) (map[scoperun.ProcessID]interactionModelContextWire, error) {
+	values := make(map[scoperun.ProcessID]interactionModelContextWire, len(contexts))
+	for id, calibration := range contexts {
+		if _, found := processes[id]; !found || calibration == (ModelContextTokenCalibration{}) {
 			continue
-		}
-		if !processID.Valid() {
-			return nil, errors.New("model context calibration has an invalid Process identity")
 		}
 		if err := calibration.Validate(); err != nil {
 			return nil, err
 		}
-		if calibration == (ModelContextTokenCalibration{}) {
-			continue
-		}
-		values = append(values, interactionModelContextWire{
-			ProcessID:       processID.String(),
+		values[id] = interactionModelContextWire{
 			ReportedTokens:  calibration.ReportedTokens(),
 			EstimatedTokens: calibration.EstimatedTokens(),
-		})
+		}
 	}
-	slices.SortFunc(values, func(left, right interactionModelContextWire) int {
-		return strings.Compare(left.ProcessID, right.ProcessID)
-	})
 	return values, nil
 }
 
@@ -201,7 +185,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	if err := wire.Options.Validate(); err != nil {
 		return interactionCheckpointState{}, err
 	}
-	handoff, processes, err := decodeInteractionHandoff(wire.Handoff)
+	handoff, err := decodeInteractionHandoff(wire.Handoff)
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint handoff: %w", err)
 	}
@@ -209,7 +193,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint instructions: %w", err)
 	}
-	contextByProcess, err := decodeInteractionModelContexts(wire.Contexts, processes)
+	contextByProcess, err := decodeInteractionModelContexts(wire.Contexts, handoff.progress)
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint model contexts: %w", err)
 	}
@@ -217,7 +201,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint pending inputs: %w", err)
 	}
-	metadata, err := decodeToolCalls(wire.ToolCalls, processes)
+	metadata, err := decodeToolCalls(wire.ToolCalls, handoff.progress)
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
@@ -284,19 +268,11 @@ func decodeInteractionCheckpointInstructions(messages []corechat.Message) ([]cor
 }
 
 func decodeInteractionModelContexts(
-	values []interactionModelContextWire,
-	processes map[scoperun.ProcessID]struct{},
+	values map[scoperun.ProcessID]interactionModelContextWire,
+	processes handoffProgress,
 ) (map[scoperun.ProcessID]ModelContextTokenCalibration, error) {
 	contexts := make(map[scoperun.ProcessID]ModelContextTokenCalibration, len(values))
-	previous := ""
-	for index, value := range values {
-		if index > 0 && value.ProcessID <= previous {
-			return nil, errors.New("model context calibrations are not in canonical order")
-		}
-		processID, err := scoperun.ParseProcessID(value.ProcessID)
-		if err != nil {
-			return nil, fmt.Errorf("model context Process identity: %w", err)
-		}
+	for processID, value := range values {
 		if _, found := processes[processID]; !found {
 			return nil, errors.New("model context names a foreign Process")
 		}
@@ -308,7 +284,6 @@ func decodeInteractionModelContexts(
 			return nil, err
 		}
 		contexts[processID] = calibration
-		previous = value.ProcessID
 	}
 	return contexts, nil
 }

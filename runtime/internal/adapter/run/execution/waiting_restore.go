@@ -71,7 +71,7 @@ func (i *InteractionExecutor) publishRestored(
 	subtree *subtreeCancellationRestore,
 ) error {
 	if subtree != nil {
-		subtree.retireProjection(session, checkpoint)
+		subtree.retireProjection(session)
 		return i.publishInteraction(ctx, session)
 	}
 	if boundary == interactionBoundaryAccepted {

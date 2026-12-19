@@ -16,7 +16,7 @@ type subtreeCancellationRestore struct {
 
 func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState) (runs.ExecutionContinuation, error) {
 	inspection := checkpoint.tree.inspection
-	retired := s.retiredProcesses(checkpoint)
+	retired := retiredSubtrees{s.control.Target: {}}
 	if _, _, err := acceptedReleaseBoundary(checkpoint.handoff, inspection, retired); err != nil {
 		if s.disposition == runs.WaitingSubtreeResumesRunning && checkpoint.handoff.rootID == inspection.Root {
 			admitted, afterExit, evidenceErr := recordedWaitingSubtreeCancellation(checkpoint.tree.log, s.control)
@@ -31,7 +31,7 @@ func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionConti
 	}
 	exited := make(map[string]bool, len(retired))
 	for _, entry := range checkpoint.tree.log.Entries {
-		if record, ok := entry.Record.(scoperun.Exited); ok && retired[record.Process] {
+		if record, ok := entry.Record.(scoperun.Exited); ok && retired.contains(record.Process) {
 			exited[record.Process.String()] = true
 		}
 	}
@@ -41,10 +41,10 @@ func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionConti
 	return runs.NewExecutionContinuation(continuation)
 }
 
-func survivedScopeResume(cut interactionHandoff, retired map[scoperun.ProcessID]bool, afterExit []scoperun.Entry) bool {
+func survivedScopeResume(cut interactionHandoff, retired retiredSubtrees, afterExit []scoperun.Entry) bool {
 	for _, entry := range afterExit {
 		control, ok := entry.Record.(scoperun.ControlRequested)
-		if !ok || control.Origin != scoperun.ControlOriginHost || control.Kind != scoperun.ControlResume || retired[control.Process] {
+		if !ok || control.Origin != scoperun.ControlOriginHost || control.Kind != scoperun.ControlResume || retired.contains(control.Process) {
 			continue
 		}
 		if prior, ok := cut.progress[control.Process]; ok && prior.Status == scoperun.StatusPaused {
@@ -54,16 +54,11 @@ func survivedScopeResume(cut interactionHandoff, retired map[scoperun.ProcessID]
 	return false
 }
 
-func (s subtreeCancellationRestore) retiredProcesses(checkpoint interactionCheckpointState) map[scoperun.ProcessID]bool {
-	return retiredHandoffProcesses(checkpoint.handoff, checkpoint.tree.log, map[scoperun.ProcessID]bool{s.control.Target: true})
-}
-
-func (s subtreeCancellationRestore) retireProjection(session *interactionSession, checkpoint interactionCheckpointState) {
-	retired := s.retiredProcesses(checkpoint)
+func (s subtreeCancellationRestore) retireProjection(session *interactionSession) {
 	session.state.mu.Lock()
 	defer session.state.mu.Unlock()
 	for process, managed := range session.state.delegateChildren {
-		if retired[process] {
+		if s.control.Target.Contains(process) {
 			managed.mu.Lock()
 			managed.segmentProjected = true
 			managed.mu.Unlock()

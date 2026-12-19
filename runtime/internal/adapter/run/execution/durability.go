@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -168,7 +169,9 @@ func (i *interactionSession) commitTree(ctx context.Context, tree *executionTree
 			return err
 		}
 	}
-	orderExecutionFacts(tree.log, settled.fact.Facts)
+	if err := orderExecutionFacts(settled.fact.Facts); err != nil {
+		return err
+	}
 	if err := i.persistSettledTree(ctx, settled.fact); err != nil {
 		return fmt.Errorf("execution: commit execution tree: %w", scopeCommitConflict(err))
 	}
@@ -256,8 +259,17 @@ func containsProcessExit(records []scoperun.Record) bool {
 }
 
 func (i *interactionSession) projectSettledToolResults(ctx context.Context, tree scoperun.Log, rounds []interaction.RoundResults, fact *runs.ExecutionTreeSettled) ([]runs.InvocationID, error) {
+	if len(rounds) == 0 {
+		return nil, nil
+	}
+	// Scope also records results inside canceled subtrees. Their product
+	// members have closed, but the surviving caller still needs its result.
+	closed := i.retiredSubtrees()
 	var retired []runs.InvocationID
 	for _, round := range rounds {
+		if closed.contains(round.ProcessID()) {
+			continue
+		}
 		projections, roundRetired, err := i.projectSettledRound(ctx, tree, round, fact)
 		if err != nil {
 			return nil, err
@@ -300,31 +312,32 @@ func (i *interactionSession) projectSettledRound(ctx context.Context, tree scope
 	return projections, retired, nil
 }
 
-func orderExecutionFacts(tree scoperun.Log, facts []runs.ExecutorEvent) {
-	parents := capturedParents(tree)
-	depth := func(member runs.ExecutorMember) int {
-		id, _ := scoperun.ParseProcessID(member.MemberID)
-		count := 0
-		for parent, found := parents[id]; found; parent, found = parents[parent] {
-			count++
+func orderExecutionFacts(facts []runs.ExecutorEvent) error {
+	if len(facts) < 2 {
+		return nil
+	}
+	depths := make(map[string]uint32, len(facts))
+	for _, fact := range facts {
+		id, err := scoperun.ParseProcessID(fact.Member.MemberID)
+		if err != nil {
+			return fmt.Errorf("execution: order member facts: %w", err)
 		}
-		return count
+		depths[fact.Member.MemberID] = id.Depth()
 	}
 	// Own results precede the child's terminal, which precedes its parent's result.
+	rank := func(fact runs.ExecutorEvent) int {
+		if _, result := fact.Payload.(runs.ToolResultCommitted); result {
+			return 0
+		}
+		return 1
+	}
 	slices.SortStableFunc(facts, func(a, b runs.ExecutorEvent) int {
-		if difference := depth(b.Member) - depth(a.Member); difference != 0 {
-			return difference
+		if order := cmp.Compare(depths[b.Member.MemberID], depths[a.Member.MemberID]); order != 0 {
+			return order
 		}
-		rank := func(payload any) int {
-			switch payload.(type) {
-			case runs.ToolResultCommitted:
-				return 0
-			default:
-				return 1
-			}
-		}
-		return rank(a.Payload) - rank(b.Payload)
+		return rank(a) - rank(b)
 	})
+	return nil
 }
 
 func (i *interactionSession) toolResultsChanged(history scoperun.Log, records []scoperun.Record) (bool, error) {
