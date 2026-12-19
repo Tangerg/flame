@@ -88,7 +88,7 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: string(alwaysApprove), Title: "switch the Runtime default to YOLO or back to Safe"}, Run: func(a *app, _ string) error {
 				return a.screens.approvals.toggleApprovalMode(protocol.ApprovalModeYolo)
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "status", Title: "inspect the latest failure, model, approvals and runtime"}, Run: func(a *app, _ string) error {
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "status", Title: "show errors, model and approvals"}, Run: func(a *app, _ string) error {
 				a.screens.options.ShowRuntimeStatus(a.runs.conversation().Outcome())
 				return nil
 			}},

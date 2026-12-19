@@ -610,7 +610,7 @@ func (s *statusView) settled(run conversation.Run) {
 		s.doing = "timed out"
 	case runoutcome.Failed:
 		if problem := run.Outcome.Problem; problem != nil && problem.Type == protocol.ProblemProviderRejected {
-			s.doing = "model call failed · /status for details"
+			s.doing = "model call failed · see /status"
 		} else {
 			s.doing = "failed: " + run.Outcome.Explanation()
 		}
