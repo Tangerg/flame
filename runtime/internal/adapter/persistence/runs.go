@@ -278,8 +278,9 @@ func (r *RunStore) RequireActiveSegment(ctx context.Context, sessionID identity.
 	})
 }
 
-func (r *RunStore) UpdateProgress(ctx context.Context, progressed rundomain.Run) error {
-	if err := validateRunCoordinates("update Run progress", progressed.SessionID(), progressed.ID(), progressed.ActiveSegmentID()); err != nil {
+func (r *RunStore) UpdateProgress(ctx context.Context, progressed rundomain.Run, commitID runs.CommitID) error {
+	segmentID := progressed.ActiveSegmentID()
+	if err := validateRunCommitIdentity(progressed.SessionID(), progressed.ID(), segmentID, commitID); err != nil {
 		return err
 	}
 	encoded, err := runMetricsRow(progressed.Metrics())
@@ -290,8 +291,12 @@ func (r *RunStore) UpdateProgress(ctx context.Context, progressed rundomain.Run)
 		if err := r.requireAdvance(ctx, "update progress", progressed); err != nil {
 			return err
 		}
-		result, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET steps = ?, active_duration_ns = ?, usage = ?, context_tokens = ?, updated_at = ?
-		 WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`, encoded.steps, encoded.durationNs, encoded.usage, progressed.ContextTokens(), progressed.UpdatedAt().UTC().UnixNano(), progressed.SessionID(), progressed.ID(), string(rundomain.Running), progressed.ActiveSegmentID())
+		result, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs
+		    SET steps = ?, active_duration_ns = ?, usage = ?, context_tokens = ?, updated_at = ?,
+		        commit_segment_id = ?, commit_id = ?
+		  WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`,
+			encoded.steps, encoded.durationNs, encoded.usage, progressed.ContextTokens(), progressed.UpdatedAt().UTC().UnixNano(),
+			segmentID, commitID.String(), progressed.SessionID(), progressed.ID(), string(rundomain.Running), segmentID)
 		if err != nil {
 			return fmt.Errorf("sqlite: update Run progress for %q: %w", progressed.ID(), err)
 		}

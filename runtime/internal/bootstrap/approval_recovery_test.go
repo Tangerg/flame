@@ -406,7 +406,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 					t.Fatalf("invalid remember changed the prompt or executed work: %v", err)
 				}
 				current, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, testsupport.MustSessionID(session.ID), member.MemberID)
-				if err != nil || !found || !head.SameCommit(current) {
+				if err != nil || !found || head != current {
 					t.Fatalf("rejected preflight changed the writer or paused head: %t,%v", found, err)
 				}
 				request.Responses[0].Response.Remember = nil

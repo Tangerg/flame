@@ -403,7 +403,7 @@ func installAcceptedCrash(stores *persistence.Bundle, phase acceptedCrashPoint, 
 		if len(bindings) > 0 && (phase == crashAtAcceptance || phase == crashAtColdAcceptance) {
 			if phase == crashAtColdAcceptance {
 				current, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, waitingHead.SessionID, waitingHead.RootID)
-				if err != nil || !found || !waitingHead.SameCommit(current) {
+				if err != nil || !found || *waitingHead != current {
 					return fmt.Errorf("writer changed before acceptance: found=%t, error=%v", found, err)
 				}
 			}

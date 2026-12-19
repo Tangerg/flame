@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -22,24 +21,19 @@ var (
 )
 
 type reducerConfig struct {
-	Opened            run.Run
-	WorkspaceCWD      string
-	Isolated          bool
-	UserInput         []transcript.ContentBlock
-	ConversationInput *corechat.Message
-	ModelOnlyInput    bool
-	Continuation      *treeContinuation
-	Now               func() time.Time
+	Opened       run.Run
+	WorkspaceCWD string
+	Isolated     bool
+	Now          func() time.Time
 }
 
 type reducer struct {
 	cfg                  reducerConfig
-	resume               *resumeBinding
+	resume               resumeBinding
 	itemIDs              segmentItemIdentities
 	accrued              run.Metrics
 	contextTokens        int64
 	segmentDuration      time.Duration
-	userInput            []transcript.ContentBlock
 	text                 *openText
 	reasoning            *openText
 	modelCalls           map[string]modelCall
@@ -47,31 +41,17 @@ type reducer struct {
 	toolCallIDs          map[string]struct{}
 	toolPositions        map[toolPosition]string
 	restoredToolAttempts map[string]OpenToolInvocation
-	tools                openTools
-	drained              []DrainedTool
+	tools                map[string]*openTool
 	errFailure           *run.Failure
 	plan                 *PlanSnapshot
 }
 
 func newReducer(cfg reducerConfig) *reducer {
-	// The reducer outlives the Start request and publishes UserInput through the
-	// journal after admission. Own the slice before it becomes persisted/live
-	// state so a caller reusing its command buffer cannot rewrite emitted facts.
-	cfg.UserInput = slices.Clone(cfg.UserInput)
-	if cfg.ConversationInput != nil {
-		message := cfg.ConversationInput.Clone()
-		cfg.ConversationInput = &message
-	}
-	var resume *resumeBinding
-	if cfg.Continuation != nil {
-		resume = resumeBindingFrom(*cfg.Continuation, cfg.Opened.ID())
-	}
 	return &reducer{
-		cfg: cfg, resume: resume, itemIDs: newSegmentItemIdentities(cfg.Opened.ActiveSegmentID()),
-		userInput: transcript.CloneContent(cfg.UserInput),
-		accrued:   cfg.Opened.Metrics(), contextTokens: cfg.Opened.ContextTokens(),
+		cfg: cfg, itemIDs: newSegmentItemIdentities(cfg.Opened.ActiveSegmentID()),
+		accrued: cfg.Opened.Metrics(), contextTokens: cfg.Opened.ContextTokens(),
 		modelCalls: make(map[string]modelCall), toolCallIDs: make(map[string]struct{}),
-		toolPositions: make(map[toolPosition]string), tools: newOpenTools(),
+		toolPositions: make(map[toolPosition]string), tools: make(map[string]*openTool),
 	}
 }
 
@@ -82,80 +62,78 @@ func (r *reducer) clone() *reducer {
 		return nil
 	}
 	cloned := *r
-	cloned.cfg.UserInput = slices.Clone(r.cfg.UserInput)
-	if r.cfg.ConversationInput != nil {
-		message := r.cfg.ConversationInput.Clone()
-		cloned.cfg.ConversationInput = &message
-	}
-	cloned.userInput = transcript.CloneContent(r.userInput)
 	cloned.modelCalls = maps.Clone(r.modelCalls)
 	cloned.toolCallIDs = maps.Clone(r.toolCallIDs)
 	cloned.toolPositions = maps.Clone(r.toolPositions)
 	cloned.restoredToolAttempts = maps.Clone(r.restoredToolAttempts)
-	cloned.drained = slices.Clone(r.drained)
-	cloned.tools = r.tools.clone()
+	cloned.tools = make(map[string]*openTool, len(r.tools))
+	for callID, ref := range r.tools {
+		cloned.tools[callID] = new(*ref)
+	}
 	cloned.text = r.text.clone()
 	cloned.reasoning = r.reasoning.clone()
-	cloned.resume = cloneResumeBinding(r.resume)
-	if r.plan != nil {
-		plan := *r.plan
-		plan.Steps = slices.Clone(r.plan.Steps)
-		cloned.plan = &plan
-	}
-	cloned.errFailure = r.errFailure
-	if cloned.errFailure != nil {
-		cloned.errFailure = new(*cloned.errFailure)
-	}
-	return &cloned
-}
-
-func cloneResumeBinding(value *resumeBinding) *resumeBinding {
-	if value == nil {
-		return nil
-	}
-	cloned := *value
-	cloned.callItems = maps.Clone(value.callItems)
-	cloned.drained = slices.Clone(value.drained)
+	cloned.resume.callItems = maps.Clone(r.resume.callItems)
 	return &cloned
 }
 
 func (r *reducer) nextItemID() (identity.ItemID, error) { return r.itemIDs.Next() }
 
-func (r *reducer) open() (reductionBatch, error) {
-	if r.resume != nil && r.resume.err != nil {
-		return reductionBatch{}, fmt.Errorf("%w: %w", errReducerInvariant, r.resume.err)
-	}
-	out := []reduction{{Event: SegmentStarted{Run: r.cfg.Opened}}}
-	if r.cfg.Continuation != nil {
-		for _, answered := range r.cfg.Continuation.answeredQuestionsFor(r.cfg.Opened.ID()) {
-			out = append(out, reduction{Event: QuestionAnswered{Item: answered}})
+func (r *reducer) open(opening segmentOpening) (reduction, error) {
+	out := reduction{events: []ProjectionEvent{SegmentStarted{Run: r.cfg.Opened}}}
+	var conversation *corechat.Message
+	var input []transcript.ContentBlock
+	var origin transcript.UserInputOrigin
+	switch opening := opening.(type) {
+	case rootOpening:
+		if r.cfg.Opened.Lineage().IsRoot() {
+			conversation = opening.ConversationInput
+			if !opening.ModelOnlyInput {
+				input, origin = opening.Input, transcript.UserInputOpening
+			}
 		}
-	}
-	userMessage, err := r.openUserMessage()
-	if err != nil {
-		return reductionBatch{}, err
-	}
-	out = append(out, userMessage...)
-	fact := factReduction{events: out}
-	if r.cfg.Opened.Lineage().IsRoot() && r.cfg.ConversationInput != nil {
-		message := *r.cfg.ConversationInput
-		if message.Role != corechat.RoleUser || message.Validate() != nil {
-			return reductionBatch{}, fmt.Errorf("%w: opening conversation input is not a valid User message", errReducerInvariant)
+	case treeResumption:
+		for _, answered := range opening.Continuation.answeredQuestionsFor(r.cfg.Opened.ID()) {
+			out.events = append(out.events, QuestionAnswered{Item: answered})
 		}
-		fact.conversationMessages = []corechat.Message{message}
+		if r.cfg.Opened.Lineage().IsRoot() {
+			input, origin = opening.Input, transcript.UserInputResume
+		}
+	default:
+		return reduction{}, fmt.Errorf("%w: unknown segment opening %T", errReducerInvariant, opening)
 	}
-	return r.projectFact(fact)
+	if len(input) != 0 || conversation != nil {
+		out.commit = r.newEventCommit()
+	}
+	if len(input) != 0 {
+		id := userMessageItemID(r.cfg.Opened.ActiveSegmentID())
+		item, err := transcript.NewUserMessage(r.itemIdentity(id, r.now()), origin, input)
+		if err != nil {
+			return reduction{}, err
+		}
+		out.completeItem(ItemWrite{item: item})
+	}
+	if conversation != nil {
+		out.commit.ConversationMessages = []corechat.Message{conversation.Clone()}
+	}
+	return out, out.validate(run.Running)
 }
 
-func (r *reducer) reduce(ev ExecutionFact) (reductionBatch, error) {
-	reduced, err := r.reduceFact(ev)
+func (r *reducer) reduce(ev ExecutionFact) (reduction, error) {
+	out, err := r.reduceFact(ev)
 	if err != nil {
-		return reductionBatch{}, err
+		return reduction{}, err
 	}
-	return r.projectFact(reduced)
+	if out.commit != nil {
+		out.commit.CommitID = newRunCommitID()
+	}
+	expected := run.Running
+	if engineEventEndsSegment(ev) {
+		expected = run.Finished
+	}
+	return out, out.validate(expected)
 }
 
-func (r *reducer) reduceFact(ev ExecutionFact) (factReduction, error) {
+func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 	switch e := ev.(type) {
 	case MessageDelta:
 		return r.streamDelta("text", r.appendText, e.Text)
@@ -171,7 +149,7 @@ func (r *reducer) reduceFact(ev ExecutionFact) (factReduction, error) {
 		return r.failModelCall(e)
 	case ToolCallStarted:
 		if attempt, restored := r.restoredToolAttempts[e.CallID]; restored {
-			return factReduction{}, r.adoptToolAttempt(e, attempt)
+			return reduction{}, r.adoptToolAttempt(e, attempt)
 		}
 		return r.startToolCall(e)
 	case ToolCallPrepared:
@@ -181,63 +159,64 @@ func (r *reducer) reduceFact(ev ExecutionFact) (factReduction, error) {
 	case UserInputsApplied:
 		return r.applyUserInputs(e)
 	case PlanUpdated:
-		return factReduction{events: r.planSnapshot(e)}, nil
+		return r.planSnapshot(e), nil
 	case CompactionBoundary:
 		events, err := r.compaction(e)
 		if err != nil {
 			err = fmt.Errorf("%w: compaction: %w", errReducerInvariant, err)
 		}
-		return factReduction{events: events}, err
+		return events, err
 	case SegmentEnded:
 		return r.endSegment(e)
 	default:
-		return factReduction{}, fmt.Errorf("%w: unhandled event %T", errExecutorContract, ev)
+		return reduction{}, fmt.Errorf("%w: unhandled event %T", errExecutorContract, ev)
 	}
 }
 
 // Reasoning and message are concurrent projections of one response; completing one
 // because the other emitted would duplicate it.
-func (r *reducer) streamDelta(kind string, appendDelta func(string) ([]reduction, error), text string) (factReduction, error) {
+func (r *reducer) streamDelta(kind string, appendDelta func(string) ([]ProjectionEvent, error), text string) (reduction, error) {
 	if r.modelBoundaryClosed {
-		return factReduction{}, nil
+		return reduction{}, nil
 	}
 	appended, err := appendDelta(text)
 	if err != nil {
-		return factReduction{}, fmt.Errorf("%w: append %s: %w", errReducerInvariant, kind, err)
+		return reduction{}, fmt.Errorf("%w: append %s: %w", errReducerInvariant, kind, err)
 	}
-	return factReduction{events: appended}, nil
+	return reduction{events: appended}, nil
 }
 
-func (r *reducer) applyUserInputs(applied UserInputsApplied) (factReduction, error) {
+func (r *reducer) applyUserInputs(applied UserInputsApplied) (reduction, error) {
 	if !r.cfg.Opened.Lineage().IsRoot() || len(applied.Inputs) == 0 {
-		return factReduction{}, fmt.Errorf("%w: expected applied inputs for the root Run", errExecutorContract)
+		return reduction{}, fmt.Errorf("%w: expected applied inputs for the root Run", errExecutorContract)
 	}
-	var events []reduction
+	out := r.durable()
 	messages := make([]corechat.Message, len(applied.Inputs))
 	for index, input := range applied.Inputs {
 		// Resume created its Item at acceptance; a Steer Item appears when applied.
 		if steer, ok := input.(PreparedSteer); ok {
 			item, err := transcript.NewUserMessage(r.itemIdentity(steer.itemID, r.now()), transcript.UserInputSteer, steer.input)
 			if err != nil {
-				return factReduction{}, fmt.Errorf("%w: applied steer Item: %w", errExecutorContract, err)
+				return reduction{}, fmt.Errorf("%w: applied steer Item: %w", errExecutorContract, err)
 			}
-			events = append(events, r.insertItem(item))
+			out.completeItem(ItemWrite{item: item})
 		}
 		message, err := MaterializeUserMessage(input.Input())
 		if err != nil {
-			return factReduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
+			return reduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
 		}
 		messages[index] = message
 	}
-	if len(events) == 0 {
-		events = append(events, reduction{Event: SegmentProgressed{Progress: Progress{Activity: ApplyingUserInputActivity{}}}})
+	if len(out.events) == 0 {
+		out.events = append(out.events, SegmentProgressed{Progress: Progress{Activity: ApplyingUserInputActivity{}}})
 	}
-	return factReduction{events: events, conversationMessages: messages}, nil
+	out.commit.ConversationMessages = messages
+	return out, nil
 }
 
-func (r *reducer) endSegment(ended SegmentEnded) (factReduction, error) {
+func (r *reducer) endSegment(ended SegmentEnded) (reduction, error) {
 	if _, lost := ended.Ending.(run.Lost); len(r.modelCalls) > 0 && !lost {
-		return factReduction{}, fmt.Errorf(
+		return reduction{}, fmt.Errorf(
 			"%w: segment ended with %d unsettled model calls",
 			errExecutorContract,
 			len(r.modelCalls),
@@ -245,64 +224,33 @@ func (r *reducer) endSegment(ended SegmentEnded) (factReduction, error) {
 	}
 	modelInvocations, err := r.closeLostModelCalls(ended.Ending)
 	if err != nil {
-		return factReduction{}, fmt.Errorf("%w: %w", errExecutorContract, err)
+		return reduction{}, fmt.Errorf("%w: %w", errExecutorContract, err)
 	}
-	openTools := r.tools.ordered()
-	events, err := r.segmentEnd(ended)
+	r.segmentDuration = ended.Duration
+	out := r.durable()
+	if err := r.retainIncompleteModelOutput(&out, ModelObservation{}); err != nil {
+		return reduction{}, fmt.Errorf("%w: retain unsettled model output: %w", errReducerInvariant, err)
+	}
+	out.commit.ModelInvocations = modelInvocations
+	if err := r.abandonTools(&out); err != nil {
+		return reduction{}, fmt.Errorf("%w: abandon tools: %w", errReducerInvariant, err)
+	}
+	terminal, err := r.finishedRun(ended.Ending, ended.unresolvedEffects)
 	if err != nil {
-		return factReduction{}, fmt.Errorf("%w: segment end: %w", errExecutorContract, err)
+		return reduction{}, fmt.Errorf("%w: segment end: %w", errExecutorContract, err)
 	}
-	return factReduction{
-		events:           events,
-		modelInvocations: modelInvocations,
-		toolInvocations:  closedToolInvocationCommits(r.cfg.Opened.ActiveSegmentID(), openTools),
-	}, nil
+	r.finishSegment(&out, SegmentFinished{Run: terminal})
+	return out, nil
 }
 
-func (r *reducer) rootConversationMessages(messages ...corechat.Message) []corechat.Message {
-	if !r.cfg.Opened.Lineage().IsRoot() {
-		return nil
-	}
-	return appendClonedMessages(nil, messages...)
-}
-
-func appendClonedMessages(dst []corechat.Message, messages ...corechat.Message) []corechat.Message {
-	for _, message := range messages {
-		dst = append(dst, message.Clone())
-	}
-	return dst
-}
-
-func (r *reducer) synthesizeTerminal(rootCancellationReason string) (reductionBatch, error) {
-	out, err := r.retainIncompleteModelOutput(ModelObservation{}, r.insertItem)
-	if err != nil {
-		return reductionBatch{}, fmt.Errorf("%w: retain unsettled model output: %w", errReducerInvariant, err)
-	}
-	openTools := r.tools.ordered()
-	drained, err := r.drainTools()
-	if err != nil {
-		return reductionBatch{}, fmt.Errorf("%w: drain tools: %w", errReducerInvariant, err)
-	}
-	out = append(out, drained...)
+func (r *reducer) synthesizeTerminal(rootCancellationReason string) (reduction, error) {
 	var ending run.Ending = run.Canceled{Detail: rootCancellationReason}
 	if len(r.modelCalls) > 0 {
 		ending = run.Lost{Loss: run.Loss{Reason: run.LossUnresolvedModelCall}}
 	} else if r.errFailure != nil {
 		ending = run.Failed{Failure: *r.errFailure}
 	}
-	modelInvocations, err := r.closeLostModelCalls(ending)
-	if err != nil {
-		return reductionBatch{}, fmt.Errorf("%w: %w", errReducerInvariant, err)
-	}
-	terminal, err := r.finishedRun(ending, nil)
-	if err != nil {
-		return reductionBatch{}, fmt.Errorf("%w: synthesize terminal: %w", errReducerInvariant, err)
-	}
-	out = append(out, terminal)
-	return r.projectFact(factReduction{
-		events: out, modelInvocations: modelInvocations,
-		toolInvocations: closedToolInvocationCommits(r.cfg.Opened.ActiveSegmentID(), openTools),
-	})
+	return r.reduce(NewSegmentEnded(ending, r.segmentDuration))
 }
 
 func (r *reducer) abort(cause error) {

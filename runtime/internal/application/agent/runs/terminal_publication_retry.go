@@ -61,7 +61,7 @@ func (e EventCommit) durability() boundaryDurability {
 
 func (c ExecutionTreeCommit) durability() boundaryDurability {
 	for _, event := range c.Events {
-		if event.State == StateTerminalize || event.durability() == retryUntilCommitted {
+		if event.EndsRun() || event.durability() == retryUntilCommitted {
 			return retryUntilCommitted
 		}
 	}
@@ -82,6 +82,11 @@ func commitRunBoundary(ctx context.Context, sessionID identity.SessionID, runID 
 	for {
 		err := write()
 		if err == nil || durability == abortOnFailure {
+			return err
+		}
+		// A stale predecessor cannot become current again. The executor must
+		// observe the refusal to release this writer and settle its Run.
+		if errors.Is(err, ErrExecutionTreeWriterConflict) || errors.Is(err, ErrExecutionTreeCommitConflict) {
 			return err
 		}
 		if !reported {

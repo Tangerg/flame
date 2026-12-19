@@ -65,7 +65,8 @@ type toolInvocationJournal interface {
 	RecordToolInvocation(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, invocation runs.ToolInvocationCommit) error
 }
 
-type runWriter interface {
+type RunStore interface {
+	UpdateProgress(ctx context.Context, progressed run.Run, commitID runs.CommitID) error
 	Admit(ctx context.Context, draft run.Draft) error
 	Resume(ctx context.Context, replacement run.Replacement) error
 	RequireActiveSegment(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID) error
@@ -74,18 +75,10 @@ type runWriter interface {
 	RecordRunCommit(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, commitID runs.CommitID) error
 	RecordWaitingRunCommit(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, commitID runs.CommitID) error
 	TerminalizeEvent(ctx context.Context, run run.Run, segmentID identity.SegmentID, commitID runs.CommitID, winningCancellationKey string) error
-}
-
-type RunStore interface {
 	RecordProjectBackground(context.Context, run.Draft, project.BackgroundSource) error
 	ResultPublicationCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, receipt runs.ResultReceipt) (bool, error)
 	runs.ToolResultPublications
-	runWriter
 	RunCommitCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, commitID runs.CommitID) (bool, error)
-}
-
-type RunProgressWriter interface {
-	UpdateProgress(ctx context.Context, progressed run.Run) error
 }
 
 type executorCheckpointStore interface {
@@ -132,7 +125,6 @@ type Config struct {
 	Conversation          conversationStore
 	State                 RunStore
 	CaptureMaintenance    func(context.Context, identity.SessionID, identity.RunID) error
-	RunProgress           RunProgressWriter
 	ExecutorCheckpoints   executorCheckpointStore
 	ChildRunStarts        childRunStartReservationStore
 	Tx                    Transactor
@@ -156,7 +148,6 @@ type Effects struct {
 	conversation          conversationStore
 	runState              RunStore
 	captureMaintenance    func(context.Context, identity.SessionID, identity.RunID) error
-	runProgress           RunProgressWriter
 	executorCheckpoints   executorCheckpointStore
 	childRunStarts        childRunStartReservationStore
 	tx                    Transactor
@@ -194,7 +185,6 @@ func New(cfg Config) (*Effects, error) {
 		{"Session context invalidator", cfg.ContextState},
 		{"run store", cfg.State},
 		{"Run maintenance capture", cfg.CaptureMaintenance},
-		{"run progress writer", cfg.RunProgress},
 		{"executor checkpoint store", cfg.ExecutorCheckpoints},
 		{"execution tree store", cfg.ExecutionTrees},
 		{"child run start store", cfg.ChildRunStarts},
@@ -221,7 +211,6 @@ func New(cfg Config) (*Effects, error) {
 		conversation:          cfg.Conversation,
 		runState:              cfg.State,
 		captureMaintenance:    cfg.CaptureMaintenance,
-		runProgress:           cfg.RunProgress,
 		executorCheckpoints:   cfg.ExecutorCheckpoints,
 		executionTrees:        cfg.ExecutionTrees,
 		childRunStarts:        cfg.ChildRunStarts,

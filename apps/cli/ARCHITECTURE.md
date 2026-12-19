@@ -188,6 +188,6 @@ delivery failure, inspect the original command and resulting Session through
 the Runtime binding. For terminal input, resize and restoration, drive the
 [standalone binary through a PTY](terminal_pty_test.go) and check the resulting
 interaction and terminal modes. To target a newly displayed review, use
-[Oolong's acknowledged repaint and pointer capture](internal/delivery/terminal/review_shortcut_integration_test.go)
+[Oolong's acknowledged repaint and pointer capture](internal/delivery/terminal/shortcut_integration_test.go)
 with the same Runtime. A PTY can read the last byte of a frame before the
 terminal event loop has committed its hit map.

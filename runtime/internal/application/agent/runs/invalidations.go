@@ -35,10 +35,10 @@ func newRunPublications(
 
 func (r *runPublications) nowUTC() time.Time { return r.now().UTC() }
 
-func (r *runPublications) event(runID identity.RunID, segmentID identity.SegmentID, reduced reduction) Event {
+func (r *runPublications) event(runID identity.RunID, segmentID identity.SegmentID, payload ProjectionEvent) Event {
 	return Event{
 		RunID: runID, SegmentID: segmentID,
-		Timestamp: r.nowUTC(), Payload: reduced.Event,
+		Timestamp: r.nowUTC(), Payload: payload,
 	}
 }
 

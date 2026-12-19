@@ -10,14 +10,15 @@ With `oolong/ui` v0.38.3, the writer can finish a frame before the scene
 commits its hit map. A PTY can then see the complete frame and click a
 control while the scene has withdrawn its input geometry. The click is
 discarded even when the writer proves that exact frame had reached the
-terminal before input arrived. This affected review shortcuts and clearing
-transcript search.
+terminal before input arrived. This affected opening review forms, finding
+text in the reader and clearing transcript search.
 
-Exercise newly displayed review targets with the acknowledged Oolong host
-and the real Runtime. Keep physical mouse input through the standalone PTY
-for terminal reporting and routing. Recheck both interactions when Oolong
-can bind input to a completed frame during admission without routing
-uncertain clicks to a different frame.
+Exercise these newly displayed mouse targets with the acknowledged Oolong
+host and the real Runtime. The standalone PTY exercises their keyboard
+shortcuts and still sends physical clicks to select reader rows and jump
+between search results. Restore immediate PTY clicks on the affected
+controls when Oolong can bind input to a completed frame during admission
+without routing uncertain clicks to a different frame.
 
 ## MCP Go SDK fork
 

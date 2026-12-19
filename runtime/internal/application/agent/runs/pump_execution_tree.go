@@ -8,19 +8,11 @@ import (
 )
 
 func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
-	if err := tree.Update.Validate(); err != nil {
+	if err := tree.validateFor(s.routes.root.runID); err != nil {
 		return err
 	}
 	if err := s.bindTreeRoot(tree.Update); err != nil {
 		return err
-	}
-	for _, acceptance := range tree.InputAcceptances {
-		if err := tree.Update.validateSteerAcceptance(acceptance); err != nil {
-			return err
-		}
-		if acceptance.RunID != s.routes.root.runID {
-			return errors.New("runs: foreign steer acceptance")
-		}
 	}
 	commit := ExecutionTreeCommit{Update: tree.Update, Context: tree.Context, InputAcceptances: tree.InputAcceptances}
 	children, startedRoutes, err := s.stageChildPublications(tree.Children, &commit)
@@ -31,6 +23,9 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 	if err != nil {
 		return err
 	}
+	if err := commit.validatePublications(); err != nil {
+		return err
+	}
 	write := func() error { return s.segments.publications.events.CommitExecutionTree(s.ownerCtx, commit) }
 	if err := commitRunBoundary(s.ownerCtx, s.spec.SessionID, s.spec.RunID, write, commit.durability()); err != nil {
 		return err
@@ -39,7 +34,7 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 		return err
 	}
 	for _, projected := range projections {
-		if err := s.publishTreeProjection(projected); err != nil {
+		if err := s.publisher.publishCommitted(projected); err != nil {
 			return err
 		}
 	}
@@ -48,13 +43,13 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 
 func (s *segmentPump) bindTreeRoot(update ExecutionTreeUpdate) error {
 	if s.routes.root.member.MemberID == "" {
-		member := ExecutorMember{MemberID: update.Head.RootID}
+		member := ExecutorMember{MemberID: update.head.RootID}
 		route, err := s.routes.resolve(member)
 		if err != nil || route != s.routes.root {
 			return errors.Join(errors.New("runs: tree activation has no product root"), err)
 		}
 	}
-	if update.Head.SessionID != s.spec.SessionID || update.Head.RootID != s.routes.root.member.MemberID {
+	if update.head.SessionID != s.spec.SessionID || update.head.RootID != s.routes.root.member.MemberID {
 		return fmt.Errorf("runs: foreign execution tree")
 	}
 	return nil
@@ -103,8 +98,8 @@ func (s *segmentPump) stageChildPublications(publications []ChildRunPublication,
 	return children, startedRoutes, nil
 }
 
-func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[string]*executorRoute, commit *ExecutionTreeCommit) ([]routedTreeProjection, error) {
-	var projections []routedTreeProjection
+func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[string]*executorRoute, commit *ExecutionTreeCommit) ([]routedProjection, error) {
+	var projections []routedProjection
 	staged := make(map[*executorRoute]*reducer)
 	unfinishedChildren := s.routes.unfinishedCount() - 1 + len(startedRoutes)
 	for _, event := range facts {
@@ -125,31 +120,25 @@ func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[st
 		if err != nil {
 			return nil, err
 		}
-		var eventCommit EventCommit
-		if engineEventEndsSegment(fact) {
-			eventCommit, err = combineTerminalEventCommit(batch)
-		} else {
-			eventCommit, err = combineAuthoritativeCommit(route, s.spec.SessionID, batch)
-		}
-		if err != nil {
+		projected := routedProjection{route: route, next: candidate, reduction: batch}
+		if err := s.publisher.prepareFact(projected, cancellation, commit.Events); err != nil {
 			return nil, err
 		}
-		if eventCommit.State == StateTerminalize {
-			eventCommit.cancellation = cancellation
+		if projected.commit == nil {
+			return nil, fmt.Errorf("runs: tree settlement %T has no durable projection", fact)
+		}
+		if projected.commit.EndsRun() {
 			if route == s.routes.root {
 				if unfinishedChildren != 0 {
 					return nil, errors.New("runs: root terminal precedes child terminals")
 				}
-				eventCommit.ObsoleteCheckpointRootID = commit.Update.Head.RootID
 			} else {
 				unfinishedChildren--
 			}
-			s.publisher.bindTerminalCancellation(&eventCommit)
 		}
-		s.owner.bindChildCancellationReceipt(&eventCommit, commit.Events)
-		commit.Events = append(commit.Events, eventCommit)
+		commit.Events = append(commit.Events, *projected.commit)
 		staged[route] = candidate
-		projections = append(projections, routedTreeProjection{route, candidate, batch, cancellation})
+		projections = append(projections, projected)
 	}
 	return projections, nil
 }
@@ -190,42 +179,10 @@ func (s *segmentPump) settleChildStarts(children []*managedChildStart, startedRo
 		}
 		managed.outcome = ChildRunStarted
 		s.segments.activatePreparedChild(s.spec, s.routes, prepared)
-		for _, reduced := range prepared.batch.events {
+		for _, reduced := range prepared.events {
 			if err := s.publisher.append(prepared.route, reduced); err != nil {
 				return err
 			}
-		}
-	}
-	return nil
-}
-
-type routedTreeProjection struct {
-	route        *executorRoute
-	reducer      *reducer
-	batch        reductionBatch
-	cancellation CancellationID
-}
-
-func (s *segmentPump) publishTreeProjection(projected routedTreeProjection) error {
-	projected.route.reducer = projected.reducer
-	for _, reduced := range projected.batch.events {
-		if reduced.Commit != nil && reduced.Commit.State == StateTerminalize {
-			projected.route.boundary = boundaryTerminal
-			s.owner.recordTerminalRun(*reduced.Commit.Run, projected.cancellation)
-			s.segments.publications.publishRunMoved(s.spec.SessionID, projected.route.runID)
-			if reduced.Commit.ChargesGoal() {
-				s.segments.publications.publishGoalMoved(s.spec.SessionID)
-			}
-		}
-	}
-	for _, reduced := range projected.batch.events {
-		if reduced.Commit != nil {
-			for _, write := range reduced.Commit.Items {
-				s.owner.recordChildCancellationItem(projected.route.runID, write.Item())
-			}
-		}
-		if err := s.publisher.append(projected.route, reduced); err != nil {
-			return err
 		}
 	}
 	return nil

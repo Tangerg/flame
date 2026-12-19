@@ -29,8 +29,7 @@ func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) erro
 		e.applyToolInvocations,
 		e.applyConversation,
 		e.applyModelInvocations,
-		e.applyProgress,
-		e.applyState,
+		e.applyRun,
 		recordChildCancellation,
 		e.recordRunCommit,
 	} {
@@ -42,7 +41,7 @@ func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) erro
 }
 
 func (e *Effects) closeTerminalConversation(ctx context.Context, commit runs.EventCommit) (runs.EventCommit, error) {
-	if commit.State != runs.StateTerminalize || !commit.Run.Lineage().IsRoot() {
+	if !commit.EndsRun() || !commit.Run.Lineage().IsRoot() {
 		return commit, nil
 	}
 	messages, err := e.conversation.Read(ctx, commit.SessionID)
@@ -95,7 +94,7 @@ func recordChildCancellation(ctx context.Context, commit runs.EventCommit) error
 }
 
 func (e *Effects) recordRunCommit(ctx context.Context, commit runs.EventCommit) error {
-	if commit.State != runs.StateUnchanged || commit.CommitID.IsZero() {
+	if commit.CommitID.IsZero() || commit.Run != nil {
 		return nil
 	}
 	if err := e.runState.RecordRunCommit(ctx, commit.SessionID, commit.RunID, commit.SegmentID, commit.CommitID); err != nil {
@@ -122,16 +121,6 @@ func (e *Effects) applyToolInvocations(ctx context.Context, commit runs.EventCom
 	return nil
 }
 
-func (e *Effects) applyProgress(ctx context.Context, commit runs.EventCommit) error {
-	if commit.Progress == nil {
-		return nil
-	}
-	if err := e.runProgress.UpdateProgress(ctx, *commit.Progress); err != nil {
-		return fmt.Errorf("segment: update Run progress: %w", err)
-	}
-	return nil
-}
-
 func (e *Effects) writeItem(ctx context.Context, write runs.ItemWrite) error {
 	if settlement, ok := write.Settlement(); ok {
 		return e.transcript.SettleItem(ctx, settlement)
@@ -139,51 +128,60 @@ func (e *Effects) writeItem(ctx context.Context, write runs.ItemWrite) error {
 	return e.transcript.AppendItem(ctx, write.Item())
 }
 
-func (e *Effects) applyState(ctx context.Context, commit runs.EventCommit) error {
-	if commit.State == runs.StateUnchanged {
+func (e *Effects) applyRun(ctx context.Context, commit runs.EventCommit) error {
+	if commit.Run == nil {
 		return nil
 	}
-	switch commit.State {
-	case runs.StateSuspend:
+	switch commit.Run.State() {
+	case run.Running:
+		if err := e.runState.UpdateProgress(ctx, *commit.Run, commit.CommitID); err != nil {
+			return fmt.Errorf("segment: update Run progress: %w", err)
+		}
+		return nil
+	case run.Waiting:
 		return e.runState.Suspend(ctx, *commit.Run, commit.SegmentID, commit.CommitID)
-	case runs.StateTerminalize:
-		finished, err := e.finishedRun(ctx, *commit.Run)
-		if err != nil {
-			return err
-		}
-		if err := e.runState.TerminalizeEvent(ctx, finished, commit.SegmentID, commit.CommitID, commit.WinningCancellationKey()); err != nil {
-			return err
-		}
-		if err := commit.RecordRootCancellation(ctx, finished); err != nil {
-			return fmt.Errorf("segment: record confirmed root cancellation: %w", err)
-		}
-		if finished.Lineage().IsChild() {
-			return nil
-		}
-		if ending, ok := finished.Ending(); ok && ending.Outcome() == runoutcome.Completed {
-			if err := e.captureMaintenance(ctx, finished.SessionID(), finished.ID()); err != nil {
-				return fmt.Errorf("segment: capture completed Run maintenance: %w", err)
-			}
-		}
-		if err := e.acceptedContinuations.Delete(ctx, finished.ID()); err != nil {
-			return err
-		}
-		if commit.ObsoleteCheckpointRootID == "" {
-			return nil
-		}
-		if err := e.executorCheckpoints.DeleteCheckpoints(ctx, commit.SessionID, []string{commit.ObsoleteCheckpointRootID}); err != nil {
-			return fmt.Errorf("segment: delete terminal executor checkpoint %q: %w", commit.ObsoleteCheckpointRootID, err)
-		}
-		if err := e.interrupts.Delete(ctx, commit.RunID); err != nil {
-			return fmt.Errorf("segment: delete terminal interrupt for root Run %q: %w", commit.RunID, err)
-		}
-		if err := e.childRunStarts.DeleteSession(ctx, commit.SessionID); err != nil {
-			return fmt.Errorf("segment: delete terminal child Run start reservations: %w", err)
-		}
-		return nil
+	case run.Finished:
+		return e.terminalize(ctx, commit)
 	default:
-		return fmt.Errorf("segment: unknown run state change %q", commit.State)
+		return fmt.Errorf("segment: unknown Run state %q", commit.Run.State())
 	}
+}
+
+func (e *Effects) terminalize(ctx context.Context, commit runs.EventCommit) error {
+	finished, err := e.finishedRun(ctx, *commit.Run)
+	if err != nil {
+		return err
+	}
+	if err := e.runState.TerminalizeEvent(ctx, finished, commit.SegmentID, commit.CommitID, commit.WinningCancellationKey()); err != nil {
+		return err
+	}
+	if err := commit.RecordRootCancellation(ctx, finished); err != nil {
+		return fmt.Errorf("segment: record confirmed root cancellation: %w", err)
+	}
+	if finished.Lineage().IsChild() {
+		return nil
+	}
+	if ending, ok := finished.Ending(); ok && ending.Outcome() == runoutcome.Completed {
+		if err := e.captureMaintenance(ctx, finished.SessionID(), finished.ID()); err != nil {
+			return fmt.Errorf("segment: capture completed Run maintenance: %w", err)
+		}
+	}
+	if err := e.acceptedContinuations.Delete(ctx, finished.ID()); err != nil {
+		return err
+	}
+	if commit.ObsoleteCheckpointRootID == "" {
+		return nil
+	}
+	if err := e.executorCheckpoints.DeleteCheckpoints(ctx, commit.SessionID, []string{commit.ObsoleteCheckpointRootID}); err != nil {
+		return fmt.Errorf("segment: delete terminal executor checkpoint %q: %w", commit.ObsoleteCheckpointRootID, err)
+	}
+	if err := e.interrupts.Delete(ctx, commit.RunID); err != nil {
+		return fmt.Errorf("segment: delete terminal interrupt for root Run %q: %w", commit.RunID, err)
+	}
+	if err := e.childRunStarts.DeleteSession(ctx, commit.SessionID); err != nil {
+		return fmt.Errorf("segment: delete terminal child Run start reservations: %w", err)
+	}
+	return nil
 }
 
 func (e *Effects) finishedRun(ctx context.Context, record run.Run) (run.Run, error) {
