@@ -1,7 +1,7 @@
 import type { JSONRPC_VERSION, RpcId, RpcMessage } from "./rpcMessage";
 import type { WireMethodName } from "@flame/runtime-client/methods";
 
-export const RUNTIME_SUBSCRIBE_METHOD = "runtime.subscribe" satisfies WireMethodName;
+export const RUNTIME_WATCH_METHOD = "runtime.watch" satisfies WireMethodName;
 
 export interface TransportRequest {
   jsonrpc: typeof JSONRPC_VERSION;
@@ -37,13 +37,15 @@ export type TransportEvent =
     };
 
 export interface Transport {
+  readonly needsDiscovery?: boolean;
   send(msg: TransportRequest, signal?: AbortSignal, options?: TransportSendOptions): Promise<void>;
   recv(): AsyncIterable<TransportEvent>;
   close(): Promise<void>;
 }
 
 export interface TransportSendOptions {
+  // Observers settle each notification before the next frame or EOF.
+  awaitConsumption?: boolean;
   idempotencyKey?: string;
-  idempotencyNamespace?: string;
-  lastEventId?: string;
+  scope?: string;
 }

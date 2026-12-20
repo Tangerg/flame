@@ -26,7 +26,7 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 	var withheld atomic.Int64
 	r := poMCPOpenWithHostFault(t, cfg, func(next hostEndpoint) hostEndpoint {
 		return hostEndpointFunc(func(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
-			if unavailable.Load() && invocation.Member() == "runtime.discover" {
+			if unavailable.Load() && invocation.Member() == "runtime.describe" {
 				withheld.Add(1)
 				return framevalue.JSON{}, errors.New("Runtime discovery is unavailable")
 			}
@@ -48,7 +48,6 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 	unavailable.Store(true)
 	command := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{
 		IdempotencyKey: "trigger-without-runtime-discovery",
-		RequestMeta:    protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 	})
 	if withheld.Load() != 1 || command.Failure == nil && command.Value.(*protocol.CallPluginResponse).Failure == nil {
 		t.Fatalf("manual dispatch accepted without Runtime discovery: calls=%d result=%+v", withheld.Load(), command)

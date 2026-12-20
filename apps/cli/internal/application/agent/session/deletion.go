@@ -27,31 +27,47 @@ type deletionSettlement struct {
 	cleanup error
 }
 
-func Delete(
-	ctx context.Context,
-	runtime deletionRuntime,
-	store *workbench.Store,
-	sessionID string,
-	policy mutation.ReplayPolicy,
-) (ConfirmedDeletion, error) {
+func DeleteCurrent(ctx context.Context, runtime deletionRuntime, store *workbench.Store, sessionID string, policy mutation.ReplayPolicy) (ConfirmedDeletion, error) {
 	if store == nil {
 		return ConfirmedDeletion{}, workbench.ErrUnavailable
 	}
 	if err := protocol.ValidateSessionID(sessionID); err != nil {
 		return ConfirmedDeletion{}, err
 	}
+	if pending, exists := store.PendingSessionDeletion(sessionID); exists {
+		return finishDelete(ctx, runtime, store, pending, policy)
+	}
+	current, err := runtime.GetSession(ctx, sessionID)
+	if err != nil {
+		if errors.Is(err, conversation.ErrSessionNotFound) {
+			return ConfirmedDeletion{LocalCleanupError: store.RetireSessionState(sessionID)}, nil
+		}
+		return ConfirmedDeletion{}, err
+	}
+	return Delete(ctx, runtime, store, current.Session, policy)
+}
+
+func Delete(ctx context.Context, runtime deletionRuntime, store *workbench.Store, reviewed conversation.Session, policy mutation.ReplayPolicy) (ConfirmedDeletion, error) {
+	if store == nil {
+		return ConfirmedDeletion{}, workbench.ErrUnavailable
+	}
+	sessionID := reviewed.ID
 	pending, exists := store.PendingSessionDeletion(sessionID)
 	if !exists {
 		replayGuard, err := policy.NewGuard()
 		if err != nil {
 			return ConfirmedDeletion{}, err
 		}
-		request := conversation.DeleteSession{CommandID: mutation.NewCommandID(), SessionID: sessionID}
+		request := reviewed.Deletion(mutation.NewCommandID())
 		pending, err = store.StageSessionDeletion(request, replayGuard)
 		if err != nil {
 			return ConfirmedDeletion{}, fmt.Errorf("stage session deletion: %w", err)
 		}
 	}
+	return finishDelete(ctx, runtime, store, pending, policy)
+}
+
+func finishDelete(ctx context.Context, runtime deletionRuntime, store *workbench.Store, pending workbench.PendingSessionDeletion, policy mutation.ReplayPolicy) (ConfirmedDeletion, error) {
 	settled := settlePendingDeletion(ctx, runtime, store, pending, policy, true)
 	switch settled.outcome {
 	case mutation.Confirmed:
@@ -72,7 +88,7 @@ func settlePendingDeletion(
 	dispatch bool,
 ) (settled deletionSettlement) {
 	if dispatch && policy.Replayable(pending.Replay) {
-		settled.outcome, settled.failure = settleDeletion(ctx, runtime, store, pending.Request(), pending.Replay, policy)
+		settled.outcome, settled.failure = settleDeletion(ctx, runtime, store, pending.DeleteSession, pending.Replay, policy)
 	} else {
 		settled.outcome, settled.failure = observeDeletion(ctx, runtime, pending.SessionID, pending.Replay, policy)
 	}

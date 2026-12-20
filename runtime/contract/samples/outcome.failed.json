@@ -1,7 +1,9 @@
 {
-  "type": "failed",
-  "error": {
-    "type": "provider_unavailable",
-    "detail": "anthropic returned 503 after 3 attempts"
+  "kind": "failed",
+  "unresolved": [],
+  "problem": {
+    "code": "provider_unavailable",
+    "message": "anthropic returned 503 after 3 attempts",
+    "recovery": "review"
   }
 }

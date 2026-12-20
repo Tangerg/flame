@@ -17,7 +17,7 @@ import type {
   MethodInputs,
 } from "../../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { operationBinding } from "@/features/plugins/adapters/packages";
-import { useRuntimeFixture } from "./fixture";
+import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 import { nextRuntimeEvent, watchRuntimeEvents, within } from "./observation";
 import { faultUnaryResponse } from "./transportFaults";
@@ -53,18 +53,23 @@ describe("Memory commands over Runtime HTTP", () => {
             if (headers.get(HTTP_HEADERS.method) !== "plugins.call") return fetch(url, init);
             const { params } = JSON.parse(String(init?.body)) as { params: CallPluginRequest };
             if (params.route.method !== METHODS.add) return fetch(url, init);
-            const key = headers.get(HTTP_HEADERS.idempotencyKey)!;
+            const key = rpcCommandKey(init?.body)!;
             delivered.push(key);
             const response = await fetch(url, init);
             if (delivered.length !== 1) return response;
-            const reply = (await response.clone().json()) as { result?: CallPluginResponse };
-            if (!reply.result?.output) {
+            const reply = (await response.clone().json()) as {
+              result?: { value: CallPluginResponse };
+            };
+            if (!reply.result?.value?.output) {
               committed.reject(
                 new Error(`Runtime did not save the original Memory: ${JSON.stringify(reply)}`),
               );
               return response;
             }
-            committed.resolve({ key, result: JSON.parse(reply.result.output) as AddV3Output });
+            committed.resolve({
+              key,
+              result: JSON.parse(reply.result.value.output) as AddV3Output,
+            });
             await withdrawReply.promise;
             throw new TypeError("injected loss of the original Memory response");
           },
@@ -97,7 +102,7 @@ describe("Memory commands over Runtime HTTP", () => {
         throw new Error("the replacement client lost the original command");
       expect(pending).toMatchObject({ method: METHODS.add, idempotencyKey: original.key });
       const retained = await second.runtime.plugins.getCommand({
-        namespace: fixture.negotiated.limits.idempotency.namespace,
+        namespace: fixture.negotiated.scope,
         key: original.key,
       });
       expect(second.runtime.plugins.commands()[0]?.binding).toEqual(retained.route);
@@ -184,12 +189,15 @@ describe("Memory commands over Runtime HTTP", () => {
       await expect(view.submit(METHODS.add, project)).resolves.toEqual({ changed: false, item });
       await changed();
       const marker = await fixture.client.sessions.create({
-        workspace: { path: cwd },
+        workspaceId: await fixture.resolveWorkspaceId(cwd),
         title: "After duplicate save",
       });
       expect(await within(events.next(), "change after duplicate save")).toMatchObject({
         done: false,
-        value: { type: "sessions.changed", sessionIds: expect.arrayContaining([marker.id]) },
+        value: {
+          type: "sessions.changed",
+          sessionIds: expect.arrayContaining([marker.card.session.id]),
+        },
       });
 
       const user = await view.submit(METHODS.add, { scope: "user", cwd: "", content: "User fact" });

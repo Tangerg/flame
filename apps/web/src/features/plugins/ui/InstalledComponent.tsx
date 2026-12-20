@@ -57,12 +57,8 @@ import {
   useNotifications,
   type NotificationAccess,
 } from "@/features/notifications/public/notifier";
-import { type FlameClient } from "@flame/runtime-client";
-import {
-  type ComponentScope,
-  type PluginClientComponent,
-  type PluginOperationBinding,
-} from "@flame/runtime-client/wire";
+import { type FlameClient, pluginSource, type PluginOperationBinding } from "@flame/runtime-client";
+import { type ComponentScope, type PluginClientComponent } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
@@ -316,25 +312,21 @@ function captureViews(
       ) => {
         signal.throwIfAborted();
         if (!material) throw new Error("A related view requires a workspace material.");
-        const requirements = await owner.runtime.plugins.resolveRequirements(
-          {
-            installationId: owner.binding.installationId,
-            digest: owner.binding.digest,
-            contribution: owner.binding.contribution,
-          },
+        const requirements = await owner.runtime.plugins.resolve(
+          { kind: "requirements", owner: await pluginSource(owner.binding) },
           signal,
         );
         signal.throwIfAborted();
-        const provider = requirements.data
+        const provider = requirements.requirements
           .find((entry) => entry.id === dependency)
           ?.bindings.find((binding) => binding.installationId === installationId);
-        if (!provider)
+        if (!requirements.ready || !provider)
           throw new Error("A related view requires a currently admitted plugin dependency.");
         const matches = lookupExtensionPoint(WORKSPACE_VIEW).filter(
           (entry) =>
             entry.material === material &&
             entry.release?.installationId === installationId &&
-            entry.release.digest === provider.digest,
+            entry.release.digest === provider.release,
         );
         if (matches.length !== 1)
           throw new Error("The selected provider must offer exactly one matching workspace view.");
@@ -384,11 +376,15 @@ class ComponentInstance {
       toolResult: this.sources.toolResult,
       composer: this.sources.composer ? captureComposer(this.sources.composer, signal) : undefined,
       interaction:
-        this.sources.toolResult && this.sources.submitInput
+        this.sources.toolResult && this.sources.sessionId && this.sources.submitInput
           ? captureToolInteraction(
               this.sources.runtime,
               this.sources.submitInput,
-              { runId: this.sources.toolResult.runId, itemId: this.sources.toolResult.id },
+              {
+                sessionId: this.sources.sessionId,
+                runId: this.sources.toolResult.runId,
+                itemId: this.sources.toolResult.id,
+              },
               signal,
               track,
             )
@@ -911,7 +907,15 @@ export function InstalledToolResultComponent({
   ...props
 }: InstalledComponentProps & { toolResult: CapturedToolResult }) {
   const submitInput = useSubmitCapturedAgentInput();
-  return <RenderingComponent {...props} toolResult={toolResult} submitInput={submitInput} />;
+  const sessionId = useActiveSessionId();
+  return (
+    <RenderingComponent
+      {...props}
+      sessionId={sessionId ?? undefined}
+      toolResult={toolResult}
+      submitInput={submitInput}
+    />
+  );
 }
 
 export function InstalledSessionActionComponent({

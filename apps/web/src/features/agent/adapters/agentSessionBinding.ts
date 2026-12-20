@@ -74,8 +74,6 @@ export function bindAgentSession(
     isCanceled: () => disposed,
     readEpoch: () => store().sessions[sessionId]?.viewEpoch ?? 0n,
     applyEvents: (events) => store().applyRunEvents(sessionId, events),
-    readRunSnapshot: (runId, signal) => client().runs.get(runId, signal),
-    applyRunSnapshot: (run) => store().applyRunSnapshot(sessionId, run),
     reattach: createRunStreamReattach(agentAccess, {
       sessionId,
       client,
@@ -88,7 +86,9 @@ export function bindAgentSession(
         }).then(() => undefined),
     }),
     onSynchronizationFailed: reportSynchronizationFailure,
-    onIdle: () => projectionSynchronization.liveStreamSettled(),
+    onIdle: () => {
+      void projectionSynchronization.request();
+    },
   });
 
   let openingSynchronization = true;
@@ -263,24 +263,21 @@ export function bindAgentSession(
       markInteracted: () => {
         interacted = true;
       },
-      readTarget: (runId) => {
-        const entry = store().sessions[sessionId];
-        const run = entry?.view.runsById.get(runId);
-        return entry && run
-          ? {
-              terminal: run.status === "finished",
-              viewEpoch: entry.viewEpoch,
-              viewRevision: entry.viewRevision,
-            }
-          : null;
+      readHistory: (runId) => {
+        const view = store().sessions[sessionId]?.view;
+        const run = view?.runsById.get(runId);
+        return run && run.status !== "finished" ? (view?.historyId ?? null) : null;
       },
-      execute: (runId) => admittedClient().runs.cancel(asRunId(runId)),
-      commitIfCurrent: (response, target) =>
-        store().commitCancelResponse(
-          sessionId,
-          { viewEpoch: target.viewEpoch, viewRevision: target.viewRevision },
-          response,
-        ),
+      execute: async (runId, historyId) => {
+        const runtime = admittedClient();
+        const target = { sessionId, historyId, runId };
+        const { run } = await runtime.runs.get(target);
+        if (run.status === "finished" || run.stopping) return;
+        const action = run.actions.cancel;
+        if (!action.allowed || !action.condition) throw new Error(action.reason);
+        const receipt = await runtime.runs.cancel({ ...target, condition: action.condition.token });
+        if (receipt.runId !== runId) throw new Error("runtime canceled a different run");
+      },
       revalidateTerminal: (runId) => revalidateRunTermination(agentAccess, sessionId, runId),
       onSettled: async () => {
         observation?.abort();

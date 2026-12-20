@@ -28,7 +28,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	)
 	type scenario struct {
 		name         string
-		params       *protocol.GenerationParams
+		params       *protocol.RunOptions
 		refusedPhase string
 		lostResponse bool
 		outcome      runoutcome.Kind
@@ -114,7 +114,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	}, "observe-model-call")
 
 	for _, test := range []scenario{
-		{name: "provider refused before dispatch", params: &protocol.GenerationParams{Stop: []string{"end"}}, outcome: runoutcome.Failed},
+		{name: "provider refused before dispatch", params: &protocol.RunOptions{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}, outcome: runoutcome.Failed},
 		{name: "observer refused before continuation", refusedPhase: beforeCall, outcome: runoutcome.Failed},
 		{name: "generation observed", endpoint: protocol.ModelInvocationCompleted, outcome: runoutcome.Completed},
 		{name: "completion acknowledgement failed", refusedPhase: afterCall, endpoint: protocol.ModelInvocationCompleted, outcome: runoutcome.Failed},
@@ -127,17 +127,13 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-				SessionID: session.ID,
-				Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
-				Params:    test.params,
-			})
+			started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Answer the question."}}, test.params)
 			if err != nil {
 				t.Fatal(err)
 			}
-			waitForRunEvents(t, collectRunEvents(events), "observed model call to settle")
-			settled, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-			if err != nil || settled.Outcome == nil || settled.Outcome.Type != test.outcome {
+			awaitBoundary(t, events, "observed model call to settle")
+			settled, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			if err != nil || settled.Run.Outcome == nil || settled.Run.Outcome.Kind != test.outcome {
 				t.Fatalf("Run = %+v, %v, want %s", settled, err, test.outcome)
 			}
 			var wantSteps, wantAfter, wantUnresolved int
@@ -153,8 +149,8 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			if observedBefore, observedAfter, dispatched := before.Swap(0), after.Swap(0), generations.Swap(0); observedBefore != 1 || observedAfter != int32(wantAfter) || dispatched != int32(wantSteps) {
 				t.Fatalf("observer before=%d after=%d, upstream generations=%d", observedBefore, observedAfter, dispatched)
 			}
-			if len(settled.Outcome.UnresolvedEffects) != wantUnresolved || settled.Metrics.Steps != wantSteps {
-				t.Fatalf("observer changed execution evidence: %+v, metrics = %+v", settled.Outcome, settled.Metrics)
+			if len(settled.Run.Outcome.Unresolved) != wantUnresolved || settled.Steps != wantSteps {
+				t.Fatalf("observer changed execution evidence: %+v, metrics = %+v", settled.Run.Outcome, settled)
 			}
 			calls, err := runtime.api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})
 			if err != nil || len(calls.Data) != 1 {
@@ -185,21 +181,18 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		activateSessionTitles(runtime)
 		active.Store(new(scenario))
 		ctx := protocolLifecycleContext(t.Context())
-		if _, err := runtime.api.SetUtilityRole(ctx, protocol.UtilityRole{Provider: providerID, Model: modelID}); err != nil {
+		if _, err := selectModelRole(ctx, runtime.Endpoint(), protocol.RoleUtility, protocol.ModelChoice{Provider: providerID, Model: modelID}, "utility-title-selection"); err != nil {
 			t.Fatal(err)
 		}
 		session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID,
-			Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Ask for a title."}},
-		})
+		_, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Ask for a title."}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), "original model call to settle")
+		awaitBoundary(t, events, "original model call to settle")
 		if err := runtime.lifetime.runEffectTasks.Drain(ctx); err != nil {
 			t.Fatal(err)
 		}

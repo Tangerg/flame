@@ -5,27 +5,35 @@ import (
 	pathpkg "path"
 )
 
+// A path locates a workspace. Only the captured directory identity can bind it.
 type Workspace struct {
+	id   string
 	path string
 }
 
-func NewWorkspace(path string) (Workspace, error) {
-	if path == "" {
-		return Workspace{}, fmt.Errorf("%w: workspace is required", ErrInvalid)
+func NewWorkspace(id, path string) (Workspace, error) {
+	if id == "" {
+		return Workspace{}, fmt.Errorf("%w: workspace identity is required", ErrInvalid)
 	}
-	if !pathpkg.IsAbs(path) {
-		return Workspace{}, fmt.Errorf("%w: workspace path %q is not absolute", ErrInvalid, path)
+	if err := ValidateWorkspacePath(path); err != nil {
+		return Workspace{}, err
 	}
-	if clean := pathpkg.Clean(path); clean != path {
-		return Workspace{}, fmt.Errorf("%w: workspace path %q is not canonical (want %q)", ErrInvalid, path, clean)
-	}
-	return Workspace{path: path}, nil
+	return Workspace{id: id, path: path}, nil
 }
 
+func ValidateWorkspacePath(path string) error {
+	if !pathpkg.IsAbs(path) || pathpkg.Clean(path) != path {
+		return fmt.Errorf("%w: workspace path %q must be absolute and canonical", ErrInvalid, path)
+	}
+	return nil
+}
+
+func (w Workspace) Empty() bool  { return w.id == "" }
+func (w Workspace) ID() string   { return w.id }
 func (w Workspace) Path() string { return w.path }
 
 func (w Workspace) Validate() error {
-	if w.path == "" {
+	if w.id == "" {
 		return fmt.Errorf("%w: workspace is required", ErrInvalid)
 	}
 	return nil

@@ -17,7 +17,7 @@ func (s *Handler) ListAgentDocs(ctx context.Context, in protocol.WorkspaceQuery)
 	for _, doc := range docs {
 		scope, ok := presentAgentDocScope(doc.Scope)
 		if !ok {
-			return nil, fmt.Errorf("agentDocs.list: unsupported document scope %q", doc.Scope)
+			return nil, fmt.Errorf("guidance.list: unsupported document scope %q", doc.Scope)
 		}
 		out = append(out, protocol.AgentDoc{Path: doc.Path, Scope: scope})
 	}

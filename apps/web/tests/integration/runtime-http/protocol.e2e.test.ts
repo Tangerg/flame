@@ -21,6 +21,7 @@ import {
   mutationSettlementIsUnknown,
 } from "@flame/runtime-client";
 import {
+  HTTP_ENDPOINTS,
   HTTP_HEADERS,
   MAXIMUM_IDEMPOTENCY_KEY_CHARACTERS,
   NOTIFICATIONS_RUNTIME_EVENT,
@@ -46,19 +47,81 @@ import { MemoryMutationStorage } from "./mutationStorage";
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   const fixture = useRuntimeFixture("protocol", { packages: ["providers", "schedules"] });
 
+  it("checks public information before sending saved credentials to a different revision", async () => {
+    const paths: string[] = [];
+    const client = createFlameClient(
+      createHttpTransport({
+        baseUrl: fixture.baseUrl,
+        expectedRuntimeStore: fixture.negotiated.scope,
+        localToken: fixture.localToken,
+        async fetch(input, init) {
+          const path = new URL(String(input)).pathname;
+          paths.push(path);
+          const headers = new Headers(init?.headers);
+          expect(headers.has(HTTP_HEADERS.authorization)).toBe(false);
+          expect(headers.has(HTTP_HEADERS.scope)).toBe(false);
+          const response = await fetch(input, init);
+          const info = (await response.json()) as object;
+          return Response.json({ ...info, revision: "unknown" }, { headers: response.headers });
+        },
+      }),
+    );
+    onTestFinished(() => client.close());
+    await expect(client.sessions.list()).rejects.toBeInstanceOf(RpcProtocolError);
+    expect(paths).toEqual([HTTP_ENDPOINTS.info.path]);
+  });
+
+  it("recovers a staged upload through a second authenticated connection", async () => {
+    const config = {
+      baseUrl: fixture.baseUrl,
+      localToken: fixture.localToken,
+      expectedRuntimeStore: fixture.negotiated.scope,
+    };
+    const original = createHttpTransport(config);
+    const next = createHttpTransport(config);
+    onTestFinished(async () => {
+      await Promise.all([original.close(), next.close()]);
+    });
+    const upload = {
+      key: crypto.randomUUID(),
+      purpose: "restore" as const,
+      name: "trial ②.json",
+      mediaType: "application/json",
+      data: new TextEncoder().encode('{"title":"snapshot"}'),
+    };
+    const first = await original.stageContent(upload);
+    const retry = await next.stageContent(upload);
+    expect(retry).toEqual(first);
+    const lookup = await fixture.client.commands.get({ key: upload.key });
+    expect(lookup).toMatchObject({
+      state: "accepted",
+      outcome: "done",
+      receipt: first.receipt,
+      decision: first,
+    });
+    expect(
+      await fixture.client.commands.get({ key: upload.key, includeResult: false }),
+    ).not.toHaveProperty("decision");
+    expect(await next.readContent(first.value.ref)).toEqual(upload.data);
+    await expect(next.stageContent({ ...upload, purpose: "attachment" })).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
   it("keeps incoming notifications and ambiguous envelopes out of command delivery", async () => {
     const sessionIds = async () =>
-      (await fixture.client.sessions.list().autoPagingToArray()).map(({ id }) => id).sort();
+      (await fixture.client.sessions.list().autoPagingToArray())
+        .map(({ session: { id } }) => id)
+        .sort();
     const existing = await sessionIds();
     const method = "sessions.create";
     const title = "No session from this envelope";
-    const noContent = 204;
     const badRequest = 400;
     for (const params of [{ title }, { title, _meta: false }]) {
       const notification = JSON.stringify({ jsonrpc: JSONRPC_VERSION, method, params });
       const response = await fixture.postRPCDocument(notification);
-      expect(response.status).toBe(noContent);
-      await expect(response.text()).resolves.toBe("");
+      expect(response.status).toBe(badRequest);
+      await expect(response.json()).resolves.toMatchObject({ status: badRequest });
     }
 
     const call = JSON.stringify({
@@ -99,7 +162,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
 
   it("rejects a continuation in a complete provider catalog", async () => {
     const providers = await fixture.client.providers.list();
-    expect(providers.data.length).toBeGreaterThan(0);
+    expect(providers.items.length).toBeGreaterThan(0);
 
     const client = fixture.createRuntimeClient(async (input, init) => {
       const response = await fetch(input, init);
@@ -116,6 +179,31 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     }
   });
 
+  it("keeps a committed command unresolved if its receipt belongs to a different key", async () => {
+    const title = crypto.randomUUID();
+    const client = fixture.createRuntimeClient(async (input, init) => {
+      const response = await fetch(input, init);
+      const request = JSON.parse(String(init?.body)) as { method: string };
+      if (request.method !== "sessions.create") return response;
+      const reply = (await response.json()) as { result: { receipt: { key: string } } };
+      reply.result.receipt.key = crypto.randomUUID();
+      return Response.json(reply, { headers: response.headers });
+    });
+    try {
+      const command = client.sessions.create({ title });
+      const failure = await command.catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(RpcProtocolError);
+      expect(mutationSettlementIsUnknown(failure)).toBe(true);
+      const [created] = await sessionsTitled(title);
+      expect(created).toBeDefined();
+      await fixture.client.sessions.delete(
+        await fixture.deletionTarget(asSessionId(created!.session.id)),
+      );
+    } finally {
+      await client.close();
+    }
+  });
+
   it("rejects a mismatched unary reply without settling the request it names", async () => {
     const first = await fixture.client.sessions.create({ title: "Mismatched reply origin" });
     const second = await fixture.client.sessions.create({ title: "Matching reply origin" });
@@ -127,7 +215,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         id: string;
         params: { sessionId: string };
       };
-      if (request.params.sessionId === second.id) {
+      if (request.params.sessionId === second.card.session.id) {
         matchingId.resolve(request.id);
         await releaseMatchingReply.promise;
         return response;
@@ -139,26 +227,30 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       });
     });
     try {
-      const mismatched = client.sessions.get(asSessionId(first.id));
-      const matching = client.sessions.get(asSessionId(second.id));
+      const mismatched = client.sessions.get(asSessionId(first.card.session.id));
+      const matching = client.sessions.get(asSessionId(second.card.session.id));
       await Promise.all([
         expect(within(mismatched, "the mismatched reply to be refused"))
           .rejects.toBeInstanceOf(RpcProtocolError)
           .finally(releaseMatchingReply.resolve),
         expect(within(matching, "the matching reply to settle")).resolves.toMatchObject({
-          id: second.id,
+          card: { session: { id: second.card.session.id } },
         }),
       ]);
     } finally {
       await client.close();
-      await fixture.client.sessions.delete(asSessionId(first.id));
-      await fixture.client.sessions.delete(asSessionId(second.id));
+      await fixture.client.sessions.delete(
+        await fixture.deletionTarget(asSessionId(first.card.session.id)),
+      );
+      await fixture.client.sessions.delete(
+        await fixture.deletionTarget(asSessionId(second.card.session.id)),
+      );
     }
   });
 
   it("rejects an undeclared field on a live unary RPC reply", async () => {
     const session = await fixture.client.sessions.create({ title: "Strict reply envelope" });
-    const sessionId = asSessionId(session.id);
+    const sessionId = asSessionId(session.card.session.id);
     let changeReply = true;
     const client = fixture.createRuntimeClient(async (input, init) => {
       const response = await fetch(input, init);
@@ -173,10 +265,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     });
     try {
       await expect(client.sessions.get(sessionId)).rejects.toBeInstanceOf(RpcProtocolError);
-      await expect(client.sessions.get(sessionId)).resolves.toMatchObject({ id: sessionId });
+      await expect(client.sessions.get(sessionId)).resolves.toEqual(session);
     } finally {
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   });
 
@@ -199,7 +291,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       });
     });
     try {
-      const failure = await client.runtime.discover().then(
+      const failure = await client.runtime.describe().then(
         () => {
           throw new Error("expected the HTTP request to be refused");
         },
@@ -212,8 +304,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         status: unsupportedMediaType,
       });
       expect(original.body).not.toHaveProperty("requestId");
-      await expect(client.runtime.discover()).resolves.toMatchObject({
-        protocolVersion: PROTOCOL_VERSION,
+      await expect(client.runtime.describe()).resolves.toMatchObject({
+        revision: PROTOCOL_VERSION,
+        scope: fixture.negotiated.scope,
       });
     } finally {
       await client.close();
@@ -225,48 +318,41 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     const liveness = await sidecar.liveness();
     const readiness = await sidecar.readiness();
     const info = await sidecar.info();
-    expect(liveness).toMatchObject({ status: "ok" });
-    expect(readiness).toMatchObject({ status: "ok" });
-    expect(info).toMatchObject({
-      protocolVersion: PROTOCOL_VERSION,
-      transport: "http",
-    });
-
-    const discovery = await fixture.client.runtime.discover();
-    expect([
-      info.server.instanceId,
-      liveness.instanceId,
-      readiness.instanceId,
-      fixture.serverInfo.instanceId,
-    ]).toEqual(Array(4).fill(discovery.serverInfo.instanceId));
-    expect(discovery.protocolVersion).toBe(PROTOCOL_VERSION);
-    expect(discovery.capabilities.limits.idempotency.namespace).toMatch(/^idp_[0-9a-f]{32}$/);
-    expect(discovery.capabilities.limits.idempotency.namespace).toBe(fixture.negotiated.limits.idempotency.namespace);
-    expect(discovery.capabilities.streamingMethods).toContain("runtime.subscribe");
+    expect(liveness).toEqual({ live: true });
+    expect(readiness).toEqual({ ready: true, state: "ready" });
+    const discovery = await fixture.client.runtime.describe();
+    expect(info).toEqual({ product: "flame", revision: PROTOCOL_VERSION, build: discovery.build });
+    expect(fixture.serverInfo.instanceId).toBe(discovery.instanceId);
+    expect(discovery.revision).toBe(PROTOCOL_VERSION);
+    expect(discovery.scope).toMatch(/^idp_[0-9a-f]{32}$/);
+    expect(discovery.scope).toBe(fixture.negotiated.scope);
+    expect(discovery.streamingMethods).toContain("runtime.watch");
 
     const { events } = await watchRuntimeEvents(fixture.client, { topics: ["sessions.changed"] });
 
     const created = await fixture.client.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "HTTP contract e2e",
     });
-    const sessionId = asSessionId(created.id);
-    expect(created.revision).toBe(1);
+    const sessionId = asSessionId(created.card.session.id);
+    expect(created.card.session.version.length).toBeGreaterThan(0);
     await collectSessionRuntimeEvents(events, ["sessions.changed"], sessionId);
 
     const fetched = await fixture.client.sessions.get(sessionId);
     expect(fetched).toEqual(created);
     const updated = await fixture.client.sessions.update({
       sessionId,
-      expectedRevision: created.revision,
+      version: created.card.session.version,
       title: "HTTP contract e2e updated",
     });
-    expect(updated.revision).toBe(created.revision + 1);
+    expect(updated.version).not.toBe(created.card.session.version);
 
     const listed = await fixture.client.sessions.list();
-    expect(listed.data.some((session) => session.id === created.id)).toBe(true);
+    expect(listed.items.some((session) => session.session.id === created.card.session.id)).toBe(
+      true,
+    );
 
-    await fixture.client.sessions.delete(sessionId);
+    await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     await expect(fixture.client.sessions.get(sessionId)).rejects.toSatisfy(
       (error: unknown) => error instanceof RpcError && error.data.type === "session_not_found",
     );
@@ -280,6 +366,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       reentered: Promise<void> | undefined;
     }>();
     const transport = createHttpTransport({
+      expectedRuntimeStore: fixture.negotiated.scope,
       baseUrl: fixture.baseUrl,
       localToken: fixture.localToken,
       async fetch(input, init) {
@@ -305,7 +392,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       transport.send({
         jsonrpc: JSONRPC_VERSION,
         id: "closing-send",
-        method: "runtime.discover",
+        method: "runtime.describe",
         params: {},
       }),
     ]);
@@ -328,6 +415,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     const controller = new AbortController();
     const bodyCanceled = Promise.withResolvers<unknown>();
     const transport = createHttpTransport({
+      expectedRuntimeStore: fixture.negotiated.scope,
       baseUrl: fixture.baseUrl,
       localToken: fixture.localToken,
       async fetch(input, init) {
@@ -362,7 +450,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         {
           jsonrpc: JSONRPC_VERSION,
           id: "abort-body",
-          method: "runtime.subscribe",
+          method: "runtime.watch",
           params: { topics: ["sessions.changed"] },
         },
         controller.signal,
@@ -446,17 +534,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     try {
       const subscription = await client.runtimeEvents.subscribe({ topics: ["sessions.changed"] });
       const events = subscription.events[Symbol.asyncIterator]();
-      createdIds.push((await fixture.client.sessions.create({ title: "Dropped invalidation" })).id);
+      createdIds.push(
+        (await fixture.client.sessions.create({ title: "Dropped invalidation" })).card.session.id,
+      );
       await within(dropped.promise, "the dropped Runtime frame");
       createdIds.push(
-        (await fixture.client.sessions.create({ title: "Following invalidation" })).id,
+        (await fixture.client.sessions.create({ title: "Following invalidation" })).card.session.id,
       );
       await expect(within(events.next(), "the sequence gap")).rejects.toBeInstanceOf(
         RpcProtocolError,
       );
     } finally {
       await client.close();
-      for (const id of createdIds) await fixture.client.sessions.delete(asSessionId(id));
+      for (const id of createdIds)
+        await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(id)));
     }
   });
 
@@ -465,14 +556,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     const first = await watchRuntimeEvents(fixture.client, { topics: [topic] });
     const second = await watchRuntimeEvents(fixture.client, { topics: [topic] });
     const session = await fixture.client.sessions.create({ title: "two independent observers" });
-    const change = await nextSingleSessionChange(first.events, topic, session.id);
+    const change = await nextSingleSessionChange(first.events, topic, session.card.session.id);
     if (change.type !== topic || !change.sessionIds) throw new Error("missing Session IDs");
     change.sessionIds.pop();
 
     const buffered = await observeRuntimeEvent(second.events, "same Session change", (event) =>
       event.sequence === change.sequence ? event : undefined,
     );
-    expect(buffered).toMatchObject({ type: topic, sessionIds: [session.id] });
+    expect(buffered).toMatchObject({ type: topic, sessionIds: [session.card.session.id] });
   });
 
   it("releases a component subscription when the initial read throws", async () => {
@@ -526,7 +617,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const subscription = await within(survivor, "remaining subscriber");
       const events = subscription.events[Symbol.asyncIterator]();
       const session = await fixture.client.sessions.create({ title: "shared event survivor" });
-      await collectSessionRuntimeEvents(events, request.topics, session.id);
+      await collectSessionRuntimeEvents(events, request.topics, session.card.session.id);
       await events.return?.();
 
       const replacement = await within(
@@ -558,7 +649,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         await collectSessionRuntimeEvents(
           witness.events[Symbol.asyncIterator](),
           request.topics,
-          session.id,
+          session.card.session.id,
         );
 
         if (stop === "abort") departing.abort();
@@ -586,7 +677,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       },
       {
         Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}`,
-        [HTTP_HEADERS.idempotencyKey]: "ambiguous-session-target",
+        commandKey: "ambiguous-session-target",
       },
     );
     try {
@@ -610,44 +701,72 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   });
 
   const sessionsTitled = async (title: string) =>
-    (await fixture.client.sessions.list().autoPagingToArray()).filter((session) => session.title === title);
+    (await fixture.client.sessions.list().autoPagingToArray()).filter(
+      (session) => session.session.title === title,
+    );
 
   const expectCreated = async (reply: Response, title: string) => {
     expect(reply.status).toBe(RPC_HTTP.callStatus);
     const persisted = await sessionsTitled(title);
     expect(persisted).toHaveLength(1);
-    const sessionId = asSessionId(persisted[0]!.id);
-    await expect(reply.json()).resolves.toMatchObject({ result: { id: sessionId, title } });
+    const sessionId = asSessionId(persisted[0]!.session.id);
+    await expect(reply.json()).resolves.toMatchObject({
+      result: {
+        state: "done",
+        receipt: { method: "sessions.create", scope: fixture.negotiated.scope },
+        value: { card: { session: { id: sessionId, title } } },
+      },
+    });
     onTestFinished(async () => {
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     });
     return sessionId;
   };
 
   it("rejects malformed command metadata before creating a Session", async () => {
     const title = "Admission " + crypto.randomUUID();
-    const key = { [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID() };
-    for (const headers of [
-      { [HTTP_HEADERS.idempotencyKey]: "" },
-      { ...key, [HTTP_HEADERS.idempotencyNamespace]: "" },
-    ]) {
+    const key = { commandKey: crypto.randomUUID() };
+    const malformed: Record<string, string>[] = [
+      { [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID() },
+      { ...key, [HTTP_HEADERS.scope]: "" },
+    ];
+    for (const headers of malformed) {
       const refused = await fixture.postRPC("sessions.create", { title }, headers);
       expect(refused.status).toBe(400);
       expect(refused.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.problemMediaType);
-      await expect(refused.json()).resolves.toMatchObject({ type: "urn:flame:transport:invalid_request" });
+      await expect(refused.json()).resolves.toMatchObject({
+        type: "urn:flame:transport:invalid_request",
+      });
     }
-    const stale = await fixture.postRPC("sessions.create", { title }, {
-      ...key,
-      [HTTP_HEADERS.idempotencyNamespace]: "idp_00000000000000000000000000000000",
-    });
-    expect(stale.status).toBe(RPC_HTTP.callStatus);
+    const stale = await fixture.postRPC(
+      "sessions.create",
+      { title },
+      {
+        ...key,
+        [HTTP_HEADERS.scope]: "idp_00000000000000000000000000000000",
+      },
+    );
+    expect(stale.status).toBe(409);
     await expect(stale.json()).resolves.toMatchObject({
-      error: { data: { problem: { type: "idempotency_store_mismatch" } } },
+      type: "urn:flame:transport:scope_mismatch",
     });
-    const empty = await fixture.postRPC("sessions.create", { title, _meta: { protocolVersion: "" } }, key);
+    const obsolete = await fixture.postRPC(
+      "sessions.create",
+      { title },
+      { ...key, [HTTP_HEADERS.revision]: "unsupported" },
+    );
+    expect(obsolete.status).toBe(409);
+    await expect(obsolete.json()).resolves.toMatchObject({
+      type: "urn:flame:transport:revision_mismatch",
+    });
+    const empty = await fixture.postRPC(
+      "sessions.create",
+      { title, _meta: { protocolVersion: "" } },
+      key,
+    );
     expect(empty.status).toBe(RPC_HTTP.callStatus);
     await expect(empty.json()).resolves.toMatchObject({
-      error: { data: { problem: { type: "invalid_protocol_version" } } },
+      error: { data: { problem: { type: "invalid_params" } } },
     });
     await expect(sessionsTitled(title)).resolves.toEqual([]);
 
@@ -657,10 +776,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
 
   it("defaults omitted metadata and export format but rejects an empty format", async () => {
     const title = "Session export defaults";
-    const sessionId = await expectCreated(await fixture.postRPC("sessions.create", { title }), title);
-    const omitted = await fixture.postRPC("sessions.export", { sessionId });
+    const sessionId = await expectCreated(
+      await fixture.postRPC("sessions.create", { title }, { commandKey: crypto.randomUUID() }),
+      title,
+    );
+    const omitted = await fixture.postRPC("history.export", { sessionId });
     await expect(omitted.json()).resolves.toMatchObject({ result: { format: "json" } });
-    const empty = await fixture.postRPC("sessions.export", { sessionId, format: "" });
+    const empty = await fixture.postRPC("history.export", { sessionId, format: "" });
     expect(empty.status).toBe(RPC_HTTP.callStatus);
     await expect(empty.json()).resolves.toMatchObject({
       error: { data: { problem: { type: "invalid_params", errors: [{ field: "format" }] } } },
@@ -668,14 +790,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   });
 
   it("admits the same idempotency key through dispatch and receipt lookup", async () => {
-    const namespace = fixture.negotiated.limits.idempotency.namespace;
+    const namespace = fixture.negotiated.scope;
     const lookup = (key: string, operation: GetRunAcceptanceRequest["operation"] = "start") =>
       fixture.postRPC("runs.getAcceptance", { namespace, key, operation });
+    const session = await fixture.client.sessions.create({ title: "Key admission" });
     const cancel = (key: string) =>
       fixture.postRPC(
         "runs.cancel",
-        { runId: asRunId(crypto.randomUUID()) },
-        { [HTTP_HEADERS.idempotencyKey]: key },
+        {
+          sessionId: session.card.session.id,
+          historyId: session.card.session.historyId,
+          runId: asRunId(crypto.randomUUID()),
+          condition: "unissued",
+        },
+        { commandKey: key },
       );
 
     const multibyteKey = "é".repeat(128);
@@ -695,14 +823,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       result: { type: "notRecorded" },
     });
     await expect((await cancel(portableKey)).json()).resolves.toMatchObject({
-      error: { data: { problem: { type: "run_not_found" } } },
+      error: { data: { problem: { type: "condition_stale" } } },
     });
     await expect((await lookup(portableKey)).json()).resolves.toMatchObject({
       result: { type: "notRecorded" },
     });
 
-    const session = await fixture.client.sessions.create({ title: "Key admission" });
     const transport = createHttpTransport({
+      expectedRuntimeStore: fixture.negotiated.scope,
       baseUrl: fixture.baseUrl,
       localToken: fixture.localToken,
     });
@@ -715,7 +843,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
           id: "key-admission",
           method: "runs.start",
           params: {
-            sessionId: session.id,
+            sessionId: session.card.session.id,
             input: [{ type: "text", text: gate.marker }],
           },
         },
@@ -730,7 +858,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       });
       if (receipt.type !== "accepted")
         throw new Error("the admitted Start has no recorded acceptance");
-      expect(receipt.sessionId).toBe(session.id);
+      expect(receipt.sessionId).toBe(session.card.session.id);
       expect(opening).toMatchObject({
         done: false,
         value: {
@@ -742,8 +870,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
           },
         },
       });
-      await expect((await lookup(portableKey, "resume")).json()).resolves.toMatchObject({
-        error: { data: { problem: { type: "idempotency_conflict" } } },
+      await expect((await lookup(portableKey, "respond")).json()).resolves.toMatchObject({
+        error: { data: { problem: { type: "key_conflict" } } },
       });
     } finally {
       gate.release.resolve();
@@ -781,7 +909,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         const response = await fixture.postRPC(
           "plugins.configure",
           { ...release, valueChanges: {}, serverChanges: {}, skillChanges: {}, ...changes },
-          { [HTTP_HEADERS.idempotencyKey]: key },
+          { commandKey: key },
         );
         expect(response.status).toBe(RPC_HTTP.callStatus);
         return response.json();
@@ -789,7 +917,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
 
       const invalid = await configure(changes);
       await expect(configure({ serverChanges: { schedules: "enable" } })).resolves.toMatchObject({
-        result: release,
+        result: { state: "done", receipt: { key }, value: release },
       });
       expect(invalid).toMatchObject({
         error: {
@@ -803,7 +931,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
 
   it("converges unary mutations across pre-admission and post-commit disconnects", async () => {
     const requestMeta = (): RequestMeta => ({
-      protocolVersion: PROTOCOL_VERSION,
       clientInfo: { name: "runtime-http-cutpoint-e2e", version: "1" },
       clientCapabilities: { features: {}, interruptTypes: ["approval", "question"] },
     });
@@ -822,18 +949,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         );
         try {
           const original = faultClient.sessions.create({
-            workspace: { path: fixture.root },
+            workspaceId: fixture.workspaceId,
             title: `HTTP ${cutpoint} replay`,
           });
           await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
           expect(fault.attempts()).toBe(1);
           const created = await original.retry();
-          createdIds.push(created.id);
+          createdIds.push(created.card.session.id);
           expect(fault.attempts()).toBe(2);
-          await expect(fixture.client.sessions.get(asSessionId(created.id))).resolves.toEqual(
-            created,
-          );
-          await nextSingleSessionChange(events, "sessions.changed", created.id);
+          await expect(
+            fixture.client.sessions.get(asSessionId(created.card.session.id)),
+          ).resolves.toEqual(created);
+          await nextSingleSessionChange(events, "sessions.changed", created.card.session.id);
         } finally {
           await faultClient.close();
         }
@@ -841,7 +968,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
 
       const sessions = await fixture.client.sessions.list().autoPagingToArray();
       for (const id of createdIds) {
-        expect(sessions.filter((session) => session.id === id)).toHaveLength(1);
+        expect(sessions.filter((session) => session.session.id === id)).toHaveLength(1);
       }
 
       const deletedId = createdIds.pop();
@@ -855,7 +982,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         },
       );
       try {
-        const original = faultClient.sessions.delete(asSessionId(deletedId));
+        const original = faultClient.sessions.delete(
+          await fixture.deletionTarget(asSessionId(deletedId)),
+        );
         await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
         expect(fault.attempts()).toBe(1);
         await original.retry();
@@ -868,21 +997,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         (error: unknown) => error instanceof RpcError && error.data.type === "session_not_found",
       );
     } finally {
-      for (const id of createdIds) await fixture.client.sessions.delete(asSessionId(id));
+      for (const id of createdIds)
+        await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(id)));
     }
   }, 30_000);
 
   it("starts a fresh identical command and recovers the original by its retained identity", async () => {
     const method = "sessions.create";
     const title = "Separate same-input Session commands";
-    const params = { workspace: { path: fixture.root }, title };
+    const params = { workspaceId: fixture.workspaceId, title };
     const mutationStorage = new MemoryMutationStorage();
     let clientName = "original-configuration-client";
     const options = {
       capabilities: () => fixture.negotiated,
       mutationStorage,
       requestMeta: (): RequestMeta => ({
-        protocolVersion: PROTOCOL_VERSION,
         clientInfo: { name: clientName, version: "1" },
       }),
     };
@@ -913,12 +1042,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       await expect(committed).rejects.toSatisfy(mutationSettlementIsUnknown);
       await original.close();
       const [accepted] = (await fixture.client.sessions.list().autoPagingToArray()).filter(
-        (session) => session.title === title,
+        (session) => session.session.title === title,
       );
       if (!accepted) throw new Error("the original Session was not committed");
 
       const fresh = cold.sessions.create(params);
-      await expect(fresh).resolves.not.toMatchObject({ id: accepted.id });
+      expect((await fresh).card.session.id).not.toBe(accepted.session.id);
       expect(fresh.idempotencyKey).not.toBe(committed.idempotencyKey);
       const [pending] = cold.runtime.pendingCommands();
       expect(pending).toMatchObject({ method, idempotencyKey: committed.idempotencyKey });
@@ -929,7 +1058,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         cold.runtime.retryCommand(method, pending, { ...params, title: "changed" }),
       ).toThrow(MutationJournalOwnershipError);
       expect(deliveries).toBe(1);
-      await expect(cold.runtime.retryCommand(method, pending, params)).resolves.toEqual(accepted);
+      await expect(cold.runtime.retryCommand(method, pending, params)).resolves.toEqual(
+        await fixture.client.sessions.get(asSessionId(accepted.session.id)),
+      );
       expect(cold.runtime.pendingCommands()).toEqual([]);
       expect(() => cold.runtime.retryCommand(method, pending, params)).toThrow(
         MutationJournalOwnershipError,
@@ -938,7 +1069,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     } finally {
       await Promise.all([original.close(), cold.close()]);
       for (const session of await fixture.client.sessions.list().autoPagingToArray()) {
-        if (session.title === title) await fixture.client.sessions.delete(asSessionId(session.id));
+        if (session.session.title === title)
+          await fixture.client.sessions.delete(
+            await fixture.deletionTarget(asSessionId(session.session.id)),
+          );
       }
     }
   }, 30_000);
@@ -946,7 +1080,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   it("keeps a fresh observation distinct from an unresolved command with identical input", async () => {
     const method = "sessions.create";
     const title = "Equal inputs in independent mutation observations";
-    const params = { workspace: { path: fixture.root }, title };
+    const params = { workspaceId: fixture.workspaceId, title };
     const fault = faultUnaryResponse(method, "afterCommit");
     let loseResponse = true;
     const client = fixture.createRuntimeClient((url, init) => {
@@ -962,7 +1096,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     const open = (signal: AbortSignal) => client.sessions.create(params, signal);
     const sessions = async () =>
       (await fixture.client.sessions.list().autoPagingToArray()).filter(
-        (session) => session.title === title,
+        (session) => session.session.title === title,
       );
     try {
       await expect(settler.settle(open)).rejects.toSatisfy(mutationSettlementIsUnknown);
@@ -972,18 +1106,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
 
       loseResponse = false;
       const fresh = await settler.settle(open);
-      expect(fresh.id).not.toBe(original.id);
+      expect(fresh.card.session.id).not.toBe(original.session.id);
       expect(client.runtime.pendingCommands()).toEqual([pending]);
       await expect(
         settler.settle((signal) => client.runtime.retryCommand(method, pending, params, signal)),
-      ).resolves.toEqual(original);
+      ).resolves.toEqual(await fixture.client.sessions.get(asSessionId(original.session.id)));
       expect(client.runtime.pendingCommands()).toEqual([]);
       expect(await sessions()).toHaveLength(2);
     } finally {
       settler.dispose();
       await client.close();
       for (const session of await sessions())
-        await fixture.client.sessions.delete(asSessionId(session.id));
+        await fixture.client.sessions.delete(
+          await fixture.deletionTarget(asSessionId(session.session.id)),
+        );
     }
   }, 30_000);
 
@@ -1006,12 +1142,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     const settler = createMutationSettler();
     const sessions = async () =>
       (await fixture.client.sessions.list().autoPagingToArray()).filter(
-        ({ title: value }) => value === title,
+        ({ session: { title: value } }) => value === title,
       );
     try {
       await expect(
         settler.settle(
-          (signal) => client.sessions.create({ title, workspace: { path: fixture.root } }, signal),
+          (signal) => client.sessions.create({ title, workspaceId: fixture.workspaceId }, signal),
           { timeoutMs: 2_000 },
         ),
       ).rejects.toSatisfy(mutationSettlementIsUnknown);
@@ -1021,16 +1157,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       if (pending?.method !== method) throw new Error("missing original Session command");
       const session = await client.runtime.retryCommand(method, pending, {
         title,
-        workspace: { path: fixture.root },
+        workspaceId: fixture.workspaceId,
       });
       expect(deliveries).toBe(2);
-      expect(await sessions()).toEqual([session]);
+      expect(await sessions()).toEqual([session.card]);
       expect(client.runtime.pendingCommands()).toEqual([]);
     } finally {
       settler.dispose();
       await client.close();
       for (const session of await sessions())
-        await fixture.client.sessions.delete(asSessionId(session.id));
+        await fixture.client.sessions.delete(
+          await fixture.deletionTarget(asSessionId(session.session.id)),
+        );
     }
   }, 30_000);
 
@@ -1071,19 +1209,19 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       expect(mutationStorage.size).toBe(1);
       expect(client.runtime.pendingCommands()).toEqual([]);
       const [accepted] = (await fixture.client.sessions.list().autoPagingToArray()).filter(
-        (session) => session.title === title,
+        (session) => session.session.title === title,
       );
       if (!accepted) throw new Error("the Session was not committed");
-      expect(result).toEqual(accepted);
-      expect(failure.confirmation).toEqual({ type: "accepted", result: accepted });
+      expect(result.card).toEqual(accepted);
+      expect(failure.confirmation).toEqual({ type: "accepted", result });
 
-      await expect(mutation.retry()).resolves.toEqual(accepted);
+      await expect(mutation.retry()).resolves.toEqual(result);
       expect(diagnostics).toHaveLength(2);
       expect(deliveries).toBe(1);
       expect(() => failure.retryCleanup()).toThrow(MutationJournalCleanupError);
 
       removal.mockRestore();
-      await expect(mutation.retry()).resolves.toEqual(accepted);
+      await expect(mutation.retry()).resolves.toEqual(result);
       failure.retryCleanup();
       expect(deliveries).toBe(1);
       expect(mutationStorage.size).toBe(0);
@@ -1091,7 +1229,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       removal.mockRestore();
       await client.close();
       for (const session of await fixture.client.sessions.list().autoPagingToArray()) {
-        if (session.title === title) await fixture.client.sessions.delete(asSessionId(session.id));
+        if (session.session.title === title)
+          await fixture.client.sessions.delete(
+            await fixture.deletionTarget(asSessionId(session.session.id)),
+          );
       }
     }
   }, 30_000);
@@ -1124,7 +1265,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     const outcome = command.catch((error: unknown) => error);
     const createdSessions = async () =>
       (await fixture.client.sessions.list().autoPagingToArray()).filter(
-        (session) => session.title === title,
+        (session) => session.session.title === title,
       );
     try {
       await within(responded.promise, "the committed Session creation response");
@@ -1144,7 +1285,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const [created] = await createdSessions();
       expect(created).toBeDefined();
       release.resolve();
-      await expect(command.retry({})).resolves.toEqual(created);
+      await expect(command.retry({})).resolves.toEqual(
+        await fixture.client.sessions.get(asSessionId(created!.session.id)),
+      );
       await expect(createdSessions()).resolves.toEqual([created]);
       expect(mutationStorage.size).toBe(0);
       expect(attempts).toBe(2);
@@ -1152,7 +1295,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       release.resolve();
       await client.close();
       for (const session of await createdSessions())
-        await fixture.client.sessions.delete(asSessionId(session.id));
+        await fixture.client.sessions.delete(
+          await fixture.deletionTarget(asSessionId(session.session.id)),
+        );
     }
   }, 30_000);
 
@@ -1190,7 +1335,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const resumed = command.retry({});
       expect(resumed.idempotencyKey).toBe(command.idempotencyKey);
       const created = await resumed;
-      sessionId = asSessionId(created.id);
+      sessionId = asSessionId(created.card.session.id);
       expect(mutationStorage.size).toBe(0);
 
       available = false;
@@ -1206,13 +1351,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       await expect(fixture.client.sessions.get(sessionId)).resolves.toEqual(created);
     } finally {
       await client.close();
-      if (sessionId) await fixture.client.sessions.delete(sessionId);
+      if (sessionId) await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   });
 
   it("reattaches one committed Run after its streaming acknowledgement is lost", async () => {
     const session = await fixture.client.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "HTTP streaming replay cutpoint",
     });
     const gate = createProviderGate("E2E_RUN_REPLAY_CUTPOINT");
@@ -1223,7 +1368,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       {
         capabilities: () => fixture.negotiated,
         requestMeta: (): RequestMeta => ({
-          protocolVersion: PROTOCOL_VERSION,
           clientInfo: { name: "runtime-http-stream-cutpoint-e2e", version: "1" },
           clientCapabilities: { features: {}, interruptTypes: ["approval", "question"] },
         }),
@@ -1232,13 +1376,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
 
     try {
       const opening = faultClient.runs.start({
-        sessionId: asSessionId(session.id),
+        sessionId: asSessionId(session.card.session.id),
         input: [{ type: "text", text: "E2E_RUN_REPLAY_CUTPOINT finish exactly once." }],
       });
       await within(gate.arrived.promise, "the replay-cutpoint model request");
       const started = await opening;
       expect(fault.attempts()).toBe(1);
-      expect(started.observation).toEqual({ type: "snapshot", sessionId: session.id });
+      expect(started.observation).toEqual({ type: "snapshot", sessionId: session.card.session.id });
       const tail = await fixture.client.runs.subscribe({
         runId: asRunId(started.result.runId),
         segmentId: asSegmentId(started.result.segmentId),
@@ -1255,36 +1399,37 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const events = await collectRunEvents(tail.events);
       expect(events.at(-1)?.event).toMatchObject({
         type: "segment.finished",
-        run: { status: "finished", outcome: { type: "completed" } },
+        run: { status: "finished", outcome: { kind: "completed" } },
       });
       const runs = await fixture.client.runs
-        .list({ sessionId: asSessionId(session.id) })
+        .list({ sessionId: asSessionId(session.card.session.id) })
         .autoPagingToArray();
       expect(runs).toHaveLength(1);
       expect(runs[0]).toMatchObject({
         id: started.result.runId,
-        sessionId: session.id,
+        sessionId: session.card.session.id,
         status: "finished",
-        outcome: { type: "completed" },
+        outcome: { kind: "completed" },
       });
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;
       await faultClient.close();
-      await fixture.client.sessions.delete(asSessionId(session.id));
+      await fixture.client.sessions.delete(
+        await fixture.deletionTarget(asSessionId(session.card.session.id)),
+      );
     }
   }, 30_000);
 
   it("recovers a cold opening without turning the same input into a retry", async () => {
     const session = await fixture.client.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "cold accepted opening",
     });
     const mutationStorage = new MemoryMutationStorage();
     let now = Date.now();
     const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
     const requestMeta = (): RequestMeta => ({
-      protocolVersion: PROTOCOL_VERSION,
       clientInfo: { name: "cold-opening-e2e", version: "1" },
       clientCapabilities: { features: {}, interruptTypes: ["approval", "question"] },
     });
@@ -1310,7 +1455,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     let coldLookupAvailable = true;
     let coldLookups = 0;
     const params = {
-      sessionId: asSessionId(session.id),
+      sessionId: asSessionId(session.card.session.id),
       input: [{ type: "text" as const, text: "E2E_RUN_REPLAY_CUTPOINT cold receipt." }],
     };
     try {
@@ -1320,7 +1465,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       expect(mutationStorage.size).toBe(1);
       const evidence = mutationStorage.snapshot();
       await first.close();
-      now += fixture.negotiated.limits.idempotency.retentionSeconds * 1_000;
+      now += fixture.negotiated.limits.receiptMs;
       cold = createFlameClient(
         createHttpTransport({
           baseUrl: fixture.baseUrl,
@@ -1355,17 +1500,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         idempotencyKey: pending.idempotencyKey,
         observation: {
           type: "recorded",
-          acceptance: { type: "accepted", sessionId: session.id },
+          acceptance: { type: "accepted", sessionId: session.card.session.id },
         },
       });
       expect(mutationStorage.snapshot()).toEqual(evidence);
       const recovered = recorded.retry();
       expect(recovered.idempotencyKey).toBe(pending.idempotencyKey);
       const opening = await recovered;
-      expect(opening.observation).toEqual({ type: "snapshot", sessionId: session.id });
+      expect(opening.observation).toEqual({ type: "snapshot", sessionId: session.card.session.id });
       expect(fault.attempts()).toBe(1);
       const receipt = await cold.runs.getAcceptance({
-        namespace: fixture.negotiated.limits.idempotency.namespace,
+        namespace: fixture.negotiated.scope,
         key: pending.idempotencyKey,
         operation: "start",
       });
@@ -1385,7 +1530,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const events = await collectRunEvents(tail.events);
       expect(events.at(-1)?.event).toMatchObject({
         type: "segment.finished",
-        run: { status: "finished", outcome: { type: "completed" } },
+        run: { status: "finished", outcome: { kind: "completed" } },
       });
       expect(
         await fixture.client.runs.list({ sessionId: params.sessionId }).autoPagingToArray(),
@@ -1420,7 +1565,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       await first.close();
       await cold?.close();
       clock.mockRestore();
-      await fixture.client.sessions.delete(params.sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(params.sessionId));
     }
   }, 30_000);
 });

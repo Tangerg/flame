@@ -43,14 +43,14 @@ func NewFrame(services map[string]frame.Service) (*Client, error) {
 }
 
 func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, parameters any, options protocol.CallMetadata, operation operation) (protocol.OperationResult, error) {
-	if options.IdempotencyNamespace != "" || options.AfterEventID != "" {
+	if options.IdempotencyNamespace != "" {
 		return protocol.OperationResult{}, protocol.InvalidParameters(errors.New("runtime: the host owns the namespace and replay cursor of a plugin's calls"))
 	}
 	binding, found := r.runtime[name]
 	if !found {
 		return protocol.OperationResult{}, protocol.NewFailure(protocol.ErrMethodNotFound, "runtime operation is not available to plugins")
 	}
-	encoded, err := protocol.JoinRequestMeta(parameters, options.RequestMeta)
+	encoded, err := protocol.JoinRequest(parameters, options.RequestMeta, "")
 	if err != nil {
 		return protocol.OperationResult{}, protocol.InvalidParameters(err)
 	}

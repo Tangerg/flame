@@ -21,7 +21,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func activateHookProvider(t *testing.T, api *delivery.Handler) string {
+func activateHookProvider(t *testing.T, api *protocolFixture) string {
 	t.Helper()
 	ctx := protocolLifecycleContext(t.Context())
 	installed, err := api.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: filepath.Join(firstPartyPackages, "hooks")})
@@ -82,7 +82,7 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 	if content, err := os.ReadFile(filepath.Join(cfg.defaultWorkspacePath, "hook-effects")); err != nil || string(content) != "once\n" {
 		t.Fatalf("original command was redispatched: %q %v", content, err)
 	}
-	blocked := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: id}, protocol.CallMetadata{IdempotencyKey: "remove-held-hooks", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	blocked := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: id}, protocol.CallMetadata{IdempotencyKey: "remove-held-hooks"})
 	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("captured source was not retained: %v", blocked.Failure)
 	}
@@ -110,10 +110,10 @@ func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
 	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"UserPromptSubmit","command":"printf x > global-hook-effect; printf '%s' '{\"decision\":\"deny\",\"reason\":\"global policy\"}'"}]}`)
 	writeHookSource(t, cfg.defaultWorkspacePath, "{")
 	r := poMCPOpen(t, cfg)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "optional hook source"}, "hook-session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "optional hook source"}, "hook-session").(*protocol.SessionInfo)
 	start := func(key string) protocol.OperationResult {
 		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "continue"}}}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "continue"}}}, protocol.CallMetadata{IdempotencyKey: key})
 		if result.Events != nil {
 			for _, err := range result.Events {
 				if err != nil {
@@ -171,16 +171,14 @@ func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
 func TestInstalledWaitingHookSurvivesCancelingTheParkedRun(t *testing.T) {
 	f := startRunWithHeldHook(t, hook.Notification)
 	f.releaseModel()
-	waitForRunEvents(t, f.events, "the completed park")
-	pending, err := f.runtime.api.ListInterrupts(f.ctx, protocol.ListInterruptsRequest{RootRunID: f.started.RunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+	awaitBoundary(t, f.events, "the completed park")
+	pending, err := f.runtime.api.ListRequests(f.ctx, protocol.ListRequestsRequest{RootRunID: f.started.RunID})
+	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("the notification has no committed interrupt: %+v, %v", pending, err)
 	}
 	f.waitForHookFile(t, f.hookStarted)
-	canceled, err := f.runtime.api.CancelRun(f.ctx, protocol.CancelRunRequest{
-		RunID: f.started.RunID, Reason: "Cancel the parked Run during its notification",
-	})
-	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != runoutcome.Canceled {
+	canceled, err := f.runtime.api.CancelRun(f.ctx, cancelRequest(t, f.runtime.api, f.started.RunID, "Cancel the parked Run during its notification"))
+	if err != nil || canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("the running notification blocked cancellation: %+v, %v", canceled, err)
 	}
 	f.releaseHook()
@@ -189,20 +187,20 @@ func TestInstalledWaitingHookSurvivesCancelingTheParkedRun(t *testing.T) {
 
 func TestInstalledStopHookDoesNotDelayCancellation(t *testing.T) {
 	f := startRunWithHeldHook(t, hook.Stop)
-	request := protocol.CancelRunRequest{RunID: f.started.RunID, Reason: "Cancel while the stop notification is held"}
+	request := cancelRequest(t, f.runtime.api, f.started.RunID, "Cancel while the stop notification is held")
 	key := protocol.CallMetadata{IdempotencyKey: "cancel-with-stop-hook"}
 	replies := make(chan protocol.OperationResult, 1)
 	go func() { replies <- f.runtime.Endpoint().Invoke(f.ctx, delivery.RunsCancel, request, key) }()
 	f.waitForHookFile(t, f.hookStarted)
-	stopped, err := f.runtime.api.GetRun(f.ctx, protocol.GetRunRequest{RunID: f.started.RunID})
-	if err != nil || stopped.Outcome == nil || stopped.Outcome.Type != runoutcome.Canceled {
+	stopped, err := f.runtime.api.GetRun(f.ctx, getRunRequest(t, f.runtime.api, f.started.RunID))
+	if err != nil || stopped.Run.Outcome == nil || stopped.Run.Outcome.Kind != runoutcome.Canceled {
 		t.Errorf("the stop hook has no committed cancellation: %+v, %v", stopped, err)
 	}
 	select {
 	case reply := <-replies:
-		response, ok := reply.Value.(*protocol.CancelRunResponse)
-		if reply.Failure != nil || !ok || response.Run.Outcome == nil ||
-			response.Run.Outcome.Type != runoutcome.Canceled || response.Run.Outcome.Detail != request.Reason {
+		response, ok := reply.Value.(*protocol.Cancellation)
+		if reply.Failure != nil || !ok || response.Outcome == nil ||
+			response.Outcome.Kind != runoutcome.Canceled || response.Outcome.Detail != request.Reason {
 			t.Errorf("the public cancellation could not return while the stop hook was running: %+v", reply)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):
@@ -224,8 +222,8 @@ func TestInstalledStopHookDoesNotDelayCancellation(t *testing.T) {
 type heldRunHook struct {
 	runtime      *poMCPRuntime
 	ctx          context.Context
-	started      *protocol.StartRunResponse
-	events       <-chan runEventCollection
+	started      *protocol.Started
+	events       *sessionObservation
 	watcher      *fsnotify.Watcher
 	hookStarted  string
 	hookFinished string
@@ -295,18 +293,16 @@ func startRunWithHeldHook(t *testing.T, event hook.Event) heldRunHook {
 	}
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "observe Run lifecycle hook",
+		WorkspaceID: testWorkspaceID(t, runtime.api, workspace), Title: "observe Run lifecycle hook",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, stream, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Start the Run."}},
-	})
+	started, stream, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Start the Run."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	events := collectRunEvents(stream)
+	events := stream
 	waitForSignal(t, model.firstCallStarted, "the first model call")
 	return heldRunHook{
 		runtime: runtime, ctx: ctx, started: started, events: events, watcher: watcher,

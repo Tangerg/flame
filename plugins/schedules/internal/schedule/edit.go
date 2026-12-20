@@ -26,7 +26,7 @@ type Replacement struct {
 func (r Replacement) ExpectedRevision() uint64 { return r.expectedRevision.Value() }
 func (r Replacement) State() Schedule          { return r.state }
 
-func (s Schedule) Edit(p Patch, after time.Time) (Replacement, error) {
+func (s Schedule) Edit(p Patch, workspaceID string, after time.Time) (Replacement, error) {
 	next, err := s.advanceRevision()
 	if err != nil {
 		return Replacement{}, err
@@ -42,6 +42,7 @@ func (s Schedule) Edit(p Patch, after time.Time) (Replacement, error) {
 	}
 	if p.CWD != nil {
 		next.cwd = *p.CWD
+		next.workspaceID = workspaceID
 	}
 	next.modelSelection, err = p.ModelSelection.Apply(s.modelSelection)
 	if err != nil {

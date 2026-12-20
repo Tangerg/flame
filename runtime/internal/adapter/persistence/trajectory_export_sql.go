@@ -10,7 +10,7 @@ import (
 func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID identity.SessionID) (records, bytes int64, err error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (records, bytes int64, err error) {
 		const query = `SELECT COALESCE(SUM(records), 0), COALESCE(SUM(bytes), 0) FROM (
-		SELECT COUNT(*) records, SUM(octet_length(title) + octet_length(workspace_path)
+		SELECT COUNT(*) records, SUM(octet_length(title) + COALESCE(octet_length(` + workspaceAddress + `),0)
 			+ octet_length(id) + octet_length(parent_id) + octet_length(reasoning_effort)
 			+ octet_length(provider) + octet_length(model)) bytes FROM sessions WHERE id = ?1
 		UNION ALL SELECT COUNT(*), SUM(octet_length(message)) FROM messages WHERE session_id = ?1

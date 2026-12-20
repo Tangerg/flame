@@ -10,7 +10,7 @@ import {
 
 const SESSION_USAGE_OWNER = "agent_session_usage_owner";
 export function createAgentSessionUsage() {
-  const scope = ["usage.session", crypto.randomUUID()] as const;
+  const scope = ["usage.report", crypto.randomUUID()] as const;
   const queryKey = (sessionId?: string) =>
     sessionId === undefined ? scope : ([...scope, sessionId] as const);
   const ownsQuery = (query: { queryKey: readonly unknown[] }) =>

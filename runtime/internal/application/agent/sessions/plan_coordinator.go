@@ -66,7 +66,15 @@ func (c *PlanCoordinator) State(ctx context.Context, sessionID identity.SessionI
 }
 
 func (c *PlanCoordinator) Replace(ctx context.Context, sessionID identity.SessionID, steps []plan.Step) (plan.State, error) {
-	replacement, err := c.prepareAuthorDecision(ctx, sessionID, plan.Document{Steps: steps})
+	current, err := c.State(ctx, sessionID)
+	if err != nil {
+		return plan.State{}, err
+	}
+	doc := plan.Document{Steps: steps}
+	if prior, found := current.State(); found {
+		doc.Source = prior.Document().Source
+	}
+	replacement, err := c.prepareAuthorDecision(ctx, current, doc)
 	if err != nil {
 		return plan.State{}, err
 	}
@@ -77,11 +85,7 @@ func (c *PlanCoordinator) Replace(ctx context.Context, sessionID identity.Sessio
 	return replacement.State(), nil
 }
 
-func (c *PlanCoordinator) prepareAuthorDecision(ctx context.Context, sessionID identity.SessionID, doc plan.Document) (plan.Replacement, error) {
-	current, err := c.State(ctx, sessionID)
-	if err != nil {
-		return plan.Replacement{}, err
-	}
+func (c *PlanCoordinator) prepareAuthorDecision(ctx context.Context, current plan.Current, doc plan.Document) (plan.Replacement, error) {
 	document, err := c.author.AuthorPlan(ctx, doc.Source, plan.ProposalOf(doc.Steps))
 	if err != nil {
 		return plan.Replacement{}, err
@@ -103,22 +107,10 @@ func (c *PlanCoordinator) Review(ctx context.Context, state plan.State) (string,
 	if err != nil {
 		return "", err
 	}
-	if state.Document().Source == (extension.ContributionSource{}) {
+	if !state.Authored() {
 		return "", plugin.ErrUnavailable
 	}
 	return c.author.ReviewPlan(ctx, state.Document().Source, document)
-}
-
-func (c *PlanCoordinator) PrepareReplacement(ctx context.Context, sessionID identity.SessionID, steps []plan.Step) (plan.Replacement, error) {
-	current, err := c.State(ctx, sessionID)
-	if err != nil {
-		return plan.Replacement{}, err
-	}
-	return c.reference(current, plan.Document{Steps: steps})
-}
-
-func (c *PlanCoordinator) PrepareInitial(steps []plan.Step) (plan.Replacement, error) {
-	return c.reference(plan.Current{}, plan.Document{Steps: steps})
 }
 
 func (c *PlanCoordinator) reference(current plan.Current, doc plan.Document) (plan.Replacement, error) {

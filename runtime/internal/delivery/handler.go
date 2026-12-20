@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
@@ -19,37 +20,37 @@ import (
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runevent"
 )
 
 type HandlerConfig struct {
-	Sessions           *sessions.Coordinator
-	SessionShells      sessionShells
-	MCP                *mcpapp.Coordinator
-	Plugins            *plugins.Coordinator
-	PluginSelections   *plugins.Selections
-	PluginCompositions *plugins.Compositions
-	PluginCalls        pluginCallUseCases
-	PluginBrowser      pluginbrowser.Service
-	Approvals          *approvals.RuntimePolicy
-	Models             *modelapp.Coordinator
-	ModelEndpoints     *modelapp.EndpointObservations
-	Tools              *workspaceapp.DiagnosticTools
-	Runs               *runs.Coordinator
-	RunOpenings        *runs.Openings
-	RunCancellations   *runs.Cancellations
-	RunStreams         *runs.Segments
-	Queries            *sessions.QueryCoordinator
-	Projects           *projects.Coordinator
-	Usage              *sessions.UsageReporter
-	Feedback           *feedback.Recorder
-	TrajectoryExports  *sessions.TrajectoryExporter
+	Sessions          *sessions.Coordinator
+	SessionShells     sessionShells
+	MCP               *mcpapp.Coordinator
+	Plugins           *plugins.Coordinator
+	PluginSelections  *plugins.Selections
+	PluginBindings    *plugins.Bindings
+	PluginCalls       pluginCallUseCases
+	PluginBrowser     pluginbrowser.Service
+	Approvals         *approvals.RuntimePolicy
+	Models            *modelapp.Coordinator
+	ModelEndpoints    *modelapp.EndpointObservations
+	Tools             *workspaceapp.DiagnosticTools
+	Runs              *runs.Coordinator
+	RunOpenings       *runs.Openings
+	RunCancellations  *runs.Cancellations
+	RunStreams        *runs.Segments
+	Queries           *sessions.QueryCoordinator
+	Projects          *projects.Coordinator
+	Usage             *sessions.UsageReporter
+	Feedback          *feedback.Recorder
+	TrajectoryExports *sessions.TrajectoryExporter
 
 	FileChanges  func(func(workspaceapp.FileChangeNotice))
 	ShellChanges func(func(string))
 
 	ServerInfo       protocol.ServerInfo
 	IdempotencyStore operation.ReplayStore
+	ActionKey        [32]byte
 
 	Invalidations func(func(invalidation.Notice))
 
@@ -72,27 +73,27 @@ type HandlerConfig struct {
 type Handler struct {
 	serverInfo protocol.ServerInfo
 
-	sessions           *sessions.Coordinator
-	sessionShells      sessionShells
-	mcp                *mcpapp.Coordinator
-	plugins            *plugins.Coordinator
-	pluginSelections   *plugins.Selections
-	pluginCompositions *plugins.Compositions
-	pluginCalls        pluginCallUseCases
-	pluginBrowser      pluginbrowser.Service
-	approvals          *approvals.RuntimePolicy
-	models             *modelapp.Coordinator
-	modelEndpoints     *modelapp.EndpointObservations
-	tools              *workspaceapp.DiagnosticTools
-	runs               *runs.Coordinator
-	runOpenings        *runs.Openings
-	runCancellations   *runs.Cancellations
-	runStreams         *runs.Segments
-	queries            *sessions.QueryCoordinator
-	projects           *projects.Coordinator
-	usage              *sessions.UsageReporter
-	feedback           *feedback.Recorder
-	trajectoryExports  *sessions.TrajectoryExporter
+	sessions          *sessions.Coordinator
+	sessionShells     sessionShells
+	mcp               *mcpapp.Coordinator
+	plugins           *plugins.Coordinator
+	pluginSelections  *plugins.Selections
+	pluginBindings    *plugins.Bindings
+	pluginCalls       pluginCallUseCases
+	pluginBrowser     pluginbrowser.Service
+	approvals         *approvals.RuntimePolicy
+	models            *modelapp.Coordinator
+	modelEndpoints    *modelapp.EndpointObservations
+	tools             *workspaceapp.DiagnosticTools
+	runs              *runs.Coordinator
+	runOpenings       *runs.Openings
+	runCancellations  *runs.Cancellations
+	runStreams        *runs.Segments
+	queries           *sessions.QueryCoordinator
+	projects          *projects.Coordinator
+	usage             *sessions.UsageReporter
+	feedback          *feedback.Recorder
+	trajectoryExports *sessions.TrajectoryExporter
 
 	goals *goals.Driver
 
@@ -108,11 +109,13 @@ type Handler struct {
 
 	features featureAvailability
 
-	replay                   protocol.RunReplayLimits
-	idempotency              protocol.IdempotencyLimits
+	scope                    string
+	commands                 operation.CommandReader
+	content                  operation.ContentStore
 	mcpAuthorizationAttempts protocol.MCPAuthorizationAttemptLimits
 
 	runtimeEvents *runtimeEventHub
+	views         *sessionViews
 }
 
 type featureAvailability struct {
@@ -135,6 +138,9 @@ func NewHandler(cfg HandlerConfig) (*Handler, error) {
 }
 
 func (c HandlerConfig) validate() error {
+	if c.ActionKey == ([32]byte{}) {
+		return errors.New("delivery: action key is required")
+	}
 	for _, required := range []struct {
 		name  string
 		value any
@@ -145,7 +151,7 @@ func (c HandlerConfig) validate() error {
 		{name: "MCP", value: c.MCP},
 		{name: "Plugins", value: c.Plugins},
 		{name: "PluginSelections", value: c.PluginSelections},
-		{name: "PluginCompositions", value: c.PluginCompositions},
+		{name: "PluginBindings", value: c.PluginBindings},
 		{name: "PluginCalls", value: c.PluginCalls},
 		{name: "PluginBrowser", value: c.PluginBrowser},
 		{name: "Approvals", value: c.Approvals},
@@ -195,7 +201,6 @@ func (c HandlerConfig) withServerInfoDefaults() HandlerConfig {
 
 type contractFacts struct {
 	features                 featureAvailability
-	replay                   protocol.RunReplayLimits
 	mcpAuthorizationAttempts protocol.MCPAuthorizationAttemptLimits
 }
 
@@ -205,7 +210,6 @@ func deriveContractFacts(cfg HandlerConfig) (contractFacts, error) {
 			git:       cfg.GitAvailable,
 			isolation: cfg.IsolationAvailable,
 		},
-		replay: replayLimitsFrom(cfg.RunStreams.ReplayRetention()),
 		mcpAuthorizationAttempts: protocol.MCPAuthorizationAttemptLimits{
 			RetentionSeconds: int(cfg.MCP.AuthorizationAttemptRetention().Seconds()),
 		},
@@ -214,7 +218,6 @@ func deriveContractFacts(cfg HandlerConfig) (contractFacts, error) {
 		label string
 		value any
 	}{
-		{label: "Runs returned invalid replay retention", value: facts.replay},
 		{label: "MCP returned invalid authorization attempt retention", value: facts.mcpAuthorizationAttempts},
 	} {
 		if err := protocol.ValidateWireTree(wireShape.value); err != nil {
@@ -226,45 +229,44 @@ func deriveContractFacts(cfg HandlerConfig) (contractFacts, error) {
 
 func newHandler(cfg HandlerConfig, facts contractFacts) *Handler {
 	return &Handler{
-		sessions:               cfg.Sessions,
-		sessionShells:          cfg.SessionShells,
-		mcp:                    cfg.MCP,
-		plugins:                cfg.Plugins,
-		pluginSelections:       cfg.PluginSelections,
-		pluginCompositions:     cfg.PluginCompositions,
-		pluginCalls:            cfg.PluginCalls,
-		pluginBrowser:          cfg.PluginBrowser,
-		approvals:              cfg.Approvals,
-		models:                 cfg.Models,
-		modelEndpoints:         cfg.ModelEndpoints,
-		tools:                  cfg.Tools,
-		runs:                   cfg.Runs,
-		runOpenings:            cfg.RunOpenings,
-		runCancellations:       cfg.RunCancellations,
-		runStreams:             cfg.RunStreams,
-		queries:                cfg.Queries,
-		projects:               cfg.Projects,
-		usage:                  cfg.Usage,
-		feedback:               cfg.Feedback,
-		trajectoryExports:      cfg.TrajectoryExports,
-		serverInfo:             cfg.ServerInfo,
-		runtimeEvents:          newRuntimeEventHub(),
-		goals:                  cfg.Goals,
-		workspaceFiles:         cfg.WorkspaceFiles,
-		workspaceVCS:           cfg.WorkspaceVCS,
-		workspaceDiscovery:     cfg.WorkspaceDiscovery,
-		taskWorktrees:          cfg.TaskWorktrees,
-		worktreeForks:          cfg.WorktreeForks,
-		workspaceSkills:        cfg.WorkspaceSkills,
-		hooks:                  cfg.Hooks,
-		workspaceWatch:         cfg.WorkspaceWatch,
-		workspaceAuthoredWatch: cfg.WorkspaceAuthoredWatch,
-		features:               facts.features,
-		replay:                 facts.replay,
-		idempotency: protocol.IdempotencyLimits{
-			RetentionSeconds: int(operation.ReplayRetention.Seconds()),
-			Namespace:        cfg.IdempotencyStore.Namespace().String(),
-		},
+		sessions:                 cfg.Sessions,
+		sessionShells:            cfg.SessionShells,
+		mcp:                      cfg.MCP,
+		plugins:                  cfg.Plugins,
+		pluginSelections:         cfg.PluginSelections,
+		pluginBindings:           cfg.PluginBindings,
+		pluginCalls:              cfg.PluginCalls,
+		pluginBrowser:            cfg.PluginBrowser,
+		approvals:                cfg.Approvals,
+		models:                   cfg.Models,
+		modelEndpoints:           cfg.ModelEndpoints,
+		tools:                    cfg.Tools,
+		runs:                     cfg.Runs,
+		runOpenings:              cfg.RunOpenings,
+		runCancellations:         cfg.RunCancellations,
+		runStreams:               cfg.RunStreams,
+		queries:                  cfg.Queries,
+		projects:                 cfg.Projects,
+		usage:                    cfg.Usage,
+		feedback:                 cfg.Feedback,
+		trajectoryExports:        cfg.TrajectoryExports,
+		serverInfo:               cfg.ServerInfo,
+		runtimeEvents:            newRuntimeEventHub(),
+		views:                    newSessionViews(cfg.ServerInfo.InstanceID, cfg.ActionKey),
+		goals:                    cfg.Goals,
+		workspaceFiles:           cfg.WorkspaceFiles,
+		workspaceVCS:             cfg.WorkspaceVCS,
+		workspaceDiscovery:       cfg.WorkspaceDiscovery,
+		taskWorktrees:            cfg.TaskWorktrees,
+		worktreeForks:            cfg.WorktreeForks,
+		workspaceSkills:          cfg.WorkspaceSkills,
+		hooks:                    cfg.Hooks,
+		workspaceWatch:           cfg.WorkspaceWatch,
+		workspaceAuthoredWatch:   cfg.WorkspaceAuthoredWatch,
+		features:                 facts.features,
+		commands:                 cfg.IdempotencyStore,
+		content:                  cfg.IdempotencyStore,
+		scope:                    cfg.IdempotencyStore.Namespace().String(),
 		mcpAuthorizationAttempts: facts.mcpAuthorizationAttempts,
 	}
 }
@@ -278,29 +280,24 @@ func (s *Handler) observeNotificationSources(cfg HandlerConfig) {
 }
 
 func (s *Handler) capabilities() protocol.ServerCapabilities {
-	return capabilitiesFor(s.features, s.replay, s.idempotency, s.mcpAuthorizationAttempts)
-}
-
-func replayLimitsFrom(retention runs.Retention) protocol.RunReplayLimits {
-	return protocol.RunReplayLimits{
-		Scope:     protocol.ReplayScopeRuntimeInstanceRootSegment,
-		MaxEvents: retention.MaxEvents,
-		MaxBytes:  retention.MaxBytes,
-	}
+	return capabilitiesFor(s.features, s.scope, s.mcpAuthorizationAttempts)
 }
 
 func capabilitiesFor(
 	features featureAvailability,
-	replay protocol.RunReplayLimits,
-	idempotency protocol.IdempotencyLimits,
+	scope string,
 	mcpAuthorizationAttempts protocol.MCPAuthorizationAttemptLimits,
 ) protocol.ServerCapabilities {
 	return protocol.ServerCapabilities{
-		RunEvents:     runevent.Kinds(),
+		Scope:         scope,
 		RuntimeTopics: protocol.RuntimeTopics(),
 		Limits: protocol.RuntimeLimits{
-			Idempotency:              idempotency,
-			RunReplay:                replay,
+			RequestBytes:             MaxRPCBodyBytes,
+			WaitMs:                   maxCommandWaitMs,
+			StagingMs:                operation.StagingLifetime.Milliseconds(),
+			UploadBytes:              uploadLimits(),
+			ArchiveBytes:             fmt.Sprint(protocol.MaximumSessionArtifactBytes),
+			ReceiptMs:                operation.ReplayRetention.Milliseconds(),
 			MCPAuthorizationAttempts: mcpAuthorizationAttempts,
 			RuntimeSubscription: protocol.SubscriptionLimits{
 				MaxTopics: protocol.MaxSubscriptionTopics, MaxWatches: protocol.MaxSubscriptionWatches,

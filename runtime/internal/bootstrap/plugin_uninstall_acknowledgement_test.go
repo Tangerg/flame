@@ -24,8 +24,7 @@ func TestPluginUninstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
 	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, request, protocol.CallMetadata{
-		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	})
+		IdempotencyKey: key})
 	allowReceipt()
 	if failed.Failure == nil {
 		t.Fatal("uninstall succeeded with a refused receipt")
@@ -41,8 +40,7 @@ func TestPluginUninstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 		t.Fatal("an acknowledged uninstall left the original installation")
 	}
 	missing := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, request, protocol.CallMetadata{
-		IdempotencyKey: "uninstall-absent-installation", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	})
+		IdempotencyKey: "uninstall-absent-installation"})
 	if !errors.Is(missing.Failure, protocol.ErrPluginNotFound) {
 		t.Fatalf("uninstalling an absent installation returned %v", missing.Failure)
 	}

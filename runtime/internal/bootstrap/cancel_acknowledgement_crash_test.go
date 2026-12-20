@@ -72,7 +72,7 @@ func TestParkedCancellationAcknowledgementCrashHelper(t *testing.T) {
 	}
 	endpoint := host.Endpoint()
 	if crashStore != nil {
-		endpoint, err = delivery.NewEndpoint(api, delivery.EndpointConfig{
+		endpoint, err = delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
 			Lifetime:         t.Context(),
 			IdempotencyStore: crashStore, ValidateStorage: stores.ValidateDirectory,
 		})
@@ -80,9 +80,7 @@ func TestParkedCancellationAcknowledgementCrashHelper(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	result := endpoint.Invoke(ctx, delivery.RunsCancel, protocol.CancelRunRequest{
-		RunID: fixture.started.RunID, Reason: cancelReceiptReason,
-	}, protocol.CallMetadata{IdempotencyKey: cancelReceiptKey})
+	result := endpoint.Invoke(ctx, delivery.RunsCancel, saveCancelRequest(t, os.Getenv(cancelCrashMarkerEnv), cancelRequest(t, api, fixture.started.RunID, cancelReceiptReason)), protocol.CallMetadata{IdempotencyKey: cancelReceiptKey})
 	t.Fatalf("cancellation did not reach the %s cut: %+v", cut, result.Failure)
 }
 
@@ -114,42 +112,42 @@ func testParkedCancellationAcknowledgementCrash(t *testing.T, cut string) {
 	model.calls.Store(1)
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
-	request := protocol.CancelRunRequest{RunID: parked.Started.RunID, Reason: cancelReceiptReason}
+	request := loadCancelRequest(t, path)
 	meta := protocol.CallMetadata{IdempotencyKey: cancelReceiptKey}
 	endpoint := host.Endpoint()
-	current, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: request.RunID})
+	current, err := api.GetRun(ctx, getRunRequest(t, api, request.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cut == cancelTerminalWrite {
-		waiting, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: request.RunID})
-		if err != nil || current.Status != protocol.RunStatusWaiting || len(waiting.Data) != 1 {
+		waiting, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: request.RunID})
+		if err != nil || current.Run.Status != protocol.RunStatusWaiting || len(waiting.Data) != 1 {
 			t.Fatalf("uncommitted cancellation changed the parked Run or open question: %+v, %+v, %v", current, waiting, err)
 		}
 		call := endpoint.Invoke(ctx, delivery.RunsCancel, request, meta)
 		if call.Failure != nil {
 			t.Fatalf("same key could not cancel after rollback: %+v", call.Failure)
 		}
-		current, err = api.GetRun(ctx, protocol.GetRunRequest{RunID: request.RunID})
+		current, err = api.GetRun(ctx, getRunRequest(t, api, request.RunID))
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if current.Status != protocol.RunStatusFinished || current.Outcome == nil ||
-		current.Outcome.Type != runoutcome.Canceled || current.Outcome.Detail != cancelReceiptReason {
+	if current.Run.Status != protocol.RunStatusFinished || current.Run.Outcome == nil ||
+		current.Run.Outcome.Kind != runoutcome.Canceled || current.Run.Outcome.Detail != cancelReceiptReason {
 		t.Fatalf("history did not contain the exact canceled Run: %+v", current)
 	}
-	waiting, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: request.RunID})
+	waiting, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: request.RunID})
 	if err != nil || len(waiting.Data) != 0 {
 		t.Fatalf("terminal Run kept its open question: %+v, %v", waiting, err)
 	}
 
-	if err := api.DeleteSession(ctx, parked.SessionID); err != nil {
+	if _, err := api.DeleteSession(ctx, deletionRequest(t, api, parked.SessionID)); err != nil {
 		t.Fatalf("retire the original Run before receipt recovery: %v", err)
 	}
-	want := cancellationResponseJSON(t, &protocol.CancelRunResponse{Type: protocol.CancelRunRoot, Run: *current})
+	want := cancellationResponseJSON(t, &protocol.Cancellation{RunID: current.Run.ID, State: protocol.CancellationAlreadyEnded, Outcome: current.Run.Outcome})
 	for range 2 {
-		reply, err := endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, meta)
+		reply, err := endpoint.Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, meta)
 		if err != nil {
 			t.Fatalf("recover the original cancellation: %v", err)
 		}
@@ -163,7 +161,7 @@ func testParkedCancellationAcknowledgementCrash(t *testing.T, cut string) {
 	}
 }
 
-func cancellationResponseJSON(t *testing.T, reply *protocol.CancelRunResponse) []byte {
+func cancellationResponseJSON(t *testing.T, reply *protocol.Cancellation) []byte {
 	t.Helper()
 	data, err := json.Marshal(reply, json.Deterministic(true))
 	if err != nil {
@@ -184,7 +182,7 @@ func TestParkedCancellationAcknowledgementSurvivesSQLiteRefusal(t *testing.T) {
 				questionCrashDatabase(t, fixture.home, `CREATE TRIGGER cancel_ack_refusal BEFORE UPDATE OF payload ON idempotency_records
 					WHEN NEW.kind <> OLD.kind BEGIN SELECT RAISE(ABORT, 'receipt write refused'); END`)
 			}
-			request := protocol.CancelRunRequest{RunID: fixture.started.RunID, Reason: cancelReceiptReason}
+			request := cancelRequest(t, fixture.api, fixture.started.RunID, cancelReceiptReason)
 			meta := protocol.CallMetadata{IdempotencyKey: cancelReceiptKey}
 			endpoint := fixture.host.Endpoint()
 			wantProblem, wantStatus := protocol.ErrInternalError, protocol.RunStatusWaiting
@@ -194,23 +192,63 @@ func TestParkedCancellationAcknowledgementSurvivesSQLiteRefusal(t *testing.T) {
 			if reply := endpoint.Invoke(fixture.ctx, delivery.RunsCancel, request, meta); !errors.Is(reply.Failure, wantProblem) {
 				t.Fatalf("SQLite refusal returned the wrong outcome: %+v; want %v", reply, wantProblem)
 			}
-			current, err := fixture.api.GetRun(fixture.ctx, protocol.GetRunRequest{RunID: request.RunID})
-			if err != nil || current.Status != wantStatus {
+			current, err := fixture.api.GetRun(fixture.ctx, getRunRequest(t, fixture.api, request.RunID))
+			if err != nil || current.Run.Status != wantStatus {
 				t.Fatalf("SQLite refusal moved the wrong boundary: %+v, %v; want %s", current, err, wantStatus)
 			}
 			questionCrashDatabase(t, fixture.home, "DROP TRIGGER cancel_ack_refusal")
-			reply, err := endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](fixture.ctx, delivery.RunsCancel, request, meta)
-			if err != nil || reply == nil || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
-				reply.Run.Outcome.Detail != cancelReceiptReason {
+			reply, err := endpoint.Call[protocol.CancelRunRequest, *protocol.Cancellation](fixture.ctx, delivery.RunsCancel, request, meta)
+			if err != nil || reply == nil || reply.Outcome == nil || reply.Outcome.Kind != runoutcome.Canceled ||
+				reply.Outcome.Detail != cancelReceiptReason {
 				t.Fatalf("same key lost the original cancellation after a SQLite refusal: %+v, %v", reply, err)
 			}
 			if cut == cancelReceiptWrite {
 				got := cancellationResponseJSON(t, reply)
-				want := cancellationResponseJSON(t, &protocol.CancelRunResponse{Type: protocol.CancelRunRoot, Run: *current})
+				want := cancellationResponseJSON(t, &protocol.Cancellation{RunID: current.Run.ID, State: protocol.CancellationAlreadyEnded, Outcome: current.Run.Outcome})
 				if !bytes.Equal(got, want) {
 					t.Fatalf("receipt retry changed the committed terminal result:\ngot  %s\nwant %s", got, want)
 				}
 			}
 		})
 	}
+}
+
+func cancelRequest(t *testing.T, api *protocolFixture, runID, reason string) protocol.CancelRunRequest {
+	t.Helper()
+	target := getRunRequest(t, api, runID)
+	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
+	detail, err := api.GetRun(ctx, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := detail.Run.Actions.Cancel
+	if !action.Allowed || action.Condition == nil {
+		t.Fatalf("cannot cancel %s: %+v", runID, detail.Run)
+	}
+	return protocol.CancelRunRequest{SessionKey: target.SessionKey, RunID: runID, Reason: reason, Condition: action.Condition.Token}
+}
+
+func saveCancelRequest(t *testing.T, path string, request protocol.CancelRunRequest) protocol.CancelRunRequest {
+	t.Helper()
+	data, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+".request", data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return request
+}
+
+func loadCancelRequest(t *testing.T, path string) protocol.CancelRunRequest {
+	t.Helper()
+	data, err := os.ReadFile(path + ".request")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var request protocol.CancelRunRequest
+	if err := json.Unmarshal(data, &request); err != nil {
+		t.Fatal(err)
+	}
+	return request
 }

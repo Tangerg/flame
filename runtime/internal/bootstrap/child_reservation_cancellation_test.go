@@ -30,33 +30,30 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 	defer releaseReservation()
 	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "cancel the root during child reservation",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel the root during child reservation",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate both children"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate both children"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	collected := collectRunEvents(events)
+	collected := events
 	waitForSignal(t, reserving, "the committed reservation before the child is admitted")
 
 	const reason = "stop the tree before a child starts"
-	if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: started.RunID, Reason: reason}); !errors.Is(err, protocol.ErrInternalError) {
+	if _, err := api.CancelRun(ctx, cancelRequest(t, api, started.RunID, reason)); !errors.Is(err, protocol.ErrInternalError) {
 		t.Fatalf("cancellation should reach its settlement deadline while the reservation reply is withheld: %v", err)
 	}
 	waitForRunOutcomeAfter(t, ctx, api, started.RunID, runoutcome.Canceled, releaseReservation)
-	waitForRunEvents(t, collected, "the canceled root stream")
-	root, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	awaitBoundary(t, collected, "the canceled root stream")
+	root, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if root.Outcome == nil || root.Outcome.Detail != reason {
-		t.Fatalf("the root did not settle the original cancellation: %+v", root.Outcome)
+	if root.Run.Outcome == nil || root.Run.Outcome.Detail != reason {
+		t.Fatalf("the root did not settle the original cancellation: %+v", root.Run.Outcome)
 	}
 }
 
@@ -72,12 +69,12 @@ func TestListedChildAcceptsCancellationBeforeItsStartReply(t *testing.T) {
 	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	child := startCancelableActiveChild(t, ctx, api, committed, home)
 	const reason = "cancel the delegate just listed"
-	if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: child.ID, Reason: reason}); !errors.Is(err, protocol.ErrInternalError) {
+	if _, err := api.CancelRun(ctx, cancelRequest(t, api, child.ID, reason)); !errors.Is(err, protocol.ErrInternalError) {
 		t.Fatalf("cancel during the withheld acknowledgement: %v", err)
 	}
 	waitForRunOutcomeAfter(t, ctx, api, child.ID, runoutcome.Canceled, release)
-	result, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: child.ID})
-	if err != nil || result.Outcome == nil || result.Outcome.Detail != reason {
+	result, err := api.GetRun(ctx, getRunRequest(t, api, child.ID))
+	if err != nil || result.Run.Outcome == nil || result.Run.Outcome.Detail != reason {
 		t.Fatalf("original command did not settle the listed child: %+v, %v", result, err)
 	}
 }

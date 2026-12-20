@@ -20,15 +20,15 @@ describe("task worktree release", () => {
       source: { path: source },
       base: "HEAD",
     });
-    const namespace = fixture.negotiated.limits.idempotency.namespace;
+    const namespace = fixture.negotiated.scope;
     const call = () =>
       fixture
         .postRPC(
-          "workspaces.tasks.release",
+          "tasks.release",
           { id: task.id },
           {
-            [HTTP_HEADERS.idempotencyKey]: "release-after-checkout-advanced",
-            [HTTP_HEADERS.idempotencyNamespace]: namespace,
+            commandKey: "release-after-checkout-advanced",
+            [HTTP_HEADERS.scope]: namespace,
           },
         )
         .then((response) => response.json());
@@ -85,7 +85,7 @@ exec ${shellWord(actualWriter)} "$@"
 
       const receipt = await within(release, "the release response after the external commit");
       expect(receipt).toMatchObject({
-        error: { data: { problem: { type: "revision_conflict" }, recordedOutcome: true } },
+        error: { data: { problem: { type: "version_conflict" }, recordedOutcome: true } },
       });
       await expect(call()).resolves.toEqual(receipt);
       expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(head);

@@ -103,10 +103,10 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 				t.Fatalf("installed original refusal was not recoverable: %+v", replay)
 			}
 		}
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "GitHub " + test.name}, "github-session-"+test.name).(*protocol.Session)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "GitHub " + test.name}, "github-session-"+test.name).(*protocol.SessionInfo)
 		runID := r.runText(session.ID, test.prompt, "github-run-"+test.name)
-		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || script.refusalText.Load().(string) != typed.Failure.Message {
+		finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed || script.refusalText.Load().(string) != typed.Failure.Message {
 			t.Fatalf("installed typed/Tool %s refusal diverged: outcome=%+v typed=%+v model=%s", test.name, finished.Outcome, typed.Failure, script.refusalText.Load())
 		}
 	}

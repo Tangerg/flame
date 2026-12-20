@@ -26,6 +26,7 @@ import {
   workspaces,
 } from "./npm-workspaces.mjs";
 
+const runtimeBindings = "sdk/go/protocol/runtime_capability.generated.go";
 const wireValidator = "sdk/go/protocol/wire_constraints.generated.go";
 const wireEnumVocabulary = "sdk/go/protocol/wire_enums.generated.go";
 
@@ -37,10 +38,28 @@ async function generateRuntimeContract(repository, env) {
     const validator = join(sourceRoot, wireValidator);
     const enumVocabulary = join(sourceRoot, wireEnumVocabulary);
     const overlay = join(temporary, "sources.json");
-    // A deleted wire type can leave an invalid receiver in the previous output.
+    // The previous bindings may reference request and reply types that no
+    // longer exist. Only downstream generators consume the method catalog.
+    const methods = join(temporary, "methods.go");
+    await writeFile(
+      methods,
+      'package protocol\nimport frame "github.com/Tangerg/frame/sdk/go"\nvar runtimeMethods []func() (frame.Method, error)\n',
+    );
+    const inputs = {
+      [validator]: "",
+      [join(sourceRoot, runtimeBindings)]: methods,
+      [join(sourceRoot, "sdk/go/plugin/backend/unit.go")]: "",
+    };
     await writeFile(
       overlay,
-      JSON.stringify({ Replace: { [validator]: "", [enumVocabulary]: "" } }),
+      JSON.stringify({
+        Replace: {
+          [validator]: "",
+          [enumVocabulary]: "",
+          [join(sourceRoot, runtimeBindings)]: "",
+          [join(sourceRoot, "sdk/go/protocol/runtime_capability.go")]: "",
+        },
+      }),
     );
     const flags = run("go", ["env", "GOFLAGS"], repository, env, true)
       .toString()
@@ -62,7 +81,7 @@ async function generateRuntimeContract(repository, env) {
       ],
       "sdk/go",
     );
-    await writeFile(overlay, JSON.stringify({ Replace: { [validator]: "" } }));
+    await writeFile(overlay, JSON.stringify({ Replace: inputs }));
     const memory = join(temporary, "memory.json");
     await writeFile(
       memory,
@@ -159,6 +178,7 @@ async function generateRuntimeContract(repository, env) {
       { ...env, GOWORK: "off", GOPROXY: "off" },
     );
     // The backend descriptors consume the Runtime methods just generated above.
+    await writeFile(overlay, JSON.stringify({ Replace: {} }));
     go(
       [
         "run",
@@ -202,13 +222,15 @@ export async function generate(repository = root) {
     env,
   );
   go(["generate", "./..."], "plugins");
+  const { publish } =
+    await import("../plugins/usagereports/contracts/publish.mjs");
   go(
     [
       "run",
       "github.com/Tangerg/flame/sdk/go/cmd/flame-sdk",
       "feature",
       "--feature",
-      "usagereports/contracts/capability.json",
+      await publish(repository),
       "--out",
       "usagereports/package/io.github.tangerg.flame/contracts",
       "--ts",
@@ -274,14 +296,9 @@ export async function checkGenerated() {
       "package protocol\n\nfunc (RemovedWireEnum) wireEnumValues() []string { return nil }\n",
     );
     // One generation must also repair the downstream Node descriptors.
-    const runtimeMethods = join(
-      scratch,
-      "sdk/go/protocol/runtime_capability.generated.go",
-    );
-    const methods = await readFile(runtimeMethods, "utf8");
     await writeFile(
-      runtimeMethods,
-      methods.replace('"runtime.discover"', '"runtime.stale"'),
+      join(scratch, runtimeBindings),
+      "package protocol\n\nvar runtimeMethods []RemovedWireMethod\n",
     );
     const discoverySample = join(
       scratch,
@@ -291,11 +308,13 @@ export async function checkGenerated() {
     await writeFile(
       discoverySample,
       discovery.replace(
-        /("protocolVersion"\s*:\s*)"[^"]*"/,
+        /("revision"\s*:\s*)"[^"]*"/,
         '$1"stale-sample-version"',
       ),
     );
-    await rm(join(dirname(discoverySample), "method.sessions.export.resp.json"));
+    await rm(
+      join(dirname(discoverySample), "method.sessions.export.resp.json"),
+    );
     await generate(scratch);
     const changed = [
       run("git", ["diff", "--name-status"], scratch, process.env, true)
@@ -535,7 +554,10 @@ async function buildProduct(kind) {
       if (bundle) {
         await cp(bundle, join(candidate, "web"), { recursive: true });
         if (target.GOOS === "darwin")
-          await cp(join(root, "tooling/install-user-runtime.sh"), join(candidate, "install-user-runtime"));
+          await cp(
+            join(root, "tooling/install-user-runtime.sh"),
+            join(candidate, "install-user-runtime"),
+          );
       }
     },
   });

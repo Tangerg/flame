@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"sort"
@@ -90,10 +91,10 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 			return
 		}
 		switch {
+		case errors.Is(err, protocol.ErrWorkspaceUnavailable), err == nil && !resolved.IsAvailable():
+			d.notice("workspace unavailable · " + location)
 		case err != nil:
 			d.notice("could not resolve workspace: " + err.Error())
-		case !resolved.IsAvailable():
-			d.notice("workspace unavailable · " + location)
 		case d.target != target || d.targetWorkspace() != root:
 			d.notice("agent selection changed · choose the workspace again")
 		default:
@@ -195,7 +196,7 @@ func (l *sessionLifecycle) RelocateSession(path string) error {
 	text := sessionChangeText{working: "relocating session", committed: "relocated session"}
 	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
 		updated, err := l.runtime.UpdateSession(ctx, conversation.UpdateSession{
-			SessionID: target.ID, Workspace: &path, ExpectedRevision: target.Revision,
+			SessionID: target.ID, Workspace: &path, Version: target.Version,
 		})
 		return sessionMutationResult{session: updated}, err
 	})

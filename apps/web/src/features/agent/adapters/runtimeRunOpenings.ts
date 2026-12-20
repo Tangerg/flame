@@ -70,7 +70,7 @@ export class RuntimeRunOpenings {
   async resume(runId: RunId, request: Pick<ResumeRunRequest, "responses" | "input">) {
     const client = this.runtimeClient();
     const { result, observation } = await this.#settler.settle((attemptSignal) =>
-      client.runs.resume({ runId, ...request }, attemptSignal),
+      client.runs.respond({ runId, ...request }, attemptSignal),
     );
     return {
       runId: asRunId(result.runId),

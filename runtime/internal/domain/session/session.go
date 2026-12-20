@@ -15,11 +15,14 @@ import (
 var (
 	ErrNotFound         = errors.New("session: not found")
 	ErrInvalid          = errors.New("session: invalid session")
+	ErrBindingLocked    = errors.New("session: binding is locked by history or pending work")
+	ErrBindingInvalid   = errors.New("session: invalid execution binding")
 	ErrTitleRequired    = errors.New("session: title required")
 	ErrRevisionConflict = errors.New("session: revision conflict")
 )
 
 type Draft struct {
+	Isolated  bool
 	ID        identity.SessionID
 	Title     string
 	Workspace Workspace
@@ -31,15 +34,46 @@ type Draft struct {
 // A zero Project in a present patch removes the Session from its Project.
 type Patch struct {
 	Title     *string
-	Selection *flamemodel.Selection
 	Workspace *Workspace
 	Project   *identity.ProjectID
-	Favorite  *bool
 	Isolated  *bool
 }
 
 func (p Patch) Empty() bool {
-	return p.Title == nil && p.Selection == nil && p.Workspace == nil && p.Project == nil && p.Favorite == nil && p.Isolated == nil
+	return p.Title == nil && p.Workspace == nil && p.Project == nil && p.Isolated == nil
+}
+
+// Defaults are read at root admission. Metadata replacement never updates them.
+type Defaults struct {
+	Version       string
+	Selection     flamemodel.Selection
+	MaxModelCalls int64
+}
+
+func (d Defaults) EffectiveModel(fallback flamemodel.Selection) flamemodel.Selection {
+	if d.Selection.Configured() {
+		return d.Selection
+	}
+	return fallback
+}
+
+func (d Defaults) Change(expected string, model *flamemodel.Selection, limit *int64) (Defaults, error) {
+	if expected == "" || model == nil && limit == nil {
+		return Defaults{}, ErrInvalid
+	}
+	if d.Version != expected {
+		return Defaults{}, ErrRevisionConflict
+	}
+	if model != nil {
+		d.Selection = *model
+	}
+	if limit != nil {
+		if *limit < 0 || *limit > exactint.Maximum {
+			return Defaults{}, ErrInvalid
+		}
+		d.MaxModelCalls = *limit
+	}
+	return d, nil
 }
 
 type Snapshot struct {
@@ -47,11 +81,10 @@ type Snapshot struct {
 	Title     string
 	Workspace Workspace
 	Project   identity.ProjectID
-	Selection flamemodel.Selection
+	Defaults  Defaults
 	ParentID  identity.SessionID
 	CreatedAt time.Time
 	UpdatedAt time.Time
-	Favorite  bool
 	Isolated  bool
 	Revision  uint64
 }
@@ -61,11 +94,10 @@ type Session struct {
 	title     string
 	workspace Workspace
 	project   identity.ProjectID
-	selection flamemodel.Selection
+	defaults  Defaults
 	parentID  identity.SessionID
 	createdAt time.Time
 	updatedAt time.Time
-	favorite  bool
 	isolated  bool
 	revision  exactint.Counter
 }
@@ -74,7 +106,7 @@ func New(draft Draft) (Session, error) {
 	createdAt := draft.CreatedAt.UTC()
 	snapshot := Snapshot{
 		ID: draft.ID, Title: strings.TrimSpace(draft.Title),
-		Workspace: draft.Workspace, Project: draft.Project, Selection: draft.Selection,
+		Workspace: draft.Workspace, Project: draft.Project, Isolated: draft.Isolated, Defaults: Defaults{Selection: draft.Selection},
 		CreatedAt: createdAt, UpdatedAt: createdAt, Revision: exactint.First().Value(),
 	}
 	return Restore(snapshot)
@@ -87,23 +119,16 @@ func Restore(snapshot Snapshot) (Session, error) {
 	}
 	value := Session{
 		id: snapshot.ID, title: snapshot.Title, workspace: snapshot.Workspace,
-		project: snapshot.Project, selection: snapshot.Selection, parentID: snapshot.ParentID,
+		project: snapshot.Project, defaults: snapshot.Defaults, parentID: snapshot.ParentID,
 		createdAt: snapshot.CreatedAt.UTC(),
 		updatedAt: snapshot.UpdatedAt.UTC(),
-		favorite:  snapshot.Favorite, isolated: snapshot.Isolated,
-		revision: revision,
+		isolated:  snapshot.Isolated,
+		revision:  revision,
 	}
 	if err := value.validate(); err != nil {
 		return Session{}, err
 	}
 	return value, nil
-}
-
-func (s Session) Edit(expectedRevision uint64, patch Patch, updatedAt time.Time) (Session, bool, error) {
-	if !s.id.IsZero() && expectedRevision != s.revision.Value() {
-		return Session{}, false, ErrRevisionConflict
-	}
-	return s.Apply(patch, updatedAt)
 }
 
 func (s Session) Apply(patch Patch, updatedAt time.Time) (next Session, changed bool, err error) {
@@ -122,20 +147,11 @@ func (s Session) Apply(patch Patch, updatedAt time.Time) (next Session, changed 
 		}
 		next.title = title
 	}
-	if patch.Selection != nil {
-		next.selection = *patch.Selection
-	}
 	if patch.Workspace != nil {
-		if err := patch.Workspace.Validate(); err != nil {
-			return Session{}, false, err
-		}
 		next.workspace = *patch.Workspace
 	}
 	if patch.Project != nil {
 		next.project = *patch.Project
-	}
-	if patch.Favorite != nil {
-		next.favorite = *patch.Favorite
 	}
 	if patch.Isolated != nil {
 		next.isolated = *patch.Isolated
@@ -169,19 +185,8 @@ func (s Session) Fork(id identity.SessionID, title string, createdAt time.Time) 
 	return Restore(Snapshot{
 		ID: id, Title: title, Workspace: s.workspace, Project: s.project, ParentID: s.id,
 		CreatedAt: createdAt, UpdatedAt: createdAt,
-		Selection: s.selection, Isolated: s.isolated, Revision: exactint.First().Value(),
+		Defaults: Defaults{Selection: s.defaults.Selection, MaxModelCalls: s.defaults.MaxModelCalls}, Isolated: s.isolated, Revision: exactint.First().Value(),
 	})
-}
-
-func (s Session) InstallRestoredWorkspace(workspace Workspace) (Session, error) {
-	if s.id.IsZero() {
-		return Session{}, fmt.Errorf("%w: value was never constructed", ErrInvalid)
-	}
-	if err := workspace.Validate(); err != nil {
-		return Session{}, err
-	}
-	s.workspace = workspace
-	return s, s.validate()
 }
 
 func (s Session) ReplaceWithRestore(restored Session, updatedAt time.Time) (Session, error) {
@@ -218,14 +223,14 @@ func (s Session) validate() error {
 	if err := s.id.Validate(); err != nil {
 		return fmt.Errorf("%w: id: %w", ErrInvalid, err)
 	}
-	if err := s.workspace.Validate(); err != nil {
-		return err
+	if s.workspace.Empty() && s.isolated {
+		return ErrBindingInvalid
 	}
 	if s.title != strings.TrimSpace(s.title) {
 		return fmt.Errorf("%w: title must not contain surrounding whitespace", ErrInvalid)
 	}
-	if err := s.selection.ValidateExact(); err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalid, err)
+	if s.defaults.MaxModelCalls < 0 || s.defaults.MaxModelCalls > exactint.Maximum {
+		return fmt.Errorf("%w: invalid default model call limit", ErrInvalid)
 	}
 	if s.parentID == s.id {
 		return fmt.Errorf("%w: invalid parent identity", ErrInvalid)
@@ -247,9 +252,9 @@ func (s Session) validate() error {
 
 func (s Session) Snapshot() Snapshot {
 	return Snapshot{
-		ID: s.id, Title: s.title, Workspace: s.workspace, Project: s.project, Selection: s.selection,
+		ID: s.id, Title: s.title, Workspace: s.workspace, Project: s.project, Defaults: s.defaults,
 		ParentID: s.parentID, CreatedAt: s.createdAt, UpdatedAt: s.updatedAt,
-		Favorite: s.favorite, Isolated: s.isolated, Revision: s.revision.Value(),
+		Isolated: s.isolated, Revision: s.revision.Value(),
 	}
 }
 
@@ -262,15 +267,13 @@ func (s Session) Workspace() Workspace { return s.workspace }
 // Project is zero when the Session belongs to none.
 func (s Session) Project() identity.ProjectID { return s.project }
 
-func (s Session) Selection() flamemodel.Selection { return s.selection }
+func (s Session) Defaults() Defaults { return s.defaults }
 
 func (s Session) ParentID() identity.SessionID { return s.parentID }
 
 func (s Session) CreatedAt() time.Time { return s.createdAt }
 
 func (s Session) UpdatedAt() time.Time { return s.updatedAt }
-
-func (s Session) Favorite() bool { return s.favorite }
 
 func (s Session) Isolated() bool { return s.isolated }
 
@@ -284,7 +287,7 @@ func (s Session) SharesExecutionPolicy(other Session) bool {
 
 func (s Session) sameValue(other Session) bool {
 	return s.id == other.id && s.title == other.title && s.workspace == other.workspace && s.project == other.project &&
-		s.selection.Equal(other.selection) && s.parentID == other.parentID &&
-		s.createdAt.Equal(other.createdAt) && s.favorite == other.favorite &&
+		s.parentID == other.parentID &&
+		s.createdAt.Equal(other.createdAt) &&
 		s.isolated == other.isolated
 }

@@ -6,7 +6,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const agentDocsList Name = "agentDocs.list"
+const agentDocsList Name = "guidance.list"
 
 func registerAgentDocs(registry *Registry) {
 	registry.query(MethodMeta{

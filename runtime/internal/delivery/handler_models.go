@@ -6,7 +6,6 @@ import (
 	"time"
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -29,79 +28,57 @@ func (s *Handler) ListModels(ctx context.Context, in protocol.ListModelsRequest)
 	return protocol.NewList(out), nil
 }
 
-func (s *Handler) GetUtilityRole(ctx context.Context) (*protocol.UtilityRole, error) {
-	role, err := s.models.UtilityRole(ctx)
+func (s *Handler) GetModelRole(ctx context.Context, in protocol.GetModelRoleRequest) (*protocol.RoleModel, error) {
+	setting, err := s.models.Role(ctx, modelapp.RoleKind(in.Role))
 	if err != nil {
-		return nil, err
+		return nil, mapModelError(err)
 	}
-	return presentUtilityRole(role), nil
+	return presentModelRole(in.Role, setting), nil
 }
 
-func (s *Handler) SetUtilityRole(ctx context.Context, in protocol.UtilityRole) (*protocol.UtilityRole, error) {
-	var role modelref.Role
-	if err := s.setUtilityRole(ctx, in, operation.DirectReply(&role)); err != nil {
-		return nil, err
+func (s *Handler) commitModelRole(ctx context.Context, in protocol.RoleModel, outcome atomicOutcome) error {
+	next := modelref.RoleSetting{Version: in.Version}
+	if in.Model != nil {
+		role, err := modelref.NewRole(in.Model.Provider, in.Model.Model)
+		if err != nil || !role.Configured() {
+			return outcome.settleRefusal(ctx, protocol.ErrInvalidParams)
+		}
+		next.Role = role
 	}
-	return presentUtilityRole(role), nil
-}
-
-func (s *Handler) commitUtilityRole(ctx context.Context, in protocol.UtilityRole, outcome atomicOutcome) error {
-	reply := atomicReply(outcome.complete, func(role modelref.Role) ([]byte, error) {
-		return encodeAtomicResult(outcome.method, presentUtilityRole(role))
+	reply := atomicReply(outcome.complete, func(setting modelref.RoleSetting) ([]byte, error) {
+		return encodeAtomicResult(outcome.method, presentModelRole(in.Role, setting))
 	})
-	return outcome.settleRefusal(ctx, s.setUtilityRole(ctx, in, reply))
-}
-
-func (s *Handler) setUtilityRole(ctx context.Context, in protocol.UtilityRole, complete operation.Reply[modelref.Role]) error {
-	role, err := modelref.NewRole(in.Provider, in.Model)
-	if err != nil {
-		return mapModelError(err)
+	err := s.models.SetRole(ctx, modelapp.RoleKind(in.Role), next, reply)
+	if unavailable := modelSelectionProblem(err); unavailable != nil {
+		return outcome.settleRefusal(ctx, unavailable)
 	}
-	return mapModelError(s.models.SetUtilityRole(ctx, role, complete))
+	return outcome.settleRefusal(ctx, mapModelError(err))
 }
 
-func presentUtilityRole(role modelref.Role) *protocol.UtilityRole {
-	return &protocol.UtilityRole{Provider: role.Provider(), Model: role.Model()}
-}
-
-func (s *Handler) GetEmbeddingRole(ctx context.Context) (*protocol.EmbeddingRole, error) {
-	role, err := s.models.EmbeddingRole(ctx)
-	if err != nil {
-		return nil, err
+func presentModelRole(kind protocol.ModelRole, setting modelref.RoleSetting) *protocol.RoleModel {
+	result := &protocol.RoleModel{Role: kind, Version: setting.Version}
+	if setting.Role.Configured() {
+		result.Model = &protocol.ModelChoice{Provider: setting.Role.Provider(), Model: setting.Role.Model()}
 	}
-	return presentEmbeddingRole(role), nil
+	return result
 }
 
-func (s *Handler) SetEmbeddingRole(ctx context.Context, in protocol.EmbeddingRole) (*protocol.EmbeddingRole, error) {
-	var role modelref.Role
-	if err := s.setEmbeddingRole(ctx, in, operation.DirectReply(&role)); err != nil {
-		return nil, err
+func modelSelectionProblem(err error) error {
+	if errors.Is(err, flamemodel.ErrUnsupported) || errors.Is(err, modelapp.ErrProviderUnsupported) || errors.Is(err, modelapp.ErrEmbeddingUnsupported) || errors.Is(err, modelapp.ErrProviderUnconfigured) {
+		return protocol.NewFailure(protocol.ErrModelUnavailable, "the selected model, provider or options are unavailable", err)
 	}
-	return presentEmbeddingRole(role), nil
-}
-
-func (s *Handler) commitEmbeddingRole(ctx context.Context, in protocol.EmbeddingRole, outcome atomicOutcome) error {
-	reply := atomicReply(outcome.complete, func(role modelref.Role) ([]byte, error) {
-		return encodeAtomicResult(outcome.method, presentEmbeddingRole(role))
-	})
-	return outcome.settleRefusal(ctx, s.setEmbeddingRole(ctx, in, reply))
-}
-
-func (s *Handler) setEmbeddingRole(ctx context.Context, in protocol.EmbeddingRole, complete operation.Reply[modelref.Role]) error {
-	role, err := modelref.NewRole(in.Provider, in.Model)
-	if err != nil {
-		return mapModelError(err)
-	}
-	return mapModelError(s.models.SetEmbeddingRole(ctx, role, complete))
-}
-
-func presentEmbeddingRole(role modelref.Role) *protocol.EmbeddingRole {
-	return &protocol.EmbeddingRole{Provider: role.Provider(), Model: role.Model()}
+	return nil
 }
 
 func mapModelError(err error) error {
 	if err == nil {
 		return nil
+	}
+	if errors.Is(err, modelref.ErrRoleChanged) {
+		return protocol.ErrRevisionConflict
+	}
+	if errors.Is(err, modelapp.ErrUnknownRole) {
+		return protocol.ErrInvalidParams
 	}
 	if errors.Is(err, modelapp.ErrModelDiscoveryFailed) {
 		return protocol.NewFailure(protocol.ErrProviderError, "the provider could not supply a valid model catalog; check its configuration and availability", err)
@@ -111,7 +88,6 @@ func mapModelError(err error) error {
 		errors.Is(err, flamemodel.ErrEndpointOverride) ||
 		errors.Is(err, modelapp.ErrProviderUnconfigured) ||
 		errors.Is(err, modelapp.ErrProviderUpdateRequired) ||
-		errors.Is(err, modelapp.ErrEmbeddingUnsupported) ||
 		flamemodel.IsInvalid(err) {
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	}

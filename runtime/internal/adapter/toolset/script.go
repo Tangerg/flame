@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 
@@ -26,19 +25,6 @@ The script is the body of an async function: use await and return. `+"`tools`"+`
 
 Each call passes the same hooks, approval rules and argument checks as a direct call. There is no filesystem, network, environment, timer or module access. A script ends after %s, %d tool calls, %d MiB of memory, %d MiB of received tool results or %d KiB of output, and at most %d calls run at once.`,
 	codemode.Deadline, codemode.Calls, codemode.MemoryBytes>>20, codemode.ResultBytes>>20, codemode.OutputBytes>>10, codemode.ConcurrentCalls)
-
-// ScriptToolNames returns the distinct Tools a run_script call declares, sorted
-// so that one set has one approval subject.
-func ScriptToolNames(arguments tool.Arguments) ([]string, error) {
-	var input builtincontract.ScriptArguments
-	if err := json.Unmarshal([]byte(arguments.Canonical()), &input); err != nil {
-		return nil, fmt.Errorf("%w: run_script tools: %w", tool.ErrInvalidArguments, err)
-	}
-	if len(input.Tools) == 0 || slices.Contains(input.Tools, "") {
-		return nil, fmt.Errorf("%w: run_script requires the names of the tools it calls", tool.ErrInvalidArguments)
-	}
-	return slices.Compact(slices.Sorted(slices.Values(input.Tools))), nil
-}
 
 // ScriptTools is the read-only Tools one run_script call declared. Each Call
 // passes the Run's admission for that Tool before executing it.

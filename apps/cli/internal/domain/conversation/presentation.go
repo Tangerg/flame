@@ -171,7 +171,7 @@ type ShellOutput struct {
 }
 
 type ToolCall struct {
-	Origin        protocol.ToolRefType       `json:"origin,omitzero"`
+	Origin        protocol.ToolOrigin        `json:"origin,omitzero"`
 	Name          string                     `json:"name"`
 	Summary       string                     `json:"summary"`
 	Status        ToolStatus                 `json:"status"`
@@ -193,7 +193,7 @@ type ToolCall struct {
 }
 
 func (t ToolCall) Builtin() builtin.Name {
-	if t.Origin == protocol.ToolRefBuiltIn {
+	if t.Origin == protocol.ToolBuiltin {
 		return builtin.Name(t.Name)
 	}
 	return ""
@@ -239,11 +239,11 @@ func (t ToolCall) Validate() error {
 func (t ToolCall) validateVocabulary() error {
 	var problems []error
 	switch t.Origin {
-	case protocol.ToolRefBuiltIn:
+	case protocol.ToolBuiltin:
 		if !t.Builtin().Valid() {
 			problems = append(problems, fmt.Errorf("invalid built-in tool %q", t.Name))
 		}
-	case protocol.ToolRefMCP, "":
+	case protocol.ToolMCP, "":
 		if strings.TrimSpace(t.Name) == "" {
 			problems = append(problems, errors.New("tool has no provider name"))
 		}
@@ -355,9 +355,28 @@ func lossExplanation(reason protocol.LossReason) string {
 	}
 }
 
-func ApprovalSubject(subject protocol.ApprovalSubject) string {
-	if subject.Type == protocol.ApprovalSubjectAll {
+func ApprovalSubject(subject protocol.MatchSubject) string {
+	if subject.Kind == protocol.ApprovalSubjectAll {
 		return "all"
 	}
-	return string(subject.Type) + ":" + subject.Value
+	value := subject.Value
+	switch subject.Field {
+	case protocol.MatchTools:
+		value = strings.Join(subject.Names, ", ")
+	case protocol.MatchArguments:
+		value = subject.Digest
+	}
+	return string(subject.Kind) + ":" + string(subject.Field) + ":" + value
+}
+
+func RuleToolLabel(tool protocol.ToolID) string {
+	switch tool.Origin {
+	case protocol.ToolMCP:
+		return "mcp/" + tool.ServerID + "/" + tool.Name
+	case protocol.ToolPlugin:
+		if tool.Source != nil {
+			return "plugin/" + tool.Source.InstallationID + "/" + tool.Name
+		}
+	}
+	return string(tool.Origin) + "/" + tool.Name
 }

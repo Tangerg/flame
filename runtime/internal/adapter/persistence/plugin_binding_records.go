@@ -62,8 +62,8 @@ func (b *Bundle) AcceptedBinding(ctx context.Context, digest framevalue.Digest) 
 			FROM plugin_binding_records record
 			WHERE record.digest=? AND (
 				EXISTS (SELECT 1 FROM pending_plugin_binding_digests WHERE binding_digest=record.digest)
-				OR EXISTS (SELECT 1 FROM plugin_commands WHERE binding_digest=record.digest AND phase=?)
-			)`, digest.String(), plugin.CommandObserved).Scan(&canonical)
+				OR EXISTS (SELECT 1 FROM plugin_commands WHERE binding_digest=record.digest AND phase IN (?,?))
+			)`, digest.String(), plugin.CommandSucceeded, plugin.CommandRefused).Scan(&canonical)
 		if errors.Is(err, sql.ErrNoRows) {
 			return framehost.BindingSnapshot{}, false, nil
 		}

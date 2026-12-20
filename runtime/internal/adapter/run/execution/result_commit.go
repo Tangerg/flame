@@ -31,6 +31,7 @@ type toolCallCaptureWire struct {
 	ModelCallSequence uint64               `json:"modelCallSequence"`
 	ToolCallIndex     uint32               `json:"toolCallIndex"`
 	SourceCallID      string               `json:"sourceCallId"`
+	SourceFingerprint framevalue.Digest    `json:"sourceFingerprint,omitzero"`
 	Source            tool.Ref             `json:"source,omitzero"`
 	ToolName          string               `json:"toolName"`
 	Title             string               `json:"title,omitempty"`
@@ -43,7 +44,7 @@ func (t toolCallCapture) wire() toolCallCaptureWire {
 	return toolCallCaptureWire{
 		Receipt: t.Receipt, MemberID: t.MemberID, ProcessID: t.ProcessID,
 		CallID: start.CallID, ModelCallSequence: start.ModelCallSequence, ToolCallIndex: start.ToolCallIndex,
-		SourceCallID: start.SourceCallID, Source: start.Source, ToolName: start.ToolName, Title: start.Title,
+		SourceCallID: start.SourceCallID, Source: start.Source, SourceFingerprint: start.SourceFingerprint, ToolName: start.ToolName, Title: start.Title,
 		Arguments: start.Input.Arguments(), SafetyClass: start.SafetyClass,
 	}
 }
@@ -53,7 +54,7 @@ func (w toolCallCaptureWire) capture() toolCallCapture {
 		Receipt: w.Receipt, MemberID: w.MemberID, ProcessID: w.ProcessID,
 		Start: runs.ToolCallStarted{
 			CallID: w.CallID, ModelCallSequence: w.ModelCallSequence, ToolCallIndex: w.ToolCallIndex,
-			SourceCallID: w.SourceCallID, Source: w.Source, ToolName: w.ToolName, Title: w.Title,
+			SourceCallID: w.SourceCallID, Source: w.Source, SourceFingerprint: w.SourceFingerprint, ToolName: w.ToolName, Title: w.Title,
 			Input: transcript.AdmittedInput(w.Arguments), SafetyClass: w.SafetyClass,
 		},
 	}

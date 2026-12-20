@@ -19,8 +19,9 @@ import (
 
 func (r *Connection) ReadRunTranscript(ctx context.Context, runID string) ([]conversation.Block, error) {
 	request := protocol.ListItemsRequest{
-		Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID},
-		Order: protocol.ItemOrderAsc,
+		Scope:           protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID},
+		IncludeChildren: new(false),
+		Order:           protocol.ItemOrderAsc,
 	}
 	var blocks []conversation.Block
 	for page, err := range r.itemPages(ctx, request) {
@@ -251,7 +252,7 @@ func projectTool(projection toolProjection) (conversation.ToolCall, error) {
 		StartedAt: projection.startedAt, FinishedAt: projection.finishedAt,
 	}
 	if source := value.Source; source != nil {
-		tool.Origin = source.Ref.Type
+		tool.Origin = source.Origin
 	}
 	tool.ArgumentsJSON = argumentsJSON
 	tool.ArgumentsText = value.ArgumentsText

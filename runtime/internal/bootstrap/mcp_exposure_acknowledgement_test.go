@@ -11,7 +11,7 @@ import (
 )
 
 func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
-	const setExposure delivery.Name = "mcp.tools.setExposure"
+	const setExposure delivery.Name = "mcp.setExposure"
 	const toolName = "record"
 	const disableKey = "disable-original-tool"
 	remote := poMCPRemote(t, toolName)

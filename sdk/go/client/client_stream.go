@@ -20,8 +20,12 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, even
 	release := sync.OnceFunc(func() { call.finish(body) })
 	stopRelease := context.AfterFunc(call.ctx, release)
 	var consumed atomic.Bool
-	rootID, segmentID := runStreamIdentity(acknowledgement)
 	shell, _ := parameters.(protocol.ReadSessionShellRequest)
+	watch, _ := parameters.(protocol.WatchSessionRequest)
+	position := watch.After
+	if opened, ok := acknowledgement.(*protocol.WatchStart); ok && opened.View != nil {
+		position = opened.View.Cursor
+	}
 	return func(yield func(any, error) bool) {
 		fail := func(err error) {
 			if eventType == reflect.TypeFor[protocol.PluginStreamEvent]() && operation == commandOperation {
@@ -48,14 +52,15 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, even
 			}
 			terminal := false
 			switch event := event.(type) {
-			case protocol.RunEvent:
-				matchesRun := event.RunID == rootID
-				matchesSegment := event.SegmentID == segmentID
-				if matchesRun != matchesSegment {
-					fail(invalidRemote("event does not match the acknowledged root run and segment"))
-					return
+			case protocol.SessionEvent:
+				terminal = event.Reset != nil
+				if change := event.Change; change != nil {
+					if (change.Info != nil && change.Info.ID != watch.SessionID) || change.Previous != position || change.Cursor == position {
+						fail(invalidRemote("session change does not continue the acknowledged view"))
+						return
+					}
+					position = change.Cursor
 				}
-				terminal = matchesRun && event.Event.Type.Terminal()
 			case protocol.PluginStreamEvent:
 				terminal = event.Kind == protocol.PluginStreamResult || event.Kind == protocol.PluginStreamFailure
 			case protocol.SessionShellOutput:
@@ -70,16 +75,14 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, even
 				return
 			}
 		}
-		// HTTP has no stream-error frame. EOF without the root boundary is a
-		// detached observation, never evidence that durable execution finished.
 		fail(call.readError(io.ErrUnexpectedEOF))
 	}
 }
 
-const defaultSSEEvent = "message"
+const rpcSSEEvent = "rpc"
 
 func decodeRemoteEvent(frame sse.ReceivedMessage, eventType reflect.Type) (any, error) {
-	if frame.Event != defaultSSEEvent {
+	if frame.Event != rpcSSEEvent {
 		return nil, invalidRemote("unexpected sse event type")
 	}
 	message, err := protocol.DecodeRPCMessage(frame.Data)
@@ -91,6 +94,35 @@ func decodeRemoteEvent(frame sse.ReceivedMessage, eventType reflect.Type) (any, 
 		return nil, invalidRemote("stream frame is not a notification")
 	}
 	switch eventType {
+	case reflect.TypeFor[protocol.SessionEvent]():
+		switch notification.Method {
+		case notificationSessionPreview:
+			delta, err := decodeRemote[protocol.PreviewDelta](notification.Params)
+			if err != nil || frame.IDSet {
+				return nil, invalidRemote("invalid session preview")
+			}
+			return protocol.SessionEvent{Preview: &delta}, nil
+		case notificationSessionPreviewEnd:
+			end, err := decodeRemote[protocol.PreviewEnd](notification.Params)
+			if err != nil || frame.IDSet {
+				return nil, invalidRemote("invalid session preview boundary")
+			}
+			return protocol.SessionEvent{PreviewEnd: &end}, nil
+		case notificationSessionChange:
+			change, err := decodeRemote[protocol.ViewChange](notification.Params)
+			if err != nil || !frame.IDSet || frame.ID != change.Cursor {
+				return nil, invalidRemote("session change has no matching event id")
+			}
+			return protocol.SessionEvent{Change: &change}, nil
+		case notificationSessionReset:
+			reset, err := decodeRemote[protocol.SessionReset](notification.Params)
+			if err != nil || frame.IDSet || reset.Reason == "" {
+				return nil, invalidRemote("invalid session reset")
+			}
+			return protocol.SessionEvent{Reset: &reset}, nil
+		default:
+			return nil, invalidRemote("unexpected session notification")
+		}
 	case reflect.TypeFor[protocol.SessionShellOutput]():
 		if notification.Method != notificationShellOutput || frame.ID != "" {
 			return nil, invalidRemote("unexpected shell output notification")
@@ -101,28 +133,11 @@ func decodeRemoteEvent(frame sse.ReceivedMessage, eventType reflect.Type) (any, 
 			return nil, invalidRemote("unexpected plugin stream notification")
 		}
 		return decodeRemoteValue(notification.Params, eventType)
-	case reflect.TypeFor[protocol.RunEvent]():
-		return decodeRemoteRunEvent(frame, notification)
 	case reflect.TypeFor[protocol.RuntimeEvent]():
 		return decodeRemoteRuntimeEvent(frame, notification)
 	default:
 		return nil, invalidRemote("unknown operation event type")
 	}
-}
-
-func decodeRemoteRunEvent(frame sse.ReceivedMessage, notification *jsonrpc.Request) (any, error) {
-	if notification.Method != notificationRunEvent {
-		return nil, invalidRemote("unexpected run notification")
-	}
-	event, err := decodeRemote[protocol.RunEvent](notification.Params)
-	if err != nil {
-		return nil, err
-	}
-	// A control block can set the same effective cursor without identifying this event.
-	if event.Event.Type.Replayable() && (!frame.IDSet || frame.ID != event.EventID) {
-		return nil, invalidRemote("event cursor does not match its sse id")
-	}
-	return event, nil
 }
 
 func decodeRemoteRuntimeEvent(frame sse.ReceivedMessage, notification *jsonrpc.Request) (any, error) {
@@ -134,17 +149,4 @@ func decodeRemoteRuntimeEvent(frame sse.ReceivedMessage, notification *jsonrpc.R
 		return nil, err
 	}
 	return decoded.Event, nil
-}
-
-func runStreamIdentity(acknowledgement any) (string, string) {
-	switch ack := acknowledgement.(type) {
-	case *protocol.StartRunResponse:
-		return ack.RunID, ack.SegmentID
-	case *protocol.ResumeRunResponse:
-		return ack.RunID, ack.SegmentID
-	case *protocol.SubscribeRunResponse:
-		return ack.RunID, ack.SegmentID
-	default:
-		return "", ""
-	}
 }

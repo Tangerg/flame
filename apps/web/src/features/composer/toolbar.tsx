@@ -242,9 +242,10 @@ function ApprovalMenu() {
     generation && sessionId ? { generation, sessionId } : undefined,
   );
   if (!generation || isError || approval === undefined) return null;
-  const { mode, modes } = approval;
+  const { mode, allowed, version } = approval;
   const scope = t("approvals.mode.scope");
-  const sessionMode = sessionApproval.isSuccess ? sessionApproval.data.mode : undefined;
+  const effectiveMode = sessionApproval.isSuccess ? sessionApproval.data : undefined;
+  const sessionMode = effectiveMode?.planOnly ? "plan" : effectiveMode?.base;
   const sessionModeLabel =
     sessionMode === undefined
       ? t(sessionApproval.isError ? "approvals.mode.unavailable" : "common.loading")
@@ -273,11 +274,16 @@ function ApprovalMenu() {
     setApplying(true);
     try {
       if (next === "plan") {
-        await agentAccess.setPlanMode(sessionId, !planning);
+        if (!effectiveMode) return;
+        await agentAccess.setPlanMode({
+          sessionId,
+          version: effectiveMode.version,
+          enabled: !planning,
+        });
         if (agentAccess.getActiveSessionId() !== sessionId) return;
         confirm(t(planning ? "approvals.plan.left" : "approvals.plan.entered"));
       } else if (next !== mode) {
-        const result = await agentAccess.setApprovalMode(next);
+        const result = await agentAccess.setApprovalMode({ mode: next, version });
         confirm(
           t("approvals.mode.changed", { mode: t(APPROVAL_MODE_LABEL_KEY[result.mode]) }),
           scope,
@@ -337,32 +343,34 @@ function ApprovalMenu() {
           selectionMode="single"
           selectedKeys={[mode]}
           onSelectionChange={([next]) => {
-            const policy = modes.find((policy) => policy.mode === next);
-            if (policy) void onSelect(policy.mode);
+            const selected = allowed.find((option) => option === next);
+            if (selected) void onSelect(selected);
           }}
         >
-          {modes.map((policy) => {
-            const label = t(APPROVAL_MODE_LABEL_KEY[policy.mode]);
+          {allowed.map((option) => {
+            const label = t(APPROVAL_MODE_LABEL_KEY[option]);
             return (
               <Dropdown.Item
                 {...stylex.props(toolbarStyles.describedRow)}
-                id={policy.mode}
+                id={option}
                 textValue={label}
-                key={policy.mode}
+                key={option}
                 disabled={applying}
               >
                 <span {...stylex.props(toolbarStyles.optionGlyphBox, typeStep.uiMd)}>
                   <Icon
-                    name={MODE_ICON[policy.mode]}
+                    name={MODE_ICON[option]}
                     size="md"
                     className={stylex.props(toolbarStyles.optionGlyph).className}
                   />
                 </span>
                 <span {...stylex.props(vocab.min, styles.optionText)}>
                   <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>{label}</span>
-                  <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
-                    {describeApprovalMode(policy, t, locale)}
-                  </span>
+                  {option === mode && (
+                    <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
+                      {describeApprovalMode(approval.gates, t, locale)}
+                    </span>
+                  )}
                 </span>
                 <Dropdown.ItemIndicator {...stylex.props(toolbarStyles.check, typeStep.uiMd)} />
               </Dropdown.Item>

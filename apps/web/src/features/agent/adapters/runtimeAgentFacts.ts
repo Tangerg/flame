@@ -1,17 +1,15 @@
 import {
-  type CancelRunResponse,
   type Interrupt,
   type Item,
   type ProblemData,
   type RunEvent,
   type RunMetrics,
-  type RunOutcome,
+  type Outcome,
   type RunProgress,
   type RunRef,
   type Usage,
 } from "@flame/runtime-client";
 import {
-  type AgentCancelResult,
   type AgentEventEnvelope,
   type AgentItem,
   type AgentRunFact,
@@ -23,7 +21,7 @@ import {
   type AgentRunProgress,
   type RunUsage,
 } from "@/features/agent/public/sessionView";
-import { runtimePlanUpdate } from "@/features/agent/adapters/runtimePlan";
+import { runtimePlan } from "@/features/agent/adapters/runtimePlan";
 function runtimeUsage(usage: Usage): RunUsage {
   return {
     inputTokens: usage.inputTokens ?? 0,
@@ -49,28 +47,30 @@ export function runtimeProblem(problem: ProblemData): AgentProblem {
   };
 }
 
-function runtimeRunOutcome(outcome: RunOutcome): AgentRunOutcome {
-  const evidence = outcome.unresolvedEffects?.length
-    ? { unresolvedEffects: outcome.unresolvedEffects.map((effect) => ({ ...effect })) }
-    : {};
-  switch (outcome.type) {
+function runtimeRunOutcome(outcome: Outcome): AgentRunOutcome {
+  const evidence = outcome.unresolved.length ? { unresolvedEffects: outcome.unresolved } : {};
+  switch (outcome.kind) {
     case "completed":
       return { type: "completed", ...evidence };
     case "timedOut":
     case "failed":
-      return { type: outcome.type, error: runtimeProblem(outcome.error), ...evidence };
+      return {
+        type: outcome.kind,
+        error: { code: outcome.problem.code, message: outcome.problem.message },
+        ...evidence,
+      };
     case "lost":
       return {
-        type: outcome.type,
+        type: outcome.kind,
         loss: {
-          reason: outcome.loss.reason,
-          ...(outcome.loss.detail !== undefined ? { detail: outcome.loss.detail } : {}),
+          reason: outcome.lossReason,
+          ...(outcome.detail !== undefined ? { detail: outcome.detail } : {}),
         },
         ...evidence,
       };
     case "canceled":
       return {
-        type: outcome.type,
+        type: outcome.kind,
         ...evidence,
         ...(outcome.detail !== undefined ? { detail: outcome.detail } : {}),
       };
@@ -158,18 +158,8 @@ export function runtimeAgentEvent(envelope: RunEvent): AgentEventEnvelope {
       case "item.delta":
         return event;
       case "plan.updated":
-        return { type: event.type, plan: runtimePlanUpdate(event.plan) } as const;
+        return { type: event.type, plan: runtimePlan(event.plan) } as const;
     }
   })();
   return { ...envelope, event: mapped };
-}
-
-export function runtimeCancelResult(response: CancelRunResponse): AgentCancelResult {
-  return response.type === "root"
-    ? { type: "root", run: runtimeRunFact(response.run) }
-    : {
-        type: "child",
-        run: runtimeRunFact(response.run),
-        rootRun: runtimeRunFact(response.rootRun),
-      };
 }

@@ -36,43 +36,41 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 	})}
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
-	host, _, storage := openLongContextRuntime(t, model)
+	host, api, storage := openLongContextRuntime(t, model)
 	stores = storage
 	activateContinuityCompaction(t, host)
 	ctx := t.Context()
 	endpoint := host.Endpoint()
-	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
+	options := protocol.CallMetadata{}
 	created := endpoint.Invoke(ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "truncated compaction summary",
-	}, options)
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "truncated compaction summary",
+	}, protocol.CallMetadata{IdempotencyKey: "compaction-test-create-session"})
 	if created.Failure != nil {
 		t.Fatal(created.Failure)
 	}
-	sessionID = created.Value.(*protocol.Session).ID
+	sessionID = created.Value.(*protocol.SessionInfo).ID
 	startOptions := options
 	startOptions.IdempotencyKey = "truncated-summary-start"
+	openingChanges := observeBefore(t, ctx, api, sessionID)
 	started := endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: sessionID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Continue the long tool loop."}},
+		Target: existingTarget(&openingChanges.view.Info),
+		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "Continue the long tool loop."}},
 	}, startOptions)
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
 	}
-	for _, err := range started.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	finished := endpoint.Invoke(ctx, delivery.RunsGet, protocol.GetRunRequest{
-		RunID: started.Value.(*protocol.StartRunResponse).RunID,
+	openingChanges.rootID = started.Value.(*protocol.Started).RunID
+	awaitBoundary(t, openingChanges, "original opening")
+	finished := endpoint.Invoke(ctx, delivery.RunsGet, protocol.GetRunRequest{SessionKey: created.Value.(*protocol.SessionInfo).Key(),
+		RunID: started.Value.(*protocol.Started).RunID,
 	}, options)
 	if finished.Failure != nil {
 		t.Fatal(finished.Failure)
 	}
-	outcome := finished.Value.(*protocol.RunRef).Outcome
+	outcome := finished.Value.(*protocol.RunDetail).Run.Outcome
 	completionFailure := (&chatclient.OutputCompletionError{FinishReason: chat.FinishReasonLength}).Error()
-	if outcome == nil || outcome.Type != runoutcome.Failed || outcome.Error == nil ||
-		!strings.Contains(outcome.Error.Detail, completionFailure) {
+	if outcome == nil || outcome.Kind != runoutcome.Failed || outcome.Problem == nil ||
+		!strings.Contains(outcome.Problem.Message, completionFailure) {
 		t.Fatalf("Run outcome = %+v, want incomplete summary failure", outcome)
 	}
 	history, err := stores.Conversations.Read(ctx, testsupport.MustSessionID(sessionID))

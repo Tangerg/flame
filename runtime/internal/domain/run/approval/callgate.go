@@ -74,7 +74,7 @@ func (c PromptCause) Risk() RiskLevel {
 func (c PromptCause) Valid() bool { return c.Risk() != "" }
 
 func (t ToolCallInput) Plan() ToolCallPlan {
-	action := GateFor(t.SafetyClass, t.Mode)
+	action := GateFor(t.SafetyClass, t.Mode, t.reviewable())
 	if action == GateDeny {
 		return ToolCallPlan{action: GateDeny, denial: DenialPlanMode}
 	}
@@ -84,7 +84,7 @@ func (t ToolCallInput) Plan() ToolCallPlan {
 	if action == GatePass && !t.RequireApproval {
 		return ToolCallPlan{action: GatePass}
 	}
-	if action == GateReview && !t.RequireApproval && t.reviewable() {
+	if action == GateReview && !t.RequireApproval {
 		return ToolCallPlan{action: GateReview, promptCause: t.promptCause()}
 	}
 	return ToolCallPlan{action: GatePrompt, promptCause: t.promptCause()}

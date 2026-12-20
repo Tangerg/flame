@@ -2,32 +2,29 @@ package delivery
 
 import (
 	"encoding/json/jsontext"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
-
-func presentItem(item transcript.Item) protocol.Item {
-	body := item.Body()
-	out := protocol.Item{ItemFields: presentRecordedItem(item, body)}
-	if call, ok := body.(transcript.ToolCallBody); ok {
-		out.Tool = new(presentTool(call.Invocation))
-		out.Error = presentToolFailure(call.Failure)
-	}
-	return out
-}
 
 func presentRecordedItem(item transcript.Item, body transcript.Body) protocol.ItemFields {
 	out := protocol.ItemFields{
 		ID: item.ID().String(), RunID: item.RunID().String(), Status: itemStatuses.mustWire(item.Status()),
 		Type: itemKinds.mustWire(item.Kind()),
 	}
+	if stamp := item.Decision(); stamp.By != "" {
+		value := presentResolution(item)
+		out.Decision = &protocol.ArtifactDecision{By: value.ResolvedBy, At: value.At, RuleID: value.RuleID, ProposalDigest: value.ProposalDigest, Reason: value.Reason}
+		if stamp.By == transcript.ResolutionOwnerUser {
+			out.Decision.Verdict = protocol.AnswerDecision(value.Decision)
+		}
+	}
 	if item.Kind() != transcript.ToolCall {
 		out.CreatedAt = item.OccurredAt()
 	}
 	switch payload := body.(type) {
 	case transcript.UserMessageBody:
-		out.Input = presentInput(payload.Content)
+		out.Input = artifactInput(payload.Content)
 		out.InputOrigin = protocol.UserInputOrigin(payload.Origin)
 	case transcript.AgentMessageBody:
 		out.Phase = messagePhases.mustWire(payload.Phase)
@@ -41,9 +38,6 @@ func presentRecordedItem(item transcript.Item, body transcript.Body) protocol.It
 		out.Summary, out.DroppedMessages = payload.Summary, payload.DroppedMessages
 	case transcript.ToolCallBody:
 		out.SafetyClass = safetyClasses.mustWire(payload.SafetyClass)
-		if payload.Approval != nil {
-			out.ApprovalDecision = approvalVerdicts.mustWire(payload.Approval.Decision)
-		}
 		out.StartedAt = item.OccurredAt()
 		out.FinishedAt = payload.FinishedAt
 		if payload.ExecutionDuration != nil {
@@ -59,24 +53,8 @@ func presentContents(content []transcript.ContentBlock) []protocol.ContentBlock 
 	}
 	out := make([]protocol.ContentBlock, len(content))
 	for i, block := range content {
-		out[i] = protocol.ContentBlock{InputBlock: presentInputBlock(block), Citations: block.Citations}
+		out[i] = protocol.ContentBlock{ArtifactInput: artifactBlock(block), Citations: block.Citations}
 	}
-	return out
-}
-
-func presentItemStart(item runs.ItemStart) protocol.Item {
-	identity := item.Identity()
-	out := protocol.Item{ItemFields: protocol.ItemFields{
-		ID: identity.ItemID.String(), RunID: identity.RunID.String(), Status: protocol.ItemStatusRunning,
-		Type: itemKinds.mustWire(item.Kind()),
-	}}
-	call, ok := item.ToolCall()
-	if !ok {
-		out.CreatedAt = identity.OccurredAt
-		return out
-	}
-	tool := presentTool(call.Invocation)
-	out.StartedAt, out.Tool, out.SafetyClass = identity.OccurredAt, &tool, safetyClasses.mustWire(call.SafetyClass)
 	return out
 }
 
@@ -101,6 +79,10 @@ var itemKinds = wireVocabulary[transcript.ItemKind, protocol.ItemType]{
 }
 
 func presentQuestion(question transcript.Question) protocol.Question {
+	if review := question.Review; review != nil {
+		proposal := review.Proposal
+		return protocol.Question{Review: &protocol.ArtifactPlanReview{Prompt: review.Prompt, Source: proposal.Source, Steps: presentPlanStepList(proposal.Steps), Revision: proposal.Revision, UpdatedAt: proposal.UpdatedAt}}
+	}
 	fields := make([]protocol.QuestionField, len(question.Fields))
 	for i, field := range question.Fields {
 		var options []protocol.QuestionOption
@@ -120,14 +102,6 @@ func presentQuestion(question transcript.Question) protocol.Question {
 	return protocol.Question{Fields: fields, Answers: transcript.CloneAnswers(question.Answers)}
 }
 
-func presentTool(invocation transcript.ToolInvocation) protocol.ToolInvocation {
-	name, _ := invocation.Source.BuiltIn()
-	return protocol.ToolInvocation{
-		RecordedToolInvocation: recordedTool(invocation),
-		Category:               name.Category(), ResultShape: name.ResultShape(),
-	}
-}
-
 func recordedTool(invocation transcript.ToolInvocation) protocol.RecordedToolInvocation {
 	var result jsontext.Value
 	if invocation.Result != nil {
@@ -135,22 +109,7 @@ func recordedTool(invocation transcript.ToolInvocation) protocol.RecordedToolInv
 	}
 	rejected, _ := invocation.Input.Rejected()
 	return protocol.RecordedToolInvocation{
-		Name: invocation.Name, Title: invocation.Title, Source: recordedSource(invocation.Source),
+		Name: invocation.Name, Title: invocation.Title, Source: recordedSource(invocation.Source, invocation.SourceFingerprint),
 		ArgumentsText: rejected, Arguments: invocation.Input.Arguments().Map(), Result: result,
-	}
-}
-
-func presentDelta(delta runs.ItemDelta) protocol.ItemDelta {
-	switch delta := delta.(type) {
-	case runs.ContentItemDelta:
-		return protocol.ItemDelta{Type: protocol.DeltaContent, Text: delta.Text()}
-	case runs.ReasoningItemDelta:
-		return protocol.ItemDelta{Type: protocol.DeltaReasoning, Text: delta.Text()}
-	case runs.ToolArgumentsItemDelta:
-		return protocol.ItemDelta{Type: protocol.DeltaToolArguments, ArgumentsTextDelta: delta.Text()}
-	case runs.ToolOutputItemDelta:
-		return protocol.ItemDelta{Type: protocol.DeltaToolOutput, Text: delta.Text()}
-	default:
-		panic("delivery: unknown Item delta variant")
 	}
 }

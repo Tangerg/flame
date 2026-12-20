@@ -7,19 +7,19 @@ import { reportSessionError } from "@/features/agent/application/session/reportS
 
 export function useRelocateSession(): (
   id: string,
-  expectedRevision: number,
+  version: string,
   cwd: string,
   failureTarget?: "notification" | "caller",
 ) => Promise<boolean> {
   const agentAccess = useAgentDependencies();
 
   return useCallback(
-    async (id, expectedRevision, cwd, failureTarget = "notification") => {
+    async (id, version, cwd, failureTarget = "notification") => {
       const owner = agentAccess.commands.current();
       const runtime = agentAccess.runtime;
       try {
         await editAgentSession(owner, id, () =>
-          runtime.updateSession({ sessionId: id, expectedRevision, cwd }),
+          runtime.updateSession({ sessionId: id, version, cwd }),
         );
         owner.assertCurrent();
         return true;

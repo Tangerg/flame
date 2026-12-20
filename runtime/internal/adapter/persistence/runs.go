@@ -42,6 +42,10 @@ func (r *RunStore) Admit(ctx context.Context, draft rundomain.Draft) error {
 	if err != nil {
 		return fmt.Errorf("sqlite: admit run %q: %w", draft.RunID, err)
 	}
+	generation, err := encodeStoredJSON(admitted.Generation())
+	if err != nil {
+		return fmt.Errorf("sqlite: encode run generation: %w", err)
+	}
 	now := admitted.CreatedAt().UnixNano()
 	return r.db.write(ctx, func(ctx context.Context) error {
 		if err := r.requireWorkspaceAdmission(ctx, draft.SessionID); err != nil {
@@ -55,12 +59,12 @@ func (r *RunStore) Admit(ctx context.Context, draft rundomain.Draft) error {
 		_, err = r.db.connection(ctx).ExecContext(ctx, `INSERT INTO runs(
 			   run_id, session_id, spawned_by_item_id, parent_run_id, root_run_id,
 			   active_segment_id, provider, model, reasoning_effort, goal_incarnation_id,
-			   capabilities, max_model_calls, message_mark, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			   capabilities, max_model_calls,generation, message_mark, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			admitted.ID(), admitted.SessionID(), lineage.SpawnedByItemID(), lineage.ParentRunID(), lineage.RootRunID(),
 			admitted.ActiveSegmentID(), admitted.ModelSelection().Provider(), admitted.ModelSelection().Model(),
 			admitted.ModelSelection().ReasoningEffort(), admitted.GoalIncarnationID().String(),
-			capabilities, admitted.MaxModelCalls(), nil, now, now)
+			capabilities, admitted.MaxModelCalls(), string(generation), nil, now, now)
 		switch {
 		case isPrimaryKeyViolation(err):
 			return fmt.Errorf("%w: run %q already exists", rundomain.ErrIdentityConflict, draft.RunID)
@@ -83,7 +87,7 @@ func (r *RunStore) requireWorkspaceAdmission(ctx context.Context, sessionID iden
 			return rundomain.ErrSessionBusy
 		}
 		var cwd string
-		if err := connection.QueryRowContext(ctx, `SELECT workspace_path FROM sessions WHERE id = ?`, sessionID).Scan(&cwd); err != nil {
+		if err := connection.QueryRowContext(ctx, `SELECT `+workspaceAddress+` FROM sessions WHERE id = ?`, sessionID).Scan(&cwd); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
@@ -473,12 +477,12 @@ func (r *RunStore) Restore(ctx context.Context, value rundomain.Run) error {
 		   run_id, session_id, spawned_by_item_id, parent_run_id, root_run_id,
 		   outcome, provider, model, reasoning_effort, goal_incarnation_id,
 		   ending, steps, active_duration_ns, usage, context_tokens, unresolved_effects,
-		   capabilities, max_model_calls, message_mark, created_at, finished_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		   capabilities, max_model_calls,generation, message_mark, created_at, finished_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			row.ID, row.SessionID, row.SpawnedByItemID, row.ParentRunID, row.RootRunID,
 			row.Outcome, row.Provider, row.Model, row.ReasoningEffort, row.GoalIncarnationID,
 			row.Ending, row.Steps, row.DurationNs, row.Usage, row.ContextTokens, row.UnresolvedEffects,
-			row.Capabilities, row.MaxModelCalls, row.MessageMark, row.CreatedAt, row.FinishedAt, row.UpdatedAt)
+			row.Capabilities, row.MaxModelCalls, row.Generation, row.MessageMark, row.CreatedAt, row.FinishedAt, row.UpdatedAt)
 		if isPrimaryKeyViolation(err) {
 			return fmt.Errorf("%w: run %q already exists", rundomain.ErrIdentityConflict, row.ID)
 		}

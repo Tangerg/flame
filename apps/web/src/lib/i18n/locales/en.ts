@@ -130,7 +130,8 @@ export const en = {
   "projects.home.archive": "Archive",
   "projects.home.restore": "Restore",
   "projects.home.instructions": "Instructions",
-  "projects.home.instructionsDescription": "Sessions in this project use these instructions when preparing future model requests.",
+  "projects.home.instructionsDescription":
+    "Sessions in this project use these instructions when preparing future model requests.",
   "projects.home.save": "Save",
   "projects.home.recentResults": "Recent results",
   "projects.home.sessions": "Sessions",
@@ -214,7 +215,8 @@ export const en = {
   "reference.openSource": "Open original",
   "reference.openFile": "Go to source file",
   "reference.fileVersion": "Quoted file version {{version}}",
-  "file.quote.versionChanged": "This file has changed since it was quoted. The reader shows its current contents.",
+  "file.quote.versionChanged":
+    "This file has changed since it was quoted. The reader shows its current contents.",
   "reference.openMessage": "Go to source message",
   "reference.openToolOutput": "Go to tool output",
   "reference.sourceUnavailable": "Couldn’t find the source of this reference.",
@@ -249,13 +251,15 @@ export const en = {
   "dock.tabs.moveRight": "Move panel right",
   "dock.tabs.reorder": "Reorder {{title}}",
   "dock.tabs.moved": "{{title}} moved to position {{position}} of {{total}}",
-  "dock.tabs.reorderInstructions": "Use Space to pick up the tab and Left or Right to move it. Press Space to drop it or Escape to cancel.",
+  "dock.tabs.reorderInstructions":
+    "Use Space to pick up the tab and Left or Right to move it. Press Space to drop it or Escape to cancel.",
   "dock.tabs.lifted": "Reordering {{title}}",
   "dock.tabs.positionKept": "{{title}} kept its position",
   "workspace.view.openBeside": "Show beside chat",
   "workspace.view.unavailable.title": "View unavailable",
   "workspace.view.unavailable.disabled": "The plugin for this panel is disabled.",
-  "workspace.view.unavailable.uninstalled": "The plugin for this panel isn’t installed on the current Runtime.",
+  "workspace.view.unavailable.uninstalled":
+    "The plugin for this panel isn’t installed on the current Runtime.",
   "workspace.view.unavailable.removed": "This version of the plugin no longer provides this panel.",
   "workspace.view.enablePlugin": "Enable plugin",
   "workspace.view.enableFailed": "Couldn’t enable the plugin.",
@@ -469,9 +473,11 @@ export const en = {
   "approvals.remove.confirm": "Remove rules",
   "approvals.remove.decisions": "Allow: {{allowed}} · Deny: {{denied}}",
   "approvals.remove.scope": "{{scope}}: {{total}}",
-  "approvals.remove.impact": "New tool requests will be evaluated under the current approval policy instead.",
+  "approvals.remove.impact":
+    "New tool requests will be evaluated under the current approval policy instead.",
   "approvals.remove.failure": "Couldn’t remove every reviewed rule.",
-  "approvals.remove.unconfirmed": "Couldn’t verify which rules were removed. Refresh the list before trying again.",
+  "approvals.remove.unconfirmed":
+    "Couldn’t verify which rules were removed. Refresh the list before trying again.",
   "approvals.remove.result": "No longer listed: {{removed}} · Still listed: {{remaining}}",
   "approvals.allow": "Allow",
   "approvals.deny": "Deny",
@@ -593,8 +599,7 @@ export const en = {
   "agent.opening.review": "Review original input and choices",
   "agent.command.unknown": "Acceptance not confirmed",
   "agent.command.retry": "Retry original submission",
-  "agent.steer.retired":
-    "Task history unavailable. Delivery to the model is unconfirmed.",
+  "agent.steer.retired": "Task history unavailable. Delivery to the model is unconfirmed.",
   "agent.run.modelCallLimit": "Model call limit {{limit}}",
   "agent.steer.notApplied": "The task ended before the model received these instructions.",
   "agent.acceptedRunRetired": "The accepted run is no longer available.",
@@ -608,7 +613,6 @@ export const en = {
   "runtime.connection.tokenRejected": "Runtime rejected the access token.",
   "runtime.connection.settings": "Connection settings",
   "settings.connection.status.ready": "Connected",
-  "settings.connection.status.degraded": "Degraded",
   "settings.connection.status.unhealthy": "Unhealthy",
   "settings.connection.status.unavailable": "Unavailable",
   "settings.connection.status.timeout": "The Runtime didn’t respond in time.",
@@ -617,7 +621,6 @@ export const en = {
   "settings.connection.status.details": "Connection details",
   "settings.connection.status.server": "Server",
   "settings.connection.status.protocol": "Protocol",
-  "settings.connection.status.checks": "Checks",
   "settings.connection.status.diagnostic": "Diagnostic",
   "approval.settled.approved": "Approved",
   "approval.settled.declined": "Declined",
@@ -761,7 +764,8 @@ export const en = {
   "agent.runOutcome.canceled": "Stopped",
   "agent.runOutcome.failed": "Request failed",
   "agent.runOutcome.ended": "Run ended",
-  "agent.runOutcome.sourceUnavailable": "Couldn’t find the details of this run in the conversation.",
+  "agent.runOutcome.sourceUnavailable":
+    "Couldn’t find the details of this run in the conversation.",
   "agent.runOutcome.details": "Details",
   "agent.runOutcome.restoreMessage": "Restore original message",
   "agent.steps_one": "{{count}} step",
@@ -827,7 +831,8 @@ export const en = {
   "settings.connection.forgetRemote": "Forget saved Runtime",
   "settings.connection.store": "Registered Runtime ID",
   "connection.error.tokenRequired": "Enter an access token to register this Runtime.",
-  "connection.error.trust": "Couldn’t verify the Runtime. Check the address, access token, and Runtime ID.",
+  "connection.error.trust":
+    "Couldn’t verify the Runtime. Check the address, access token, and Runtime ID.",
   "session.fork.title": "New parallel session",
   "session.fork.shared": "Use the current folder",
   "session.fork.sharedDescription": "Copy the conversation and keep using the same files.",
@@ -841,8 +846,10 @@ export const en = {
   "session.fork.confirm": "Create copy",
   "session.fork.start": "Start conversation",
   "session.fork.locationError": "Couldn’t read worktree options.",
-  "session.fork.worktreeChanged": "The worktree or its source changed. Review the latest details before continuing.",
-  "session.fork.folderChanged": "The session folder changed. Reopen this dialog to review the current folder.",
+  "session.fork.worktreeChanged":
+    "The worktree or its source changed. Review the latest details before continuing.",
+  "session.fork.folderChanged":
+    "The session folder changed. Reopen this dialog to review the current folder.",
   "connection.error.token": "Enter a valid access token without spaces or control characters.",
   "connection.error.urlScheme": "Must start with http:// or https://",
   "composer.key.sendDesc": "Send message",
@@ -903,6 +910,19 @@ export const en = {
     "Restore was refused to protect files not saved in the checkpoint. No files were changed.",
   "rpcError.prompt_source_too_large":
     "The instruction files exceed the size or count limit. Shorten them or use fewer files, then try again.",
+  "rpcError.binding_locked":
+    "This session already has work. Start a new session to change its workspace, project or isolation.",
+  "rpcError.binding_invalid": "Check the session’s workspace and project selection.",
+  "rpcError.isolation_unavailable": "This Runtime cannot provide the requested isolation.",
+  "rpcError.maintenance_pending":
+    "History maintenance is still in progress. Check its status before continuing.",
+  "approvals.toolClass.read": "Reads",
+  "approvals.toolClass.external": "External tools",
+  "rpcError.mode_forbidden": "You cannot select this approval mode.",
+  "rpcError.diagnostic_forbidden": "This tool isn’t available for direct diagnostics.",
+  "rpcError.rule_invalid": "Check the tool, scope and match criteria for this rule.",
+  "rpcError.rule_conflict": "A rule already covers this action. Review it before continuing.",
+  "rpcError.plan_unavailable": "This version of the plan is unavailable.",
   "rpcError.workspace_unavailable": "Workspace unavailable. Check the folder path.",
   "rpcError.vcs_unavailable": "This folder isn’t a git repository.",
   "rpcError.rate_limited":
@@ -913,6 +933,7 @@ export const en = {
   "rpcError.provider_unavailable": "The model provider is temporarily unavailable — retry shortly.",
   "rpcError.provider_rejected": "The model provider rejected the request as invalid.",
   "rpcError.model_call_limit": "This run reached its model call limit.",
+  "rpcError.model_unavailable": "Choose an available provider, model and options.",
   "rpcError.provider_error": "The model provider didn’t complete the request.",
   "rpcError.agent_stuck":
     "The agent stopped making progress — try rephrasing or narrowing the task.",
@@ -921,7 +942,7 @@ export const en = {
     "A tool failed while running — inspect the Session trajectory for what it reported.",
   "rpcError.tool_canceled": "The tool call was canceled before it finished.",
   "rpcError.child_run_canceled": "A delegated run was canceled.",
-  "rpcError.idempotency_in_progress":
+  "rpcError.command_processing":
     "The command outcome isn’t yet known. Check the session before sending again; a new request could repeat an action that already completed.",
   "rpcError.internal_error":
     "Something broke inside the Runtime — retry, and check diagnostics if it keeps happening.",
@@ -929,26 +950,31 @@ export const en = {
   "rpcError.skill_not_found": "That Skill is no longer in the library.",
   "rpcError.skill_unavailable":
     "That Skill’s document can’t be read — check the file it resolves to.",
-  "rpcError.revision_conflict": "Someone changed this first — reload and try again.",
+  "rpcError.version_conflict": "Someone changed this first — reload and try again.",
   "rpcError.mcp_server_not_found": "That server is no longer configured.",
   "rpcError.mcp_server_already_exists": "A server with that name is already configured.",
   "rpcError.mcp_server_disabled": "That server is turned off — enable it first.",
-  "rpcError.path_outside_root": "That path is outside the session’s working directory.",
+  "rpcError.path_forbidden":
+    "The directory was replaced or the path is outside the authorized root.",
   "rpcError.unsupported_mime": "That file type isn’t supported here.",
   "rpcError.interrupt_not_open": "That request is no longer waiting for an answer.",
-  "rpcError.idempotency_conflict": "The same request was already made with different contents.",
+  "rpcError.key_conflict": "The same request was already made with different contents.",
   "rpcError.plugin_changed":
     "A plugin changed while the run was being prepared. Nothing was started — send again to retry.",
-  "rpcError.capability_not_negotiated": "The connected Runtime doesn’t offer this feature.",
+  "rpcError.capability_unavailable": "The connected Runtime doesn’t offer this feature.",
   "rpcError.export_too_large": "This session is too large to export as one trajectory.",
-  "rpcError.invalid_protocol_version":
+  "rpcError.revision_mismatch":
     "This Runtime speaks a different protocol version — update Flame or the Runtime.",
   "rpcError.mcp_owned_by_installation":
     "A plugin provides this server — change it through the plugin instead.",
   "rpcError.plugin_in_use":
     "A session still depends on this plugin — try again once it no longer does.",
   "rpcError.plugin_not_found": "That plugin is no longer installed.",
-  "rpcError.plugin_stale": "That plugin changed since you opened it — reload and review it again.",
+  "rpcError.audience_forbidden": "Only the trusted host can invoke this operation.",
+  "rpcError.contract_invalid": "The plugin contract is invalid.",
+  "rpcError.release_unavailable": "This plugin release is unavailable.",
+  "rpcError.source_changed":
+    "That plugin changed since you opened it — reload and review it again.",
   "rpcError.plugin_disabled": "Enable this plugin before using it.",
   "rpcError.plugin_unavailable":
     "That plugin release failed verification — reinstall or update the plugin.",
@@ -1162,7 +1188,7 @@ export const en = {
   "packages.module.selectSession": "Select a session to view this page.",
   "packages.loading": "Loading…",
   "packages.trust":
-    "Review the source, digest and inputs before trusting a release. Standard-profile local executables run with your OS permissions. Following a catalog authorizes its future updates.",
+    "Review the source, digest and inputs before trusting a release. Standard-profile local executables run with your OS permissions. Only your selection activates a staged update.",
   "packages.requireIsolation": "Require an isolated release",
   "packages.profile": "Execution profile",
   "packages.isolated": "Isolated",
@@ -1183,7 +1209,7 @@ export const en = {
   "packages.releaseTracking": "Release tracking",
   "packages.releaseCatalog": "HTTPS catalog URL",
   "packages.releaseTrackingContext":
-    "Authorize stable updates in this major version from the catalog you enter. Clear the URL to pin the reviewed release.",
+    "Stage stable updates in this major version for review. Clear the URL to stop tracking.",
   "packages.releasePinned": "Pinned",
   "packages.releaseFollowing": "Following {{catalog}}",
   "packages.releasePaused": "Paused while a release is staged · {{catalog}}",
@@ -1197,7 +1223,8 @@ export const en = {
   "packages.configuration.declaredField": "Choose a configuration field declared by this release.",
   "packages.configuration.jsonField": "{{field}} · {{reason}}",
   "packages.configuration.parameters": "Parameters",
-  "packages.configuration.scope": "Changes are saved to {{runtime}} and apply to future calls to this plugin.",
+  "packages.configuration.scope":
+    "Changes are saved to {{runtime}} and apply to future calls to this plugin.",
   "packages.configuration.servers": "Servers",
   "packages.configuration.requiredInput": "{{name}} (required)",
   "packages.configuration.clearedOnSave": "Clears on save",

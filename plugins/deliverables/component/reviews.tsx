@@ -21,7 +21,7 @@ type Review = SessionReview & { needsAction: boolean };
 
 async function readReviews(
   context: ComponentContext,
-  includeDescendants: boolean,
+  includeChildren: boolean,
   t: Translate,
   signal: AbortSignal,
 ): Promise<Review[]> {
@@ -54,8 +54,8 @@ async function readReviews(
           scope: {
             type: "toolResults",
             tool: { type: "mcp", name, server },
-            includeDescendants,
           },
+          includeChildren,
           order: "desc",
         },
         signal,
@@ -64,7 +64,7 @@ async function readReviews(
         const sessions = new Map(
           page.runs.map(({ id, sessionId }) => [id, sessionId]),
         );
-        for (const item of page.data) {
+        for (const item of page.items) {
           if (
             item.type !== "toolCall" ||
             item.status !== "completed" ||
@@ -133,10 +133,10 @@ export function DeliverableReviews({ context, locale }: PluginComponentProps) {
     const stopStorage = subscribeViewedRevisions(installation, publish);
     void context
       .track(async () => {
-        const { capabilities } = await context.runtime.runtime.discover(signal);
+        const capabilities = await context.runtime.runtime.describe(signal);
         if (!capabilities.features.toolResultHistory?.enabled || signal.aborted)
           return;
-        const includeDescendants =
+        const includeChildren =
           capabilities.features.childRuns?.enabled === true;
         await watchRuntimeTopics(
           context.runtime,
@@ -156,7 +156,7 @@ export function DeliverableReviews({ context, locale }: PluginComponentProps) {
                     try {
                       reviews = await readReviews(
                         context,
-                        includeDescendants,
+                        includeChildren,
                         t,
                         signal,
                       );

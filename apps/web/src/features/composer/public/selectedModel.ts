@@ -11,7 +11,7 @@ function useStartModelSelection(models: readonly SelectableModel[]) {
   return resolveComposerModelSelection(
     models,
     preference,
-    activeSessionId ? (session ?? undefined) : null,
+    activeSessionId ? (session ? (session.defaultModel ?? null) : undefined) : null,
   );
 }
 

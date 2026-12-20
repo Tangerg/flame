@@ -86,8 +86,7 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 	deletion := scheduleDeleteRequest(r, saved.Id, saved.Revision)
 	const key = "lost-deletion"
 	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, deletion, protocol.CallMetadata{
-		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	})
+		IdempotencyKey: key})
 	if lost.Failure == nil {
 		t.Fatal("withheld deletion reply appeared successful")
 	}
@@ -167,7 +166,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	revision := generatedInteger(t, saved.Revision)
 	arguments <- fmt.Sprintf(`{"id":%q,"expected_revision":%d}`, saved.Id, revision)
 	close(arguments)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "session").(*protocol.SessionInfo)
 	r.runText(session.ID, "Remove the inspected schedule.", "delete-schedule-with-tool")
 	select {
 	case result := <-observed:

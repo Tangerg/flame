@@ -12,10 +12,10 @@ import (
 )
 
 const (
-	sessionShellsList      Name = "sessions.shells.list"
-	sessionShellsSubscribe Name = "sessions.shells.subscribe"
-	sessionShellsStop      Name = "sessions.shells.stop"
-	sessionShellsRelease   Name = "sessions.shells.release"
+	sessionShellsList      Name = "shells.list"
+	sessionShellsSubscribe Name = "shells.watch"
+	sessionShellsStop      Name = "shells.stop"
+	sessionShellsRelease   Name = "shells.release"
 )
 
 type sessionShells interface {

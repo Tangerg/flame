@@ -199,3 +199,42 @@ func (r Ref) ValidateFingerprint(source framevalue.Digest) error {
 	}
 	return nil
 }
+
+// Built-in authority changes when its permission semantics change. Remote
+// tools inherit the immutable authority of the server that listed them.
+func (r Ref) Version() string {
+	if r.Kind() == MCPKind {
+		return "mcp/1"
+	}
+	return "builtin/1"
+}
+
+func (r Ref) Fingerprint(authority framevalue.Digest) framevalue.Digest {
+	if r.Kind() == MCPKind {
+		return authority
+	}
+	return identity.DigestStrings(r.Version(), r.String())
+}
+
+type MatchField string
+
+const (
+	MatchCommand   MatchField = "command"
+	MatchPath      MatchField = "path"
+	MatchTools     MatchField = "tools"
+	MatchArguments MatchField = "arguments"
+)
+
+func (r Ref) MatchField() MatchField {
+	name, _ := r.BuiltIn()
+	switch name {
+	case builtincontract.Shell:
+		return MatchCommand
+	case builtincontract.Read, builtincontract.Edit:
+		return MatchPath
+	case builtincontract.RunScript:
+		return MatchTools
+	default:
+		return MatchArguments
+	}
+}

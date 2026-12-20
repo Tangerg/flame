@@ -57,7 +57,7 @@ func TestSessionMutationAcknowledgementCrashHelper(t *testing.T) {
 		questionCrashDatabase(t, os.Getenv("FLAME_HOME"), `CREATE TRIGGER session_mutation_ack_crash
 			BEFORE UPDATE OF payload ON idempotency_records BEGIN SELECT test_crash_session_mutation_ack(); END`)
 	case sessionAckCommitted:
-		endpoint, err = delivery.NewEndpoint(api, delivery.EndpointConfig{
+		endpoint, err = delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
 			Lifetime:         t.Context(),
 			IdempotencyStore: atomicReceiptCommitCrashStore{ReplayStore: stores.Idempotency},
 			ValidateStorage:  stores.ValidateDirectory,
@@ -120,12 +120,10 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	if err != nil || archive == nil || archive.Artifact == nil {
 		t.Fatalf("export original Session: %+v, %v", archive, err)
 	}
-	if err := api.SetApprovalRule(ctx, protocol.SetApprovalRuleRequest{
-		SessionID: original.ID, Scope: protocol.ApprovalRuleScopeSession,
-		Tool:     protocol.ToolRef{Type: protocol.ToolRefBuiltIn, Name: string(builtin.Shell)},
-		Subject:  protocol.ApprovalSubject{Type: protocol.ApprovalSubjectExact, Value: "printf original"},
-		Decision: protocol.ApprovalRuleDecisionAllow,
-	}); err != nil {
+	if _, err := api.PutRule(ctx, protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
+		RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeSession, ScopeID: original.ID},
+		Tool:      reviewedBuiltin(t, api, builtin.Shell), Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectExact, Field: protocol.MatchCommand, WorkspaceID: original.WorkspaceID, Value: "printf original"}, Decision: protocol.ApprovalRuleDecisionAllow,
+	}}); err != nil {
 		t.Fatal(err)
 	}
 	request := sessionMutationCrashRequest(method, original, *archive.Artifact)
@@ -155,15 +153,15 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	meta := protocol.CallMetadata{IdempotencyKey: sessionMutationKey}
 	checkGrants := func(want int) {
 		t.Helper()
-		rules, err := api.ListApprovalRules(ctx, protocol.ListApprovalRulesRequest{SessionID: original.ID})
-		if err != nil || len(rules.Rules) != want {
+		rules, err := api.ListRules(ctx, protocol.ListRulesRequest{SessionID: original.ID})
+		if err != nil || len(rules.Data) != want {
 			t.Fatalf("Session grants after %s: %+v, %v, want %d", method, rules, err, want)
 		}
 	}
 	if cut == sessionAckWrite {
 		checkGrants(1)
 		current, err := api.GetSession(ctx, original.ID)
-		if err != nil || current.Title != original.Title || current.Revision != original.Revision {
+		if err != nil || current.Title != original.Title || current.Version != original.Version {
 			t.Fatalf("mutation moved the Session before its receipt committed: %+v, %v", current, err)
 		}
 		expectSessionMutationReceipt(t, method, endpoint.Invoke(ctx, method, request, meta), original)
@@ -183,11 +181,11 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 		}
 		later = restored.Session
 	} else {
-		if err != nil || current.Title != mutatedSessionTitle || current.Revision != original.Revision+1 {
+		if err != nil || current.Title != mutatedSessionTitle || current.Version == "" || current.Version == original.Version {
 			t.Fatalf("the committed mutation lost its title or revision: %+v, %v", current, err)
 		}
 		later, err = api.UpdateSession(ctx, protocol.UpdateSessionRequest{
-			SessionID: original.ID, ExpectedRevision: current.Revision, Title: new(laterSessionTitle),
+			SessionID: original.ID, Version: current.Version, Title: new(laterSessionTitle),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -212,19 +210,19 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 		t.Fatalf("changed request reused the original key: %+v", result)
 	}
 	current, err = api.GetSession(ctx, original.ID)
-	if err != nil || current.Title != later.Title || current.Revision != later.Revision {
+	if err != nil || current.Title != later.Title || current.Version != later.Version {
 		t.Fatalf("replayed receipt changed a later Session version: %+v, %v", current, err)
 	}
 }
 
-func sessionMutationCrashRequest(method delivery.Name, session *protocol.Session, archive protocol.SessionArtifact) any {
+func sessionMutationCrashRequest(method delivery.Name, session *protocol.SessionInfo, archive protocol.SessionArtifact) any {
 	switch method {
 	case delivery.SessionsUpdate:
 		return protocol.UpdateSessionRequest{
-			SessionID: session.ID, ExpectedRevision: session.Revision, Title: new(mutatedSessionTitle),
+			SessionID: session.ID, Version: session.Version, Title: new(mutatedSessionTitle),
 		}
 	case delivery.SessionsDelete:
-		return protocol.DeleteSessionRequest{SessionID: session.ID}
+		return deletionFrom(session.SessionCard)
 	case delivery.SessionsImport:
 		archive.Session.Title = mutatedSessionTitle
 		return protocol.ImportSessionRequest{Artifact: archive}
@@ -233,14 +231,14 @@ func sessionMutationCrashRequest(method delivery.Name, session *protocol.Session
 	}
 }
 
-func expectSessionMutationReceipt(t *testing.T, method delivery.Name, result protocol.OperationResult, original *protocol.Session) {
+func expectSessionMutationReceipt(t *testing.T, method delivery.Name, result protocol.OperationResult, original *protocol.SessionInfo) {
 	t.Helper()
 	if result.Failure != nil {
 		t.Fatalf("same command could not return its original receipt: %v", result.Failure)
 	}
 	if method == delivery.SessionsDelete {
-		if _, ok := result.Value.(struct{}); !ok {
-			t.Fatalf("delete receipt = %+v, want empty acknowledgement", result.Value)
+		if removed, ok := result.Value.(*protocol.Removed); !ok || removed.ID != original.ID || removed.RemovedAt.IsZero() {
+			t.Fatalf("delete receipt = %+v, want removal identity and commit time", result.Value)
 		}
 		return
 	}
@@ -253,7 +251,7 @@ func expectSessionMutationReceipt(t *testing.T, method delivery.Name, result pro
 	default:
 		t.Fatalf("unexpected Session receipt type: %T", result.Value)
 	}
-	if session == nil || session.ID != original.ID || session.Title != mutatedSessionTitle || session.Revision != original.Revision+1 {
+	if session == nil || session.ID != original.ID || session.Title != mutatedSessionTitle || session.Version == "" || session.Version == original.Version {
 		t.Fatalf("receipt drifted to a later Session: %+v", session)
 	}
 }

@@ -5,7 +5,7 @@ import {
   type InteractionSubmission,
   type ToolInteractionInput,
 } from "@flame/component-sdk";
-import { asRunId, type FlameClient } from "@flame/runtime-client";
+import { asSessionId, type FlameClient } from "@flame/runtime-client";
 import { parseJSON } from "@frame/sdk/json";
 import { type AgentInputSettlement } from "@/features/agent/public/input";
 
@@ -27,7 +27,7 @@ const IDLE_INTERACTION: IdleInteraction = { type: "idle" };
 export function captureToolInteraction(
   runtime: FlameClient,
   submitInput: SubmitCapturedAgentInput,
-  source: Readonly<{ runId: string; itemId: string }>,
+  source: Readonly<{ sessionId: string; runId: string; itemId: string }>,
   signal: AbortSignal,
   track: ComponentContext["track"],
 ): CapturedToolInteraction {
@@ -93,9 +93,19 @@ export function captureToolInteraction(
         },
       ];
       return observe(async () => {
-        const run = await runtime.runs.get(asRunId(captured.runId), signal);
+        const session = await runtime.sessions.get(asSessionId(captured.sessionId), signal);
+        const item = await runtime.items.get(
+          {
+            sessionId: captured.sessionId,
+            historyId: session.card.session.historyId,
+            itemId: captured.itemId,
+          },
+          signal,
+        );
+        if (item.runId !== captured.runId || item.type !== "toolCall")
+          throw new Error("tool interaction source changed");
         signal.throwIfAborted();
-        return submitInput(run.sessionId, prepared, signal);
+        return submitInput(captured.sessionId, prepared, signal);
       }, IDLE_INTERACTION);
     },
   });

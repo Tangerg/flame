@@ -57,14 +57,12 @@ func TestRunScriptRecordsEngineBoundaries(t *testing.T) {
 			})}
 			_, runtime, ctx, _ := newSessionStateE2ERuntime(t, model)
 			activateWorkflow(runtime, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
-			session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: test.name}, "session").(*protocol.Session)
-			started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-				SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Run the script."}},
-			})
+			session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: test.name}, "session").(*protocol.SessionInfo)
+			started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Run the script."}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			waitForRunEvents(t, collectRunEvents(events), test.name)
+			awaitBoundary(t, events, test.name)
 			result := recordedScriptResult(t, ctx, runtime.api, started.RunID)
 			if result.Status != test.status || result.Output != test.output || len(result.Calls) != test.calls {
 				t.Fatalf("script status=%q output=%.100q calls=%d error=%q", result.Status, result.Output, len(result.Calls), result.Error)

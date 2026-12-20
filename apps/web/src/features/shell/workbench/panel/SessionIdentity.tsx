@@ -87,7 +87,9 @@ export function SessionIdentity({ session, title }: Props): ReactElement {
           </span>
           <Tooltip.Content placement="bottom">
             <bdi dir="ltr">{path}</bdi>
-            {session.workspace.availability === "missing" && <div>{t("folder.row.missing")}</div>}
+            {session.workspace.availability === "unavailable" && (
+              <div>{t("folder.row.missing")}</div>
+            )}
           </Tooltip.Content>
         </Tooltip>
       )}

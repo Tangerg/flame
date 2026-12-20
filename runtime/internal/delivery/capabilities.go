@@ -32,7 +32,7 @@ func (e *Endpoint) missingFeatureRequirements(
 		Discover(context.Context) (*protocol.DiscoverResponse, error)
 	})
 	if !ok || !capabilityAvailable(discoverer) {
-		return nil, errors.New("operation: target cannot handle runtime.discover")
+		return nil, errors.New("operation: target cannot handle runtime.describe")
 	}
 	discovered, err := discoverer.Discover(ctx)
 	if err != nil {
@@ -43,7 +43,7 @@ func (e *Endpoint) missingFeatureRequirements(
 	}
 	client, _ := clientCapabilitiesFrom(ctx)
 	return protocol.MissingFeatureRequirements(
-		discovered.Capabilities.Features,
+		discovered.ServerCapabilities.Features,
 		client,
 		required...,
 	), nil

@@ -5,79 +5,71 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func (c *Coordinator) DeleteSession(ctx context.Context, sessionID identity.SessionID, complete operation.Reply[struct{}]) error {
-	deletion, err := NewDeletePlan(sessionID)
+func (c *Coordinator) DeleteSession(ctx context.Context, target DeleteTarget, complete operation.Reply[Removal]) error {
+	id := target.SessionID
+	verify := func(ctx context.Context) error {
+		entry, err := c.Info(ctx, id)
+		if err != nil {
+			return err
+		}
+		return target.check(entry)
+	}
+	if err := verify(ctx); err != nil {
+		return err
+	}
+	release, err := c.ClaimIdleSession(ctx, id)
 	if err != nil {
 		return err
 	}
-	sessionID = deletion.SessionID()
-	releaseSession, err := c.claimSessionMutation(ctx, sessionID)
+	defer release()
+	deletion, err := NewDeletePlan(id)
 	if err != nil {
 		return err
 	}
-	defer releaseSession()
-
-	var pending []runs.Pending
-	return c.goals.WithSessionMutation(
-		ctx,
-		[]identity.SessionID{sessionID},
-		func(commitCtx context.Context) error {
-			open, err := c.interrupts.List(commitCtx, sessionID)
-			if err != nil {
-				return err
-			}
-			pending = open
-			if err := c.transientState.QuiesceSession(sessionID); err != nil {
-				return fmt.Errorf("sessions: quiesce process-local Session state before delete: %w", err)
-			}
-			return c.titles.commitHistoryChange(commitCtx, sessionID, func(identity.RunID) bool { return true }, func() error {
-				return complete(commitCtx, func(tx context.Context) (struct{}, error) {
-					return struct{}{}, c.writes.ApplyDelete(tx, deletion)
+	return c.goals.WithSessionMutation(ctx, []identity.SessionID{id},
+		func(ctx context.Context) error {
+			return c.titles.commitHistoryChange(ctx, id, func(identity.RunID) bool { return true }, func() error {
+				if err := c.transientState.QuiesceSession(id); err != nil {
+					return fmt.Errorf("sessions: quiesce process-local session state before delete: %w", err)
+				}
+				return complete(ctx, func(tx context.Context) (Removal, error) {
+					// A title or history write can commit while the command is acquiring the gates.
+					if err := verify(tx); err != nil {
+						return Removal{}, err
+					}
+					if err := c.writes.ApplyDelete(tx, deletion); err != nil {
+						return Removal{}, err
+					}
+					return Removal{ID: id, RemovedAt: c.now().UTC()}, nil
 				})
 			})
 		},
 		func(ctx context.Context) error {
-			c.publishAggregateMoved([]identity.SessionID{sessionID}, nil)
-			cleanupErrs := []error{c.retirer.retireCommitted(ctx, deletion.Retirement())}
-			for _, item := range pending {
-				if err := c.releaseExecution(ctx, RunExecutionBinding{
-					RunID:      item.Root().RunID,
-					SessionID:  sessionID,
-					ExecutorID: item.ExecutorID,
-				}); err != nil {
-					cleanupErrs = append(cleanupErrs, err)
-				}
-			}
-			c.transientState.ForgetSessionContext(sessionID)
-			return errors.Join(cleanupErrs...)
-		},
-	)
+			c.publishAggregateMoved([]identity.SessionID{id}, nil)
+			c.transientState.ForgetSessionContext(id)
+			return c.retirer.retireCommitted(ctx, deletion.Retirement())
+		})
 }
 
-func (c *Coordinator) RestorePortableSession(ctx context.Context, portable PortableSnapshot, complete operation.Reply[View]) error {
-	snapshot, err := portable.CanonicalSnapshot()
-	if err != nil {
-		return err
-	}
-	sessionID := snapshot.Session.ID()
+func (c *Coordinator) RestorePortableSession(ctx context.Context, portable PortableSnapshot, complete operation.Reply[CatalogEntry]) error {
+	sessionID := portable.Session.ID
 	releaseSession, err := c.ClaimIdleSession(ctx, sessionID)
 	if err != nil {
 		return err
 	}
 	defer releaseSession()
-	workspace, release, err := c.bindWorkspace(snapshot.Session.Workspace().Path())
+	workspace, release, err := c.bindWorkspace(portable.Session.CWD)
 	if err != nil {
 		return err
 	}
 	defer release()
-	snapshot.Session, err = snapshot.Session.InstallRestoredWorkspace(workspace)
+	snapshot, err := portable.CanonicalSnapshot(workspace)
 	if err != nil {
 		return err
 	}
@@ -99,16 +91,11 @@ func (c *Coordinator) RestorePortableSession(ctx context.Context, portable Porta
 				if err != nil {
 					return err
 				}
-				inspection, err := c.inspectWorkspace(workspace.Path())
-				if err != nil {
-					return err
-				}
 				if err := c.transientState.QuiesceSession(sessionID); err != nil {
 					return fmt.Errorf("sessions: quiesce process-local Session state before restore: %w", err)
 				}
-				return complete(ctx, func(tx context.Context) (View, error) {
-					entry, err := c.writes.ApplyRestore(tx, restore)
-					return sessionView(entry, inspection), err
+				return complete(ctx, func(tx context.Context) (CatalogEntry, error) {
+					return c.writes.ApplyRestore(tx, restore)
 				})
 			})
 		},

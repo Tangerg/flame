@@ -209,10 +209,7 @@ export function RoleSection({
   const known = role !== undefined && state.providers.data !== undefined;
   const labels = ROLES[kind];
   const title = t(labels.title);
-  const saved =
-    role?.provider && role.model
-      ? { provider: role.provider, model: role.model }
-      : undefined;
+  const saved = role?.model ?? undefined;
   const configured =
     state.providers.data?.filter((provider) => provider.configured) ?? [];
   const embeddingProviders = configured.filter(
@@ -231,12 +228,14 @@ export function RoleSection({
   const failed = read.phase === "failed" || state.providers.phase === "failed";
   const pick = (value: string) => {
     const choice = choices.find((choice) => choiceKey(choice) === value);
-    if (value === DEFAULT_ROLE || choice)
-      void settings.setRole(
-        context,
-        kind,
-        choice ? { provider: choice.provider, model: choice.model } : {},
-      );
+    if (role && (value === DEFAULT_ROLE || choice))
+      void settings.setRole(context, {
+        role: kind,
+        version: role.version,
+        model: choice
+          ? { provider: choice.provider, model: choice.model }
+          : null,
+      });
   };
   const unavailable =
     saved !== undefined &&

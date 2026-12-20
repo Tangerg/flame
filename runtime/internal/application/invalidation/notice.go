@@ -16,6 +16,7 @@ const (
 	Resync        Resource = "resync"
 	Plugins       Resource = "plugins"
 	Sessions      Resource = "sessions"
+	View          Resource = "view"
 	Runs          Resource = "runs"
 	Interrupts    Resource = "interrupts"
 	Goals         Resource = "goals"
@@ -31,7 +32,7 @@ const (
 )
 
 func (r Resource) Valid() bool {
-	return r == Plugins || r == Resync || r == Sessions || r == Runs || r == Interrupts ||
+	return r == Plugins || r == Resync || r == Sessions || r == View || r == Runs || r == Interrupts ||
 		r == Goals || r == Plan || r == PluginData ||
 		r == Hooks || r == Skills || r == MCP || r == Models ||
 		r == Approvals || r == Projects || r == TaskWorktrees

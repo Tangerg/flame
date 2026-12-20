@@ -1,9 +1,4 @@
-import {
-  type EmbeddingRole,
-  type Model,
-  type Provider,
-  type UtilityRole,
-} from "@flame/runtime-client/wire";
+import { type Model, type Provider, type RoleModel } from "@flame/runtime-client/wire";
 import { VISUAL_PRIMARY_MODEL_CONTEXT_WINDOW } from "./agentFixtureFacts";
 export const VISUAL_MODELS: Model[] = [
   {
@@ -58,15 +53,19 @@ const VISUAL_PROVIDERS: Provider[] = [
 export interface VisualModelFacts {
   providers: Provider[];
   models: Model[];
-  utility: UtilityRole;
-  embedding: EmbeddingRole;
+  utility: RoleModel;
+  embedding: RoleModel;
 }
 
 export const VISUAL_MODEL_FACTS: VisualModelFacts = {
   providers: VISUAL_PROVIDERS,
   models: VISUAL_MODELS,
-  utility: { provider: VISUAL_MODELS[0]!.provider, model: VISUAL_MODELS[0]!.id },
-  embedding: {},
+  utility: {
+    role: "utility",
+    version: "initial-utility",
+    model: { provider: VISUAL_MODELS[0]!.provider, model: VISUAL_MODELS[0]!.id },
+  },
+  embedding: { role: "embedding", version: "initial-embedding", model: null },
 };
 
 export const SCROLLING_MODEL_FACTS: VisualModelFacts = {
@@ -96,6 +95,14 @@ export const LONG_MODEL_FACTS: VisualModelFacts = {
     { provider: "openai", id: "research-one", displayName: "Research model" },
     { provider: "anthropic", id: "research-two", displayName: "Research model" },
   ],
-  utility: { provider: "openai", model: LONG_MODEL_ID },
-  embedding: { provider: "openai", model: "custom-embedding" },
+  utility: {
+    role: "utility",
+    version: "initial-utility",
+    model: { provider: "openai", model: LONG_MODEL_ID },
+  },
+  embedding: {
+    role: "embedding",
+    version: "initial-embedding",
+    model: { provider: "openai", model: "custom-embedding" },
+  },
 };

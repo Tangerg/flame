@@ -153,7 +153,7 @@ function useDirectory(path: string, enabled: boolean) {
   const directory = files.useDirectory(path, enabled && visible);
   return {
     ...directory,
-    entries: directory.pages?.flatMap((page) => page.data) ?? [],
+    entries: directory.pages?.flatMap((page) => page.items) ?? [],
     last: directory.pages?.at(-1),
   };
 }

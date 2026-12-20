@@ -13,14 +13,14 @@ const styles = stylex.create({
   folder: { margin: 0, overflowWrap: "anywhere", userSelect: "text" },
 });
 
-// The choice settles against the Session revision the row showed; Runtime
+// The choice settles against the Session version the row showed; Runtime
 // refuses it while a Run could observe the change.
 export function MoveToProjectDialog({
   session,
   finalFocus,
   onClose,
 }: {
-  session: { id: string; revision: number; projectId?: string; workspacePath: string };
+  session: { id: string; version: string; projectId?: string; workspacePath: string };
   finalFocus?: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
@@ -37,7 +37,7 @@ export function MoveToProjectDialog({
       return;
     }
     setBusy(true);
-    if (await setProject(session.id, session.revision, projectId)) setOpen(false);
+    if (await setProject(session.id, session.version, projectId)) setOpen(false);
     else setBusy(false);
   };
   const choices = (projects.data ?? []).filter(

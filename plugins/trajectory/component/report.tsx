@@ -52,7 +52,7 @@ export function TrajectoryReport({
   t: Translate;
   locale: string;
 }) {
-  const rows = page.data;
+  const rows = page.items;
   const [expanded, setExpanded] = useState<ReadonlyMap<string, ExpandedRecord>>(
     () => new Map(),
   );
@@ -130,7 +130,7 @@ export function TrajectoryReport({
     <>
       <Metadata ref={ref} tabIndex={-1} role="status">
         <RecordMeta>
-          {(pageNumber > 1 || Boolean(page.nextCursor)) && (
+          {(pageNumber > 1 || Boolean(page.next)) && (
             <span>{t("records.page", { page: pageNumber })}</span>
           )}
           <span>

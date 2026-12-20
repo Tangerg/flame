@@ -1,6 +1,7 @@
 package conversation
 
 import (
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"iter"
 	"slices"
 
@@ -61,6 +62,8 @@ func (r ResumeRun) Clone() ResumeRun {
 }
 
 type CancelRun struct {
+	protocol.SessionKey
+	Condition string
 	CommandID authoring.CommandID
 	RunID     string
 	Reason    string

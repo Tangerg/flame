@@ -45,20 +45,23 @@ it("dispatches both commands after the desktop host supplies its local credentia
   if (!localToken) throw new Error("the Runtime did not create its local credential");
   const workspace = { path: fixture.root };
   const source = await fixture.client.sessions.create({
-    workspace,
+    workspaceId: await fixture.resolveWorkspaceId(workspace.path),
     title: "Imported after desktop startup",
   });
-  const sourceId = asSessionId(source.id);
+  const sourceId = asSessionId(source.card.session.id);
   const { artifact } = await fixture.client.sessions.export(sourceId, "json");
   if (!artifact) throw new Error("the Runtime did not export a Session artifact");
-  await fixture.client.sessions.delete(sourceId);
+  await fixture.client.sessions.delete(await fixture.deletionTarget(sourceId));
   const projectInstructions = "Cite the current data collection date.";
   const project = await fixture.client.projects.create({
     name: "Desktop research",
     instructions: projectInstructions,
   });
-  const goalSession = await fixture.client.sessions.create({ workspace, projectId: project.id });
-  const goalSessionId = asSessionId(goalSession.id);
+  const goalSession = await fixture.client.sessions.create({
+    workspaceId: await fixture.resolveWorkspaceId(workspace.path),
+    projectId: project.id,
+  });
+  const goalSessionId = asSessionId(goalSession.card.session.id);
   const gate = createProviderGate("E2E_GOAL_AFTER_CREDENTIAL");
   fixture.providerGate = gate;
 
@@ -83,7 +86,6 @@ it("dispatches both commands after the desktop host supplies its local credentia
   const agent = createAgent(
     connection.client,
     navigator,
-    connection.access,
     connection.stream,
     connection.scope,
     notifications,
@@ -190,8 +192,12 @@ it("dispatches both commands after the desktop host supplies its local credentia
     expect.soft(goalOutcome).toEqual({ status: "fulfilled", value: undefined });
 
     await expect(fixture.client.sessions.get(sourceId)).resolves.toMatchObject({
-      id: sourceId,
-      title: source.title,
+      card: {
+        session: {
+          id: sourceId,
+          title: source.card.session.title,
+        },
+      },
     });
     await expect(fixture.client.goals.get(goalSessionId)).resolves.toMatchObject({
       sessionId: goalSessionId,
@@ -220,11 +226,11 @@ it("dispatches both commands after the desktop host supplies its local credentia
     await connection.dispose();
     const goal = await fixture.client.goals.get(goalSessionId);
     if (goal) await fixture.client.goals.clear(goal);
-    await fixture.client.sessions.delete(goalSessionId);
+    await fixture.client.sessions.delete(await fixture.deletionTarget(goalSessionId));
     const imported = (await fixture.client.sessions.list().autoPagingToArray()).some(
-      ({ id }) => id === sourceId,
+      ({ session: { id } }) => id === sourceId,
     );
-    if (imported) await fixture.client.sessions.delete(sourceId);
+    if (imported) await fixture.client.sessions.delete(await fixture.deletionTarget(sourceId));
   }
 }, 30_000);
 
@@ -319,11 +325,11 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       headers: {
         Origin: "wails://localhost",
         "Access-Control-Request-Method": "POST",
-        "Access-Control-Request-Headers": HTTP_HEADERS.runtimeStore,
+        "Access-Control-Request-Headers": HTTP_HEADERS.scope,
       },
     });
     expect(preflight.headers.get("Access-Control-Allow-Headers")?.toLowerCase()).toContain(
-      HTTP_HEADERS.runtimeStore.toLowerCase(),
+      HTTP_HEADERS.scope.toLowerCase(),
     );
     const rejected = await desktop.access.endpoint.trustRuntime(
       endpoint,
@@ -348,9 +354,9 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
     await web.access.status.refresh();
     const session = await web
       .client()
-      .sessions.create({ workspace: { path: fixture.root }, title: "Original remote task" });
+      .sessions.create({ workspaceId: fixture.workspaceId, title: "Original remote task" });
     const start = await web.client().runs.start({
-      sessionId: asSessionId(session.id),
+      sessionId: asSessionId(session.card.session.id),
       input: [{ type: "text", text: "E2E_APPROVAL run the command after approval." }],
     });
     const runId = asRunId(start.result.runId);
@@ -359,7 +365,7 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       type: "segment.finished",
       run: { status: "waiting" },
     });
-    const original = (await web.client().interrupts.list({ rootRunId: runId })).data[0]
+    const original = (await web.client().interrupts.list({ rootRunId: runId })).items[0]
       ?.interrupts[0];
     if (original?.type !== "approval")
       throw new Error("Runtime did not retain an original approval");
@@ -368,12 +374,12 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       (await desktop.access.endpoint.trustRuntime(endpoint, "Shared Runtime", store, token)).kind,
     ).toBe("applied");
     await desktop.access.status.refresh();
-    const saved = await desktop.client().sessions.get(asSessionId(session.id));
-    expect(saved.workspace.ref.path).toBe(session.workspace.ref.path);
+    const saved = await desktop.client().sessions.get(asSessionId(session.card.session.id));
+    expect(saved.card.session.workspaceId).toBe(session.card.session.workspaceId);
     expect(
-      (await desktop.client().interrupts.list({ rootRunId: runId })).data[0]?.interrupts[0],
+      (await desktop.client().interrupts.list({ rootRunId: runId })).items[0]?.interrupts[0],
     ).toEqual(original);
-    const resumed = await desktop.client().runs.resume({
+    const resumed = await desktop.client().runs.respond({
       runId,
       responses: [{ itemId: original.itemId, response: { type: "approval", decision: "approve" } }],
     });
@@ -385,8 +391,17 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       );
       await expect(
         browserAgain.client().interrupts.list({ rootRunId: runId }),
-      ).resolves.toMatchObject({ data: [] });
-      await expect(browserAgain.client().runs.get(runId)).resolves.toMatchObject({
+      ).resolves.toMatchObject({ items: [] });
+      await expect(
+        browserAgain
+          .client()
+          .runs.get({
+            sessionId: session.card.session.id,
+            historyId: session.card.session.historyId,
+            runId: runId,
+          })
+          .then(({ run }) => run),
+      ).resolves.toMatchObject({
         id: runId,
         status: "finished",
       });
@@ -403,8 +418,8 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       });
       expect(reopened.access.endpoint.hasRuntimeAccessToken()).toBe(false);
       expect(reopened.access.endpoint.applyRuntimeEndpoint(endpoint, token).kind).toBe("applied");
-      const retained = await reopened.client().sessions.get(asSessionId(session.id));
-      expect(retained.id).toBe(session.id);
+      const retained = await reopened.client().sessions.get(asSessionId(session.card.session.id));
+      expect(retained.card.session.id).toBe(session.card.session.id);
       expect(reopened.access.endpoint.forgetTrustedRuntime()).toMatchObject({
         kind: "applied",
         endpoint: reopened.access.endpoint.defaultRuntimeEndpoint(),

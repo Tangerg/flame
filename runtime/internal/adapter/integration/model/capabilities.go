@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
@@ -84,7 +85,7 @@ func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.
 	}
 	profile, err := c.adapters.Profile(ctx, selection.Provider())
 	if err != nil {
-		if errors.Is(err, modelapp.ErrProviderUnsupported) {
+		if errors.Is(err, modelapp.ErrProviderUnsupported) || errors.Is(err, plugin.ErrUnavailable) {
 			return fmt.Errorf("%w: %w", flamemodel.ErrUnsupported, err)
 		}
 		return err

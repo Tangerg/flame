@@ -3,8 +3,6 @@ package runs
 import (
 	"errors"
 	"fmt"
-	"slices"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
@@ -54,33 +52,17 @@ type QuestionAnswered struct{ Item transcript.Item }
 
 type PlanSnapshot struct {
 	SessionID flameidentity.SessionID
-	Steps     []plan.Step
-	Revision  uint64
-	UpdatedAt time.Time
+	State     plan.State
 }
 
 func (p PlanSnapshot) validate() error {
 	if err := p.SessionID.Validate(); err != nil {
-		return fmt.Errorf("runs: Plan snapshot: %w", err)
+		return fmt.Errorf("runs: plan snapshot: %w", err)
 	}
-	if p.Revision == 0 {
-		return errors.New("runs: Plan snapshot revision must be positive")
+	if !p.State.Authored() {
+		return errors.New("runs: plan snapshot requires the committed author")
 	}
-	if p.UpdatedAt.IsZero() {
-		return errors.New("runs: Plan snapshot update time is required")
-	}
-	if p.UpdatedAt.Location() != time.UTC {
-		return errors.New("runs: Plan snapshot update time must be canonical UTC")
-	}
-	if err := plan.ValidateSteps(p.Steps); err != nil {
-		return fmt.Errorf("runs: Plan snapshot: %w", err)
-	}
-	return nil
-}
-
-func (p PlanSnapshot) clone() PlanSnapshot {
-	p.Steps = slices.Clone(p.Steps)
-	return p
+	return p.State.Validate()
 }
 
 func (SegmentStarted) Kind() runevent.Kind    { return runevent.SegmentStarted }

@@ -20,7 +20,7 @@ import (
 	"github.com/Tangerg/frame/sdk/go/value"
 )
 
-func TestRuntimeFollowsOnlyTheAuthorizedPluginCatalog(t *testing.T) {
+func TestPluginTrackingStagesOnlyFromTheAuthorizedCatalog(t *testing.T) {
 	first, _ := publisherRelease(t, "1.0.0")
 	_, update := publisherRelease(t, "1.1.0")
 	_, next := publisherRelease(t, "1.2.0")
@@ -78,7 +78,11 @@ func TestRuntimeFollowsOnlyTheAuthorizedPluginCatalog(t *testing.T) {
 	if followed.Catalog != *request.Catalog {
 		t.Fatalf("catalog authorization: %+v", followed)
 	}
-	watch(installed.ID, update.entry.Digest.String(), followed.Catalog)
+	watch(installed.ID, installed.Selected.Digest, update.entry.Digest.String(), followed.Catalog)
+	chosen := protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: update.entry.Digest.String()}
+	r.must(delivery.PluginsSelect, chosen, "select-reviewed-update")
+	request.Digest = chosen.Digest
+	r.must(delivery.PluginsSetReleaseTracking, request, "follow-reviewed-release")
 
 	publish(major, preview, mismatch, next)
 	// A valid but older entry is never chosen as a fallback when the newest
@@ -94,14 +98,14 @@ func TestRuntimeFollowsOnlyTheAuthorizedPluginCatalog(t *testing.T) {
 		t.Fatal("the restored authorization did not fetch the newest catalog entry")
 	}
 	publish(major, preview, next)
-	watch(installed.ID, next.entry.Digest.String(), followed.Catalog)
+	watch(installed.ID, chosen.Digest, next.entry.Digest.String(), followed.Catalog)
 
 	staged := r.must(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: installed.ID, Source: manual}, "stage-manual-release").(*protocol.PluginReleaseRef)
 	publish(later, preview, major)
 	r.must(delivery.PluginsSelect, *staged, "pin-manual-release")
 	r = reopenPluginRuntime(t, r, &cfg)
 	startTrackedRuntime(t, r)
-	r.must(delivery.PluginsSetReleaseTracking, request, "follow-original-catalog")
+	r.must(delivery.PluginsSetReleaseTracking, request, "follow-reviewed-release")
 	if current := r.pluginInstallation(installed.ID); current.Selected.Digest != pinned.entry.Digest.String() ||
 		current.Staged != nil || current.FollowCatalog != "" {
 		t.Fatalf("manual selection or receipt replay changed tracking: %+v", current)
@@ -142,7 +146,7 @@ func startTrackedRuntime(t *testing.T, r *poMCPRuntime) {
 	r.startWorkers()
 }
 
-func watchInstallationChanges(t *testing.T, r *poMCPRuntime) func(string, string, string) {
+func watchInstallationChanges(t *testing.T, r *poMCPRuntime) func(string, string, string, string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	t.Cleanup(cancel)
@@ -151,18 +155,21 @@ func watchInstallationChanges(t *testing.T, r *poMCPRuntime) func(string, string
 	if subscription.Failure != nil {
 		t.Fatal(subscription.Failure)
 	}
-	return func(id, digest, catalog string) {
+	return func(id, selected, candidate, catalog string) {
 		t.Helper()
 		defer cancel()
 		for _, err := range subscription.Events {
 			if err != nil {
-				t.Fatalf("wait for plugin %s selection %s: %v", id, digest, err)
+				t.Fatalf("wait for plugin %s candidate %s: %v", id, candidate, err)
 			}
 			current := r.pluginInstallation(id)
-			if current.Selected.Digest == digest && current.FollowCatalog == catalog && current.Staged == nil {
+			if current.Selected.Digest != selected {
+				t.Fatalf("tracking switched the selected release without approval: %+v", current)
+			}
+			if current.Staged != nil && current.Staged.Digest == candidate && current.FollowCatalog == catalog {
 				return
 			}
 		}
-		t.Fatalf("plugin selection %s was not observed: %+v", digest, r.pluginInstallation(id))
+		t.Fatalf("plugin candidate %s was not observed: %+v", candidate, r.pluginInstallation(id))
 	}
 }

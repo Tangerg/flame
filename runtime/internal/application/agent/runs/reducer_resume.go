@@ -78,8 +78,8 @@ func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.Too
 	if r.resume != nil {
 		if item, ok := r.resume.callItems[callID]; ok {
 			original, _ := item.ToolCall()
-			if !original.Invocation.MatchesSource(invocation.Name, invocation.Source) {
-				return transcript.Item{}, false, fmt.Errorf("resumed Tool call %q changes its name", callID)
+			if !original.Invocation.MatchesSource(invocation.Name, invocation.Source, invocation.SourceFingerprint) {
+				return transcript.Item{}, false, fmt.Errorf("resumed Tool call %q changes its identity", callID)
 			}
 			r.resume.consumeToolCall(callID)
 			return item, true, nil

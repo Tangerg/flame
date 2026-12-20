@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	rpc "github.com/Tangerg/flame/plugins/schedules/internal/contract"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
@@ -10,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/sqlite"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-	"github.com/Tangerg/flame/sdk/go/identity"
+
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
@@ -25,17 +26,13 @@ import (
 
 const contribution = "schedules-provider"
 
-func newUnit(db framesqlite.Database, paths scheduling.CWDResolver) (backend.Unit, error) {
+func newUnit(db framesqlite.Database) (backend.Unit, error) {
 	store := sqlite.NewScheduleStore(db)
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	coordinator, err := scheduling.New(scheduling.Dependencies{Store: store, Paths: paths, NewScheduleID: func() string { return schedule.IDPrefix + uuid.NewString() }})
-	if err != nil {
-		return backend.Unit{}, err
-	}
-	scanner, err := scheduling.NewScanner(store, newRunIdentity)
+	scanner, err := scheduling.NewScanner(store)
 	if err != nil {
 		return backend.Unit{}, err
 	}
@@ -46,16 +43,21 @@ func newUnit(db framesqlite.Database, paths scheduling.CWDResolver) (backend.Uni
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	management, err := managementCommands(db, contracts, coordinator)
-	if err != nil {
-		return backend.Unit{}, err
-	}
 	handlers := scheduleServer{db: db, store: store, scanner: scanner}
 	return backend.Unit{
 		Name:          "schedules",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			commands := toolCommands{coordinator: coordinator, db: db, store: store, runtime: setup.Runtime}
+			coordinator, err := scheduling.New(scheduling.Dependencies{Store: store, Paths: remoteRuns{client: setup.Runtime}, NewScheduleID: func() string { return schedule.IDPrefix + uuid.NewString() }})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			management, err := managementCommands(db, contracts, coordinator)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			source := setup.Source(contribution, contracts.Capability)
+			commands := toolCommands{source: source, coordinator: coordinator, db: db, store: store, runtime: setup.Runtime}
 			modelTools, err := buildSchedules(commands)
 			if err != nil {
 				return backend.Prepared{}, err
@@ -73,7 +75,7 @@ func newUnit(db framesqlite.Database, paths scheduling.CWDResolver) (backend.Uni
 				Tools:         modelTools,
 				Receipts:      pluginstorage.Receipts(db),
 				Activate: func(ctx context.Context) error {
-					return handlers.activate(ctx, setup)
+					return handlers.activate(ctx, setup, source)
 				},
 			}, nil
 		},
@@ -102,7 +104,7 @@ func listSchedules(ctx context.Context, store *sqlite.ScheduleStore, input wire.
 	return wire.Page{Rows: rows, NextCursor: page.NextCursor}, nil
 }
 
-func (s scheduleServer) activate(ctx context.Context, setup backend.Setup) error {
+func (s scheduleServer) activate(ctx context.Context, setup backend.Setup, source protocol.Source) error {
 	if setup.Runtime == nil {
 		return nil
 	}
@@ -110,7 +112,7 @@ func (s scheduleServer) activate(ctx context.Context, setup backend.Setup) error
 	if err != nil {
 		return err
 	}
-	host, err := connectRunHost(call, s.db, setup.Runtime)
+	host, err := connectRunHost(call, s.db, setup.Runtime, source)
 	if err != nil {
 		return err
 	}
@@ -122,6 +124,7 @@ func (s scheduleServer) activate(ctx context.Context, setup backend.Setup) error
 }
 
 type toolCommands struct {
+	source      protocol.Source
 	coordinator *scheduling.Coordinator
 	db          framesqlite.Database
 	store       *sqlite.ScheduleStore
@@ -150,13 +153,4 @@ func (t toolCommands) update(ctx context.Context, input scheduling.UpdateCommand
 
 func (t toolCommands) delete(ctx context.Context, input wire.DeleteInput) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
 	return prepareScheduleDeletion(ctx, t.coordinator, input)
-}
-
-func newRunIdentity() (identity.SessionID, identity.RunID, error) {
-	sessionID, err := identity.NewSession(uuid.NewString())
-	if err != nil {
-		return identity.SessionID{}, identity.RunID{}, err
-	}
-	runID, err := identity.NewRun(uuid.NewString())
-	return sessionID, runID, err
 }

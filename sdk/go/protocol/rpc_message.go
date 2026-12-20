@@ -30,7 +30,7 @@ func DecodeRPCMessage(encoded []byte) (jsonrpc.Message, error) {
 	case *jsonrpc.Response:
 		id = msg.ID
 	}
-	if _, ok := id.Raw().(string); !ok {
+	if value, ok := id.Raw().(string); !ok || value == "" {
 		return nil, errors.New("JSON-RPC calls and responses require a string id")
 	}
 	return message, nil

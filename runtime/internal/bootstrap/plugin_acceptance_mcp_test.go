@@ -40,7 +40,7 @@ type poMCPRuntime struct {
 	t *testing.T
 	*Instance
 	framework framehost.Host
-	api       *delivery.Handler
+	api       *protocolFixture
 }
 
 func (r *poMCPRuntime) reserveConnectedBackend(installation string) (framehost.Use, string) {
@@ -91,11 +91,15 @@ func buildPluginProtocolRuntime(t *testing.T, cfg assemblyConfig) *poMCPRuntime 
 	return &poMCPRuntime{t: t, Instance: host, api: api, framework: framework}
 }
 
-func pluginProtocolHandler(host *Instance, cfg assemblyConfig) (*delivery.Handler, error) {
-	return host.application.newDeliveryHandler(protocol.ServerInfo{
+func pluginProtocolHandler(host *Instance, cfg assemblyConfig) (*protocolFixture, error) {
+	handler, err := host.application.newDeliveryHandler(protocol.ServerInfo{
 		Name: "plugin-acceptance-test", Version: "0.0.0-test", InstanceID: testsupport.RuntimeInstanceID,
 		DefaultWorkspace: protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, Home: cfg.userHome,
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &protocolFixture{Handler: handler, host: host}, nil
 }
 
 func (r *poMCPRuntime) close() {
@@ -106,7 +110,7 @@ func (r *poMCPRuntime) close() {
 }
 
 func (r *poMCPRuntime) invoke(method delivery.Name, input any, key string, interrupts ...protocol.InterruptType) protocol.OperationResult {
-	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key}
+	options := protocol.CallMetadata{IdempotencyKey: key}
 	if len(interrupts) > 0 {
 		options.RequestMeta.ClientCapabilities = &protocol.ClientCapabilities{InterruptTypes: interrupts}
 	}
@@ -131,59 +135,84 @@ func (r *poMCPRuntime) mustFail(method delivery.Name, input any, key string, wan
 
 func (r *poMCPRuntime) runText(sessionID, text, key string, interrupts ...protocol.InterruptType) string {
 	r.t.Helper()
-	result := r.invoke(delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: sessionID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: text}},
-	}, key, interrupts...)
-	started, events, err := result.Stream[*protocol.StartRunResponse, protocol.RunEvent](delivery.RunsStart.String())
-	if err != nil || events == nil {
-		r.t.Fatalf("start %s: expected a new Run stream, got %+v, %v", key, started, err)
+	ctx := delivery.WithRequestMeta(r.t.Context(), protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: interrupts}})
+	watch, err := r.api.observe(ctx, sessionID)
+	if err != nil {
+		r.t.Fatal(err)
 	}
-	waitForRunEvents(r.t, collectRunEvents(events), key)
-	return started.RunID
+	result := r.must(delivery.RunsStart, protocol.StartRunRequest{
+		Target: existingTarget(&watch.view.Info),
+		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: text}},
+	}, key, interrupts...).(*protocol.Started)
+	watch.rootID = result.RunID
+	awaitBoundary(r.t, watch, key)
+	return result.RunID
 }
 
-func (r *poMCPRuntime) pendingInterrupt(runID string, kind protocol.InterruptType) protocol.Interrupt {
+func (r *poMCPRuntime) pendingRequest(runID string, kind protocol.InterruptType) protocol.Request {
 	r.t.Helper()
-	page := r.must(delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: runID}, "", kind).(*protocol.Page[protocol.PendingInterruptSet])
-	if len(page.Data) != 1 || len(page.Data[0].Interrupts) != 1 || page.Data[0].Interrupts[0].Type != kind {
-		r.t.Fatalf("expected one %s interrupt for %s, got %+v", kind, runID, page.Data)
+	page := r.must(delivery.RequestsList, protocol.ListRequestsRequest{RootRunID: runID}, "", kind).(*protocol.Page[protocol.Request])
+	if len(page.Data) != 1 || string(page.Data[0].Kind) != string(kind) || !page.Data[0].Answer.Allowed {
+		r.t.Fatalf("expected one actionable %s request for %s, got %+v", kind, runID, page.Data)
 	}
-	return page.Data[0].Interrupts[0]
+	return page.Data[0]
 }
 
-func (r *poMCPRuntime) resumeRun(input protocol.ResumeRunRequest, key string, kind protocol.InterruptType) *protocol.ResumeRunResponse {
+func (r *poMCPRuntime) respond(input protocol.RespondRunRequest, key string, kind protocol.InterruptType) *protocol.Responded {
 	r.t.Helper()
-	result := r.invoke(delivery.RunsResume, input, key, kind)
-	resumed, events, err := result.Stream[*protocol.ResumeRunResponse, protocol.RunEvent](delivery.RunsResume.String())
-	if err != nil || events == nil {
-		r.t.Fatalf("resume %s: expected a new Run stream, got %+v, %v", key, resumed, err)
+	ctx := delivery.WithRequestMeta(r.t.Context(), interruptClientMeta(kind))
+	watch, err := r.api.observe(ctx, input.SessionID)
+	if err != nil {
+		r.t.Fatal(err)
 	}
-	waitForRunEvents(r.t, collectRunEvents(events), key)
-	return resumed
+	result := r.must(delivery.RunsRespond, input, key, kind).(*protocol.Responded)
+	watch.rootID = input.RootRunID
+	awaitBoundary(r.t, watch, key)
+	return result
 }
 
-func approveInterrupt(runID, itemID string) protocol.ResumeRunRequest {
-	return protocol.ResumeRunRequest{
-		RunID: runID,
-		Responses: []protocol.InterruptResponse{{
-			ItemID:   itemID,
-			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove},
-		}},
+func decision(request protocol.Request, choice protocol.AnswerDecision) protocol.RespondRunRequest {
+	return protocol.RespondRunRequest{SessionKey: request.SessionKey, RootRunID: request.RootRunID, Condition: request.Answer.Condition.Token, Answers: []protocol.Answer{{RequestID: request.ID, Decision: choice}}}
+}
+
+func replyTo(request protocol.Request, text string) protocol.RespondRunRequest {
+	response := decision(request, protocol.DecisionAnswer)
+	field := request.Options.Fields[0]
+	value := protocol.Value{FieldID: field.ID}
+	if field.Kind == protocol.FieldText {
+		value.Text = new(text)
+	} else {
+		for _, option := range field.Choices {
+			if option.Label == text {
+				value.ChoiceID = option.ID
+				break
+			}
+		}
+		if value.ChoiceID == "" {
+			value.CustomText = new(text)
+		}
 	}
+	response.Answers[0].Values = []protocol.Value{value}
+	return response
 }
 
 func requireReplayablePluginRefusal(t *testing.T, r *poMCPRuntime, request protocol.CallPluginRequest, code string) {
 	t.Helper()
+	key := "refuse-" + code
 	invoke := func() protocol.PluginCallFailure {
 		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "refuse-" + code})
+		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: key})
 		if result.Failure != nil {
 			t.Fatalf("%s: expected %s, got %v", request.Route.Method, code, result.Failure)
 		}
 		reply := result.Value.(*protocol.CallPluginResponse)
 		if reply.Failure == nil || reply.Failure.Code != code {
 			t.Fatalf("%s: expected %s, got %+v", request.Route.Method, code, reply)
+		}
+		lookup := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, "").(*protocol.CommandLookup)
+		if lookup.State != "accepted" || lookup.Outcome != "failed" || lookup.Receipt == nil || lookup.Receipt.Operation != request.Route.Method ||
+			lookup.Body == nil || lookup.Body.State != "redacted" || lookup.Decision != nil {
+			t.Fatalf("provider refusal has inconsistent public evidence: %+v", lookup)
 		}
 		return *reply.Failure
 	}
@@ -458,11 +487,11 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "List the reachable tools."}}})
+	_, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "List the reachable tools."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "conflict manifest run")
+	awaitBoundary(t, events, "conflict manifest run")
 	mu.Lock()
 	defer mu.Unlock()
 	names := strings.Fields(strings.ReplaceAll(catalog, ",", " "))
@@ -515,11 +544,11 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, events, err := current.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Execute the installed tool."}}})
+	_, events, err := current.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Execute the installed tool."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "tool call with external connector disabled")
+	awaitBoundary(t, events, "tool call with external connector disabled")
 	if !script.executed.Load() {
 		t.Fatal("installed tool did not return its original result")
 	}

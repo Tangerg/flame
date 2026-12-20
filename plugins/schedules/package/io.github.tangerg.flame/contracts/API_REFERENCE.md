@@ -10,6 +10,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.schedules/runNow.v2` | command | installation | Capture and reconcile one manual Run through its original Runtime acceptance. |
 | `flame.schedules/update.v2` | command | installation | Change one schedule using its inspected revision. |
 
-Capability `schedules` exposes the declared methods. The published contract digest is `bfb6608840acbe1e02479d2d4b76e4db77ccc6e6dd56781c505f1661c0377089`.
+Capability `schedules` exposes the declared methods. The published contract digest is `342430e6b7453885c301a93c53e5114fe49359bca94db2f1766bc4451b2dcfc4`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

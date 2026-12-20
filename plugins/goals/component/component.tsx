@@ -93,7 +93,7 @@ function ObjectiveEditor({
         close();
       } catch (error) {
         setFailure(
-          isErrorType(error, "revision_conflict")
+          isErrorType(error, "version_conflict")
             ? { type: "conflict" }
             : { type: "error", message: failureText(error, t("failed")) },
         );

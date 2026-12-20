@@ -78,7 +78,7 @@ describe("Workspace Console through the installed package", () => {
 
   let installedID: string;
   beforeAll(async () => {
-    const installation = (await fixture.client.plugins.list()).data.find(
+    const installation = (await fixture.client.plugins.list()).items.find(
       ({ selected }) => selected.name === "flame.workspace-console",
     );
     if (!installation) throw new Error("Workspace Console was not distributed");
@@ -98,13 +98,13 @@ describe("Workspace Console through the installed package", () => {
       origin: { type: "installation", installationId: installation.id },
       name: "workspace_console",
     } as const;
-    await fixture.awaitMCPTools(server, (tools) => tools.length === 2);
+    const tools = await fixture.awaitMCPTools(server, (tools) => tools.length === 2);
     for (const name of ["read_terminal", "read_browser_page"]) {
-      await fixture.client.approval.setRule({
-        tool: { type: "mcp", server, name },
-        scope: "global",
-        subject: { type: "all" },
-        decision: "allow",
+      const tool = tools.find((entry) => entry.name === name);
+      if (!tool) throw new Error("missing MCP tool " + name);
+      await fixture.client.rules.put({
+        rulesVersion: (await fixture.client.rules.list()).version,
+        spec: { tool: tool.identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
       });
     }
   });
@@ -127,11 +127,11 @@ describe("Workspace Console through the installed package", () => {
     );
     const session = sessionId
       ? { id: sessionId }
-      : await fixture.client.sessions.create({ workspace: { path: fixture.root } });
+      : (await fixture.client.sessions.create({ workspaceId: fixture.workspaceId })).card.session;
     const origin = surface === "terminal" ? "wails://localhost" : fixture.baseUrl;
     const { url } = await binding.query("flame.workspace-console/channel.v1", {
       sessionId: session.id,
-      directory: fixture.root,
+      directory: await fixture.workspacePath(fixture.workspaceId),
       project: "",
       origin,
       surface,
@@ -244,7 +244,7 @@ describe("Workspace Console through the installed package", () => {
 
   it("runs a real terminal in the session workspace and revokes its live Agent share", async () => {
     const { channel, sessionId } = await open("terminal");
-    const expected = "TTY " + (await realpath(fixture.root));
+    const expected = "TTY " + (await realpath(await fixture.workspacePath(fixture.workspaceId)));
     channel.send({
       type: "input",
       data: "printf '\\n%s %s\\n' TTY \"$(pwd -P)\"; stty size; false\r",
@@ -272,8 +272,8 @@ describe("Workspace Console through the installed package", () => {
       (packet) => packet.type === "shared" && !packet.reference,
       "shared terminal revocation",
     );
-    const later = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const revoked = await readWithAgent(asSessionId(later.id), "terminal", reference);
+    const later = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const revoked = await readWithAgent(asSessionId(later.card.session.id), "terminal", reference);
     expect(revoked.error?.type).toBe("tool_rejected");
     expect(JSON.stringify(revoked)).toContain("live share is unavailable");
     expect(JSON.stringify(revoked)).not.toContain(expected);
@@ -384,9 +384,13 @@ describe("Workspace Console through the installed package", () => {
       channel.send({ type: "key", document: rendered.document, key: "r", data: "KeyR" });
       await within(routed.promise, "same-document navigation");
       const freshSession = await fixture.client.sessions.create({
-        workspace: { path: fixture.root },
+        workspaceId: fixture.workspaceId,
       });
-      const afterRoute = await readWithAgent(asSessionId(freshSession.id), "browser", reference);
+      const afterRoute = await readWithAgent(
+        asSessionId(freshSession.card.session.id),
+        "browser",
+        reference,
+      );
       expect(afterRoute.error?.type).toBe("tool_rejected");
       const route = await channel.next(
         (packet) => packet.type === "frame" && packet.url === url + "private",
@@ -411,8 +415,12 @@ describe("Workspace Console through the installed package", () => {
       await expect(channel.next(() => false, "reject previous document")).rejects.toThrow(
         "page changed",
       );
-      const later = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-      const revoked = await readWithAgent(asSessionId(later.id), "browser", fresh.reference);
+      const later = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+      const revoked = await readWithAgent(
+        asSessionId(later.card.session.id),
+        "browser",
+        fresh.reference,
+      );
       expect(revoked.error?.type).toBe("tool_rejected");
       expect(JSON.stringify(revoked)).toContain("live share is unavailable");
       await channel.close();

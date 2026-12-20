@@ -145,5 +145,5 @@ func (s *Store) ReplaySteer(sessionID string, commandID authoring.CommandID) (au
 	if err != nil {
 		return authoring.SteerRun{}, err
 	}
-	return authoring.SteerRun{SteerTarget: pending.draft.SteerTarget, Input: input}, nil
+	return authoring.SteerRun{SessionID: pending.SessionID(), SteerTarget: pending.draft.SteerTarget, Input: input}, nil
 }

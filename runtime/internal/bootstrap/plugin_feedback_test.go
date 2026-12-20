@@ -17,7 +17,7 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "feedback"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisconnected)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "new-session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "new-session").(*protocol.SessionInfo)
 	in := protocol.FeedbackRequest{SessionID: session.ID, Payload: `{"criteria":{"traceability":"met"},"text":" exact text "}`}
 	contribution := installed.Selected.Contributions[0]
 	in.Source = &extension.ContributionSource{InstallationID: installed.ID, Release: installed.Selected.Digest, Contribution: contribution.ID}
@@ -25,17 +25,17 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 	other := *in.Source
 	other.Release = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	stale.Source = &other
-	if res := r.Endpoint().Invoke(t.Context(), "feedback.create", stale, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: "stale"}); res.Failure == nil {
+	if res := r.Endpoint().Invoke(t.Context(), "feedback.record", stale, protocol.CallMetadata{IdempotencyKey: "stale"}); res.Failure == nil {
 		t.Fatal("action silently rebound to a different release")
 	}
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisconnected)
-	r.must("feedback.create", in, "vote")
+	r.must("feedback.record", in, "vote")
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	invalid := in
 	invalid.Payload = `{"criteria":{"traceability":"unknown"}}`
 	for range 2 {
-		result := r.Endpoint().Invoke(t.Context(), "feedback.create", invalid, protocol.CallMetadata{
-			RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: "invalid-rubric",
+		result := r.Endpoint().Invoke(t.Context(), "feedback.record", invalid, protocol.CallMetadata{
+			IdempotencyKey: "invalid-rubric",
 		})
 		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 			t.Fatalf("invalid rubric result = %v", result.Failure)
@@ -43,8 +43,8 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.must("feedback.create", in, "vote")
-	if result := r.Endpoint().Invoke(t.Context(), "feedback.create", in, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: "second-vote"}); result.Failure == nil {
+	r.must("feedback.record", in, "vote")
+	if result := r.Endpoint().Invoke(t.Context(), "feedback.record", in, protocol.CallMetadata{IdempotencyKey: "second-vote"}); result.Failure == nil {
 		t.Fatal("withdrawn provider admitted a new annotation")
 	}
 	exported, err := r.api.ExportTrajectory(t.Context(), protocol.ExportTrajectoryRequest{SessionID: session.ID})

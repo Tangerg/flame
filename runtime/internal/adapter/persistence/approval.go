@@ -2,8 +2,11 @@ package persistence
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -20,59 +23,127 @@ func newApprovalRuleStore(db *database) *ApprovalRuleStore {
 	return &ApprovalRuleStore{db: db}
 }
 
-func (a *ApprovalRuleStore) Put(ctx context.Context, r approval.Rule) error {
-	return a.db.write(ctx, func(ctx context.Context) error {
-		_, err := a.db.connection(ctx).ExecContext(ctx, putApprovalRuleSQL, approvalRuleArgs(r)...)
-		if err != nil {
-			return fmt.Errorf("sqlite: put approval rule: %w", err)
+func (a *ApprovalRuleStore) Remember(ctx context.Context, expected string, rules []approval.Rule) error {
+	if len(rules) == 0 {
+		return nil
+	}
+	return a.db.write(ctx, func(tx context.Context) error {
+		db := a.db.connection(tx)
+		var version string
+		if err := db.QueryRowContext(tx, "SELECT rules_version FROM approval_policy WHERE id=1").Scan(&version); err != nil {
+			return err
+		}
+		if version != expected {
+			return approval.ErrRuleConflict
+		}
+		for _, rule := range rules {
+			var existing bool
+			if err := db.QueryRowContext(tx, `SELECT EXISTS(SELECT 1 FROM approval_rules WHERE id=? AND version=?)`, rule.ID(), rule.Stamp().Version).Scan(&existing); err != nil {
+				return err
+			}
+			if existing {
+				continue
+			}
+			if err := a.insert(tx, rule); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
 }
 
-func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.SessionID, workspaceDir string, limit int) ([]approval.Rule, error) {
+func (a *ApprovalRuleStore) insert(ctx context.Context, r approval.Rule) error {
+	_, err := a.db.connection(ctx).ExecContext(ctx, putApprovalRuleSQL, approvalRuleArgs(r)...)
+	if isUniqueViolation(err) {
+		return approval.ErrRuleConflict
+	}
+	if err != nil {
+		return fmt.Errorf("sqlite: create approval rule: %w", err)
+	}
+	return nil
+}
+
+func (a *ApprovalRuleStore) Save(ctx context.Context, r approval.Rule, priorVersion string) error {
+	return a.db.write(ctx, func(tx context.Context) error {
+		if priorVersion != "" {
+			if err := a.Delete(tx, r.ID(), priorVersion); err != nil {
+				return err
+			}
+		}
+		return a.insert(tx, r)
+	})
+}
+
+func (a *ApprovalRuleStore) Lookup(ctx context.Context, id string) (approval.RuleStamp, error) {
+	return scopedValue(ctx, a.db.read, func(ctx context.Context) (approval.RuleStamp, error) {
+		stamp := approval.RuleStamp{ID: id}
+		var created string
+		err := a.db.connection(ctx).QueryRowContext(ctx, "SELECT version,created_at FROM approval_rules WHERE id = ?", id).Scan(&stamp.Version, &created)
+		if errors.Is(err, sql.ErrNoRows) {
+			return approval.RuleStamp{}, approval.ErrRuleConflict
+		}
+		if err != nil {
+			return approval.RuleStamp{}, fmt.Errorf("sqlite: read approval rule: %w", err)
+		}
+		stamp.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
+		return stamp, err
+	})
+}
+
+func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.SessionID, workspaceID string, limit int) ([]approval.Rule, error) {
 	return scopedValue(ctx, a.db.read, func(ctx context.Context) ([]approval.Rule, error) {
 		if limit <= 0 || limit > approval.MaximumVisibleRules+1 {
 			return nil, fmt.Errorf("sqlite: list approval rules: invalid limit %d", limit)
 		}
-		rows, err := a.db.connection(ctx).QueryContext(ctx, `SELECT r.id, r.scope, r.scope_key, r.tool_kind, r.tool_name, s.origin, s.installation_id, s.name,
+		rows, err := a.db.connection(ctx).QueryContext(ctx, `SELECT r.id,r.version,r.created_at,r.expires_at,r.selector,r.subject_workspace,r.scope, r.scope_key, r.tool_kind, r.tool_name, s.origin, s.installation_id, s.name,
 		        r.source_fingerprint, r.subject_type, r.subject, r.decision
 		   FROM approval_rules r LEFT JOIN mcp_sources s ON s.id = r.mcp_source
 		 WHERE r.session_id = ?
 		    OR (r.scope = 'workspace' AND ? <> '' AND r.scope_key = ?)
 		    OR r.scope = 'global'
 		 ORDER BY r.scope, r.scope_key, r.tool_kind, s.origin <> 'user', s.installation_id, s.name, r.tool_name, r.subject_type, r.subject, r.id
-		 LIMIT ?`, sessionID, workspaceDir, workspaceDir, limit)
+		 LIMIT ?`, sessionID, workspaceID, workspaceID, limit)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: list approval rules: %w", err)
 		}
 		defer rows.Close()
 		var out []approval.Rule
 		for rows.Next() {
-			var storedID, scope, scopeKey, decision, kind, name, fingerprint string
+			var created, expires, selector, scope, scopeKey, decision, kind, name, fingerprint string
+			var stamp approval.RuleStamp
 			var subject approval.Subject
 			var source storedMCPSource
-			if err := rows.Scan(&storedID, &scope, &scopeKey, &kind, &name, &source.origin, &source.installation, &source.name, &fingerprint, &subject.Type, &subject.Value, &decision); err != nil {
+			if err := rows.Scan(&stamp.ID, &stamp.Version, &created, &expires, &selector, &subject.WorkspaceID, &scope, &scopeKey, &kind, &name, &source.origin, &source.installation, &source.name, &fingerprint, &subject.Type, &subject.Value, &decision); err != nil {
 				return nil, fmt.Errorf("sqlite: scan approval rule: %w", err)
 			}
 			ref, err := decodeRuleTool(kind, name, source)
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: decode approval rule %q tool: %w", storedID, err)
+				return nil, fmt.Errorf("sqlite: decode approval rule %q tool: %w", stamp.ID, err)
 			}
 			var digest framevalue.Digest
 			if err := digest.UnmarshalText([]byte(fingerprint)); err != nil {
-				return nil, fmt.Errorf("sqlite: decode approval rule %q fingerprint: %w", storedID, err)
+				return nil, fmt.Errorf("sqlite: decode approval rule %q fingerprint: %w", stamp.ID, err)
 			}
 			ruleScope, err := approval.RestoreRuleScope(approval.Scope(scope), scopeKey)
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: decode approval rule %q: %w", storedID, err)
+				return nil, fmt.Errorf("sqlite: decode approval rule %q: %w", stamp.ID, err)
 			}
-			r, err := approval.NewRule(ruleScope, ref, digest, subject, approval.Decision(decision))
+			stamp.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: decode approval rule %q: %w", storedID, err)
+				return nil, fmt.Errorf("sqlite: invalid approval creation: %w", err)
 			}
-			if storedID != r.ID() {
-				return nil, fmt.Errorf("sqlite: approval rule %q is stored under another rule's identity", storedID)
+			if expires != "" {
+				stamp.ExpiresAt, err = time.Parse(time.RFC3339Nano, expires)
+				if err != nil {
+					return nil, fmt.Errorf("sqlite: invalid approval expiry: %w", err)
+				}
+			}
+			r, err := approval.NewRule(stamp, ruleScope, ref, digest, subject, approval.Decision(decision))
+			if err != nil {
+				return nil, fmt.Errorf("sqlite: decode approval rule %q: %w", stamp.ID, err)
+			}
+			if selector != r.Selector() {
+				return nil, fmt.Errorf("sqlite: approval rule %q is stored under another rule's identity", stamp.ID)
 			}
 			out = append(out, r)
 		}
@@ -83,16 +154,18 @@ func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.Sess
 	})
 }
 
-func (a *ApprovalRuleStore) Delete(ctx context.Context, id string, expected *approval.Decision) error {
-	return a.db.write(ctx, func(ctx context.Context) error {
-		statement := `DELETE FROM approval_rules WHERE id = ?`
-		args := []any{id}
-		if expected != nil {
-			statement += ` AND decision = ?`
-			args = append(args, *expected)
-		}
-		if _, err := a.db.connection(ctx).ExecContext(ctx, statement, args...); err != nil {
+func (a *ApprovalRuleStore) Delete(ctx context.Context, id, version string) error {
+	return a.db.write(ctx, func(tx context.Context) error {
+		result, err := a.db.connection(tx).ExecContext(tx, "DELETE FROM approval_rules WHERE id=? AND version=?", id, version)
+		if err != nil {
 			return fmt.Errorf("sqlite: delete approval rule: %w", err)
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return approval.ErrRuleConflict
 		}
 		return nil
 	})
@@ -117,6 +190,11 @@ func approvalRulesSchema() string {
 	}
 	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS approval_rules (
  id TEXT PRIMARY KEY,
+ version TEXT NOT NULL,
+ created_at TEXT NOT NULL,
+ expires_at TEXT NOT NULL,
+ selector TEXT NOT NULL UNIQUE,
+ subject_workspace TEXT NOT NULL,
  scope TEXT NOT NULL CHECK (scope IN (%[1]s)),
  scope_key TEXT NOT NULL DEFAULT '',
  session_id TEXT GENERATED ALWAYS AS (CASE WHEN scope = '%[5]s' THEN scope_key END)
@@ -135,8 +213,8 @@ func approvalRulesSchema() string {
 }
 
 const putApprovalRuleSQL = `INSERT INTO approval_rules
- (id,scope,scope_key,tool_kind,tool_name,mcp_source,source_fingerprint,subject_type,subject,decision)
- VALUES (?,?,?,?,?,` + mcpSourceIDQuery + `,?,?,?,?) ON CONFLICT(id) DO UPDATE SET decision=excluded.decision, source_fingerprint=excluded.source_fingerprint`
+ (id,scope,scope_key,tool_kind,tool_name,mcp_source,source_fingerprint,subject_type,subject,decision,version,created_at,expires_at,selector,subject_workspace)
+ VALUES (?,?,?,?,?,` + mcpSourceIDQuery + `,?,?,?,?,?,?,?,?,?)`
 
 func approvalRuleArgs(r approval.Rule) []any {
 	ref := r.Tool()
@@ -154,7 +232,12 @@ func approvalRuleArgs(r approval.Rule) []any {
 	}
 	args = append(args, source...)
 	subject := r.Subject()
-	return append(args, r.SourceFingerprint().String(), string(subject.Type), subject.Value, string(r.Decision()))
+	stamp := r.Stamp()
+	var expires string
+	if !stamp.ExpiresAt.IsZero() {
+		expires = stamp.ExpiresAt.UTC().Format(time.RFC3339Nano)
+	}
+	return append(args, r.SourceFingerprint().String(), string(subject.Type), subject.Value, string(r.Decision()), stamp.Version, stamp.CreatedAt.UTC().Format(time.RFC3339Nano), expires, r.Selector(), subject.WorkspaceID)
 }
 
 func decodeRuleTool(kind, name string, source storedMCPSource) (tool.Ref, error) {

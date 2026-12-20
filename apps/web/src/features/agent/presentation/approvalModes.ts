@@ -1,11 +1,12 @@
 import { type Translate, type MessageKey } from "@/lib/i18n/index";
-import { toolSourceLabel } from "@/features/agent/presentation/toolSource";
+
 import {
-  type ApprovalGate,
+  type GateVerdict,
+  type Gate,
   type ApprovalMode,
-  type ApprovalModePolicy,
+  type GateOperation,
 } from "@flame/runtime-client/wire";
-import { type ApprovalRuleSummary } from "@/features/agent/application/approvalPolicyQueries";
+import { type Rule } from "@/features/agent/application/approvalPolicyQueries";
 export const APPROVAL_MODE_LABEL_KEY: Record<ApprovalMode, MessageKey> = {
   safe: "approvals.mode.safe",
   balanced: "approvals.mode.balanced",
@@ -13,43 +14,36 @@ export const APPROVAL_MODE_LABEL_KEY: Record<ApprovalMode, MessageKey> = {
   yolo: "approvals.mode.yolo",
 };
 
-type ToolClass = keyof Omit<ApprovalModePolicy, "mode">;
-
-const TOOL_CLASSES: ToolClass[] = ["write", "exec", "network"];
-
-const TOOL_CLASS_KEY: Record<ToolClass, MessageKey> = {
-  write: "approvals.toolClass.write",
-  exec: "approvals.toolClass.exec",
+const TOOL_CLASS_KEY: Record<GateOperation, MessageKey> = {
+  read: "approvals.toolClass.read",
+  edit: "approvals.toolClass.write",
+  shell: "approvals.toolClass.exec",
+  external: "approvals.toolClass.external",
   network: "approvals.toolClass.network",
 };
 
-const GATE_KEY: Record<ApprovalGate, MessageKey> = {
-  pass: "approvals.gate.pass",
-  prompt: "approvals.gate.prompt",
+const GATE_KEY: Record<GateVerdict, MessageKey> = {
+  allow: "approvals.gate.pass",
+  ask: "approvals.gate.prompt",
   review: "approvals.gate.review",
   deny: "approvals.gate.deny",
 };
 
-export function describeApprovalModeGates(policy: ApprovalModePolicy, t: Translate): string[] {
-  return TOOL_CLASSES.map((toolClass) =>
+export function describeApprovalModeGates(gates: readonly Gate[], t: Translate): string[] {
+  return gates.map(({ operation, verdict }) =>
     t("approvals.gate.entry", {
-      toolClass: t(TOOL_CLASS_KEY[toolClass]),
-      gate: t(GATE_KEY[policy[toolClass]]),
+      toolClass: t(TOOL_CLASS_KEY[operation]),
+      gate: t(GATE_KEY[verdict]),
     }),
   );
 }
 
-export function describeApprovalMode(
-  policy: ApprovalModePolicy,
-  t: Translate,
-  locale: string,
-): string {
-  const groups = new Map<ApprovalGate, string[]>();
-  for (const toolClass of TOOL_CLASSES) {
-    const gate = policy[toolClass];
-    const classes = groups.get(gate) ?? [];
-    classes.push(t(TOOL_CLASS_KEY[toolClass]));
-    groups.set(gate, classes);
+export function describeApprovalMode(gates: readonly Gate[], t: Translate, locale: string): string {
+  const groups = new Map<GateVerdict, string[]>();
+  for (const { operation, verdict } of gates) {
+    const classes = groups.get(verdict) ?? [];
+    classes.push(t(TOOL_CLASS_KEY[operation]));
+    groups.set(verdict, classes);
   }
   const list = new Intl.ListFormat(locale);
   return Array.from(groups, ([gate, classes]) =>
@@ -60,14 +54,25 @@ export function describeApprovalMode(
 // A rule over all arguments and a built-in tool are the defaults, so only a narrower subject
 // or an MCP source has anything to say. The label stays: an exact value may contain glob characters.
 export function describeApprovalSubject(
-  subject: ApprovalRuleSummary["subject"],
+  subject: Rule["subject"],
   t: Translate,
 ): { label: string; value: string } | undefined {
-  return subject.type === "all"
-    ? undefined
-    : { label: t(`approvals.subject.${subject.type}`), value: subject.value };
+  if (subject.kind === "all") return undefined;
+  const value =
+    subject.kind === "glob"
+      ? subject.value
+      : (subject.names?.join(", ") ?? subject.digest ?? subject.value);
+  if (!value) throw new Error("approval subject has no matching value");
+  return { label: t(`approvals.subject.${subject.kind}`), value };
 }
 
-export function describeApprovalRuleTool(tool: ApprovalRuleSummary["tool"]): string | undefined {
-  return tool.type === "builtIn" ? undefined : toolSourceLabel(tool);
+export function describeApprovalRuleTool(tool: Rule["tool"]): string | undefined {
+  switch (tool.origin) {
+    case "builtin":
+      return undefined;
+    case "mcp":
+      return tool.serverId;
+    case "plugin":
+      return tool.source.installationId;
+  }
 }

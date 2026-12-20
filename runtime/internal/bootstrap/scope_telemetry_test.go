@@ -5,7 +5,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -55,26 +54,16 @@ func TestRunTelemetryRetainsTheCommittedScopeExit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, stream, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Complete the Run."}},
-	})
+	started, stream, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Complete the Run."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	events := collectRunEvents(stream)
+	events := stream
 	waitForSignal(t, observer.started, "the live Scope process span")
 	releaseModel()
-	select {
-	case result := <-events:
-		if result.err != nil || len(result.events) == 0 {
-			t.Errorf("the completed Run stream = %+v", result)
-		}
-	case <-time.After(8 * time.Second):
-		t.Error("the completed Run stream stayed open while its telemetry reader was held")
-	}
-	completed, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || completed.Outcome == nil || completed.Outcome.Type != runoutcome.Completed {
+	awaitBoundary(t, events, "Run completion while telemetry is held")
+	completed, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || completed.Run.Outcome == nil || completed.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("the Run did not commit its completion: %+v, %v", completed, err)
 	}
 	resumeObserver()

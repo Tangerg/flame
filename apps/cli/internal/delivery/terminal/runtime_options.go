@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -73,6 +72,22 @@ func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) 
 	}
 }
 
+func (a *app) refreshDefaultModel() {
+	a.tasks.application(defaultModelOperation, a.runtime.ListModels, func(models []protocol.Model, err error) {
+		a.runtimeModel = conversation.ModelRef{}
+		for _, model := range models {
+			if model.Default {
+				a.runtimeModel = conversation.ModelRef{Provider: model.Provider, Model: model.ID}
+				break
+			}
+		}
+		a.presentOptions()
+		if err != nil {
+			a.message("load default model: " + statusLineText(err.Error()))
+		}
+	})
+}
+
 func (o *runOptionScreens) isCurrentModel(model protocol.Model) bool {
 	options := o.displayOptions()
 	return model.Provider == options.Provider && model.ID == options.Model
@@ -82,10 +97,9 @@ func (o *runOptionScreens) selectSessionModel(model protocol.Model) {
 	target := o.lifecycle.state.current
 	o.lifecycle.runSessionChange("selecting model", editSession,
 		func(ctx context.Context) (conversation.Session, error) {
-			return o.service.UpdateSession(ctx, conversation.UpdateSession{
-				SessionID:        target.ID,
-				Model:            &conversation.ModelRef{Provider: model.Provider, Model: model.ID},
-				ExpectedRevision: target.Revision,
+			return o.service.SetSessionDefaults(ctx, protocol.SetSessionDefaultsRequest{
+				SessionID: target.ID, Version: target.DefaultsVersion,
+				Model: protocol.Set(protocol.SessionModel{Provider: model.Provider, Model: model.ID}),
 			})
 		},
 		func(updated conversation.Session) error {
@@ -159,31 +173,26 @@ func (o *runOptionScreens) ShowRuntimeStatus() {
 func runtimeStatusText(profile RuntimeProfile, options authoring.RunOptions, modes approvalModes) string {
 	lines := []string{
 		"model: " + modelLabel(options),
-		"session approval mode: " + string(modes.session),
+		"session approval mode: " + modes.selected(),
 		"Runtime default: " + string(modes.defaults.Mode),
 	}
-	for _, policy := range modes.defaults.Modes {
-		if policy.Mode == modes.defaults.Mode {
-			lines = append(lines, "default policy: "+approvalPolicyDetail(policy))
-			break
-		}
-	}
+	lines = append(lines, "default policy: "+approvalPolicyDetail(modes.defaults.Gates))
 	features := profile.AvailableFeatureNames()
 	if len(features) == 0 {
 		features = []string{noneLabel}
 	}
 	discovery := profile.Discovery()
-	capabilities := discovery.Capabilities
+	capabilities := discovery.ServerCapabilities
 	limits := capabilities.Limits
 	profileLines := []string{
 		fmt.Sprintf("runtime: %s %s", discovery.ServerInfo.Name, discovery.ServerInfo.Version),
-		"protocol: " + discovery.ProtocolVersion,
+		"protocol: " + discovery.Revision,
 		"default workspace: " + discovery.ServerInfo.DefaultWorkspace.Path,
 		"home: " + discovery.ServerInfo.Home,
 		"available features: " + strings.Join(features, ", "),
 		fmt.Sprintf("run concurrency: %s", runConcurrencyLabel(limits.MaxConcurrentRuns)),
 		fmt.Sprintf("run replay: %d events / %s / %s", limits.RunReplay.MaxEvents, formatRuntimeBytes(limits.RunReplay.MaxBytes), limits.RunReplay.Scope),
-		"command replay retention: " + formatRuntimeSeconds(limits.Idempotency.RetentionSeconds),
+		"command replay retention: " + (time.Duration(limits.ReceiptMs) * time.Millisecond).String(),
 		"MCP authorization retention: " + formatRuntimeSeconds(limits.MCPAuthorizationAttempts.RetentionSeconds),
 		fmt.Sprintf("runtime subscriptions: %d topics / %d watches", limits.RuntimeSubscription.MaxTopics, limits.RuntimeSubscription.MaxWatches),
 		fmt.Sprintf("surface: %d run events / %d topics / %d streaming methods", len(capabilities.RunEvents), len(capabilities.RuntimeTopics), len(capabilities.StreamingMethods)),
@@ -223,24 +232,21 @@ func formatRuntimeBytes(value int) string {
 
 const noApprovalRules = "No remembered approval rules."
 
-func approvalRulesDocument(rules []protocol.ApprovalRule) (readerDocument, error) {
+func approvalRulesDocument(rules []protocol.Rule) (readerDocument, error) {
 	if len(rules) == 0 {
 		return paragraphDocument("Approval rules", "none remembered", []string{noApprovalRules}), nil
 	}
 	lines := make([]string, 0, len(rules))
 	for _, rule := range rules {
 		subject := conversation.ApprovalSubject(rule.Subject)
-		source, err := mcp.ToolLabel(rule.Tool)
-		if err != nil {
-			return readerDocument{}, err
-		}
-		lines = append(lines, fmt.Sprintf("%s  %s  %s  %s:%s  %s  stale=%t", rule.ID, rule.Scope, rule.Decision, rule.ModelName, subject, source, rule.Stale))
+		source := conversation.RuleToolLabel(rule.Tool)
+		lines = append(lines, fmt.Sprintf("%s  %s  %s  %s:%s  %s  stale=%t", rule.ID, rule.Scope, rule.Decision, rule.Tool.Name, subject, source, rule.Stale))
 	}
 	return paragraphDocument("Approval rules", fmt.Sprintf("%d remembered", len(rules)), lines), nil
 }
 
-func resolveApprovalRule(rules []protocol.ApprovalRule, identity string) (protocol.ApprovalRule, error) {
-	return resolveByID(rules, identity, "approval rule", func(rule protocol.ApprovalRule) string { return rule.ID })
+func resolveApprovalRule(rules []protocol.Rule, identity string) (protocol.Rule, error) {
+	return resolveByID(rules, identity, "approval rule", func(rule protocol.Rule) string { return rule.ID })
 }
 
 func (o *runOptionScreens) syncOptions(message string) {
@@ -248,38 +254,40 @@ func (o *runOptionScreens) syncOptions(message string) {
 	o.message(message)
 }
 
-func approvalModeTitle[T protocol.ApprovalMode | protocol.SessionApprovalMode](mode T) string {
-	switch protocol.SessionApprovalMode(mode) {
-	case protocol.SessionApprovalModePlan:
+func approvalModeTitle[T ~string](mode T) string {
+	switch protocol.ApprovalMode(mode) {
+	case "plan":
 		return "Plan"
-	case protocol.SessionApprovalModeSafe:
+	case protocol.ApprovalModeSafe:
 		return "Safe"
-	case protocol.SessionApprovalModeBalanced:
+	case protocol.ApprovalModeBalanced:
 		return "Balanced"
-	case protocol.SessionApprovalModeAuto:
+	case protocol.ApprovalModeAuto:
 		return "Auto-review"
-	case protocol.SessionApprovalModeYolo:
+	case protocol.ApprovalModeYolo:
 		return "YOLO"
 	default:
 		return string(mode)
 	}
 }
 
-func approvalPolicyDetail(policy protocol.ApprovalModePolicy) string {
-	return "write " + approvalGateText(policy.Write) +
-		" · exec " + approvalGateText(policy.Exec) +
-		" · network " + approvalGateText(policy.Network)
+func approvalPolicyDetail(gates []protocol.Gate) string {
+	parts := make([]string, 0, len(gates))
+	for _, gate := range gates {
+		parts = append(parts, string(gate.Operation)+" "+approvalGateText(gate.Verdict))
+	}
+	return strings.Join(parts, " · ")
 }
 
-func approvalGateText(gate protocol.ApprovalGate) string {
+func approvalGateText(gate protocol.GateVerdict) string {
 	switch gate {
-	case protocol.ApprovalGatePass:
+	case protocol.GateAllow:
 		return "allowed"
-	case protocol.ApprovalGatePrompt:
+	case protocol.GateAsk:
 		return "asks first"
-	case protocol.ApprovalGateReview:
+	case protocol.GateReview:
 		return "auto-review"
-	case protocol.ApprovalGateDeny:
+	case protocol.GateDeny:
 		return "refused"
 	default:
 		return string(gate)

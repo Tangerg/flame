@@ -3,7 +3,6 @@ import { AgentScope } from "@/features/agent/application/agentContext";
 import { createAgentAccess } from "@/features/agent/application/agentAccess";
 import { type FlameClient } from "@flame/runtime-client";
 import { type Navigator } from "@/lib/navigation";
-import { type RuntimeAccess } from "@/features/connection/public/runtime";
 import {
   type RuntimeStream,
   type RuntimeServerScope,
@@ -25,7 +24,6 @@ import { type NotificationFeed } from "@/features/notifications/public/notificat
 export function createAgent(
   client: () => FlameClient,
   navigation: Navigator,
-  runtime: RuntimeAccess,
   stream: RuntimeStream,
   scope: RuntimeServerScope,
   notifications: NotificationFeed,
@@ -33,7 +31,6 @@ export function createAgent(
   const { access, Provider, start, dispose } = composeAgent(
     client,
     navigation,
-    runtime,
     stream,
     scope,
     notifications,
@@ -46,7 +43,6 @@ export type AgentOwner = ReturnType<typeof createAgent>;
 export function composeAgent(
   client: () => FlameClient,
   navigation: Navigator,
-  runtime: RuntimeAccess,
   stream: RuntimeStream,
   scope: RuntimeServerScope,
   notifications: NotificationFeed,
@@ -57,7 +53,7 @@ export function composeAgent(
   const commands = createAgentCommands();
   const usage = createAgentSessionUsage();
   const sharedMaterial = createAgentSharedMaterial();
-  const gateway = new RuntimeAgentGateway(client, runtime.capabilities, sharedMaterial, commands);
+  const gateway = new RuntimeAgentGateway(client, sharedMaterial, commands);
   commands.replace();
   usage.replace(gateway);
   const runOpenings = new RuntimeRunOpenings(client);

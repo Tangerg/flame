@@ -6,7 +6,6 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -45,12 +44,11 @@ func newApprovalsCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			request := protocol.ForgetApprovalRuleRequest{ID: strings.TrimSpace(args[0])}
-			if cmd.Flags().Changed("expect") {
-				decision := protocol.ApprovalRuleDecision(expected)
-				request.ExpectedDecision = &decision
+			if expected == "" {
+				return errors.New("delete requires --version from approvals ls")
 			}
-			if err := runtime.ForgetApprovalRule(cmd.Context(), request); err != nil {
+			request := protocol.RemoveRuleRequest{RuleID: strings.TrimSpace(args[0]), Version: expected}
+			if err := runtime.RemoveRule(cmd.Context(), request); err != nil {
 				return err
 			}
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), args[0])
@@ -59,7 +57,7 @@ func newApprovalsCommand(provider runtimeProvider) *cobra.Command {
 	}
 	remove.Flags().BoolVarP(&yes, yesFlag, "y", false, "Confirm forgetting the rule")
 	remove.Flags().StringVarP(&deleteSession, sessionFlag, "s", "", "Session used to complete visible rule IDs")
-	remove.Flags().StringVar(&expected, "expect", "", "Forget only if the decision is still allow or deny")
+	remove.Flags().StringVar(&expected, "version", "", "Version of the reviewed approval rule")
 	remove.ValidArgsFunction = completeApprovalRuleIDs(provider, &deleteSession)
 	command.AddCommand(remove)
 	return command
@@ -74,7 +72,7 @@ func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 		Args: cobra.MaximumNArgs(1), SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			session := cmd.Flags().Changed(sessionFlag)
-			planChange := len(args) > 0 && (args[0] == string(protocol.SessionApprovalModePlan) || args[0] == "default")
+			planChange := len(args) > 0 && (args[0] == "plan" || args[0] == "default")
 			if planChange && (!session || strings.TrimSpace(sessionID) == "") {
 				return errors.New("plan and default require --session")
 			}
@@ -90,30 +88,35 @@ func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if session {
-				if planChange {
-					request := protocol.SetPlanModeRequest{SessionID: sessionID, Enabled: args[0] == string(protocol.SessionApprovalModePlan)}
-					if err := runtime.SetPlanMode(cmd.Context(), request); err != nil {
-						return err
-					}
-				}
 				result, err := runtime.GetSessionApprovalMode(cmd.Context(), sessionID)
 				if err != nil {
 					return err
 				}
+				if planChange {
+					result, err = runtime.SetPlanMode(cmd.Context(), protocol.SetPlanModeRequest{SessionID: sessionID, Version: result.Version, Enabled: args[0] == "plan"})
+					if err != nil {
+						return err
+					}
+				}
 				if asJSON {
 					return writeJSONLine(out, result)
 				}
-				_, err = fmt.Fprintln(out, result.Mode)
+				mode := string(result.Base)
+				if result.PlanOnly {
+					mode = "plan"
+				}
+				_, err = fmt.Fprintln(out, mode)
 				return err
 			}
-			var result protocol.ApprovalModeResult
-			if len(args) == 0 {
-				result, err = runtime.GetApprovalMode(cmd.Context())
-			} else {
-				result, err = runtime.SetApprovalMode(cmd.Context(), protocol.ApprovalMode(args[0]))
-			}
+			result, err := runtime.GetApprovalMode(cmd.Context())
 			if err != nil {
 				return err
+			}
+			if len(args) > 0 {
+				result, err = runtime.SetApprovalMode(cmd.Context(), protocol.SetApprovalModeRequest{Version: result.Version, Mode: protocol.ApprovalMode(args[0])})
+				if err != nil {
+					return err
+				}
 			}
 			if asJSON {
 				return writeJSONLine(out, result)
@@ -122,11 +125,11 @@ func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 				return err
 			}
 			writer := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-			if _, err := fmt.Fprintln(writer, "MODE\tWRITE\tEXEC\tNETWORK"); err != nil {
+			if _, err := fmt.Fprintln(writer, "OPERATION\tVERDICT"); err != nil {
 				return err
 			}
-			for _, policy := range result.Modes {
-				if _, err := fmt.Fprintf(writer, "%s\t%s\t%s\t%s\n", policy.Mode, policy.Write, policy.Exec, policy.Network); err != nil {
+			for _, gate := range result.Gates {
+				if _, err := fmt.Fprintf(writer, "%s\t%s\n", gate.Operation, gate.Verdict); err != nil {
 					return err
 				}
 			}
@@ -148,14 +151,14 @@ func completeApprovalRuleIDs(provider runtimeProvider, sessionID *string) cobra.
 		if err != nil {
 			return nil, cobra.ShellCompDirectiveError
 		}
-		rules, err := runtime.ListApprovalRules(cmd.Context(), *sessionID)
+		rules, err := runtime.ListRules(cmd.Context(), *sessionID)
 		if err != nil {
 			return nil, cobra.ShellCompDirectiveError
 		}
-		items := make([]string, 0, len(rules))
+		items := make([]string, 0, len(rules.Data))
 		needle := strings.ToLower(toComplete)
-		for _, rule := range rules {
-			label := rule.ModelName + ":" + conversation.ApprovalSubject(rule.Subject)
+		for _, rule := range rules.Data {
+			label := rule.Tool.Name + ":" + conversation.ApprovalSubject(rule.Subject)
 			if needle != "" && !strings.HasPrefix(rule.ID, toComplete) && !strings.Contains(strings.ToLower(label), needle) {
 				continue
 			}
@@ -170,23 +173,17 @@ func listApprovalRules(cmd *cobra.Command, provider runtimeProvider, sessionID s
 	if err != nil {
 		return err
 	}
-	rules, err := runtime.ListApprovalRules(cmd.Context(), sessionID)
+	rules, err := runtime.ListRules(cmd.Context(), sessionID)
 	if err != nil {
 		return err
 	}
 	if asJSON {
-		if rules == nil {
-			rules = []protocol.ApprovalRule{}
-		}
-		return writeJSONLine(cmd.OutOrStdout(), protocol.ListApprovalRulesResult{Rules: rules})
+		return writeJSONLine(cmd.OutOrStdout(), rules)
 	}
 	writer := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
-	for _, rule := range rules {
-		source, err := mcp.ToolLabel(rule.Tool)
-		if err != nil {
-			return err
-		}
-		if _, err := fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\t%s\t%s\tstale=%t\n", rule.ID, rule.Scope, rule.Decision, rule.ModelName, source, conversation.ApprovalSubject(rule.Subject), displaySubject(rule.Dir), rule.Stale); err != nil {
+	for _, rule := range rules.Data {
+		source := conversation.RuleToolLabel(rule.Tool)
+		if _, err := fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\tstale=%t\n", rule.ID, rule.Version, rule.Scope, rule.Decision, rule.Tool.Name, source, conversation.ApprovalSubject(rule.Subject), displaySubject(rule.ScopeID), rule.Stale); err != nil {
 			return err
 		}
 	}

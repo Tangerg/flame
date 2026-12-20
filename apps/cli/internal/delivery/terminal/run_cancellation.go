@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"time"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
@@ -40,7 +41,7 @@ func (r *runs) cancel() {
 	}
 	if runID := r.execution.cancelTarget(); runID != "" {
 		r.status.doing = statusCanceling
-		r.cancelRuntime(conversation.CancelRun{RunID: runID, Reason: "canceled by the terminal user"})
+		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.current.Key(), RunID: runID, Reason: "canceled by the terminal user"})
 		return
 	}
 	pending, staged, err := r.stageOpeningCancellation()
@@ -102,7 +103,7 @@ func (r *runs) reconcileCanceledStart(pending workbench.PendingRun) {
 			}
 			return
 		}
-		r.cancelRuntime(conversation.CancelRun{
+		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.current.Key(),
 			CommandID: pending.Cancellation().CommandID,
 			RunID:     opened.RunID(),
 			Reason:    unconfirmedStartCancellationReason,
@@ -166,20 +167,21 @@ func (r *runs) submitCancellation(
 ) error {
 	ctx, cancel := context.WithTimeout(ctx, runtimeControlTimeout)
 	defer cancel()
-	result, err := mutation.Submit(
+	target, err := runworkflow.PrepareCancellation(ctx, r.runtime, target)
+	if err != nil {
+		return err
+	}
+	_, err = mutation.Submit(
 		ctx, r.replayPolicy, replayGuard,
-		func(ctx context.Context) (conversation.RunCancellation, error) {
+		func(ctx context.Context) (protocol.Cancellation, error) {
 			if err := r.workbench.CancellationReady(target.CommandID); err != nil {
-				return conversation.RunCancellation{}, err
+				return protocol.Cancellation{}, err
 			}
 			return r.runtime.CancelRun(ctx, target)
 		},
 	)
 	if err != nil {
 		return err
-	}
-	if err := result.ValidateTarget(target.RunID); err != nil {
-		return fmt.Errorf("cancel run: %w", err)
 	}
 	return nil
 }
@@ -260,7 +262,7 @@ func (r *runs) cancelOpeningRunNow(ownerCtx context.Context, pending workbench.P
 		}
 		return fmt.Errorf("reconcile run start during terminal close: %w", err)
 	}
-	cancelErr := r.cancelRuntimeNow(ctx, conversation.CancelRun{
+	cancelErr := r.cancelRuntimeNow(ctx, conversation.CancelRun{SessionKey: r.session.current.Key(),
 		CommandID: pending.Cancellation().CommandID,
 		RunID:     opened.RunID(),
 		Reason:    unconfirmedStartCancellationReason,

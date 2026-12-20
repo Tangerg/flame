@@ -29,13 +29,12 @@ describe.each(operations)("Git worktree %s receipt after Runtime exit", (operati
     if (operation === "apply") await writeFile(join(task.workspace.path, file), proposed);
     const preview =
       operation === "apply" ? await fixture.client.workspaces.tasks.preview(task.id) : null;
-    const method = preview ? "workspaces.tasks.handoff.apply" : "workspaces.tasks.release";
+    const method = preview ? "tasks.handoff" : "tasks.release";
     const params = preview ? { id: task.id, digest: preview.digest } : { id: task.id };
-    const result = { jsonrpc: JSONRPC_VERSION, id: method, result: preview ?? {} };
-    const namespace = fixture.negotiated.limits.idempotency.namespace;
+    const namespace = fixture.negotiated.scope;
     const headers = {
-      [HTTP_HEADERS.idempotencyKey]: `git-crash-${operation}`,
-      [HTTP_HEADERS.idempotencyNamespace]: namespace,
+      commandKey: `git-crash-${operation}`,
+      [HTTP_HEADERS.scope]: namespace,
     };
     const call = () => fixture.postRPC(method, params, headers).then((response) => response.json());
 
@@ -52,7 +51,16 @@ describe.each(operations)("Git worktree %s receipt after Runtime exit", (operati
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
 
     expect(fixture.negotiated.features.git?.enabled).toBe(false);
-    await expect(call()).resolves.toEqual(result);
-    await expect(call()).resolves.toEqual(result);
+    const recovered = await call();
+    expect(recovered).toEqual({
+      jsonrpc: JSONRPC_VERSION,
+      id: method,
+      result: {
+        state: "done",
+        receipt: expect.objectContaining({ method, key: headers.commandKey }),
+        value: preview ?? {},
+      },
+    });
+    await expect(call()).resolves.toEqual(recovered);
   });
 });

@@ -35,7 +35,7 @@ async function readDocumentBytes(
   label: string,
   requestId: string | undefined,
   signal: AbortSignal | undefined,
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   let content = new Uint8Array(0);
   let used = 0;
   signal?.throwIfAborted();
@@ -61,21 +61,21 @@ async function readDocumentBytes(
   }
 }
 
-export async function readResponseDocument(
+export async function readResponseBytes(
   response: Response,
   limit: number,
   label: string,
   requestId: string | undefined,
   signal?: AbortSignal,
   onCleanupFailure?: (cause: unknown, operation: object) => void,
-): Promise<string> {
+): Promise<Uint8Array<ArrayBuffer>> {
   if (!response.body) {
     signal?.throwIfAborted();
-    return "";
+    return new Uint8Array(0);
   }
   const reader = response.body.getReader();
   const cancellation = bodyCancellation(reader, signal);
-  let content: Uint8Array | undefined;
+  let content: Uint8Array<ArrayBuffer> | undefined;
   let failure: { error: unknown } | undefined;
   const recordCleanupFailure = (cleanup: unknown, operation: object) => {
     if (!failure || !isPrimaryFailure(failure.error, cleanup))
@@ -109,6 +109,26 @@ export async function readResponseDocument(
     }
   }
   if (failure) throw failure.error;
+  if (!content) throw new RpcTransportError("Body reader returned no bytes");
+  return content;
+}
+
+export async function readResponseDocument(
+  response: Response,
+  limit: number,
+  label: string,
+  requestId: string | undefined,
+  signal?: AbortSignal,
+  onCleanupFailure?: (cause: unknown, operation: object) => void,
+): Promise<string> {
+  const content = await readResponseBytes(
+    response,
+    limit,
+    label,
+    requestId,
+    signal,
+    onCleanupFailure,
+  );
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(content);
   } catch (cause) {

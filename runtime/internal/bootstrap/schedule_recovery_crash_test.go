@@ -87,33 +87,15 @@ func TestScheduleRecoveryCrashHelper(t *testing.T) {
 	if err != nil || !recorded {
 		t.Fatalf("original receipt: %+v,%v", receipt, err)
 	}
-	current, found, err := stores.Runs.Run(t.Context(), acceptance.RunID)
-	if err != nil || !found {
-		t.Fatalf("original Run is missing: %v", err)
-	}
-	segmentID := acceptance.SegmentID
-	if active := current.ActiveSegmentID(); !active.IsZero() {
-		segmentID = active
-	}
-	_, events, err := api.SubscribeRun(acceptedCrashContext(t), protocol.SubscribeRunRequest{RunID: acceptance.RunID.String(), SegmentID: segmentID.String(), Snapshot: &protocol.ItemReadWindow{}})
-	if err != nil && !errors.Is(err, protocol.ErrRunFinished) {
-		t.Fatal(err)
-	}
-	if err == nil {
-		for _, err := range events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	value, err := api.GetRun(acceptedCrashContext(t), protocol.GetRunRequest{RunID: acceptance.RunID.String()})
+	waitForProtocolRunTerminal(t, acceptedCrashContext(t), api, acceptance.RunID.String())
+	value, err := api.GetRun(acceptedCrashContext(t), getRunRequest(t, api, acceptance.RunID.String()))
 	want := runoutcome.Completed
 	if phase.Inconclusive() {
 		want = runoutcome.Lost
 	}
-	if err != nil || value.Outcome == nil || value.Outcome.Type != want {
+	if err != nil || value.Run.Outcome == nil || value.Run.Outcome.Kind != want {
 		lookup, _ := os.ReadFile(os.Getenv("FLAME_TEST_SCHEDULE_EVIDENCE") + "." + string(testsupport.ScheduleCrashFinish))
-		outcome, _ := json.Marshal(value.Outcome)
+		outcome, _ := json.Marshal(value.Run.Outcome)
 		t.Fatalf("recovered Run: %+v, outcome=%s, error=%v, lookup=%s", value, outcome, err, lookup)
 	}
 }
@@ -232,43 +214,42 @@ func scheduleCrashConfig(t *testing.T, stores *persistence.Bundle, home string) 
 
 // startOriginalScheduleCreate installs the schedules package and starts the Run
 // whose create the probe cuts; an edited phase approves it with edited arguments.
-func startOriginalScheduleCreate(t *testing.T, host *Instance, api *delivery.Handler, home string, phase testsupport.ScheduleCrashPhase) {
+func startOriginalScheduleCreate(t *testing.T, host *Instance, api *protocolFixture, home string, phase testsupport.ScheduleCrashPhase) {
 	t.Helper()
 	endpoint := host.Endpoint()
 	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	installed := poMCPActivate(r, os.Getenv("FLAME_TEST_SCHEDULE_SOURCE"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
 	r.poMCPTools(server, scheduleToolsReady)
-	session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+	session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	options := runCommandOptions(endpoint, scheduleCrashKey, protocol.InterruptApproval)
-	started := endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Create the recurring original progress inspection."}}}, options)
+	openingChanges := observeBefore(t, delivery.WithRequestMeta(t.Context(), options.RequestMeta), api, session.ID)
+	started := endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Create the recurring original progress inspection."}}}, options)
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
 	}
-	for _, err := range started.Events {
+	openingChanges.rootID = started.Value.(*protocol.Started).RunID
+	awaitBoundary(t, openingChanges, "original opening")
+	if phase == testsupport.ScheduleCrashEdited {
+		runID := started.Value.(*protocol.Started).RunID
+		pending, err := api.ListRequests(acceptedCrashContext(t), protocol.ListRequestsRequest{RootRunID: runID})
+		if err != nil || len(pending.Data) != 1 {
+			t.Fatalf("approval: %+v,%v", pending, err)
+		}
+		preview, err := api.PreviewApproval(acceptedCrashContext(t), previewApprovalRequest(t, pending.Data[0], protocol.DecisionAllow, map[string]any{"title": "edited title", "instructions": "inspect the original progress", "cron": "0 0 1 1 *"}, false))
 		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	if phase == testsupport.ScheduleCrashEdited {
-		runID := started.Value.(*protocol.StartRunResponse).RunID
-		pending, err := api.ListInterrupts(acceptedCrashContext(t), protocol.ListInterruptsRequest{RootRunID: runID})
-		if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
-			t.Fatalf("approval: %+v,%v", pending, err)
-		}
-		request := protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove, EditedArgs: map[string]any{"title": "edited title", "instructions": "inspect the original progress", "cron": "0 0 1 1 *"}}}}}
+		request := decision(pending.Data[0], protocol.DecisionAllow)
+		request.Answers[0].Preview = &preview.Preview
 		options := runCommandOptions(endpoint, "edited-resume", protocol.InterruptApproval)
-		resumed := endpoint.Invoke(t.Context(), delivery.RunsResume, request, options)
+		resumed := endpoint.Invoke(t.Context(), delivery.RunsRespond, request, options)
 		if resumed.Failure != nil {
 			t.Fatal(resumed.Failure)
 		}
-		for _, err := range resumed.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
+		waitForProtocolRunTerminal(t, acceptedCrashContext(t), api, runID)
 	}
 }

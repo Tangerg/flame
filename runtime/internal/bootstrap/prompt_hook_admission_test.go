@@ -53,11 +53,11 @@ func TestOpeningReportsPromptHookRefusal(t *testing.T) {
 			activateHookProvider(t, runtime.api)
 			session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
 				Title: "Opening policy",
-			}, "create-prompt-policy-session").(*protocol.Session)
+			}, "create-prompt-policy-session").(*protocol.SessionInfo)
 			result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-				SessionID: session.ID,
-				Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Proceed with the task"}},
-			}, protocol.CallMetadata{IdempotencyKey: "opening-policy", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+				Target: existingTarget(session),
+				Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "Proceed with the task"}},
+			}, protocol.CallMetadata{IdempotencyKey: "opening-policy"})
 			if result.Failure == nil {
 				t.Error("Run opening ignored the lifecycle policy")
 				for _, err := range result.Events {
@@ -72,7 +72,7 @@ func TestOpeningReportsPromptHookRefusal(t *testing.T) {
 					t.Errorf("opening failure = %+v, recovery = %q, want the original prompt refusal with stop recovery", problem, recovery)
 				}
 			}
-			runs := runtime.must(delivery.RunsList, protocol.ListRunsRequest{SessionID: session.ID}, "").(*protocol.Page[protocol.RunRef])
+			runs := runtime.must(delivery.RunsList, protocol.ListRunsRequest{SessionID: session.ID}, "").(*protocol.Page[protocol.Run])
 			if len(runs.Data) != 0 {
 				t.Errorf("refused prompt opened a Run: %+v", runs.Data)
 			}

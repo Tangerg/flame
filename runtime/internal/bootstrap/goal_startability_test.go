@@ -20,22 +20,20 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 	poMCPActivate(&poMCPRuntime{t: t, Instance: host, api: api}, filepath.Join(firstPartyPackages, "goals"))
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: t.TempDir()}, Title: "manual question before Goal",
+		WorkspaceID: testWorkspaceID(t, api, t.TempDir()), Title: "manual question before Goal",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	manual, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Ask before continuing."}},
-	})
+	manual, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Ask before continuing."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	waitForSignal(t, model.firstCallStarted, "manual model call")
 	close(model.releaseFirstCall)
-	waitForRunEvents(t, collectRunEvents(events), "manual question boundary")
-	waiting, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: manual.RunID})
-	if err != nil || waiting.Status != protocol.RunStatusWaiting {
+	awaitBoundary(t, events, "manual question boundary")
+	waiting, err := api.GetRun(ctx, getRunRequest(t, api, manual.RunID))
+	if err != nil || waiting.Run.Status != protocol.RunStatusWaiting {
 		t.Fatalf("manual Run = %+v, %v; want waiting", waiting, err)
 	}
 	started, err := api.StartGoal(ctx, protocol.StartGoalRequest{
@@ -45,7 +43,7 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 	if err != nil || started.Status != protocol.GoalActive {
 		t.Fatalf("Goal start = %+v, %v", started, err)
 	}
-	if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: manual.RunID, Reason: "continue with the Goal"}); err != nil {
+	if _, err := api.CancelRun(ctx, cancelRequest(t, api, manual.RunID, "continue with the Goal")); err != nil {
 		t.Fatal(err)
 	}
 	waitForSignal(t, model.resumedCallStarted, "first Goal-owned model call")
@@ -94,17 +92,15 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 	}
 	waitForSignal(t, catalog.entered, "Goal preparation after observing availability")
 
-	manual, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Ask before continuing."}},
-	})
+	manual, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Ask before continuing."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	waitForSignal(t, model.firstCallStarted, "competing manual model call")
 	close(model.releaseFirstCall)
-	waitForRunEvents(t, collectRunEvents(events), "competing manual question boundary")
-	parked, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: manual.RunID})
-	if err != nil || parked.Status != protocol.RunStatusWaiting {
+	awaitBoundary(t, events, "competing manual question boundary")
+	parked, err := runtime.api.GetRun(ctx, getRunRequest(t, runtime.api, manual.RunID))
+	if err != nil || parked.Run.Status != protocol.RunStatusWaiting {
 		t.Fatalf("manual Run = %+v, %v, want waiting", parked, err)
 	}
 
@@ -121,7 +117,7 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 		}
 	}
 	requireActive()
-	if _, err := runtime.api.CancelRun(ctx, protocol.CancelRunRequest{RunID: manual.RunID}); err != nil {
+	if _, err := runtime.api.CancelRun(ctx, cancelRequest(t, runtime.api, manual.RunID, "")); err != nil {
 		t.Fatal(err)
 	}
 	waitForSignal(t, model.resumedCallStarted, "Goal to claim the released admission")

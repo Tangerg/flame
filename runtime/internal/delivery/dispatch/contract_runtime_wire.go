@@ -12,14 +12,14 @@ func registerRuntimeValues(s *Shapes) {
 		GoType: typeOf[protocol.ServerInfo](),
 		Constraints: []FieldConstraint{
 			{Field: "name", Kind: ConstraintPattern, Value: `\S`},
-			{Field: "version", Kind: ConstraintPattern, Value: `\S`},
+			{Field: "build", Kind: ConstraintPattern, Value: `\S`},
 			{Field: "home", Kind: ConstraintPattern, Value: `\S`},
 		},
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.ServerCapabilities](),
 		Constraints: []FieldConstraint{
-			{Field: "runEvents", Kind: ConstraintUniqueItems},
+			{Field: "scope", Kind: ConstraintPattern, Value: operation.ReplayNamespacePattern()},
 			{Field: "runtimeTopics", Kind: ConstraintUniqueItems},
 			{Field: "streamingMethods", Kind: ConstraintUniqueItems},
 			{Field: "streamingMethods", Kind: ConstraintPatternItems, Value: `\S`},
@@ -27,13 +27,12 @@ func registerRuntimeValues(s *Shapes) {
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.RuntimeLimits](),
-		Constraints: []FieldConstraint{{Field: "maxConcurrentRuns", Kind: ConstraintPositive}},
+		Constraints: []FieldConstraint{{Field: "receiptMs", Kind: ConstraintPositive}, {Field: "maxConcurrentRuns", Kind: ConstraintPositive}},
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.ClientCapabilities](),
 		Constraints: []FieldConstraint{
 			{Field: "interruptTypes", Kind: ConstraintUniqueItems},
-			{Field: "excludedEphemeralEvents", Kind: ConstraintUniqueItems},
 		},
 	})
 	s.valueConstraint(FieldConstraintSpec{
@@ -83,20 +82,8 @@ func registerRuntimeValues(s *Shapes) {
 		Constraints: eventConstraints,
 	})
 
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.PendingInterruptSet](),
-		Constraints: append(append(requiredResourceIdentity("rootRunId"), requiredResourceIdentity("sessionId")...),
-			[]FieldConstraint{
-				{Field: "interrupts", Kind: ConstraintNonEmptyItems},
-			}...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.Interrupt](),
-		Constraints: append(requiredResourceIdentity("itemId"), requiredResourceIdentity("runId")...),
-	})
 	// Leaf types are validation roots too, so ValidateWireTree applies their
 	// constraints when they are nested in ProblemData.
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ActiveRunRef](), Constraints: requiredResourceIdentity("runId")})
 	nonEmpty[protocol.CapabilityRequirement](s, "name")
 	nonEmpty[protocol.FieldError](s, "field", "detail")
 	s.valueConstraint(FieldConstraintSpec{
@@ -106,21 +93,6 @@ func registerRuntimeValues(s *Shapes) {
 			{Field: "retryAfterSeconds", Kind: ConstraintMaximum, Limit: duration.MaxSeconds},
 			{Field: "requiredCapabilities", Kind: ConstraintNonEmptyItems},
 			{Field: "requiredCapabilities", Kind: ConstraintUniqueItems},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.RunReplayLimits](),
-		Constraints: []FieldConstraint{
-			{Field: "maxEvents", Kind: ConstraintPositive},
-			{Field: "maxBytes", Kind: ConstraintPositive},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.IdempotencyLimits](),
-		Constraints: []FieldConstraint{
-			{Field: "retentionSeconds", Kind: ConstraintPositive},
-			{Field: "retentionSeconds", Kind: ConstraintMaximum, Limit: duration.MaxSeconds},
-			{Field: "namespace", Kind: ConstraintPattern, Value: operation.ReplayNamespacePattern()},
 		},
 	})
 	s.valueConstraint(FieldConstraintSpec{

@@ -105,7 +105,6 @@ func assembleRuns(
 		ApprovalRules:         policy.approvals,
 		AcceptedContinuations: cfg.stores.AcceptedContinuations,
 		Steering:              execution.executor,
-		NewItemID:             newItemID,
 		Sessions:              foundation.sessions,
 		Interrupts:            cfg.stores.Interrupts,
 		Checkpoints:           runSegmentEffects,

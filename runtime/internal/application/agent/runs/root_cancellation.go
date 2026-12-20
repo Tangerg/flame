@@ -56,6 +56,7 @@ func (c *Cancellations) settleLiveRootCancellation(
 	if err != nil {
 		return CancelResult{}, err
 	}
+	c.segments.publications.publishRunMoved(ref.SessionID, cmd.RunID)
 	if err := completion.Wait(ctx, claim.interruptDone); err != nil {
 		return CancelResult{}, &CancellationSettlementError{Cause: err}
 	}

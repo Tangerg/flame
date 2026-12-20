@@ -75,7 +75,7 @@ func artifactSessionFromPortable(value sessions.PortableSession) protocol.Artifa
 		ID: value.ID.String(), Title: value.Title, Workspace: protocol.WorkspaceRef{Path: value.CWD},
 		Provider: value.Selection.Provider(), Model: value.Selection.Model(),
 		ReasoningEffort: value.Selection.ReasoningEffort(),
-		CreatedAt:       value.CreatedAt, UpdatedAt: value.UpdatedAt, Favorite: value.Favorite,
+		CreatedAt:       value.CreatedAt, UpdatedAt: value.UpdatedAt,
 	}
 }
 
@@ -94,9 +94,9 @@ func artifactRunFromPortable(run sessions.PortableRun) (protocol.ArtifactRun, er
 		Metrics:         presentMetrics(run.Metrics),
 		ContextTokens:   run.ContextTokens,
 		Capabilities:    presentArtifactCapabilities(run.Capabilities),
-		MaxModelCalls:   run.MaxModelCalls,
-		Outcome:         outcome,
-		CreatedAt:       run.CreatedAt, FinishedAt: run.FinishedAt,
+		MaxModelCalls:   run.MaxModelCalls, Generation: protocol.GenerationParams(run.Generation),
+		Outcome:   outcome,
+		CreatedAt: run.CreatedAt, FinishedAt: run.FinishedAt,
 		UpdatedAt: run.UpdatedAt, MessageMark: artifactMessageMark(run.MessageMark),
 	}, nil
 }

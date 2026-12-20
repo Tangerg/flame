@@ -104,6 +104,7 @@ type app struct {
 	settings   settings.Config
 
 	options        authoring.RunOptions
+	runtimeModel   conversation.ModelRef
 	composer       *promptComposer
 	prompt         *promptView
 	commands       commandCatalog
@@ -196,7 +197,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a := &app{
 		ctx: cfg.context, loop: loop, scope: scope, runtime: cfg.runtime,
 
-		operations:     newOperationOwner(cfg.context),
+		operations:     newOperationOwner(scope.Context()),
 		header:         newSessionHeader(appearance.theme, appearance.glyphs, cfg.snapshot.Session),
 		activity:       newActivityView(appearance.theme, appearance.glyphs),
 		queueView:      newQueueView(appearance.theme, appearance.glyphs),

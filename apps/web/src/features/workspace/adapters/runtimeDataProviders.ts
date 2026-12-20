@@ -25,13 +25,15 @@ export function registerWorkspaceDataProviders(
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_FOLDERS_KEY,
     fetcher: async (_params, signal): Promise<WorkspaceFolderSummary[]> => {
-      const folders = await pageData(runtimeClient().workspaces.list(signal));
-      const labels = workspaceLabels(folders.map(({ workspace }) => workspace.ref.path));
-      return folders.map(({ workspace, name, sessionCount }) => ({
-        id: workspace.ref.path,
-        name: labels.get(workspace.ref.path) ?? name,
+      const folders = await runtimeClient().workspaces.list({}, signal).autoPagingToArray();
+      const labels = workspaceLabels(
+        folders.flatMap(({ root }) => (root.hostPath ? [root.hostPath] : [])),
+      );
+      return folders.map(({ id, root, state, name, sessionCount }) => ({
+        id: root.hostPath ?? id,
+        name: labels.get(root.hostPath ?? id) ?? name,
         sessionCount,
-        ...(workspace.availability === "missing" ? { cwdMissing: true } : {}),
+        ...(state !== "ready" ? { cwdMissing: true } : {}),
       }));
     },
   });
@@ -65,7 +67,7 @@ export function registerWorkspaceDataProviders(
       const page = await resources.files.list(query, signal);
       return {
         ...page,
-        data: page.data.map((entry) => ({
+        data: page.items.map((entry) => ({
           path: entry.path,
           name: entry.name,
           type: entry.type,

@@ -86,7 +86,7 @@ type GrepMatch struct {
 }
 
 type FileListPage struct {
-	Data []FileEntry `json:"data"`
+	Data []FileEntry `json:"items"`
 	PageContinuation
 	Coverage FileListCoverage `json:"coverage"`
 }

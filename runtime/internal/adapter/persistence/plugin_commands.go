@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	json "encoding/json/v2"
 	"errors"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -71,38 +73,42 @@ func (b storedPluginCommandBinding) restore(id string, phase plugin.CommandPhase
 
 func (s *pluginCommandStore) Get(ctx context.Context, id string) (*plugin.Command, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (*plugin.Command, bool, error) {
-		var phase plugin.CommandPhase
-		var binding, digest, canonical sql.NullString
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT command.phase,command.binding_json,command.binding_digest,record.canonical
-			FROM plugin_commands command LEFT JOIN plugin_binding_records record ON record.digest=command.binding_digest
-			WHERE command.id=?`, id).Scan(&phase, &binding, &digest, &canonical)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, false, nil
-		}
-		if err != nil {
-			return nil, false, err
-		}
-		if !binding.Valid {
-			if phase != plugin.CommandRetired {
-				return nil, false, plugin.ErrInvalid
-			}
-			command, err := plugin.NewUnboundRetirement(id)
-			return command, err == nil, err
-		}
-		var record storedPluginCommandBinding
-		if err := json.Unmarshal([]byte(binding.String), &record, json.RejectUnknownMembers(true)); err != nil {
-			return nil, false, err
-		}
-		activation, err := readPluginActivation(digest.String, canonical.String)
-		if err != nil {
-			return nil, false, err
-		}
-		command, err := record.restore(id, phase, activation)
-		return command, err == nil, err
+		return s.db.readPluginCommand(ctx, id)
 	})
 }
 
-func (s *pluginCommandStore) Save(ctx context.Context, command *plugin.Command) error {
+func (db *database) readPluginCommand(ctx context.Context, id string) (*plugin.Command, bool, error) {
+	var phase plugin.CommandPhase
+	var binding, digest, canonical sql.NullString
+	err := db.connection(ctx).QueryRowContext(ctx, `SELECT command.phase,command.binding_json,command.binding_digest,record.canonical
+			FROM plugin_commands command LEFT JOIN plugin_binding_records record ON record.digest=command.binding_digest
+			WHERE command.id=?`, id).Scan(&phase, &binding, &digest, &canonical)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if !binding.Valid {
+		if phase != plugin.CommandRetired {
+			return nil, false, plugin.ErrInvalid
+		}
+		command, err := plugin.NewUnboundRetirement(id)
+		return command, err == nil, err
+	}
+	var record storedPluginCommandBinding
+	if err := json.Unmarshal([]byte(binding.String), &record, json.RejectUnknownMembers(true)); err != nil {
+		return nil, false, err
+	}
+	activation, err := readPluginActivation(digest.String, canonical.String)
+	if err != nil {
+		return nil, false, err
+	}
+	command, err := record.restore(id, phase, activation)
+	return command, err == nil, err
+}
+
+func (s *pluginCommandStore) Save(ctx context.Context, command *plugin.Command, receipt operation.Reply[struct{}]) error {
 	if command == nil {
 		return plugin.ErrInvalid
 	}
@@ -143,7 +149,9 @@ func (s *pluginCommandStore) Save(ctx context.Context, command *plugin.Command) 
 		return err
 	}
 	return s.commit(ctx, request, func(ctx context.Context) error {
-		return s.save(ctx, command, binding)
+		return receipt(ctx, func(tx context.Context) (struct{}, error) {
+			return struct{}{}, s.save(tx, command, binding)
+		})
 	})
 }
 
@@ -154,11 +162,15 @@ func (s *pluginCommandStore) save(ctx context.Context, command *plugin.Command, 
 		if err != nil {
 			return err
 		}
+		var retiredAt sql.NullInt64
+		if r.Phase == plugin.CommandRetired {
+			retiredAt = sql.NullInt64{Int64: time.Now().UnixMilli(), Valid: true}
+		}
 		if found {
 			if !previous.SameBinding(command) {
 				return plugin.ErrCommandConflict
 			}
-			_, err = s.db.connection(ctx).ExecContext(ctx, `UPDATE plugin_commands SET phase=? WHERE id=?`, r.Phase, r.ID)
+			_, err = s.db.connection(ctx).ExecContext(ctx, `UPDATE plugin_commands SET phase=?,retired_at=COALESCE(retired_at,?) WHERE id=?`, r.Phase, retiredAt, r.ID)
 			return err
 		}
 		if r.Phase != plugin.CommandPrepared && (r.Phase != plugin.CommandRetired || binding.Valid) {
@@ -173,9 +185,30 @@ func (s *pluginCommandStore) save(ctx context.Context, command *plugin.Command, 
 			}
 			bindingDigest = sql.NullString{String: digest.String(), Valid: true}
 		}
-		_, err = db.ExecContext(ctx, `INSERT INTO plugin_commands(id,binding_json,binding_digest,phase) VALUES(?,?,?,?)`,
-			r.ID, binding, bindingDigest, r.Phase)
-		return err
+		_, err = db.ExecContext(ctx, `INSERT INTO plugin_commands(id,binding_json,binding_digest,phase,retired_at) VALUES(?,?,?,?,?)`,
+			r.ID, binding, bindingDigest, r.Phase, retiredAt)
+		if err != nil {
+			return err
+		}
+		// Only public commands reserve the caller's key. Internal provider
+		// invocations may participate in a different command's transaction.
+		origin := operation.OriginatingCommand(ctx)
+		if origin.PluginID != r.ID || origin.PluginKey == "" {
+			return nil
+		}
+		result, err := db.ExecContext(ctx, `INSERT INTO idempotency_records(key,kind,method,request_id,decided_at,plugin_id,fingerprint)
+            VALUES(?,?,?,?,?,?,?) ON CONFLICT(key) DO NOTHING`, origin.PluginKey, idempotencyPlugin, origin.Method, origin.RequestID, time.Now().UnixMilli(), r.ID, r.ID)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return plugin.ErrCommandConflict
+		}
+		return nil
 	})
 }
 

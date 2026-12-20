@@ -9,8 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
@@ -31,6 +29,9 @@ func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) (StartResul
 		return StartResult{}, err
 	}
 	defer runAdmission.Release()
+	if sess.ID() != cmd.SessionID {
+		return StartResult{}, ErrRunNotFound
+	}
 	parked, err := c.readParkedTree(ctx, cmd)
 	if err != nil {
 		return StartResult{}, err
@@ -55,6 +56,9 @@ func (c *Coordinator) readParkedTree(ctx context.Context, cmd ResumeCommand) (pa
 	}
 	if !found {
 		return parkedTree{}, ErrInterruptNotOpen
+	}
+	if pending.Version == "" || pending.Version != cmd.SetVersion {
+		return parkedTree{}, ErrAnswerSetChanged
 	}
 	items, err := pendingItems(ctx, c.items, pending)
 	if err != nil {
@@ -93,7 +97,7 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 		input = &value
 	}
 	sessionID, pending := sess.ID(), parked.pending
-	acceptance, err := prepareResumeAcceptance(sessionID, pending, parked.items, cmd.Responses)
+	acceptance, err := c.prepareResumeAcceptance(ctx, sess.Workspace().ID(), segmentID, parked, cmd)
 	if err != nil {
 		return preparedResume{}, err
 	}
@@ -104,10 +108,6 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	answers, err := pending.settledAnswers(sessionID, parked.items)
 	if err != nil {
 		return preparedResume{}, fmt.Errorf("runs: prepare resume acceptance: %w", err)
-	}
-	ruleCandidates, err := rememberedRuleCandidates(sessionID, sess.Workspace().Path(), pending, parked.items, answers)
-	if err != nil {
-		return preparedResume{}, fmt.Errorf("runs: prepare remembered rule candidates: %w", err)
 	}
 	rootContinuation := pending.Root()
 	if rootContinuation.RunID.IsZero() {
@@ -121,16 +121,8 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	if err != nil {
 		return preparedResume{}, fmt.Errorf("runs: prepare waiting continuation: %w", err)
 	}
-	requests, err := c.continuation.PrepareContinuation(ctx, waiting, answers, ruleCandidates)
-	if err != nil {
+	if err := c.continuation.PrepareContinuation(ctx, waiting, answers); err != nil {
 		return preparedResume{}, err
-	}
-	for _, request := range requests {
-		rule, err := c.approvalRules.PrepareRule(ctx, request)
-		if err != nil {
-			return preparedResume{}, fmt.Errorf("runs: prepare remembered approval rule: %w", err)
-		}
-		acceptance.rememberedRules = append(acceptance.rememberedRules, rule)
 	}
 	continuation, err := treeContinuationForAnswers(pending, parked.runs, parked.items)
 	if err != nil {
@@ -212,60 +204,21 @@ func (c *Coordinator) openResumedSegment(
 	return result, nil
 }
 
-func rememberedRuleCandidates(
-	sessionID identity.SessionID, workspaceDir string,
-	pending Pending,
-	items map[identity.ItemID]transcript.Item,
-	answers []InterruptAnswer,
-) ([]RememberedRuleCandidate, error) {
-	candidates := make([]RememberedRuleCandidate, 0, len(answers))
-	for index, answer := range answers {
-		resolution := answer.Resolution.Approval()
-		if resolution == nil || resolution.RememberScope == "" {
-			continue
-		}
-		open := pending.Interrupts[index]
-		effective, err := effectiveApprovalArguments(items[answer.InterruptItemID], *resolution)
-		if err != nil {
-			return nil, fmt.Errorf("item %q: %w", answer.InterruptItemID, err)
-		}
-		candidates = append(candidates, RememberedRuleCandidate{
-			Request: approval.RememberRequest{
-				Scope:             resolution.RememberScope,
-				SessionID:         sessionID,
-				WorkspaceDir:      workspaceDir,
-				Tool:              open.Approval.ToolRef,
-				SourceFingerprint: open.Approval.SourceFingerprint,
-				Decision:          resolution.Decision,
-			},
-			RequestID:          open.RequestID,
-			EffectiveArguments: effective,
-		})
-	}
-	return candidates, nil
-}
-
-func effectiveApprovalArguments(item transcript.Item, resolution approval.Resolution) (tool.Arguments, error) {
-	if resolution.EditedArguments != "" {
-		return tool.ParseArguments(resolution.EditedArguments)
-	}
-	call, ok := item.ToolCall()
-	if !ok {
-		return tool.Arguments{}, errors.New("approval item carries no tool invocation")
-	}
-	if rejected, ok := call.Invocation.Input.Rejected(); ok {
-		return tool.ParseArguments(rejected)
-	}
-	return call.Invocation.Input.Arguments(), nil
-}
-
 func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (session.Session, ownership.RunAdmission, error) {
+	// Capture the possible predecessor before reading the durable state.
+	// A concurrent answer can start another executor under the same Run ID.
+	previous, active := c.segments.registry.Running(runID)
 	addressed, found, err := c.runs.Run(ctx, runID)
 	if err != nil {
 		return session.Session{}, ownership.RunAdmission{}, err
 	}
 	if !found {
 		return session.Session{}, ownership.RunAdmission{}, ErrInterruptNotOpen
+	}
+	if active && addressed.State() == run.Waiting {
+		if err := previous.owner.wait(ctx); err != nil {
+			return session.Session{}, ownership.RunAdmission{}, err
+		}
 	}
 	sessionID := addressed.SessionID()
 	sess, err := c.sessionReader.Get(ctx, sessionID)
@@ -278,6 +231,10 @@ func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (se
 	}
 	if !ok {
 		return session.Session{}, ownership.RunAdmission{}, fmt.Errorf("%w: session %q or working tree %q has a run or mutation in flight", run.ErrSessionBusy, sessionID, sess.Workspace().Path())
+	}
+	if err := c.sessionReader.RequireWorkspace(sess.Workspace()); err != nil {
+		runAdmission.Release()
+		return session.Session{}, ownership.RunAdmission{}, err
 	}
 	return sess, runAdmission, nil
 }

@@ -17,11 +17,12 @@ export function submitAgentInput(
   const root = selectCurrentRootRun(session.view);
   if (root?.status === "waiting") return null;
   if (root?.status === "running") {
-    if (!root.activeSegmentId) return null;
+    if (!root.activeSegmentId || !session.view.historyId) return null;
     return steerRunningTurn(agentAccess, {
       sessionId,
       runId: root.id,
       segmentId: root.activeSegmentId,
+      historyId: session.view.historyId,
       input,
     });
   }

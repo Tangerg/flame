@@ -80,7 +80,7 @@ func validateWireValue(value reflect.Value, path string, members WireMembers) []
 	case reflect.Struct:
 		for _, field := range WireFields(value.Type()) {
 			if object.present(field.Name) {
-				child := value.FieldByName(field.GoName)
+				child := wireMemberValue(value, field.GoName)
 				name := joinWirePath(path, field.Name)
 				fields = append(fields, validateWireValue(child, name, members)...)
 			}
@@ -142,9 +142,19 @@ func (o wireObject) field(path string) reflect.Value {
 		if !found {
 			return reflect.Value{}
 		}
-		current = current.FieldByName(field.GoName)
+		current = wireMemberValue(current, field.GoName)
 	}
 	return current
+}
+
+func wireMemberValue(object reflect.Value, name string) reflect.Value {
+	v := object.FieldByName(name)
+	if v.CanInterface() {
+		if patch, ok := v.Interface().(wirePatch); ok {
+			return reflect.ValueOf(patch.patchValue())
+		}
+	}
+	return v
 }
 
 func joinWirePath(prefix, field string) string {

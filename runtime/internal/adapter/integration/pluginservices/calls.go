@@ -11,11 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
-	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
@@ -33,8 +29,8 @@ func (c *CommandCalls) Command(ctx context.Context, id string) (*plugin.Command,
 	return c.routing.Get(ctx, id)
 }
 
-func (c *CommandCalls) RetireCommand(ctx context.Context, id string) error {
-	return c.routing.Retire(ctx, id)
+func (c *CommandCalls) RetireCommand(ctx context.Context, id string, receipt operation.Reply[struct{}]) error {
+	return c.routing.Retire(ctx, id, receipt)
 }
 
 func (c *CommandCalls) Prepare(ctx context.Context, request plugins.CallRequest, delivery plugins.Delivery) (plugins.Call, error) {
@@ -55,10 +51,6 @@ func admitCaller(ctx context.Context) error {
 		return fmt.Errorf("%w: a backend calls collaborators through its own imports", plugin.ErrInvalid)
 	}
 	return nil
-}
-
-func (c *CommandCalls) Resolve(ctx context.Context, installation identity.InstallationID, digest framevalue.Digest, contribution plugin.ContributionID) ([]plugins.Collaborator, error) {
-	return plugins.ResolveRequirements(ctx, c.framework, c.installations, c.selections, c.compositions, installation, digest, contribution)
 }
 
 func (c *CommandCalls) ResolvePoint(ctx context.Context, contract *plugincontract.Point, target plugincontract.PointContext, order []plugins.PointReference) ([]plugins.PointBinding, error) {
@@ -166,27 +158,9 @@ func (c *installedCall) openQuery(ctx context.Context) (context.Context, openedQ
 	return ctx, openedQuery{location: location, lease: lease}, nil
 }
 
-func refuseHostOwnedContract(reference string) error {
-	switch reference {
-	case runmaintenance.Reference:
-		return fmt.Errorf("%w: completed Run work is dispatched by Runtime", plugin.ErrInvalid)
-	case mcpconnector.Reference:
-		return fmt.Errorf("%w: external MCP commands require a host-admitted launch grant", plugin.ErrInvalid)
-	case skilllearning.Reference:
-		return fmt.Errorf("%w: Skill governance requires a host-admitted library and review authority", plugin.ErrInvalid)
-	case hookprovider.Reference:
-		return fmt.Errorf("%w: lifecycle hook evaluation requires host-admitted project trust", plugin.ErrInvalid)
-	default:
-		return nil
-	}
-}
-
 func admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (frame.Method, error) {
 	if request.Contract == nil {
 		return frame.Method{}, plugin.ErrInvalid
-	}
-	if err := refuseHostOwnedContract(request.Contract.Config().Reference); err != nil {
-		return frame.Method{}, err
 	}
 	if err := errors.Join(request.Installation.Validate(), request.Digest.Validate(), request.Contribution.Validate()); err != nil {
 		return frame.Method{}, err
@@ -194,6 +168,9 @@ func admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (f
 	method, found := request.Contract.Method(request.Method)
 	if !found {
 		return frame.Method{}, plugin.ErrInvalid
+	}
+	if plugins.HostOperation(request.Contract.Config().Reference, method) {
+		return frame.Method{}, plugins.ErrAudienceForbidden
 	}
 	if err := request.Target.Validate(); err != nil {
 		return frame.Method{}, errors.Join(plugin.ErrInvalid, err)

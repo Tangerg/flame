@@ -187,12 +187,12 @@ type heldTerminalSteerDispatch struct {
 	release <-chan struct{}
 }
 
-func (r *heldTerminalSteerDispatch) SteerRun(ctx context.Context, input authoring.SteerRun) (protocol.SteerRunResponse, error) {
+func (r *heldTerminalSteerDispatch) SteerRun(ctx context.Context, input authoring.SteerRun) (protocol.Delivery, error) {
 	r.arrived <- input
 	select {
 	case <-r.release:
 	case <-ctx.Done():
-		return protocol.SteerRunResponse{}, context.Cause(ctx)
+		return protocol.Delivery{}, context.Cause(ctx)
 	}
 	receipt, err := r.Connection.SteerRun(ctx, input)
 	r.refused <- err

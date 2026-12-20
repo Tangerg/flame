@@ -269,8 +269,8 @@ func (t ToolInvocation) Validate(pending bool) error {
 	if strings.TrimSpace(t.Name) == "" || t.Name != strings.TrimSpace(t.Name) {
 		return errors.New("transcript: Tool name is required without surrounding whitespace")
 	}
-	if t.Source != (tool.Ref{}) {
-		if err := t.Source.Validate(); err != nil {
+	if t.Source != (tool.Ref{}) || !t.SourceFingerprint.IsZero() {
+		if err := t.Source.ValidateFingerprint(t.SourceFingerprint); err != nil {
 			return err
 		}
 		if !t.Source.MatchesPublishedName(t.Name) {
@@ -300,6 +300,7 @@ func (t ToolInvocation) clone() ToolInvocation {
 
 func cloneQuestion(question Question) Question {
 	cloned := Question{
+		Review:  question.Review.Clone(),
 		Fields:  make([]QuestionField, len(question.Fields)),
 		Answers: CloneAnswers(question.Answers),
 	}

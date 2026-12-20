@@ -127,10 +127,7 @@ func (r runEventProjection) itemDelta() (projectedRunEvent, error) {
 }
 
 func (r runEventProjection) planUpdated() (projectedRunEvent, error) {
-	plan, err := projectPlan(r.source.Event.Plan)
-	if err != nil {
-		return projectedRunEvent{}, fmt.Errorf("event %s: %w", r.source.EventID, err)
-	}
+	plan := conversation.ClonePlan(r.source.Event.Plan)
 	if plan == nil {
 		return projectedRunEvent{}, fmt.Errorf("event %s: plan.updated has no committed state", r.source.EventID)
 	}

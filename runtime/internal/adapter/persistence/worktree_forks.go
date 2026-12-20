@@ -95,7 +95,7 @@ func (s *SessionStores) WorktreeForkPending(ctx context.Context, checkoutID stri
 	})
 }
 
-func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions.WorktreeForkIntent, refusal []byte, encode func(sessions.CatalogEntry) ([]byte, error)) (*sessions.ForkPublication, error) {
+func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions.WorktreeForkIntent, bound session.Workspace, refusal []byte, encode func(sessions.CatalogEntry) ([]byte, error)) (*sessions.ForkPublication, error) {
 	var publication *sessions.ForkPublication
 	err := s.tx(ctx, func(tx context.Context) error {
 		// The draft is consumed in the transaction that makes the child and
@@ -113,7 +113,7 @@ func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions
 			if err := decodeStoredJSON(encoded, &draft); err != nil {
 				return fmt.Errorf("sqlite: decode admitted fork history: %w", err)
 			}
-			history, plan, err := draft.restore(intent.Checkout.Path)
+			history, plan, err := draft.restore(bound)
 			if err != nil {
 				return err
 			}

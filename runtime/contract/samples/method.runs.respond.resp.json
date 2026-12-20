@@ -1,0 +1,7 @@
+{
+  "rootRunId": "run_01",
+  "resolutions": [
+    { "requestId": "req_item_05", "itemId": "item_05", "decision": "allow", "resolvedBy": "owner", "at": "2026-12-18T12:00:00Z" }
+  ],
+  "next": "resuming"
+}

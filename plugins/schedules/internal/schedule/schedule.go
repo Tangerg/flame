@@ -44,6 +44,7 @@ func (d Draft) Validate() error {
 }
 
 type Snapshot struct {
+	WorkspaceID    string               `json:"workspaceId,omitempty"`
 	ProjectID      string               `json:"projectId,omitempty"`
 	ID             string               `json:"id"`
 	Title          string               `json:"title"`
@@ -59,6 +60,7 @@ type Snapshot struct {
 }
 
 type Schedule struct {
+	workspaceID    string
 	projectID      string
 	id             scheduleIdentity
 	title          string
@@ -72,7 +74,7 @@ type Schedule struct {
 	revision       exactint.Counter
 }
 
-func New(id string, draft Draft, createdAt time.Time) (Schedule, error) {
+func New(id string, draft Draft, workspaceID string, createdAt time.Time) (Schedule, error) {
 	parsedID, err := parseScheduleID(id)
 	if err != nil {
 		return Schedule{}, err
@@ -86,7 +88,7 @@ func New(id string, draft Draft, createdAt time.Time) (Schedule, error) {
 	}
 	createdAt = canonicalTime(createdAt)
 	value := Schedule{
-		id: parsedID, projectID: draft.ProjectID, title: draft.Title, instructions: draft.Instructions, cwd: draft.CWD,
+		id: parsedID, projectID: draft.ProjectID, title: draft.Title, instructions: draft.Instructions, cwd: draft.CWD, workspaceID: workspaceID,
 		modelSelection: draft.ModelSelection, recurrence: recurrence,
 		createdAt: createdAt, revision: exactint.First(),
 	}
@@ -115,7 +117,7 @@ func Restore(snapshot Snapshot) (Schedule, error) {
 	snapshot.LatestRun.FiredAt = canonicalTime(snapshot.LatestRun.FiredAt)
 	value := Schedule{
 		id: parsedID, projectID: snapshot.ProjectID, title: snapshot.Title, instructions: snapshot.Instructions,
-		cwd: snapshot.CWD, modelSelection: snapshot.ModelSelection, recurrence: recurrence,
+		cwd: snapshot.CWD, workspaceID: snapshot.WorkspaceID, modelSelection: snapshot.ModelSelection, recurrence: recurrence,
 		latestRun: snapshot.LatestRun,
 		nextRunAt: canonicalTime(snapshot.NextRunAt), createdAt: canonicalTime(snapshot.CreatedAt),
 		revision: revision,
@@ -190,7 +192,7 @@ func (s *Schedule) reschedule(enabled bool, after time.Time) error {
 
 func (s Schedule) Snapshot() Snapshot {
 	return Snapshot{
-		ID: s.id.String(), ProjectID: s.projectID, Title: s.title, Instructions: s.instructions, CWD: s.cwd,
+		ID: s.id.String(), ProjectID: s.projectID, Title: s.title, Instructions: s.instructions, CWD: s.cwd, WorkspaceID: s.workspaceID,
 		ModelSelection: s.modelSelection, Cron: s.recurrence.Cron(), TimeZone: s.recurrence.TimeZone(),
 		LatestRun: s.latestRun, NextRunAt: s.nextRunAt, CreatedAt: s.createdAt,
 		Revision: s.revision.Value(),

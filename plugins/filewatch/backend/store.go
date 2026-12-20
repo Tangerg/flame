@@ -8,7 +8,7 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
-	"github.com/Tangerg/flame/sdk/go/identity"
+
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"
@@ -38,12 +38,14 @@ func openStore(ctx context.Context, path string) (*store, error) {
 			generation TEXT NOT NULL,
 			sequence INTEGER NOT NULL CHECK(sequence > 0),
 			capture TEXT NOT NULL CHECK(json_valid(capture)),
-			admitted_run_id TEXT CHECK(admitted_run_id <> ''),
+			admitted_session_id TEXT CHECK(admitted_session_id <> ''),
+            admitted_run_id TEXT CHECK(admitted_run_id <> ''),
+            CHECK ((admitted_run_id IS NULL)=(admitted_session_id IS NULL)),
 			UNIQUE(generation, sequence)
 		)`,
 		`CREATE TRIGGER IF NOT EXISTS immutable_capture BEFORE UPDATE OF id,generation,sequence,capture ON events BEGIN SELECT RAISE(ABORT,'observation capture is immutable'); END`,
-		`CREATE TRIGGER IF NOT EXISTS immutable_admitted_run BEFORE UPDATE OF admitted_run_id ON events
-			WHEN OLD.admitted_run_id IS NOT NULL AND NEW.admitted_run_id IS NOT OLD.admitted_run_id
+		`CREATE TRIGGER IF NOT EXISTS immutable_admitted_run BEFORE UPDATE OF admitted_run_id,admitted_session_id ON events
+			WHEN OLD.admitted_run_id IS NOT NULL AND (NEW.admitted_run_id IS NOT OLD.admitted_run_id OR NEW.admitted_session_id IS NOT OLD.admitted_session_id)
 			BEGIN SELECT RAISE(ABORT,'admitted Run is immutable'); END`,
 	})
 	if err != nil {
@@ -179,7 +181,7 @@ type eventSelection struct {
 	limit int
 }
 
-const observationColumns = `id, generation, sequence, capture, COALESCE(admitted_run_id, '')`
+const observationColumns = `id, generation, sequence, capture, admitted_session_id,admitted_run_id`
 
 var (
 	pendingEvents = eventSelection{`SELECT ` + observationColumns + ` FROM events WHERE admitted_run_id IS NULL ORDER BY rowid LIMIT ?`, maxPending}
@@ -214,18 +216,19 @@ func (s *store) visitEvents(ctx context.Context, selection eventSelection, visit
 }
 
 type retainedObservation struct {
-	observation   filewatch.Observation
-	admittedRunID identity.RunID
+	observation filewatch.Observation
+	destination *filewatch.Destination
 }
 
 func (o retainedObservation) event() filewatch.Event {
-	return filewatch.Event{Capture: o.observation.Capture(), Accepted: !o.admittedRunID.IsZero(), AdmittedRunID: o.admittedRunID}
+	return filewatch.Event{Capture: o.observation.Capture(), Destination: o.destination}
 }
 
 func scanObservation(scan func(...any) error) (retainedObservation, error) {
-	var id, generation, raw, admittedRun string
+	var id, generation, raw string
+	var destination filewatch.Destination
 	var sequence uint64
-	if err := scan(&id, &generation, &sequence, &raw, &admittedRun); err != nil {
+	if err := scan(&id, &generation, &sequence, &raw, &destination.SessionID, &destination.RunID); err != nil {
 		return retainedObservation{}, err
 	}
 	var capture filewatch.Capture
@@ -236,20 +239,28 @@ func scanObservation(scan func(...any) error) (retainedObservation, error) {
 	if err != nil || id != capture.Invocation.ID || generation != capture.Generation || sequence != capture.Sequence {
 		return retainedObservation{}, errors.Join(errStored, err)
 	}
-	runID, err := identity.ParseOptionalRun(admittedRun)
-	if err != nil || !runID.IsZero() && !capture.RunID.IsZero() && runID != capture.RunID {
-		return retainedObservation{}, errors.Join(errStored, err)
+	retained := retainedObservation{observation: observation}
+	if !destination.RunID.IsZero() {
+		if !matchesTarget(capture, destination) {
+			return retainedObservation{}, errStored
+		}
+		retained.destination = &destination
 	}
-	return retainedObservation{observation: observation, admittedRunID: runID}, nil
+	return retained, nil
 }
 
-func (s *store) recordAcceptedRun(ctx context.Context, capture filewatch.Capture, runID identity.RunID) error {
-	if runID.IsZero() || !capture.RunID.IsZero() && capture.RunID != runID {
+func matchesTarget(capture filewatch.Capture, destination filewatch.Destination) bool {
+	target := capture.Trigger.TargetSessionID
+	return !destination.SessionID.IsZero() && !destination.RunID.IsZero() && (target == "" || target == destination.SessionID.String())
+}
+
+func (s *store) recordAcceptedRun(ctx context.Context, capture filewatch.Capture, destination filewatch.Destination) error {
+	if !matchesTarget(capture, destination) {
 		return errStored
 	}
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
 		result, err := s.db.Executor(ctx).ExecContext(ctx,
-			`UPDATE events SET admitted_run_id = ? WHERE id = ?`, runID.String(), capture.Invocation.ID)
+			`UPDATE events SET admitted_session_id=?,admitted_run_id=? WHERE id=?`, destination.SessionID, destination.RunID, capture.Invocation.ID)
 		if err != nil {
 			return err
 		}

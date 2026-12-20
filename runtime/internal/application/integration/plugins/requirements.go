@@ -3,6 +3,7 @@ package plugins
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,10 +15,10 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type Collaborator struct {
+	Optional bool
 	ID       plugin.ContributionID
 	Bindings []ContributionBinding
 }
@@ -28,37 +29,58 @@ type requirementCatalog struct {
 	compositions  map[string]plugin.OrderedComposition
 }
 
-func ResolveRequirements(ctx context.Context, host framehost.Host, store Store, selections SelectionStore, compositions CompositionStore, installation identity.InstallationID, digest framevalue.Digest, contribution plugin.ContributionID) ([]Collaborator, error) {
-	if !host.Valid() {
-		return nil, plugin.ErrInvalid
-	}
-	catalog, err := readRequirementCatalog(ctx, store, selections, compositions)
+type Requirements struct {
+	Ready bool
+	Slots []Collaborator
+}
+
+func (b *Bindings) ResolveRequirements(ctx context.Context, owner ContributionSource) (Requirements, error) {
+	var catalog requirementCatalog
+	err := b.readSnapshot(ctx, func(tx context.Context) error {
+		var err error
+		catalog, err = readRequirementCatalog(tx, b.installations, b.selections, b.store)
+		return err
+	})
 	if err != nil {
-		return nil, err
+		return Requirements{}, err
 	}
-	root, found := catalog.installations[installation]
+	root, found := catalog.installations[owner.Installation]
 	if !found {
-		return nil, plugin.ErrNotFound
+		return Requirements{}, plugin.ErrStale
 	}
-	if root.Selected.Digest() != digest {
-		return nil, plugin.ErrStale
-	}
-	declared, found := root.Selected.Contribution(contribution)
-	if !found {
-		return nil, plugin.ErrNotFound
+	declared, _, err := owner.match(root.Selected)
+	if err != nil {
+		return Requirements{}, err
 	}
 	if !root.Installation.ServerEnabled(declared.Server) {
-		return nil, plugin.ErrDisabled
+		return Requirements{}, plugin.ErrDisabled
 	}
-	plan, err := catalog.plan(ctx, host, root, declared.Server)
+	plan, err := catalog.plan(ctx, b.host, root, declared.Server)
+	if errors.Is(err, errMissingRequirement) {
+		// An incomplete graph has no Frame capture. Report only the
+		// declared slots in this same read, without granting a binding.
+		result := Requirements{}
+		for _, required := range declared.Requires {
+			bindings, err := catalog.candidates(required)
+			if err != nil {
+				return Requirements{}, err
+			}
+			result.Slots = append(result.Slots, Collaborator{ID: required.ID, Optional: required.Optional, Bindings: bindings})
+		}
+		return result, nil
+	}
 	if err != nil {
-		return nil, err
+		return Requirements{}, err
 	}
 	binding, err := plan.Snapshot()
 	if err != nil {
-		return nil, err
+		return Requirements{}, err
 	}
-	return catalog.collaborators(root, declared, binding)
+	slots, err := catalog.collaborators(root, declared, binding)
+	if err != nil {
+		return Requirements{}, err
+	}
+	return Requirements{Ready: true, Slots: slots}, nil
 }
 
 func readRequirementCatalog(ctx context.Context, store Store, selections SelectionStore, compositions CompositionStore) (requirementCatalog, error) {
@@ -122,9 +144,6 @@ func (c requirementCatalog) candidates(required plugin.Requirement) ([]Contribut
 		}
 	}
 	slices.SortFunc(bindings, compareBindings)
-	if len(bindings) == 0 && !required.Optional {
-		return nil, fmt.Errorf("%w: required dependency %s (%s) has no enabled implementation", plugin.ErrUnavailable, required.ID, config.Reference)
-	}
 	return bindings, nil
 }
 
@@ -143,25 +162,15 @@ func (c requirementCatalog) implements(snapshot plugin.Snapshot, declaration plu
 func (c requirementCatalog) decorators(required plugin.Requirement, contract *plugincontract.Capability) ([]ContributionBinding, error) {
 	composition, found := c.compositions[contract.Config().Reference]
 	if !found {
-		if required.Optional {
-			return []ContributionBinding{}, nil
-		}
-		return nil, fmt.Errorf("%w: dependency %s needs an explicit decoration composition", plugin.ErrUnavailable, required.ID)
+		return nil, nil
 	}
 	if composition.ContractIdentity() != contract.Identity() {
 		return nil, fmt.Errorf("%w: dependency %s composition contract differs", plugin.ErrUnavailable, required.ID)
 	}
-	bindings, err := resolveCompositionMembers(composition, func(id identity.InstallationID) (plugin.Snapshot, bool, error) {
+	return resolveCompositionMembers(composition, func(id identity.InstallationID) (plugin.Snapshot, bool, error) {
 		snapshot, found := c.installations[id]
 		return snapshot, found, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	if len(bindings) == 0 && !required.Optional {
-		return nil, fmt.Errorf("%w: required dependency %s composition is empty", plugin.ErrUnavailable, required.ID)
-	}
-	return bindings, nil
 }
 
 func (c requirementCatalog) collaborators(root plugin.Snapshot, declaration plugin.Contribution, binding framehost.BindingSnapshot) ([]Collaborator, error) {
@@ -179,7 +188,7 @@ func (c requirementCatalog) collaborators(root plugin.Snapshot, declaration plug
 			}
 			bindings = append(bindings, actual)
 		}
-		resolved = append(resolved, Collaborator{ID: required.ID, Bindings: bindings})
+		resolved = append(resolved, Collaborator{ID: required.ID, Optional: required.Optional, Bindings: bindings})
 	}
 	return resolved, nil
 }
@@ -225,6 +234,8 @@ func (c requirementCatalog) capturedProvider(provider framehost.ExportRef, requi
 	return actual, nil
 }
 
+var errMissingRequirement = fmt.Errorf("%w: required dependency has no enabled implementation", plugin.ErrUnavailable)
+
 func (c requirementCatalog) plan(ctx context.Context, host framehost.Host, root plugin.Snapshot, server mcpserver.ServerName) (framehost.BindingPlan, error) {
 	unit := framehost.UnitRef{InstallationID: root.Installation.ID().Host(), Release: root.Selected.Digest(), UnitID: BackendUnit(server)}
 	type entry struct {
@@ -265,6 +276,9 @@ func (c requirementCatalog) plan(ctx context.Context, host framehost.Host, root 
 				providers, err := c.candidates(required)
 				if err != nil {
 					return framehost.BindingPlan{}, fmt.Errorf("%s: %w", path, err)
+				}
+				if len(providers) == 0 && !required.Optional {
+					return framehost.BindingPlan{}, fmt.Errorf("%s: %w", path, errMissingRequirement)
 				}
 				for _, provider := range providers {
 					source, err := provider.exportRef()

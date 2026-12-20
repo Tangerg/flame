@@ -96,7 +96,7 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 		if _, err := calls.DecideGoal(ctx, issued.Source, next); !errors.Is(err, plugin.ErrUnavailable) {
 			t.Fatalf("replacement advanced original goal: %v", err)
 		}
-		session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: t.TempDir()}})
+		session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, t.TempDir())})
 		if err != nil {
 			t.Fatal(err)
 		}

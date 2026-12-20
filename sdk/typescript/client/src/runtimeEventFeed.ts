@@ -8,7 +8,7 @@ import { createPushPullChannel } from "./channel";
 import { RpcConnectionError } from "./errors";
 import { checkRequest } from "./request";
 import { iterableOf, MAXIMUM_BUFFERED_RUNTIME_EVENTS, type StreamingResult } from "./stream";
-import { RUNTIME_SUBSCRIBE_METHOD } from "./transport";
+import { RUNTIME_WATCH_METHOD } from "./transport";
 
 type RuntimeEventSubscription = StreamingResult<RuntimeSubscribeResponse, RuntimeEvent>;
 
@@ -143,7 +143,7 @@ export function createRuntimeEventFeed(
   };
   return {
     async subscribe(input, signal) {
-      const request = checkRequest(RUNTIME_SUBSCRIBE_METHOD, input);
+      const request = checkRequest(RUNTIME_WATCH_METHOD, input);
       const topics = negotiatedTopics();
       if (
         request.watches?.length ||

@@ -47,6 +47,7 @@ func (o CommandOperation) Valid() bool {
 }
 
 type CommandAcceptance struct {
+	RequestID   string
 	Key         string
 	Fingerprint string
 	Operation   CommandOperation
@@ -82,7 +83,7 @@ func (a CommandAcceptance) Validate() error {
 		}
 	}
 	if a.Operation == CommandSteerInput {
-		_, err := MaterializeUserMessage(a.SteerInput)
+		_, err := MaterializeUserMessage(a.UserItemID, a.SteerInput)
 		return err
 	}
 	if len(a.SteerInput) != 0 {
@@ -101,6 +102,7 @@ func (a CommandAcceptance) Equal(b CommandAcceptance) bool {
 }
 
 type CommandIdentity struct {
+	RequestID   string
 	Key         string
 	Fingerprint string
 }
@@ -169,10 +171,11 @@ func (c *Coordinator) LookupCommandAcceptance(ctx context.Context, key string) (
 	return c.commandAcceptances.Lookup(ctx, key)
 }
 
-func acceptCommand(key, requestFingerprint string, opening OpeningCommit) (CommandAcceptance, error) {
+func acceptCommand(key, requestFingerprint, requestID string, opening OpeningCommit) (CommandAcceptance, error) {
 	acceptance := CommandAcceptance{
 		Key:         key,
 		Fingerprint: requestFingerprint,
+		RequestID:   requestID,
 	}
 	if admission, present := opening.Admission(); present {
 		acceptance.Operation = startOperation(key, admission.GoalIncarnationID)

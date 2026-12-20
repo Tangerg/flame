@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
@@ -35,7 +36,8 @@ type segmentOpening interface{ segmentOpening() }
 type rootOpening struct {
 	ModelSelection    flamemodel.Selection
 	GoalIncarnationID goalref.IncarnationID
-	SessionWrite      OpeningSessionWrite
+	InitialSession    *session.Session
+	Basis             *OpeningBasis
 	Actor             *operation.Actor
 	CreatedAt         time.Time
 	OpeningUserText   string
@@ -44,6 +46,7 @@ type rootOpening struct {
 	ModelOnlyInput    bool
 	Capabilities      run.Capabilities
 	MaxModelCalls     int64
+	Generation        run.Generation
 }
 
 type treeResumption struct {
@@ -63,8 +66,8 @@ func (o rootOpening) draft(spec segmentSpec) run.Draft {
 		ModelSelection:    o.ModelSelection,
 		GoalIncarnationID: o.GoalIncarnationID,
 		Capabilities:      o.Capabilities,
-		MaxModelCalls:     o.MaxModelCalls,
-		CreatedAt:         o.CreatedAt,
+		MaxModelCalls:     o.MaxModelCalls, Generation: o.Generation,
+		CreatedAt: o.CreatedAt,
 	}
 }
 

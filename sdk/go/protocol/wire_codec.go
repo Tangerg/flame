@@ -146,6 +146,9 @@ func (members WireMembers) inspectObject(encoded jsontext.Value, owner reflect.T
 			continue
 		}
 		members.values[member] = child
+		if field.Nullable && child.Kind() == 'n' {
+			continue
+		}
 		if err := members.inspect(child, field.Type, member); err != nil {
 			return err
 		}

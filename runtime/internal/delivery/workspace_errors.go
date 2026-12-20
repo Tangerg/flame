@@ -15,13 +15,6 @@ func workspaceRefPath(ref *protocol.WorkspaceRef) string {
 	return ref.Path
 }
 
-func (s *Handler) sessionWorkspacePath(ref *protocol.WorkspaceRef) string {
-	if ref == nil {
-		return s.serverInfo.DefaultWorkspace.Path
-	}
-	return ref.Path
-}
-
 func workspaceRefFromPath(path string) *protocol.WorkspaceRef {
 	if path == "" {
 		return nil
@@ -45,7 +38,7 @@ func workspaceFailure(err error) (error, bool) {
 	case errors.Is(err, workspaceapp.ErrCWDUnavailable):
 		return protocol.NewFailure(protocol.ErrWorkspaceUnavailable, err.Error(), err), true
 	case errors.Is(err, workspaceapp.ErrPathOutsideRoot):
-		return protocol.ErrPathOutsideRoot, true
+		return protocol.ErrPathForbidden, true
 	case errors.Is(err, workspaceapp.ErrUnsupportedFile):
 		return protocol.NewFailure(protocol.ErrUnsupportedMime, err.Error(), err), true
 	case errors.Is(err, workspaceapp.ErrVCSBaseUnknown):

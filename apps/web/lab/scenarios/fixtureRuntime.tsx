@@ -10,7 +10,7 @@ import {
   VISUAL_FILE_MENTION_DRAFT,
   type VisualFileListState,
 } from "./agentFixtureFacts";
-import { type ServerCapabilities, type Diff, type Session } from "@flame/runtime-client/wire";
+import { type ServerCapabilities, type Diff, type SessionCard } from "@flame/runtime-client/wire";
 import {
   VISUAL_REMOVE_SCHEDULE_EVENT,
   createVisualRuntimeTransport,
@@ -241,7 +241,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       capabilities: ServerCapabilities,
       readDiff: (signal?: AbortSignal) => Promise<Diff>,
       acceptSkillProposals = false,
-      sessionCatalog?: readonly Session[],
+      sessionCatalog?: readonly SessionCard[],
     ): Promise<FlameClient> {
       const transport = createVisualRuntimeTransport(snapshot, capabilities, readDiff, {
         acceptSkillProposals,

@@ -13,7 +13,6 @@ func reference(m manifest) string {
 	writeMethodReference(&b, m.Methods)
 	writeHTTPReference(&b, m.HTTPEndpoints)
 	writeStreamingReference(&b, m.StreamingMethods)
-	writeRunEventReference(&b, m.RunEventPolicy)
 	writeUnionReference(&b, m.Unions)
 	writeValueConstraintReference(&b, m.ValueConstraints)
 	writeCapabilityReference(&b, m.CapabilityPolicy)
@@ -32,12 +31,13 @@ func writeReferenceHeader(b *strings.Builder, protocolVersion string, methodCoun
 
 func writeMethodReference(b *strings.Builder, methods []methodEntry) {
 	b.WriteString("## Methods\n\n")
-	b.WriteString("| method | operation | response | retry | run replay cursor | pagination | materializes | features | documented errors |\n")
-	b.WriteString("| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+	b.WriteString("Durable RPC commands require `params._command.key`. A unary command returns a `CommandDecision` with its original receipt. A provider refusal carries `failure` instead of `value`. Use `commands.get` to check a lost acknowledgement.\n\n")
+	b.WriteString("| method | operation | response | retry | pagination | materializes | features | documented errors |\n")
+	b.WriteString("| --- | --- | --- | --- | --- | --- | --- | --- |\n")
 	for _, method := range methods {
-		fmt.Fprintf(b, "| `%s` | %s | %s | %s | %s | %s | %s | %s | %s |\n",
+		fmt.Fprintf(b, "| `%s` | %s | %s | %s | %s | %s | %s | %s |\n",
 			method.Name, method.Operation, method.Kind, method.Idempotency,
-			method.ReplayCursor, method.Pagination, code(method.Materializes), code(method.Features), code(method.Errors))
+			method.Pagination, code(method.Materializes), code(method.Features), code(method.Errors))
 	}
 }
 
@@ -66,17 +66,6 @@ func writeStreamingReference(b *strings.Builder, methods []string) {
 	b.WriteString("their own event stream.\n\n")
 	for _, name := range methods {
 		fmt.Fprintf(b, "- `%s`\n", name)
-	}
-}
-
-func writeRunEventReference(b *strings.Builder, events []eventEntry) {
-	b.WriteString("\n## Run event reliability\n\n")
-	b.WriteString("Authoritativeness and replayability are protocol facts of the event type, not\n")
-	b.WriteString("sender-controlled flags. Discard every non-authoritative event and the final\n")
-	b.WriteString("state is still correct.\n\n")
-	b.WriteString("| event | authoritative | replayed on reconnect |\n| --- | --- | --- |\n")
-	for _, event := range events {
-		fmt.Fprintf(b, "| `%s` | %s | %s |\n", event.Type, yes(event.Authoritative), yes(event.Replayable))
 	}
 }
 
@@ -116,7 +105,7 @@ func writeValueConstraintReference(b *strings.Builder, entries []valueConstraint
 func writeCapabilityReference(b *strings.Builder, entries []capabilityEntry) {
 	b.WriteString("\n## Capability gating\n\n")
 	b.WriteString("A rule with a condition gates one OPTION of a method; the method itself stays\n")
-	b.WriteString("available. Refusal is `capability_not_negotiated` — never a silent downgrade.\n\n")
+	b.WriteString("available. Refusal is `capability_unavailable` — never a silent downgrade.\n\n")
 	b.WriteString("| method | when | requires |\n| --- | --- | --- |\n")
 	for _, entry := range entries {
 		for _, rule := range entry.Rules {

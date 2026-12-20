@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"strings"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
@@ -46,10 +47,7 @@ func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, work
 	if err := s.composer.validate(message); err != nil {
 		return authoring.SteerDraft{}, workbench.Draft{}, err
 	}
-	request := authoring.SteerDraft{SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: runID, SegmentID: segmentID}, Message: message}
-	if err := request.Validate(); err != nil {
-		return authoring.SteerDraft{}, workbench.Draft{}, err
-	}
+	request := authoring.SteerDraft{SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: runID, HistoryID: s.session.current.HistoryID}, Message: message}
 	return request, draft, nil
 }
 
@@ -68,25 +66,46 @@ func (s *steerDesk) steerRun(instruction string) error {
 			return slot.busy()
 		}
 	}
-	started := s.tasks.sessionFence(inputPreparationOperation,
-		preparePromptInput(s.runtime, s.workbench, request.Message),
-		func(prepared *workbench.PreparedAttachments, prepareErr error) {
-			if prepareErr != nil {
-				s.notify("prepare steer input: " + prepareErr.Error())
-				s.drainQueue()
-				return
-			}
-			current, err := s.composer.message()
-			if err != nil || !current.Equal(sourceDraft.Message) {
-				s.notify("steer preparation canceled because the draft changed")
-				s.drainQueue()
-				return
-			}
-			if err := s.deliverPreparedSteer(request, sourceDraft.Message, prepared); err != nil {
-				s.notify(err.Error())
-				s.drainQueue()
-			}
-		},
+	key := s.session.current.Key()
+	observed := s.runs.conversation().SegmentID()
+	type preparedSteer struct {
+		input     *workbench.PreparedAttachments
+		condition string
+	}
+	started := s.tasks.sessionFence(inputPreparationOperation, func(ctx context.Context) (preparedSteer, error) {
+		detail, err := s.runtime.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: request.RunID})
+		if err != nil {
+			return preparedSteer{}, err
+		}
+		action := detail.Run.Actions.Steer
+		if !action.Allowed || action.Condition == nil {
+			return preparedSteer{}, fmt.Errorf("root cannot receive input: %s", action.Reason)
+		}
+		input, err := preparePromptInput(s.runtime, s.workbench, request.Message)(ctx)
+		return preparedSteer{input, action.Condition.Token}, err
+	}, func(prepared preparedSteer, prepareErr error) {
+		if prepareErr != nil {
+			s.notify("prepare steer input: " + prepareErr.Error())
+			s.drainQueue()
+			return
+		}
+		current, err := s.composer.message()
+		if err != nil || !current.Equal(sourceDraft.Message) {
+			s.notify("steer preparation canceled because the draft changed")
+			s.drainQueue()
+			return
+		}
+		if s.session.current.Key() != key || s.runs.conversation().SegmentID() != observed {
+			s.notify("steer preparation canceled because the running turn changed")
+			s.drainQueue()
+			return
+		}
+		request.Condition = prepared.condition
+		if err := s.deliverPreparedSteer(request, sourceDraft.Message, prepared.input); err != nil {
+			s.notify(err.Error())
+			s.drainQueue()
+		}
+	},
 	)
 	if !started {
 		return errors.New("another input preparation is already running")

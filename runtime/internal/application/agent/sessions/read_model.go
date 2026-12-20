@@ -2,76 +2,58 @@ package sessions
 
 import (
 	"context"
-	"fmt"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"strconv"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/pagination"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
-
-type Activity uint8
-
-const (
-	ActivityIdle Activity = iota
-	ActivityWaiting
-	ActivityRunning
-)
-
-type View struct {
-	ID              identity.SessionID
-	Title           string
-	Workspace       workspaceapp.Info
-	Project         identity.ProjectID
-	Provider        string
-	Model           string
-	ReasoningEffort string
-	RunOverview
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	LastActivityAt time.Time
-	Favorite       bool
-	Isolated       bool
-	Revision       uint64
-}
-
-type RootOutcome struct {
-	RunID      identity.RunID
-	Type       runoutcome.Kind
-	FinishedAt time.Time
-}
-
-type ChildFailure struct {
-	RootOutcome
-	RootRunID identity.RunID
-	TaskLabel string
-}
 
 type RunOverview struct {
-	Activity               Activity
-	LatestRootRunUpdatedAt time.Time
-	LastRootOutcome        *RootOutcome
-	ChildFailures          []ChildFailure
+	Activity       session.Activity
+	LastActivityAt time.Time
+	ActiveRoot     *RunRecord
+	LastRoot       *RunRecord
+	HasFailedChild bool
+}
+
+func (o RunOverview) CurrentActivity(control runs.ControlState) session.Activity {
+	if control.Stopping {
+		return session.ActivityStopping
+	}
+	if control.Recovering {
+		return session.ActivityRecovering
+	}
+	return o.Activity
+}
+
+type Preferences struct {
+	Version  string
+	Favorite bool
 }
 
 type CatalogEntry struct {
-	Session session.Session
+	Preferences Preferences
+	HistoryID   string
+	Session     session.Session
 	RunOverview
 }
 
-const viewPageNamespace = "sessions"
+func (e CatalogEntry) Version() string {
+	return e.HistoryID + "." + strconv.FormatUint(e.Session.Revision(), 10)
+}
 
-const viewPageLimit = 100
+const viewPageNamespace = "sessions"
 
 const catalogAnchorFields = 3
 
 func catalogAnchorKey(entry CatalogEntry) []string {
 	value := entry.Session
-	key := [catalogAnchorFields]string{strconv.FormatBool(value.Favorite()), strconv.FormatInt(value.UpdatedAt().UnixNano(), 10), value.ID().String()}
+	key := [catalogAnchorFields]string{strconv.FormatBool(entry.Preferences.Favorite), strconv.FormatInt(entry.LastActivityAt.UnixNano(), 10), value.ID().String()}
 	return key[:]
 }
 
@@ -86,7 +68,7 @@ func parseCatalogAnchor(key []string) (*session.CatalogAnchor, error) {
 	if err != nil {
 		return nil, pagination.ErrInvalidCursor
 	}
-	updatedAtNanos, err := strconv.ParseInt(key[1], 10, 64)
+	activityNanos, err := strconv.ParseInt(key[1], 10, 64)
 	if err != nil {
 		return nil, pagination.ErrInvalidCursor
 	}
@@ -94,115 +76,65 @@ func parseCatalogAnchor(key []string) (*session.CatalogAnchor, error) {
 	if err != nil {
 		return nil, pagination.ErrInvalidCursor
 	}
-	anchor, err := session.NewCatalogAnchor(favorite, time.Unix(0, updatedAtNanos).UTC(), sessionID)
+	anchor, err := session.NewCatalogAnchor(favorite, time.Unix(0, activityNanos).UTC(), sessionID)
 	if err != nil {
 		return nil, pagination.ErrInvalidCursor
 	}
 	return &anchor, nil
 }
 
-func (c *Coordinator) ListViewPage(
+func (c *Coordinator) ListPage(
 	ctx context.Context,
 	filter session.CatalogFilter,
 	cursor string,
-	limit pagination.RequestedLimit,
-) (pagination.Page[View], error) {
+	size int,
+	control func(run.Run) runs.ControlState,
+) (pagination.Page[CatalogEntry], error) {
 	if err := filter.Validate(); err != nil {
-		return pagination.Page[View]{}, err
+		return pagination.Page[CatalogEntry]{}, err
 	}
 	filterIdentity := filter.CursorIdentity()
 	encodedAnchor, err := pagination.Decode(cursor, viewPageNamespace, filterIdentity)
 	if err != nil {
-		return pagination.Page[View]{}, err
+		return pagination.Page[CatalogEntry]{}, err
 	}
 	after, err := parseCatalogAnchor(encodedAnchor)
 	if err != nil {
-		return pagination.Page[View]{}, err
+		return pagination.Page[CatalogEntry]{}, err
 	}
-	size, err := limit.Resolve(viewPageLimit)
-	if err != nil {
-		return pagination.Page[View]{}, err
-	}
-	read, err := session.NewCatalogRead(filter, after, size+1)
-	if err != nil {
-		return pagination.Page[View]{}, err
-	}
-	values, err := c.sessions.ListPage(ctx, read)
-	if err != nil {
-		return pagination.Page[View]{}, err
-	}
-	bounded, err := pagination.PageOf(values, size, viewPageNamespace, filterIdentity, catalogAnchorKey)
-	if err != nil {
-		return pagination.Page[View]{}, err
-	}
-	views, err := c.views(bounded.Rows)
-	if err != nil {
-		return pagination.Page[View]{}, err
-	}
-	return pagination.Page[View]{Rows: views, NextCursor: bounded.NextCursor}, nil
-}
-
-func (c *Coordinator) View(ctx context.Context, id identity.SessionID) (View, error) {
-	entry, err := c.sessions.CatalogEntry(ctx, id)
-	if err != nil {
-		return View{}, err
-	}
-	return c.view(entry)
-}
-
-func (c *Coordinator) views(values []CatalogEntry) ([]View, error) {
-	views := make([]View, 0, len(values))
-	inspections := make(map[string]workspaceapp.DirectoryInspection)
-	for _, value := range values {
-		path := value.Session.Workspace().Path()
-		inspection, found := inspections[path]
-		if !found {
-			var err error
-			inspection, err = c.inspectWorkspace(path)
-			if err != nil {
-				return nil, err
-			}
-			inspections[path] = inspection
+	// A running tree can have an in-process stop or recovery barrier. Filter
+	// those candidates before taking the page, even if they occupy a full read.
+	values := make([]CatalogEntry, 0, size+1)
+	for len(values) <= size {
+		read, err := session.NewCatalogRead(filter, after, size+1)
+		if err != nil {
+			return pagination.Page[CatalogEntry]{}, err
 		}
-		views = append(views, sessionView(value, inspection))
+		rows, err := c.sessions.ListPage(ctx, read)
+		if err != nil {
+			return pagination.Page[CatalogEntry]{}, err
+		}
+		for _, entry := range rows {
+			if root := entry.ActiveRoot; root != nil {
+				entry.Activity = entry.CurrentActivity(control(root.Run))
+			}
+			if desired := filter.Activity(); desired == "" || entry.Activity == desired {
+				values = append(values, entry)
+			}
+		}
+		if len(rows) <= size || len(values) > size {
+			break
+		}
+		last := rows[len(rows)-1]
+		anchor, err := session.NewCatalogAnchor(last.Preferences.Favorite, last.LastActivityAt, last.Session.ID())
+		if err != nil {
+			return pagination.Page[CatalogEntry]{}, err
+		}
+		after = &anchor
 	}
-	return views, nil
+	return pagination.PageOf(values, size, viewPageNamespace, filterIdentity, catalogAnchorKey)
 }
 
-func (c *Coordinator) view(entry CatalogEntry) (View, error) {
-	inspection, err := c.inspectWorkspace(entry.Session.Workspace().Path())
-	if err != nil {
-		return View{}, err
-	}
-	return sessionView(entry, inspection), nil
-}
-
-func (c *Coordinator) inspectWorkspace(path string) (workspaceapp.DirectoryInspection, error) {
-	inspection, err := c.paths.Inspect(path)
-	if err != nil {
-		return workspaceapp.DirectoryInspection{}, fmt.Errorf("sessions: inspect workspace %q: %w", path, err)
-	}
-	return inspection, nil
-}
-
-func sessionView(entry CatalogEntry, inspection workspaceapp.DirectoryInspection) View {
-	value := entry.Session
-	selection := value.Selection()
-	lastActivityAt := value.UpdatedAt()
-	if entry.LatestRootRunUpdatedAt.After(lastActivityAt) {
-		lastActivityAt = entry.LatestRootRunUpdatedAt
-	}
-	return View{
-		ID:              value.ID(),
-		Title:           value.Title(),
-		Workspace:       workspaceapp.Info{Path: value.Workspace().Path(), DirectoryInspection: inspection},
-		Project:         value.Project(),
-		Provider:        selection.Provider(),
-		Model:           selection.Model(),
-		ReasoningEffort: selection.ReasoningEffort(),
-		RunOverview:     entry.RunOverview,
-		CreatedAt:       value.CreatedAt(), UpdatedAt: value.UpdatedAt(),
-		LastActivityAt: lastActivityAt,
-		Favorite:       value.Favorite(), Isolated: value.Isolated(), Revision: value.Revision(),
-	}
+func (c *Coordinator) Info(ctx context.Context, id identity.SessionID) (Info, error) {
+	return c.material.ReadInfo(ctx, id)
 }

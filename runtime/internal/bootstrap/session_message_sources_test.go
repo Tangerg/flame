@@ -40,43 +40,39 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 	}
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: dir}})
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, dir)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "show sources"}}})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "show sources"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, err := range events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	awaitBoundary(t, events, "cited media")
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	run, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
-		t.Fatalf("reopened run outcome = %+v, %v", run.Outcome, err)
+	reopened, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
+	run, err := reader.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("reopened run outcome = %+v, %v", run.Run.Outcome, err)
 	}
 	snapshot, err := reader.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ix := slices.IndexFunc(snapshot.Items, func(item protocol.Item) bool { return item.Type == protocol.ItemTypeAgentMessage })
+	ix := slices.IndexFunc(snapshot.Items.Data, func(item protocol.Item) bool { return item.Kind == protocol.ItemAssistant })
 	if ix < 0 {
 		t.Fatal("completed assistant message missing")
 	}
-	want := []protocol.ContentBlock{
-		{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockText, Text: "AC"}, Citations: citations},
-		{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockText, Text: "B"}},
-		{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockImage, Mime: "image/png", Data: "aW1hZ2U="}},
-		{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockReference, Label: "image/png", Text: referenced.Source.URI}},
+	blocks := snapshot.Items.Data[ix].Body.Blocks
+	if len(blocks) != 6 || blocks[0].Text != "AC" || blocks[1].Kind != protocol.BlockLink || blocks[1].URL != citations[0].Source.Value || blocks[1].Label != "Paper" || blocks[2].Kind != protocol.BlockRestricted || blocks[3].Text != "B" || blocks[4].Kind != protocol.BlockImage || blocks[4].Content == nil || blocks[5].Kind != protocol.BlockLink || blocks[5].URL != referenced.Source.URI {
+		t.Fatalf("reopened transcript = %+v", blocks)
 	}
-	if got := snapshot.Items[ix].Content; !slices.EqualFunc(got, want, protocol.ContentBlock.Equal) {
-		t.Fatalf("reopened transcript = %+v", got)
+	image := blocks[4].Content
+	value, err := reopened.Endpoint().ReadContent(ctx, image.Ref)
+	if err != nil || image.SHA256 != protocol.ContentDigest([]byte("image")) || image.MediaType != "image/png" || string(value.Data) != "image" {
+		t.Fatalf("reopened image: %+v, %v", image, err)
 	}
 	archive, err := reader.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
 	if err != nil {

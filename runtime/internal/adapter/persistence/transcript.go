@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -93,9 +91,15 @@ func (t *TranscriptStore) writeItem(ctx context.Context, item transcript.Item, p
 		}
 		_, err = t.db.connection(ctx).ExecContext(ctx, `INSERT INTO history_items(session_id, run_id, item_id, occurred_at, payload)
 		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT(item_id) DO UPDATE SET payload = excluded.payload`, item.SessionID(), item.RunID(), item.ID(), item.OccurredAt().UnixNano(), string(payload))
+		 ON CONFLICT(item_id) DO UPDATE SET payload = excluded.payload, revision=history_items.revision+1`, item.SessionID(), item.RunID(), item.ID(), item.OccurredAt().UnixNano(), string(payload))
 		if err != nil {
 			return fmt.Errorf("sqlite: write history item %q: %w", item.ID(), err)
+		}
+		if item.Kind() == transcript.UserMessage {
+			user := item.Body().(transcript.UserMessageBody)
+			if err := t.db.indexInput(ctx, item.SessionID(), item.RunID(), item.ID(), user.Origin, item.OccurredAt(), ""); err != nil {
+				return err
+			}
 		}
 		return t.writeToolResult(ctx, item.ID(), ref, blob)
 	})
@@ -169,15 +173,7 @@ func (t *TranscriptStore) Item(ctx context.Context, itemID identity.ItemID) (tra
 }
 
 func (t *TranscriptStore) List(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
-	out := make([]transcript.Item, 0)
-	err := t.WalkSessionItems(ctx, sessionID, transcript.OldestFirst, 0, 0, func(entry transcript.SequencedItem) (bool, error) {
-		out = append(out, entry.Item)
-		return true, nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+	return t.listMatching(ctx, "h.session_id=?", sessionID)
 }
 
 func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
@@ -208,124 +204,28 @@ func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.Ses
 	})
 }
 
-func (t *TranscriptStore) WalkSessionItems(ctx context.Context, sessionID identity.SessionID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
-	if err := validateResource("page Session history", sessionID); err != nil {
-		return err
-	}
-	return t.walkItems(ctx, `h.session_id = ?`, []any{sessionID}, order, fromSequence, limit, visit)
-}
-
-func (t *TranscriptStore) WalkRunItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
-	if err := validateResource("page Run history", runID); err != nil {
-		return err
-	}
-	return t.walkItems(ctx, `h.run_id = ?`, []any{runID}, order, fromSequence, limit, visit)
-}
-
-func (t *TranscriptStore) WalkRunTreeItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
-	if err := validateResource("page Run-tree history", runID); err != nil {
-		return err
-	}
-	return t.walkItems(ctx, `h.run_id IN (
-		WITH RECURSIVE subtree(run_id) AS (
-			SELECT run_id
-			  FROM runs
-			 WHERE run_id = ?
-			UNION
-			SELECT child.run_id
-			  FROM runs AS child
-			  JOIN subtree AS parent ON child.parent_run_id = parent.run_id
-			 WHERE child.parent_run_id != ''
-		)
-		SELECT run_id FROM subtree
-	)`, []any{runID}, order, fromSequence, limit, visit)
-}
-
 const recordedToolSource = `json_extract(payload, '$.tool.source')`
 
 const completedToolResult = `json_extract(payload, '$.kind') = 'toolCall'
 	AND json_extract(payload, '$.status') = 'completed'
 	AND json_type(payload, '$.failure') IS NULL`
 
-func (t *TranscriptStore) WalkToolResults(ctx context.Context, ref tool.Ref, includeDescendants bool, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
-	// Forks retain the Item body but do not execute its Tool invocation again.
-	filter := completedToolResult + ` AND ` + recordedToolSource + ` = ?
-		AND EXISTS (SELECT 1 FROM tool_invocations AS i
-			WHERE i.item_id = h.item_id AND i.session_id = h.session_id AND i.state = ?)`
-	if !includeDescendants {
-		filter += ` AND EXISTS (SELECT 1 FROM runs AS r WHERE r.run_id = h.run_id AND r.` + rootRunPredicate + `)`
-	}
-	return t.walkItems(ctx, filter, []any{ref.String(), runs.ToolInvocationCompleted}, order, fromSequence, limit, visit)
-}
-
-func (t *TranscriptStore) OpenSessionItems(ctx context.Context, sessionID identity.SessionID, pending []identity.ItemID) ([]transcript.Item, error) {
-	filter := `h.item_id IN (
-		SELECT item_id FROM tool_invocations WHERE session_id = ? AND state = ?
-	)`
-	args := []any{sessionID, runs.ToolInvocationStarted}
-	if len(pending) != 0 {
-		filter += ` OR h.item_id IN (` + placeholders(len(pending)) + `)`
-		for _, id := range pending {
-			args = append(args, id)
-		}
-	}
-	var items []transcript.Item
-	err := t.walkItems(ctx, filter, args, transcript.NewestFirst, 0, 0, func(entry transcript.SequencedItem) (bool, error) {
-		items = append(items, entry.Item)
-		return true, nil
-	})
-	return items, err
-}
-
-func (t *TranscriptStore) walkItems(ctx context.Context, filter string, args []any, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
-	return t.db.read(ctx, func(ctx context.Context) error {
-		if err := order.Validate(); err != nil {
-			return fmt.Errorf("sqlite: page history items: %w", err)
-		}
-		if fromSequence < 0 {
-			return errors.New("sqlite: history page sequence must not be negative")
-		}
-		if limit < 0 {
-			return errors.New("sqlite: history page limit must not be negative")
-		}
-		query := `SELECT h.seq, ` + visibleTranscriptColumns + ` ` + storedTranscriptFrom + ` WHERE (` + filter + `)`
-		bound, direction := `h.seq > ?`, ``
-		if order == transcript.NewestFirst {
-			bound, direction = `h.seq < ?`, ` DESC`
-		}
-		if fromSequence > 0 {
-			query += ` AND ` + bound
-			args = append(args, fromSequence)
-		}
-		query += ` ORDER BY h.seq` + direction
-		if limit > 0 {
-			query += ` LIMIT ?`
-			args = append(args, limit)
-		}
+func (t *TranscriptStore) listMatching(ctx context.Context, filter string, args ...any) ([]transcript.Item, error) {
+	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]transcript.Item, error) {
+		query := `SELECT ` + visibleTranscriptColumns + ` ` + storedTranscriptFrom + ` WHERE ` + filter + ` ORDER BY h.seq`
 		rows, err := t.db.connection(ctx).QueryContext(ctx, query, args...)
 		if err != nil {
-			return fmt.Errorf("sqlite: list history items: %w", err)
+			return nil, fmt.Errorf("sqlite: list history items: %w", err)
 		}
 		defer rows.Close()
+		items := []transcript.Item{}
 		for rows.Next() {
-			var stored storedTranscriptRow
-			var sequence int64
-			fields := append([]any{&sequence}, stored.fields()...)
-			fields = append(fields, &stored.displayBody)
-			if err := rows.Scan(fields...); err != nil {
-				return fmt.Errorf("sqlite: scan history item: %w", err)
-			}
-			item, err := stored.restore()
+			item, err := scanTranscriptItem(rows)
 			if err != nil {
-				return err
+				return nil, err
 			}
-			if more, err := visit(transcript.SequencedItem{Sequence: sequence, Item: item}); err != nil || !more {
-				return err
-			}
+			items = append(items, item)
 		}
-		if err := rows.Err(); err != nil {
-			return fmt.Errorf("sqlite: list history items: %w", err)
-		}
-		return nil
+		return items, rows.Err()
 	})
 }

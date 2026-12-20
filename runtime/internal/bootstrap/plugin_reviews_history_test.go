@@ -152,22 +152,22 @@ func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *prot
 func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, arguments, outcome string) {
 	t.Helper()
 	const toolName = "reviews_update_review"
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Receipt history"}, "session-"+outcome).(*protocol.Session)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Receipt history"}, "session-"+outcome).(*protocol.SessionInfo)
 	runID := runtime.runText(session.ID, arguments, "run-"+outcome)
-	finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	finished := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, runID), "").(*protocol.RunDetail).Run
+	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("known history refusal became uncertain execution: %+v", finished)
 	}
-	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
+	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(runtime.t, runtime.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	want := generatedJSON(t, reviewOutcome{Type: outcome})
 	calls := 0
 	for _, item := range items.Data {
-		if item.Tool == nil || item.Tool.Name != toolName {
+		if item.Body.Tool == nil || "reviews_"+item.Body.Tool.Name != toolName {
 			continue
 		}
 		calls++
-		actual := generatedJSON(t, item.Tool.Result)
-		if actual != want || item.Status != protocol.ItemStatusIncomplete || item.Error == nil || item.Error.Type != protocol.ProblemToolFailed {
+		actual := generatedJSON(t, item.Body.Structured)
+		if actual != want || item.State != protocol.ItemFailed || item.Body.Problem == nil || item.Body.Problem.Code != protocol.ProblemToolFailed {
 			t.Fatalf("Tool lost its history facts/classification: %+v", item)
 		}
 	}

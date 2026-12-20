@@ -1,6 +1,17 @@
 package modelref
 
-import flamemodel "github.com/Tangerg/flame/sdk/go/model"
+import (
+	"errors"
+
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+)
+
+var ErrRoleChanged = errors.New("model role version changed")
+
+type RoleSetting struct {
+	Role    Role
+	Version string
+}
 
 type Role struct {
 	selection flamemodel.Selection

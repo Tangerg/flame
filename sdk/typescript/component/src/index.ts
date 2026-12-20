@@ -15,7 +15,7 @@ import type {
   AppliedChange,
   FileEntry,
   FileListCoverage,
-  RecordedToolSource,
+  ToolID,
   ResultShape,
   SafetyClass,
   Session,
@@ -61,7 +61,7 @@ export type DirectoryEntry = Readonly<
 
 export interface WorkspaceDirectory {
   readonly pages?: readonly {
-    readonly data: readonly DirectoryEntry[];
+    readonly items: readonly DirectoryEntry[];
     readonly coverage: Readonly<FileListCoverage>;
   }[];
   readonly isPending: boolean;
@@ -91,11 +91,16 @@ export interface BrowserPreviewState {
 export type OpenBrowserPreview = (
   viewport: HTMLElement,
   signal: AbortSignal,
-  update: (state: BrowserPreviewState | { readonly closed: true; readonly error: string }) => void,
+  update: (
+    state:
+      BrowserPreviewState | { readonly closed: true; readonly error: string },
+  ) => void,
 ) => Promise<BrowserPreview>;
 
 export interface BrowserPreview {
-  perform(action: "back" | "forward" | "reload" | "stop" | "selection" | "screenshot"): Promise<void>;
+  perform(
+    action: "back" | "forward" | "reload" | "stop" | "selection" | "screenshot",
+  ): Promise<void>;
   perform(action: "navigate" | "find", value: string): Promise<void>;
 }
 
@@ -109,7 +114,12 @@ export interface CapturedWorkspaceFiles {
   };
   setExpandedDirs(paths: readonly string[]): void;
   // Return true once the source takes focus, including while its file row loads.
-  open(path: string, origin: HTMLElement, restoreFocus?: () => boolean, line?: number): void;
+  open(
+    path: string,
+    origin: HTMLElement,
+    restoreFocus?: () => boolean,
+    line?: number,
+  ): void;
   readonly reveal?: (path: string) => Promise<void>;
   readonly openBrowserPreview?: OpenBrowserPreview;
   readonly openTerminal?: () => Promise<void>;
@@ -138,7 +148,7 @@ export type RecordedFileChange = Readonly<AppliedChange>;
 type Snapshot<T> = { readonly [Key in keyof T]: Snapshot<T[Key]> };
 
 export interface CapturedToolResult {
-  readonly source?: Snapshot<RecordedToolSource>;
+  readonly source?: Snapshot<ToolID>;
   readonly id: string;
   readonly runId: string;
   readonly name: string;
@@ -177,7 +187,7 @@ export interface CapturedMessage {
 }
 
 export type CapturedSession = Readonly<
-  Pick<Session, "id" | "revision" | "title">
+  Pick<Session, "id" | "version" | "title">
 >;
 
 export interface SessionActionInput {
@@ -319,7 +329,9 @@ export interface TranscriptSearchInput {
   readonly literalSource: {
     linesAt(element: Element): readonly Element[] | undefined;
     subscribe(changed: () => void): () => void;
-    styleHighlights(rules: Readonly<Record<string, string>>): (ranges: readonly Range[]) => void;
+    styleHighlights(
+      rules: Readonly<Record<string, string>>,
+    ): (ranges: readonly Range[]) => void;
   };
   presentationOf(element: Element): "assistive" | "action" | undefined;
   isDiagramText(element: Element): element is SVGTextElement;
@@ -345,7 +357,9 @@ export interface CustomThemeEditorInput {
   readonly colors: CustomThemeColors;
   readonly defaults: CustomThemeColors;
   readonly minimumContrast: number;
-  preview(colors: CustomThemeColors): Readonly<{ ratio: number; readable: boolean }>;
+  preview(
+    colors: CustomThemeColors,
+  ): Readonly<{ ratio: number; readable: boolean }>;
   apply(colors: CustomThemeColors): boolean;
 }
 
@@ -388,7 +402,10 @@ export interface SystemNotificationChannel {
 export type ComponentSessionOpenOutcome = "opened" | "missing" | "superseded";
 export interface ComponentSessionOpenOptions {
   readonly refreshHistory?: boolean;
-  readonly interrupt?: { readonly itemId: string; readonly childRunId: string | null };
+  readonly interrupt?: {
+    readonly itemId: string;
+    readonly childRunId: string | null;
+  };
 }
 
 export interface SessionReview {
@@ -451,7 +468,11 @@ export interface ComponentViews {
   href(componentId: string, target?: string): string;
   reference(componentId: string, target: string): string;
   // Only an inspection of the given opened target can supply a task source.
-  taskReference?(componentId: string, target: string, openedTarget: string): string | undefined;
+  taskReference?(
+    componentId: string,
+    target: string,
+    openedTarget: string,
+  ): string | undefined;
   openRelatedMaterial?(
     dependency: string,
     installationId: string,
@@ -647,15 +668,17 @@ export function observeRuntimeSnapshot(
   const controller = new AbortController();
   const signal = AbortSignal.any([context.signal, controller.signal]);
   let opened = false;
-  void context.track(() =>
-    watchRuntimeTopics(context.runtime, request, signal, (event) => {
-      opened = true;
-      read(signal, event);
-    }),
-  ).catch((error) => {
-    if (signal.aborted) return;
-    if (!opened) read(signal);
-    failed(error);
-  });
+  void context
+    .track(() =>
+      watchRuntimeTopics(context.runtime, request, signal, (event) => {
+        opened = true;
+        read(signal, event);
+      }),
+    )
+    .catch((error) => {
+      if (signal.aborted) return;
+      if (!opened) read(signal);
+      failed(error);
+    });
   return () => controller.abort();
 }

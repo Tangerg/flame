@@ -15,7 +15,7 @@ import { METHODS } from "../../../../../plugins/schedules/component/methods";
 import { bindScheduleOperations } from "../../../../../plugins/schedules/component/scheduleCommands";
 import { type RunNowV2Output } from "../../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
 import { operationBinding } from "@/features/plugins/adapters/packages";
-import { useRuntimeFixture } from "./fixture";
+import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 
 function observeResolutions(client: FlameClient) {
@@ -27,9 +27,9 @@ function observeResolutions(client: FlameClient) {
     if (change.type !== "resolved") return;
     resolutions.push({
       change,
-      retained: client.plugins.commands().some(
-        ({ idempotencyKey }) => idempotencyKey === change.idempotencyKey,
-      ),
+      retained: client.plugins
+        .commands()
+        .some(({ idempotencyKey }) => idempotencyKey === change.idempotencyKey),
     });
   });
   return { resolutions, stop };
@@ -64,17 +64,17 @@ describe("Schedules commands over Runtime HTTP", () => {
       if (method !== "plugins.call") return fetch(url, init);
       const { params } = JSON.parse(String(init?.body)) as { params: CallPluginRequest };
       if (params.route.method !== METHODS.runNow) return fetch(url, init);
-      delivered.push(headers.get(HTTP_HEADERS.idempotencyKey));
+      delivered.push(rpcCommandKey(init?.body));
       if (delivered.length !== 1) return fetch(url, init);
       const response = await fetch(url, init);
-      const reply = (await response.clone().json()) as { result?: CallPluginResponse };
-      if (!reply.result?.output) {
+      const reply = (await response.clone().json()) as { result?: { value: CallPluginResponse } };
+      if (!reply.result?.value?.output) {
         committed.reject(
           new Error(`Runtime did not accept the manual Run: ${JSON.stringify(reply)}`),
         );
         return response;
       }
-      committed.resolve(JSON.parse(reply.result.output) as RunNowV2Output);
+      committed.resolve(JSON.parse(reply.result.value.output) as RunNowV2Output);
       await dropReply.promise;
       throw new TypeError("injected loss of the original Schedule response");
     });
@@ -120,24 +120,35 @@ describe("Schedules commands over Runtime HTTP", () => {
       expect(mutationSettlementIsUnknown(await original)).toBe(true);
       expect(second.submit(METHODS.runNow, input)).toBeUndefined();
       const command = second.originalCommand();
-      if (command?.state !== "recoverable") throw new Error("the original Schedule command is unavailable");
+      if (command?.state !== "recoverable")
+        throw new Error("the original Schedule command is unavailable");
       expect(command).toMatchObject({ method: METHODS.runNow, idempotencyKey: delivered[0] });
       expect(resolutions).toEqual([]);
       await expect(command.recover()).resolves.toEqual(receipt);
       expect(recovered).toEqual([command.idempotencyKey]);
       expect(delivered).toEqual([command.idempotencyKey, command.idempotencyKey]);
       expect(second.originalCommand()).toBeUndefined();
-      expect(resolutions).toEqual([{
-        change: { type: "resolved", idempotencyKey: command.idempotencyKey, resolution: { type: "confirmed" } },
-        retained: false,
-      }]);
+      expect(resolutions).toEqual([
+        {
+          change: {
+            type: "resolved",
+            idempotencyKey: command.idempotencyKey,
+            resolution: { type: "confirmed" },
+          },
+          retained: false,
+        },
+      ]);
 
       const sessionId = asSessionId(receipt.sessionId);
       await expect(fixture.client.sessions.get(sessionId)).resolves.toMatchObject({
-        id: sessionId,
+        card: {
+          session: {
+            id: sessionId,
+          },
+        },
       });
       const runs = await fixture.client.runs.list({ sessionId });
-      expect(runs.data.map(({ id }) => id)).toEqual([receipt.runId]);
+      expect(runs.items.map(({ id }) => id)).toEqual([receipt.runId]);
       const catalog = await second.query(METHODS.list, {});
       const current = catalog.rows.find(({ id }) => id === schedule.id);
       expect(current?.latestRun).toMatchObject(receipt);
@@ -178,10 +189,12 @@ describe("Schedules commands over Runtime HTTP", () => {
       });
       expect(first.rows).toHaveLength(1);
       expect(first.nextCursor).not.toBe("");
-      await expect(schedules.query(METHODS.list, {
-        cursor: first.nextCursor,
-        projectId: other.id,
-      })).rejects.toThrow();
+      await expect(
+        schedules.query(METHODS.list, {
+          cursor: first.nextCursor,
+          projectId: other.id,
+        }),
+      ).rejects.toThrow();
       const second = await schedules.query(METHODS.list, {
         cursor: first.nextCursor,
         projectId: project.id,
@@ -213,7 +226,7 @@ describe("Schedules commands over Runtime HTTP", () => {
       const signal = init?.signal;
       if (!signal) throw new Error("the original delivery has no lifetime");
       pendingDelivery.resolve({
-        key: headers.get(HTTP_HEADERS.idempotencyKey)!,
+        key: rpcCommandKey(init?.body)!,
         send: () => fetch(url, { ...init, signal: undefined }),
       });
       return new Promise<never>((_, reject) => {
@@ -252,18 +265,25 @@ describe("Schedules commands over Runtime HTTP", () => {
       const original = client.plugins
         .commands()
         .find(({ idempotencyKey }) => idempotencyKey === delayed.key);
-      if (original?.state !== "recoverable") throw new Error("the SDK did not retain its undelivered command");
+      if (original?.state !== "recoverable")
+        throw new Error("the SDK did not retain its undelivered command");
       await original.retire(replacementLifetime.signal);
-      expect(resolutions).toEqual([{
-        change: { type: "resolved", idempotencyKey: delayed.key, resolution: { type: "retired" } },
-        retained: false,
-      }]);
+      expect(resolutions).toEqual([
+        {
+          change: {
+            type: "resolved",
+            idempotencyKey: delayed.key,
+            resolution: { type: "retired" },
+          },
+          retained: false,
+        },
+      ]);
       expect(management.snapshot()?.read).toMatchObject({ type: "ready", commands: [] });
       const replacement = bindView(client, replacementLifetime.signal);
       expect(replacement.originalCommand()).toBeUndefined();
       const reply = await delayed.send();
       await expect(reply.json()).resolves.toMatchObject({
-        error: { data: { problem: { type: "plugin_command_retired" } } },
+        error: { data: { problem: { type: "command_retired" } } },
       });
       const page = await replacement.query(METHODS.list, {});
       expect(page.rows.some(({ title }) => title === draft.title)).toBe(false);
@@ -308,23 +328,27 @@ describe("Schedules commands over Runtime HTTP", () => {
         enabled: false,
       });
       if (!schedule) throw new Error("the fixture Schedule was not created");
-      await expect(view.submit(METHODS.update, {
-        id: schedule.id,
-        title: "Conflicting update",
-        expectedRevision: 2,
-      })).rejects.toSatisfy(mutationSettlementIsUnknown);
+      await expect(
+        view.submit(METHODS.update, {
+          id: schedule.id,
+          title: "Conflicting update",
+          expectedRevision: 2,
+        }),
+      ).rejects.toSatisfy(mutationSettlementIsUnknown);
       const original = view.originalCommand();
       if (original?.state !== "recoverable") throw new Error("the update was not retained");
       expect(resolutions).toEqual([]);
       await expect(original.recover()).rejects.toMatchObject({ code: "revision" });
-      expect(resolutions).toEqual([{
-        change: {
-          type: "resolved",
-          idempotencyKey: original.idempotencyKey,
-          resolution: { type: "refused", code: "revision" },
+      expect(resolutions).toEqual([
+        {
+          change: {
+            type: "resolved",
+            idempotencyKey: original.idempotencyKey,
+            resolution: { type: "refused", code: "revision" },
+          },
+          retained: false,
         },
-        retained: false,
-      }]);
+      ]);
       const current = await view.query(METHODS.list, {});
       expect(current.rows.find(({ id }) => id === schedule.id)).toEqual(schedule);
     } finally {

@@ -1,5 +1,16 @@
 {
-  "runId": "run_01",
-  "segmentId": "seg_01",
-  "userItemId": "item_01"
+  "sessionId":"ses_01",
+  "historyId":"history1",
+  "runId":"run_01",
+  "userItemId":"item_01",
+  "delivery":{
+    "userItemId":"item_01",
+    "rootRunId":"run_01",
+    "origin":"opening",
+    "sequence":"1",
+    "acceptedAt":"2026-12-18T12:00:00Z",
+    "disposition":"applied",
+    "resolvedAt":"2026-12-18T12:00:00Z",
+    "observation":"pending"
+  }
 }

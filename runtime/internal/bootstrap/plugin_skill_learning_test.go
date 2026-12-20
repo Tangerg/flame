@@ -62,13 +62,13 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Learning lifecycle"}, "session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Learning lifecycle"}, "session").(*protocol.SessionInfo)
 	target := protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}
 	run := func(index int) {
 		t.Helper()
 		runID := r.runText(session.ID, "Read the fixture eight times and finish.", fmt.Sprintf("learning-run-%d", index))
-		completed := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-		if completed.Outcome == nil || completed.Outcome.Type != runoutcome.Completed {
+		completed := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+		if completed.Outcome == nil || completed.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("run did not complete: %+v", completed)
 		}
 	}
@@ -97,7 +97,7 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 		t.Fatalf("mined review not bound directly to its mining command: %+v %v", original, err)
 	}
 
-	r.must(delivery.Name("sessions.fork"), protocol.ForkSessionRequest{SessionID: session.ID, Title: "Fork holding the same review"}, "fork-review")
+	r.must(delivery.Name("history.fork"), protocol.ForkSessionRequest{SessionID: session.ID, Title: "Fork holding the same review"}, "fork-review")
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	again := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.List[protocol.SkillProposal]).Data

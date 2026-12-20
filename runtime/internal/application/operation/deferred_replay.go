@@ -124,7 +124,7 @@ func (r *Replay) InvokeDeferred(
 	}
 	// The business transaction can run on the Run owner and can roll back
 	// after staging. Only the committed record may advance acknowledgement.
-	readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), replayWriteTimeout)
+	readCtx, cancel := settlementContext(ctx)
 	defer cancel()
 	committed, found, err := r.store.Lookup(readCtx, key, fingerprint)
 	if err != nil {

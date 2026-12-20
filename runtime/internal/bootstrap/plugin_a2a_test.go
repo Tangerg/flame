@@ -67,7 +67,7 @@ func TestA2AInstalledConnectorOwnsConfigurationAndAvailability(t *testing.T) {
 
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-a2a")
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 0 })
-	response := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, list, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	response := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, list, protocol.CallMetadata{})
 	if response.Failure == nil {
 		t.Fatal("disabled connector accepted a new call")
 	}

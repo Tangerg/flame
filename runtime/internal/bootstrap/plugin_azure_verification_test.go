@@ -87,17 +87,13 @@ func TestAzureProviderVerifiesTheResourceAndRunsTheSelectedDeployment(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
-		Params:    &protocol.GenerationParams{MaxTokens: new(maxTokens)},
-	})
+	started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Answer the question."}}, &protocol.RunOptions{GenerationParams: protocol.GenerationParams{MaxOutputTokens: new(maxTokens)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "Azure deployment reply")
-	run, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed || generations.Load() != 1 {
+	awaitBoundary(t, events, "Azure deployment reply")
+	run, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed || generations.Load() != 1 {
 		t.Fatalf("Azure deployment Run = %+v, %v, generations = %d", run, err, generations.Load())
 	}
 

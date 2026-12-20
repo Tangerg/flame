@@ -24,7 +24,7 @@ workspace overview for the selected comparison.
 
 ## Data and lifetime
 
-The [reader](component/diffRead.ts) requests `workspace.diff.get` with
+The [reader](component/diffRead.ts) requests `changes.diff` with
 `format: "visual"`. Runtime captures the Git baseline, bounded patch and
 manifest together. The [parser](component/visualDiff.ts) checks the rendered
 files and rename paths against the manifest. Counts and statuses come from

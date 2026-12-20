@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const RuntimeSubscribe Name = "runtime.subscribe"
+const RuntimeSubscribe Name = "runtime.watch"
 
 func registerRuntimeSubscription(registry *Registry) {
 	registry.subscription(MethodMeta{

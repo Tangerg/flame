@@ -10,14 +10,14 @@ export async function readConfiguredModelCatalog(
   client: FlameClient,
   signal?: AbortSignal,
 ): Promise<ModelCatalog> {
-  const { data } = await client.providers.list(signal);
+  const { items: providers } = await client.providers.list(signal);
   const catalogs = await Promise.all(
-    data
+    providers
       .filter((provider) => provider.configured)
       .map(async ({ id }): Promise<ModelCatalog> => {
         try {
           const list = await client.models.list(id, signal);
-          return { models: list.data, failures: [] };
+          return { models: list.items, failures: [] };
         } catch (error) {
           signal?.throwIfAborted();
           return { models: [], failures: [{ provider: id, error }] };

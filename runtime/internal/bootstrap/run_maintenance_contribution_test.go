@@ -44,18 +44,16 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 	if !installed.Selected.Contributions[0].AfterRun {
 		t.Fatal("completed Run contribution was not admitted")
 	}
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Installed Run maintenance"}, "maintenance-session").(*protocol.Session)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Installed Run maintenance"}, "maintenance-session").(*protocol.SessionInfo)
 	run := func(ctx context.Context) string {
 		t.Helper()
-		started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Finish the session."}},
-		})
+		started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Finish the session."}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), "installed maintenance")
-		finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-		if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		awaitBoundary(t, events, "installed maintenance")
+		finished, err := runtime.api.GetRun(ctx, getRunRequest(t, runtime.api, started.RunID))
+		if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("Run did not complete: %+v, %v", finished, err)
 		}
 		return started.RunID

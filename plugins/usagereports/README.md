@@ -5,11 +5,13 @@ or terminal view to capture a daily or weekly report, inspect a saved report
 or confirm deletion. Both views use the same report IDs. The package exposes
 no model Tool.
 
+This release stores the Runtime `usage.report` contract in a new archive
+format. Start with a fresh plugin directory. Keep older captures with the
+matching distribution for inspection.
+
 ## Interpret a report
 
-The period is a rolling one or seven days over retained evidence. Runtime
-supplies the UTC observation time, lower bound, prices, coverage and totals
-in one `GetUsageSummary` response. Later writes do not revise a saved report.
+The period is a rolling one or seven days over retained evidence. The archive fixes the UTC bounds before asking Runtime for its observation time, daily estimates, coverage and totals in one `usage.report` response. Later writes do not revise a saved report.
 Use the original ID and UTC bounds to distinguish similar captures.
 
 The archive preserves exact numbers, unavailable prices and missing
@@ -34,7 +36,7 @@ last accepted report visible and reports the error.
 
 ## Build
 
-Edit [the capability](contracts/capability.json) and run `make generate`
+Edit [the report template](contracts/report.template.json) and run `make generate`
 to update consumers. The backend uses `@flame/backend-sdk`, `node:sqlite`
 and the distribution's Node companion.
 

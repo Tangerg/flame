@@ -27,7 +27,7 @@ const (
 type waitingChildReceiptCrashStore struct {
 	operation.ReplayStore
 	path          string
-	awaitSurvivor func() protocol.Interrupt
+	awaitSurvivor func() protocol.Request
 }
 
 type waitingChildReceiptCut struct {
@@ -72,28 +72,26 @@ func TestWaitingChildCancellationReceiptCrashHelper(t *testing.T) {
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: os.Getenv("FLAME_HOME")}, Title: "cancel waiting sibling",
+		WorkspaceID: testWorkspaceID(t, api, os.Getenv("FLAME_HOME")), Title: "cancel waiting sibling",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	opening, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate both siblings"}},
-	})
+	opening, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate both siblings"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "first waiting sibling")
-	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: opening.RunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) == 0 {
+	awaitBoundary(t, events, "first waiting sibling")
+	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: opening.RunID})
+	if err != nil || len(pending.Data) != 2 {
 		t.Fatalf("expected at least one waiting sibling: %+v, %v", pending, err)
 	}
-	canceledRunID := pending.Data[0].Interrupts[0].RunID
-	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
+	canceledRunID := pending.Data[0].RunID
+	endpoint, err := delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
 		Lifetime: t.Context(),
 		IdempotencyStore: waitingChildReceiptCrashStore{
 			ReplayStore: stores.Idempotency, path: path,
-			awaitSurvivor: func() protocol.Interrupt {
+			awaitSurvivor: func() protocol.Request {
 				return awaitSurvivingSibling(t, ctx, api, opening.RunID, canceledRunID)
 			},
 		},
@@ -102,9 +100,7 @@ func TestWaitingChildCancellationReceiptCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := endpoint.Invoke(ctx, delivery.RunsCancel, protocol.CancelRunRequest{
-		RunID: canceledRunID, Reason: waitingChildReceiptReason,
-	}, protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: waitingChildReceiptKey})
+	result := endpoint.Invoke(ctx, delivery.RunsCancel, saveCancelRequest(t, path, cancelRequest(t, api, canceledRunID, waitingChildReceiptReason)), protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: waitingChildReceiptKey})
 	if result.Failure == nil {
 		t.Fatal("waiting child cancellation returned without reaching its receipt cut")
 	}
@@ -114,7 +110,7 @@ func TestWaitingChildCancellationReceiptCrashHelper(t *testing.T) {
 	t.Fatalf("waiting child cancellation did not reach its receipt cut: %v (%v)", result.Failure, errors.Unwrap(result.Failure))
 }
 
-func awaitSurvivingSibling(t *testing.T, ctx context.Context, api *delivery.Handler, rootRunID, canceledRunID string) protocol.Interrupt {
+func awaitSurvivingSibling(t *testing.T, ctx context.Context, api *protocolFixture, rootRunID, canceledRunID string) protocol.Request {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer cancel()
@@ -127,12 +123,12 @@ func awaitSurvivingSibling(t *testing.T, ctx context.Context, api *delivery.Hand
 	next, stop := iter.Pull2(changes)
 	defer stop()
 	for {
-		pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: rootRunID})
+		pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: rootRunID})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(pending.Data) == 1 && len(pending.Data[0].Interrupts) == 1 {
-			survivor := pending.Data[0].Interrupts[0]
+		if len(pending.Data) == 1 {
+			survivor := pending.Data[0]
 			if survivor.RunID != canceledRunID && survivor.RunID != rootRunID {
 				return survivor
 			}
@@ -157,35 +153,39 @@ func TestWaitingChildCancellationRecoversOriginalAcknowledgement(t *testing.T) {
 		t.Fatal(err)
 	}
 	var original struct {
-		Value *protocol.CancelRunResponse `json:"value"`
+		Value *protocol.Cancellation `json:"value"`
 	}
 	if err := json.Unmarshal(cut.Outcome, &original); err != nil {
 		t.Fatal(err)
 	}
 	want := original.Value
-	if want == nil || want.RootRun == nil || want.Type != protocol.CancelRunChild || want.Run.Outcome == nil ||
-		want.Run.Outcome.Type != runoutcome.Canceled || want.Run.Outcome.Detail != waitingChildReceiptReason {
+	if want == nil || want.State != protocol.CancellationAlreadyEnded || want.Outcome == nil ||
+		want.Outcome.Kind != runoutcome.Canceled || want.Outcome.Detail != waitingChildReceiptReason {
 		t.Fatalf("the original operation did not produce child cancellation: %s", data)
 	}
 
 	host, api, _ := openProtocolRuntime(t, waitingSiblingModel())
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
-	answerWaitingSibling(t, ctx, api, want.RootRun.ID, cut)
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: want.RootRun.ID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed ||
-		finished.Status == want.RootRun.Status {
-		t.Fatalf("the parent did not move beyond the original result: %+v, %v; original %+v", finished, err, want.RootRun)
+	child, err := api.GetRun(ctx, getRunRequest(t, api, want.RunID))
+	if err != nil || child.Run.ParentRunID == "" {
+		t.Fatalf("canceled child history: %+v, %v", child, err)
+	}
+	answerWaitingSibling(t, ctx, api, child.Run.RootRunID, cut)
+	finished, err := api.GetRun(ctx, getRunRequest(t, api, child.Run.RootRunID))
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed ||
+		finished.Run.Status != protocol.RunStatusFinished {
+		t.Fatalf("the parent did not move beyond the original result: %+v, %v; original %+v", finished, err, child.Run.RootRunID)
 	}
 
 	endpoint := host.Endpoint()
-	request := protocol.CancelRunRequest{RunID: want.Run.ID, Reason: waitingChildReceiptReason}
+	request := loadCancelRequest(t, path)
 	limited := protocol.CallMetadata{IdempotencyKey: waitingChildReceiptKey}
 	if result := endpoint.Invoke(ctx, delivery.RunsCancel, request, limited); !errors.Is(result.Failure, protocol.ErrCapabilityNotNeg) {
 		t.Fatalf("unnegotiated child cancellation replay exposed its original outcome: %+v", result)
 	}
 	opts := protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: waitingChildReceiptKey}
-	recovered, err := endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, opts)
+	recovered, err := endpoint.Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,27 +202,22 @@ func TestWaitingChildCancellationRecoversOriginalAcknowledgement(t *testing.T) {
 	}
 }
 
-func answerWaitingSibling(t *testing.T, ctx context.Context, api *delivery.Handler, rootRunID string, cut waitingChildReceiptCut) {
+func answerWaitingSibling(t *testing.T, ctx context.Context, api *protocolFixture, rootRunID string, cut waitingChildReceiptCut) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer cancel()
-	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: rootRunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: rootRunID})
+	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("the surviving sibling did not retain its question %q: %+v, %v", cut.SurvivingItemID, pending, err)
 	}
-	survivor := pending.Data[0].Interrupts[0]
+	survivor := pending.Data[0]
 	if survivor.RunID != cut.SurvivingRunID || survivor.ItemID != cut.SurvivingItemID {
 		t.Fatalf("the surviving question changed across restart: %+v, want %s / %s", survivor, cut.SurvivingRunID, cut.SurvivingItemID)
 	}
-	_, events, err := api.ResumeRun(ctx, protocol.ResumeRunRequest{
-		RunID: rootRunID, Responses: []protocol.InterruptResponse{{
-			ItemID:   survivor.ItemID,
-			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}},
-		}},
-	})
+	_, events, err := api.respondObserved(ctx, replyTo(survivor, "Yes"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "answered surviving sibling")
+	awaitBoundary(t, events, "answered surviving sibling")
 	waitForProtocolRunTerminal(t, ctx, api, rootRunID)
 }

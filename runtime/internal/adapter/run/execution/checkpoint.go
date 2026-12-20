@@ -18,7 +18,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/sdk/go/background"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
@@ -32,7 +32,7 @@ type installationDependencyWire struct {
 }
 
 type interactionCheckpointPayloadWire struct {
-	RestrictedTools *[]background.ToolAccess             `json:"restrictedTools,omitzero"`
+	RestrictedTools *[]builtin.Name                      `json:"restrictedTools,omitzero"`
 	ModelProvider   jsontext.Value                       `json:"modelProvider"`
 	ToolProposals   *[]contributionBindingWire           `json:"toolProposals"`
 	ModelInputs     *[]contributionBindingWire           `json:"modelInputs"`
@@ -62,6 +62,7 @@ type interactionPendingInputWire struct {
 }
 
 type interactionSteerCommandWire struct {
+	RequestID   string             `json:"requestId"`
 	Key         string             `json:"key"`
 	Fingerprint string             `json:"fingerprint"`
 	SessionID   identity.SessionID `json:"sessionId"`
@@ -164,11 +165,10 @@ func encodeInteractionPendingInputs(
 		value := interactionPendingInputWire{Origin: transcript.UserInputResume, ItemID: input.ItemID(), Content: content}
 		if steer, ok := input.(runs.PreparedSteer); ok {
 			value.Origin = transcript.UserInputSteer
-			if command, bound := steer.Command(); bound {
-				value.Command = &interactionSteerCommandWire{
-					Key: command.Key, Fingerprint: command.Fingerprint,
-					SessionID: command.SessionID, RunID: command.RunID, SegmentID: command.SegmentID,
-				}
+			command := steer.Command()
+			value.Command = &interactionSteerCommandWire{
+				Key: command.Key, Fingerprint: command.Fingerprint, RequestID: command.RequestID,
+				SessionID: command.SessionID, RunID: command.RunID, SegmentID: command.SegmentID,
 			}
 		}
 		values = append(values, value)
@@ -223,7 +223,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	}
 	state.toolGroups, state.handoff = wire.ToolGroups, handoff
 	if wire.RestrictedTools != nil {
-		restrictions, err := domaintool.NewRestrictions(*wire.RestrictedTools)
+		restrictions, err := domaintool.NewRestrictions(*wire.RestrictedTools, false)
 		if err != nil {
 			return interactionCheckpointState{}, fmt.Errorf("execution: captured tool restrictions: %w", err)
 		}
@@ -344,10 +344,10 @@ func (w interactionPendingInputWire) decode() (runs.AppliedUserInput, error) {
 	case w.Origin != transcript.UserInputSteer:
 		return nil, fmt.Errorf("unsupported pending input origin %q", w.Origin)
 	case w.Command == nil:
-		return runs.PrepareLocalSteer(w.ItemID, content)
+		return nil, errors.New("pending steer is missing its command")
 	}
 	binding := runs.SteerCommandBinding{
-		CommandIdentity: runs.CommandIdentity{Key: w.Command.Key, Fingerprint: w.Command.Fingerprint},
+		CommandIdentity: runs.CommandIdentity{Key: w.Command.Key, Fingerprint: w.Command.Fingerprint, RequestID: w.Command.RequestID},
 		SessionID:       w.Command.SessionID, RunID: w.Command.RunID, SegmentID: w.Command.SegmentID,
 	}
 	steer, err := binding.Prepare(content)

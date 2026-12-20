@@ -14,8 +14,22 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
+func artifactOutcomeVariants() []VariantSpec {
+	variants := []VariantSpec{
+		{Tag: string(runoutcome.Completed)},
+		{Tag: string(runoutcome.TimedOut), Required: []string{"error"}},
+		{Tag: string(runoutcome.Failed), Required: []string{"error"}},
+		{Tag: string(runoutcome.Canceled), Optional: []string{"detail"}},
+		{Tag: string(runoutcome.Lost), Required: []string{"loss"}},
+	}
+	for index := range variants {
+		variants[index].Optional = append(variants[index].Optional, "unresolvedEffects")
+	}
+	return variants
+}
+
 func registerArtifactUnions(s *Shapes) {
-	variants := runOutcomeVariants()
+	variants := artifactOutcomeVariants()
 	for i, variant := range variants {
 		switch runoutcome.Kind(variant.Tag) {
 		case runoutcome.TimedOut:
@@ -24,7 +38,7 @@ func registerArtifactUnions(s *Shapes) {
 			variants[i].AllowedValues = allowedArtifactProblemTypes(protocol.ArtifactProblemInternalError, protocol.ArtifactProblemAgentStuck, protocol.ArtifactProblemRateLimited, protocol.ArtifactProblemInvalidCredentials, protocol.ArtifactProblemTimeout, protocol.ArtifactProblemProviderUnavailable, protocol.ArtifactProblemProviderRejected, protocol.ArtifactProblemModelCallLimit)
 		}
 	}
-	s.union(UnionSpec{GoType: typeOf[protocol.ArtifactOutcome](), Variants: variants})
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.ArtifactOutcome](), Variants: variants})
 }
 
 func registerArtifactConditions(s *Shapes) {
@@ -43,7 +57,7 @@ func registerArtifactConditions(s *Shapes) {
 
 	s.constraint(ObjectConstraintSpec{
 		GoType: typeOf[protocol.ArtifactSession](),
-		Rules:  []ConditionalRule{{Required: []string{"createdAt", "updatedAt"}}},
+		Rules:  append(modelSelectionRules(), ConditionalRule{Required: []string{"createdAt", "updatedAt"}}),
 	})
 
 	s.constraint(ObjectConstraintSpec{
@@ -70,7 +84,7 @@ func artifactProblemRetryRules() []ConditionalRule {
 }
 
 func registerTrajectoryUnion(s *Shapes) {
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.TrajectoryEntry](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.TrajectoryEntryRun), Required: []string{"occurredAt", "run"}},
@@ -178,10 +192,6 @@ func registerArtifactValues(s *Shapes) {
 }
 
 func registerTrajectoryValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UsageCoverage](), Constraints: []FieldConstraint{
-		{Field: "calls", Kind: ConstraintNonNegative}, {Field: "reportedCalls", Kind: ConstraintNonNegative}, {Field: "pricedCalls", Kind: ConstraintNonNegative}, {Field: "startedCalls", Kind: ConstraintNonNegative}, {Field: "completedCalls", Kind: ConstraintNonNegative}, {Field: "failedCalls", Kind: ConstraintNonNegative}, {Field: "unknownCalls", Kind: ConstraintNonNegative},
-	}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RecordedUsage](), Constraints: []FieldConstraint{{Field: "recordedCostUsd", Kind: ConstraintNonNegative}}})
 
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListModelInvocationsRequest](), Constraints: requiredResourceIdentity("runId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListModelEndpointsRequest](), Constraints: []FieldConstraint{

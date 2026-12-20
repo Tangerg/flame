@@ -21,16 +21,16 @@ export interface DeleteV2Output {
   id: string;
 }
 
-export interface GetV1Input {
+export interface GetV2Input {
   id: string;
 }
 
-export interface GetV1Output {
+export interface GetV2Output {
   id: string;
   observedAt: string;
   period: "daily" | "weekly";
   since?: string;
-  summary: UsageSummary;
+  summary: UsageReport;
 }
 
 export interface Header {
@@ -46,64 +46,78 @@ export interface ListV2Output {
   reports: Array<Header>;
 }
 
-export interface ModelUsage {
-  cacheReadTokens?: JSONNumber;
-  cacheWriteTokens?: JSONNumber;
-  costUsd?: JSONNumber;
-  inputTokens?: JSONNumber;
-  outputTokens?: JSONNumber;
-  reasoningTokens?: JSONNumber;
+export interface Money {
+  amount: string;
+  currency: string;
+}
+
+export interface TokenUsage {
+  cacheRead?: string;
+  cacheWrite?: string;
+  completeness: UsageCompleteness;
+  cost?: Money;
+  input?: string;
+  output?: string;
+  reasoning?: string;
 }
 
 export interface UsageBucket {
+  callCount: JSONNumber;
+  cost: Array<Money>;
   coverage: UsageCoverage;
-  key: string;
-  recordedCostUsd?: JSONNumber;
-  total: ModelUsage;
+  day?: string;
+  estimated: Array<Money>;
+  model?: string;
+  origin?: string;
+  projectId?: string;
+  provider?: string;
+  sessionId?: string;
+  tokens: TokenUsage;
 }
+
+export type UsageCompleteness = "complete" | "partial" | "unknown";
 
 export interface UsageCoverage {
-  calls: JSONNumber;
-  completedCalls: JSONNumber;
-  failedCalls: JSONNumber;
-  pricedCalls: JSONNumber;
-  reportedCalls: JSONNumber;
-  startedCalls: JSONNumber;
-  unknownCalls: JSONNumber;
+  estimated: JSONNumber;
+  failed: JSONNumber;
+  missing: JSONNumber;
+  possible: JSONNumber;
+  priced: JSONNumber;
+  reported: JSONNumber;
+  settled: JSONNumber;
+  unknown: JSONNumber;
+  unpriced: JSONNumber;
 }
 
-export interface UsageSummary {
-  byDay: Array<UsageBucket>;
-  byModel: Array<UsageBucket>;
-  byOrigin: Array<UsageBucket>;
-  byProvider: Array<UsageBucket>;
-  byScope: Array<UsageBucket>;
-  coverage: UsageCoverage;
+export interface UsageReport {
+  from?: string;
+  items: Array<UsageBucket>;
+  next?: string;
   observedAt: string;
-  recordedCostUsd?: JSONNumber;
   runs: JSONNumber;
   sessions: JSONNumber;
-  since?: string;
-  total: ModelUsage;
+  totals: UsageBucket;
+  until: string;
+  zone: string;
 }
 
 export interface MethodInputs {
   "flame.usage-reports/capture.v1": CaptureV1Input;
   "flame.usage-reports/delete.v2": DeleteV2Input;
-  "flame.usage-reports/get.v1": GetV1Input;
+  "flame.usage-reports/get.v2": GetV2Input;
   "flame.usage-reports/list.v2": ListV2Input;
 }
 export interface MethodOutputs {
   "flame.usage-reports/capture.v1": CaptureV1Output;
   "flame.usage-reports/delete.v2": DeleteV2Output;
-  "flame.usage-reports/get.v1": GetV1Output;
+  "flame.usage-reports/get.v2": GetV2Output;
   "flame.usage-reports/list.v2": ListV2Output;
 }
 export const METHODS = {
   ["flame.usage-reports/capture.v1"]: { kind: "command", target: "installation" },
   ["flame.usage-reports/delete.v2"]: { kind: "command", target: "installation" },
-  ["flame.usage-reports/get.v1"]: { kind: "query", target: "installation" },
+  ["flame.usage-reports/get.v2"]: { kind: "query", target: "installation" },
   ["flame.usage-reports/list.v2"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.usage-reports.v2", ["scope"]: "installation", contract: "3795e344d36ebf73906e7eb87990c2d0c5075ae19f981311a6117d68e20dacac" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"}},\"required\":[\"period\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/capture.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/delete.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/get.v1\",\"output\":{\"$defs\":{\"protocol.ModelUsage\":{\"additionalProperties\":false,\"properties\":{\"cacheReadTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"cacheWriteTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"costUsd\":{\"type\":\"number\"},\"inputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"outputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reasoningTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"type\":\"object\"},\"protocol.UsageBucket\":{\"additionalProperties\":false,\"properties\":{\"coverage\":{\"$ref\":\"#/$defs/protocol.UsageCoverage\"},\"key\":{\"type\":\"string\"},\"recordedCostUsd\":{\"type\":\"number\"},\"total\":{\"$ref\":\"#/$defs/protocol.ModelUsage\"}},\"required\":[\"key\",\"total\",\"coverage\"],\"type\":\"object\"},\"protocol.UsageCoverage\":{\"additionalProperties\":false,\"properties\":{\"calls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"completedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"failedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pricedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reportedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"unknownCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"calls\",\"reportedCalls\",\"pricedCalls\",\"startedCalls\",\"completedCalls\",\"failedCalls\",\"unknownCalls\"],\"type\":\"object\"},\"protocol.UsageSummary\":{\"additionalProperties\":false,\"properties\":{\"byDay\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byModel\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byOrigin\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byProvider\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byScope\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"coverage\":{\"$ref\":\"#/$defs/protocol.UsageCoverage\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"recordedCostUsd\":{\"type\":\"number\"},\"runs\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"sessions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"},\"total\":{\"$ref\":\"#/$defs/protocol.ModelUsage\"}},\"required\":[\"total\",\"coverage\",\"observedAt\",\"byProvider\",\"byModel\",\"byDay\",\"byOrigin\",\"byScope\",\"sessions\",\"runs\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/protocol.UsageSummary\"}},\"required\":[\"id\",\"period\",\"observedAt\",\"summary\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/list.v2\",\"output\":{\"$defs\":{\"rpc.Header\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"reports\":{\"items\":{\"$ref\":\"#/$defs/rpc.Header\"},\"type\":\"array\"}},\"required\":[\"reports\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.usage-reports.v2\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.usage-reports.v3", ["scope"]: "installation", contract: "8d89870c2f064a4e93358cf371458d404830ca893d07866d5a36ae54f5084a8a" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"}},\"required\":[\"period\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/capture.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/delete.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/get.v2\",\"output\":{\"$defs\":{\"Money\":{\"additionalProperties\":false,\"properties\":{\"amount\":{\"type\":\"string\"},\"currency\":{\"type\":\"string\"}},\"required\":[\"amount\",\"currency\"],\"type\":\"object\"},\"TokenUsage\":{\"additionalProperties\":false,\"properties\":{\"cacheRead\":{\"type\":\"string\"},\"cacheWrite\":{\"type\":\"string\"},\"completeness\":{\"$ref\":\"#/$defs/UsageCompleteness\"},\"cost\":{\"$ref\":\"#/$defs/Money\"},\"input\":{\"type\":\"string\"},\"output\":{\"type\":\"string\"},\"reasoning\":{\"type\":\"string\"}},\"required\":[\"completeness\"],\"type\":\"object\"},\"UsageBucket\":{\"additionalProperties\":false,\"properties\":{\"callCount\":{\"minimum\":0,\"type\":\"integer\"},\"cost\":{\"items\":{\"$ref\":\"#/$defs/Money\"},\"type\":\"array\"},\"coverage\":{\"$ref\":\"#/$defs/UsageCoverage\"},\"day\":{\"type\":\"string\"},\"estimated\":{\"items\":{\"$ref\":\"#/$defs/Money\"},\"type\":\"array\"},\"model\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"tokens\":{\"$ref\":\"#/$defs/TokenUsage\"}},\"required\":[\"callCount\",\"cost\",\"coverage\",\"estimated\",\"tokens\"],\"type\":\"object\"},\"UsageCompleteness\":{\"enum\":[\"complete\",\"partial\",\"unknown\"],\"type\":\"string\"},\"UsageCoverage\":{\"additionalProperties\":false,\"properties\":{\"estimated\":{\"minimum\":0,\"type\":\"integer\"},\"failed\":{\"minimum\":0,\"type\":\"integer\"},\"missing\":{\"minimum\":0,\"type\":\"integer\"},\"possible\":{\"minimum\":0,\"type\":\"integer\"},\"priced\":{\"minimum\":0,\"type\":\"integer\"},\"reported\":{\"minimum\":0,\"type\":\"integer\"},\"settled\":{\"minimum\":0,\"type\":\"integer\"},\"unknown\":{\"minimum\":0,\"type\":\"integer\"},\"unpriced\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"estimated\",\"failed\",\"missing\",\"possible\",\"priced\",\"reported\",\"settled\",\"unknown\",\"unpriced\"],\"type\":\"object\"},\"UsageReport\":{\"additionalProperties\":false,\"properties\":{\"from\":{\"format\":\"date-time\",\"type\":\"string\"},\"items\":{\"items\":{\"$ref\":\"#/$defs/UsageBucket\"},\"type\":\"array\"},\"next\":{\"maxLength\":65536,\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"runs\":{\"minimum\":0,\"type\":\"integer\"},\"sessions\":{\"minimum\":0,\"type\":\"integer\"},\"totals\":{\"$ref\":\"#/$defs/UsageBucket\"},\"until\":{\"format\":\"date-time\",\"type\":\"string\"},\"zone\":{\"type\":\"string\"}},\"required\":[\"items\",\"observedAt\",\"runs\",\"sessions\",\"totals\",\"until\",\"zone\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/UsageReport\"}},\"required\":[\"id\",\"period\",\"observedAt\",\"summary\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/list.v2\",\"output\":{\"$defs\":{\"rpc.Header\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"reports\":{\"items\":{\"$ref\":\"#/$defs/rpc.Header\"},\"type\":\"array\"}},\"required\":[\"reports\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.usage-reports.v3\",\"scope\":\"installation\"}";

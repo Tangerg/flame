@@ -23,10 +23,10 @@ func NewScheduleStore(db framesqlite.Database) *ScheduleStore {
 	return &ScheduleStore{db: db}
 }
 
-const scheduleColumns = `id, title, instructions, cwd, project_id, provider, model, reasoning_effort, cron, time_zone, latest_fired_at, latest_session_id, latest_run_id, next_run_at, created_at, revision`
+const scheduleColumns = `id, title, instructions, cwd, workspace_id, project_id, provider, model, reasoning_effort, cron, time_zone, latest_fired_at, latest_session_id, latest_run_id, next_run_at, created_at, revision`
 
-const occurrenceColumns = `schedule_id, title, instructions, cwd, project_id, provider, model, reasoning_effort,
-	due_at, fired_at, session_id, run_id, invocation_json`
+const occurrenceColumns = `schedule_id, title, instructions, workspace_id, project_id, provider, model, reasoning_effort,
+	due_at, fired_at, invocation_json`
 
 func (s *ScheduleStore) Insert(ctx context.Context, scheduled schedule.Schedule) error {
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
@@ -38,9 +38,9 @@ func (s *ScheduleStore) Insert(ctx context.Context, scheduled schedule.Schedule)
 		}
 		snapshot := scheduled.Snapshot()
 		_, err := s.db.Executor(ctx).ExecContext(ctx,
-			`INSERT INTO schedules (id, title, instructions, cwd, project_id, provider, model, reasoning_effort, cron, time_zone, next_run_at, created_at, revision)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			snapshot.ID, snapshot.Title, snapshot.Instructions, snapshot.CWD, snapshot.ProjectID,
+			`INSERT INTO schedules (id, title, instructions, cwd, workspace_id, project_id, provider, model, reasoning_effort, cron, time_zone, next_run_at, created_at, revision)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			snapshot.ID, snapshot.Title, snapshot.Instructions, snapshot.CWD, snapshot.WorkspaceID, snapshot.ProjectID,
 			snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), snapshot.Cron, snapshot.TimeZone,
 			nullableMillis(snapshot.NextRunAt), snapshot.CreatedAt.UnixMilli(), snapshot.Revision)
 		if err != nil {
@@ -56,9 +56,9 @@ func (s *ScheduleStore) Update(ctx context.Context, replacement schedule.Replace
 		snapshot := replacement.State().Snapshot()
 		res, err := s.db.Executor(ctx).ExecContext(ctx,
 			`UPDATE schedules
-		 SET title = ?, instructions = ?, cwd = ?, project_id = ?, provider = ?, model = ?, reasoning_effort = ?, cron = ?, time_zone = ?, next_run_at = ?, revision = ?
+		 SET title = ?, instructions = ?, cwd = ?, workspace_id=?, project_id = ?, provider = ?, model = ?, reasoning_effort = ?, cron = ?, time_zone = ?, next_run_at = ?, revision = ?
 		 WHERE id = ? AND revision = ?`,
-			snapshot.Title, snapshot.Instructions, snapshot.CWD, snapshot.ProjectID,
+			snapshot.Title, snapshot.Instructions, snapshot.CWD, snapshot.WorkspaceID, snapshot.ProjectID,
 			snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), snapshot.Cron, snapshot.TimeZone,
 			nullableMillis(snapshot.NextRunAt), snapshot.Revision, snapshot.ID, expectedRevision)
 		if err != nil {
@@ -143,12 +143,12 @@ func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claime
 		}
 		_, execContextErr = s.db.Executor(ctx).ExecContext(ctx,
 			`INSERT INTO schedule_firings(
-				schedule_id, title, instructions, cwd, project_id, provider, model, reasoning_effort,
-				due_at, fired_at, session_id, run_id, invocation_json, state
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				schedule_id, title, instructions, workspace_id, project_id, provider, model, reasoning_effort,
+				due_at, fired_at, invocation_json, state
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			snapshot.ScheduleID, execution.Title, execution.Instructions,
-			execution.CWD, execution.ProjectID, execution.ModelSelection.Provider(), execution.ModelSelection.Model(), execution.ModelSelection.ReasoningEffort(),
-			snapshot.DueAt.UnixMilli(), snapshot.FiredAt.UnixMilli(), snapshot.SessionID, snapshot.RunID,
+			execution.WorkspaceID, execution.ProjectID, execution.ModelSelection.Provider(), execution.ModelSelection.Model(), execution.ModelSelection.ReasoningEffort(),
+			snapshot.DueAt.UnixMilli(), snapshot.FiredAt.UnixMilli(),
 			string(invocation), firingPending)
 		if execContextErr != nil {
 			return fmt.Errorf("sqlite: persist schedule occurrence: %w", execContextErr)
@@ -195,7 +195,7 @@ func (s *ScheduleStore) Pending(ctx context.Context, after schedule.OccurrenceKe
 	return result, err
 }
 
-func (s *ScheduleStore) recordAcceptedRun(ctx context.Context, request schedule.RunRequest) error {
+func (s *ScheduleStore) recordAcceptedRun(ctx context.Context, request schedule.RunRequest, ref schedule.RunReference) error {
 	current, err := s.Get(ctx, request.ScheduleID())
 	if errors.Is(err, schedule.ErrNotFound) {
 		return nil
@@ -203,7 +203,7 @@ func (s *ScheduleStore) recordAcceptedRun(ctx context.Context, request schedule.
 	if err != nil {
 		return err
 	}
-	next, err := current.AcceptRun(request)
+	next, err := current.AcceptRun(request, ref)
 	if err != nil {
 		return err
 	}
@@ -281,7 +281,7 @@ func scanSchedule(scan func(...any) error) (schedule.Schedule, error) {
 	var provider, model, reasoningEffort string
 	var firedMillis, nextMillis sql.NullInt64
 	var createdMillis int64
-	if err := scan(&snapshot.ID, &snapshot.Title, &snapshot.Instructions, &snapshot.CWD, &snapshot.ProjectID, &provider, &model, &reasoningEffort, &snapshot.Cron, &snapshot.TimeZone,
+	if err := scan(&snapshot.ID, &snapshot.Title, &snapshot.Instructions, &snapshot.CWD, &snapshot.WorkspaceID, &snapshot.ProjectID, &provider, &model, &reasoningEffort, &snapshot.Cron, &snapshot.TimeZone,
 		&firedMillis, &snapshot.LatestRun.SessionID, &snapshot.LatestRun.RunID, &nextMillis, &createdMillis, &snapshot.Revision); err != nil {
 		return schedule.Schedule{}, err
 	}
@@ -310,8 +310,8 @@ func scanOccurrence(scan func(...any) error) (schedule.Occurrence, error) {
 	var invocation string
 	var dueAt, firedAt int64
 	if err := scan(&snapshot.ScheduleID, &snapshot.Execution.Title, &snapshot.Execution.Instructions,
-		&snapshot.Execution.CWD, &snapshot.Execution.ProjectID, &provider, &model, &reasoningEffort,
-		&dueAt, &firedAt, &snapshot.SessionID, &snapshot.RunID, &invocation); err != nil {
+		&snapshot.Execution.WorkspaceID, &snapshot.Execution.ProjectID, &provider, &model, &reasoningEffort,
+		&dueAt, &firedAt, &invocation); err != nil {
 		return schedule.Occurrence{}, err
 	}
 	if err := json.Unmarshal([]byte(invocation), &snapshot.Invocation, json.RejectUnknownMembers(true)); err != nil {

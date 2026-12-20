@@ -1,5 +1,5 @@
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
-import { RUNTIME_SUBSCRIBE_METHOD, type FlameClient } from "@flame/runtime-client";
+import { RUNTIME_WATCH_METHOD, type FlameClient } from "@flame/runtime-client";
 import { WIRE_ENUMS } from "@flame/runtime-client/wire";
 import {
   runtimeCapability,
@@ -12,7 +12,7 @@ import {
 } from "@/features/workspace/application/workspaceEventLoop";
 import { type WorkspaceInvalidationEvent } from "@/features/workspace/domain/eventInvalidation";
 export function canSubscribeWorkspaceEvents(runtimeAccess: RuntimeAccess): boolean {
-  return runtimeSupportsStreamingMethod(runtimeAccess, RUNTIME_SUBSCRIBE_METHOD);
+  return runtimeSupportsStreamingMethod(runtimeAccess, RUNTIME_WATCH_METHOD);
 }
 
 export async function subscribeRuntimeWorkspaceEvents(
@@ -64,21 +64,25 @@ export async function resolveRuntimeWorkspaceWatch(
   const resolved = (
     await Promise.all(
       [...requested.values()].map(async ({ cwd, watchId, paths }) => {
-        const workspace = await client.workspaces.resolve(cwd ? { path: cwd } : undefined, signal);
-        if (workspace.availability !== "available") return undefined;
+        const workspace = await client.workspaces.resolve(
+          cwd ? { kind: "hostPath", path: cwd } : { kind: "default" },
+          signal,
+        );
+        if (workspace.state !== "ready" || !workspace.root.hostPath) return undefined;
+        const ref = { path: workspace.root.hostPath };
         const relativePaths = [...paths].map((path) => {
-          for (const root of [cwd, workspace.ref.path]) {
+          for (const root of [cwd, ref.path]) {
             if (root && path === root) return ".";
             if (root && path.startsWith(`${root}/`)) return path.slice(root.length + 1);
           }
           return path;
         });
-        const scope = { watchId, workspace: workspace.ref, cwd };
+        const scope = { watchId, workspace: ref, cwd };
         return {
           scope,
           watch: {
             watchId,
-            workspace: workspace.ref,
+            workspace: ref,
             ...(relativePaths.length ? { paths: relativePaths } : {}),
           },
         };

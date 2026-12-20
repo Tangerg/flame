@@ -141,6 +141,15 @@ func continuationAnswers(cut interactionHandoff, inspection scoperun.TreeInspect
 			return nil, err
 		}
 		if wait, pending := waits[answer.RequestID]; pending {
+			if original := answer.Approval; original != nil {
+				captured, err := runinput.DecodePrompt(wait.Question.JSON())
+				if err != nil {
+					return nil, fmt.Errorf("%w: approval prompt: %w", runs.ErrExecutorStateLost, err)
+				}
+				if approval, ok := captured.(runs.ApprovalPrompt); !ok || approval != *original {
+					return nil, fmt.Errorf("%w: approval differs from its captured Tool invocation", runs.ErrExecutorStateLost)
+				}
+			}
 			if err := wait.Admits(payload); err != nil {
 				return nil, fmt.Errorf("%w: %w", runs.ErrInvalidInterruptResponse, err)
 			}

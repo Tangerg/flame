@@ -11,7 +11,7 @@ const (
 	GateDeny   GateAction = "deny"
 )
 
-func GateFor(cls tool.SafetyClass, mode Mode) GateAction {
+func GateFor(cls tool.SafetyClass, mode Mode, reviewable bool) GateAction {
 	if mode == ModeYolo || cls == tool.SafetyClassSafe {
 		return GatePass
 	}
@@ -21,7 +21,7 @@ func GateFor(cls tool.SafetyClass, mode Mode) GateAction {
 	case ModeSafe:
 		return GatePrompt
 	case ModeAuto:
-		if cls == tool.SafetyClassWrite || cls == tool.SafetyClassExec {
+		if reviewable && (cls == tool.SafetyClassWrite || cls == tool.SafetyClassExec) {
 			return GateReview
 		}
 		return GatePrompt

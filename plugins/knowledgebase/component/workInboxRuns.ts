@@ -1,6 +1,6 @@
 import { failureText, type ComponentContext } from "@flame/component-sdk";
 import { asSessionId, RpcError } from "@flame/runtime-client";
-import type { PendingInterruptSet, RunRef } from "@flame/runtime-client/wire";
+import type { PendingInterruptSet, Run } from "@flame/runtime-client/wire";
 
 export function runAttention(status: string, outcome?: string) {
   if (status === "waiting") return "inboxWaiting";
@@ -14,10 +14,10 @@ export function runAttention(status: string, outcome?: string) {
   }
 }
 
-export function workInboxAttention(run: RunRef) {
-  return run.outcome?.unresolvedEffects?.length
+export function workInboxAttention(run: Run) {
+  return run.outcome?.unresolved.length
     ? "inboxUnconfirmed"
-    : runAttention(run.status, run.outcome?.type);
+    : runAttention(run.status, run.outcome?.kind);
 }
 
 export async function readWorkInboxRuns(
@@ -29,7 +29,7 @@ export async function readWorkInboxRuns(
 ) {
   const pending: PendingInterruptSet[] = [];
   const issues: {
-    run: RunRef;
+    run: Run;
     state: NonNullable<ReturnType<typeof workInboxAttention>>;
   }[] = [];
   const checked = await Promise.allSettled([
@@ -37,7 +37,7 @@ export async function readWorkInboxRuns(
       pending.push(group);
     }),
     runtime.runs
-      .list({ statuses: ["finished"] }, signal)
+      .list({ status: ["finished"] }, signal)
       .autoPagingEach((run) => {
         const state = workInboxAttention(run);
         if (state) issues.push({ run, state });
@@ -58,7 +58,8 @@ export async function readWorkInboxRuns(
   for (const id of sessionIds) {
     try {
       const session = await runtime.sessions.get(asSessionId(id), signal);
-      if (session.title) titles.set(id, session.title);
+      if (session.card.session.title)
+        titles.set(id, session.card.session.title);
     } catch (error) {
       signal.throwIfAborted();
       if (!(

@@ -1,6 +1,6 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.usage-reports.v2",
+  "reference": "flame.usage-reports.v3",
   "composition": "collection",
   "scope": "installation",
   "methods": [
@@ -13,21 +13,47 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "period": { "enum": ["daily", "weekly"], "type": "string" }
+          "period": {
+            "enum": [
+              "daily",
+              "weekly"
+            ],
+            "type": "string"
+          }
         },
-        "required": ["period"],
+        "required": [
+          "period"
+        ],
         "type": "object"
       },
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string" },
-          "observedAt": { "format": "date-time", "type": "string" },
-          "period": { "enum": ["daily", "weekly"], "type": "string" },
-          "since": { "format": "date-time", "type": "string" }
+          "id": {
+            "type": "string"
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "period": {
+            "enum": [
+              "daily",
+              "weekly"
+            ],
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          }
         },
-        "required": ["id", "period", "observedAt"],
+        "required": [
+          "id",
+          "period",
+          "observedAt"
+        ],
         "type": "object"
       }
     },
@@ -40,23 +66,35 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "id": { "maxLength": 64, "minLength": 64, "type": "string" }
+          "id": {
+            "maxLength": 64,
+            "minLength": 64,
+            "type": "string"
+          }
         },
-        "required": ["id"],
+        "required": [
+          "id"
+        ],
         "type": "object"
       },
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "id": { "maxLength": 64, "minLength": 64, "type": "string" }
+          "id": {
+            "maxLength": 64,
+            "minLength": 64,
+            "type": "string"
+          }
         },
-        "required": ["id"],
+        "required": [
+          "id"
+        ],
         "type": "object"
       }
     },
     {
-      "name": "flame.usage-reports/get.v1",
+      "name": "flame.usage-reports/get.v2",
       "kind": "query",
       "target": "installation",
       "description": "Read one saved core report verbatim, preserving missing usage, unknown prices and recorded zeros.",
@@ -64,227 +102,263 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "id": { "maxLength": 64, "minLength": 64, "type": "string" }
+          "id": {
+            "maxLength": 64,
+            "minLength": 64,
+            "type": "string"
+          }
         },
-        "required": ["id"],
+        "required": [
+          "id"
+        ],
         "type": "object"
       },
       "output": {
-        "$defs": {
-          "protocol.ModelUsage": {
-            "additionalProperties": false,
-            "properties": {
-              "cacheReadTokens": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "cacheWriteTokens": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "costUsd": { "type": "number" },
-              "inputTokens": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "outputTokens": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "reasoningTokens": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              }
-            },
-            "type": "object"
-          },
-          "protocol.UsageBucket": {
-            "additionalProperties": false,
-            "properties": {
-              "coverage": { "$ref": "#/$defs/protocol.UsageCoverage" },
-              "key": { "type": "string" },
-              "recordedCostUsd": { "type": "number" },
-              "total": { "$ref": "#/$defs/protocol.ModelUsage" }
-            },
-            "required": ["key", "total", "coverage"],
-            "type": "object"
-          },
-          "protocol.UsageCoverage": {
-            "additionalProperties": false,
-            "properties": {
-              "calls": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "completedCalls": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "failedCalls": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "pricedCalls": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "reportedCalls": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "startedCalls": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "unknownCalls": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              }
-            },
-            "required": [
-              "calls",
-              "reportedCalls",
-              "pricedCalls",
-              "startedCalls",
-              "completedCalls",
-              "failedCalls",
-              "unknownCalls"
-            ],
-            "type": "object"
-          },
-          "protocol.UsageSummary": {
-            "additionalProperties": false,
-            "properties": {
-              "byDay": {
-                "items": { "$ref": "#/$defs/protocol.UsageBucket" },
-                "type": "array"
-              },
-              "byModel": {
-                "items": { "$ref": "#/$defs/protocol.UsageBucket" },
-                "type": "array"
-              },
-              "byOrigin": {
-                "items": { "$ref": "#/$defs/protocol.UsageBucket" },
-                "type": "array"
-              },
-              "byProvider": {
-                "items": { "$ref": "#/$defs/protocol.UsageBucket" },
-                "type": "array"
-              },
-              "byScope": {
-                "items": { "$ref": "#/$defs/protocol.UsageBucket" },
-                "type": "array"
-              },
-              "coverage": { "$ref": "#/$defs/protocol.UsageCoverage" },
-              "observedAt": { "format": "date-time", "type": "string" },
-              "recordedCostUsd": { "type": "number" },
-              "runs": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "sessions": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "since": { "format": "date-time", "type": "string" },
-              "total": { "$ref": "#/$defs/protocol.ModelUsage" }
-            },
-            "required": [
-              "total",
-              "coverage",
-              "observedAt",
-              "byProvider",
-              "byModel",
-              "byDay",
-              "byOrigin",
-              "byScope",
-              "sessions",
-              "runs"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string" },
-          "observedAt": { "format": "date-time", "type": "string" },
-          "period": { "enum": ["daily", "weekly"], "type": "string" },
-          "since": { "format": "date-time", "type": "string" },
-          "summary": { "$ref": "#/$defs/protocol.UsageSummary" }
+          "id": {
+            "type": "string"
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "period": {
+            "enum": [
+              "daily",
+              "weekly"
+            ],
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/$defs/UsageReport"
+          }
         },
-        "required": ["id", "period", "observedAt", "summary"],
-        "type": "object"
+        "required": [
+          "id",
+          "period",
+          "observedAt",
+          "summary"
+        ],
+        "type": "object",
+        "$defs": {
+          "UsageReport": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/UsageBucket"
+                }
+              },
+              "next": {
+                "type": "string",
+                "maxLength": 65536
+              },
+              "observedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "runs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sessions": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "totals": {
+                "$ref": "#/$defs/UsageBucket"
+              },
+              "until": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "zone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "items",
+              "observedAt",
+              "runs",
+              "sessions",
+              "totals",
+              "until",
+              "zone"
+            ],
+            "additionalProperties": false
+          },
+          "UsageBucket": {
+            "type": "object",
+            "properties": {
+              "callCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cost": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Money"
+                }
+              },
+              "coverage": {
+                "$ref": "#/$defs/UsageCoverage"
+              },
+              "day": {
+                "type": "string"
+              },
+              "estimated": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Money"
+                }
+              },
+              "model": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "tokens": {
+                "$ref": "#/$defs/TokenUsage"
+              }
+            },
+            "required": [
+              "callCount",
+              "cost",
+              "coverage",
+              "estimated",
+              "tokens"
+            ],
+            "additionalProperties": false
+          },
+          "Money": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "currency"
+            ],
+            "additionalProperties": false
+          },
+          "UsageCoverage": {
+            "type": "object",
+            "properties": {
+              "estimated": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "missing": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "possible": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "priced": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reported": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "settled": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unpriced": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "estimated",
+              "failed",
+              "missing",
+              "possible",
+              "priced",
+              "reported",
+              "settled",
+              "unknown",
+              "unpriced"
+            ],
+            "additionalProperties": false
+          },
+          "TokenUsage": {
+            "type": "object",
+            "properties": {
+              "cacheRead": {
+                "type": "string"
+              },
+              "cacheWrite": {
+                "type": "string"
+              },
+              "completeness": {
+                "$ref": "#/$defs/UsageCompleteness"
+              },
+              "cost": {
+                "$ref": "#/$defs/Money"
+              },
+              "input": {
+                "type": "string"
+              },
+              "output": {
+                "type": "string"
+              },
+              "reasoning": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "completeness"
+            ],
+            "additionalProperties": false
+          },
+          "UsageCompleteness": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial",
+              "unknown"
+            ]
+          }
+        }
       }
     },
     {
@@ -303,12 +377,30 @@
           "rpc.Header": {
             "additionalProperties": false,
             "properties": {
-              "id": { "type": "string" },
-              "observedAt": { "format": "date-time", "type": "string" },
-              "period": { "enum": ["daily", "weekly"], "type": "string" },
-              "since": { "format": "date-time", "type": "string" }
+              "id": {
+                "type": "string"
+              },
+              "observedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "period": {
+                "enum": [
+                  "daily",
+                  "weekly"
+                ],
+                "type": "string"
+              },
+              "since": {
+                "format": "date-time",
+                "type": "string"
+              }
             },
-            "required": ["id", "period", "observedAt"],
+            "required": [
+              "id",
+              "period",
+              "observedAt"
+            ],
             "type": "object"
           }
         },
@@ -316,11 +408,15 @@
         "additionalProperties": false,
         "properties": {
           "reports": {
-            "items": { "$ref": "#/$defs/rpc.Header" },
+            "items": {
+              "$ref": "#/$defs/rpc.Header"
+            },
             "type": "array"
           }
         },
-        "required": ["reports"],
+        "required": [
+          "reports"
+        ],
         "type": "object"
       }
     }

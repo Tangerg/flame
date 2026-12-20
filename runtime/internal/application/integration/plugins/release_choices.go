@@ -16,11 +16,15 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func (c *Coordinator) Stage(ctx context.Context, id identity.InstallationID, source string, reply operation.Reply[plugin.StagedRelease]) (err error) {
+func (c *Coordinator) Stage(ctx context.Context, id identity.InstallationID, source string, reply operation.Reply[plugin.StagedRelease]) error {
 	candidate, err := c.packages.Materialize(ctx, source)
 	if err != nil {
 		return fmt.Errorf("plugins: materialize package: %w", err)
 	}
+	return c.stageCandidate(ctx, id, candidate, nil, reply)
+}
+
+func (c *Coordinator) stageCandidate(ctx context.Context, id identity.InstallationID, candidate Candidate, tracking *plugin.Snapshot, reply operation.Reply[plugin.StagedRelease]) (err error) {
 	defer finishCandidate(ctx, candidate, id, &err)
 	release := candidate.Release()
 	var previous *plugin.Release
@@ -28,6 +32,12 @@ func (c *Coordinator) Stage(ctx context.Context, id identity.InstallationID, sou
 		snapshot, err := c.installationSnapshot(tx, id)
 		if err != nil {
 			return err
+		}
+		// A download has no claim on the slot. Recheck the authority that
+		// started it and leave a concurrently staged candidate untouched.
+		if tracking != nil && (snapshot.FollowCatalog != tracking.FollowCatalog ||
+			snapshot.Selected.Digest() != tracking.Selected.Digest() || snapshot.Staged != nil) {
+			return plugin.ErrStale
 		}
 		staged, err := snapshot.Installation.Stage(snapshot.Selected, release)
 		if err != nil {
@@ -65,40 +75,26 @@ func (c *Coordinator) Select(ctx context.Context, id identity.InstallationID, di
 	if err != nil {
 		return err
 	}
-	return c.selectRelease(ctx, before, staged, releaseChange{settle: func(tx context.Context) error {
-		return reply(tx, func(tx context.Context) (framevalue.Digest, error) {
-			return digest, c.store.SaveReleaseTracking(tx, id, "")
-		})
-	}})
-}
-
-// releaseChange is what a caller adds to a release or configuration commit
-// inside its transaction: prepare runs before the projection, settle after.
-type releaseChange struct {
-	prepare func(context.Context) error
-	settle  func(context.Context) error
-}
-
-func (c *Coordinator) selectRelease(ctx context.Context, before plugin.Snapshot, staged plugin.StagedRelease, change releaseChange) error {
 	installation, err := before.Installation.Select(before.Selected, staged)
 	if err != nil {
 		return err
 	}
-	return c.commitReleaseChange(ctx, before, installation, staged.Release(), change)
+	return c.commitReleaseChange(ctx, before, installation, staged.Release(), func(tx context.Context) error {
+		return reply(tx, func(tx context.Context) (framevalue.Digest, error) {
+			return digest, c.store.SaveReleaseTracking(tx, id, "")
+		})
+	})
 }
 
-func (c *Coordinator) commitReleaseChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, selected plugin.Release, caller releaseChange) error {
+func (c *Coordinator) commitReleaseChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, selected plugin.Release, settle func(context.Context) error) error {
 	id, digest := installation.ID(), selected.Digest()
 	var released []framevalue.Digest
-	intent := InstallationIntent{prepare: caller.prepare, settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
+	intent := InstallationIntent{settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.After == nil || change.After.ID != id.Host() || change.After.Release != digest {
 			return plugin.ErrStale
 		}
 		released = removed
-		if caller.settle != nil {
-			return caller.settle(tx)
-		}
-		return nil
+		return settle(tx)
 	}}
 	reconcile, err := c.commitInstallationChange(ctx, before, installation, selected, intent)
 	if framehost.InstallationConclusion(err) != framehost.Committed {

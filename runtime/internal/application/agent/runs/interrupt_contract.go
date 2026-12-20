@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/scope/jsonschema"
 	"slices"
 	"strings"
 
@@ -23,6 +26,7 @@ type ApprovalPrompt struct {
 	Title             string
 	QualifiedName     bool
 	SourceFingerprint framevalue.Digest
+	InputSchema       string
 	CallID            string
 	Arguments         string
 	SafetyClass       tool.SafetyClass
@@ -30,6 +34,7 @@ type ApprovalPrompt struct {
 }
 
 type QuestionPrompt struct {
+	Review    *plan.Review
 	ToolName  string
 	Arguments string
 	Fields    []transcript.QuestionField
@@ -62,6 +67,7 @@ func (a ApprovalPrompt) clone() Interrupt { return a }
 
 func (q QuestionPrompt) clone() Interrupt {
 	q.Fields = q.question().Fields
+	q.Review = q.Review.Clone()
 	return q
 }
 
@@ -74,6 +80,9 @@ func (a ApprovalPrompt) Validate() error {
 	}
 	if err := ValidateInvocation(a.CallID); err != nil {
 		return fmt.Errorf("runs: approval: %w", err)
+	}
+	if a.InputSchema == "" {
+		return errors.New("runs: approval schema is required")
 	}
 	if err := validateArguments(a.Arguments); err != nil {
 		return fmt.Errorf("runs: approval arguments: %w", err)
@@ -94,6 +103,9 @@ func (q QuestionPrompt) Validate() error {
 	if err := validateArguments(q.Arguments); err != nil {
 		return fmt.Errorf("runs: question arguments: %w", err)
 	}
+	if q.Review != nil && q.Review.Decision != nil {
+		return errors.New("runs: question prompt is already resolved")
+	}
 	if err := q.question().Validate(); err != nil {
 		return fmt.Errorf("runs: question: %w", err)
 	}
@@ -105,7 +117,7 @@ func (q QuestionPrompt) question() transcript.Question {
 	for index := range fields {
 		fields[index].Options = slices.Clone(fields[index].Options)
 	}
-	return transcript.Question{Fields: fields}
+	return transcript.Question{Fields: fields, Review: q.Review.Clone()}
 }
 
 func validateArguments(arguments string) error {
@@ -114,4 +126,35 @@ func validateArguments(arguments string) error {
 	}
 	_, err := tool.ParseArguments(arguments)
 	return err
+}
+
+func (a ApprovalPrompt) EffectiveArguments(edited string) (tool.Arguments, error) {
+	raw := a.Arguments
+	if edited != "" {
+		raw = edited
+	}
+	arguments, err := tool.ParseArguments(raw)
+	if err != nil {
+		return tool.Arguments{}, fmt.Errorf("%w: %w", ErrInvalidInterruptResponse, err)
+	}
+	if edited != "" {
+		if err := a.validateEdits(arguments); err != nil {
+			return tool.Arguments{}, err
+		}
+	}
+	schema, err := jsonschema.Parse([]byte(a.InputSchema))
+	if err != nil {
+		return tool.Arguments{}, fmt.Errorf("%w: approval input schema: %w", ErrExecutorStateLost, err)
+	}
+	if err := schema.Validate([]byte(arguments.Canonical())); err != nil {
+		return tool.Arguments{}, fmt.Errorf("%w: effective arguments do not satisfy the captured tool schema: %w", ErrInvalidInterruptResponse, err)
+	}
+	if _, err := a.Tool.ApprovalSubject(arguments); err != nil {
+		return tool.Arguments{}, fmt.Errorf("%w: %w", ErrInvalidInterruptResponse, err)
+	}
+	return arguments, nil
+}
+
+func (a ApprovalPrompt) Remember(sessionID identity.SessionID, workspaceID string, effective tool.Arguments, scope approval.Scope, decision approval.Decision) approval.RememberRequest {
+	return approval.RememberRequest{Scope: scope, SessionID: sessionID, WorkspaceID: workspaceID, Tool: a.Tool, SourceFingerprint: a.SourceFingerprint, Decision: decision, Arguments: effective}
 }

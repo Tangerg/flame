@@ -70,7 +70,7 @@ func (l *sessionLifecycle) RenameSession(title string) {
 	l.runSessionChange("renaming session", editSession,
 		func(ctx context.Context) (conversation.Session, error) {
 			return l.runtime.UpdateSession(ctx, conversation.UpdateSession{
-				SessionID: target.ID, Title: &title, ExpectedRevision: target.Revision,
+				SessionID: target.ID, Title: &title, Version: target.Version,
 			})
 		},
 		func(updated conversation.Session) error {

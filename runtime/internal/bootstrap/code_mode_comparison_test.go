@@ -44,7 +44,9 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 			APIKey:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &key},
 		}, "comparison-"+name)
 	}
-	r.must(delivery.ModelsSetEmbeddingRole, protocol.EmbeddingRole{Provider: "openai", Model: "text-embedding-3-small"}, "comparison-embedding")
+	if _, err := selectModelRole(r.t.Context(), r.Endpoint(), protocol.RoleEmbedding, protocol.ModelChoice{Provider: "openai", Model: "text-embedding-3-small"}, "comparison-embedding"); err != nil {
+		r.t.Fatal(err)
+	}
 	kb := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
 	read := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: kb.ID}, Name: "knowledgebase"}
 	for _, tool := range r.poMCPTools(read, func(tools []protocol.MCPTool) bool {
@@ -83,12 +85,12 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		provider.mu.Lock()
 		provider.variant = variant
 		provider.mu.Unlock()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Compare sources", Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "compare-session-"+key).(*protocol.Session)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Compare sources", WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}, "compare-session-"+key).(*protocol.SessionInfo)
 		startedAt := time.Now()
 		runID := r.runText(session.ID, "Read records.csv and page 1 of the archived events. Count unique P1 IDs and return coverage and the greatest exact ID.", "compare-run-"+key)
 		durations = append(durations, time.Since(startedAt))
-		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-		if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
+		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+		if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("%s Read Run failed: %+v", key, run.Outcome)
 		}
 		if variant == 1 {
@@ -106,12 +108,12 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		t.Fatalf("model-visible data did not shrink: %+v bytes", dataBytes)
 	}
 	t.Logf("same task and coverage 2/2, unique P1=60, greatest exact ID=%s; model-visible read results %d → %d UTF-8 bytes; total chat request bodies %d → %d bytes; elapsed %s → %s", want.Greatest, dataBytes[0], dataBytes[1], requestBytes[0], requestBytes[1], durations[0], durations[1])
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: scriptRun}}, "").(*protocol.ListItemsResponse)
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, scriptRun).SessionKey, RunID: scriptRun, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	for _, item := range items.Data {
-		if item.Tool == nil || item.Tool.Name != string(builtin.RunScript) {
+		if item.Body.Tool == nil || item.Body.Tool.Name != string(builtin.RunScript) {
 			continue
 		}
-		encoded, err := json.Marshal(item.Tool.Result)
+		encoded, err := json.Marshal(item.Body.Structured)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -97,29 +97,26 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 	}
 	assertPresentation(installed.Selected)
 
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Summary"}, "summary").(*protocol.Session)
-	run, events, err := r.api.StartRun(protocolLifecycleContext(t.Context()), protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Show a summary without any actions."}},
-	})
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Summary"}, "summary").(*protocol.SessionInfo)
+	run, events, err := r.api.startObserved(protocolLifecycleContext(t.Context()), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Show a summary without any actions."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "the inline summary")
+	awaitBoundary(t, events, "the inline summary")
 	r = reopenPluginRuntime(t, r, &cfg)
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: run.RunID}}, "").(*protocol.ListItemsResponse)
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: run.SessionKey, RunID: run.RunID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	var result struct {
 		Title      string `json:"title"`
 		Messages   []any  `json:"messages"`
 		Operations []any  `json:"operations"`
 	}
 	for _, item := range items.Data {
-		if item.Tool != nil && item.Tool.Name == "genui_present" {
-			source := item.Tool.Source
-			if source == nil || source.Ref.Type != protocol.ToolRefMCP || source.Ref.Server == nil ||
-				source.Ref.Server.Origin.InstallationID != installed.ID || source.Ref.Server.Name != "genui" || source.Ref.Name != "present" {
+		if item.Body.Tool != nil && item.Body.Tool.Name == "present" {
+			source := item.Body.Tool
+			if source == nil || source.Origin != protocol.ToolMCP || source.ServerID != "installation:"+installed.ID+":genui" || source.Fingerprint == "" || source.Name != "present" {
 				t.Fatalf("restored presentation lost its producer: %+v", source)
 			}
-			if err := json.Unmarshal(item.Tool.Result, &result); err != nil {
+			if err := json.Unmarshal(item.Body.Structured, &result); err != nil {
 				t.Fatal(err)
 			}
 		}

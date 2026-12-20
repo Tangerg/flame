@@ -1,0 +1,65 @@
+{
+  "items": [
+    {
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-5",
+      "callCount": 7,
+      "tokens": {
+        "input": "125000",
+        "output": "42000",
+        "cacheRead": "60000",
+        "completeness": "complete"
+      },
+      "cost": [],
+      "estimated": [
+        {
+          "currency": "USD",
+          "amount": "1.2345"
+        }
+      ],
+      "coverage": {
+        "possible": 7,
+        "settled": 7,
+        "failed": 0,
+        "unknown": 0,
+        "reported": 7,
+        "missing": 0,
+        "priced": 0,
+        "estimated": 7,
+        "unpriced": 0
+      }
+    }
+  ],
+  "until": "2026-10-15T00:00:00Z",
+  "zone": "UTC",
+  "totals": {
+    "callCount": 7,
+    "tokens": {
+      "input": "125000",
+      "output": "42000",
+      "cacheRead": "60000",
+      "completeness": "complete"
+    },
+    "cost": [],
+    "estimated": [
+      {
+        "currency": "USD",
+        "amount": "1.2345"
+      }
+    ],
+    "coverage": {
+      "possible": 7,
+      "settled": 7,
+      "failed": 0,
+      "unknown": 0,
+      "reported": 7,
+      "missing": 0,
+      "priced": 0,
+      "estimated": 7,
+      "unpriced": 0
+    }
+  },
+  "sessions": 1,
+  "runs": 1,
+  "observedAt": "2026-10-15T00:00:00Z"
+}

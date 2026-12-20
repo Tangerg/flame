@@ -94,19 +94,6 @@ func (i IdempotencyPolicy) OwnsOutcome() bool {
 	return i == idempotencyOwnerPlugin || i == IdempotencyOwnerRun
 }
 
-func (i IdempotencyPolicy) requiresCallerKey() bool {
-	return i == idempotencyRequiredReplayResponse || i == idempotencyOwnerPlugin || i == IdempotencyOwnerRun
-}
-
-type ReplayCursorPolicy string
-
-const (
-	replayCursorNone ReplayCursorPolicy = "none"
-	ReplayCursorRun  ReplayCursorPolicy = "run"
-)
-
-func (r ReplayCursorPolicy) Valid() bool { return r == replayCursorNone || r == ReplayCursorRun }
-
 type PaginationKind string
 
 const (
@@ -159,9 +146,8 @@ type MethodMeta struct {
 	Kind      MethodKind
 	Operation OperationKind
 
-	Idempotency  IdempotencyPolicy
-	ReplayCursor ReplayCursorPolicy
-	Pagination   PaginationKind
+	Idempotency IdempotencyPolicy
+	Pagination  PaginationKind
 
 	Errors []string
 
@@ -243,17 +229,6 @@ func (m MethodMeta) validateIdentity() error {
 	if !m.Idempotency.Valid() {
 		return fmt.Errorf("%s: invalid idempotency policy %q", m.Name, m.Idempotency)
 	}
-	switch m.ReplayCursor {
-	case replayCursorNone, ReplayCursorRun:
-	default:
-		return fmt.Errorf(
-			"%s: invalid replay cursor policy %s; expected %s or %s",
-			m.Name,
-			m.ReplayCursor,
-			replayCursorNone,
-			ReplayCursorRun,
-		)
-	}
 	switch m.Pagination {
 	case paginationNone, paginationCursor:
 	default:
@@ -277,11 +252,21 @@ func (m MethodMeta) validateProblems() error {
 	return nil
 }
 
+// A run command acknowledges durable admission before delivering observations.
+// A streaming plugin can only provide its outcome in the terminal frame.
+func (m MethodMeta) ReturnsDecision() bool {
+	return m.Idempotency.Replays() && m.Kind == kindUnary
+}
+
+func (m MethodMeta) RequiresCommand() bool {
+	return m.Operation == OperationCommand && m.Idempotency.Replays()
+}
+
 func (m MethodMeta) validateOperationPolicy() error {
 	if m.Pagination == paginationCursor && m.Operation != OperationQuery {
 		return fmt.Errorf("%s: only a query may return a cursor page", m.Name)
 	}
-	return errors.Join(m.validateMaterializes(), m.validateIdempotency(), m.validateReplayCursor())
+	return errors.Join(m.validateMaterializes(), m.validateIdempotency())
 }
 
 func (m MethodMeta) validateMaterializes() error {
@@ -326,13 +311,6 @@ func (m MethodMeta) validateIdempotency() error {
 	return nil
 }
 
-func (m MethodMeta) validateReplayCursor() error {
-	if m.ReplayCursor == ReplayCursorRun && m.Operation != OperationSubscription {
-		return fmt.Errorf("%s: only a subscription may accept a run replay cursor", m.Name)
-	}
-	return nil
-}
-
 func (m MethodMeta) validateShapes() error {
 	if m.Params == nil {
 		return fmt.Errorf("%s: params type is required — a method with no schema cannot be published", m.Name)
@@ -354,9 +332,6 @@ func (m MethodMeta) validateShapes() error {
 	}
 	if (m.Kind == KindStream) != (m.Event != nil) {
 		return fmt.Errorf("%s: a stream declares its event type and only a stream has one", m.Name)
-	}
-	if m.ReplayCursor == ReplayCursorRun && m.Event != reflect.TypeFor[protocol.RunEvent]() {
-		return fmt.Errorf("%s: a run replay cursor requires RunEvent stream frames", m.Name)
 	}
 	if m.ResultNullable && (m.Result == nil || m.Result.Kind() != reflect.Pointer) {
 		return fmt.Errorf("%s: a nullable result needs a pointer to be nil", m.Name)
@@ -405,7 +380,7 @@ func (m MethodMeta) validateCapabilityRules() error {
 	if len(m.CapabilityRules) > 0 &&
 		slices.Contains(m.Errors, protocol.ErrCapabilityNotNeg.Error()) {
 		return fmt.Errorf(
-			"%s: capability_not_negotiated is derived from capability rules and must not be declared twice",
+			"%s: capability_unavailable is derived from capability rules and must not be declared twice",
 			m.Name,
 		)
 	}
@@ -417,13 +392,6 @@ func (i IdempotencyPolicy) String() string {
 		return fmt.Sprintf("IdempotencyPolicy(%q)", string(i))
 	}
 	return string(i)
-}
-
-func (r ReplayCursorPolicy) String() string {
-	if !r.Valid() {
-		return fmt.Sprintf("ReplayCursorPolicy(%q)", string(r))
-	}
-	return string(r)
 }
 
 func (p PaginationKind) String() string {
@@ -456,7 +424,7 @@ func ValidateFieldCondition(owner string, shape reflect.Type, condition FieldCon
 				owner, condition.Field, condition.Operator, condition.Value,
 			)
 		}
-		if condition.Operator == OperatorTrue && leaf.Type.Kind() != reflect.Bool {
+		if condition.Operator == OperatorTrue && leaf.Type.Kind() != reflect.Bool && leaf.Type != reflect.TypeFor[*bool]() {
 			return fmt.Errorf(
 				"%s condition field %q: operator %s requires a boolean field, got %s",
 				owner, condition.Field, condition.Operator, leaf.Type,

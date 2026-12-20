@@ -8,8 +8,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
   const fixture = useRuntimeFixture("goals", { packages: ["goals", "providers"] });
 
   it("fences every Goal mutation to the incarnation observed by its caller", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const other = fixture.createSharedClient();
     const oldGate = createProviderGate("E2E_ORIGINAL_GOAL_TARGET");
     const newGate = createProviderGate("E2E_REPLACEMENT_GOAL_TARGET");
@@ -26,7 +26,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       const objective = "E2E_REPLACEMENT_GOAL_TARGET a different goal by another client.";
       fixture.providerGate = newGate;
       const isGoalConflict = (error: unknown) =>
-        error instanceof RpcError && error.data.type === "revision_conflict";
+        error instanceof RpcError && error.data.type === "version_conflict";
       await expect(other.goals.start({ sessionId, objective })).rejects.toSatisfy(isGoalConflict);
       const replacement = await other.goals.start({
         sessionId,
@@ -68,7 +68,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       const remaining = await other.goals.get(sessionId);
       if (remaining) await other.goals.clear(remaining);
       await other.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30_000);
 
@@ -77,10 +77,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     fixture.providerGate = gate;
     try {
       const session = await fixture.client.sessions.create({
-        workspace: { path: fixture.root },
+        workspaceId: fixture.workspaceId,
         title: "HTTP goal settlement lifecycle",
       });
-      const sessionId = asSessionId(session.id);
+      const sessionId = asSessionId(session.card.session.id);
       const waitForGoal = await watchGoal(fixture.client, sessionId);
 
       await expect(
@@ -94,7 +94,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       await within(gate.arrived.promise, "the post-outcome model request");
       const completing = await waitForGoal("completing");
       expect(completing).toMatchObject({
-        sessionId: session.id,
+        sessionId: session.card.session.id,
         status: "completing",
       });
       expect(completing).not.toHaveProperty("reason");
@@ -103,11 +103,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       fixture.providerGate = undefined;
       await waitForGoal(null);
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
-        data: [
+        items: [
           expect.objectContaining({
             sessionId,
             status: "finished",
-            outcome: { type: "completed" },
+            outcome: { kind: "completed" },
           }),
         ],
       });
@@ -119,51 +119,51 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
 
   it("parks and resumes a goal run through the negotiated HITL capability", async () => {
     const session = await fixture.client.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "HTTP goal HITL lifecycle",
     });
-    const sessionId = asSessionId(session.id);
+    const sessionId = asSessionId(session.card.session.id);
     const waitForGoal = await watchGoal(fixture.client, sessionId);
     const started = await fixture.client.goals.start({
       sessionId,
       objective: "E2E_HITL E2E_GOAL_AFTER_INPUT ask for input, then complete the goal.",
     });
     expect(started).toMatchObject({
-      sessionId: session.id,
+      sessionId: session.card.session.id,
       status: "active",
       used: { runs: 0 },
     });
 
     const current = await waitForGoal("paused");
     expect(current).toMatchObject({
-      sessionId: session.id,
+      sessionId: session.card.session.id,
       status: "paused",
       reason: { code: "awaitingInput" },
       used: { runs: 0 },
     });
 
     const runs = await fixture.client.runs.list({ sessionId });
-    expect(runs.data).toEqual([
+    expect(runs.items).toEqual([
       expect.objectContaining({
-        sessionId: session.id,
+        sessionId: session.card.session.id,
         status: "waiting",
       }),
     ]);
-    const ownedRun = runs.data[0];
+    const ownedRun = runs.items[0];
     if (!ownedRun) throw new Error("goal-owned waiting run disappeared");
     const runId = asRunId(ownedRun.id);
     const pending = await fixture.client.interrupts.list({ rootRunId: runId });
-    const question = pending.data[0]?.interrupts[0];
+    const question = pending.items[0]?.interrupts[0];
     if (!question || question.type !== "question") {
       throw new Error("goal-owned run did not persist its question interrupt");
     }
 
     await expect(fixture.client.goals.resume(started)).resolves.toMatchObject({
-      sessionId: session.id,
+      sessionId: session.card.session.id,
       status: "active",
     });
 
-    const resumed = await fixture.client.runs.resume({
+    const resumed = await fixture.client.runs.respond({
       runId,
       responses: [
         {
@@ -182,15 +182,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     ]);
     expect(resumeEvents.at(-1)?.event).toMatchObject({
       type: "segment.finished",
-      run: { status: "finished", outcome: { type: "completed" } },
+      run: { status: "finished", outcome: { kind: "completed" } },
     });
     await expect(fixture.client.interrupts.list({ rootRunId: runId })).resolves.toMatchObject({
-      data: [],
+      items: [],
     });
     await expect(
       fixture.client.items.list({ scope: { type: "run", runId } }),
     ).resolves.toMatchObject({
-      data: expect.arrayContaining([
+      items: expect.arrayContaining([
         expect.objectContaining({
           type: "question",
           status: "completed",
@@ -207,10 +207,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     fixture.providerGate = gate;
     try {
       const session = await fixture.client.sessions.create({
-        workspace: { path: fixture.root },
+        workspaceId: fixture.workspaceId,
         title: "HTTP goal stop and resume",
       });
-      const sessionId = asSessionId(session.id);
+      const sessionId = asSessionId(session.card.session.id);
       const started = await fixture.client.goals.start({
         sessionId,
         objective: "E2E_GOAL_STOP exercise stop and resume.",
@@ -223,15 +223,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       gate.release.resolve();
       fixture.providerGate = undefined;
       await expect(fixture.client.goals.get(sessionId)).resolves.toMatchObject({
-        sessionId: session.id,
+        sessionId: session.card.session.id,
         status: "paused",
         reason: { code: "stoppedByUser" },
         used: { runs: 1 },
       });
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
-        data: [
+        items: [
           expect.objectContaining({
-            outcome: { type: "canceled" },
+            outcome: { kind: "canceled" },
             status: "finished",
           }),
         ],
@@ -239,15 +239,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
 
       const waitForGoal = await watchGoal(fixture.client, sessionId);
       await expect(fixture.client.goals.resume(started)).resolves.toMatchObject({
-        sessionId: session.id,
+        sessionId: session.card.session.id,
         status: "active",
         used: { runs: 1 },
       });
       await waitForGoal(null);
       const runs = await fixture.client.runs.list({ sessionId });
-      expect(runs.data).toHaveLength(2);
-      expect(runs.data.filter((run) => run.outcome?.type === "canceled")).toHaveLength(1);
-      expect(runs.data.filter((run) => run.outcome?.type === "completed")).toHaveLength(1);
+      expect(runs.items).toHaveLength(2);
+      expect(runs.items.filter((run) => run.outcome?.kind === "canceled")).toHaveLength(1);
+      expect(runs.items.filter((run) => run.outcome?.kind === "completed")).toHaveLength(1);
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;

@@ -3,14 +3,11 @@ import {
   OperationFailure,
   pluginMethod,
   type FlameClient,
+  type PluginOperationBinding,
   type MutationPromise,
   type PluginRecoveryResolution,
 } from "@flame/runtime-client";
-import type {
-  CallPluginResponse,
-  PluginOperationBinding,
-  Target,
-} from "@flame/runtime-client/wire";
+import type { CallPluginResponse, Target } from "@flame/runtime-client/wire";
 
 function output<R>(reply: CallPluginResponse): R {
   if (reply.failure)

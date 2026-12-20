@@ -10,46 +10,46 @@ import (
 )
 
 func registerMCPUnions(s *Shapes) {
-	s.union(UnionSpec{GoType: typeOf[protocol.MCPOrigin](), Variants: []VariantSpec{
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.MCPOrigin](), Variants: []VariantSpec{
 		{Tag: string(protocol.MCPOriginUser)},
 		{Tag: string(protocol.MCPOriginInstallation), Required: []string{"installationId"}},
 	}})
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.MCPConnection](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.MCPTransportStreamableHTTP), Required: []string{"url"}, Optional: []string{"authorizationMasked", "headersMasked"}},
 			{Tag: string(protocol.MCPTransportStdio), Required: []string{"command"}, Optional: []string{"args", "envMasked", "dir"}},
 		},
 	})
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.MCPConnectionInput](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.MCPTransportStreamableHTTP), Required: []string{"url"}, Optional: []string{"authorization", "headers"}},
 			{Tag: string(protocol.MCPTransportStdio), Required: []string{"command"}, Optional: []string{"args", "env", "dir"}},
 		},
 	})
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.MCPAuthorizationChange](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.MCPSecretSet), Required: []string{"value"}},
 			{Tag: string(protocol.MCPSecretClear)},
 		},
 	})
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.MCPHeadersChange](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.MCPSecretSet), Required: []string{"value"}},
 			{Tag: string(protocol.MCPSecretClear)},
 		},
 	})
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.MCPEnvironmentChange](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.MCPSecretSet), Required: []string{"value"}},
 			{Tag: string(protocol.MCPSecretClear)},
 		},
 	})
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.MCPServerState](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.MCPServerDisabled)},
@@ -60,7 +60,7 @@ func registerMCPUnions(s *Shapes) {
 			{Tag: string(protocol.MCPServerNeedsAuth), Required: []string{"error"}, AllowedValues: allowedMCPStatusProblems(protocol.MCPStatusAuthorizationRequired)},
 		},
 	})
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.MCPAuthorizationAttemptStatus](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.MCPAuthorizationAttemptPending)},

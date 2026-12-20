@@ -12,7 +12,7 @@ when it contains no task worktrees. Creation keeps its own source field.
 Each row names the source and task directories. Handoff and release are in
 the row's action menu.
 
-`workspaces.tasks.list` accepts either the current `workspace` or an exact
+`tasks.list` accepts either the current `workspace` or an exact
 catalog `source`. Omit both to list all tasks. The response provides the
 recorded source choices and the source applied to the list. Runtime checks
 live checkout availability for the tasks in that selection. A workspace

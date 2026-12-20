@@ -49,7 +49,7 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := openTestWorkbench(t, t.TempDir())
-	result, err := session.Delete(t.Context(), connection, store, created.ID, policy)
+	result, err := session.Delete(t.Context(), connection, store, created, policy)
 	if err != nil || result.LocalCleanupError != nil {
 		t.Fatalf("delete after lost reply = %+v, %v", result, err)
 	}
@@ -97,6 +97,8 @@ func TestRemoteHistoryRejectsRepeatedContinuation(t *testing.T) {
 		if method == "items.list" {
 			result = protocol.ListItemsResponse{Page: *protocol.NewPageWithCursor([]protocol.Item{}, cursor), Runs: []protocol.RunRef{}}
 		}
+		w.Header().Set("Flame-Revision", protocol.Version)
+		w.Header().Set("Flame-Scope", r.Header.Get("Flame-Scope"))
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.MarshalWrite(w, struct {
 			Version string         `json:"jsonrpc"`

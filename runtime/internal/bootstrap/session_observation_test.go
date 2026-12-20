@@ -1,0 +1,178 @@
+package bootstrap
+
+import (
+	"context"
+	"crypto/rand"
+	json "encoding/json/v2"
+	"errors"
+	"fmt"
+	"iter"
+	"testing"
+	"time"
+
+	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+)
+
+// Commands must cross the same admission boundary as native and remote clients.
+type protocolFixture struct {
+	*delivery.Handler
+	host *Instance
+}
+
+type sessionObservation struct {
+	view    *protocol.SessionView
+	changes iter.Seq2[protocol.SessionEvent, error]
+	cancel  context.CancelFunc
+	rootID  string
+}
+
+func (a *protocolFixture) observe(ctx context.Context, id string) (*sessionObservation, error) {
+	observed, cancel := context.WithCancel(ctx)
+	start, changes, err := a.WatchSession(observed, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)})
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	return &sessionObservation{view: start.View, changes: changes, cancel: cancel}, nil
+}
+
+func observeBefore(t *testing.T, ctx context.Context, api *protocolFixture, id string) *sessionObservation {
+	t.Helper()
+	watch, err := api.observe(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(watch.cancel)
+	return watch
+}
+
+func existingTarget(info *protocol.SessionInfo) protocol.StartTarget {
+	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: info.ID, HistoryID: info.HistoryID, Condition: info.Current.Start.Condition.Token}
+}
+
+func (a *protocolFixture) startObserved(ctx context.Context, id string, input []protocol.InputBlock, options *protocol.RunOptions) (*protocol.Started, *sessionObservation, error) {
+	observation, err := a.observe(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !observation.view.Info.Current.Start.Allowed {
+		observation.cancel()
+		return nil, nil, fmt.Errorf("session does not permit opening: %s", observation.view.Info.Current.Start.Reason)
+	}
+	request := protocol.StartRunRequest{Target: existingTarget(&observation.view.Info), Input: input, Options: options}
+	meta, _ := delivery.RequestMetaFrom(ctx)
+	started, err := a.host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, request, protocol.CallMetadata{IdempotencyKey: rand.Text(), RequestMeta: meta})
+	if err != nil {
+		observation.cancel()
+		return nil, nil, err
+	}
+	observation.rootID = started.RunID
+	return started, observation, nil
+}
+
+func (a *protocolFixture) respondObserved(ctx context.Context, request protocol.RespondRunRequest) (*protocol.Responded, *sessionObservation, error) {
+	observation, err := a.observe(ctx, request.SessionID)
+	if err != nil {
+		return nil, nil, err
+	}
+	meta, _ := delivery.RequestMetaFrom(ctx)
+	resumed, err := a.host.Endpoint().Call[protocol.RespondRunRequest, *protocol.Responded](ctx, delivery.RunsRespond, request, protocol.CallMetadata{IdempotencyKey: rand.Text(), RequestMeta: meta})
+	if err != nil {
+		observation.cancel()
+		return nil, nil, err
+	}
+	observation.rootID = request.RootRunID
+	return resumed, observation, nil
+}
+
+func awaitBoundary(t *testing.T, window *sessionObservation, phase string) *protocol.ViewChange {
+	t.Helper()
+	defer window.cancel()
+	timer := time.AfterFunc(lifecycleWaitBudget(t), window.cancel)
+	defer timer.Stop()
+	position := window.view.Cursor
+	for event, err := range window.changes {
+		if err != nil {
+			t.Fatalf("%s: %v", phase, err)
+		}
+		if event.Reset != nil {
+			t.Fatalf("%s: session reset: %v", phase, event.Reset)
+		}
+		change := event.Change
+		if change == nil {
+			continue
+		}
+		if change.Previous != position || change.Cursor == position {
+			t.Fatalf("%s: discontinuous session change", phase)
+		}
+		position = change.Cursor
+		if change.Info == nil {
+			continue
+		}
+		current := change.Info.Current
+		if root := current.Latest; root != nil && root.ID == window.rootID && root.Status == protocol.RunStatusFinished {
+			return change
+		}
+		if root := current.Active; root != nil && root.ID == window.rootID && root.Status == protocol.RunStatusWaiting {
+			return change
+		}
+	}
+	t.Fatalf("%s: session observation ended before run %s reached a decision or finished", phase, window.rootID)
+	return nil
+}
+
+func TestNativeSessionObservationPreservesCancellationCause(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	host, api, _ := openProtocolRuntime(t, newLifecycleModel())
+	deadline, stop := context.WithTimeout(t.Context(), 20*time.Second)
+	defer stop()
+	ctx, cancel := context.WithCancelCause(deadline)
+	defer cancel(nil)
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	watch := host.Endpoint().Invoke(ctx, delivery.SessionsWatch, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}}, protocol.CallMetadata{})
+	start, events, err := watch.Stream[*protocol.WatchStart, protocol.SessionEvent](delivery.SessionsWatch.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := protocol.StartRunRequest{Target: existingTarget(&start.View.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "hold while the observer detaches"}}}
+	started, err := host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](deadline, delivery.RunsStart, request, protocol.CallMetadata{IdempotencyKey: "detach-original-run-observer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	detached := errors.New("session observer detached")
+	var observationErr error
+	for event, err := range events {
+		if err != nil {
+			observationErr = err
+			break
+		}
+		if context.Cause(ctx) == detached {
+			t.Errorf("detached observer received %+v", event)
+		}
+		cancel(detached)
+	}
+	if !errors.Is(observationErr, context.Canceled) || !errors.Is(observationErr, detached) || errors.Is(observationErr, protocol.ErrInternalError) {
+		t.Fatalf("session observation returned %v", observationErr)
+	}
+	run, err := api.GetRun(deadline, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || run.Run.Status != protocol.RunStatusRunning {
+		t.Fatalf("run after detaching = %+v, %v", run, err)
+	}
+}
+
+func recordedCommand[T any](t *testing.T, ctx context.Context, endpoint *delivery.Endpoint, method delivery.Name, key string) T {
+	t.Helper()
+	lookup, err := endpoint.Call[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, protocol.CallMetadata{})
+	if err != nil || lookup.State != "accepted" || lookup.Receipt == nil || lookup.Receipt.Method != method.String() || lookup.Receipt.Key != key || lookup.Decision == nil {
+		t.Fatalf("expected accepted %s command %s: %+v, %v", method, key, lookup, err)
+	}
+	var value T
+	if err := json.Unmarshal(lookup.Decision.Value, &value); err != nil {
+		t.Fatal(err)
+	}
+	return value
+}

@@ -21,11 +21,6 @@ func (o PluginCallOptions) Clone() PluginCallOptions {
 	return o
 }
 
-type RunSubscriptionOptions struct {
-	RequestMeta  RequestMeta
-	AfterEventID string
-}
-
 type SubscriptionOptions struct {
 	RequestMeta RequestMeta
 }
@@ -34,32 +29,20 @@ type CallMetadata struct {
 	RequestMeta          RequestMeta
 	IdempotencyKey       string
 	IdempotencyNamespace string
-	AfterEventID         string
 }
 
 func (o CallOptions) Metadata() CallMetadata {
-	return CallMetadata{RequestMeta: o.RequestMeta.withDefaultVersion()}
+	return CallMetadata{RequestMeta: o.RequestMeta}
 }
 
 func (o CommandOptions) Metadata() CallMetadata {
-	return CallMetadata{RequestMeta: o.RequestMeta.withDefaultVersion(), IdempotencyKey: o.IdempotencyKey, IdempotencyNamespace: o.IdempotencyNamespace}
+	return CallMetadata{RequestMeta: o.RequestMeta, IdempotencyKey: o.IdempotencyKey, IdempotencyNamespace: o.IdempotencyNamespace}
 }
 
 func (o PluginCallOptions) Metadata() CallMetadata {
-	return CallMetadata{RequestMeta: o.RequestMeta.withDefaultVersion(), IdempotencyKey: o.IdempotencyKey, IdempotencyNamespace: o.IdempotencyNamespace}
-}
-
-func (o RunSubscriptionOptions) Metadata() CallMetadata {
-	return CallMetadata{RequestMeta: o.RequestMeta.withDefaultVersion(), AfterEventID: o.AfterEventID}
+	return CallMetadata{RequestMeta: o.RequestMeta, IdempotencyKey: o.IdempotencyKey, IdempotencyNamespace: o.IdempotencyNamespace}
 }
 
 func (o SubscriptionOptions) Metadata() CallMetadata {
-	return CallMetadata{RequestMeta: o.RequestMeta.withDefaultVersion()}
-}
-
-func (m RequestMeta) withDefaultVersion() RequestMeta {
-	if m.ProtocolVersion == nil {
-		m.ProtocolVersion = new(Version)
-	}
-	return m
+	return CallMetadata{RequestMeta: o.RequestMeta}
 }

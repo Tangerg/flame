@@ -44,6 +44,8 @@ type Runtime interface {
 	ReleaseSessionShell(context.Context, protocol.SessionShellRequest) error
 	ReadRunTranscript(context.Context, string) ([]conversation.Block, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
+	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.Session, error)
+	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession, authoring.CommandID) (conversation.Session, error)
 	RollbackSession(context.Context, conversation.RollbackSession) (conversation.RollbackRestoration, error)
@@ -52,21 +54,22 @@ type Runtime interface {
 	StartRun(context.Context, authoring.StartRun) (conversation.SegmentStream, error)
 	ResumeRun(context.Context, conversation.ResumeRun) (conversation.SegmentStream, error)
 	SubscribeRun(context.Context, conversation.SubscribeRun) (conversation.SegmentStream, error)
-	SteerRun(context.Context, authoring.SteerRun) (protocol.SteerRunResponse, error)
-	CancelRun(context.Context, conversation.CancelRun) (conversation.RunCancellation, error)
+	SteerRun(context.Context, authoring.SteerRun) (protocol.Delivery, error)
+	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
+	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
 	ListModels(context.Context) ([]protocol.Model, error)
 	ApprovalPolicy
 }
 
 type ApprovalPolicy interface {
 	SupportsFeature(string) bool
-	GetApprovalMode(context.Context) (protocol.ApprovalModeResult, error)
-	GetSessionApprovalMode(context.Context, string) (protocol.SessionApprovalModeResult, error)
-	SetApprovalMode(context.Context, protocol.ApprovalMode) (protocol.ApprovalModeResult, error)
-	SetPlanMode(context.Context, protocol.SetPlanModeRequest) error
-	SetApprovalRule(context.Context, protocol.SetApprovalRuleRequest) error
-	ListApprovalRules(context.Context, string) ([]protocol.ApprovalRule, error)
-	ForgetApprovalRule(context.Context, protocol.ForgetApprovalRuleRequest) error
+	GetApprovalMode(context.Context) (protocol.Policy, error)
+	GetSessionApprovalMode(context.Context, string) (protocol.EffectiveMode, error)
+	SetApprovalMode(context.Context, protocol.SetApprovalModeRequest) (protocol.Policy, error)
+	SetPlanMode(context.Context, protocol.SetPlanModeRequest) (protocol.EffectiveMode, error)
+	PutRule(context.Context, protocol.PutRuleRequest) error
+	ListRules(context.Context, string) (protocol.RuleSet, error)
+	RemoveRule(context.Context, protocol.RemoveRuleRequest) error
 }
 
 type Workspaces interface {
@@ -85,8 +88,7 @@ type WorkspaceChanges interface {
 }
 
 type Usage interface {
-	SessionUsage(context.Context, string) (protocol.SessionUsage, error)
-	Summary(context.Context, protocol.UsageSummaryRequest) (protocol.UsageSummary, error)
+	ReportUsage(context.Context, protocol.UsageReportRequest) (protocol.UsageReport, error)
 }
 
 type ModelConfiguration interface {
@@ -100,6 +102,7 @@ type ModelConfiguration interface {
 // MCPManagement borrows synchronous inputs and transfers owned Runtime
 // observations to readers and editors. Retaining inputs requires a snapshot.
 type MCPManagement interface {
+	ListRules(context.Context, string) (protocol.RuleSet, error)
 	ToolExposure(context.Context, protocol.MCPServerID) (protocol.MCPToolExposure, error)
 	SetToolExposure(context.Context, protocol.SetMCPToolExposureRequest) error
 	Servers(context.Context) ([]protocol.MCPServer, error)

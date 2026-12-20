@@ -31,8 +31,7 @@ export function resolveComposerModelSelection<T extends ComposerModelOption>(
     };
   }
   if (activeSessionSelection === undefined) return undefined;
-  // The catalog describes capabilities. The Runtime's session already owns
-  // the model identity, including configured aliases absent from the catalog.
+  // A Session override may name a provider alias absent from discovery.
   if (activeSessionSelection !== null) {
     const sessionModel = models.find(
       (candidate) =>

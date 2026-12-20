@@ -24,8 +24,8 @@ func (m MethodMeta) validateAcknowledgement() error {
 	if len(m.Acknowledgement) == 0 {
 		return nil
 	}
-	if m.Kind != KindStream || m.Result == nil || m.ResultNullable {
-		return fmt.Errorf("%s: acknowledgement matching requires a stream result", m.Name)
+	if m.Result == nil || m.ResultNullable {
+		return fmt.Errorf("%s: acknowledgement matching requires a non-null result", m.Name)
 	}
 	for _, match := range m.Acknowledgement {
 		request, requestOK := protocol.WireFieldNamed(m.Params, match.Request)

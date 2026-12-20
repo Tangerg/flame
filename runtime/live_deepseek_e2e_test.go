@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runevent"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -67,18 +67,19 @@ func TestLiveDeepSeekManualScheduleRun(t *testing.T) {
 		t.Fatalf("replayed Schedule Run = %+v, want %+v", replayed, started)
 	}
 
-	var completed *protocol.RunRef
+	targetRun := fixture.runTarget(t, started.SessionId, started.RunId)
+	var completed *protocol.RunDetail
 	for completed == nil {
 		current, getErr := fixture.runtime.GetRun(
-			fixture.ctx, protocol.GetRunRequest{RunID: started.RunId}, protocol.CallOptions{},
+			fixture.ctx, targetRun, protocol.CallOptions{},
 		)
 		if getErr != nil {
 			t.Fatal(getErr)
 		}
-		switch current.Status {
+		switch current.Run.Status {
 		case protocol.RunStatusRunning:
 		case protocol.RunStatusFinished:
-			if current.Outcome == nil || current.Outcome.Type != runoutcome.Completed {
+			if current.Run.Outcome == nil || current.Run.Outcome.Kind != runoutcome.Completed {
 				t.Fatalf("manual Schedule Run = %+v, want completed", current)
 			}
 			completed = current
@@ -93,11 +94,11 @@ func TestLiveDeepSeekManualScheduleRun(t *testing.T) {
 			}
 		}
 	}
-	if completed.SessionID != started.SessionId {
-		t.Fatalf("Run Session = %q, want %q", completed.SessionID, started.SessionId)
+	if completed.Run.SessionID != started.SessionId {
+		t.Fatalf("Run Session = %q, want %q", completed.Run.SessionID, started.SessionId)
 	}
 	assertDeepSeekRun(t, completed)
-	if answer := fixture.finalAnswer(t, started.RunId); strings.TrimSpace(answer) != liveScheduleMarker {
+	if answer := fixture.finalAnswer(t, completed.Run); strings.TrimSpace(answer) != liveScheduleMarker {
 		t.Fatalf("manual Schedule answer = %q, want %q", answer, liveScheduleMarker)
 	}
 	if _, err := fixture.runtime.GetSession(
@@ -174,7 +175,7 @@ func TestLiveDeepSeekGoalAndPlan(t *testing.T) {
 		Objective: "Use set_plan exactly once to create one completed step whose description is " +
 			liveGoalMarker + ". Then call report_goal_outcome with outcome completed. " +
 			"Do not ask the user, run shell commands, edit files, or perform any other work.",
-	}, protocol.CommandOptions{})
+	}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,14 +201,14 @@ func TestLiveDeepSeekGoalAndPlan(t *testing.T) {
 		}
 	}
 	plan, err := fixture.runtime.GetPlan(
-		fixture.ctx, protocol.GetPlanRequest{SessionID: session.ID}, protocol.CallOptions{},
+		fixture.ctx, protocol.GetPlanRequest{SessionKey: session.Key()}, protocol.CallOptions{},
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.State == nil || len(plan.State.Steps) != 1 ||
-		plan.State.Steps[0].Description != liveGoalMarker ||
-		plan.State.Steps[0].Status != protocol.PlanStatusCompleted {
+	if plan == nil || len(plan.Steps) != 1 ||
+		plan.Steps[0].Description != liveGoalMarker ||
+		plan.Steps[0].Status != protocol.PlanStatusCompleted {
 		t.Fatalf("Plan = %+v, want one completed %q step", plan, liveGoalMarker)
 	}
 	runs, err := fixture.runtime.ListRuns(
@@ -217,10 +218,10 @@ func TestLiveDeepSeekGoalAndPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(runs.Data) != 1 || runs.Data[0].Status != protocol.RunStatusFinished ||
-		runs.Data[0].Outcome == nil || runs.Data[0].Outcome.Type != runoutcome.Completed {
+		runs.Data[0].Outcome == nil || runs.Data[0].Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Goal Runs = %+v, want one completed Run", runs.Data)
 	}
-	assertDeepSeekRun(t, &runs.Data[0])
+	assertDeepSeekRun(t, fixture.getCompletedRun(t, session.ID, runs.Data[0].ID))
 	if lastGoal.Used.CostUSD == nil {
 		t.Fatal("Goal completed without exact DeepSeek pricing")
 	}
@@ -229,17 +230,21 @@ func TestLiveDeepSeekGoalAndPlan(t *testing.T) {
 
 func TestLiveDeepSeekSteerAtToolBoundary(t *testing.T) {
 	fixture := newLiveDeepSeekFixture(t, 3*time.Minute)
+	reviewed, err := fixture.runtime.GetApprovalMode(fixture.ctx, protocol.CallOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := fixture.runtime.SetApprovalMode(
-		fixture.ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeYolo}, protocol.CommandOptions{},
+		fixture.ctx, protocol.SetApprovalModeRequest{Version: reviewed.Version, Mode: protocol.ApprovalModeYolo}, protocol.CommandOptions{IdempotencyKey: rand.Text()},
 	); err != nil {
 		t.Fatal(err)
 	}
 	session := fixture.createSession(t, "Live DeepSeek Steer E2E")
 
-	started, events, err := fixture.runtime.StartRun(fixture.ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
+	info, events := fixture.observe(t, session.ID, protocol.RequestMeta{})
+	started, err := fixture.runtime.StartRun(fixture.ctx, protocol.StartRunRequest{Target: liveTarget(info),
 		Input: []protocol.InputBlock{{
-			Type: protocol.ContentBlockText,
+			Kind: protocol.InputText,
 			Text: "Call shell exactly once with command `sleep 3` and a concise description. " +
 				"After it finishes, answer exactly ORIGINAL_RESPONSE. Do not use any other tool. " +
 				"Obey a later user steer instruction over this prompt.",
@@ -253,20 +258,30 @@ func TestLiveDeepSeekSteerAtToolBoundary(t *testing.T) {
 		if eventErr != nil {
 			t.Fatal(eventErr)
 		}
-		if event.Event.Type != runevent.ItemStarted || event.Event.Item == nil ||
-			event.Event.Item.Type != protocol.ItemTypeToolCall || event.Event.Item.Tool == nil ||
-			event.Event.Item.Tool.Name != "shell" {
+		change := event.Change
+		if change == nil || change.Info == nil {
+			continue
+		}
+		if last := change.Info.Current.Latest; last != nil && last.ID == started.RunID && last.Status == protocol.RunStatusFinished {
+			break
+		}
+		if !slices.ContainsFunc(change.Items, func(item protocol.Item) bool {
+			return item.RunID == started.RunID && item.State == protocol.ItemOpen && item.Body.Tool != nil && item.Body.Tool.Name == "shell"
+		}) {
 			continue
 		}
 		shellStarted = true
 		if steerSent {
 			continue
 		}
+		detail, err := fixture.runtime.GetRun(fixture.ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}, protocol.CallOptions{})
+		if err != nil || detail.Run.Actions.Steer.Condition == nil {
+			t.Fatalf("get live steer condition: %+v %v", detail, err)
+		}
 		if _, err := fixture.runtime.SteerRun(fixture.ctx, protocol.SteerRunRequest{
-			RunID:             started.RunID,
-			ExpectedSegmentID: started.SegmentID,
+			SessionKey: session.Key(), RootRunID: started.RunID, Condition: detail.Run.Actions.Steer.Condition.Token,
 			Input: []protocol.InputBlock{{
-				Type: protocol.ContentBlockText,
+				Kind: protocol.InputText,
 				Text: "Override the earlier final-answer instruction. After the running shell settles, " +
 					"reply with exactly " + liveSteerMarker + " and nothing else.",
 			}},
@@ -278,8 +293,8 @@ func TestLiveDeepSeekSteerAtToolBoundary(t *testing.T) {
 	if !shellStarted || !steerSent {
 		t.Fatalf("Steer precondition missing: shellStarted=%t steerSent=%t", shellStarted, steerSent)
 	}
-	run := fixture.getCompletedRun(t, started.RunID)
-	if got := strings.TrimSpace(fixture.finalAnswer(t, started.RunID)); got != liveSteerMarker {
+	run := fixture.getCompletedRun(t, session.ID, started.RunID)
+	if got := strings.TrimSpace(fixture.finalAnswer(t, run.Run)); got != liveSteerMarker {
 		t.Fatalf("final answer = %q, want %q", got, liveSteerMarker)
 	}
 	assertDeepSeekRun(t, run)
@@ -292,10 +307,10 @@ func TestLiveDeepSeekQuestionSurvivesRuntimeRestart(t *testing.T) {
 		InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
 	}}
 
-	started, events, err := fixture.runtime.StartRun(fixture.ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
+	info, events := fixture.observe(t, session.ID, requestMeta)
+	started, err := fixture.runtime.StartRun(fixture.ctx, protocol.StartRunRequest{Target: liveTarget(info),
 		Input: []protocol.InputBlock{{
-			Type: protocol.ContentBlockText,
+			Kind: protocol.InputText,
 			Text: "Call ask_user exactly once with one free-text question asking for a release codename. " +
 				"After the tool returns, reply with exactly " + liveHITLMarker + " and nothing else. " +
 				"Do not use another tool and do not answer before asking the question.",
@@ -304,47 +319,34 @@ func TestLiveDeepSeekQuestionSurvivesRuntimeRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, eventErr := range events {
-		if eventErr != nil {
-			t.Fatal(eventErr)
-		}
-	}
+	liveBoundary(t, events, started.RunID, true)
 	waiting, err := fixture.runtime.GetRun(
-		fixture.ctx, protocol.GetRunRequest{RunID: started.RunID}, protocol.CallOptions{RequestMeta: requestMeta},
+		fixture.ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}, protocol.CallOptions{RequestMeta: requestMeta},
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if waiting.Status != protocol.RunStatusWaiting {
+	if waiting.Run.Status != protocol.RunStatusWaiting {
 		t.Fatalf("Run before restart = %+v, want waiting", waiting)
 	}
 	_ = fixture.pendingQuestion(t, session.ID, started.RunID, requestMeta)
 
 	fixture.restart(t)
 	pending := fixture.pendingQuestion(t, session.ID, started.RunID, requestMeta)
-	resumed, resumedEvents, err := fixture.runtime.ResumeRun(fixture.ctx, protocol.ResumeRunRequest{
-		RunID: started.RunID,
-		Responses: []protocol.InterruptResponse{{
-			ItemID: pending.Interrupts[0].ItemID,
-			Response: protocol.InterruptResponseValue{
-				Type:    protocol.InterruptResponseAnswer,
-				Answers: [][]string{{"phoenix"}},
-			},
-		}},
+	_, resumedEvents := fixture.observe(t, session.ID, requestMeta)
+	resumed, err := fixture.runtime.RespondRun(fixture.ctx, protocol.RespondRunRequest{
+		SessionKey: pending.SessionKey, RootRunID: started.RunID, Condition: pending.Answer.Condition.Token,
+		Answers: []protocol.Answer{{RequestID: pending.ID, Decision: protocol.DecisionAnswer, Values: []protocol.Value{{FieldID: pending.Options.Fields[0].ID, Text: new("phoenix")}}}},
 	}, protocol.CommandOptions{RequestMeta: requestMeta, IdempotencyKey: rand.Text()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resumed.RunID != started.RunID || resumed.SegmentID == started.SegmentID {
-		t.Fatalf("Resume response = %+v, want same Run and a new Segment", resumed)
+	if resumed.RootRunID != started.RunID || len(resumed.Resolutions) != 1 || resumed.Resolutions[0].RequestID != pending.ID {
+		t.Fatalf("response did not resolve the original question: %+v", resumed)
 	}
-	for _, eventErr := range resumedEvents {
-		if eventErr != nil {
-			t.Fatal(eventErr)
-		}
-	}
-	run := fixture.getCompletedRun(t, started.RunID)
-	if got := strings.TrimSpace(fixture.finalAnswer(t, started.RunID)); got != liveHITLMarker {
+	liveBoundary(t, resumedEvents, started.RunID, false)
+	run := fixture.getCompletedRun(t, session.ID, started.RunID)
+	if got := strings.TrimSpace(fixture.finalAnswer(t, run.Run)); got != liveHITLMarker {
 		t.Fatalf("post-restart final answer = %q, want %q", got, liveHITLMarker)
 	}
 	assertDeepSeekRun(t, run)
@@ -421,15 +423,15 @@ func TestLiveDeepSeekRecoversKilledLongRunningTool(t *testing.T) {
 	})
 	fixture := liveDeepSeekFixture{ctx: ctx, runtime: runtime, workspace: workspace}
 
-	recovered, err := runtime.GetRun(ctx, protocol.GetRunRequest{RunID: state.RunID}, protocol.CallOptions{})
+	recovered, err := runtime.GetRun(ctx, fixture.runTarget(t, state.SessionID, state.RunID), protocol.CallOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if recovered.Status != protocol.RunStatusFinished || recovered.Outcome == nil || recovered.Outcome.Type != runoutcome.Lost {
+	if recovered.Run.Status != protocol.RunStatusFinished || recovered.Run.Outcome == nil || recovered.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("recovered Run = %+v, want finished(lost)", recovered)
 	}
 	assertDeepSeekRun(t, recovered)
-	assertRecoveredShellIncomplete(t, runtime, ctx, state.RunID)
+	assertRecoveredShellIncomplete(t, runtime, ctx, recovered.Run)
 
 	followUp := fixture.runTurn(t, state.SessionID,
 		"The previous process stopped while a shell tool was running. Reply with exactly "+liveCrashRecoveryMarker+" and nothing else. Do not use a tool.")
@@ -455,9 +457,13 @@ func TestLiveDeepSeekCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runtime.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{
+	reviewed, err := runtime.GetApprovalMode(ctx, protocol.CallOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runtime.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewed.Version,
 		Mode: protocol.ApprovalModeYolo,
-	}, protocol.CommandOptions{}); err != nil {
+	}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 		t.Fatal(err)
 	}
 	fixture := liveDeepSeekFixture{
@@ -468,10 +474,10 @@ func TestLiveDeepSeekCrashHelper(t *testing.T) {
 	session := fixture.createSession(t, "Live DeepSeek crash recovery helper")
 	toolMarkerPath := requiredLiveCrashPath(t, liveCrashToolMarkerEnvironment)
 
-	started, events, err := runtime.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
+	info, events := fixture.observe(t, session.ID, protocol.RequestMeta{})
+	started, err := runtime.StartRun(ctx, protocol.StartRunRequest{Target: liveTarget(info),
 		Input: []protocol.InputBlock{{
-			Type: protocol.ContentBlockText,
+			Kind: protocol.InputText,
 			Text: "Call shell exactly once with this exact command: `touch " + toolMarkerPath + " && sleep 8`. " +
 				"After it finishes, reply exactly UNREACHABLE_HELPER_RESPONSE. Do not use another tool.",
 		}},
@@ -483,11 +489,7 @@ func TestLiveDeepSeekCrashHelper(t *testing.T) {
 		SessionID: session.ID,
 		RunID:     started.RunID,
 	})
-	for _, eventErr := range events {
-		if eventErr != nil {
-			t.Fatal(eventErr)
-		}
-	}
+	liveBoundary(t, events, started.RunID, false)
 	t.Fatal("live crash helper Run settled before the parent killed it")
 }
 
@@ -521,30 +523,26 @@ func TestLiveDeepSeekLongContextCompaction(t *testing.T) {
 	}
 	limit := 200
 	items, err := fixture.runtime.ListItems(fixture.ctx, protocol.ListItemsRequest{
-		Scope:     protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID},
-		PageQuery: protocol.PageQuery{Limit: &limit},
+		SessionKey: session.Key(),
+		PageQuery:  protocol.PageQuery{Limit: &limit},
 	}, protocol.CallOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	compactionItems := 0
 	for _, item := range items.Data {
-		if item.Type == protocol.ItemTypeCompaction {
+		if item.Kind == protocol.ItemCompaction {
 			compactionItems++
 		}
 	}
 	if !compactionSeen || compactionItems != 1 {
 		t.Fatalf("observable compactions = stream:%t transcript:%d, want one", compactionSeen, compactionItems)
 	}
-	usage, err := fixture.runtime.GetSessionUsage(
-		fixture.ctx, protocol.SessionUsageRequest{SessionID: session.ID}, protocol.CallOptions{},
+	usage, err := fixture.runtime.GetUsageReport(
+		fixture.ctx, protocol.UsageReportRequest{SessionID: session.ID}, protocol.CallOptions{},
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if usage.Total.CostUSD != nil {
-		t.Logf("13 real turns compacted once: known input=%d total cost=$%.6f", usage.Total.InputTokens, *usage.Total.CostUSD)
-	} else {
-		t.Logf("13 real turns compacted once: known input=%d total cost unavailable; usage recorded %d/%d, priced %d/%d", usage.Total.InputTokens, usage.Coverage.ReportedCalls, usage.Coverage.Calls, usage.Coverage.PricedCalls, usage.Coverage.Calls)
-	}
+	t.Logf("13 real turns compacted once: known input=%s, reported %d/%d, estimated %v, cost %v", usage.Totals.Tokens.Input, usage.Totals.Coverage.Reported, usage.Totals.Coverage.Possible, usage.Totals.Estimated, usage.Totals.Cost)
 }

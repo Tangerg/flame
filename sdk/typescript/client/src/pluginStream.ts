@@ -128,7 +128,7 @@ export async function deliverPluginStream<T>(
     }
   } catch (error) {
     if (
-      isErrorType(error, "plugin_command_retired") ||
+      isErrorType(error, "command_retired") ||
       error instanceof MutationJournalError ||
       error instanceof OperationFailure ||
       mutationSettlementIsUnknown(error)

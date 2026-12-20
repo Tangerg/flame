@@ -73,22 +73,21 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 			t.Fatal(err)
 		}
 	}
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}, Title: "script"})
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "script"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := api.SetApprovalRule(ctx, protocol.SetApprovalRuleRequest{
-		SessionID: session.ID, Scope: protocol.ApprovalRuleScopeSession,
-		Tool:    protocol.ToolRef{Type: protocol.ToolRefBuiltIn, Name: string(builtin.Read)},
-		Subject: protocol.ApprovalSubject{Type: protocol.ApprovalSubjectExact, Value: "beta.txt"}, Decision: protocol.ApprovalRuleDecisionDeny,
-	}); err != nil {
+	if _, err := api.PutRule(ctx, protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
+		RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeSession, ScopeID: session.ID},
+		Tool:      reviewedBuiltin(t, api, builtin.Read), Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectExact, Field: protocol.MatchPath, WorkspaceID: session.WorkspaceID, Value: "beta.txt"}, Decision: protocol.ApprovalRuleDecisionDeny,
+	}}); err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "count"}}})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "count"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "script")
+	awaitBoundary(t, events, "script")
 
 	want := []string{`[3,"rejected"]` + "\n\nTool calls: 1 succeeded, 1 rejected."}
 	if len(turns) != 2 || turns[0] != want[0] || !strings.HasPrefix(turns[1], "true ") || strings.Contains(turns[0], "secret") {
@@ -107,20 +106,20 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 	}
 }
 
-func recordedScriptResult(t *testing.T, ctx context.Context, api *delivery.Handler, runID string) builtin.ScriptResult {
+func recordedScriptResult(t *testing.T, ctx context.Context, api *protocolFixture, runID string) builtin.ScriptResult {
 	t.Helper()
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}})
+	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: getRunRequest(t, api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
 	index := slices.IndexFunc(items.Data, func(item protocol.Item) bool {
-		return item.Tool != nil && item.Tool.Name == string(builtin.RunScript)
+		return item.Body.Tool != nil && item.Body.Tool.Name == string(builtin.RunScript)
 	})
 	if index < 0 {
 		t.Fatalf("run %s has no run_script item", runID)
 	}
 	var result builtin.ScriptResult
-	if err := json.Unmarshal(generatedJSON(t, items.Data[index].Tool.Result).Bytes(), &result); err != nil {
+	if err := json.Unmarshal(generatedJSON(t, items.Data[index].Body.Structured).Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
 	return result
@@ -189,14 +188,14 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	}
 	declared.Store([2]string{names["get_issue"], names["create_issue"]})
 
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "installed script"}, "script-session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "installed script"}, "script-session").(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "inspect", "script-run", protocol.InterruptApproval)
-	prompt := r.pendingInterrupt(runID, protocol.InterruptApproval)
-	if prompt.Payload == nil || prompt.Payload.Tool == nil || prompt.Payload.Tool.Name != string(builtin.RunScript) ||
-		prompt.Payload.Cause != protocol.ApprovalCauseScriptTools || prompt.Payload.Risk != protocol.ApprovalRiskHigh {
-		t.Fatalf("approval prompt = %+v", prompt.Payload)
+	prompt := r.pendingRequest(runID, protocol.InterruptApproval)
+	if prompt.Options.Proposal == nil || prompt.Options.Proposal.Tool.Name != string(builtin.RunScript) ||
+		!slices.Contains(prompt.Options.Proposal.Risk.Reasons, "scriptTools") || prompt.Options.Proposal.Risk.Level != protocol.RiskHigh {
+		t.Fatalf("approval prompt = %+v", prompt.Options.Proposal)
 	}
-	r.resumeRun(approveInterrupt(runID, prompt.ItemID), "script-approve", protocol.InterruptApproval)
+	r.respond(decision(prompt, protocol.DecisionAllow), "script-approve", protocol.InterruptApproval)
 
 	write, _ := observed.Load("write")
 	if want := fmt.Sprintf("true invalid effective arguments: tool: invalid arguments: %q is not a read-only tool a script can call", names["create_issue"]); write != want {
@@ -250,27 +249,27 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	engine := activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-cancel-engine", codemode.Reference, "code-mode")
 	activateHookProvider(t, r.api)
 	ctx := protocolLifecycleContext(t.Context())
-	session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "Cancel script"})
+	session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, workspace), Title: "Cancel script"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	begin := func() (*protocol.StartRunResponse, <-chan runEventCollection) {
+	begin := func() (*protocol.Started, *sessionObservation) {
 		t.Helper()
-		started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read the file."}}})
+		started, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Read the file."}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return started, collectRunEvents(events)
+		return started, events
 	}
 	started, events := begin()
 	heldRunHook{ctx: ctx, watcher: watcher}.waitForHookFile(t, filepath.Join(workspace, "read-started"))
-	canceled, err := r.api.CancelRun(ctx, protocol.CancelRunRequest{RunID: started.RunID, Reason: "Cancel the original read"})
-	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != runoutcome.Canceled {
-		current, _ := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-		items, _ := r.api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID}})
+	canceled, err := r.api.CancelRun(ctx, cancelRequest(t, r.api, started.RunID, "Cancel the original read"))
+	if err != nil || canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled {
+		current, _ := r.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+		items, _ := r.api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
 		t.Fatalf("cancel script = %+v, %v; Run = %s; items = %s", canceled, err, generatedJSON(t, current), generatedJSON(t, items))
 	}
-	waitForRunEvents(t, events, "script callback cancellation")
+	awaitBoundary(t, events, "script callback cancellation")
 	result := recordedScriptResult(t, ctx, r.api, started.RunID)
 	if result.Status != builtin.ScriptCanceled ||
 		len(result.Calls) != 1 || result.Calls[0].Source != "builtIn:read" || result.Calls[0].Status != builtin.ScriptCallUnconfirmed {
@@ -278,9 +277,9 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: engine.ID, Enabled: false}, "disable-canceled-engine")
 	next, stream := begin()
-	waitForRunEvents(t, stream, "ordinary Run after disabling Code Mode")
-	finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: next.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	awaitBoundary(t, stream, "ordinary Run after disabling Code Mode")
+	finished, err := r.api.GetRun(ctx, getRunRequest(t, r.api, next.RunID))
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run without Code Mode = %+v, %v", finished, err)
 	}
 }

@@ -175,7 +175,7 @@ func recoverSegmentTools(active runs.ActiveExecution, checkpoint interactionChec
 			return nil, false, errors.New("execution: captured Tool Item is unavailable")
 		}
 		original, found := item.ToolCall()
-		if !found || !original.Invocation.MatchesSource(metadata.Start.ToolName, metadata.Start.Source) {
+		if !found || !original.Invocation.MatchesSource(metadata.Start.ToolName, metadata.Start.Source, metadata.Start.SourceFingerprint) {
 			return nil, false, errors.New("execution: captured Tool attribution differs from the original Item")
 		}
 		tools = append(tools, runs.RecoveredTool{Start: metadata.Start, Invocation: invocation})

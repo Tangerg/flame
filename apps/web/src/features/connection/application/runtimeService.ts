@@ -1,13 +1,12 @@
 import { RpcTransportError, type WireFeature } from "@flame/runtime-client";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeDeadline } from "@/lib/asyncOwnership";
 import { cappedExponentialBackoffMs } from "@/lib/backoff";
-export type RuntimeServiceHealth = "ready" | "degraded" | "unhealthy";
+export type RuntimeServiceHealth = "ready" | "unhealthy";
 
 export interface RuntimeServiceObservation {
   server: { name: string; version: string };
-  protocolVersion: string;
+  revision: string;
   health: RuntimeServiceHealth;
-  checks: Record<string, RuntimeServiceHealth>;
 }
 
 type RuntimeProcessGeneration = string;
@@ -172,7 +171,7 @@ export interface RuntimeCapabilityPort {
 }
 
 export type RuntimeServicePhase =
-  "checking" | "reconnecting" | "ready" | "degraded" | "unhealthy" | "unavailable";
+  "checking" | "reconnecting" | "ready" | "unhealthy" | "unavailable";
 
 export interface RuntimeServiceSnapshot {
   phase: RuntimeServicePhase;

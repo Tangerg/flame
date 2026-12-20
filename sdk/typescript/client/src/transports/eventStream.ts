@@ -3,7 +3,7 @@ import { type EventSourceMessage } from "eventsource-parser";
 import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
 import { isResponse, parseRpcMessage, type RpcMessage } from "../rpcMessage";
 
-const sseMessageEvent = "message";
+const sseMessageEvent = "rpc";
 
 export function admitStreamFrame(
   event: EventSourceMessage,
@@ -22,8 +22,7 @@ export function admitStreamFrame(
     );
   const invalid = (path: string, detail: string) =>
     new RpcProtocolError("event-stream frame", [{ path, detail }], requestId);
-  if (event.event !== undefined && event.event !== sseMessageEvent)
-    throw invalid("$.event", "must use the default event name");
+  if (event.event !== sseMessageEvent) throw invalid("$.event", "must use the rpc event name");
   const message = parseRpcMessage(event.data);
   if (!message) throw invalid("$", "must contain a valid JSON-RPC envelope");
   if (cursor && isResponse(message)) throw invalid("$.id", "is only valid on event notifications");

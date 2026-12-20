@@ -107,9 +107,10 @@ func retainedItemStartBytes(item ItemStart) int {
 }
 
 func retainedPlanSnapshotBytes(snapshot PlanSnapshot) int {
-	bytes := retainedEventHeaderBytes + len(snapshot.SessionID.String()) + cap(snapshot.Steps)*retainedPlanEntryBytes
-	for _, item := range snapshot.Steps {
-		bytes += len(item.Description)
+	steps := snapshot.State.Steps()
+	bytes := retainedEventHeaderBytes + len(snapshot.SessionID.String()) + cap(steps)*retainedPlanEntryBytes
+	for _, item := range steps {
+		bytes += len(item.ID) + len(item.Description)
 	}
 	return bytes
 }

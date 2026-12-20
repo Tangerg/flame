@@ -103,21 +103,19 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	api := host.api
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: source}, Title: "Offloaded Tool result",
+		WorkspaceID: testWorkspaceID(t, api, source), Title: "Offloaded Tool result",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	sessionID.Store(session.ID)
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read the large file."}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Read the large file."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "offloaded Tool result")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	awaitBoundary(t, events, "offloaded Tool result")
+	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run did not complete: %+v, %v", finished, err)
 	}
 	published, err := stores.ToolResults.List(ctx, testsupport.MustSessionID(session.ID))
@@ -152,7 +150,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 		t.Fatal(err)
 	}
 	forked, err := host.Endpoint().Call[protocol.ForkSessionRequest, *protocol.Session](
-		ctx, delivery.Name("sessions.fork"), protocol.ForkSessionRequest{SessionID: session.ID, Worktree: &preview.Worktree},
+		ctx, delivery.Name("history.fork"), protocol.ForkSessionRequest{SessionID: session.ID, Worktree: &preview.Worktree},
 		protocol.CallMetadata{IdempotencyKey: "fork-offloaded-tool-result"},
 	)
 	if err != nil {
@@ -168,7 +166,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 		t.Fatal("portable export lost the original tool text")
 	}
 	if _, err := callSessionRollback(ctx, host.Endpoint(), protocol.RollbackSessionRequest{
-		SessionID: session.ID, ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: session.Workspace.Ref.Path,
+		SessionID: session.ID, ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: testWorkspace(t, api, session.WorkspaceID).Root.HostPath,
 	}, "retire-tool-offload-history"); err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +178,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 
 	checkToolResultArchive(t, host, archive)
 	assertOriginal(session.ID)
-	if err := api.DeleteSession(ctx, session.ID); err != nil {
+	if _, err := api.DeleteSession(ctx, deletionRequest(t, api, session.ID)); err != nil {
 		t.Fatal(err)
 	}
 	assertRemoved(session.ID)
@@ -192,7 +190,7 @@ func checkToolResultArchive(t *testing.T, host *poMCPRuntime, archive protocol.S
 	activateWorkflow(host, filepath.Join(firstPartyPackages, "trajectory"), "markdown", pluginsdk.SessionMarkdownReference, "markdown-export")
 	render := func() string {
 		t.Helper()
-		response := host.must("sessions.export", protocol.ExportSessionRequest{SessionID: archive.Session.ID, Format: protocol.ExportFormatMarkdown}, "")
+		response := host.must("history.export", protocol.ExportSessionRequest{SessionID: archive.Session.ID, Format: protocol.ExportFormatMarkdown}, "")
 		return response.(*protocol.ExportSessionResponse).Markdown
 	}
 	attachment := archive.ToolResults[0]

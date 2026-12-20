@@ -9,84 +9,71 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func (r *Connection) modelRole(ctx context.Context, kind models.RoleKind) (*protocol.RoleModel, error) {
+	result, err := r.client.GetModelRole(ctx, protocol.GetModelRoleRequest{Role: protocol.ModelRole(kind)}, r.callOptions())
+	if err != nil {
+		return nil, classifyError(err)
+	}
+	if result == nil || result.Role != protocol.ModelRole(kind) || result.Version == "" {
+		return nil, runtimeContractViolation("model role does not identify the requested selection")
+	}
+	return result, nil
+}
+
 func (r *Connection) Roles(ctx context.Context) (models.Roles, error) {
-	utility, err := r.client.GetUtilityRole(ctx, r.callOptions())
-	if err != nil {
-		return models.Roles{}, classifyError(err)
+	var roles models.Roles
+	for _, kind := range []models.RoleKind{models.UtilityRole, models.EmbeddingRole} {
+		value, err := r.modelRole(ctx, kind)
+		if err != nil {
+			return models.Roles{}, err
+		}
+		role, err := projectModelRole(value)
+		if err != nil {
+			return models.Roles{}, err
+		}
+		if kind == models.UtilityRole {
+			roles.Utility = role
+		} else {
+			roles.Embedding = role
+		}
 	}
-	if utility == nil {
-		return models.Roles{}, runtimeContractViolation("model roles returned nil utility role")
-	}
-	embedding, err := r.client.GetEmbeddingRole(ctx, r.callOptions())
-	if err != nil {
-		return models.Roles{}, classifyError(err)
-	}
-	if embedding == nil {
-		return models.Roles{}, runtimeContractViolation("model roles returned nil embedding role")
-	}
-	utilityRole, err := projectUtilityRole(*utility)
-	if err != nil {
-		return models.Roles{}, runtimeContractViolation("model roles returned an invalid utility role: %v", err)
-	}
-	embeddingRole, err := projectEmbeddingRole(*embedding)
-	if err != nil {
-		return models.Roles{}, runtimeContractViolation("model roles returned an invalid embedding role: %v", err)
-	}
-	roles := models.Roles{Utility: utilityRole, Embedding: embeddingRole}
-	if err := roles.Validate(); err != nil {
-		return models.Roles{}, runtimeContractViolation("model roles returned an invalid projection: %v", err)
-	}
-	return roles, nil
+	return roles, roles.Validate()
 }
 
 func (r *Connection) SetRole(ctx context.Context, role models.Role) (models.Role, error) {
 	if err := role.Validate(); err != nil {
 		return models.Role{}, err
 	}
-	options := r.commandOptions()
-	provider, model, _ := role.ProviderModel()
-	var projected models.Role
-	switch role.Kind() {
-	case models.UtilityRole:
-		result, callErr := r.client.SetUtilityRole(ctx, protocol.UtilityRole{Provider: provider, Model: model}, options)
-		if callErr != nil {
-			return models.Role{}, classifyError(callErr)
-		}
-		if result == nil {
-			return models.Role{}, runtimeContractViolation("set utility role returned nil")
-		}
-		projected, callErr = projectUtilityRole(*result)
-		if callErr != nil {
-			return models.Role{}, runtimeContractViolation("set utility role returned an invalid role: %v", callErr)
-		}
-	case models.EmbeddingRole:
-		result, callErr := r.client.SetEmbeddingRole(ctx, protocol.EmbeddingRole{Provider: provider, Model: model}, options)
-		if callErr != nil {
-			return models.Role{}, classifyError(callErr)
-		}
-		if result == nil {
-			return models.Role{}, runtimeContractViolation("set embedding role returned nil")
-		}
-		projected, callErr = projectEmbeddingRole(*result)
-		if callErr != nil {
-			return models.Role{}, runtimeContractViolation("set embedding role returned an invalid role: %v", callErr)
-		}
+	current, err := r.modelRole(ctx, role.Kind())
+	if err != nil {
+		return models.Role{}, err
 	}
-	return projected, nil
+	next := protocol.RoleModel{Role: current.Role, Version: current.Version}
+	if provider, model, configured := role.ProviderModel(); configured {
+		next.Model = &protocol.ModelChoice{Provider: provider, Model: model}
+	}
+	saved, err := r.client.SetModelRole(ctx, next, r.commandOptions())
+	if err != nil {
+		return models.Role{}, classifyError(err)
+	}
+	if saved == nil || saved.Role != current.Role || saved.Version == "" || saved.Version == current.Version {
+		return models.Role{}, runtimeContractViolation("set role did not acknowledge the new selection")
+	}
+	return projectModelRole(saved)
 }
 
-func projectUtilityRole(role protocol.UtilityRole) (models.Role, error) {
-	if role.Provider == "" && role.Model == "" {
-		return models.RuntimeDefaultUtilityRole(), nil
-	}
-	return models.NewConfiguredRole(models.UtilityRole, role.Provider, role.Model)
-}
-
-func projectEmbeddingRole(role protocol.EmbeddingRole) (models.Role, error) {
-	if role.Provider == "" && role.Model == "" {
+func projectModelRole(value *protocol.RoleModel) (models.Role, error) {
+	if value.Model == nil {
+		if value.Role == protocol.RoleUtility {
+			return models.RuntimeDefaultUtilityRole(), nil
+		}
 		return models.DisabledEmbeddingRole(), nil
 	}
-	return models.NewConfiguredRole(models.EmbeddingRole, role.Provider, role.Model)
+	role, err := models.NewConfiguredRole(models.RoleKind(value.Role), value.Model.Provider, value.Model.Model)
+	if err != nil {
+		return models.Role{}, runtimeContractViolation("invalid model role: %v", err)
+	}
+	return role, nil
 }
 
 func (r *Connection) Providers(ctx context.Context) ([]models.Provider, error) {

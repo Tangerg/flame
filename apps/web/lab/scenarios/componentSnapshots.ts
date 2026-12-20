@@ -1,8 +1,8 @@
 import { type TelemetrySnapshot } from "@flame/component-sdk";
-import { pluginContract } from "@flame/runtime-client";
+import { pluginContract, type PluginOperationBinding } from "@flame/runtime-client";
 import {
-  type UsageSummary,
-  type PluginOperationBinding,
+  type UsageReport,
+  type UsageBucket,
   type PluginInstallation,
   type PluginProviderSelection,
 } from "@flame/runtime-client/wire";
@@ -261,7 +261,11 @@ export const VISUAL_SCHEDULES_PAGE: ScheduleOutputs[typeof SCHEDULE_METHODS.list
       cwd: "/Users/visual/scope",
       modelSelection: { provider: "openai", model: "gpt-5.6-sol", reasoningEffort: "medium" },
       createdAt: "2026-07-29T08:00:00Z",
-      latestRun: { sessionId: "ses_visual", runId: "run_20260731", firedAt: "2026-07-31T02:00:00Z" },
+      latestRun: {
+        sessionId: "ses_visual",
+        runId: "run_20260731",
+        firedAt: "2026-07-31T02:00:00Z",
+      },
       nextRunAt: "2026-08-01T02:00:00Z",
     },
     {
@@ -300,176 +304,105 @@ export const VISUAL_USAGE_REPORTS_BINDING: PluginOperationBinding = {
   contract: USAGE_REPORTS_CAPABILITY,
 };
 
-const visualAllUsage = {
-  total: { inputTokens: 128_400, outputTokens: 41_900, costUsd: 4.12 },
-  recordedCostUsd: 4.12,
-  coverage: {
-    calls: 24,
-    reportedCalls: 24,
-    pricedCalls: 24,
-    startedCalls: 0,
-    completedCalls: 24,
-    failedCalls: 0,
-    unknownCalls: 0,
-  },
-};
-
-const visualOpenAIUsage = {
-  total: { inputTokens: 96_300, outputTokens: 31_200, costUsd: 3.04 },
-  recordedCostUsd: 3.04,
-  coverage: {
-    calls: 18,
-    reportedCalls: 18,
-    pricedCalls: 18,
-    startedCalls: 0,
-    completedCalls: 18,
-    failedCalls: 0,
-    unknownCalls: 0,
-  },
-};
-
-const visualAnthropicUsage = {
-  total: { inputTokens: 32_100, outputTokens: 10_700, costUsd: 1.08 },
-  recordedCostUsd: 1.08,
-  coverage: {
-    calls: 6,
-    reportedCalls: 6,
-    pricedCalls: 6,
-    startedCalls: 0,
-    completedCalls: 6,
-    failedCalls: 0,
-    unknownCalls: 0,
-  },
-};
-
-export const VISUAL_USAGE: UsageSummary = {
+function usageBucket(
+  calls: number,
+  input: string | undefined,
+  output: string | undefined,
+  price: string | undefined,
+  missing = 0,
+  unpriced = 0,
+): UsageBucket {
+  return {
+    callCount: calls,
+    tokens: {
+      ...(input !== undefined ? { input } : {}),
+      ...(output !== undefined ? { output } : {}),
+      completeness: missing === calls ? "unknown" : missing > 0 ? "partial" : "complete",
+    },
+    estimated: price === undefined ? [] : [{ currency: "USD", amount: price }],
+    cost: [],
+    coverage: {
+      possible: calls,
+      reported: calls - missing,
+      missing,
+      estimated: calls - unpriced,
+      unpriced,
+      priced: 0,
+      settled: calls - missing,
+      failed: 0,
+      unknown: missing,
+    },
+  };
+}
+export const VISUAL_USAGE: UsageReport = {
   observedAt: "2026-10-20T00:00:00Z",
-  ...visualAllUsage,
-  byProvider: [
-    { key: "openai", ...visualOpenAIUsage },
-    { key: "anthropic", ...visualAnthropicUsage },
-  ],
-  byModel: [
-    { key: "openai/gpt-5.6-sol", ...visualOpenAIUsage },
-    { key: "anthropic/claude-opus-5", ...visualAnthropicUsage },
-  ],
-  byDay: [
-    { key: "2026-10-18", ...visualOpenAIUsage },
-    { key: "2026-10-19", ...visualAnthropicUsage },
-  ],
-  byOrigin: [
-    { key: "automatic", ...visualAnthropicUsage },
-    { key: "human", ...visualOpenAIUsage },
-  ],
-  byScope: [{ key: "run", ...visualAllUsage }],
+  until: "2026-10-20T00:00:00Z",
+  zone: "UTC",
   sessions: 7,
   runs: 24,
+  totals: usageBucket(24, "128400", "41900", "4.12"),
+  items: [
+    {
+      provider: "openai",
+      model: "gpt-5.6-sol",
+      day: "2026-10-18",
+      origin: "human",
+      ...usageBucket(18, "96300", "31200", "3.04"),
+    },
+    {
+      provider: "anthropic",
+      model: "claude-opus-5",
+      day: "2026-10-19",
+      origin: "automatic",
+      ...usageBucket(6, "32100", "10700", "1.08"),
+    },
+  ],
 };
-
-const visualSavedDailyUsage = {
-  total: { inputTokens: 9_007_199_254_740_993n },
-  recordedCostUsd: 0,
-  coverage: {
-    calls: 6,
-    reportedCalls: 6,
-    pricedCalls: 5,
-    startedCalls: 0,
-    completedCalls: 6,
-    failedCalls: 0,
-    unknownCalls: 0,
-  },
-};
-
-const visualPartialUsage = {
-  total: { inputTokens: 420, outputTokens: 18 },
-  recordedCostUsd: 0.025,
-  coverage: {
-    calls: 3,
-    reportedCalls: 2,
-    pricedCalls: 1,
-    startedCalls: 0,
-    completedCalls: 2,
-    failedCalls: 0,
-    unknownCalls: 1,
-  },
-};
-
+function savedUsage(id: string, since: string, observedAt: string, totals: UsageBucket) {
+  return {
+    id: id.repeat(64),
+    period: "daily" as const,
+    observedAt,
+    since,
+    summary: {
+      observedAt,
+      until: observedAt,
+      from: since,
+      zone: "UTC",
+      totals,
+      items: [{ day: since.slice(0, 10), ...totals }],
+      sessions: 1,
+      runs: totals.callCount,
+    },
+  };
+}
 export const VISUAL_USAGE_REPORTS: readonly UsageReportOutputs[typeof USAGE_REPORT_METHODS.get][] =
   [
     {
       id: "b".repeat(64),
       period: "weekly",
-      observedAt: "2026-10-20T09:00:00Z",
-      since: "2026-10-13T09:00:00Z",
-      summary: {
-        ...VISUAL_USAGE,
-        observedAt: "2026-10-20T09:00:00Z",
-        since: "2026-10-13T09:00:00Z",
-      },
+      observedAt: VISUAL_USAGE.observedAt,
+      since: "2026-10-13T00:00:00Z",
+      summary: { ...VISUAL_USAGE, from: "2026-10-13T00:00:00Z" },
     },
-    {
-      id: "a".repeat(64),
-      period: "daily",
-      observedAt: "2026-10-20T08:00:00Z",
-      since: "2026-10-19T08:00:00Z",
-      summary: {
-        observedAt: "2026-10-20T08:00:00Z",
-        since: "2026-10-19T08:00:00Z",
-        ...visualSavedDailyUsage,
-        byProvider: [{ key: "anthropic", ...visualSavedDailyUsage }],
-        byModel: [{ key: "anthropic/claude-opus-5", ...visualSavedDailyUsage }],
-        byDay: [{ key: "2026-10-19", ...visualSavedDailyUsage }],
-        byOrigin: [{ key: "automatic", ...visualSavedDailyUsage }],
-        byScope: [{ key: "run", ...visualSavedDailyUsage }],
-        sessions: 2,
-        runs: 6,
-      },
-    },
-    {
-      id: "c".repeat(64),
-      period: "daily",
-      observedAt: "2026-10-19T08:00:00Z",
-      since: "2026-10-18T08:00:00Z",
-      summary: {
-        observedAt: "2026-10-19T08:00:00Z",
-        since: "2026-10-18T08:00:00Z",
-        ...visualPartialUsage,
-        byProvider: [{ key: "openai", ...visualPartialUsage }],
-        byModel: [{ key: "openai/gpt-5.6-sol", ...visualPartialUsage }],
-        byDay: [{ key: "2026-10-18", ...visualPartialUsage }],
-        byOrigin: [{ key: "human", ...visualPartialUsage }],
-        byScope: [{ key: "run", ...visualPartialUsage }],
-        sessions: 1,
-        runs: 3,
-      },
-    },
-    {
-      id: "d".repeat(64),
-      period: "daily",
-      observedAt: "2026-10-18T08:00:00Z",
-      since: "2026-10-17T08:00:00Z",
-      summary: {
-        observedAt: "2026-10-18T08:00:00Z",
-        since: "2026-10-17T08:00:00Z",
-        total: {},
-        coverage: {
-          calls: 1,
-          reportedCalls: 0,
-          pricedCalls: 0,
-          startedCalls: 1,
-          completedCalls: 0,
-          failedCalls: 0,
-          unknownCalls: 0,
-        },
-        byProvider: [],
-        byModel: [],
-        byDay: [],
-        byOrigin: [],
-        byScope: [],
-        sessions: 1,
-        runs: 1,
-      },
-    },
+    savedUsage(
+      "a",
+      "2026-10-19T08:00:00Z",
+      "2026-10-20T08:00:00Z",
+      usageBucket(6, "9007199254740993", "0", "0", 0, 1),
+    ),
+    savedUsage(
+      "c",
+      "2026-10-18T08:00:00Z",
+      "2026-10-19T08:00:00Z",
+      usageBucket(3, "420", "18", "0.025", 1, 2),
+    ),
+    savedUsage(
+      "d",
+      "2026-10-17T08:00:00Z",
+      "2026-10-18T08:00:00Z",
+      usageBucket(1, undefined, undefined, undefined, 1, 1),
+    ),
   ];
 
 const VISUAL_TRACE_ID = "0123456789abcdef0123456789abcdef";
@@ -586,7 +519,9 @@ export const VISUAL_PACKAGES: PluginInstallation[] = (
     selected: {
       digest: operation.digest,
       name,
-      version: "2.0.0",
+      packageVersion: "2.0.0",
+      isolated: false,
+      description: "",
       contributions: [
         {
           id: operation.contribution,

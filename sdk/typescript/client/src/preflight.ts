@@ -34,7 +34,7 @@ export function requireCapabilities(
   throw new RpcError({
     message: `${method} requires ${missing.join(", ")}`,
     data: {
-      type: "capability_not_negotiated",
+      type: "capability_unavailable",
       requiredCapabilities: missing.map((name) => ({ type: "feature", name })),
     },
   });

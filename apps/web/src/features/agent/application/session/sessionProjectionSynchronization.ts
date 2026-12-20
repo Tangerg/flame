@@ -3,7 +3,6 @@ interface SessionProjectionSynchronization {
   request(): Promise<boolean>;
   replace(): Promise<boolean>;
   retire(): void;
-  liveStreamSettled(): void;
   dispose(): void;
 }
 
@@ -62,7 +61,6 @@ export function createSessionProjectionSynchronization({
       return enqueue();
     },
     retire,
-    liveStreamSettled: drain,
     dispose() {
       disposed = true;
       retire();

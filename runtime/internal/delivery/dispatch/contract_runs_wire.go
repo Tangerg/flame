@@ -1,90 +1,43 @@
 package dispatch
 
 import (
-	"reflect"
-	"slices"
-
 	"github.com/Tangerg/flame/sdk/go/duration"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
-	"github.com/Tangerg/flame/sdk/go/runevent"
+
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 func registerRunUnions(s *Shapes) {
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.CancelRunResponse](),
+	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.StartTarget](), Variants: []VariantSpec{
+		{Tag: string(protocol.StartExisting), Required: []string{"sessionId", "historyId", "condition"}},
+		{Tag: string(protocol.StartNew), Required: []string{"opening"}},
+	}})
+
+	s.union(UnionSpec{Discriminator: "state",
+		GoType: typeOf[protocol.Cancellation](),
 		Variants: []VariantSpec{
-			{Tag: string(protocol.CancelRunRoot), Required: []string{"run"}},
-			{Tag: string(protocol.CancelRunChild), Required: []string{"run", "rootRun"}},
+			{Tag: string(protocol.CancellationRequested), Required: []string{"runId"}},
+			{Tag: string(protocol.CancellationAlreadyStopping), Required: []string{"runId"}},
+			{Tag: string(protocol.CancellationAlreadyEnded), Required: []string{"runId", "outcome"}},
 		},
 	})
 
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.RunAcceptance](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.RunAcceptanceNotRecorded)},
-			{Tag: string(protocol.RunAcceptanceAccepted), Required: []string{"runId", "segmentId", "sessionId"}, Optional: []string{"userItemId", "input"}},
-			{Tag: string(protocol.RunAcceptanceRetired), Required: []string{"runId", "segmentId", "sessionId"}, Optional: []string{"userItemId", "input"}},
-		},
-	})
-
-	s.union(UnionSpec{
-		GoType:   typeOf[protocol.RunOutcome](),
-		Variants: runOutcomeVariants(),
-	})
-}
-
-func runOutcomeVariants() []VariantSpec {
-	variants := []VariantSpec{
-		{Tag: string(runoutcome.Completed)},
-		{Tag: string(runoutcome.TimedOut), Required: []string{"error"}},
-		{Tag: string(runoutcome.Failed), Required: []string{"error"}},
-		{Tag: string(runoutcome.Canceled), Optional: []string{"detail"}},
-		{Tag: string(runoutcome.Lost), Required: []string{"loss"}},
-	}
-	for index := range variants {
-		variants[index].Optional = append(variants[index].Optional, "unresolvedEffects")
-	}
-	return variants
-}
-
-func registerInterruptUnions(s *Shapes) {
-	identity := []string{"itemId", "runId"}
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.Interrupt](),
-		Variants: []VariantSpec{
-			{
-				Tag:      string(protocol.InterruptApproval),
-				Required: append(slices.Clone(identity), "payload.tool", "payload.cause", "payload.risk"),
-			},
-			{Tag: string(protocol.InterruptQuestion), Required: append(slices.Clone(identity), "payload.question")},
-		},
-	})
-
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.InterruptResponseValue](),
-		Variants: []VariantSpec{
-			{
-				Tag:      string(protocol.InterruptResponseApproval),
-				Required: []string{"decision"},
-				Optional: []string{"remember", "editedArgs", "reason"},
-			},
-			{Tag: string(protocol.InterruptResponseAnswer), Required: []string{"answers"}},
-		},
-	})
+	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.Outcome](), Variants: []VariantSpec{
+		{Tag: string(runoutcome.Completed), Required: []string{"unresolved"}},
+		{Tag: string(runoutcome.TimedOut), Required: []string{"unresolved", "problem"}},
+		{Tag: string(runoutcome.Failed), Required: []string{"unresolved", "problem"}},
+		{Tag: string(runoutcome.Canceled), Required: []string{"unresolved"}, Optional: []string{"detail"}},
+		{Tag: string(runoutcome.Lost), Required: []string{"unresolved", "lossReason"}, Optional: []string{"detail"}},
+	}})
 }
 
 func registerEventUnions(s *Shapes) {
-	s.union(UnionSpec{
-		GoType:    typeOf[protocol.StreamEvent](),
-		Forbidden: []string{"durable"},
-		Variants:  runEventVariants(),
-	})
 
 	runtimeEvents := []VariantSpec{
 		{Tag: string(protocol.RuntimeFilesChanged), Required: []string{"sequence", "paths"}, Optional: []string{"watchId", "workspace"}},
@@ -113,84 +66,10 @@ func registerEventUnions(s *Shapes) {
 			panic("dispatch: runtime topic " + string(topic) + " has no event variant")
 		}
 	}
-	s.union(UnionSpec{GoType: typeOf[protocol.RuntimeEvent](), Variants: runtimeEvents})
-}
-
-func runEventVariants() []VariantSpec {
-	kinds := runevent.Kinds()
-	variants := make([]VariantSpec, 0, len(kinds))
-	for _, kind := range kinds {
-		variant := VariantSpec{Tag: string(kind)}
-		switch kind {
-		case runevent.SegmentStarted:
-			variant.Required = []string{"run"}
-		case runevent.SegmentProgress:
-			variant.Required = []string{"progress"}
-		case runevent.SegmentFinished:
-			variant.Required = []string{"run"}
-			variant.Optional = []string{"interrupts"}
-		case runevent.ItemStarted, runevent.ItemCompleted:
-			variant.Required = []string{"item"}
-		case runevent.ItemDelta:
-			variant.Required = []string{"itemId", "delta"}
-		case runevent.PlanUpdated:
-			variant.Required = []string{"plan"}
-		default:
-			panic("dispatch: run event " + string(kind) + " has no wire shape")
-		}
-		variants = append(variants, variant)
-	}
-	return variants
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.RuntimeEvent](), Variants: runtimeEvents})
 }
 
 func registerRunConditions(s *Shapes) {
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.Activity](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.ActivityCallingModel)},
-			{Tag: string(protocol.ActivityModelCallFailed)},
-			{Tag: string(protocol.ActivityApplyingUserInput)},
-			{Tag: string(protocol.ActivityToolCall), Required: []string{"itemId", "tool"}},
-		},
-	})
-
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.RunProgress](),
-		Rules: []ConditionalRule{{
-			RequiredAny: []string{"step", "usage", "contextTokens", "activity"},
-		}},
-	})
-
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.RunEvent](),
-		Rules:  []ConditionalRule{{Required: []string{"timestamp"}}},
-	})
-
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.StreamEvent](),
-		Rules: []ConditionalRule{{
-			When: whenEquals("type", string(runevent.ItemStarted)),
-			AllowedValues: slices.Concat(
-				allowedStreamItemKinds(protocol.ItemTypeAgentMessage, protocol.ItemTypeReasoning, protocol.ItemTypeToolCall),
-				allowedStreamItemStatuses(protocol.ItemStatusRunning),
-			),
-		}, {
-			When:          whenEquals("type", string(runevent.ItemCompleted)),
-			AllowedValues: allowedStreamItemStatuses(protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete),
-		}, {
-			When:     whenEquals("type", string(runevent.PlanUpdated)),
-			Required: []string{"plan.state"},
-		}},
-	})
-
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.StartRunRequest](),
-		Rules: slices.Concat([]ConditionalRule{
-			{RequiredAny: []string{"sessionId", "newSession"}},
-			{When: whenPresent("newSession"), Forbidden: []string{"sessionId"}},
-		}, modelSelectionRules()),
-	})
-
 	s.constraint(ObjectConstraintSpec{
 		GoType: typeOf[protocol.RunSummary](),
 		Rules: append([]ConditionalRule{{
@@ -224,12 +103,6 @@ func registerRunConditions(s *Shapes) {
 		}},
 	})
 
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.PendingInterruptSet](),
-		Rules: []ConditionalRule{{
-			Required: []string{"rootRunId", "sessionId", "interrupts", "createdAt"},
-		}},
-	})
 }
 
 func childLineageRules() []ConditionalRule {
@@ -246,6 +119,15 @@ func childLineageRules() []ConditionalRule {
 }
 
 func registerRunValues(s *Shapes) {
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartTarget](), Constraints: slices.Concat(
+		requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId"), []FieldConstraint{{Field: "condition", Kind: ConstraintNonEmpty}},
+	)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Started](), Constraints: slices.Concat(
+		requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId"), requiredResourceIdentity("runId"), requiredResourceIdentity("userItemId"),
+	)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartRunRequest](), Constraints: []FieldConstraint{{Field: "input", Kind: ConstraintNonEmptyItems}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Restrictions](), Constraints: []FieldConstraint{{Field: "maxModelCalls", Kind: ConstraintPositive}}})
+
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.RunSummary](),
 		Constraints: append(append(append(append(append(append(requiredResourceIdentity("id"),
@@ -258,26 +140,11 @@ func registerRunValues(s *Shapes) {
 			modelSelectionIdentities()...),
 	})
 	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.RunEvent](),
-		Constraints: append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("segmentId")...),
-			runEventIdentity("eventId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.SubscribeRunResponse](),
-		Constraints: append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("segmentId")...),
-			runEventIdentity("headEventId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.InterruptResponse](),
-		Constraints: requiredResourceIdentity("itemId"),
-	})
-	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.RunRef](),
 		Constraints: append(resourceIdentity("activeSegmentId"),
 			FieldConstraint{Field: "contextTokens", Kind: ConstraintNonNegative},
 			FieldConstraint{Field: "maxModelCalls", Kind: ConstraintPositive}),
 	})
-	nonNegative[protocol.RunProgress](s, "step", "contextTokens")
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.RunMetrics](),
 		Constraints: []FieldConstraint{
@@ -301,22 +168,11 @@ func registerRunValues(s *Shapes) {
 		},
 	})
 	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.StartRunRequest](),
-		Constraints: append(append(resourceIdentity("sessionId"), []FieldConstraint{
-			{Field: "input", Kind: ConstraintNonEmptyItems},
-			{Field: "maxModelCalls", Kind: ConstraintPositive},
-		}...), modelSelectionIdentities()...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.RunSessionOpening](),
-		Constraints: append(append(requiredResourceIdentity("sessionId"), requiredResourceIdentity("runId")...), resourceIdentity("projectId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.GenerationParams](),
 		Constraints: []FieldConstraint{
 			{Field: "temperature", Kind: ConstraintNonNegative},
 			{Field: "temperature", Kind: ConstraintMaximum, Limit: 2},
-			{Field: "maxTokens", Kind: ConstraintPositive},
+			{Field: "maxOutputTokens", Kind: ConstraintPositive},
 			{Field: "topP", Kind: ConstraintNonNegative},
 			{Field: "topP", Kind: ConstraintMaximum, Limit: 1},
 			{Field: "stop", Kind: ConstraintNonEmptyItems},
@@ -330,13 +186,6 @@ func registerRunValues(s *Shapes) {
 			{Field: "maxInputTokens", Kind: ConstraintPositive},
 			{Field: "maxOutputTokens", Kind: ConstraintPositive},
 		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.ResumeRunRequest](),
-		Constraints: append(requiredResourceIdentity("runId"),
-			[]FieldConstraint{
-				{Field: "input", Kind: ConstraintNonEmptyItems},
-			}...),
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.Question](),
@@ -360,71 +209,41 @@ func registerRunValues(s *Shapes) {
 			{Field: "label", Kind: ConstraintPattern, Value: `\S`},
 		},
 	})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetRunRequest](), Constraints: append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("sessionId")...), requiredResourceIdentity("historyId")...)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RunOptions](), Constraints: []FieldConstraint{{Field: "maxModelCalls", Kind: ConstraintPositive}}})
 	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.InterruptResponseValue](),
-		Constraints: []FieldConstraint{{Field: "answers", Kind: ConstraintNonEmptyItems}},
+		GoType: typeOf[protocol.PluginCommandRequest](),
+		Constraints: []FieldConstraint{
+			{Field: "namespace", Kind: ConstraintNonEmpty},
+			{Field: "namespace", Kind: ConstraintPattern, Value: operation.ReplayNamespacePattern()},
+			{Field: "key", Kind: ConstraintPattern, Value: protocol.IdempotencyKeyPattern},
+			{Field: "key", Kind: ConstraintMaxLength, Limit: protocol.MaximumIdempotencyKeyCharacters},
+		},
 	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.StartRunResponse](),
-		Constraints: append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("segmentId")...),
-			requiredResourceIdentity("userItemId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.ResumeRunResponse](),
-		Constraints: append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("segmentId")...),
-			requiredResourceIdentity("userItemId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.SubscribeRunRequest](),
-		Constraints: append(requiredResourceIdentity("runId"), requiredResourceIdentity("segmentId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetRunRequest](), Constraints: requiredResourceIdentity("runId")})
-	for _, shape := range []reflect.Type{typeOf[protocol.GetRunAcceptanceRequest](), typeOf[protocol.PluginCommandRequest]()} {
-		s.valueConstraint(FieldConstraintSpec{
-			GoType: shape,
-			Constraints: []FieldConstraint{
-				{Field: "namespace", Kind: ConstraintNonEmpty},
-				{Field: "namespace", Kind: ConstraintPattern, Value: operation.ReplayNamespacePattern()},
-				{Field: "key", Kind: ConstraintPattern, Value: protocol.IdempotencyKeyPattern},
-				{Field: "key", Kind: ConstraintMaxLength, Limit: protocol.MaximumIdempotencyKeyCharacters},
-			},
-		})
-	}
-	runAcceptanceIdentity := resourceIdentity("runId")
-	runAcceptanceIdentity = append(runAcceptanceIdentity, resourceIdentity("segmentId")...)
-	runAcceptanceIdentity = append(runAcceptanceIdentity, resourceIdentity("sessionId")...)
-	runAcceptanceIdentity = append(runAcceptanceIdentity, resourceIdentity("userItemId")...)
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RunAcceptance](), Constraints: runAcceptanceIdentity})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.CancelRunRequest](),
-		Constraints: append(requiredResourceIdentity("runId"), []FieldConstraint{
+		Constraints: append(append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("sessionId")...), requiredResourceIdentity("historyId")...), []FieldConstraint{
+			{Field: "condition", Kind: ConstraintNonEmpty},
 			{Field: "reason", Kind: ConstraintMaxLength, Limit: runs.MaxCancellationReasonCharacters},
 		}...),
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.SteerRunRequest](),
-		Constraints: append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("expectedSegmentId")...), []FieldConstraint{
+		Constraints: append(requiredResourceIdentity("rootRunId"), []FieldConstraint{
+			{Field: "condition", Kind: ConstraintNonEmpty},
 			{Field: "input", Kind: ConstraintNonEmptyItems},
 		}...),
 	})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SteerRunResponse](), Constraints: requiredResourceIdentity("userItemId")})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Delivery](), Constraints: append(requiredResourceIdentity("userItemId"), requiredResourceIdentity("rootRunId")...)})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.ListRunsRequest](),
-		Constraints: append(resourceIdentity("sessionId"), []FieldConstraint{
-			{Field: "statuses", Kind: ConstraintNonEmptyItems},
-			{Field: "statuses", Kind: ConstraintUniqueItems},
+		Constraints: append(append(append(append(resourceIdentity("sessionId"), resourceIdentity("historyId")...), resourceIdentity("rootRunId")...), resourceIdentity("parentRunId")...), []FieldConstraint{
+			{Field: "status", Kind: ConstraintNonEmptyItems},
+			{Field: "status", Kind: ConstraintUniqueItems},
 		}...),
 	})
 	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.ListInterruptsRequest](),
+		GoType:      typeOf[protocol.ListRequestsRequest](),
 		Constraints: append(resourceIdentity("sessionId"), resourceIdentity("rootRunId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.ItemListScope](),
-		Constraints: append(resourceIdentity("sessionId"), resourceIdentity("runId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.StreamEvent](),
-		Constraints: resourceIdentity("itemId"),
 	})
 }

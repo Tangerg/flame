@@ -250,7 +250,11 @@ func combineTerminalEventCommit(batch reductionBatch) (EventCommit, error) {
 }
 
 func (t treePublisher) append(route *executorRoute, reduced reduction) error {
+	if reduced.Commit != nil && len(reduced.Commit.Items) != 0 {
+		t.publications.publishView(t.rootSpec.SessionID)
+	}
 	event := t.publications.event(route.runID, route.segmentID, reduced)
+	t.publications.previews.publish(t.rootSpec.SessionID, route.lineage.IsChild(), event)
 	if route.runID == t.rootSpec.RunID && reduced.Event.Kind().Terminal() {
 		// Root segment.finished is the client's completion boundary, so publication must
 		// not outrun terminal maintenance and admission release or an immediate next

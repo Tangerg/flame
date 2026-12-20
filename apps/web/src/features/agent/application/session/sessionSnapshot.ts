@@ -13,20 +13,21 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
   for (const pending of snapshot.pendingInterruptSets) {
     view = foldInterrupts(view, pending.interrupts, pending.createdAt);
   }
-  for (const accepted of snapshot.unappliedSteerInputs ?? []) {
+  for (const { delivery, blocks } of snapshot.inputs ?? []) {
     view = {
       ...view,
       messages: [
         ...view.messages,
         {
-          id: accepted.userItemId,
+          id: delivery.userItemId,
+          createdAt: delivery.acceptedAt,
           role: "user",
           runId: null,
-          blocks: messageContentBlocks(accepted.input),
+          blocks: messageContentBlocks(blocks),
           steer: {
-            runId: accepted.runId,
+            runId: delivery.rootRunId,
             receipt: "accepted",
-            ...(view.runsById.get(accepted.runId)?.status === "finished"
+            ...(delivery.disposition === "notApplied"
               ? { application: "notApplied" as const }
               : {}),
           },
@@ -35,5 +36,5 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
     };
   }
   if (snapshot.plan) view = onPlanUpdated(view, snapshot.plan);
-  return { ...view, beforeItems: snapshot.beforeItems ?? null };
+  return { ...view, historyId: snapshot.historyId, beforeItems: snapshot.beforeItems ?? null };
 }

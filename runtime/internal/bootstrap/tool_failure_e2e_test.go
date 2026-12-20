@@ -35,10 +35,10 @@ func TestRuntimeFailedReadOnlyToolsReachTheModelAndTheRunCompletes(t *testing.T)
 	stores, r, _, home := newSessionStateE2ERuntime(t, model)
 	writeHookSource(t, stores.DataDirectory, `{"hooks":[{"event":"PostToolUse","matcher":"read","command":"cat > read-outcome.json"}]}`)
 	activateHookProvider(t, r.api)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}, Title: "read-only failures"}, "session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, home), Title: "read-only failures"}, "session").(*protocol.SessionInfo)
 	run := r.runText(session.ID, "look around", "read")
-	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: run}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, run), "").(*protocol.RunDetail).Run
+	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run did not complete after the failed reads: %+v", finished.Outcome)
 	}
 	data, err := os.ReadFile(filepath.Join(home, "read-outcome.json"))

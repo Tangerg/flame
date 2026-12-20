@@ -85,6 +85,8 @@ func parseInstallationRelease(id, digest string) (identity.InstallationID, frame
 
 func wirePluginError(err error) error {
 	switch {
+	case errors.Is(err, plugins.ErrAudienceForbidden):
+		return protocol.NewFailure(protocol.ErrAudienceForbidden, err.Error(), err)
 	case errors.Is(err, plugin.ErrCommandRetired):
 		return protocol.NewFailure(protocol.ErrPluginCommandRetired, err.Error(), err)
 	case errors.Is(err, plugin.ErrCommandUnconfirmed):
@@ -102,10 +104,29 @@ func wirePluginError(err error) error {
 	case errors.Is(err, plugin.ErrDisabled):
 		return protocol.NewFailure(protocol.ErrPluginDisabled, err.Error(), err)
 	case errors.Is(err, plugin.ErrStale):
-		return protocol.NewFailure(protocol.ErrPluginStale, err.Error(), err)
+		return protocol.NewFailure(protocol.ErrSourceChanged, err.Error(), err)
 	default:
 		return err
 	}
+}
+
+func (s *Handler) GetPluginRelease(ctx context.Context, in protocol.ReleaseID) (*protocol.Release, error) {
+	id, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
+	if err != nil {
+		return nil, err
+	}
+	release, err := s.plugins.Release(ctx, plugin.Dependency{InstallationID: id, Digest: digest})
+	if errors.Is(err, plugin.ErrNotFound) {
+		return nil, protocol.ErrReleaseUnavailable
+	}
+	if err != nil {
+		return nil, wirePluginError(err)
+	}
+	value, err := presentPluginRelease(release)
+	if err != nil {
+		return nil, err
+	}
+	return &protocol.Release{ReleaseID: in, Summary: value.ReleaseSummary, ReleaseDeclarations: value.ReleaseDeclarations}, nil
 }
 
 func (s *Handler) ListPlugins(ctx context.Context) (*protocol.List[protocol.PluginInstallation], error) {

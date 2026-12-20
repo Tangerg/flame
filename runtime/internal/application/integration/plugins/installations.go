@@ -21,6 +21,7 @@ import (
 )
 
 type catalog interface {
+	RetainsRelease(context.Context, plugin.Dependency) (bool, error)
 	Get(context.Context, framevalue.Digest) (plugin.Release, error)
 }
 
@@ -121,6 +122,20 @@ const (
 	ReleaseAvailable   ReleaseState = "available"
 	ReleaseUnavailable ReleaseState = "unavailable"
 )
+
+func (c *Coordinator) Release(ctx context.Context, ref plugin.Dependency) (plugin.Release, error) {
+	if err := ref.Validate(); err != nil {
+		return plugin.Release{}, err
+	}
+	retained, err := c.catalog.RetainsRelease(ctx, ref)
+	if err != nil {
+		return plugin.Release{}, err
+	}
+	if !retained {
+		return plugin.Release{}, plugin.ErrNotFound
+	}
+	return c.catalog.Get(ctx, ref.Digest)
+}
 
 func (c *Coordinator) List(ctx context.Context) ([]Inspection, error) {
 	installations, err := c.store.List(ctx)

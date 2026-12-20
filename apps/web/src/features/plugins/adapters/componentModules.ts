@@ -391,10 +391,14 @@ export class ComponentModules {
         )
         .catch((error: unknown) => {
           // The Host sees a cancelled setup. Only the browser can observe the retired module.
-          if (this.#phase === "reloadRequired" && isErrorType(error, "plugin_stale"))
-            throw new FrameError("reload_required", "the installed module requires a new document", {
-              cause: error,
-            });
+          if (this.#phase === "reloadRequired" && isErrorType(error, "source_changed"))
+            throw new FrameError(
+              "reload_required",
+              "the installed module requires a new document",
+              {
+                cause: error,
+              },
+            );
           throw error;
         });
       try {

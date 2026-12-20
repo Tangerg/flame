@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	rollbackCrashMethod   = delivery.Name("sessions.rollback")
+	rollbackCrashMethod   = delivery.Name("history.rollback")
 	rollbackCrashKey      = "rollback-acknowledgement-crash"
 	rollbackCrashProvider = "openai"
 	rollbackReceiptWrite  = "receipt write"
@@ -64,7 +64,7 @@ func TestRollbackAcknowledgementCrashHelper(t *testing.T) {
 		questionCrashDatabase(t, home, `CREATE TRIGGER rollback_ack_crash BEFORE UPDATE OF payload ON idempotency_records BEGIN SELECT test_crash_rollback_ack(); END`)
 	case rollbackReceiptCommit:
 		if restoreType == protocol.RestoreHistory {
-			endpoint, err = delivery.NewEndpoint(api, delivery.EndpointConfig{
+			endpoint, err = delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
 				Lifetime:         t.Context(),
 				IdempotencyStore: atomicReceiptCommitCrashStore{ReplayStore: stores.Idempotency},
 				ValidateStorage:  stores.ValidateDirectory,
@@ -130,6 +130,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	if err != nil {
 		t.Fatal(err)
 	}
+	workspace := testWorkspace(t, runtime.api, session.WorkspaceID)
 	var runIDs []string
 	for index, input := range []string{"First turn to retain", discardedInput} {
 		if material != "" && index == 1 {
@@ -137,14 +138,11 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 				t.Fatal(err)
 			}
 		}
-		started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID,
-			Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: input}},
-		})
+		started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: input}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), "original turn to complete")
+		awaitBoundary(t, events, "original turn to complete")
 		waitForProtocolRunTerminal(t, ctx, runtime.api, started.RunID)
 		runIDs = append(runIDs, started.RunID)
 	}
@@ -159,7 +157,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	}
 	requireCrash(t, "TestRollbackAcknowledgementCrashHelper", "FLAME_HOME="+home, "FLAME_TEST_ROLLBACK_CRASH_CUT="+cut,
 		"FLAME_TEST_ROLLBACK_CRASH_SESSION="+session.ID, "FLAME_TEST_ROLLBACK_CRASH_KEEP="+runIDs[0], "FLAME_TEST_ROLLBACK_CRASH_SCOPE="+string(scope),
-		"FLAME_TEST_ROLLBACK_CRASH_LAST="+runIDs[1], "FLAME_TEST_ROLLBACK_CRASH_WORKSPACE="+session.Workspace.Ref.Path)
+		"FLAME_TEST_ROLLBACK_CRASH_LAST="+runIDs[1], "FLAME_TEST_ROLLBACK_CRASH_WORKSPACE="+workspace.Root.HostPath)
 	wantRuns := runsAfterRollbackCut(cut, scope)
 	if cut == rollbackReceiptWrite {
 		questionCrashDatabase(t, home, "DROP TRIGGER rollback_ack_crash")
@@ -193,7 +191,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	}
 	request := protocol.RollbackSessionRequest{
 		SessionID: session.ID, ToRunID: runIDs[0], RestoreType: scope,
-		ExpectedLastRootRunID: runIDs[1], ExpectedWorkspacePath: session.Workspace.Ref.Path,
+		ExpectedLastRootRunID: runIDs[1], ExpectedWorkspacePath: workspace.Root.HostPath,
 	}
 	meta := protocol.CallMetadata{IdempotencyKey: rollbackCrashKey}
 	wantDropped := 1

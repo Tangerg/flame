@@ -60,8 +60,7 @@ export function createRuntimeConnection(
             { requestMeta: () => requestMeta(host.kind) },
           );
           try {
-            return (await client.runtime.discover(signal)).capabilities.limits.idempotency
-              .namespace;
+            return (await client.runtime.describe(signal)).scope;
           } finally {
             await client.close();
           }

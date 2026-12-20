@@ -33,7 +33,7 @@ func pluginCLIInvocation(t *testing.T, runtime *poMCPRuntime) func(...string) ([
 	t.Helper()
 	directory := t.TempDir()
 	const token = "cli-plugin-acceptance-token"
-	discovery := runtime.must(delivery.RuntimeDiscover, struct{}{}, "").(*protocol.DiscoverResponse)
+	discovery := runtime.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
 		Endpoint: runtime.Endpoint(), PluginControl: runtime.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, token),
 	})
@@ -94,7 +94,7 @@ func TestExecutableCLIPluginCommandCallsTheHostWithoutAPage(t *testing.T) {
 	if replay := call(request, key); replay != original {
 		t.Fatalf("CLI repeated the command with a new Run: original=%s replay=%s", original, replay)
 	}
-	accepted := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: handle.RunId}, "").(*protocol.RunRef)
+	accepted := r.must(delivery.RunsGet, getRunRequest(t, r.api, handle.RunId), "").(*protocol.RunDetail).Run
 	if accepted.ID != handle.RunId || accepted.SessionID != handle.SessionId {
 		t.Fatalf("private callback receipt differs from the Runtime owner: %+v", accepted)
 	}

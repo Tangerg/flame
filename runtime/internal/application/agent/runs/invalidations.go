@@ -10,6 +10,7 @@ import (
 )
 
 type runPublications struct {
+	previews      previewFeed
 	openings      OpeningCommitter
 	events        EventCommitter
 	barriers      TreeBarrierCommitter
@@ -49,6 +50,10 @@ func (r *runPublications) publishRunMoved(sessionID identity.SessionID, runID id
 		invalidation.InSession(invalidation.Runs, sessionID, runID),
 		invalidation.InSession(invalidation.Sessions, sessionID),
 	)
+}
+
+func (r *runPublications) publishView(sessionID identity.SessionID) {
+	r.invalidations.Notify(invalidation.InSession(invalidation.View, sessionID))
 }
 
 func (r *runPublications) publishWaitingMoved(sessionID identity.SessionID, runID identity.RunID) {

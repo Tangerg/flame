@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -81,4 +82,17 @@ func pendingItemIDs(pending Pending) []identity.ItemID {
 		}
 	}
 	return ids
+}
+
+func (a ApprovalReview) Prompt(item transcript.Item) (ApprovalPrompt, error) {
+	call, ok := item.ToolCall()
+	if !ok {
+		return ApprovalPrompt{}, errors.New("runs: approval item carries no tool call")
+	}
+	invocation := call.Invocation
+	if _, rejected := invocation.Input.Rejected(); rejected {
+		return ApprovalPrompt{}, errors.New("runs: rejected tool input cannot be approved")
+	}
+	value := ApprovalPrompt{CallID: a.ToolCallID, Tool: invocation.Source, Title: invocation.Title, QualifiedName: invocation.Name != invocation.Source.ModelName(), SourceFingerprint: invocation.SourceFingerprint, InputSchema: a.InputSchema, Arguments: invocation.Input.Arguments().Canonical(), SafetyClass: call.SafetyClass, Cause: a.Cause}
+	return value, value.Validate()
 }

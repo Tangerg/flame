@@ -2,6 +2,8 @@ package delivery
 
 import (
 	"fmt"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -50,9 +52,42 @@ func projectCapturedRef(ref tool.Ref) protocol.ToolRef {
 	return protocol.ToolRef{Type: protocol.ToolRefMCP, Name: remote.String(), Server: &id}
 }
 
-func recordedSource(ref tool.Ref) *protocol.RecordedToolSource {
+func recordedSource(ref tool.Ref, authority framevalue.Digest) *protocol.ToolID {
 	if ref == (tool.Ref{}) {
 		return nil
 	}
-	return &protocol.RecordedToolSource{Ref: projectCapturedRef(ref), ModelName: ref.ModelName()}
+	return new(presentToolID(ref, authority))
+}
+
+func presentToolID(ref tool.Ref, authority framevalue.Digest) protocol.ToolID {
+	id := protocol.ToolID{Version: ref.Version(), Fingerprint: ref.Fingerprint(authority).String()}
+	if name, ok := ref.BuiltIn(); ok {
+		id.Name, id.Origin = string(name), protocol.ToolBuiltin
+	} else {
+		_, remote, _ := ref.MCP()
+		id.Name, id.Origin = remote.String(), protocol.ToolMCP
+		id.ServerID = strings.TrimSuffix(strings.TrimPrefix(ref.String(), string(tool.MCPKind)+":"), ":"+id.Name)
+	}
+	return id
+}
+
+func identifyTool(in protocol.ToolID) (tool.Ref, framevalue.Digest, error) {
+	var ref tool.Ref
+	var authority framevalue.Digest
+	var err error
+	switch in.Origin {
+	case protocol.ToolBuiltin:
+		ref, err = tool.BuiltIn(builtincontract.Name(in.Name))
+	case protocol.ToolMCP:
+		ref, err = tool.ParseRef(string(tool.MCPKind) + ":" + in.ServerID + ":" + in.Name)
+		if err == nil {
+			authority, err = framevalue.ParseDigest(in.Fingerprint)
+		}
+	default:
+		return ref, authority, protocol.ErrSourceChanged
+	}
+	if err != nil || presentToolID(ref, authority) != in {
+		return tool.Ref{}, framevalue.Digest{}, protocol.ErrSourceChanged
+	}
+	return ref, authority, nil
 }

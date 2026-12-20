@@ -114,8 +114,8 @@ func (o atomicOutcome) acknowledgement() operation.Reply[struct{}] {
 	return atomicReply(o.complete, func(struct{}) ([]byte, error) { return encodeAtomicResult(o.method, struct{}{}) })
 }
 
-func (o atomicOutcome) sessionView() operation.Reply[sessions.View] {
-	return atomicReply(o.complete, func(result sessions.View) ([]byte, error) {
+func (o atomicOutcome) sessionView() operation.Reply[sessions.CatalogEntry] {
+	return atomicReply(o.complete, func(result sessions.CatalogEntry) ([]byte, error) {
 		view := presentSession(result)
 		return encodeAtomicResult(o.method, &view)
 	})

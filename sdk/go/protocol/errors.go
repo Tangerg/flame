@@ -13,7 +13,6 @@ type ProblemData struct {
 	DocURL               string                  `json:"docUrl,omitempty"`
 	RetryAfterSeconds    int                     `json:"retryAfterSeconds,omitzero"`
 	RequiredCapabilities []CapabilityRequirement `json:"requiredCapabilities,omitempty"`
-	ActiveRun            *ActiveRunRef           `json:"activeRun,omitzero"`
 	Errors               []FieldError            `json:"errors,omitempty"`
 }
 
@@ -59,11 +58,6 @@ type CapabilityRequirement struct {
 	Name string                    `json:"name"`
 }
 
-type ActiveRunRef struct {
-	RunID  string    `json:"runId"`
-	Status RunStatus `json:"status"`
-}
-
 type FieldError struct {
 	Field  string `json:"field"`
 	Detail string `json:"detail"`
@@ -90,42 +84,72 @@ var (
 	ErrInternalError                   = errors.New(ProblemInternalError)
 	ErrMethodNotFound                  = errors.New("method_not_found")
 	ErrInvalidParams                   = errors.New("invalid_params")
+	ErrRunStopping                     = errors.New("run_stopping")
+	ErrRunNotCancellable               = errors.New("run_not_cancellable")
+	ErrNotResumable                    = errors.New("not_resumable")
+	ErrTriggerBlocked                  = errors.New("trigger_blocked")
+	ErrBudgetExceeded                  = errors.New("budget_exceeded")
+	ErrInputInvalid                    = errors.New("input_invalid")
+	ErrEditForbidden                   = errors.New("edit_forbidden")
+	ErrRememberForbidden               = errors.New("remember_forbidden")
+	ErrProposalChanged                 = errors.New("proposal_changed")
+	ErrAnswersIncomplete               = errors.New("answers_incomplete")
+	ErrAnswerInvalid                   = errors.New("answer_invalid")
+	ErrPreviewExpired                  = errors.New("preview_expired")
+	ErrPreviewChanged                  = errors.New("preview_changed")
+	ErrRequestClosed                   = errors.New("request_closed")
+	ErrConditionStale                  = errors.New("condition_stale")
+	ErrModeForbidden                   = errors.New("mode_forbidden")
+	ErrModelUnavailable                = errors.New("model_unavailable")
 	ErrProviderError                   = errors.New("provider_error")
 	ErrSessionNotFound                 = errors.New("session_not_found")
 	ErrShellNotFound                   = errors.New("shell_not_found")
 	ErrProjectNotFound                 = errors.New("project_not_found")
 	ErrRunNotFound                     = errors.New("run_not_found")
+	ErrItemNotCommitted                = errors.New("item_not_committed")
+	ErrResultUnavailable               = errors.New("result_unavailable")
 	ErrItemNotFound                    = errors.New("item_not_found")
+	ErrRangeInvalid                    = errors.New("range_invalid")
+	ErrInputUnavailable                = errors.New("input_unavailable")
+	ErrHistoryChanged                  = errors.New("history_changed")
+	ErrPlanUnavailable                 = errors.New("plan_unavailable")
+	ErrBindingInvalid                  = errors.New("binding_invalid")
+	ErrBindingLocked                   = errors.New("binding_locked")
+	ErrIsolationUnavailable            = errors.New("isolation_unavailable")
 	ErrWorkspaceUnavailable            = errors.New("workspace_unavailable")
 	ErrWorkspaceFileNotFound           = errors.New("workspace_file_not_found")
-	ErrCapabilityNotNeg                = errors.New("capability_not_negotiated")
+	ErrCapabilityNotNeg                = errors.New("capability_unavailable")
 	ErrCheckpointUnavailable           = errors.New("checkpoint_unavailable")
 	ErrCheckpointConflict              = errors.New("checkpoint_conflict")
 	ErrPromptSourceTooLarge            = errors.New("prompt_source_too_large")
 	ErrPromptRejected                  = errors.New("prompt_rejected")
 	ErrUnsupportedMime                 = errors.New("unsupported_mime")
-	ErrPathOutsideRoot                 = errors.New("path_outside_root")
+	ErrRuleInvalid                     = errors.New("rule_invalid")
+	ErrRuleConflict                    = errors.New("rule_conflict")
+	ErrDiagnosticForbidden             = errors.New("diagnostic_forbidden")
+	ErrPathForbidden                   = errors.New("path_forbidden")
 	ErrInterruptNotOpen                = errors.New("interrupt_not_open")
-	ErrSessionHasActiveRun             = errors.New("session_has_active_run")
 	ErrRunNotRoot                      = errors.New("run_not_root")
 	ErrRunWaiting                      = errors.New("run_waiting")
 	ErrRunFinished                     = errors.New("run_finished")
 	ErrStaleSegment                    = errors.New("stale_segment")
-	ErrReplayCursorInvalid             = errors.New("replay_cursor_invalid")
-	ErrReplayUnavailable               = errors.New("replay_unavailable")
+	ErrReplayCursorInvalid             = errors.New("cursor_invalid")
+	ErrReplayUnavailable               = errors.New("cursor_expired")
 	ErrMCPServerNotFound               = errors.New("mcp_server_not_found")
 	ErrSkillNotFound                   = errors.New("skill_not_found")
 	ErrSkillUnavailable                = errors.New("skill_unavailable")
 	ErrMCPServerAlreadyExists          = errors.New("mcp_server_already_exists")
 	ErrMCPServerDisabled               = errors.New("mcp_server_disabled")
 	ErrMCPAuthorizationAttemptNotFound = errors.New("mcp_authorization_attempt_not_found")
-	ErrInvalidProtocolVersion          = errors.New("invalid_protocol_version")
+	ErrRevisionMismatch                = errors.New("revision_mismatch")
 	ErrVcsUnavailable                  = errors.New("vcs_unavailable")
+	ErrMaintenancePending              = errors.New("maintenance_pending")
 	ErrSessionBusy                     = errors.New("session_busy")
-	ErrRevisionConflict                = errors.New("revision_conflict")
-	ErrIdempotencyConflict             = errors.New("idempotency_conflict")
-	ErrIdempotencyInProgress           = errors.New("idempotency_in_progress")
-	ErrIdempotencyStoreMismatch        = errors.New("idempotency_store_mismatch")
+	ErrRevisionConflict                = errors.New("version_conflict")
+	ErrDispatchUnconfirmed             = errors.New("dispatch_unconfirmed")
+	ErrIdempotencyConflict             = errors.New("key_conflict")
+	ErrIdempotencyInProgress           = errors.New("command_processing")
+	ErrIdempotencyStoreMismatch        = errors.New("scope_mismatch")
 )
 
 var (
@@ -133,8 +157,11 @@ var (
 	ErrPluginNotFound         = errors.New("plugin_not_found")
 	ErrPluginInUse            = errors.New("plugin_in_use")
 	ErrPluginDisabled         = errors.New("plugin_disabled")
-	ErrPluginStale            = errors.New("plugin_stale")
-	ErrPluginCommandRetired   = errors.New("plugin_command_retired")
+	ErrSourceChanged          = errors.New("source_changed")
+	ErrAudienceForbidden      = errors.New("audience_forbidden")
+	ErrReleaseUnavailable     = errors.New("release_unavailable")
+	ErrContractInvalid        = errors.New("contract_invalid")
+	ErrPluginCommandRetired   = errors.New("command_retired")
 	ErrMCPOwnedByInstallation = errors.New("mcp_owned_by_installation")
 	ErrPluginChanged          = errors.New("plugin_changed")
 )

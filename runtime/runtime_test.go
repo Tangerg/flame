@@ -151,8 +151,8 @@ func TestStartupProviderSourcesAndStoredClear(t *testing.T) {
 	if process.BaseURL != nil || process.Credential == nil || process.Credential.Source != protocol.ProviderKeySourceEnv {
 		t.Errorf("process provider received file configuration: %+v", process)
 	}
-	role, err := rt.GetUtilityRole(t.Context(), protocol.CallOptions{})
-	if err != nil || role.Provider != "anthropic" || role.Model != utilityModel {
+	role, err := rt.GetModelRole(t.Context(), protocol.GetModelRoleRequest{Role: protocol.RoleUtility}, protocol.CallOptions{})
+	if err != nil || role == nil || role.Model == nil || role.Model.Provider != "anthropic" || role.Model.Model != utilityModel {
 		t.Errorf("file utility model lost its provider: %+v, %v", role, err)
 	}
 	if _, err := rt.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{

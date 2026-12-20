@@ -19,6 +19,7 @@ func (s *Handler) observeFileChanges(observe func(func(workspaceapp.FileChangeNo
 
 func (s *Handler) observeInvalidations(observe func(func(invalidation.Notice))) {
 	observe(func(notice invalidation.Notice) {
+		s.views.changed(notice)
 		if event, ok := runtimeEventFor(notice); ok {
 			s.runtimeEvents.publish(event)
 		}

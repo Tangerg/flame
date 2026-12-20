@@ -121,7 +121,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
       const run = completions.get(session.id);
       return run ? [{ session, run }] : [];
     })
-    .sort((a, b) => compareRuntimeInstants(b.run.finishedAt, a.run.finishedAt))
+    .sort((a, b) => compareRuntimeInstants(b.run.activityAt, a.run.activityAt))
     .slice(0, RECENT_RESULTS);
   const resultSessions = new Set(results.map(({ session }) => session.id));
   const others = idle.filter((session) => !resultSessions.has(session.id));
@@ -137,7 +137,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
       : sessionIsWaiting(session)
         ? t("session.status.waiting")
         : undefined;
-    const time = run?.finishedAt ?? session.time;
+    const time = run?.activityAt ?? session.time;
     return (
       <li key={session.id}>
         <AgentRow

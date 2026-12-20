@@ -212,7 +212,7 @@ export function ChatStream() {
         document.visibilityState === "visible" &&
         document.hasFocus()
       ) {
-        markRunOutcomeRead(sessionId, { runId, finishedAt });
+        markRunOutcomeRead(sessionId, { runId, activityAt: finishedAt });
       }
     };
     markRead();
@@ -259,7 +259,7 @@ export function ChatStream() {
       complete();
       if (!shown) messages.notify("info", unavailable);
       if (shown && isCurrentOutcome && root.runId && root.finishedAt) {
-        markRunOutcomeRead(sessionId, { runId: root.runId, finishedAt: root.finishedAt });
+        markRunOutcomeRead(sessionId, { runId: root.runId, activityAt: root.finishedAt });
       }
     };
     if (reveal.kind === "runOutcome" && !outcomeMessageId) {

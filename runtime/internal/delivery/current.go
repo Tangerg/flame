@@ -1,0 +1,152 @@
+package delivery
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
+	"strconv"
+
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+)
+
+// Bind a decision to its principal and the facts that can invalidate it.
+// Counters, progress and read-window positions never enter the condition.
+func (v *sessionViews) allow(ctx context.Context, method Name, parts ...string) protocol.Action {
+	mac := hmac.New(sha256.New, v.actionKey[:])
+	mac.Write([]byte("action\x00"))
+	for _, part := range append([]string{operation.ScopedKey(ctx, string(method))}, parts...) {
+		mac.Write(binary.BigEndian.AppendUint64(nil, uint64(len(part))))
+		mac.Write([]byte(part))
+	}
+	return protocol.Action{Allowed: true, Condition: &protocol.Condition{Token: base64.RawURLEncoding.EncodeToString(mac.Sum(nil))}}
+}
+
+func (v *sessionViews) steerAction(ctx context.Context, key protocol.SessionKey, rootID, segment string) protocol.Action {
+	return v.allow(ctx, RunsSteer, key.SessionID, key.HistoryID, rootID, segment)
+}
+
+func (v *sessionViews) cancelAction(ctx context.Context, key protocol.SessionKey, id string, child bool) protocol.Action {
+	return v.allow(ctx, RunsCancel, key.SessionID, key.HistoryID, id, strconv.FormatBool(child))
+}
+
+func matchesCondition(action protocol.Action, token string) bool {
+	return action.Allowed && action.Condition != nil && hmac.Equal([]byte(action.Condition.Token), []byte(token))
+}
+
+func unavailableAction(reason error) protocol.Action { return protocol.Action{Reason: reason.Error()} }
+
+func (s *Handler) startAction(ctx context.Context, entry sessions.Info) (protocol.Action, runs.OpeningBasis, error) {
+	basis, err := entry.OpeningBasis()
+	if err != nil {
+		err = wireRunStartErr(err)
+		return unavailableAction(err), basis, err
+	}
+	if basis.Isolated && !s.features.isolation {
+		return unavailableAction(protocol.ErrIsolationUnavailable), basis, protocol.ErrIsolationUnavailable
+	}
+	return s.views.allow(ctx, RunsStart, basis.SessionID.String(), basis.HistoryID, basis.LatestRoot.String(), basis.WorkspaceID, basis.Project.String(), strconv.FormatBool(basis.Isolated), basis.DefaultsVersion), basis, nil
+}
+
+func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protocol.SessionInfo, error) {
+	card := presentCard(entry.CatalogEntry)
+	start, _, _ := s.startAction(ctx, entry)
+	current := protocol.Current{Start: start, Policy: *presentEffectiveMode(s.approvals.Resolve(entry.Policy), card.ID)}
+	if entry.ActiveRoot != nil {
+		control := s.runStreams.ControlState(entry.ActiveRoot.Run)
+		current.Active = new(s.presentWork(ctx, *entry.ActiveRoot, control))
+		card.Activity = protocol.SessionStatus(entry.CurrentActivity(control))
+	}
+	if entry.LastRoot != nil {
+		current.Latest = new(s.presentWork(ctx, *entry.LastRoot, runs.ControlState{}))
+	}
+	if entry.Goal != nil {
+		goal, err := presentGoal(*entry.Goal)
+		if err != nil {
+			return nil, err
+		}
+		current.Goal = goal
+	}
+	if state, ok := entry.Plan.State(); ok && state.Authored() {
+		ref, err := presentPlanRef(card.ID, state)
+		if err != nil {
+			return nil, err
+		}
+		current.Plan = &ref
+	}
+	if entry.MaintenanceID != "" {
+		current.Maintenance = &protocol.Maintenance{ID: entry.MaintenanceID, SessionID: card.ID, PriorHistoryID: entry.HistoryID, State: protocol.MaintenanceRestoring, Effects: []protocol.Effect{}}
+	}
+	return &protocol.SessionInfo{SessionCard: card, Preferences: protocol.Preferences(entry.Preferences), Defaults: presentDefaults(entry.Session.Defaults()), Current: current}, nil
+}
+
+func presentTrigger(source project.BackgroundSource) protocol.TriggerRef {
+	return protocol.TriggerRef{
+		Source:    protocol.Source{InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution, Contract: source.Contract, ContractDigest: source.ContractDigest},
+		ProjectID: source.ProjectID.String(), Event: source.Name, OccurrenceID: source.ID, OccurrenceVersion: source.Version,
+	}
+}
+
+func (s *Handler) presentWork(ctx context.Context, record sessions.RunRecord, control runs.ControlState) protocol.Run {
+	value := record.Run
+	lineage := value.Lineage()
+	model := value.ModelSelection()
+	out := protocol.Run{
+		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: lineage.TreeRootID(value.ID()).String(),
+		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
+		OpeningItemID: record.OpeningItemID.String(), GoalID: value.GoalIncarnationID().String(),
+		Status: presentRunStatus(value.State()), Stopping: control.Stopping, Recovering: control.Recovering,
+		CreatedAt: value.CreatedAt(), FinishedAt: value.FinishedAt(),
+		Model: protocol.SessionModel{Provider: model.Provider(), Model: model.Model(), ReasoningEffort: model.ReasoningEffort()},
+	}
+	if record.Background != nil {
+		out.Background = new(presentTrigger(*record.Background))
+	}
+	if value.State().IsTerminal() {
+		out.Outcome = new(presentOutcome(value))
+	}
+	out.Actions = s.runActions(ctx, record, out)
+	return out
+}
+
+func (s *Handler) runActions(ctx context.Context, record sessions.RunRecord, work protocol.Run) protocol.RunActions {
+	blocked := func(reason error) protocol.RunActions {
+		denied := unavailableAction(reason)
+		return protocol.RunActions{Steer: denied, Respond: denied, Cancel: denied}
+	}
+	switch {
+	case record.State().IsTerminal():
+		return blocked(protocol.ErrRunFinished)
+	case work.Stopping:
+		return blocked(protocol.ErrRunStopping)
+	case work.Recovering:
+		return blocked(protocol.ErrSessionBusy)
+	}
+	actions := protocol.RunActions{Cancel: s.views.cancelAction(ctx, work.Key(), work.ID, record.Lineage().IsChild())}
+	if record.Lineage().IsChild() {
+		actions.Steer = unavailableAction(protocol.ErrRunNotRoot)
+		actions.Respond = unavailableAction(protocol.ErrRunNotRoot)
+		return actions
+	}
+	if record.State() == run.Waiting {
+		actions.Steer = unavailableAction(protocol.ErrRunWaiting)
+		caller, err := s.negotiateCapabilities(ctx)
+		if err != nil || !record.Capabilities().MissingFrom(caller).IsEmpty() {
+			actions.Respond = unavailableAction(protocol.ErrCapabilityNotNeg)
+		} else if record.RequiredCount == 0 || record.RequestVersion == "" {
+			actions.Respond = unavailableAction(protocol.ErrNotResumable)
+		} else {
+			actions.Respond = s.views.allow(ctx, RunsRespond, work.SessionID, work.HistoryID, work.ID, record.RequestVersion)
+		}
+		return actions
+	}
+	actions.Steer = s.views.steerAction(ctx, work.Key(), work.ID, record.ActiveSegmentID().String())
+	actions.Respond = unavailableAction(protocol.ErrRequestClosed)
+	return actions
+}

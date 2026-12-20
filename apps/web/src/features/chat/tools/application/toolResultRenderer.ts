@@ -7,22 +7,20 @@ export function toolRenderers(
   tool: ToolCall,
 ): { target: string; candidates: ToolResultRendererSpec[] } | undefined {
   if (tool.status === "running" || tool.result === undefined || tool.readWithoutLines) return;
-  const ref = tool.source?.ref;
+  const ref = tool.source;
   if (!ref) return;
-  if (ref.type === "mcp") {
-    const { origin, name } = ref.server;
-    if (origin.type !== "installation") return;
+  if (ref.origin === "mcp") {
     return {
-      target: tupleKey(ref.type, origin.installationId, name, ref.name),
+      target: tupleKey(ref.origin, ref.serverId, ref.name, ref.fingerprint),
       candidates: renderers.filter(
         ({ installationId, selector }) =>
-          installationId === origin.installationId &&
           selector.type === "mcpTool" &&
-          selector.server === name &&
+          ref.serverId === `installation:${installationId}:${selector.server}` &&
           selector.name === ref.name,
       ),
     };
   }
+  if (ref.origin !== "builtin") return;
   const exact = renderers.filter(
     ({ selector }) => selector.type === "builtInTool" && selector.name === ref.name,
   );

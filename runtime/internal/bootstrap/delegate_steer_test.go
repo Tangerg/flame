@@ -22,26 +22,21 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	model := delegateRestartModel{chat.ModelFunc(script.Call)}
 
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{
 			Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 		},
 	})
-	_, api, _ := openProtocolRuntime(t, model)
+	host, api, _ := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "steer mid delegation",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "steer mid delegation",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate one child"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate one child"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	collected := collectRunEvents(events)
 	select {
 	case <-childEntered:
 	case <-time.After(lifecycleWaitBudget(t)):
@@ -49,20 +44,27 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	}
 
 	const guidance = "prefer the shorter approach"
-	root, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	root, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, steerErr := api.SteerRun(ctx, protocol.SteerRunRequest{
-		RunID:             started.RunID,
-		ExpectedSegmentID: root.ActiveSegmentID,
-		Input:             []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: guidance}},
-	}); steerErr != nil {
-		t.Fatalf("steer the root mid-delegation: %v", steerErr)
+	if !root.Run.Actions.Steer.Allowed {
+		t.Fatalf("active root cannot receive input: %+v", root)
+	}
+	options := protocol.CallMetadata{IdempotencyKey: "steer-root-mid-delegation", RequestMeta: waitingChildCancellationMeta()}
+	steer := protocol.SteerRunRequest{SessionKey: session.Key(), RootRunID: started.RunID, Condition: root.Run.Actions.Steer.Condition.Token, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: guidance}}}
+	invalid := steer
+	invalid.Condition = "invalid"
+	if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, invalid, protocol.CallMetadata{IdempotencyKey: "steer-with-unissued-grant", RequestMeta: options.RequestMeta}).Failure; !errors.Is(failure, protocol.ErrConditionStale) {
+		t.Fatalf("steering with an unissued condition: %v", failure)
+	}
+	receipt, steerErr := host.Endpoint().Call[protocol.SteerRunRequest, *protocol.Delivery](ctx, delivery.RunsSteer, steer, options)
+	if steerErr != nil || receipt.RootRunID != started.RunID || receipt.Origin != protocol.DeliverySteer || receipt.Disposition != protocol.InputPending || receipt.Observation != protocol.ObservationPending || receipt.AcceptedAt.IsZero() || receipt.Sequence == "" {
+		t.Fatalf("steer the root mid-delegation: %+v %v", receipt, steerErr)
 	}
 
 	close(releaseChild)
-	observed := waitForRunEvents(t, collected, "steered delegation tree")
+	observed := awaitBoundary(t, events, "steered delegation tree")
 	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
 
 	script.mu.Lock()
@@ -89,18 +91,19 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	}
 
 	childRunID := ""
-	for _, event := range observed {
-		if event.RunID != started.RunID {
-			childRunID = event.RunID
+	for _, item := range observed.Items {
+		if item.RunID == started.RunID {
+			for _, id := range item.Body.ChildIDs {
+				childRunID = id
+			}
 		}
 	}
 	if childRunID == "" {
-		t.Fatalf("no child Run appeared in %d events", len(observed))
+		t.Fatalf("no child Run appeared in %d items", len(observed.Items))
 	}
-	_, steerErr := api.SteerRun(ctx, protocol.SteerRunRequest{
-		RunID: childRunID, ExpectedSegmentID: "seg_child",
-		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: guidance}},
-	})
+	steer.RootRunID = childRunID
+	options.IdempotencyKey = "steer-rejected-child-run"
+	_, steerErr = host.Endpoint().Call[protocol.SteerRunRequest, *protocol.Delivery](ctx, delivery.RunsSteer, steer, options)
 	if !errors.Is(steerErr, protocol.ErrRunNotRoot) {
 		t.Fatalf("steering a child Run = %v, want run_not_root", steerErr)
 	}

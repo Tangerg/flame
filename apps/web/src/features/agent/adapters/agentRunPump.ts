@@ -1,16 +1,10 @@
-import {
-  ASYNC_OWNERSHIP_RETIRED as ABORTED,
-  disposeAsyncIterator,
-  drainUntilAbort,
-  settleBeforeAbort,
-} from "@/lib/asyncOwnership";
+import { disposeAsyncIterator, drainUntilAbort } from "@/lib/asyncOwnership";
 import { delayUntilAborted } from "@/lib/abortableDelay";
 import {
   RpcConnectionError,
   RpcProtocolError,
   type RunEvent,
   type RunId,
-  type RunRef,
   type SegmentId,
   type StreamingResult,
 } from "@flame/runtime-client";
@@ -84,8 +78,6 @@ interface AgentRunPumpOptions {
   isCanceled: () => boolean;
   readEpoch: () => bigint;
   applyEvents: (events: RunEvent[]) => boolean;
-  readRunSnapshot?: (runId: RunId, signal: AbortSignal) => Promise<RunRef>;
-  applyRunSnapshot?: (run: RunRef) => void;
   reattach?: (
     position: RunStreamPosition,
     signal: AbortSignal,
@@ -107,8 +99,6 @@ export function createAgentRunPump({
   isCanceled,
   readEpoch,
   applyEvents,
-  readRunSnapshot,
-  applyRunSnapshot,
   reattach,
   onIdle,
   onSynchronizationFailed,
@@ -193,7 +183,7 @@ export function createAgentRunPump({
       } finally {
         eventBatcher?.dispose();
         if (activeBatcher === eventBatcher) activeBatcher = null;
-        await settleIdle(pumpLease, runId, signal);
+        settleIdle(pumpLease);
       }
     },
     isFollowing(runId, segmentId) {
@@ -208,26 +198,11 @@ export function createAgentRunPump({
     },
   };
 
-  async function settleIdle(pumpLease: object, runId: RunId, signal: AbortSignal) {
+  function settleIdle(pumpLease: object) {
     if (currentPumpLease !== pumpLease) return;
-    const snapshot = await readFinalSnapshot(runId, signal);
-    if (currentPumpLease !== pumpLease) return;
-    if (snapshot && !isCanceled() && !signal.aborted) applyRunSnapshot?.(snapshot);
     currentRunId = null;
     currentSegmentId = null;
     onIdle?.();
-  }
-
-  async function readFinalSnapshot(runId: RunId, signal: AbortSignal) {
-    if (!readRunSnapshot || isCanceled() || signal.aborted) return undefined;
-    try {
-      const read = await settleBeforeAbort(readRunSnapshot(runId, signal), signal);
-      return read === ABORTED ? undefined : read;
-    } catch (error) {
-      if (!isCanceled() && !signal.aborted && !(error instanceof RpcConnectionError))
-        console.warn("[agent] exact run read failed:", sessionId, runId, error);
-      return undefined;
-    }
   }
 
   async function consume(

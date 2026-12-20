@@ -41,7 +41,6 @@ type waitingChildCancellationMarker struct {
 
 func waitingChildCancellationMeta() protocol.RequestMeta {
 	return protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{
 			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
@@ -127,18 +126,16 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 	host, api, stores := openWaitingChildCrashRuntime(t, singleWaitingChildModel(continued, finish))
 	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "cancel the last waiting child",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel the last waiting child",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	opening, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate one question"}},
-	})
+	opening, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate one question"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "child question")
+	awaitBoundary(t, events, "child question")
 	pending, found, err := stores.Interrupts.Get(ctx, testsupport.MustRunID(opening.RunID))
 	if err != nil || !found || len(pending.Interrupts) != 1 {
 		t.Fatalf("expected the original child question: %+v, %v", pending, err)
@@ -160,13 +157,13 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 				WHEN OLD.canceled_run_id IS NOT NULL
 				BEGIN SELECT RAISE(ABORT, 'test refused cancellation retirement'); END`)
 		}
-		result, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: marker.ChildID, Reason: waitingChildRecoveryReason})
+		result, err := api.CancelRun(ctx, cancelRequest(t, api, marker.ChildID, waitingChildRecoveryReason))
 		switch {
 		case cut == waitingChildRetirementRefused:
 			if settlement, ok := errors.AsType[*runs.CancellationSettlementError](err); !ok || !strings.Contains(settlement.Error(), "refused cancellation retirement") {
 				t.Fatalf("the original retirement write was not refused: %+v, %v", result, err)
 			}
-		case err != nil || result.RootRun == nil:
+		case err != nil || result.RunID != marker.ChildID || result.Outcome == nil || result.Outcome.Kind != runoutcome.Canceled:
 			t.Fatalf("the cancellation did not release the parent: %+v, %v", result, err)
 		}
 		accepted, err := stores.AcceptedContinuations.SubtreeCancellations(ctx, testsupport.MustRunID(marker.RootID))
@@ -191,9 +188,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 		BEGIN SELECT test_crash_waiting_child_cancel(
 			(`+testScopeBatches+` WHERE root_id=OLD.root_id), (SELECT active_segment_id FROM runs WHERE run_id = '%s')
 		); END`, session.ID, marker.ChildID, marker.RootID))
-	result := host.Endpoint().Invoke(ctx, delivery.RunsCancel, protocol.CancelRunRequest{
-		RunID: marker.ChildID, Reason: waitingChildRecoveryReason,
-	}, protocol.CallMetadata{RequestMeta: waitingChildCancellationMeta(), IdempotencyKey: waitingChildRecoveryKey})
+	result := host.Endpoint().Invoke(ctx, delivery.RunsCancel, saveCancelRequest(t, os.Getenv(waitingChildMarkerEnv), cancelRequest(t, api, marker.ChildID, waitingChildRecoveryReason)), protocol.CallMetadata{RequestMeta: waitingChildCancellationMeta(), IdempotencyKey: waitingChildRecoveryKey})
 	t.Fatalf("cancellation did not reach the %s cut: %+v", cut, result)
 }
 
@@ -222,12 +217,12 @@ func testReleasedChildCancellation(t *testing.T, cut string) {
 	}
 	_, api, stores := openProtocolRuntime(t, singleWaitingChildModel(nil, nil))
 	runtimeCtx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
-	parent, err := api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.RootID})
-	if err != nil || parent.Outcome == nil || parent.Outcome.Type != runoutcome.Lost {
+	parent, err := api.GetRun(runtimeCtx, getRunRequest(t, api, marker.RootID))
+	if err != nil || parent.Run.Outcome == nil || parent.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("ordinary Run recovery did not retain the unconfirmed parent result: %+v, %v", parent, err)
 	}
-	canceled, err := api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.ChildID})
-	if err != nil || canceled.Outcome == nil || canceled.Outcome.Type != runoutcome.Canceled {
+	canceled, err := api.GetRun(runtimeCtx, getRunRequest(t, api, marker.ChildID))
+	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("parent recovery changed its child's confirmed cancellation: %+v, %v", canceled, err)
 	}
 	accepted, err := stores.AcceptedContinuations.SubtreeCancellations(runtimeCtx, testsupport.MustRunID(marker.RootID))
@@ -264,12 +259,12 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	_, api, _ := openProtocolRuntime(t, singleWaitingChildModel(continued, finish))
 	runtimeCtx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	waitForSignal(t, continued, "surviving parent's model turn")
-	parent, err := api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.RootID})
-	if err != nil || parent.ActiveSegmentID != marker.SegmentID {
-		t.Fatalf("recovery changed the committed parent Segment: %+v, %v; want %s", parent, err, marker.SegmentID)
+	parent, err := api.GetRun(runtimeCtx, getRunRequest(t, api, marker.RootID))
+	if err != nil || parent.Run.ID != marker.RootID || parent.Run.Status != protocol.RunStatusRunning || parent.Run.Recovering || !parent.Run.Actions.Steer.Allowed {
+		t.Fatalf("recovery lost control of the committed parent: %+v, %v; continuation %s", parent, err, marker.SegmentID)
 	}
-	canceled, err := api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.ChildID})
-	if err != nil || canceled.Outcome == nil || canceled.Outcome.Type != runoutcome.Canceled {
+	canceled, err := api.GetRun(runtimeCtx, getRunRequest(t, api, marker.ChildID))
+	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("the original child cancellation did not survive: %+v, %v", canceled, err)
 	}
 	if controls := waitingChildHostControls(readWaitingChildScopeLog(t, home), marker.ChildMember); controls != 1 {
@@ -277,8 +272,8 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	}
 	close(finish)
 	waitForProtocolRunTerminal(t, runtimeCtx, api, marker.RootID)
-	parent, err = api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.RootID})
-	if err != nil || parent.Outcome == nil || parent.Outcome.Type != runoutcome.Completed {
+	parent, err = api.GetRun(runtimeCtx, getRunRequest(t, api, marker.RootID))
+	if err != nil || parent.Run.Outcome == nil || parent.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("the surviving parent did not complete: %+v, %v", parent, err)
 	}
 }

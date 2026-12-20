@@ -5,7 +5,7 @@ import {
   observeRuntimeSnapshot,
 } from "@flame/component-sdk";
 import type {
-  ApprovalRule,
+  RuleSet,
   MCPAuthorizationAttempt,
   MCPAuthorizationAttemptRef,
   MCPDirectoryTarget,
@@ -59,7 +59,7 @@ interface Snapshot {
   servers: Read<MCPServerSettings[]>;
   tools: ReadonlyMap<string, Read<MCPTool[]>>;
   exposure: ReadonlyMap<string, Read<string[]>>;
-  rules: Read<ApprovalRule[]>;
+  rules: Read<RuleSet>;
   drafts: ReadonlyMap<string, MCPServerEdit>;
   commands: ReadonlyMap<string, Command>;
   feedback: ReadonlyMap<string, Feedback>;
@@ -156,7 +156,7 @@ export class MCPSettings {
       signal,
       this.#snapshot.servers,
       async (signal) =>
-        (await context.runtime.mcp.list(signal)).data.map(serverSettings),
+        (await context.runtime.mcp.list(signal)).items.map(serverSettings),
       (servers) => {
         this.#snapshot = { ...this.#snapshot, servers };
       },
@@ -168,8 +168,11 @@ export class MCPSettings {
       "rules",
       signal,
       this.#snapshot.rules,
-      async (signal) =>
-        (await context.runtime.approval.listRules(undefined, signal)).rules,
+      async (signal) => {
+        const rules = context.runtime.rules.list({}, signal);
+        const { version } = await rules;
+        return { version, items: await rules.autoPagingToArray() };
+      },
       (rules) => {
         this.#snapshot = { ...this.#snapshot, rules };
       },
@@ -187,7 +190,7 @@ export class MCPSettings {
       signal,
       this.#snapshot.tools.get(key),
       async (signal) =>
-        (await context.runtime.mcp.listTools(server, signal)).data,
+        (await context.runtime.mcp.listTools(server, signal)).items,
       (read) => {
         this.#snapshot = {
           ...this.#snapshot,
@@ -343,27 +346,37 @@ export class MCPSettings {
   ) {
     const rules = this.#snapshot.rules;
     if (rules.phase !== "ready") return Promise.resolve(false);
-    const existing = this.autoApproveRule(server, name);
+    const tool = this.#snapshot.tools
+      .get(serverKey(server))
+      ?.data?.find((tool) => tool.name === name);
+    if (!tool) return Promise.resolve(false);
+    const existing = this.#toolRule(tool);
     const resource = serverKey(server);
     const step: CommandStep | undefined = on
       ? {
           resource,
           execute: (context) =>
-            context.runtime.approval.setRule({
-              tool: { type: "mcp", server, name },
-              scope: "global",
-              subject: { type: "all" },
-              decision: "allow",
+            context.runtime.rules.put({
+              rulesVersion: rules.data.version,
+              ruleId: existing?.id,
+              spec: {
+                tool: tool.identity,
+                scope: "global",
+                subject: { kind: "all" },
+                decision: "allow",
+              },
             }),
         }
-      : existing && {
-          resource,
-          execute: (context) =>
-            context.runtime.approval.forgetRule({
-              id: existing.id,
-              expectedDecision: existing.decision,
-            }),
-        };
+      : existing?.decision === "allow"
+        ? {
+            resource,
+            execute: (context) =>
+              context.runtime.rules.remove({
+                ruleId: existing.id,
+                version: existing.version,
+              }),
+          }
+        : undefined;
     if (!step) return Promise.resolve(true);
     return this.#start(
       context,
@@ -371,16 +384,28 @@ export class MCPSettings {
       new CommandBatch([step]),
     );
   }
-  autoApproveRule(server: MCPServerID, name: string) {
-    return this.#snapshot.rules.data?.find(
+
+  #toolRule(tool: MCPTool) {
+    const identity = tool.identity;
+    return this.#snapshot.rules.data?.items.find(
       (rule) =>
-        rule.tool.type === "mcp" &&
-        sameMCPServer(rule.tool.server, server) &&
-        rule.tool.name === name &&
+        rule.tool.origin === "mcp" &&
+        identity.origin === "mcp" &&
+        rule.tool.serverId === identity.serverId &&
+        rule.tool.name === identity.name &&
+        rule.tool.fingerprint === identity.fingerprint &&
+        rule.tool.version === identity.version &&
         rule.scope === "global" &&
-        rule.subject.type === "all" &&
-        rule.decision === "allow",
+        rule.subject.kind === "all",
     );
+  }
+
+  autoApproveRule(server: MCPServerID, name: string) {
+    const tool = this.#snapshot.tools
+      .get(serverKey(server))
+      ?.data?.find((tool) => tool.name === name);
+    const rule = tool && this.#toolRule(tool);
+    return rule?.decision === "allow" ? rule : undefined;
   }
   authorize(context: SettingsContext, server: MCPServerID) {
     const key = serverKey(server);
@@ -522,8 +547,7 @@ export class MCPSettings {
           if (!observationCanceled)
             this.#feedback(key, { kind: "error", error });
           this.#command(key);
-          if (isErrorType(error, "revision_conflict"))
-            this.readServers(context);
+          if (isErrorType(error, "version_conflict")) this.readServers(context);
         }
         return false;
       }

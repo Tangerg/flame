@@ -80,8 +80,6 @@ func mustProblemContracts() []ProblemContract {
 			contract.Optional = append(contract.Optional, "errors")
 		case protocol.ErrCapabilityNotNeg.Error():
 			contract.Required = []string{"requiredCapabilities"}
-		case protocol.ErrSessionHasActiveRun.Error():
-			contract.Required = []string{"activeRun"}
 		case protocol.ErrIdempotencyInProgress.Error():
 			contract.Required = []string{"retryAfterSeconds"}
 		case protocol.ProblemRateLimited, protocol.ProblemTimeout, protocol.ProblemProviderUnavailable:

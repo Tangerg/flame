@@ -5,21 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
-
-func newToolInvocation(source tool.Ref, name, title string, arguments tool.Arguments, result *tool.Result) *transcript.ToolInvocation {
-	return &transcript.ToolInvocation{
-		Name:   name,
-		Title:  title,
-		Source: source,
-		Input:  transcript.AdmittedInput(arguments),
-		Result: result,
-	}
-}
 
 type openTool struct {
 	callID            string
@@ -36,7 +25,7 @@ type openTool struct {
 func (t *openTool) startedAs(start ToolCallStarted) bool {
 	call, _ := t.item.ToolCall()
 	return t.modelCallSequence == start.ModelCallSequence && t.toolCallIndex == start.ToolCallIndex &&
-		t.sourceCallID == start.SourceCallID && call.Invocation.MatchesSource(start.ToolName, start.Source) &&
+		t.sourceCallID == start.SourceCallID && call.Invocation.MatchesSource(start.ToolName, start.Source, start.SourceFingerprint) &&
 		t.attemptInvocation.Input.Equal(start.Input)
 }
 

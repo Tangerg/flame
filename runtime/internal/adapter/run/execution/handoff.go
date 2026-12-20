@@ -1,17 +1,12 @@
 package execution
 
 import (
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
-	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-
 	scoperun "github.com/Tangerg/scope/agent/run"
-	"github.com/Tangerg/scope/jsonschema"
 )
 
 type interactionHandoffWire struct {
@@ -29,18 +24,16 @@ type interactionProgressWire struct {
 }
 
 type interactionInputTargetWire struct {
-	MemberID            string         `json:"memberId"`
-	ProcessID           string         `json:"processId"`
-	RequestID           string         `json:"requestId"`
-	WaitKey             string         `json:"waitKey"`
-	ApprovalInputSchema jsontext.Value `json:"approvalInputSchema,omitempty"`
+	MemberID  string `json:"memberId"`
+	ProcessID string `json:"processId"`
+	RequestID string `json:"requestId"`
+	WaitKey   string `json:"waitKey"`
 }
 
 type interactionInputTarget struct {
-	memberID            scoperun.ProcessID
-	waitKey             scoperun.WaitKey
-	processID           scoperun.ProcessID
-	approvalInputSchema jsonschema.Schema
+	memberID  scoperun.ProcessID
+	waitKey   scoperun.WaitKey
+	processID scoperun.ProcessID
 }
 
 type interactionHandoff struct {
@@ -81,17 +74,6 @@ func (i *interactionSession) encodeInteractionHandoff(tree scoperun.Log) (*inter
 		}
 		value := interactionInputTargetWire{ProcessID: input.ProcessID().String(), MemberID: member.MemberID,
 			RequestID: inputRequestID(input.ProcessID(), input.WaitKey()), WaitKey: input.WaitKey().String()}
-		prompt, err := runinput.DecodePrompt(input.Prompt().JSON())
-		if err != nil {
-			return nil, err
-		}
-		if approval, ok := prompt.(runs.ApprovalPrompt); ok {
-			contract, found := i.state.deployments.toolContracts[target.Program][approval.Tool]
-			if !found {
-				return nil, errors.New("execution: approval Tool contract is unavailable")
-			}
-			value.ApprovalInputSchema = jsontext.Value(contract.Definition().InputSchema.JSON())
-		}
 		wire.Inputs = append(wire.Inputs, value)
 	}
 	slices.SortFunc(wire.Inputs, func(a, b interactionInputTargetWire) int { return strings.Compare(a.RequestID, b.RequestID) })
@@ -185,17 +167,10 @@ func (handoff *interactionHandoff) decodeInputs(inputs []interactionInputTargetW
 		if handoff.progress[member].Status != scoperun.StatusPaused || handoff.progress[process].Status != scoperun.StatusPaused || handoff.progress[process].OwnerID != member.String() {
 			return errors.New("handoff input target is outside the paused members")
 		}
-		var schema jsonschema.Schema
-		if len(value.ApprovalInputSchema) > 0 {
-			schema, err = jsonschema.Parse(value.ApprovalInputSchema)
-			if err != nil {
-				return err
-			}
-		}
 		if value.RequestID != inputRequestID(process, waitID) {
 			return errors.New("handoff input identity differs from its process and wait")
 		}
-		handoff.inputs[value.RequestID] = interactionInputTarget{memberID: member, processID: process, waitKey: waitID, approvalInputSchema: schema}
+		handoff.inputs[value.RequestID] = interactionInputTarget{memberID: member, processID: process, waitKey: waitID}
 	}
 	return nil
 }

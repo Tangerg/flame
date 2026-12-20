@@ -42,6 +42,9 @@ export async function createCompositionFixture(
     selected: {
       digest: "a".repeat(64),
       name: "composition-provider",
+      packageVersion: "1.0.0",
+      isolated: false,
+      description: "",
       terminalViews: [],
       components: [entry],
       contributions: [],

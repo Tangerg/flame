@@ -7,7 +7,6 @@ const (
 	configFlag       = "config"
 	cursorFlag       = "cursor"
 	cwdFlag          = "cwd"
-	favoriteFlag     = "favorite"
 	fileFlag         = "file"
 	jsonFlag         = "json"
 	modelFlag        = "model"
@@ -37,8 +36,8 @@ func completeFlag(command *cobra.Command, name string, complete cobra.Completion
 	}
 }
 
-func addRevisionFlag(command *cobra.Command, revision *uint64) {
-	const name = "revision"
-	command.Flags().Uint64Var(revision, name, 0, "Revision previously read from sessions ls/show")
+func addSessionVersionFlag(command *cobra.Command, version *string) {
+	const name = "version"
+	command.Flags().StringVar(version, name, "", "Session version previously read from sessions ls/show")
 	requireFlag(command, name)
 }

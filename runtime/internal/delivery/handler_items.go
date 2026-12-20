@@ -15,22 +15,65 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const maxItemPageBytes = 64 << 20
+const maxSessionTailBytes = 1 << 20
 
-func itemWindow(count, byteLimit *int, maximumBytes int) (sessions.ItemWindow, error) {
-	items, err := pagination.ParseLimit(count)
+type itemWindow struct {
+	limit   int
+	items   []protocol.Item
+	consume sessions.ItemConsumer
+}
+
+func (s *Handler) itemWindow(ctx context.Context, count, bytes *int) (*itemWindow, error) {
+	limit, err := pagination.PageSize(count)
 	if err != nil {
-		return sessions.ItemWindow{}, wirePageError(err)
+		return nil, wirePageError(err)
 	}
-	size, err := pagination.ParseLimit(byteLimit)
-	if err != nil {
-		return sessions.ItemWindow{}, wirePageError(err)
+	remaining := maxSessionTailBytes
+	if bytes != nil {
+		if *bytes <= 0 {
+			return nil, protocol.ErrInvalidParams
+		}
+		remaining = min(remaining, *bytes)
 	}
-	window, err := sessions.NewItemWindow(items, size, maximumBytes, func(item transcript.Item) (int, error) {
-		encoded, err := json.Marshal(presentItem(item))
-		return len(encoded), err
-	})
-	return window, wirePageError(err)
+	window := &itemWindow{limit: limit, items: make([]protocol.Item, 0, limit)}
+	window.consume = func(row sessions.ItemRecord) (bool, error) {
+		item, err := s.publicItem(ctx, row)
+		if err != nil {
+			return false, err
+		}
+		encoded, err := json.Marshal(item)
+		if err != nil {
+			return false, err
+		}
+		if len(encoded) > remaining && len(window.items) == 0 {
+			data, err := json.Marshal(item.Body, json.Deterministic(true))
+			if err != nil {
+				return false, err
+			}
+			ref, err := s.itemReference(ctx, item.SessionKey, item.ID, completeBodyPart, data, "application/json", "")
+			if err != nil {
+				return false, err
+			}
+			item.Body = protocol.ItemBody{Type: protocol.BodyDeferred, Reason: "window_bytes", Content: ref}
+			encoded, err = json.Marshal(item)
+			if err != nil {
+				return false, err
+			}
+		}
+		// Even a one-byte window must advance. Its first item can exceed
+		// the requested budget only by the cost of a deferred envelope.
+		if len(encoded) > remaining && len(window.items) > 0 {
+			return false, nil
+		}
+		window.items = append(window.items, item)
+		remaining -= len(encoded)
+		return true, nil
+	}
+	return window, nil
+}
+
+func (w *itemWindow) page(cursor string) *protocol.Page[protocol.Item] {
+	return protocol.NewPageWithCursor(w.items, cursor)
 }
 
 func wirePageError(err error) error {
@@ -44,83 +87,143 @@ func wirePageError(err error) error {
 	return err
 }
 
-func (s *Handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (*protocol.ListItemsResponse, error) {
-	window, err := itemWindow(in.Limit, in.ItemByteLimit, maxItemPageBytes)
+func (s *Handler) readItem(ctx context.Context, in protocol.GetItemRequest) (sessions.ItemRecord, error) {
+	var zero sessions.ItemRecord
+	id, err := sessionParameter(in.SessionID)
+	if err != nil {
+		return zero, err
+	}
+	itemID, err := wireIdentity("itemId", in.ItemID, identity.ParseItem)
+	if err != nil {
+		return zero, err
+	}
+	row, found, err := s.queries.Item(ctx, id, in.HistoryID, itemID, s.requestCanUseFeature(ctx, protocol.FeatureChildRuns))
+	if errors.Is(err, sessions.ErrItemNotCommitted) {
+		return zero, protocol.ErrItemNotCommitted
+	}
+	if err != nil {
+		return zero, wireHistoryError(err)
+	}
+	if !found {
+		return zero, protocol.ErrItemNotFound
+	}
+	return row, nil
+}
+
+func (s *Handler) GetItem(ctx context.Context, in protocol.GetItemRequest) (*protocol.Item, error) {
+	row, err := s.readItem(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	scope, err := s.itemScopeFromWire(ctx, in.Scope)
+	window, err := s.itemWindow(ctx, new(1), nil)
 	if err != nil {
 		return nil, err
 	}
-	order, err := sequenceOrderFromWire(in.Order)
+	ok, err := window.consume(row)
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.queries.ListItemPage(ctx, scope, order, in.Cursor, window)
+	if !ok {
+		return nil, wirePageError(sessions.ErrItemExceedsWindow)
+	}
+	return &window.items[0], nil
+}
+
+func (s *Handler) GetItemResult(ctx context.Context, in protocol.GetItemRequest) (*protocol.ResultRecord, error) {
+	row, err := s.readItem(ctx, in)
+	if errors.Is(err, protocol.ErrItemNotCommitted) {
+		return nil, protocol.ErrResultUnavailable
+	}
+	if err != nil {
+		return nil, err
+	}
+	record, err := s.resultRecord(ctx, row)
+	if err != nil {
+		return nil, err
+	}
+	return &record, nil
+}
+
+func (s *Handler) itemFilter(ctx context.Context, key protocol.SessionKey, runID string, children *bool, order protocol.ItemOrder) (sessions.ItemFilter, error) {
+	var f sessions.ItemFilter
+	var err error
+	if key.SessionID == "" && (runID != "" || key.HistoryID != "") {
+		return f, protocol.ErrInvalidParams
+	}
+	f.SessionID, err = optionalSessionParameter(key.SessionID)
+	if err != nil {
+		return f, err
+	}
+	f.HistoryID = key.HistoryID
+	f.RunID, err = wireIdentity("runId", runID, identity.ParseOptionalRun)
+	if err != nil {
+		return f, err
+	}
+	f.IncludeChildren = s.includeChildren(ctx, children)
+	f.AllowChildRun = s.requestCanUseFeature(ctx, protocol.FeatureChildRuns)
+	f.Order, err = sequenceOrderFromWire(order)
+	return f, err
+}
+
+func (s *Handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (*protocol.Page[protocol.Item], error) {
+	if in.SessionID == "" || in.HistoryID == "" {
+		return nil, protocol.ErrInvalidParams
+	}
+	f, err := s.itemFilter(ctx, in.SessionKey, in.RunID, in.IncludeChildren, in.Order)
+	if err != nil {
+		return nil, err
+	}
+	for _, kind := range in.Kind {
+		f.Kinds = append(f.Kinds, string(kind))
+	}
+	window, err := s.itemWindow(ctx, in.Limit, in.ItemBytes)
+	if err != nil {
+		return nil, err
+	}
+	next, err := s.queries.Items(ctx, f, in.Cursor, window.limit, window.consume)
 	if err != nil {
 		return nil, wireItemScopeError(wirePageError(err))
 	}
-	items := make([]protocol.Item, 0, len(page.Items))
-	for _, item := range page.Items {
-		items = append(items, presentItem(item))
-	}
-	runs := make([]protocol.RunRef, 0, len(page.Runs))
-	for _, run := range page.Runs {
-		runs = append(runs, presentRun(run))
-	}
-	return &protocol.ListItemsResponse{
-		Page: *protocol.NewPageWithCursor(items, page.NextCursor),
-		Runs: runs,
-	}, nil
+	return window.page(next), nil
 }
 
-func (s *Handler) GetPlan(ctx context.Context, in protocol.GetPlanRequest) (*protocol.Plan, error) {
-	sessionID, parseErr := sessionParameter(in.SessionID)
-	if parseErr != nil {
-		return nil, parseErr
-	}
-	state, err := s.queries.PlanState(ctx, sessionID)
+func (s *Handler) ListItemResults(ctx context.Context, in protocol.ListResultsRequest) (*protocol.Page[protocol.ResultRecord], error) {
+	f, err := s.itemFilter(ctx, protocol.SessionKey{SessionID: in.SessionID, HistoryID: in.HistoryID}, in.RunID, in.IncludeChildren, in.Order)
 	if err != nil {
-		return nil, wireItemScopeError(err)
+		return nil, err
 	}
-	snapshot := presentStoredPlan(sessionID, state)
-	return &snapshot, nil
-}
-
-func (s *Handler) itemScopeFromWire(ctx context.Context, scope protocol.ItemListScope) (sessions.ItemScope, error) {
-	switch scope.Type {
-	case protocol.ItemScopeSession:
-		sessionID, err := wireIdentity("scope.sessionId", scope.SessionID, identity.ParseSession)
-		if err != nil {
-			return sessions.ItemScope{}, err
-		}
-		return sessions.Items(sessionID), nil
-	case protocol.ItemScopeRun:
-		runID, err := wireIdentity("scope.runId", scope.RunID, identity.ParseRun)
-		if err != nil {
-			return sessions.ItemScope{}, err
-		}
-		return sessions.RunItems(s.runQuery(ctx, runID), scope.IncludeDescendants), nil
-	case protocol.ItemScopeToolResults:
-		if scope.Tool == nil {
-			return sessions.ItemScope{}, protocol.NewFailure(protocol.ErrInvalidParams, "scope.tool is required")
-		}
-		ref, err := toolRefFromWire(*scope.Tool)
-		if err != nil {
-			return sessions.ItemScope{}, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-		}
-		return sessions.ToolResults(ref, scope.IncludeDescendants), nil
-	default:
-		return sessions.ItemScope{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown item scope %q", scope.Type))
+	ref, authority, err := identifyTool(in.Tool)
+	if err != nil {
+		return nil, err
 	}
+	f.ResultSource = ref
+	if !authority.IsZero() {
+		f.Authority = authority.String()
+	}
+	limit, err := pagination.PageSize(in.Limit)
+	if err != nil {
+		return nil, wirePageError(err)
+	}
+	results := make([]protocol.ResultRecord, 0, limit)
+	next, err := s.queries.Items(ctx, f, in.Cursor, limit, func(row sessions.ItemRecord) (bool, error) {
+		record, err := s.resultRecord(ctx, row)
+		if err != nil {
+			return false, err
+		}
+		results = append(results, record)
+		return true, nil
+	})
+	if err != nil {
+		return nil, wireItemScopeError(wirePageError(err))
+	}
+	return protocol.NewPageWithCursor(results, next), nil
 }
 
 func sequenceOrderFromWire(order protocol.ItemOrder) (transcript.SequenceOrder, error) {
 	switch order {
-	case "", protocol.ItemOrderAsc:
+	case protocol.ItemOrderAsc:
 		return transcript.OldestFirst, nil
-	case protocol.ItemOrderDesc:
+	case "", protocol.ItemOrderDesc:
 		return transcript.NewestFirst, nil
 	default:
 		return "", protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown order %q", order))
@@ -131,5 +234,5 @@ func wireItemScopeError(err error) error {
 	if errors.Is(err, session.ErrNotFound) {
 		return protocol.ErrSessionNotFound
 	}
-	return wireRunAccessError(err)
+	return wireRunAccessError(wireHistoryError(err))
 }

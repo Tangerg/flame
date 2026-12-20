@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"encoding/json/jsontext"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 
@@ -76,10 +77,6 @@ type SetPluginCompositionRequest struct {
 	Members  []PluginCompositionMember `json:"members"`
 }
 
-type ResolvePluginCompositionRequest struct {
-	Contract string `json:"contract"`
-}
-
 type SelectPluginProviderRequest struct {
 	Role           string `json:"role"`
 	InstallationID string `json:"installationId"`
@@ -134,12 +131,69 @@ type PluginInputState struct {
 	Type  PluginInputStateType `json:"type"`
 	Value *string              `json:"value,omitzero"`
 }
+
+type GetPluginContractRequest struct {
+	Source Source `json:"source"`
+}
+
+type ContractDoc struct {
+	Source     Source      `json:"source"`
+	Signatures []Signature `json:"signatures"`
+}
+
+type Signature struct {
+	Source    Source          `json:"source"`
+	Operation PluginOperation `json:"operation"`
+	Input     jsontext.Value  `json:"input"`
+	Output    jsontext.Value  `json:"output"`
+	Chunk     jsontext.Value  `json:"chunk,omitzero"`
+}
+
+type PluginOperation struct {
+	Name     string          `json:"name"`
+	Kind     string          `json:"kind"`
+	Target   string          `json:"target"`
+	Delivery string          `json:"delivery"`
+	Audience string          `json:"audience"`
+	Callable bool            `json:"callable"`
+	Resume   string          `json:"resume"`
+	Budget   OperationBudget `json:"budget"`
+	Errors   []string        `json:"errors"`
+}
+
+type OperationBudget struct {
+	Availability  string `json:"availability"`
+	RequestBytes  int    `json:"requestBytes"`
+	ResponseBytes int    `json:"responseBytes"`
+	FrameBytes    int    `json:"frameBytes"`
+	Reason        string `json:"reason,omitempty"`
+}
+
+type ReleaseID struct {
+	InstallationID string `json:"installationId"`
+	Release        string `json:"release"`
+}
+
+type ReleaseSummary struct {
+	Digest         string `json:"digest"`
+	Name           string `json:"name"`
+	PackageVersion string `json:"packageVersion"`
+	Description    string `json:"description"`
+	Isolated       bool   `json:"isolated"`
+}
+
 type PluginRelease struct {
-	Isolated      bool                      `json:"isolated,omitzero"`
-	Digest        string                    `json:"digest"`
-	Name          string                    `json:"name"`
-	Version       string                    `json:"version,omitempty"`
-	Description   string                    `json:"description,omitempty"`
+	ReleaseSummary
+	ReleaseDeclarations
+}
+
+type Release struct {
+	ReleaseID
+	Summary ReleaseSummary `json:"summary"`
+	ReleaseDeclarations
+}
+
+type ReleaseDeclarations struct {
 	Contributions []PluginContribution      `json:"contributions"`
 	Points        []PluginPoint             `json:"points"`
 	PointValues   []PluginPointValue        `json:"pointValues"`
@@ -337,22 +391,40 @@ type PluginRequirement struct {
 	Optional bool   `json:"optional"`
 }
 
-type ResolvePluginRequirementsRequest struct {
-	InstallationID string `json:"installationId"`
-	Digest         string `json:"digest"`
-	Contribution   string `json:"contribution"`
+//flame:enum
+type BindingKind string
+
+const (
+	BindingRequirements BindingKind = "requirements"
+	BindingComposition  BindingKind = "composition"
+)
+
+type ResolveBindingsRequest struct {
+	Kind     BindingKind `json:"kind"`
+	Owner    *Source     `json:"owner,omitzero"`
+	Contract *string     `json:"contract,omitzero"`
 }
 
-type PluginCollaborator struct {
-	ID       string                   `json:"id"`
-	Bindings []PluginOperationBinding `json:"bindings"`
+//flame:enum
+type DependencyState string
+
+const (
+	DependencySatisfied     DependencyState = "satisfied"
+	DependencyOptionalEmpty DependencyState = "optionalEmpty"
+	DependencyMissing       DependencyState = "missing"
+)
+
+type Dependency struct {
+	ID       string          `json:"id"`
+	State    DependencyState `json:"state"`
+	Bindings []Source        `json:"bindings"`
 }
 
-type PluginOperationBinding struct {
-	InstallationID string `json:"installationId"`
-	Digest         string `json:"digest"`
-	Contribution   string `json:"contribution"`
-	Contract       string `json:"contract"`
+type Resolved struct {
+	Version      string       `json:"version"`
+	Ready        bool         `json:"ready"`
+	Bindings     []Source     `json:"bindings"`
+	Requirements []Dependency `json:"requirements"`
 }
 
 type PluginPoint struct {

@@ -24,13 +24,12 @@ type Coordinator struct {
 	acceptedContinuations acceptedContinuationStore
 	steering              RunningExecutionSteerer
 	sessionReader         sessionReader
-	interrupts            pendingReader
+	interrupts            requestStore
 	checkpoints           WaitingCheckpointReader
 	runs                  Projection
 	items                 ItemProjection
 	admission             *ownership.Gate
 	segments              *Segments
-	newItemID             func() identity.ItemID
 }
 
 type Dependencies struct {
@@ -40,13 +39,12 @@ type Dependencies struct {
 	AcceptedContinuations acceptedContinuationStore
 	Steering              RunningExecutionSteerer
 	Sessions              sessionReader
-	Interrupts            pendingReader
+	Interrupts            requestStore
 	Checkpoints           WaitingCheckpointReader
 	Segments              *Segments
 	Runs                  Projection
 	Items                 ItemProjection
 	Admissions            *ownership.Gate
-	NewItemID             func() identity.ItemID
 }
 
 func NewCoordinator(deps Dependencies) (*Coordinator, error) {
@@ -60,13 +58,12 @@ func NewCoordinator(deps Dependencies) (*Coordinator, error) {
 		{"accepted continuation store", deps.AcceptedContinuations},
 		{"running execution steerer", deps.Steering},
 		{"session reader", deps.Sessions},
-		{"pending interrupt reader", deps.Interrupts},
+		{"request store", deps.Interrupts},
 		{"waiting checkpoint reader", deps.Checkpoints},
 		{"segment supervisor", deps.Segments},
 		{"run projection", deps.Runs},
 		{"item projection", deps.Items},
 		{"admission gate", deps.Admissions},
-		{"item id generator", deps.NewItemID},
 	}
 	for _, required := range required {
 		if lo.IsNil(required.value) {
@@ -86,7 +83,6 @@ func NewCoordinator(deps Dependencies) (*Coordinator, error) {
 		items:                 deps.Items,
 		admission:             deps.Admissions,
 		segments:              deps.Segments,
-		newItemID:             deps.NewItemID,
 	}, nil
 }
 
@@ -326,7 +322,7 @@ func (c *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *
 		return nil, err
 	}
 	if spec.CommandAcceptance != nil {
-		acceptance, err := acceptCommand(spec.CommandAcceptance.Key, spec.CommandAcceptance.Fingerprint, opening)
+		acceptance, err := acceptCommand(spec.CommandAcceptance.Key, spec.CommandAcceptance.Fingerprint, spec.CommandAcceptance.RequestID, opening)
 		if err != nil {
 			return nil, err
 		}
@@ -376,7 +372,7 @@ func (c *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, eve
 	switch value := spec.Opening.(type) {
 	case rootOpening:
 		opening, err := newAdmissionOpeningCommit(
-			commitID, value.draft(spec), value.SessionWrite, value.Actor, events,
+			commitID, value.draft(spec), value.InitialSession, value.Basis, value.Actor, events,
 		)
 		return opening, c.publications.openings.CommitOpening, err
 	case treeResumption:

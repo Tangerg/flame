@@ -16,7 +16,7 @@ import {
 import { captureToolInteraction } from "@/features/plugins/adapters/toolInteraction";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
-import { useRuntimeFixture } from "./fixture";
+import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { createProviderGate } from "./fakeProvider";
 import {
   collectRunEvents,
@@ -42,8 +42,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
   });
 
   it("withdraws a pending Steer when its first observer replaces the command owner", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const gate = createProviderGate("E2E_STEER_RETIREMENT");
     fixture.providerGate = gate;
     const instruction = "Include this instruction.";
@@ -54,7 +54,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         acknowledged.resolve();
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const web = openWebSession(client, sessionId);
     const { commands, view } = web.agent.dependencies;
     const unbind = bindAgentSession(
       web.agent.sessionDependencies(),
@@ -87,7 +87,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         expect(view.getCurrentView().messages.some((msg) => msg.steer?.delivery)).toBe(false);
         await within(acknowledged.promise, "the original Steer acknowledgement");
         const receipt = await fixture.client.runs.getAcceptance({
-          namespace: fixture.negotiated.limits.idempotency.namespace,
+          namespace: fixture.negotiated.scope,
           operation: "steer",
           key: result.idempotencyKey,
         });
@@ -115,7 +115,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       unbind();
       web.dispose();
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   });
 
@@ -124,10 +124,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     { outcome: "refused", refuse: true },
   ])("keeps the next draft separate while the original input is $outcome", async ({ refuse }) => {
     const session = await fixture.client.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "Composer text",
     });
-    const sessionId = asSessionId(session.id);
+    const sessionId = asSessionId(session.card.session.id);
     const replied = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const client = fixture.createRuntimeClient(async (url, init) => {
@@ -138,7 +138,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       }
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const web = openWebSession(client, sessionId);
     const composer = openWebComposer(web, sessionId);
     const unbind = bindAgentSession(
       web.agent.sessionDependencies(),
@@ -222,10 +222,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     "resubmits the edited parts in order after %s",
     async (action) => {
       const session = await fixture.client.sessions.create({
-        workspace: { path: fixture.root },
+        workspaceId: fixture.workspaceId,
         title: "Mixed input",
       });
-      const sessionId = asSessionId(session.id);
+      const sessionId = asSessionId(session.card.session.id);
       const image: InputBlock = { type: "image", mime: pixel.mime, data: pixel.data };
       const input: InputBlock[] = [
         image,
@@ -236,7 +236,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       ];
       const initial = await fixture.client.runs.start({ sessionId, input });
       await collectRunEvents(originalOpeningEvents(initial));
-      const web = openWebSession(fixture.client, fixture.baseUrl, sessionId);
+      const web = openWebSession(fixture.client, sessionId);
       const composer = openWebComposer(web, sessionId);
       const unbind = bindAgentSession(
         web.agent.sessionDependencies(),
@@ -299,8 +299,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
   );
 
   it("keeps a new pending tool action when a previously recovered handle is invoked", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const seed = await fixture.client.runs.start({
       sessionId,
       input: [{ type: "text", text: "E2E_PLAN produce the captured tool result." }],
@@ -322,7 +322,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         throw new Error("temporarily lost the accepted tool input lookup");
       const response = await fetch(url, init);
       if (method === "runs.start") {
-        dispatched.push(headers.get(HTTP_HEADERS.idempotencyKey) ?? "");
+        dispatched.push(rpcCommandKey(init?.body) ?? "");
         if (severReply) {
           await response.text();
           runCommitted = true;
@@ -331,7 +331,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       }
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const web = openWebSession(client, sessionId);
     const unbind = bindAgentSession(
       web.agent.sessionDependencies(),
       () => client,
@@ -352,7 +352,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const interaction = captureToolInteraction(
         client,
         (id, input, signal) => submitCapturedAgentInput(web.agent.dependencies, id, input, signal),
-        { runId: seed.result.runId, itemId: tool.item.id },
+        { sessionId, runId: seed.result.runId, itemId: tool.item.id },
         scope.abortSignal,
         scope.track,
       );
@@ -394,7 +394,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       expect(dispatched).toEqual([first.idempotencyKey, latest.idempotencyKey]);
       await synchronize();
       const runs = await fixture.client.runs.list({ sessionId });
-      expect(new Set(runs.data.map(({ id }) => id))).toEqual(
+      expect(new Set(runs.items.map(({ id }) => id))).toEqual(
         new Set([seed.result.runId, confirmed.runId, settled.runId]),
       );
     } finally {
@@ -402,13 +402,13 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       unbind();
       web.dispose();
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30_000);
 
   it("authors a new captured input when a prior input with the same text lost its acknowledgement", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     let originalFinished = false;
     let loseOriginal = true;
     const client = fixture.createRuntimeClient(async (url, init) => {
@@ -424,7 +424,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       }
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const web = openWebSession(client, sessionId);
     const unbind = bindAgentSession(
       web.agent.sessionDependencies(),
       () => client,
@@ -443,8 +443,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       await expect(original).rejects.toThrow();
       loseOriginal = false;
       const previous = await fixture.client.runs.list({ sessionId });
-      expect(previous.data).toHaveLength(1);
-      expect(previous.data[0]?.status).toBe("finished");
+      expect(previous.items).toHaveLength(1);
+      expect(previous.items[0]?.status).toBe("finished");
       const captured = await submitCapturedAgentInput(
         web.agent.dependencies,
         sessionId,
@@ -453,17 +453,17 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       );
       expect(captured).toMatchObject({ status: "accepted", sessionId });
       if (captured.status !== "accepted") throw new Error("the new input was not accepted");
-      expect(captured.runId).not.toBe(previous.data[0]?.id);
+      expect(captured.runId).not.toBe(previous.items[0]?.id);
       const runs = await fixture.client.runs.list({ sessionId });
-      expect(new Set(runs.data.map(({ id }) => id))).toEqual(
-        new Set([previous.data[0]?.id, captured.runId]),
+      expect(new Set(runs.items.map(({ id }) => id))).toEqual(
+        new Set([previous.items[0]?.id, captured.runId]),
       );
       await expect(
         within(entry.synchronize("after-live"), "both Run receipts in the Session view"),
       ).resolves.toBe(true);
       const visibleRuns = web.agent.dependencies.view.getSession(sessionId)?.view.runsById;
       expect([...(visibleRuns?.keys() ?? [])]).toEqual(
-        expect.arrayContaining(runs.data.map(({ id }) => id)),
+        expect.arrayContaining(runs.items.map(({ id }) => id)),
       );
       expect(visibleRuns?.get(captured.runId)?.status).toBe("finished");
       await expect(client.runs.recoverCommands()).resolves.toEqual([]);
@@ -471,13 +471,13 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       unbind();
       web.dispose();
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30_000);
 
   it("recovers the original Run receipt while the Session refresh is still waiting", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const refreshing = Promise.withResolvers<void>();
     const allowRefresh = Promise.withResolvers<void>();
     const submitted: string[] = [];
@@ -495,7 +495,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       }
       const response = await fetch(url, init);
       if (method === "runs.start") {
-        submitted.push(headers.get(HTTP_HEADERS.idempotencyKey) ?? "");
+        submitted.push(rpcCommandKey(init?.body) ?? "");
         if (loseReceipt) {
           await response.text();
           originalCommitted = true;
@@ -504,7 +504,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       }
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const web = openWebSession(client, sessionId);
     const unbind = bindAgentSession(
       web.agent.sessionDependencies(),
       () => client,
@@ -532,8 +532,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       if (original.status !== "unknown") throw new Error("the original reply was meant to be lost");
       await within(refreshing.promise, "the held Session snapshot request");
       const remote = await fixture.client.runs.list({ sessionId });
-      expect(remote.data).toHaveLength(1);
-      const committed = remote.data[0];
+      expect(remote.items).toHaveLength(1);
+      const committed = remote.items[0];
       expect(committed?.status).toBe("finished");
 
       loseReceipt = false;
@@ -553,15 +553,15 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       unbind();
       web.dispose();
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30_000);
 
   it("opens a Run in the Session whose input binding was captured", async () => {
-    const intended = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const other = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(intended.id);
-    const otherId = asSessionId(other.id);
+    const intended = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const other = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(intended.card.session.id);
+    const otherId = asSessionId(other.card.session.id);
     const client = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
       if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "runs.start") return response;
@@ -570,7 +570,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         headers: response.headers,
       });
     });
-    const web = openWebSession(client, fixture.baseUrl, otherId);
+    const web = openWebSession(client, otherId);
     const unbind = bindAgentSession(
       web.agent.sessionDependencies(),
       () => client,
@@ -591,10 +591,16 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         new AbortController().signal,
       );
       if (submitted.status !== "accepted") throw new Error("the Run was not accepted");
-      const accepted = await fixture.client.runs.get(asRunId(submitted.runId));
+      const accepted = await fixture.client.runs
+        .get({
+          sessionId: intended.card.session.id,
+          historyId: intended.card.session.historyId,
+          runId: asRunId(submitted.runId),
+        })
+        .then(({ run }) => run);
       expect(accepted.sessionId).toBe(sessionId);
       await expect(fixture.client.runs.list({ sessionId: otherId })).resolves.toMatchObject({
-        data: [],
+        items: [],
       });
       await expect(
         within(entry.synchronize("after-live"), "the original Session's finished Run"),
@@ -603,8 +609,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       unbind();
       web.dispose();
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
-      await fixture.client.sessions.delete(otherId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+      await fixture.client.sessions.delete(await fixture.deletionTarget(otherId));
     }
   }, 30_000);
 });

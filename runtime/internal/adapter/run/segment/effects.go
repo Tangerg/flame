@@ -20,7 +20,7 @@ import (
 
 type SessionStore interface {
 	Insert(ctx context.Context, value session.Session) error
-	Save(ctx context.Context, replacement session.Replacement) error
+	CheckOpening(context.Context, runs.OpeningBasis) error
 }
 
 type actorAuthority interface {
@@ -33,6 +33,7 @@ type commandAcceptanceStore interface {
 }
 
 type InterruptStore interface {
+	Accept(context.Context, runs.ResumeAcceptance) error
 	Open(ctx context.Context, p runs.Pending) error
 	Consume(ctx context.Context, rootRunID identity.RunID) (runs.Pending, bool, error)
 	Delete(ctx context.Context, rootRunID identity.RunID) error
@@ -48,7 +49,7 @@ type ItemReplacer interface {
 }
 
 type rememberedRuleStore interface {
-	Put(ctx context.Context, rule approval.Rule) error
+	Remember(context.Context, string, []approval.Rule) error
 }
 
 type acceptedContinuationStore interface {

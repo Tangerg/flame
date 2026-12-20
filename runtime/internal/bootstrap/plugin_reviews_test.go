@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -129,13 +130,13 @@ func assertReviewCLIEntrances(t *testing.T, runtime *poMCPRuntime, installed *pr
 	assertReviewCLIReply(t, runCLI(read...), expected)
 }
 
-func (r *poMCPRuntime) reviewApproval(runID string) protocol.ResumeRunRequest {
+func (r *poMCPRuntime) reviewApproval(runID string) protocol.RespondRunRequest {
 	r.t.Helper()
-	pending := r.pendingInterrupt(runID, protocol.InterruptApproval)
-	if prompt := pending.Payload; prompt == nil || prompt.Cause != protocol.ApprovalCauseExternalTool || prompt.Risk != protocol.ApprovalRiskHigh {
+	pending := r.pendingRequest(runID, protocol.InterruptApproval)
+	if prompt := pending.Options.Proposal; prompt == nil || !slices.Contains(prompt.Risk.Reasons, "externalTool") || prompt.Risk.Level != protocol.RiskHigh {
 		r.t.Fatalf("MCP approval = %+v", prompt)
 	}
-	return approveInterrupt(runID, pending.ItemID)
+	return decision(pending, protocol.DecisionAllow)
 }
 
 func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T) {
@@ -178,7 +179,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	}
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Review example"}, "session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Review example"}, "session").(*protocol.SessionInfo)
 	start := func() string {
 		t.Helper()
 		step := phase.Load()
@@ -186,9 +187,9 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	}
 	toolResult := func(runID, name string) protocol.Item {
 		t.Helper()
-		items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
+		items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 		for _, item := range items.Data {
-			if item.Tool != nil && item.Tool.Name == name && item.Tool.Result != nil {
+			if item.Body.Tool != nil && "reviews_"+item.Body.Tool.Name == name && item.Body.Structured != nil {
 				return item
 			}
 		}
@@ -198,7 +199,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	assertList := func(runID string, revision int64, status string) {
 		t.Helper()
 		item := toolResult(runID, "reviews_list_reviews")
-		encoded := generatedJSON(t, item.Tool.Result).Bytes()
+		encoded := generatedJSON(t, item.Body.Structured).Bytes()
 		var result reviewPage
 		if err := json.Unmarshal(encoded, &result, json.RejectUnknownMembers(true)); err != nil {
 			t.Fatal(err)
@@ -209,53 +210,53 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	}
 
 	read := start()
-	r.resumeRun(r.reviewApproval(read), "read-approved", protocol.InterruptApproval)
+	r.respond(r.reviewApproval(read), "read-approved", protocol.InterruptApproval)
 	assertList(read, 1, "open")
 	phase.Store(2)
 	update := start()
 	request := r.reviewApproval(update)
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	accepted := r.resumeRun(request, "update-approved", protocol.InterruptApproval)
+	accepted := r.respond(request, "update-approved", protocol.InterruptApproval)
 	item := toolResult(update, "reviews_update_review")
-	if item.Status != protocol.ItemStatusCompleted {
+	if item.State != protocol.ItemSettled {
 		t.Fatalf("update = %+v", item)
 	}
-	savedResult := item.Tool.Result
-	encoded, err := json.Marshal(item.Tool.Result)
+	savedResult := item.Body.Structured
+	encoded, err := json.Marshal(item.Body.Structured)
 	if err != nil || !strings.Contains(string(encoded), `"revision":2`) || !strings.Contains(string(encoded), `"type":"updated"`) {
 		t.Fatalf("canonical update = %s, %v", encoded, err)
 	}
-	replayed := r.invoke(delivery.RunsResume, request, "update-approved", protocol.InterruptApproval)
+	replayed := r.invoke(delivery.RunsRespond, request, "update-approved", protocol.InterruptApproval)
 	if replayed.Failure != nil || replayed.Events != nil || !reflect.DeepEqual(accepted, replayed.Value) {
 		t.Fatal("lost acknowledgement replaced the accepted Run")
 	}
 	phase.Store(3)
 	read = start()
-	r.resumeRun(r.reviewApproval(read), "read-after-update", protocol.InterruptApproval)
+	r.respond(r.reviewApproval(read), "read-after-update", protocol.InterruptApproval)
 	assertList(read, 2, "resolved")
 	phase.Store(4)
 	stale := start()
-	r.resumeRun(r.reviewApproval(stale), "stale-approved", protocol.InterruptApproval)
+	r.respond(r.reviewApproval(stale), "stale-approved", protocol.InterruptApproval)
 	item = toolResult(stale, "reviews_update_review")
-	encoded, err = json.Marshal(item.Tool.Result)
-	if err != nil || item.Status != protocol.ItemStatusIncomplete || !strings.Contains(string(encoded), `"type":"revisionConflict"`) {
+	encoded, err = json.Marshal(item.Body.Structured)
+	if err != nil || item.State != protocol.ItemFailed || !strings.Contains(string(encoded), `"type":"revisionConflict"`) {
 		t.Fatalf("stale update = %+v, %s, %v", item, encoded, err)
 	}
-	if item.Error == nil || item.Error.Type != protocol.ProblemToolFailed {
-		t.Fatalf("known revision refusal lost its Tool failure classification: %+v", item.Error)
+	if item.Body.Problem == nil || item.Body.Problem.Code != protocol.ProblemToolFailed {
+		t.Fatalf("known revision refusal lost its Tool failure classification: %+v", item.Body.Problem)
 	}
-	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: stale}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, stale), "").(*protocol.RunDetail).Run
+	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("known revision refusal became uncertain execution: %+v", finished)
 	}
-	assertReviewCLIEntrances(t, r, installed, session.ID, read, toolResult(read, "reviews_list_reviews").Tool.Result, item.Tool.Result)
+	assertReviewCLIEntrances(t, r, installed, session.ID, read, toolResult(read, "reviews_list_reviews").Body.Structured, item.Body.Structured)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
-	if current := toolResult(update, "reviews_update_review"); !reflect.DeepEqual(current.Tool.Result, savedResult) {
+	if current := toolResult(update, "reviews_update_review"); !reflect.DeepEqual(current.Body.Structured, savedResult) {
 		t.Fatal("withdrawal changed history")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	if current := toolResult(update, "reviews_update_review"); current.Status != protocol.ItemStatusCompleted {
+	if current := toolResult(update, "reviews_update_review"); current.State != protocol.ItemSettled {
 		t.Fatalf("withdrawn backend lost history: %+v", current)
 	}
 }

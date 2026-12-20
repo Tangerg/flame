@@ -8,7 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/identity"
+
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/samber/lo"
 )
@@ -24,15 +24,14 @@ type Scanner struct {
 	mu              sync.Mutex
 	store           WorkerStore
 	afterCommandID  string
-	newIdentity     func() (identity.SessionID, identity.RunID, error)
 	afterOccurrence schedule.OccurrenceKey
 }
 
-func NewScanner(store WorkerStore, newIdentity func() (identity.SessionID, identity.RunID, error)) (*Scanner, error) {
-	if lo.IsNil(store) || newIdentity == nil {
-		return nil, errors.New("schedules: scanner requires a firing store and Run identity generator")
+func NewScanner(store WorkerStore) (*Scanner, error) {
+	if lo.IsNil(store) {
+		return nil, errors.New("schedules: scanner requires a firing store")
 	}
-	return &Scanner{store: store, newIdentity: newIdentity}, nil
+	return &Scanner{store: store}, nil
 }
 
 // Manual retries and pending occurrences take bounded shares of each dispatch
@@ -84,11 +83,7 @@ func (s *Scanner) Scan(ctx context.Context, now time.Time, invocation framecall.
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		sessionID, runID, err := s.newIdentity()
-		if err != nil {
-			return nil, err
-		}
-		claim, err := scheduled.Claim(sessionID, runID, now, invocation)
+		claim, err := scheduled.Claim(now, invocation)
 		if err != nil {
 			return nil, err
 		}

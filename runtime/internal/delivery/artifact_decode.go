@@ -45,9 +45,6 @@ func portableArtifactFromWire(art protocol.SessionArtifact) (sessions.PortableSn
 		return sessions.PortableSnapshot{}, invalidArtifact("artifact.session.id", "%v", err)
 	}
 	selection, err := flamemodel.NewWithReasoningEffort(art.Session.Provider, art.Session.Model, art.Session.ReasoningEffort)
-	if err == nil {
-		err = selection.ValidateExact()
-	}
 	if err != nil {
 		return sessions.PortableSnapshot{}, invalidArtifact(
 			"artifact.session", "invalid model selection: %v", err,
@@ -100,7 +97,7 @@ func portableArtifactFromWire(art protocol.SessionArtifact) (sessions.PortableSn
 	return sessions.PortableSnapshot{
 		Session: sessions.PortableSession{
 			ID: sessionID, Title: art.Session.Title, CWD: art.Session.Workspace.Path, Selection: selection,
-			CreatedAt: art.Session.CreatedAt, UpdatedAt: art.Session.UpdatedAt, Favorite: art.Session.Favorite,
+			CreatedAt: art.Session.CreatedAt, UpdatedAt: art.Session.UpdatedAt,
 		},
 		Messages: messages, Runs: runs, Items: items, ToolResults: toolResults, Plan: plan, PlanSource: source,
 	}, nil
@@ -126,7 +123,7 @@ func portablePlanFromArtifact(entries []protocol.PlanStep) ([]plan.Step, error) 
 				"unknown value %q", entry.Status)
 		}
 		steps = append(steps, plan.Step{
-			Description: entry.Description, Status: status,
+			ID: entry.ID, Description: entry.Description, Status: status,
 		})
 	}
 	return steps, nil
@@ -194,8 +191,8 @@ func portableRunFromArtifact(path string, artifact protocol.ArtifactRun) (sessio
 		Metrics:           metrics,
 		ContextTokens:     artifact.ContextTokens,
 		Capabilities:      capabilities,
-		MaxModelCalls:     artifact.MaxModelCalls,
-		CreatedAt:         artifact.CreatedAt, FinishedAt: artifact.FinishedAt,
+		MaxModelCalls:     artifact.MaxModelCalls, Generation: run.Generation(artifact.Generation),
+		CreatedAt: artifact.CreatedAt, FinishedAt: artifact.FinishedAt,
 		UpdatedAt: artifact.UpdatedAt, MessageMark: portableMessageMark(artifact.MessageMark),
 	}, nil
 }
@@ -288,8 +285,8 @@ func portableMetricsFromArtifact(path string, artifact protocol.RunMetrics) (run
 	if err != nil {
 		return run.Metrics{}, invalidArtifact(path+".usage", "%v", err)
 	}
-	metrics, err := run.NewMetrics(
-		usage,
+	metrics, err := run.RestoreMetrics(
+		usage, artifact.Partial,
 		artifact.Steps,
 		time.Duration(artifact.ActiveDurationMillis)*time.Millisecond,
 	)

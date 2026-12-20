@@ -137,14 +137,12 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	}
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "root completion crash",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "root completion crash",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Complete this Run."}},
-	})
+	opened, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Complete this Run."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,18 +155,14 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	}
 	cancelReply := make(chan protocol.OperationResult, 1)
 	if cut == rootCompletionCancel || cut == rootCompletionLateClaim {
-		request := protocol.CancelRunRequest{RunID: opened.RunID, Reason: activeRootCancelReason}
+		request := saveCancelRequest(t, path, cancelRequest(t, api, opened.RunID, activeRootCancelReason))
 		go func() {
 			cancelReply <- host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, protocol.CallMetadata{IdempotencyKey: activeRootCancelKey})
 		}()
 		waitForSignal(t, reserved, "the original cancellation reservation cut")
 	}
 	close(release)
-	for _, err := range events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	awaitBoundary(t, events, "model invocation")
 	if cut == rootCompletionLateClaim {
 		releaseSubmit()
 		select {
@@ -217,7 +211,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var original protocol.StartRunResponse
+			var original protocol.Started
 			if err := json.Unmarshal(raw, &original); err != nil {
 				t.Fatal(err)
 			}
@@ -239,32 +233,30 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			cfg := rootCompletionConfig(t, stores, model, cut)
 			host, api := buildProtocolRuntime(t, cfg, home)
 			ctx := protocolLifecycleContext(t.Context())
-			run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: original.RunID})
+			run, err := api.GetRun(ctx, getRunRequest(t, api, original.RunID))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if run.Status != protocol.RunStatusFinished || run.Outcome == nil || run.Outcome.Type != want {
-				t.Errorf("recovered original Run: status = %s, outcome = %+v, want %s", run.Status, run.Outcome, want)
+			if run.Run.Status != protocol.RunStatusFinished || run.Run.Outcome == nil || run.Run.Outcome.Kind != want {
+				t.Errorf("recovered original Run: status = %s, outcome = %+v, want %s", run.Run.Status, run.Run.Outcome, want)
 			}
 			calls, err := api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: original.RunID})
 			if err != nil || len(calls.Data) != 1 || calls.Data[0].CallID != originalCall.CallID ||
-				calls.Data[0].SegmentID != original.SegmentID || calls.Data[0].State != protocol.ModelInvocationCompleted ||
+				calls.Data[0].SegmentID != originalCall.SegmentID.String() || calls.Data[0].State != protocol.ModelInvocationCompleted ||
 				!calls.Data[0].StartedAt.Equal(originalCall.StartedAt) || !calls.Data[0].SettledAt.Equal(originalCall.FinishedAt) {
 				t.Fatalf("recovery changed the original completed model call: %+v, %v", calls, err)
 			}
-			items, err := api.ListItems(ctx, protocol.ListItemsRequest{
-				Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: original.RunID},
-			})
+			items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: original.SessionKey, RunID: original.RunID, Order: protocol.ItemOrderAsc})
 			if err != nil {
 				t.Fatal(err)
 			}
 			var answers int
 			for _, item := range items.Data {
-				if item.Type != protocol.ItemTypeAgentMessage {
+				if item.Kind != protocol.ItemAssistant {
 					continue
 				}
 				answers++
-				if item.Status != protocol.ItemStatusCompleted || len(item.Content) != 1 || item.Content[0].Text != rootCompletionReply {
+				if item.State != protocol.ItemSettled || len(item.Body.Blocks) != 1 || item.Body.Blocks[0].Text != rootCompletionReply {
 					t.Errorf("original assistant output changed: %+v", item)
 				}
 			}
@@ -284,7 +276,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				host.startWorkers()
 				select {
 				case event := <-maintenance:
-					if event.Run.RunID != original.RunID || event.Run.SessionID != run.SessionID {
+					if event.Run.RunID != original.RunID || event.Run.SessionID != run.Run.SessionID {
 						t.Fatalf("recovered maintenance changed the original target: %+v", event.Run)
 					}
 					waitForSignal(t, resumed, "the maintenance recovery pass to finish")
@@ -298,10 +290,10 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				if controls := waitingChildHostControls(history, history.Root.String()); controls != 0 {
 					t.Fatalf("the natural completion received %d cancellation controls", controls)
 				}
-				if err := api.DeleteSession(ctx, run.SessionID); err != nil {
+				if _, err := api.DeleteSession(ctx, deletionRequest(t, api, run.Run.SessionID)); err != nil {
 					t.Fatal(err)
 				}
-				request := protocol.CancelRunRequest{RunID: original.RunID, Reason: activeRootCancelReason}
+				request := loadCancelRequest(t, path)
 				result := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, protocol.CallMetadata{IdempotencyKey: activeRootCancelKey})
 				if !errors.Is(result.Failure, protocol.ErrRunFinished) {
 					t.Fatalf("the root completion lost the original cancellation refusal: %+v", result)
@@ -318,12 +310,12 @@ func assertMaintenanceObserved(t *testing.T, stores *persistence.Bundle, command
 		t.Fatalf("recovered maintenance pending = %t, %v", pending, err)
 	}
 	command, found, err := stores.PluginCommands.Get(t.Context(), commandID)
-	if err != nil || !found || command.Snapshot().Phase != plugin.CommandObserved {
+	if err != nil || !found || command.Snapshot().Phase != plugin.CommandSucceeded {
 		t.Fatalf("original maintenance command was not observed: %v, %v, %v", command, found, err)
 	}
 }
 
-func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.StartRunResponse, cut string) runs.ModelInvocationCommit {
+func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.Started, cut string) runs.ModelInvocationCommit {
 	t.Helper()
 	committed := cut != rootCompletionTx
 	if got := scopeRootCompleted(readWaitingChildScopeLog(t, home)); got != committed {

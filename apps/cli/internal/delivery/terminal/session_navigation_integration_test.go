@@ -39,7 +39,7 @@ func TestTerminalForkSupersedesTheSourceSessionRefresh(t *testing.T) {
 	defer cancel()
 	relocated := t.TempDir()
 	updated, err := connection.UpdateSession(ctx, conversation.UpdateSession{
-		SessionID: source.ID, Workspace: &relocated, ExpectedRevision: source.Revision,
+		SessionID: source.ID, Workspace: &relocated, Version: source.Version,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -168,7 +168,7 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 		t.Fatal("could not resize the terminal to show the workspace and title")
 	}
 	other, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
-		SessionID: source.ID, Workspace: &otherWorkspace, ExpectedRevision: source.Revision,
+		SessionID: source.ID, Workspace: &otherWorkspace, Version: source.Version,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -187,10 +187,16 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	}
 	host.Shows(t, "DeepSeek V4 Pro")
 	other, err = connection.UpdateSession(t.Context(), conversation.UpdateSession{
-		SessionID: source.ID, Title: &title, ExpectedRevision: other.Revision,
+		SessionID: source.ID, Title: &title, Version: other.Version,
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	other, err = connection.SetSessionDefaults(t.Context(), protocol.SetSessionDefaultsRequest{
+		SessionID: source.ID, Version: source.DefaultsVersion, MaxModelCalls: protocol.Set(int64(7)),
+	})
+	if err != nil || other.Title != title || other.Version == source.Version || other.DefaultMaxModelCalls != 7 {
+		t.Fatalf("independent model defaults lost the new metadata: %+v, %v", other, err)
 	}
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused the model selection")
@@ -204,7 +210,7 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 
 	title = "Before subscription"
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
-		SessionID: source.ID, Title: &title, ExpectedRevision: other.Revision,
+		SessionID: source.ID, Title: &title, Version: other.Version,
 	}); err != nil {
 		t.Fatal(err)
 	}

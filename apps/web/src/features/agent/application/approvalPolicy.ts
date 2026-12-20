@@ -1,11 +1,16 @@
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { type ApprovalRuleSummary } from "@/features/agent/application/approvalPolicyQueries";
+import { type Rule } from "@/features/agent/application/approvalPolicyQueries";
 import {
   APPROVAL_MODE_KEY,
   APPROVAL_RULES_KEY,
   SESSION_APPROVAL_MODE_KEY,
 } from "@/features/agent/application/approvalPolicyQueries";
-import { type ApprovalMode, type ApprovalModeResult } from "@flame/runtime-client/wire";
+import {
+  type SetApprovalModeRequest,
+  type SetPlanModeRequest,
+  type EffectiveMode,
+  type Policy,
+} from "@flame/runtime-client/wire";
 import { replaceCachedRead } from "@/lib/queryClient";
 
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
@@ -13,17 +18,16 @@ type ApprovalActions = Pick<AgentDependencies, "commands" | "runtime">;
 
 export function setApprovalMode(
   agentAccess: ApprovalActions,
-  mode: ApprovalMode,
-): Promise<ApprovalModeResult> {
-  return changeMode(agentAccess, () => agentAccess.runtime.setApprovalMode(mode));
+  request: SetApprovalModeRequest,
+): Promise<Policy> {
+  return changeMode(agentAccess, () => agentAccess.runtime.setApprovalMode(request));
 }
 
 export function setPlanMode(
   agentAccess: ApprovalActions,
-  sessionId: string,
-  enabled: boolean,
-): Promise<void> {
-  return changeMode(agentAccess, () => agentAccess.runtime.setPlanMode(sessionId, enabled));
+  request: SetPlanModeRequest,
+): Promise<EffectiveMode> {
+  return changeMode(agentAccess, () => agentAccess.runtime.setPlanMode(request));
 }
 
 function changeMode<T>(agentAccess: ApprovalActions, execute: () => Promise<T>): Promise<T> {
@@ -42,14 +46,14 @@ function changeMode<T>(agentAccess: ApprovalActions, execute: () => Promise<T>):
 
 export function forgetRules(
   agentAccess: ApprovalActions,
-  rules: readonly Pick<ApprovalRuleSummary, "id" | "decision">[],
+  rules: readonly Pick<Rule, "id" | "version">[],
 ): Promise<void> {
   const owner = agentAccess.commands.current();
   const runtime = agentAccess.runtime;
   return owner.serializeApprovalRules(async () => {
     try {
-      for (const { id, decision } of rules) {
-        await owner.run(() => runtime.forgetApprovalRule(id, decision));
+      for (const { id, version } of rules) {
+        await owner.run(() => runtime.forgetApprovalRule(id, version));
         owner.assertCurrent();
       }
     } finally {

@@ -3,6 +3,7 @@
 package bootstrap
 
 import (
+	"bytes"
 	"context"
 	json "encoding/json/v2"
 	"path/filepath"
@@ -19,7 +20,7 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testing.T) {
+func TestSandboxExecutionRequiresTheHostAndRetainsTheRunResult(t *testing.T) {
 	var name atomic.Value
 	name.Store("")
 	var toolResult atomic.Value
@@ -79,21 +80,34 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 	request := makeRequest(testsupport.SandboxExecuteV1Method, testsupport.SandboxExecuteV1Input{
 		Script: "printf native-typed-result; exit 5", TimeoutMillis: generatedNumber(t, "3000"),
 	})
-	typed := r.mustPluginCall(request, "native-typed")
-	var result testsupport.SandboxExecuteV1Output
-	if err := json.Unmarshal([]byte(typed), &result); err != nil || generatedInteger(t, result.ExitCode) != 5 || result.Stdout.Content != "native-typed-result" {
-		t.Fatalf("installed native callback failed: %+v %+v %v", typed, result, err)
+	r.mustFail(delivery.PluginsCall, request, "native-typed", protocol.ErrAudienceForbidden)
+	limits := pluginOutput[testsupport.SandboxLimitsV2Output](r, makeRequest(testsupport.SandboxLimitsV2Method, testsupport.SandboxLimitsV2Input{}), "")
+	if !limits.Available || generatedInteger(t, limits.MaxTimeoutMillis) < 3000 {
+		t.Fatalf("installed sandbox does not support the requested execution: %+v", limits)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Native scratch work"}, "sandbox-session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Native scratch work"}, "sandbox-session").(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Execute the native sandbox fixture.", "sandbox-run")
-	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed || !observed.Load() {
+	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed || !observed.Load() {
 		t.Fatalf("core did not own the completed Tool Run: outcome=%+v observed=%v result=%s", run.Outcome, observed.Load(), toolResult.Load())
+	}
+	page := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+	var original protocol.Item
+	for _, item := range page.Data {
+		if item.Body.Tool != nil && item.Body.Tool.Name == tools[0].Name {
+			original = item
+		}
+	}
+	if original.Body.Tool == nil || !bytes.Contains(original.Body.Structured, []byte("native-model-result")) {
+		t.Fatalf("Run %s did not retain its sandbox result: %+v", runID, original.Body.Tool)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	replay := r.mustPluginCall(request, "native-typed")
-	if replay != typed {
-		t.Fatalf("restart changed original native result: %+v", replay)
+	r.mustFail(delivery.PluginsCall, request, "native-typed", protocol.ErrAudienceForbidden)
+	restored := r.must(delivery.ItemsGet, protocol.GetItemRequest{
+		SessionKey: protocol.SessionKey{SessionID: session.ID, HistoryID: session.HistoryID}, ItemID: original.ID,
+	}, "").(*protocol.Item)
+	if restored.RunID != runID || restored.Body.Tool == nil || !bytes.Equal(restored.Body.Structured, original.Body.Structured) {
+		t.Fatalf("restart changed original native result: %+v", restored)
 	}
 }

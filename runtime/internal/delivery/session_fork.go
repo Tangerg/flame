@@ -71,7 +71,7 @@ func wireForkError(err error, parent identity.SessionID) error {
 	return wireSessionMutationErr(taskWorktreeError(wireBoundaryErr(err)), parent)
 }
 
-func EncodeWorktreeForkReceipt(child sessions.View) ([]byte, error) {
+func EncodeWorktreeForkReceipt(child sessions.CatalogEntry) ([]byte, error) {
 	method, _ := contract.lookup(sessionsFork)
 	return encodeAtomicResult(method, new(presentSession(child)))
 }

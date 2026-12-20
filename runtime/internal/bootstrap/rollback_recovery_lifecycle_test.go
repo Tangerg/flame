@@ -26,20 +26,18 @@ func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
 	host, api, stores := openProtocolRuntime(t, newReplyStub("ok"))
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "file rollback receipt",
+		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "file rollback receipt",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var runIDs []string
 	for _, input := range []string{"first turn", "second turn", originalDraft} {
-		started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: input}},
-		})
+		started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: input}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), input)
+		awaitBoundary(t, events, input)
 		waitForProtocolRunTerminal(t, ctx, api, started.RunID)
 		runIDs = append(runIDs, started.RunID)
 	}
@@ -49,7 +47,7 @@ func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
 	endpoint := host.Endpoint()
 	request := protocol.RollbackSessionRequest{
 		SessionID: session.ID, ToRunID: runIDs[0], RestoreType: protocol.RestoreBoth,
-		ExpectedLastRootRunID: runIDs[2], ExpectedWorkspacePath: session.Workspace.Ref.Path,
+		ExpectedLastRootRunID: runIDs[2], ExpectedWorkspacePath: testWorkspace(t, api, session.WorkspaceID).Root.HostPath,
 	}
 	if value, err := endpoint.Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](
 		ctx, rollbackCrashMethod, request, protocol.CallMetadata{},
@@ -73,7 +71,7 @@ func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
 		if _, err := endpoint.Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](
 			ctx, rollbackCrashMethod, unreviewed, protocol.CallMetadata{IdempotencyKey: "stale-rollback-" + stale.name},
 		); !errors.Is(err, protocol.ErrRevisionConflict) {
-			t.Fatalf("rollback with stale %s = %v, want revision_conflict", stale.name, err)
+			t.Fatalf("rollback with stale %s = %v, want version_conflict", stale.name, err)
 		}
 	}
 	if got, err := os.ReadFile(material); err != nil || string(got) != "workspace edit" {
@@ -114,7 +112,7 @@ func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
 	}
 	if _, err := callSessionRollback(ctx, endpoint, protocol.RollbackSessionRequest{
 		SessionID: session.ID, ToRunID: runIDs[1], RestoreType: protocol.RestoreHistory,
-		ExpectedLastRootRunID: runIDs[2], ExpectedWorkspacePath: session.Workspace.Ref.Path,
+		ExpectedLastRootRunID: runIDs[2], ExpectedWorkspacePath: testWorkspace(t, api, session.WorkspaceID).Root.HostPath,
 	}, "history-would-displace-files-rollback"); !errors.Is(err, protocol.ErrSessionBusy) {
 		t.Fatalf("history-only rollback could displace the original draft: %v", err)
 	}
@@ -162,19 +160,16 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 
 	first, api, stores := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "rollback recovery",
+		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "rollback recovery",
 	})
 	if err != nil {
 		t.Fatalf("sessions.create: %v", err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "first turn"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "first turn"}}, nil)
 	if err != nil {
 		t.Fatalf("runs.start: %v", err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "first turn")
+	awaitBoundary(t, events, "first turn")
 	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
 	if err := os.WriteFile(material, []byte("material after the checkpoint"), 0o644); err != nil {
 		t.Fatal(err)
@@ -182,7 +177,7 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 
 	original := protocol.RollbackSessionRequest{
 		SessionID: session.ID, ToRunID: started.RunID, RestoreType: protocol.RestoreBoth,
-		ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: session.Workspace.Ref.Path,
+		ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: testWorkspace(t, api, session.WorkspaceID).Root.HostPath,
 	}
 	const originalKey = "recover-unfinished-file-rollback"
 	questionCrashDatabase(t, home, `CREATE TRIGGER block_rollback_receipt BEFORE UPDATE OF payload ON idempotency_records
@@ -197,15 +192,12 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 	}
 	unfinished := pending[0]
 
-	if _, _, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "second turn"}},
-	}); !errors.Is(err, protocol.ErrSessionBusy) {
+	if _, _, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "second turn"}}, nil); !errors.Is(err, protocol.ErrSessionBusy) {
 		t.Fatalf("runs.start over an unrecovered tree = %v, want session_busy", err)
 	}
 	if _, err := callSessionRollback(ctx, first.Endpoint(), protocol.RollbackSessionRequest{
 		SessionID: session.ID, ToRunID: started.RunID, RestoreType: protocol.RestoreFiles,
-		ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: session.Workspace.Ref.Path,
+		ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: testWorkspace(t, api, session.WorkspaceID).Root.HostPath,
 	}, "another-file-rollback"); !errors.Is(err, protocol.ErrSessionBusy) {
 		t.Fatalf("a second rollback over an unrecovered tree = %v, want session_busy", err)
 	}
@@ -227,13 +219,10 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 	if receipt, err := callSessionRollback(ctx, restarted.Endpoint(), original, originalKey); err != nil || receipt == nil || receipt.Session == nil || receipt.Session.ID != session.ID {
 		t.Fatalf("original rollback receipt after restart = %+v, %v", receipt, err)
 	}
-	resumedRun, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "after recovery"}},
-	})
+	resumedRun, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "after recovery"}}, nil)
 	if err != nil {
 		t.Fatalf("runs.start after recovery: %v", err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "turn after recovery")
+	awaitBoundary(t, events, "turn after recovery")
 	waitForProtocolRunTerminal(t, ctx, api, resumedRun.RunID)
 }

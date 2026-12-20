@@ -22,20 +22,20 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 	const manualTitle = "My chosen title"
 	for _, test := range []struct {
 		name      string
-		mutate    func(context.Context, *testing.T, *delivery.Handler, *delivery.Endpoint, protocol.SessionArtifact, string) error
+		mutate    func(context.Context, *testing.T, *protocolFixture, *delivery.Endpoint, protocol.SessionArtifact, string) error
 		wantTitle string
 	}{
 		{
 			name: "restore history",
-			mutate: func(ctx context.Context, _ *testing.T, _ *delivery.Handler, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
+			mutate: func(ctx context.Context, _ *testing.T, _ *protocolFixture, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
 				_, err := callSessionImport(ctx, endpoint, empty)
 				return err
 			},
 		},
 		{
 			name: "delete and reimport",
-			mutate: func(ctx context.Context, _ *testing.T, api *delivery.Handler, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
-				if err := api.DeleteSession(ctx, empty.Session.ID); err != nil {
+			mutate: func(ctx context.Context, _ *testing.T, api *protocolFixture, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
+				if _, err := api.DeleteSession(ctx, deletionRequest(t, api, empty.Session.ID)); err != nil {
 					return err
 				}
 				_, err := callSessionImport(ctx, endpoint, empty)
@@ -44,7 +44,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 		},
 		{
 			name: "rollback history",
-			mutate: func(ctx context.Context, _ *testing.T, _ *delivery.Handler, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, originalRunID string) error {
+			mutate: func(ctx context.Context, _ *testing.T, _ *protocolFixture, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, originalRunID string) error {
 				_, err := callSessionRollback(ctx, endpoint, protocol.RollbackSessionRequest{
 					SessionID: empty.Session.ID, RestoreType: protocol.RestoreHistory,
 					ExpectedLastRootRunID: originalRunID, ExpectedWorkspacePath: empty.Session.Workspace.Path,
@@ -54,15 +54,12 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 		},
 		{
 			name: "rollback keeps original Run",
-			mutate: func(ctx context.Context, t *testing.T, api *delivery.Handler, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, originalRunID string) error {
-				followup, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-					SessionID: empty.Session.ID,
-					Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "A follow-up to discard."}},
-				})
+			mutate: func(ctx context.Context, t *testing.T, api *protocolFixture, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, originalRunID string) error {
+				followup, events, err := api.startObserved(ctx, empty.Session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "A follow-up to discard."}}, nil)
 				if err != nil {
 					return err
 				}
-				waitForRunEvents(t, collectRunEvents(events), "follow-up Run to finish")
+				awaitBoundary(t, events, "follow-up Run to finish")
 				result, err := callSessionRollback(ctx, endpoint, protocol.RollbackSessionRequest{
 					SessionID: empty.Session.ID, ToRunID: originalRunID, RestoreType: protocol.RestoreHistory,
 					ExpectedLastRootRunID: followup.RunID, ExpectedWorkspacePath: empty.Session.Workspace.Path,
@@ -76,27 +73,27 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 		},
 		{
 			name: "edit favorite",
-			mutate: func(ctx context.Context, _ *testing.T, api *delivery.Handler, _ *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
+			mutate: func(ctx context.Context, _ *testing.T, api *protocolFixture, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
 				current, err := api.GetSession(ctx, empty.Session.ID)
 				if err != nil {
 					return err
 				}
-				_, err = api.UpdateSession(ctx, protocol.UpdateSessionRequest{
-					SessionID: current.ID, ExpectedRevision: current.Revision, Favorite: new(true),
-				})
+				_, err = endpoint.Call[protocol.SetFavoriteRequest, *protocol.Preferences](ctx, delivery.SessionsSetFavorite, protocol.SetFavoriteRequest{
+					SessionID: current.ID, Preferences: protocol.Preferences{Version: current.Preferences.Version, Favorite: true},
+				}, protocol.CallMetadata{IdempotencyKey: "set-favorite-while-naming"})
 				return err
 			},
 			wantTitle: generatedTitle,
 		},
 		{
 			name: "explicit title",
-			mutate: func(ctx context.Context, _ *testing.T, api *delivery.Handler, _ *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
+			mutate: func(ctx context.Context, _ *testing.T, api *protocolFixture, _ *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
 				current, err := api.GetSession(ctx, empty.Session.ID)
 				if err != nil {
 					return err
 				}
 				_, err = api.UpdateSession(ctx, protocol.UpdateSessionRequest{
-					SessionID: current.ID, ExpectedRevision: current.Revision, Title: new(manualTitle),
+					SessionID: current.ID, Version: current.Version, Title: new(manualTitle),
 				})
 				return err
 			},
@@ -128,10 +125,10 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			activateSessionTitles(&poMCPRuntime{t: t, Instance: host, api: api})
 			ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 			defer cancel()
-			if _, err := api.SetUtilityRole(ctx, protocol.UtilityRole{Provider: "anthropic", Model: "claude-opus-5"}); err != nil {
+			if _, err := selectModelRole(ctx, host.Endpoint(), protocol.RoleUtility, protocol.ModelChoice{Provider: "anthropic", Model: "claude-opus-5"}, "utility-title-selection"); err != nil {
 				t.Fatal(err)
 			}
-			created, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+			created, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -139,14 +136,11 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			if err != nil || empty.Artifact == nil {
 				t.Fatalf("export empty Session: %v", err)
 			}
-			started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-				SessionID: created.ID,
-				Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Inspect original history."}},
-			})
+			started, events, err := api.startObserved(ctx, created.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Inspect original history."}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			waitForRunEvents(t, collectRunEvents(events), "originating Run to finish")
+			awaitBoundary(t, events, "originating Run to finish")
 			select {
 			case <-titleEntered:
 			case <-ctx.Done():
@@ -169,15 +163,11 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			default:
 			}
 			settled, err := api.GetSession(ctx, created.ID)
-			if err != nil || settled.Title != test.wantTitle || settled.Favorite != updated.Favorite {
-				t.Fatalf("settled Session = %+v, %v, want title %q and favorite %t", settled, err, test.wantTitle, updated.Favorite)
+			if err != nil || settled.Title != test.wantTitle || settled.Preferences != updated.Preferences {
+				t.Fatalf("settled Session = %+v, %v, want title %q and favorite %t", settled, err, test.wantTitle, updated.Preferences.Favorite)
 			}
-			wantRevision := updated.Revision
-			if test.wantTitle == generatedTitle {
-				wantRevision++
-			}
-			if settled.Revision != wantRevision {
-				t.Fatalf("settled Session revision = %d, want %d", settled.Revision, wantRevision)
+			if changed := settled.Version != updated.Version; changed != (test.wantTitle == generatedTitle) {
+				t.Fatalf("settled Session version = %q after %q, title = %q", settled.Version, updated.Version, settled.Title)
 			}
 		})
 	}

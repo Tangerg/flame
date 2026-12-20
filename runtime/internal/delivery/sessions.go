@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"iter"
 	"reflect"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -10,26 +11,37 @@ import (
 const restoreTypeField = "restoreType"
 
 const (
-	SessionsList     Name = "sessions.list"
-	SessionsGet      Name = "sessions.get"
-	sessionsSnapshot Name = "sessions.snapshot"
-	SessionsCreate   Name = "sessions.create"
-	SessionsUpdate   Name = "sessions.update"
-	SessionsDelete   Name = "sessions.delete"
-	sessionsFork     Name = "sessions.fork"
-	sessionsRollback Name = "sessions.rollback"
-	sessionsExport   Name = "sessions.export"
-	SessionsImport   Name = "sessions.import"
+	SessionsList        Name = "sessions.list"
+	SessionsGet         Name = "sessions.get"
+	sessionsSnapshot    Name = "sessions.snapshot"
+	SessionsWatch       Name = "sessions.watch"
+	SessionsCreate      Name = "sessions.create"
+	SessionsSetFavorite Name = "sessions.setFavorite"
+	SessionsSetDefaults Name = "sessions.setDefaults"
+	SessionsUpdate      Name = "sessions.update"
+	SessionsDelete      Name = "sessions.delete"
+	sessionsFork        Name = "history.fork"
+	sessionsRollback    Name = "history.rollback"
+	sessionsExport      Name = "history.export"
+	SessionsImport      Name = "history.restore"
 )
 
 func registerSessions(registry *Registry) {
 	registerSessionShells(registry)
 	registerSessionTrajectory(registry)
+	registry.requiredReplayCommand(MethodMeta{
+		Name: SessionsSetDefaults, GoName: "SetSessionDefaults", Result: reflect.TypeFor[*protocol.SessionDefaults](),
+		Errors: pluginProviderErrors(protocol.ErrSessionNotFound.Error(), protocol.ErrRevisionConflict.Error(), protocol.ErrModelUnavailable.Error()),
+	}, atomicReplay((*Handler).commitSessionDefaults))
+	registry.requiredReplayCommand(MethodMeta{
+		Name: SessionsSetFavorite, GoName: "SetFavorite", Result: reflect.TypeFor[*protocol.Preferences](),
+		Errors: []string{protocol.ErrSessionNotFound.Error(), protocol.ErrRevisionConflict.Error()},
+	}, atomicReplay((*Handler).commitFavorite))
 	registerExportTrajectory(registry)
 	registry.query(MethodMeta{Name: SessionsList, GoName: "ListSessions"},
 		func(service interface {
-			ListSessions(context.Context, protocol.ListSessionsRequest) (*protocol.Page[protocol.Session], error)
-		}, ctx context.Context, request protocol.ListSessionsRequest) (*protocol.Page[protocol.Session], error) {
+			ListSessions(context.Context, protocol.ListSessionsRequest) (*protocol.Page[protocol.SessionCard], error)
+		}, ctx context.Context, request protocol.ListSessionsRequest) (*protocol.Page[protocol.SessionCard], error) {
 			return service.ListSessions(ctx, request)
 		})
 
@@ -37,28 +49,36 @@ func registerSessions(registry *Registry) {
 		Name: SessionsGet, GoName: "GetSession",
 		Errors: []string{protocol.ErrSessionNotFound.Error()},
 	}, func(service interface {
-		GetSession(context.Context, string) (*protocol.Session, error)
-	}, ctx context.Context, request protocol.GetSessionRequest) (*protocol.Session, error) {
+		GetSession(context.Context, string) (*protocol.SessionInfo, error)
+	}, ctx context.Context, request protocol.GetSessionRequest) (*protocol.SessionInfo, error) {
 		return service.GetSession(ctx, request.SessionID)
 	})
 
 	registry.query(MethodMeta{
 		Name: sessionsSnapshot, GoName: "GetSessionSnapshot",
 		Errors:          []string{protocol.ErrSessionNotFound.Error()},
-		Materializes:    []Name{ItemsList, RunsList, InterruptsList, planGet, goalsGet},
-		CapabilityRules: descendantsRequireChildRuns(includeDescendantsParameter),
+		Materializes:    []Name{ItemsList, RunsList, RequestsList, planGet, goalsGet},
+		CapabilityRules: descendantsRequireChildRuns("includeChildren"),
 	}, func(service interface {
-		GetSessionSnapshot(context.Context, protocol.GetSessionSnapshotRequest) (*protocol.SessionSnapshot, error)
-	}, ctx context.Context, request protocol.GetSessionSnapshotRequest) (*protocol.SessionSnapshot, error) {
+		GetSessionSnapshot(context.Context, protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error)
+	}, ctx context.Context, request protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
 		return service.GetSessionSnapshot(ctx, request)
 	})
 
+	registry.subscription(MethodMeta{
+		Name: SessionsWatch, GoName: "WatchSession",
+		Errors:          []string{protocol.ErrSessionNotFound.Error(), protocol.ErrReplayUnavailable.Error(), protocol.ErrReplayCursorInvalid.Error()},
+		CapabilityRules: descendantsRequireChildRuns("includeChildren"),
+	}, (interface {
+		WatchSession(context.Context, protocol.WatchSessionRequest) (*protocol.WatchStart, iter.Seq2[protocol.SessionEvent, error], error)
+	}).WatchSession)
+
 	registry.command(MethodMeta{
 		Name: SessionsCreate, GoName: "CreateSession",
-		Errors: pluginProviderErrors(protocol.ErrWorkspaceUnavailable.Error(), protocol.ErrProjectNotFound.Error()),
+		Errors: pluginProviderErrors(protocol.ErrWorkspaceUnavailable.Error(), protocol.ErrBindingInvalid.Error(), protocol.ErrIsolationUnavailable.Error()),
 	}, func(service interface {
-		CreateSession(context.Context, protocol.CreateSessionRequest) (*protocol.Session, error)
-	}, ctx context.Context, request protocol.CreateSessionRequest) (*protocol.Session, error) {
+		CreateSession(context.Context, protocol.CreateSessionRequest) (*protocol.SessionInfo, error)
+	}, ctx context.Context, request protocol.CreateSessionRequest) (*protocol.SessionInfo, error) {
 		return service.CreateSession(ctx, request)
 	}).withOwnedReplay(atomicReplay((interface {
 		commitCreateSession(context.Context, protocol.CreateSessionRequest, atomicOutcome) error
@@ -66,22 +86,10 @@ func registerSessions(registry *Registry) {
 
 	registry.command(MethodMeta{
 		Name: SessionsUpdate, GoName: "UpdateSession",
-		Errors: pluginProviderErrors(protocol.ErrSessionNotFound.
-			Error(), protocol.ErrRevisionConflict.
-			Error(), protocol.ErrWorkspaceUnavailable.
-			Error(), protocol.ErrProjectNotFound.
-			Error(), protocol.ErrSessionBusy.
-			Error(),
-		),
+		Errors: pluginProviderErrors(protocol.ErrSessionNotFound.Error(), protocol.ErrRevisionConflict.Error(), protocol.ErrWorkspaceUnavailable.Error(),
+			protocol.ErrBindingInvalid.Error(), protocol.ErrIsolationUnavailable.Error(), protocol.ErrBindingLocked.Error()),
 		CapabilityRules: []CapabilityRule{
-			{
-				When:     []FieldCondition{{Field: "workspace", Operator: OperatorPresent}},
-				Requires: []string{protocol.FeatureRelocate},
-			},
-			{
-				When:     []FieldCondition{{Field: "isolated", Operator: OperatorPresent}},
-				Requires: []string{protocol.FeatureIsolation},
-			},
+			{When: []FieldCondition{{Field: "workspaceId", Operator: OperatorPresent}}, Requires: []string{protocol.FeatureRelocate}},
 		},
 	}, func(service interface {
 		UpdateSession(context.Context, protocol.UpdateSessionRequest) (*protocol.Session, error)
@@ -91,20 +99,20 @@ func registerSessions(registry *Registry) {
 		commitUpdateSession(context.Context, protocol.UpdateSessionRequest, atomicOutcome) error
 	}).commitUpdateSession))
 
-	registry.commandAck(MethodMeta{
+	registry.command(MethodMeta{
 		Name: SessionsDelete, GoName: "DeleteSession",
-		Errors: []string{protocol.ErrSessionNotFound.Error()},
+		Errors: []string{protocol.ErrSessionNotFound.Error(), protocol.ErrHistoryChanged.Error(), protocol.ErrRevisionConflict.Error(), protocol.ErrMaintenancePending.Error(), protocol.ErrSessionBusy.Error()},
 	}, func(service interface {
-		DeleteSession(context.Context, string) error
-	}, ctx context.Context, request protocol.DeleteSessionRequest) error {
-		return service.DeleteSession(ctx, request.SessionID)
+		DeleteSession(context.Context, protocol.DeleteSessionRequest) (*protocol.Removed, error)
+	}, ctx context.Context, request protocol.DeleteSessionRequest) (*protocol.Removed, error) {
+		return service.DeleteSession(ctx, request)
 	}).withOwnedReplay(atomicReplay((interface {
 		commitDeleteSession(context.Context, protocol.DeleteSessionRequest, atomicOutcome) error
 	}).commitDeleteSession))
 
 	git := requires(protocol.FeatureGit)
 	registry.query(MethodMeta{
-		Name: "sessions.fork.preview", GoName: "PreviewSessionFork", CapabilityRules: git,
+		Name: "history.preview", GoName: "PreviewSessionFork", CapabilityRules: git,
 		Errors: []string{protocol.ErrSessionNotFound.Error(), protocol.ErrRunNotFound.Error(),
 			protocol.ErrWorkspaceUnavailable.Error(), protocol.ErrRevisionConflict.Error(), protocol.ErrVcsUnavailable.Error()},
 	}, func(service interface {

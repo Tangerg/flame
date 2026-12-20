@@ -11,38 +11,65 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func physicalWorkspacePath(t *testing.T, path string) string {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved
+}
+
+func testWorkspaceID(t *testing.T, api *protocolFixture, path string) string {
+	t.Helper()
+	resolved, err := api.ResolveWorkspace(t.Context(), protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: path}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved.ID
+}
+
+func testWorkspace(t *testing.T, api *protocolFixture, id string) protocol.Workspace {
+	t.Helper()
+	page, err := api.ListWorkspaces(t.Context(), protocol.ListWorkspacesRequest{WorkspaceID: id})
+	if err != nil || len(page.Data) != 1 || page.Data[0].ID != id {
+		t.Fatalf("workspace %q: %+v, %v", id, page, err)
+	}
+	return page.Data[0]
+}
+
 func TestSessionEntryPointsReportUnavailableWorkspace(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	ctx := protocolLifecycleContext(t.Context())
 	workspace := protocol.WorkspaceRef{Path: "relative-workspace"}
-	opening := &protocol.RunSessionOpening{
-		SessionID: "ses_relative_workspace", RunID: "run_relative_workspace", Workspace: &workspace,
+	opening := &protocol.CreateSessionRequest{
+		WorkspaceID: "ws_unregistered",
 	}
 	for _, request := range []struct {
 		method delivery.Name
 		input  any
 	}{
-		{delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &workspace}},
-		{delivery.RunsStart, protocol.StartRunRequest{NewSession: opening, Input: []protocol.InputBlock{
-			{Type: protocol.ContentBlockText, Text: "Open in the requested workspace"},
+		{delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: "ws_unregistered"}},
+		{delivery.RunsStart, protocol.StartRunRequest{Target: protocol.StartTarget{Kind: protocol.StartNew, Opening: opening}, Input: []protocol.InputBlock{
+			{Kind: protocol.InputText, Text: "Open in the requested workspace"},
 		}}},
 	} {
 		result := r.Endpoint().Invoke(ctx, request.method, request.input, protocol.CallMetadata{IdempotencyKey: request.method.String()})
 		if !errors.Is(result.Failure, protocol.ErrWorkspaceUnavailable) {
-			t.Errorf("%s with a relative workspace = %+v, %v; want workspace unavailable", request.method, result.Value, result.Failure)
+			t.Errorf("%s with an unknown workspace = %+v, %v; want workspace unavailable", request.method, result.Value, result.Failure)
 		}
 	}
-	if value, err := r.api.GetSession(ctx, opening.SessionID); !errors.Is(err, protocol.ErrSessionNotFound) {
+	if value, err := r.api.ListSessions(ctx, protocol.ListSessionsRequest{}); err != nil || len(value.Data) != 0 {
 		t.Fatalf("refused opening left a Session: %+v, %v", value, err)
 	}
-	result := r.Endpoint().Invoke(ctx, delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Ref: &workspace}, protocol.CallMetadata{})
+	result := r.Endpoint().Invoke(ctx, delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: workspace.Path}}, protocol.CallMetadata{})
 	if !errors.Is(result.Failure, protocol.ErrWorkspaceUnavailable) {
 		t.Errorf("workspaces.resolve with a relative workspace = %+v, %v; want workspace unavailable", result.Value, result.Failure)
 	}
-	missing := protocol.WorkspaceRef{Path: filepath.Join(t.TempDir(), "missing")}
-	resolved := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Ref: &missing}, "").(*protocol.WorkspaceInfo)
-	if resolved.Availability != protocol.WorkspaceMissing {
-		t.Errorf("workspaces.resolve with a missing absolute workspace = %+v; want missing", resolved)
+	missing := filepath.Join(t.TempDir(), "missing")
+	r.mustFail(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: missing}}, "", protocol.ErrWorkspaceUnavailable)
+	if _, err := os.Stat(missing); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("resolved directory was created: %v", err)
 	}
 }
 
@@ -50,11 +77,11 @@ func TestSessionWorkspaceBindingRemainsStableAcrossDirectoryAliases(t *testing.T
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	firstDirectory := t.TempDir()
 	secondDirectory := t.TempDir()
-	create := func(path, key string) *protocol.Session {
+	create := func(path, key string) *protocol.SessionInfo {
 		t.Helper()
 		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
-			Workspace: &protocol.WorkspaceRef{Path: path},
-		}, key).(*protocol.Session)
+			WorkspaceID: testWorkspaceID(t, r.api, path),
+		}, key).(*protocol.SessionInfo)
 	}
 	first := create(firstDirectory, "first-workspace-binding")
 	second := create(secondDirectory, "second-workspace-binding")
@@ -65,48 +92,51 @@ func TestSessionWorkspaceBindingRemainsStableAcrossDirectoryAliases(t *testing.T
 		t.Fatal(err)
 	}
 
-	read := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: first.ID}, "").(*protocol.Session)
-	if read.Workspace.Ref != first.Workspace.Ref || read.Workspace.RepositoryRoot != second.Workspace.RepositoryRoot {
-		t.Errorf("stored workspace now reads as %+v; want ref %+v and live root %q", read.Workspace, first.Workspace.Ref, second.Workspace.RepositoryRoot)
+	read := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: first.ID}, "").(*protocol.SessionInfo)
+	if read.WorkspaceID != first.WorkspaceID {
+		t.Errorf("stored workspace now reads as %+v", read)
 	}
-	filtered := r.must(delivery.SessionsList, protocol.ListSessionsRequest{Workspace: &read.Workspace.Ref}, "").(*protocol.Page[protocol.Session])
-	if len(filtered.Data) != 1 || filtered.Data[0].ID != first.ID || filtered.Data[0].Workspace.Ref != first.Workspace.Ref {
-		t.Errorf("filtering by the returned workspace = %+v; want only %s", filtered.Data, first.ID)
+	filtered := r.must(delivery.SessionsList, protocol.ListSessionsRequest{WorkspaceID: read.WorkspaceID}, "").(*protocol.Page[protocol.SessionCard])
+	if len(filtered.Data) != 1 || filtered.Data[0].ID != first.ID || filtered.Data[0].WorkspaceID != first.WorkspaceID {
+		t.Errorf("filtered sessions = %+v", filtered.Data)
 	}
-	catalog, err := r.api.ListWorkspaces(t.Context())
+	catalog, err := r.api.ListWorkspaces(t.Context(), protocol.ListWorkspacesRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(catalog.Data) != 2 {
-		t.Errorf("workspace catalog joined two stored paths: %+v", catalog.Data)
+		t.Fatalf("workspace catalog joined two identities: %+v", catalog.Data)
 	}
-	for _, ref := range []protocol.WorkspaceRef{first.Workspace.Ref, second.Workspace.Ref} {
-		if !slices.ContainsFunc(catalog.Data, func(summary protocol.WorkspaceSummary) bool {
-			return summary.Workspace.Ref == ref && summary.SessionCount == 1
+	for id, state := range map[string]protocol.WorkspaceState{first.WorkspaceID: protocol.WorkspaceUnavailable, second.WorkspaceID: protocol.WorkspaceReady} {
+		if !slices.ContainsFunc(catalog.Data, func(summary protocol.Workspace) bool {
+			return summary.ID == id && summary.SessionCount == 1 && summary.State == state
 		}) {
-			t.Errorf("workspace catalog = %+v; want %q with one session", catalog.Data, ref.Path)
+			t.Errorf("workspace catalog = %+v; want %q in %s with one session", catalog.Data, id, state)
 		}
 	}
-	resolved := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Ref: &first.Workspace.Ref}, "").(*protocol.WorkspaceInfo)
-	if resolved.Ref != second.Workspace.Ref {
-		t.Errorf("resolving the same path as a new selection = %+v; want %+v", resolved.Ref, second.Workspace.Ref)
+	r.mustFail(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRoot, RootID: first.WorkspaceID}}, "", protocol.ErrPathForbidden)
+	resolved := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: firstDirectory}}, "").(*protocol.Workspace)
+	if resolved.ID != second.WorkspaceID {
+		t.Errorf("new selection = %+v, want second identity", resolved)
 	}
+	r.mustFail(delivery.RunsStart, protocol.StartRunRequest{Target: existingTarget(first), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Do not enter the replacement"}}}, "replaced-workspace-run", protocol.ErrWorkspaceUnavailable)
 }
 
 func TestWorkspaceCatalogFollowsCurrentSessionBindings(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	first := protocol.WorkspaceRef{Path: t.TempDir()}
 	second := protocol.WorkspaceRef{Path: t.TempDir()}
-	create := func(workspace protocol.WorkspaceRef, key string) *protocol.Session {
+	create := func(workspace protocol.WorkspaceRef, key string) *protocol.SessionInfo {
 		t.Helper()
-		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &workspace}, key).(*protocol.Session)
+		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, workspace.Path)}, key).(*protocol.SessionInfo)
 	}
 	older := create(first, "workspace-older")
 	other := create(second, "workspace-other")
 	newer := create(first, "workspace-newer")
+	paths := map[string]string{older.WorkspaceID: physicalWorkspacePath(t, first.Path), other.WorkspaceID: physicalWorkspacePath(t, second.Path)}
 	assertSummaries := func(latest, previous *protocol.Session) {
 		t.Helper()
-		catalog, err := r.api.ListWorkspaces(t.Context())
+		catalog, err := r.api.ListWorkspaces(t.Context(), protocol.ListWorkspacesRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,15 +148,59 @@ func TestWorkspaceCatalogFollowsCurrentSessionBindings(t *testing.T) {
 			count   int
 		}{{latest, 2}, {previous, 1}} {
 			got := catalog.Data[i]
-			if got.Workspace.Ref != want.session.Workspace.Ref || got.SessionCount != want.count ||
-				got.LastActiveAt == nil || !got.LastActiveAt.Equal(want.session.UpdatedAt) {
-				t.Fatalf("workspace catalog entry %d = %+v; want %q with %d Sessions at %s", i, got, want.session.Workspace.Ref.Path, want.count, want.session.UpdatedAt)
+			if got.ID != want.session.WorkspaceID || got.Root.HostPath != paths[want.session.WorkspaceID] || got.SessionCount != want.count ||
+				got.LastActiveAt == nil || !got.LastActiveAt.Equal(want.session.LastActivityAt) {
+				t.Fatalf("workspace catalog entry %d = %+v; want %q with %d Sessions at %s", i, got, paths[want.session.WorkspaceID], want.count, want.session.LastActivityAt)
 			}
 		}
 	}
-	assertSummaries(newer, other)
+	assertSummaries(&newer.Session, &other.Session)
 	moved := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
-		SessionID: newer.ID, ExpectedRevision: newer.Revision, Workspace: &second,
+		SessionID: newer.ID, Version: newer.Version, WorkspaceID: protocol.Set(testWorkspaceID(t, r.api, second.Path)),
 	}, "workspace-move-session").(*protocol.Session)
-	assertSummaries(moved, older)
+	assertSummaries(moved, &older.Session)
+}
+
+func TestWorkspaceIdentityRequiresTheOriginalDirectoryAfterRestart(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	r := poMCPOpen(t, cfg)
+	parent := t.TempDir()
+	child := filepath.Join(parent, "child")
+	if err := os.Mkdir(child, 0700); err != nil {
+		t.Fatal(err)
+	}
+	root := testWorkspaceID(t, r.api, parent)
+	sub := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRoot, RootID: root, Path: "child"}}, "").(*protocol.Workspace)
+	if sub.ID != testWorkspaceID(t, r.api, child) || sub.State != protocol.WorkspaceReady || sub.SessionCount != 0 {
+		t.Fatalf("subdirectory = %+v", sub)
+	}
+	if err := os.Symlink(t.TempDir(), filepath.Join(parent, "external")); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"external", "..", child} {
+		r.mustFail(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRoot, RootID: root, Path: path}}, "", protocol.ErrPathForbidden)
+	}
+	created := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: sub.ID}, "original-directory").(*protocol.SessionInfo)
+	r = reopenPluginRuntime(t, r, &cfg)
+	if err := os.Rename(child, filepath.Join(parent, "moved")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(child, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacement := testWorkspaceID(t, r.api, child)
+	if replacement == sub.ID {
+		t.Fatal("a new directory reused the old workspace ID")
+	}
+	r.mustFail(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: sub.ID}, "refuse-replacement", protocol.ErrWorkspaceUnavailable)
+	r.mustFail(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRoot, RootID: sub.ID}}, "", protocol.ErrPathForbidden)
+	detached := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: created.ID, Version: created.Version, WorkspaceID: protocol.Clear[string]()}, "detach-workspace").(*protocol.Session)
+	if detached.WorkspaceID != "" || detached.Version == created.Version {
+		t.Fatalf("detached session = %+v", detached)
+	}
+	r.mustFail(delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: created.ID, Version: created.Version, WorkspaceID: protocol.Set(replacement)}, "stale-workspace", protocol.ErrRevisionConflict)
+	rebound := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: created.ID, Version: detached.Version, WorkspaceID: protocol.Set(replacement)}, "attach-replacement").(*protocol.Session)
+	if rebound.WorkspaceID != replacement {
+		t.Fatalf("rebound session = %+v", rebound)
+	}
 }

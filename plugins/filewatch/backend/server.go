@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"sync"
 
 	rpc "github.com/Tangerg/flame/plugins/filewatch/internal/contract"
@@ -60,7 +61,7 @@ func newUnit(store *store) (backend.Unit, error) {
 				Contributions: map[string][]frame.Implementation{contribution: {configure, get, events, event, status}},
 				Receipts:      pluginstorage.Receipts(store.db),
 				Activate: func(ctx context.Context) error {
-					return active.start(ctx, setup)
+					return active.start(ctx, setup, setup.Source(contribution, contracts.Capability))
 				},
 			}, nil
 		},
@@ -82,11 +83,11 @@ func (a *activeWatcher) status() filewatch.Status {
 	return a.watcher.snapshot()
 }
 
-func (a *activeWatcher) start(ctx context.Context, setup backend.Setup) error {
+func (a *activeWatcher) start(ctx context.Context, setup backend.Setup, source protocol.Source) error {
 	if setup.Runtime == nil {
 		return errors.New("filewatch: the Runtime connection is required")
 	}
-	host := &runHost{client: setup.Runtime}
+	host := &runHost{client: setup.Runtime, source: source}
 	call, err := setup.Background(ctx)
 	if err != nil {
 		return err

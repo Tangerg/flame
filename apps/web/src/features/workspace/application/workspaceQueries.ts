@@ -47,8 +47,8 @@ export interface WorkspaceFileEntry {
 }
 
 export interface WorkspaceFilePage {
-  data: WorkspaceFileEntry[];
-  nextCursor?: string;
+  items: WorkspaceFileEntry[];
+  next?: string;
   coverage: { scannedEntries: number; excludedEntries: number; budgetExhausted: boolean };
 }
 

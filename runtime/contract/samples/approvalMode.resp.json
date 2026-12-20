@@ -1,9 +1,58 @@
 {
+  "version": "default-1",
+  "rulesVersion": "rules-1",
   "mode": "balanced",
-  "modes": [
-    { "mode": "safe", "write": "prompt", "exec": "prompt", "network": "prompt" },
-    { "mode": "balanced", "write": "pass", "exec": "prompt", "network": "pass" },
-    { "mode": "auto", "write": "review", "exec": "review", "network": "prompt" },
-    { "mode": "yolo", "write": "pass", "exec": "pass", "network": "pass" }
+  "allowed": [
+    "safe",
+    "balanced",
+    "auto",
+    "yolo"
+  ],
+  "gates": [
+    {
+      "operation": "read",
+      "verdict": "allow",
+      "cause": "defaultMode",
+      "source": {
+        "type": "Policy",
+        "id": "default"
+      }
+    },
+    {
+      "operation": "edit",
+      "verdict": "allow",
+      "cause": "defaultMode",
+      "source": {
+        "type": "Policy",
+        "id": "default"
+      }
+    },
+    {
+      "operation": "shell",
+      "verdict": "ask",
+      "cause": "defaultMode",
+      "source": {
+        "type": "Policy",
+        "id": "default"
+      }
+    },
+    {
+      "operation": "network",
+      "verdict": "allow",
+      "cause": "defaultMode",
+      "source": {
+        "type": "Policy",
+        "id": "default"
+      }
+    },
+    {
+      "operation": "external",
+      "verdict": "ask",
+      "cause": "defaultMode",
+      "source": {
+        "type": "Policy",
+        "id": "default"
+      }
+    }
   ]
 }

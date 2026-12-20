@@ -6,7 +6,7 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import { projectNumber } from "@frame/sdk/json";
-import type { MutationPromise } from "@flame/runtime-client";
+import { pluginSource, type MutationPromise } from "@flame/runtime-client";
 import {
   Button,
   Checkbox,
@@ -148,13 +148,9 @@ export function WorkReview({
     if (!owner) return;
     const reader = new AbortController();
     void context
-      .track((signal) =>
-        context.runtime.plugins.resolveRequirements(
-          {
-            installationId: owner.installationId,
-            digest: owner.digest,
-            contribution: owner.contribution,
-          },
+      .track(async (signal) =>
+        context.runtime.plugins.resolve(
+          { kind: "requirements", owner: await pluginSource(owner) },
           AbortSignal.any([reader.signal, signal]),
         ),
       )
@@ -162,7 +158,7 @@ export function WorkReview({
         (result) => {
           if (!reader.signal.aborted)
             setProviders(
-              result.data
+              (result.ready ? result.requirements : [])
                 .find((entry) => entry.id === researchArtifacts)
                 ?.bindings.map((binding) => binding.installationId) ?? [],
             );
@@ -262,8 +258,11 @@ export function WorkReview({
     if (!work.artifact || !work.evidence) return;
     const revision = latest ? work.evidence.head : work.artifact.revision;
     if (!revision) return;
-    void openResearchDocument(context, { ...work.artifact, revision }, origin)
-      ?.catch((cause) => setError(failureText(cause) ?? t.error));
+    void openResearchDocument(
+      context,
+      { ...work.artifact, revision },
+      origin,
+    )?.catch((cause) => setError(failureText(cause) ?? t.error));
   }
   function editAcceptance(work: Work) {
     if (!work.artifact || !work.method || !work.evidence) return;
@@ -356,7 +355,9 @@ export function WorkReview({
                 {t.pinned}
               </Button>
               <Button
-                disabled={!context.views?.openRelatedMaterial || !visible.evidence?.head}
+                disabled={
+                  !context.views?.openRelatedMaterial || !visible.evidence?.head
+                }
                 onClick={(event) =>
                   openArtifact(visible, true, event.currentTarget)
                 }

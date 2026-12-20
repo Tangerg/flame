@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { describe, expect, it } from "vitest";
-import { useRuntimeFixture } from "./fixture";
+import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 
 describe("CLI Workbench Runtime ownership", () => {
@@ -12,29 +12,33 @@ describe("CLI Workbench Runtime ownership", () => {
   const replacement = useRuntimeFixture("cli-workbench-replacement", { packages: ["providers"] });
 
   it("keeps an unconfirmed fork with its original Runtime store", async () => {
-    const firstNamespace = original.negotiated?.limits.idempotency.namespace;
-    const secondNamespace = replacement.negotiated?.limits.idempotency.namespace;
+    const firstNamespace = original.negotiated?.scope;
+    const secondNamespace = replacement.negotiated?.scope;
     expect(firstNamespace).toBeTruthy();
     expect(secondNamespace).toBeTruthy();
     expect(secondNamespace).not.toBe(firstNamespace);
     const parent = await original.client.sessions.create({ title: "Original fork source" });
-    const { artifact } = await original.client.sessions.export(asSessionId(parent.id), "json");
+    const { artifact } = await original.client.sessions.export(
+      asSessionId(parent.card.session.id),
+      "json",
+    );
     if (!artifact) throw new Error("Runtime omitted the original Session artifact");
     const imported = await replacement.client.sessions.import(artifact);
-    expect(imported.session.id).toBe(parent.id);
+    expect(imported.session.id).toBe(parent.card.session.id);
 
     let target = original.baseUrl;
     let refuseFork = true;
     const originalDispatch = Promise.withResolvers<void>();
     const forkRequests: { target: string; key: string | string[] | undefined }[] = [];
-    const proxy = createServer((incoming, response) => {
-      if (incoming.headers[HTTP_HEADERS.method.toLowerCase()] === "sessions.fork") {
+    const proxy = createServer(async (incoming, response) => {
+      let body = "";
+      for await (const chunk of incoming.setEncoding("utf8")) body += chunk;
+      if (incoming.headers[HTTP_HEADERS.method.toLowerCase()] === "history.fork") {
         forkRequests.push({
           target,
-          key: incoming.headers[HTTP_HEADERS.idempotencyKey.toLowerCase()],
+          key: rpcCommandKey(body) ?? undefined,
         });
         if (refuseFork) {
-          incoming.resume();
           response.writeHead(503).end();
           originalDispatch.resolve();
           return;
@@ -50,7 +54,7 @@ describe("CLI Workbench Runtime ownership", () => {
         },
       );
       forwarded.on("error", (error) => response.destroy(error));
-      incoming.pipe(forwarded);
+      forwarded.end(body);
     });
     const listening = once(proxy, "listening");
     proxy.listen(0, "127.0.0.1");
@@ -67,7 +71,7 @@ describe("CLI Workbench Runtime ownership", () => {
             runtimeURL,
             "sessions",
             "fork",
-            parent.id,
+            parent.card.session.id,
             "--title",
             "Fork at address",
           ],
@@ -112,7 +116,11 @@ describe("CLI Workbench Runtime ownership", () => {
       expect(newKey).not.toBe(originalKey);
       const newID = newStore.stdout.trim();
       await expect(replacement.client.sessions.get(asSessionId(newID))).resolves.toMatchObject({
-        title: "Fork at address",
+        card: {
+          session: {
+            title: "Fork at address",
+          },
+        },
       });
 
       target = original.baseUrl;
@@ -125,7 +133,11 @@ describe("CLI Workbench Runtime ownership", () => {
       const originalID = sameStore.stdout.trim();
       expect(originalID).not.toBe(newID);
       await expect(original.client.sessions.get(asSessionId(originalID))).resolves.toMatchObject({
-        title: "Fork at address",
+        card: {
+          session: {
+            title: "Fork at address",
+          },
+        },
       });
     } finally {
       await new Promise<void>((resolve, reject) =>

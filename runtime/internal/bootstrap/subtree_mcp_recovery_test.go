@@ -26,7 +26,7 @@ const (
 	waitingChildRecoveryReason = "finish without the child"
 )
 
-func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *delivery.Handler, *persistence.Bundle) {
+func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *protocolFixture, *persistence.Bundle) {
 	t.Helper()
 	address := os.Getenv(waitingChildBackendEnv)
 	if address == "" {
@@ -78,20 +78,19 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	cfg := protocolRuntimeConfigWithRunner(t, stores, singleWaitingChildModel(nil, nil), runner)
 	host, api := buildProtocolRuntime(t, cfg, home)
 	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
-	parent, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: marker.RootID})
-	if err != nil || parent.Outcome == nil || parent.Outcome.Type != runoutcome.Lost {
+	parent, err := api.GetRun(ctx, getRunRequest(t, api, marker.RootID))
+	if err != nil || parent.Run.Outcome == nil || parent.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("parent without its original deployment: %+v, %v", parent, err)
 	}
-	canceled, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: marker.ChildID})
-	if err != nil || canceled.Outcome == nil || canceled.Outcome.Type != runoutcome.Canceled || canceled.Outcome.Detail != waitingChildRecoveryReason {
+	canceled, err := api.GetRun(ctx, getRunRequest(t, api, marker.ChildID))
+	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Kind != runoutcome.Canceled || canceled.Run.Outcome.Detail != waitingChildRecoveryReason {
 		t.Fatalf("the committed child cancellation changed: %+v, %v", canceled, err)
 	}
-	request := protocol.CancelRunRequest{RunID: marker.ChildID, Reason: waitingChildRecoveryReason}
+	request := loadCancelRequest(t, path)
 	options := protocol.CallMetadata{RequestMeta: waitingChildCancellationMeta(), IdempotencyKey: waitingChildRecoveryKey}
-	replayed, err := host.Endpoint().Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, options)
-	if err != nil || replayed.Type != protocol.CancelRunChild || replayed.RootRun == nil || replayed.RootRun.ID != marker.RootID ||
-		replayed.RootRun.ActiveSegmentID != marker.SegmentID || replayed.RootRun.Status != protocol.RunStatusRunning ||
-		replayed.Run.ID != marker.ChildID || replayed.Run.Outcome == nil || replayed.Run.Outcome.Type != runoutcome.Canceled {
+	replayed, err := host.Endpoint().Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, options)
+	if err != nil || replayed.State != protocol.CancellationAlreadyEnded || canceled.Run.RootRunID != marker.RootID ||
+		replayed.RunID != marker.ChildID || replayed.Outcome == nil || replayed.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("cancellation replay changed the original acknowledgement: %+v, %v", replayed, err)
 	}
 }

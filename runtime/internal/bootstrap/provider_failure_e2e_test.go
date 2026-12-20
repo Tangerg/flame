@@ -21,31 +21,28 @@ func TestUsageOnlyResponsePersistsCompletedCallAndRejectedRun(t *testing.T) {
 	_, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "usage without content",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "usage without content",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "answer"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "answer"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "usage-only response")
-	ended, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	awaitBoundary(t, events, "usage-only response")
+	ended, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ended.Status != protocol.RunStatusFinished || ended.Outcome == nil ||
-		ended.Outcome.Type != runoutcome.Failed || ended.Outcome.Error == nil ||
-		ended.Outcome.Error.Type != protocol.ProblemProviderRejected {
+	if ended.Run.Status != protocol.RunStatusFinished || ended.Run.Outcome == nil ||
+		ended.Run.Outcome.Kind != runoutcome.Failed || ended.Run.Outcome.Problem == nil ||
+		ended.Run.Outcome.Problem.Code != protocol.ProblemProviderRejected {
 		t.Fatalf("Run = %+v, want Scope's definite response rejection", ended)
 	}
-	if ended.Metrics.Steps != 1 || ended.Metrics.Usage == nil ||
-		ended.Metrics.Usage.InputTokens != 7 || ended.Metrics.Usage.OutputTokens != 2 {
-		t.Fatalf("Run lost completed model accounting: %+v", ended.Metrics)
+	if ended.Steps != 1 || ended.Usage.Completeness == protocol.UsageUnknown ||
+		ended.Usage.Input != "7" || ended.Usage.Output != "2" {
+		t.Fatalf("Run lost completed model accounting: %+v", ended)
 	}
 	calls, err := api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})
 	if err != nil || len(calls.Data) != 1 {
@@ -56,14 +53,12 @@ func TestUsageOnlyResponsePersistsCompletedCallAndRejectedRun(t *testing.T) {
 		call.Usage.InputTokens != 7 || call.Usage.OutputTokens != 2 || call.FirstOutputLatencyMillis != nil {
 		t.Fatalf("completed model call = %+v", call)
 	}
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{
-		Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID},
-	})
+	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, item := range items.Data {
-		if item.Type == protocol.ItemTypeAgentMessage || item.Type == protocol.ItemTypeReasoning {
+		if item.Kind == protocol.ItemAssistant {
 			t.Fatalf("usage-only response invented content: %+v", item)
 		}
 	}
@@ -92,45 +87,39 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 	_, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "provider failure recovery",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "provider failure recovery",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	failed, failedEvents, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "fail once"}},
-	})
+	failed, failedEvents, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "fail once"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(failedEvents), "provider-failed Run")
-	failedRun, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: failed.RunID})
+	awaitBoundary(t, failedEvents, "provider-failed Run")
+	failedRun, err := api.GetRun(ctx, getRunRequest(t, api, failed.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if failedRun.Status != protocol.RunStatusFinished || failedRun.Outcome == nil ||
-		failedRun.Outcome.Type != runoutcome.Failed || failedRun.Outcome.Error == nil ||
-		failedRun.Outcome.Error.Type != protocol.ProblemRateLimited ||
-		failedRun.Outcome.Error.RetryAfterSeconds != 1 {
+	if failedRun.Run.Status != protocol.RunStatusFinished || failedRun.Run.Outcome == nil ||
+		failedRun.Run.Outcome.Kind != runoutcome.Failed || failedRun.Run.Outcome.Problem == nil ||
+		failedRun.Run.Outcome.Problem.Code != protocol.ProblemRateLimited ||
+		failedRun.Run.Outcome.Problem.RetryAfterMS != 1000 {
 		t.Fatalf("provider-failed Run = %+v, want rate_limited with 1s minimum retry", failedRun)
 	}
 
-	followUp, followUpEvents, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "continue"}},
-	})
+	followUp, followUpEvents, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "continue"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(followUpEvents), "post-failure Run")
-	completed, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: followUp.RunID})
+	awaitBoundary(t, followUpEvents, "post-failure Run")
+	completed, err := api.GetRun(ctx, getRunRequest(t, api, followUp.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if completed.Status != protocol.RunStatusFinished || completed.Outcome == nil ||
-		completed.Outcome.Type != runoutcome.Completed {
+	if completed.Run.Status != protocol.RunStatusFinished || completed.Run.Outcome == nil ||
+		completed.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("post-failure Run = %+v, want completed", completed)
 	}
 	for runID, state := range map[string]protocol.ModelInvocationState{failed.RunID: protocol.ModelInvocationFailed, followUp.RunID: protocol.ModelInvocationCompleted} {

@@ -83,24 +83,24 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 		t.Helper()
 		return fixture.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })[0]
 	}
-	modelName.Store(awaitTool().ModelName)
+	listedTool := awaitTool()
+	modelName.Store(listedTool.ModelName)
 
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ProtocolVersion:    new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
 	})
-	session, err := fixture.api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, Title: "release approval"})
+	session, err := fixture.api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath), Title: "release approval"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := func(phase string) (string, []protocol.PendingInterruptSet) {
+	run := func(phase string) (string, []protocol.Request) {
 		t.Helper()
-		started, events, err := fixture.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Record the review."}}})
+		started, events, err := fixture.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Record the review."}}, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", phase, err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), phase)
-		pending, err := fixture.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
+		awaitBoundary(t, events, phase)
+		pending, err := fixture.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
 		if err != nil {
 			t.Fatalf("%s interrupts: %v", phase, err)
 		}
@@ -108,38 +108,31 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	}
 	finished := func(phase, runID string) {
 		t.Helper()
-		ref, err := fixture.api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
-		if err != nil || ref.Outcome == nil || ref.Outcome.Type != runoutcome.Completed {
+		ref, err := fixture.api.GetRun(ctx, getRunRequest(t, fixture.api, runID))
+		if err != nil || ref.Run.Outcome == nil || ref.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("%s outcome = %+v, %v", phase, ref, err)
 		}
 	}
 
 	runID, pending := run("first call")
-	if len(pending) != 1 || len(pending[0].Interrupts) != 1 || pending[0].Interrupts[0].Type != protocol.InterruptApproval {
+	if len(pending) != 1 || pending[0].Kind != protocol.RequestApproval {
 		t.Fatalf("first installation tool call did not prompt: %+v", pending)
 	}
 	if executions.Load() != 0 {
 		t.Fatal("installation tool executed before approval")
 	}
-	_, events, err := fixture.api.ResumeRun(ctx, protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{
-		ItemID: pending[0].Interrupts[0].ItemID,
-		Response: protocol.InterruptResponseValue{
-			Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove,
-			Remember: &protocol.RememberScope{Scope: protocol.RememberGlobal},
-		},
-	}}})
+	_, events, err := fixture.api.respondObserved(ctx, rememberedApproval(t, ctx, fixture.api, pending[0], protocol.DecisionAllow, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "approved call")
+	awaitBoundary(t, events, "approved call")
 	finished("approved call", runID)
 	if executions.Load() != 1 {
 		t.Fatalf("approved call executions = %d", executions.Load())
 	}
-	rules := fixture.must(delivery.ApprovalListRules, protocol.ListApprovalRulesRequest{SessionID: session.ID}, "").(*protocol.ListApprovalRulesResult)
-	if len(rules.Rules) != 1 || rules.Rules[0].Stale || rules.Rules[0].Tool.Type != protocol.ToolRefMCP ||
-		rules.Rules[0].Tool.Server == nil || *rules.Rules[0].Tool.Server != serverID || rules.Rules[0].Tool.Name != "record" {
-		t.Fatalf("standing rule = %+v", rules.Rules)
+	rules := fixture.must(delivery.ApprovalListRules, protocol.ListRulesRequest{SessionID: session.ID}, "").(*protocol.RuleSet)
+	if len(rules.Data) != 1 || rules.Data[0].Stale || rules.Data[0].Tool != listedTool.Identity || rules.Data[0].Tool.Name != "record" {
+		t.Fatalf("standing rule = %+v", rules.Data)
 	}
 
 	runID, pending = run("standing approval")
@@ -166,9 +159,9 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if *selected != *staged || len(page.Data) != 1 || page.Data[0].Selected.Digest != staged.Digest || page.Data[0].Enabled || page.Data[0].Presentation != protocol.PluginPresentationWithheld {
 		t.Fatalf("release switch changed explicit disablement: %+v", page.Data)
 	}
-	rules = fixture.must(delivery.ApprovalListRules, protocol.ListApprovalRulesRequest{SessionID: session.ID}, "").(*protocol.ListApprovalRulesResult)
-	if len(rules.Rules) != 1 || !rules.Rules[0].Stale {
-		t.Fatalf("standing rule after release switch = %+v, want stale", rules.Rules)
+	rules = fixture.must(delivery.ApprovalListRules, protocol.ListRulesRequest{SessionID: session.ID}, "").(*protocol.RuleSet)
+	if len(rules.Data) != 1 || !rules.Data[0].Stale {
+		t.Fatalf("standing rule after release switch = %+v, want stale", rules.Data)
 	}
 	if connections.Load() != before {
 		t.Fatal("release switch launched disabled code")
@@ -183,13 +176,13 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if connections.Load() == before {
 		t.Fatal("the selected release's tools were served without a new connection")
 	}
-	rules = fixture.must(delivery.ApprovalListRules, protocol.ListApprovalRulesRequest{SessionID: session.ID}, "").(*protocol.ListApprovalRulesResult)
-	if len(rules.Rules) != 1 || !rules.Rules[0].Stale {
-		t.Fatalf("standing rule after renewed approval = %+v, want stale", rules.Rules)
+	rules = fixture.must(delivery.ApprovalListRules, protocol.ListRulesRequest{SessionID: session.ID}, "").(*protocol.RuleSet)
+	if len(rules.Data) != 1 || !rules.Data[0].Stale {
+		t.Fatalf("standing rule after renewed approval = %+v, want stale", rules.Data)
 	}
 
 	_, pending = run("after release switch")
-	if len(pending) != 1 || len(pending[0].Interrupts) != 1 || pending[0].Interrupts[0].Type != protocol.InterruptApproval {
+	if len(pending) != 1 || pending[0].Kind != protocol.RequestApproval {
 		t.Fatalf("stale approval was honored after the release switch: %+v executions=%d", pending, executions.Load())
 	}
 	if executions.Load() != 2 {

@@ -9,18 +9,6 @@ import (
 
 func registerSessionConditions(s *Shapes) {
 	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.Session](),
-		Rules:  []ConditionalRule{{Required: []string{"createdAt", "updatedAt"}}},
-	})
-
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.PlanState](),
-		Rules:  []ConditionalRule{{Required: []string{"updatedAt"}}},
-	})
-
-	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.UpdateSessionRequest](), Rules: modelPairingRules()})
-
-	s.constraint(ObjectConstraintSpec{
 		GoType: typeOf[protocol.RollbackSessionRequest](),
 		Rules: []ConditionalRule{{
 			When:     whenEquals("restoreType", string(protocol.RestoreFiles)),
@@ -34,12 +22,8 @@ func registerSessionConditions(s *Shapes) {
 
 func registerSessionValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.Session](),
-		Constraints: append(append(append(append(requiredResourceIdentity("id"),
-			[]FieldConstraint{
-				{Field: "provider", Kind: ConstraintNonEmpty},
-				{Field: "model", Kind: ConstraintNonEmpty},
-			}...), modelSelectionIdentities()...), exactRevision()...), resourceIdentity("projectId")...),
+		GoType:      typeOf[protocol.Session](),
+		Constraints: append(append(append(requiredResourceIdentity("id"), resourceIdentity("projectId")...), resourceIdentity("workspaceId")...), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty}, FieldConstraint{Field: "historyId", Kind: ConstraintNonEmpty}),
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.ListSessionsRequest](),
@@ -48,13 +32,12 @@ func registerSessionValues(s *Shapes) {
 		}}, append(resourceIdentity("projectId"), resourceIdentity("idPrefix")...)...),
 	})
 	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.CreateSessionRequest](), Constraints: resourceIdentity("projectId"),
+		GoType: typeOf[protocol.CreateSessionRequest](), Constraints: append(resourceIdentity("projectId"), resourceIdentity("workspaceId")...),
 	})
 	for _, request := range []reflect.Type{
 		typeOf[protocol.GetSessionRequest](),
 		typeOf[protocol.ListSessionTrajectoryRequest](),
 		typeOf[protocol.ExportTrajectoryRequest](),
-		typeOf[protocol.DeleteSessionRequest](),
 		typeOf[protocol.ExportSessionRequest](),
 	} {
 		s.valueConstraint(FieldConstraintSpec{GoType: request, Constraints: requiredResourceIdentity("sessionId")})
@@ -81,23 +64,18 @@ func registerSessionValues(s *Shapes) {
 			FieldConstraint{Field: "expectedWorkspacePath", Kind: ConstraintNonEmpty}),
 	})
 
-	constraints := append(requiredResourceIdentity("sessionId"), []FieldConstraint{
-		{Field: "expectedRevision", Kind: ConstraintPositive},
-		{Field: "expectedRevision", Kind: ConstraintMaximum, Limit: protocol.MaximumExactJSONInteger},
-		{Field: "provider", Kind: ConstraintNonEmpty},
-		{Field: "model", Kind: ConstraintNonEmpty},
-	}...)
-	constraints = append(constraints, modelSelectionIdentities()...)
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.DeleteSessionRequest](), Constraints: append(append(requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId")...), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
+	constraints := append(requiredResourceIdentity("sessionId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SessionModel](), Constraints: append([]FieldConstraint{
+		{Field: "provider", Kind: ConstraintNonEmpty}, {Field: "model", Kind: ConstraintNonEmpty},
+	}, modelSelectionIdentities()...)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SetSessionDefaultsRequest](), Constraints: append(requiredResourceIdentity("sessionId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateSessionRequest](), Constraints: constraints})
 }
 
 func registerPlanValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetPlanRequest](), Constraints: requiredResourceIdentity("sessionId")})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetPlanRequest](), Constraints: append(append(requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId")...), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Plan](), Constraints: requiredResourceIdentity("sessionId")})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.PlanState](),
-		Constraints: exactRevision(),
-	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.PlanStep](),
 		Constraints: []FieldConstraint{

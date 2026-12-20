@@ -95,17 +95,17 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	fixture := poMCPOpen(t, cfg)
 	api := fixture.api
 	ctx := protocolLifecycleContext(t.Context())
-	session := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "session").(*protocol.Session)
+	session := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath)}, "session").(*protocol.SessionInfo)
 	run := func(label string) {
 		t.Helper()
 		phase.Add(1)
-		started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: label}}})
+		started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: label}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), label)
-		finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-		if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		awaitBoundary(t, events, label)
+		finished, err := api.GetRun(ctx, getRunRequest(t, api, started.RunID))
+		if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("%s outcome = %+v, %v", label, finished, err)
 		}
 	}
@@ -143,7 +143,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 			t.Fatal("a later model request of the discovery Run lost the deferred catalog")
 		}
 	}
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID}})
+	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,11 +297,11 @@ func TestPluginAcceptanceDiscoveryMCPReconnectKeepsDeclarations(t *testing.T) {
 	run := func(label string) {
 		t.Helper()
 		phase.Add(1)
-		_, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: label}}})
+		_, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: label}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), label)
+		awaitBoundary(t, events, label)
 	}
 	run("before reconnect")
 
@@ -360,44 +360,33 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 	})}
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ProtocolVersion:    new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
 	})
 	first, api, _ := openProtocolRuntime(t, model)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Run the tool after approval."}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Run the tool after approval."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "approval before restart")
+	awaitBoundary(t, events, "approval before restart")
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
 	_, api, _ = openProtocolRuntime(t, model)
-	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("restored approval = %+v, %v", pending, err)
 	}
-	_, events, err = api.ResumeRun(ctx, protocol.ResumeRunRequest{
-		RunID: started.RunID,
-		Responses: []protocol.InterruptResponse{{
-			ItemID: pending.Data[0].Interrupts[0].ItemID,
-			Response: protocol.InterruptResponseValue{
-				Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove,
-			},
-		}},
-	})
+	_, events, err = api.respondObserved(ctx, decision(pending.Data[0], protocol.DecisionAllow))
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "approval after restart")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	awaitBoundary(t, events, "approval after restart")
+	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("restored Run = %+v, %v", finished, err)
 	}
 
@@ -406,7 +395,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 	if len(catalogs) != 2 || catalogs[0] == "" || catalogs[0] != catalogs[1] {
 		t.Fatalf("deferred catalogs before and after restore = %q", catalogs)
 	}
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID}})
+	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}

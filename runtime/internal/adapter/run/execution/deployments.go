@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	corechat "github.com/Tangerg/scope/core/chat"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type interactionDeploymentSet struct {
@@ -29,7 +28,6 @@ type interactionDeploymentSet struct {
 	interactions        map[scoperun.ProgramRef]compiledInteraction
 	// Checkpoints resolve immutable Contracts through their captured Program,
 	// so another Tool group cannot lend its schemas.
-	toolContracts map[scoperun.ProgramRef]map[domaintool.Ref]toolcontract.Contract
 	toolSets      map[scoperun.ProgramRef]interaction.ToolSet
 	observedTools map[scoperun.ProgramRef]map[domaintool.Ref]*observedInteractionTool
 }
@@ -146,7 +144,6 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 			toolGroups:          make(map[domaintool.Group]interactionToolGroup),
 			interactionChildren: make(map[scoperun.ProgramRef]struct{}),
 			interactions:        make(map[scoperun.ProgramRef]compiledInteraction),
-			toolContracts:       make(map[scoperun.ProgramRef]map[domaintool.Ref]toolcontract.Contract),
 			toolSets:            make(map[scoperun.ProgramRef]interaction.ToolSet),
 			observedTools:       make(map[scoperun.ProgramRef]map[domaintool.Ref]*observedInteractionTool),
 			delegatesByParent:   make(map[scoperun.ProgramRef]map[string]scoperun.Program[scoperun.Payload, scoperun.Payload]),
@@ -233,7 +230,6 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: bind Interaction history at depth %d: %w", depth, err)
 	}
 	i.deployments.interactions[reference] = compiled
-	i.deployments.toolContracts[reference] = bound.contracts
 	i.deployments.toolSets[reference] = bound.tools
 	i.deployments.observedTools[reference] = bound.observed
 	if next.Valid() {

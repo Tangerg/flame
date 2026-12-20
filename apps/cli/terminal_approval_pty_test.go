@@ -44,7 +44,7 @@ func TestInteractiveCatastrophicApprovalStartsOnDenyOnce(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "branch completed", "enter send")
 	snapshot := readPTYSession(t, connection)
-	if rules, err := connection.ListApprovalRules(t.Context(), snapshot.Session.ID); err != nil || len(rules) != 0 {
+	if rules, err := connection.ListRules(t.Context(), snapshot.Session.ID); err != nil || len(rules.Data) != 0 {
 		t.Fatalf("default decision persisted a rule: %v, %v", rules, err)
 	}
 	for _, block := range snapshot.Transcript {
@@ -170,7 +170,11 @@ func TestInteractiveReviewCommandBeforeExecution(t *testing.T) {
 func TestInteractiveReviewReplacementAgainstSearchResults(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.endpoint)
-	if _, err := connection.SetApprovalMode(t.Context(), protocol.ApprovalModeSafe); err != nil {
+	reviewedPolicy, policyErr := connection.GetApprovalMode(t.Context())
+	if policyErr != nil {
+		t.Fatal(policyErr)
+	}
+	if _, err := connection.SetApprovalMode(t.Context(), protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeSafe, Version: reviewedPolicy.Version}); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(hosted.workspace, "sample.go")
@@ -200,27 +204,31 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	binary := standaloneBinary(t)
 	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint})
-	mode := func(args ...string) protocol.ApprovalModeResult {
+	mode := func(args ...string) protocol.Policy {
 		t.Helper()
-		return decodeCommandJSON[protocol.ApprovalModeResult](t, runTestBinary(t, binary, env, append([]string{"approvals", "mode", "--json"}, args...)...), "approval mode")
+		return decodeCommandJSON[protocol.Policy](t, runTestBinary(t, binary, env, append([]string{"approvals", "mode", "--json"}, args...)...), "approval mode")
 	}
-	if defaults := mode("safe", "--yes"); defaults.Mode != protocol.ApprovalModeSafe || len(defaults.Modes) == 0 {
+	if defaults := mode("safe", "--yes"); defaults.Mode != protocol.ApprovalModeSafe || len(defaults.Allowed) == 0 {
 		t.Fatalf("set default = %+v", defaults)
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 30}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame", "alt+p Safe")
 	connection := observePTYRuntime(t, hosted.endpoint)
 	id := readPTYSession(t, connection).Session.ID
-	checkSession := func(want protocol.SessionApprovalMode) {
+	checkSession := func(want string) {
 		t.Helper()
-		result := decodeCommandJSON[protocol.SessionApprovalModeResult](t, runTestBinary(t, binary, env, "approvals", "mode", "--session", id, "--json"), "session approval mode")
-		if result.Mode != want {
-			t.Fatalf("session mode=%s, want %s", result.Mode, want)
+		result := decodeCommandJSON[protocol.EffectiveMode](t, runTestBinary(t, binary, env, "approvals", "mode", "--session", id, "--json"), "session approval mode")
+		mode := string(result.Base)
+		if result.PlanOnly {
+			mode = "plan"
+		}
+		if mode != want {
+			t.Fatalf("session mode=%s, want %s", mode, want)
 		}
 	}
 	expectApprovalCommandFailure(t, env, "without --yes", "mode", "yolo")
 	expectApprovalCommandFailure(t, env, "remove --session", "mode", "yolo", "--yes", "--session", id)
-	checkSession(protocol.SessionApprovalModeSafe)
+	checkSession("safe")
 
 	writeTerminalInput(t, session, "draft stays here\x1bp")
 	waitForVisibleTerminalText(t, session, "Runtime approval mode", "Safe · default", "Balanced", "Auto-review", "YOLO", "Plan · this session", "network")
@@ -239,7 +247,7 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Set default to YOLO")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "alt+p YOLO", "Ask flame")
-	checkSession(protocol.SessionApprovalModeYolo)
+	checkSession("yolo")
 	writeTerminalInput(t, session, "/always-approve\r")
 	waitForVisibleTerminalText(t, session, "Set default to Safe")
 	// The composer stays visible behind the confirmation. A bare Escape
@@ -252,17 +260,17 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Change Runtime approval mode", "Set default to Safe")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "alt+p Safe", "Ask flame")
-	checkSession(protocol.SessionApprovalModeSafe)
+	checkSession("safe")
 	expectApprovalCommandFailure(t, env, "require --session", "mode", "plan", "--yes")
 	expectApprovalCommandFailure(t, env, "without --yes", "mode", "default", "--session", id)
 	writeTerminalInput(t, session, "/auto\r")
 	waitForVisibleTerminalText(t, session, "Set default to Auto-review", "utility model")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "alt+p Auto-review", "Ask flame")
-	checkSession(protocol.SessionApprovalModeAuto)
+	checkSession("auto")
 	writeTerminalInput(t, session, "/plan\r")
 	waitForVisibleTerminalText(t, session, "alt+p Plan", "default Auto-review", "Ask flame")
-	checkSession(protocol.SessionApprovalModePlan)
+	checkSession("plan")
 	writeTerminalInput(t, session, "/auto\r")
 	waitForVisibleTerminalText(t, session, "Set default to Safe", "stays in read-only Plan")
 	writeTerminalInput(t, session, "\x1b[B\r")
@@ -271,14 +279,14 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Leave Plan for this session only?", "starts no work")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "alt+p Safe", "Ask flame")
-	checkSession(protocol.SessionApprovalModeSafe)
+	checkSession("safe")
 	runTestBinary(t, binary, env, "approvals", "mode", "plan", "--session", id, "--yes")
 	waitForVisibleTerminalText(t, session, "alt+p Plan", "default Safe")
 	runTestBinary(t, binary, env, "approvals", "mode", "default", "--session", id, "--yes")
 	waitForVisibleTerminalText(t, session, "alt+p Safe", "Ask flame")
 	writeTerminalInput(t, session, "/plan propose a read-only plan\r")
 	waitForVisibleTerminalText(t, session, "Approve this Plan", "Keep Plan mode")
-	checkSession(protocol.SessionApprovalModePlan)
+	checkSession("plan")
 	writeTerminalInput(t, session, "\x1b")
 	parked := waitForVisibleTerminalText(t, session, "alt+p Plan", "default Safe", "tab question")
 	clickTerminalLabel(t, session, parked, "alt+p Plan")
@@ -287,7 +295,7 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "tab question", "default Safe")
 	mode("balanced", "--yes")
 	waitForVisibleTerminalText(t, session, "alt+p Plan", "default Balanced")
-	checkSession(protocol.SessionApprovalModePlan)
+	checkSession("plan")
 	if got := readPTYSession(t, connection).Interrupts; len(got) != 1 {
 		t.Fatalf("pending Plan review=%+v", got)
 	}
@@ -295,6 +303,6 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Approve this Plan", "Keep Plan mode")
 	writeTerminalInput(t, session, "1\r")
 	waitForVisibleTerminalText(t, session, "branch completed", "alt+p Balanced", "enter send")
-	checkSession(protocol.SessionApprovalModeBalanced)
+	checkSession("balanced")
 	quitInteractiveSession(t, session)
 }

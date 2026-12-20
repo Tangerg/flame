@@ -93,7 +93,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	invoke := func(method string, input any, key string) protocol.OperationResult {
 		t.Helper()
 		return r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(method, input), protocol.CallMetadata{
-			RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key,
+			IdempotencyKey: key,
 		})
 	}
 	call := func(method string, input any, key string) string {
@@ -172,10 +172,10 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 		t.Fatalf("search location does not match the original: %+v", match.Start)
 	}
 	takeBatches()
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify the final clause"}, "session-long-material").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify the final clause"}, "session-long-material").(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Inspect the final clause in the original.", "run-long-material")
-	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("the source inspection Run did not complete: %+v", finished.Outcome)
 	}
 	var modelRead testsupport.KnowledgebaseReadV2Output

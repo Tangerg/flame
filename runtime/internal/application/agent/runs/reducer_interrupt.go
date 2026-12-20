@@ -202,13 +202,13 @@ func (r *reducer) approvalItem(prompt ApprovalPrompt, ref *openTool) (transcript
 	}
 	if ref != nil {
 		call, _ := ref.item.ToolCall()
-		if !call.Invocation.MatchesSource(prompt.Tool.PublishedName(prompt.QualifiedName), prompt.Tool) {
+		if !call.Invocation.MatchesSource(prompt.Tool.PublishedName(prompt.QualifiedName), prompt.Tool, prompt.SourceFingerprint) {
 			return transcript.Item{}, false, errors.New("approval prompt changes Tool identity")
 		}
 		return ref.item, false, nil
 	}
 	item, reused, err := r.reuseOrCreateToolItem(
-		prompt.CallID, *newToolInvocation(prompt.Tool, prompt.Tool.PublishedName(prompt.QualifiedName), prompt.Title, arguments, nil), prompt.SafetyClass,
+		prompt.CallID, transcript.ToolInvocation{Source: prompt.Tool, SourceFingerprint: prompt.SourceFingerprint, Name: prompt.Tool.PublishedName(prompt.QualifiedName), Title: prompt.Title, Input: transcript.AdmittedInput(arguments)}, prompt.SafetyClass,
 	)
 	if err != nil {
 		return transcript.Item{}, false, err

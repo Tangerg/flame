@@ -31,6 +31,10 @@ func (p *PlanStore) List(ctx context.Context, sessionID identity.SessionID) ([]p
 }
 
 func (p *PlanStore) State(ctx context.Context, sessionID identity.SessionID) (plan.Current, error) {
+	return p.Version(ctx, sessionID, 0)
+}
+
+func (p *PlanStore) Version(ctx context.Context, sessionID identity.SessionID, requested uint64) (plan.Current, error) {
 	return scopedValue(ctx, p.db.read, func(ctx context.Context) (plan.Current, error) {
 		if err := validateResource("read Session Plan", sessionID); err != nil {
 			return plan.Current{}, err
@@ -41,7 +45,16 @@ func (p *PlanStore) State(ctx context.Context, sessionID identity.SessionID) (pl
 			revision              uint64
 			updatedNs             int64
 		)
-		err := p.db.connection(ctx).QueryRowContext(ctx, `SELECT doc.steps, doc.digest, source,revision, updated_at FROM session_plans JOIN plan_documents doc ON doc.digest = document WHERE session_id = ?`, sessionID).Scan(&stepsJSON, &digest, &sourceJSON, &revision, &updatedNs)
+		query := `SELECT doc.steps,doc.digest,p.source,p.revision,p.updated_at FROM plan_revisions p
+           JOIN plan_documents doc ON doc.digest=p.document JOIN sessions s ON s.id=p.session_id AND s.history_id=p.history_id
+           WHERE p.session_id=?`
+		args := []any{sessionID}
+		if requested != 0 {
+			query += " AND p.revision=?"
+			args = append(args, requested)
+		}
+		query += " ORDER BY p.revision DESC LIMIT 1"
+		err := p.db.connection(ctx).QueryRowContext(ctx, query, args...).Scan(&stepsJSON, &digest, &sourceJSON, &revision, &updatedNs)
 		if errors.Is(err, sql.ErrNoRows) {
 			return plan.Current{}, nil
 		}
@@ -87,6 +100,9 @@ func decodePlanSteps(stepsJSON, digest string) ([]plan.Step, error) {
 }
 
 func (p *PlanStore) Save(ctx context.Context, sessionID identity.SessionID, change plan.Replacement) error {
+	if err := change.Validate(); err != nil {
+		return err
+	}
 	if err := validateResource("save Session Plan", sessionID); err != nil {
 		return err
 	}
@@ -119,19 +135,10 @@ func (p *PlanStore) advance(ctx context.Context, sessionID identity.SessionID, d
 		if encodeErr != nil {
 			return encodeErr
 		}
-		var result sql.Result
-		var err error
-		if expected.IsUnwritten() {
-			result, err = p.db.connection(ctx).ExecContext(ctx, `INSERT INTO session_plans(session_id, document, source,revision, updated_at)
-			 VALUES (?, ?, ?, ?,?) ON CONFLICT(session_id) DO NOTHING`, sessionID, digest.String(), string(source), replacement.Revision(), replacement.UpdatedAt().UnixNano())
-		} else {
-			expectedRevision, committed := expected.Revision()
-			if !committed {
-				return fmt.Errorf("sqlite: Plan expected version lost committed revision: %w", plan.ErrInvalid)
-			}
-			result, err = p.db.connection(ctx).ExecContext(ctx, `UPDATE session_plans SET document = ?,source=?, revision = ?, updated_at = ?
-			 WHERE session_id = ? AND revision = ?`, digest.String(), string(source), replacement.Revision(), replacement.UpdatedAt().UnixNano(), sessionID, expectedRevision)
-		}
+		prior, _ := expected.Revision()
+		result, err := p.db.connection(ctx).ExecContext(ctx, `INSERT INTO plan_revisions(session_id,history_id,document,source,revision,updated_at)
+          SELECT id, history_id, ?,?,?,? FROM sessions
+          WHERE id=? AND COALESCE((SELECT MAX(revision) FROM plan_revisions WHERE session_id=sessions.id),0)=?`, digest.String(), string(source), replacement.Revision(), replacement.UpdatedAt().UnixNano(), sessionID, prior)
 		if err != nil {
 			return fmt.Errorf("sqlite: save Plan: %w", err)
 		}

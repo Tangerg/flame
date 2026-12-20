@@ -20,11 +20,11 @@ describe("task worktree creation after Runtime exit", () => {
     const call = () =>
       fixture
         .postRPC(
-          "workspaces.tasks.create",
+          "tasks.create",
           { source: { path: source }, base: "HEAD" },
           {
-            [HTTP_HEADERS.idempotencyKey]: "admitted-task-creation",
-            [HTTP_HEADERS.idempotencyNamespace]: capabilities.limits.idempotency.namespace,
+            commandKey: "admitted-task-creation",
+            [HTTP_HEADERS.scope]: capabilities.scope,
           },
         )
         .then((response) => response.json());
@@ -34,7 +34,7 @@ describe("task worktree creation after Runtime exit", () => {
     await rename(writer, offline);
     try {
       await expect(call()).resolves.toMatchObject({
-        error: { data: { problem: { type: "idempotency_in_progress" } } },
+        error: { data: { problem: { type: "command_processing" } } },
       });
       expect((await git("worktree", "list", "--porcelain")).stdout).toBe(registered);
       await fixture.stopRuntimeProcess();
@@ -45,9 +45,11 @@ describe("task worktree creation after Runtime exit", () => {
     await git("commit", "--quiet", "--allow-empty", "-m", "new base");
     await fixture.startRuntimeProcess();
 
-    const completed = (await call()) as { result: TaskWorktree };
-    expect(completed).toMatchObject({ result: { base, available: true } });
-    const checkout = gitIn(completed.result.workspace.path);
+    const completed = (await call()) as { result: { value: TaskWorktree } };
+    expect(completed).toMatchObject({
+      result: { state: "done", value: { base, available: true } },
+    });
+    const checkout = gitIn(completed.result.value.workspace.path);
     expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(base);
     await expect(call()).resolves.toEqual(completed);
   });
@@ -64,11 +66,11 @@ describe("task worktree creation after Runtime exit", () => {
     const setup = `printf 'once\\n' >> ${setupFile} && printf 'setup finished\\n'`;
     const params = { source: { path: source }, base: "HEAD", setup };
     const call = async () => {
-      const response = await fixture.postRPC("workspaces.tasks.create", params, {
-        [HTTP_HEADERS.idempotencyKey]: "original-task-creation",
-        [HTTP_HEADERS.idempotencyNamespace]: capabilities.limits.idempotency.namespace,
+      const response = await fixture.postRPC("tasks.create", params, {
+        commandKey: "original-task-creation",
+        [HTTP_HEADERS.scope]: capabilities.scope,
       });
-      return response.json() as Promise<{ result: TaskWorktree }>;
+      return response.json() as Promise<{ result: { value: TaskWorktree } }>;
     };
     const registrations = async () =>
       (await git("worktree", "list", "--porcelain")).stdout
@@ -101,16 +103,16 @@ describe("task worktree creation after Runtime exit", () => {
       expect.objectContaining({ workspace: { path: checkout }, base, available: true }),
     ]);
     const receipt = await call();
-    expect(receipt.result).toEqual(created[0]);
+    expect(receipt.result.value).toEqual(created[0]);
     if (capabilities.features.isolation?.enabled) {
-      expect(receipt.result.setup).toEqual({
+      expect(receipt.result.value.setup).toEqual({
         command: setup,
         exitCode: 0,
         output: "setup finished\n",
       });
       await expect(readFile(join(checkout, setupFile), "utf8")).resolves.toBe("once\n");
     } else {
-      expect(receipt.result.setup).toEqual({
+      expect(receipt.result.value.setup).toEqual({
         command: setup,
         output: expect.stringContaining("command isolation is unavailable"),
       });

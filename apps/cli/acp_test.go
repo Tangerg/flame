@@ -185,7 +185,7 @@ func TestProductionACPAgent(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer rpc.Close()
-		items, err := rpc.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: string(session.ID())}}, protocol.CallOptions{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		items, err := rpc.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: string(session.ID())}}, protocol.CallOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -277,7 +277,7 @@ func TestProductionACPAgent(t *testing.T) {
 		cancelACPTurn(t, ctx, turn)
 		receiveACP(t, ctx, providerStopped)
 
-		checkRun(t, streaming, protocol.RunStatusFinished, runoutcome.Lost)
+		checkRun(t, streaming, protocol.RunStatusFinished, runoutcome.Canceled)
 	})
 	holdPermission.Store(true)
 	scenario("cancel a parked permission", func(t *testing.T, ctx context.Context) {

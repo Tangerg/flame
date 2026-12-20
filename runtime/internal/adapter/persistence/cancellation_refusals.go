@@ -64,10 +64,11 @@ func (r *RunStore) settleCancellationRefusals(ctx context.Context, value rundoma
 	if _, unconfirmed := errors.AsType[*runs.CancellationSettlementError](denial); unconfirmed {
 		refusal = cancellationUnconfirmed
 	}
+	now := time.Now()
 	_, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE idempotency_records
-		SET kind = ?, payload = ?, expires_at = ?, material_run_id = NULL
+		SET kind = ?, payload = ?, decided_at = ?, expires_at = ?, material_run_id = NULL
 		WHERE kind = ? AND material_run_id = ? AND length(payload) = 0 AND key <> ?`,
-		idempotencyCancellationRefusal, []byte(refusal), time.Now().Add(operation.ReplayRetention).Unix(),
+		idempotencyCancellationRefusal, []byte(refusal), now.UnixMilli(), now.Add(operation.ReplayRetention).UnixMilli(),
 		idempotencyPendingResponse, value.ID(), winningCancellationKey)
 	if err != nil {
 		return fmt.Errorf("sqlite: settle cancellation refusals for Run %q: %w", value.ID(), err)

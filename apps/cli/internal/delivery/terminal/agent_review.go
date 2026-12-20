@@ -41,7 +41,12 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		b.catalogNotice("open the agent to reconcile its previous answers")
 		return
 	}
-	target := &agentReview{browser: b, sessionID: d.previewID, runID: d.activeRunID, cancel: a.stopAgentRun}
+	session, selected := b.pane.picker.Filter().PresentedCurrent()
+	if !selected || session.ID != d.previewID {
+		b.refreshPreview()
+		return
+	}
+	target := &agentReview{browser: b, sessionID: session.ID, runID: d.activeRunID, cancel: func(runID, reason string) { a.stopAgentRun(session, runID, reason) }}
 	b.review = a.interruptForms(target, b.theme, b.glyphs)
 	b.review.leaveReview = b.closeAgentReview
 	b.review.open(d.waiting)

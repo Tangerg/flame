@@ -52,7 +52,7 @@
       "list": {
         "method": "providers.list",
         "refresh": "models.changed",
-        "rows": "data",
+        "rows": "items",
         "key": "id",
         "columns": [
           {

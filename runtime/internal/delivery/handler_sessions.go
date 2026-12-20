@@ -10,10 +10,8 @@ import (
 
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	projectdomain "github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -24,8 +22,11 @@ func wireSessionErr(err error) error {
 	if errors.Is(err, session.ErrNotFound) {
 		return protocol.ErrSessionNotFound
 	}
-	if errors.Is(err, projectdomain.ErrNotFound) {
-		return protocol.ErrProjectNotFound
+	if errors.Is(err, projectdomain.ErrNotFound) || errors.Is(err, session.ErrBindingInvalid) {
+		return protocol.ErrBindingInvalid
+	}
+	if errors.Is(err, session.ErrBindingLocked) {
+		return protocol.ErrBindingLocked
 	}
 	if errors.Is(err, session.ErrTitleRequired) {
 		return protocol.NewFailure(protocol.ErrInvalidParams, "title must not be empty", err)
@@ -36,244 +37,298 @@ func wireSessionErr(err error) error {
 	if errors.Is(err, session.ErrRevisionConflict) {
 		return protocol.NewFailure(protocol.ErrRevisionConflict, "the session changed after it was read", err)
 	}
-	// An unavailable provider can also carry an unsupported selection cause.
-	if errors.Is(err, plugin.ErrUnavailable) {
-		return wirePluginError(err)
+	if unavailable := modelSelectionProblem(err); unavailable != nil {
+		return unavailable
 	}
 	if flamemodel.IsInvalid(err) {
-		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-	}
-	if errors.Is(err, flamemodel.ErrUnsupported) {
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	}
 	return wirePluginError(err)
 }
 
-func (s *Handler) ListSessions(ctx context.Context, q protocol.ListSessionsRequest) (*protocol.Page[protocol.Session], error) {
-	limit, err := pagination.ParseLimit(q.Limit)
+func (s *Handler) ListSessions(ctx context.Context, q protocol.ListSessionsRequest) (*protocol.Page[protocol.SessionCard], error) {
+	limit, err := pagination.PageSize(q.Limit)
 	if err != nil {
 		return nil, wirePageError(err)
 	}
 	filter := session.AllCatalogEntries()
-	var workspace *session.Workspace
-	if q.Workspace != nil {
-		value, workspaceErr := session.NewWorkspace(q.Workspace.Path)
-		if workspaceErr != nil {
-			return nil, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("sessions: catalog workspace: %v", workspaceErr), workspaceErr)
-		}
-		workspace = &value
-	}
 	project, err := wireIdentity("projectId", q.ProjectID, identity.ParseOptionalProject)
 	if err != nil {
 		return nil, err
 	}
-	if q.Search != "" || q.IDPrefix != "" || workspace != nil || !project.IsZero() {
+	if q.Search != "" || q.IDPrefix != "" || q.WorkspaceID != "" || !project.IsZero() || q.Favorite != nil || q.Activity != "" || q.HasFailedChild != nil {
 		filter, err = session.NewCatalogFilter(session.CatalogCriteria{
-			Search: q.Search, IDPrefix: q.IDPrefix, Workspace: workspace, Project: project,
+			Search: q.Search, IDPrefix: q.IDPrefix, WorkspaceID: q.WorkspaceID, Project: project,
+			Favorite: q.Favorite, Activity: session.Activity(q.Activity), HasFailedChild: q.HasFailedChild,
 		})
 		if err != nil {
 			return nil, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 		}
 	}
-	page, err := s.sessions.ListViewPage(ctx, filter, q.Cursor, limit)
+	page, err := s.sessions.ListPage(ctx, filter, q.Cursor, limit, s.runStreams.ControlState)
 	if err != nil {
 		return nil, wirePageError(err)
 	}
-	data := make([]protocol.Session, 0, len(page.Rows))
+	data := make([]protocol.SessionCard, 0, len(page.Rows))
 	for _, view := range page.Rows {
-		data = append(data, presentSession(view))
+		data = append(data, presentCard(view))
 	}
 	return protocol.NewPageWithCursor(data, page.NextCursor), nil
 }
 
-func (s *Handler) GetSession(ctx context.Context, id string) (*protocol.Session, error) {
+func (s *Handler) GetSession(ctx context.Context, id string) (*protocol.SessionInfo, error) {
 	sessionID, err := sessionParameter(id)
 	if err != nil {
 		return nil, err
 	}
-	view, err := s.sessions.View(ctx, sessionID)
+	view, err := s.sessions.Info(ctx, sessionID)
 	if err != nil {
 		return nil, wireSessionErr(err)
 	}
-	out := presentSession(view)
-	return &out, nil
+	return s.presentInfo(ctx, view)
 }
 
-func requireAnswerableInterrupts(snapshot sessions.MaterialSnapshot, caller rundomain.Capabilities) error {
-	for _, pending := range snapshot.Interrupts {
-		root, found := snapshot.Run(pending.Root().RunID)
-		if !found {
-			return fmt.Errorf("delivery: open interrupt set %q has no root Run in the snapshot", pending.Root().RunID)
-		}
-		if gap := root.Capabilities().MissingFrom(caller); !gap.IsEmpty() {
-			return capabilityGap(gap)
-		}
-	}
-	return nil
-}
-
-func presentSteerInput(accepted runs.CommandAcceptance) protocol.SteerInput {
-	return protocol.SteerInput{
-		RunID: accepted.RunID.String(), SegmentID: accepted.SegmentID.String(), UserItemID: accepted.UserItemID.String(),
-		Input: presentInput(accepted.SteerInput),
-	}
-}
-
-const maxSessionTailBytes = 1 << 20
-
-func (s *Handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSessionSnapshotRequest) (*protocol.SessionSnapshot, error) {
-	sessionID, parseErr := sessionParameter(in.SessionID)
-	if parseErr != nil {
-		return nil, parseErr
-	}
-	window, err := itemWindow(nil, in.ItemByteLimit, maxSessionTailBytes)
+func (s *Handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
+	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	snapshot, view, err := s.sessions.MaterialView(ctx, sessionID, window)
-	if err != nil {
-		return nil, wireSessionErr(err)
-	}
-	caller, err := s.negotiateCapabilities(ctx)
+	window, err := s.itemWindow(ctx, in.ItemLimit, in.ItemBytes)
 	if err != nil {
 		return nil, err
 	}
-	if err := requireAnswerableInterrupts(snapshot, caller); err != nil {
-		return nil, err
+	view, err := s.queries.View(ctx, id, s.includeChildren(ctx, in.IncludeChildren), window.limit, window.consume)
+	if err != nil {
+		return nil, wireItemScopeError(wirePageError(err))
 	}
-	out := &protocol.SessionSnapshot{
-		Session:     presentSession(view),
-		Items:       make([]protocol.Item, 0, len(snapshot.Items)),
-		BeforeItems: snapshot.BeforeItems,
-		Runs:        make([]protocol.RunRef, 0, len(snapshot.Runs)),
-		Interrupts:  make([]protocol.PendingInterruptSet, 0, len(snapshot.Interrupts)),
-	}
-	for _, item := range snapshot.Items {
-		out.Items = append(out.Items, presentItem(item))
-	}
-	for _, accepted := range snapshot.UnappliedSteerInputs {
-		out.UnappliedSteerInputs = append(out.UnappliedSteerInputs, presentSteerInput(accepted))
-	}
-	for _, record := range snapshot.Runs {
-		if !in.IncludeDescendants && record.Lineage().IsChild() {
-			continue
-		}
-		out.Runs = append(out.Runs, presentRun(record))
-	}
-	sets, err := snapshot.InterruptSets()
+	info, err := s.presentInfo(ctx, view.Info)
 	if err != nil {
 		return nil, err
 	}
-	for _, set := range sets {
-		out.Interrupts = append(out.Interrupts, protocol.PendingInterruptSet{
-			RootRunID:  set.Pending.Root().RunID.String(),
-			SessionID:  set.SessionID.String(),
-			Interrupts: presentInterrupts(set.Interrupts),
-			CreatedAt:  set.Pending.CreatedAt,
-		})
+	requests, err := s.presentRequestPage(ctx, view.Requests)
+	if err != nil {
+		return nil, err
 	}
-	plan := presentStoredPlan(sessionID, snapshot.Plan)
-	out.Plan = &plan
-	if snapshot.Goal != nil {
-		out.Goal, err = presentGoal(*snapshot.Goal)
-		if err != nil {
-			return nil, err
-		}
+	out := &protocol.SessionView{Info: *info, Items: *window.page(view.NextItems), Inputs: *presentInputPage(view.Inputs), Requests: *requests}
+	out.Cursor, err = s.views.position(ctx, in, out)
+	if err != nil {
+		return nil, err
 	}
 	return out, nil
 }
 
-func (s *Handler) CreateSession(ctx context.Context, in protocol.CreateSessionRequest) (*protocol.Session, error) {
-	return completeSessionView(func(complete operation.Reply[sessions.View]) error {
-		return s.createSession(ctx, in, complete)
-	})
+func (s *Handler) CreateSession(ctx context.Context, in protocol.CreateSessionRequest) (*protocol.SessionInfo, error) {
+	var saved sessions.Info
+	if err := s.createSession(ctx, in, operation.DirectReply(&saved)); err != nil {
+		return nil, err
+	}
+	return s.presentInfo(ctx, saved)
 }
 
 func (s *Handler) commitCreateSession(ctx context.Context, in protocol.CreateSessionRequest, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.createSession(ctx, in, outcome.sessionView()))
+	reply := atomicReply(outcome.complete, func(saved sessions.Info) ([]byte, error) {
+		info, err := s.presentInfo(ctx, saved)
+		if err != nil {
+			return nil, err
+		}
+		return encodeAtomicResult(outcome.method, info)
+	})
+	return outcome.settleRefusal(ctx, s.createSession(ctx, in, reply))
 }
 
-func (s *Handler) createSession(ctx context.Context, in protocol.CreateSessionRequest, complete operation.Reply[sessions.View]) error {
+func (s *Handler) createSession(ctx context.Context, in protocol.CreateSessionRequest, complete operation.Reply[sessions.Info]) error {
+	draft, err := s.sessionDraft(ctx, in)
+	if err != nil {
+		return err
+	}
+	return wireSessionErr(s.sessions.Create(ctx, draft, complete))
+}
+
+func (s *Handler) sessionDraft(ctx context.Context, in protocol.CreateSessionRequest) (session.Draft, error) {
 	project, err := wireIdentity("projectId", in.ProjectID, identity.ParseOptionalProject)
 	if err != nil {
-		return err
+		return session.Draft{}, err
 	}
-	return wireSessionErr(s.sessions.Create(ctx, in.Title, s.sessionWorkspacePath(in.Workspace), project, complete))
+	bound, err := s.sessionWorkspace(ctx, in.WorkspaceID, in.Isolated)
+	if err != nil {
+		return session.Draft{}, err
+	}
+	return session.Draft{Title: in.Title, Workspace: bound, Project: project, Isolated: in.Isolated}, nil
 }
 
-func (s *Handler) DeleteSession(ctx context.Context, id string) error {
-	var deleted struct{}
-	return s.deleteSession(ctx, id, operation.DirectReply(&deleted))
+func (s *Handler) DeleteSession(ctx context.Context, in protocol.DeleteSessionRequest) (*protocol.Removed, error) {
+	var saved sessions.Removal
+	if err := s.deleteSession(ctx, in, operation.DirectReply(&saved)); err != nil {
+		return nil, err
+	}
+	return presentRemoval(saved), nil
 }
 
-func (s *Handler) deleteSession(ctx context.Context, id string, complete operation.Reply[struct{}]) error {
-	sessionID, err := sessionParameter(id)
+func presentRemoval(saved sessions.Removal) *protocol.Removed {
+	return &protocol.Removed{ID: saved.ID.String(), RemovedAt: saved.RemovedAt}
+}
+
+func (s *Handler) deleteSession(ctx context.Context, in protocol.DeleteSessionRequest, complete operation.Reply[sessions.Removal]) error {
+	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return err
 	}
-	return wireSessionMutationErr(s.sessions.DeleteSession(ctx, sessionID, complete), sessionID)
+	if in.Version == "" || in.HistoryID == "" {
+		return protocol.ErrInvalidParams
+	}
+	target := sessions.DeleteTarget{SessionID: id, HistoryID: in.HistoryID, Version: in.Version}
+	if in.ExpectedLatestRootID != nil {
+		target.LatestRootID, err = wireIdentity("expectedLatestRootId", *in.ExpectedLatestRootID, identity.ParseRun)
+		if err != nil {
+			return err
+		}
+	}
+	err = s.sessions.DeleteSession(ctx, target, complete)
+	if errors.Is(err, sessions.ErrMaintenancePending) {
+		return protocol.ErrMaintenancePending
+	}
+	if errors.Is(err, sessions.ErrHistoryChanged) {
+		return protocol.ErrHistoryChanged
+	}
+	return wireSessionMutationErr(err, id)
 }
 
 func (s *Handler) commitDeleteSession(ctx context.Context, in protocol.DeleteSessionRequest, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.deleteSession(ctx, in.SessionID, outcome.acknowledgement()))
+	reply := atomicReply(outcome.complete, func(saved sessions.Removal) ([]byte, error) {
+		return encodeAtomicResult(outcome.method, presentRemoval(saved))
+	})
+	return outcome.settleRefusal(ctx, s.deleteSession(ctx, in, reply))
 }
 
 func (s *Handler) UpdateSession(ctx context.Context, in protocol.UpdateSessionRequest) (*protocol.Session, error) {
-	return completeSessionView(func(complete operation.Reply[sessions.View]) error {
+	return completeSessionView(func(complete operation.Reply[sessions.CatalogEntry]) error {
 		return s.updateSession(ctx, in, complete)
 	})
+}
+
+func presentDefaults(value session.Defaults) protocol.SessionDefaults {
+	defaults := protocol.SessionDefaults{Version: value.Version, MaxModelCalls: value.MaxModelCalls}
+	if choice := value.Selection; choice.Configured() {
+		defaults.Model = &protocol.SessionModel{Provider: choice.Provider(), Model: choice.Model(), ReasoningEffort: choice.ReasoningEffort()}
+	}
+	return defaults
+}
+
+func (s *Handler) commitSessionDefaults(ctx context.Context, in protocol.SetSessionDefaultsRequest, outcome atomicOutcome) error {
+	id, err := sessionParameter(in.SessionID)
+	if err != nil {
+		return outcome.settleRefusal(ctx, err)
+	}
+	var choice *flamemodel.Selection
+	if model, present := in.Model.Get(); present {
+		choice = new(flamemodel.Selection)
+		if model != nil {
+			selected, err := flamemodel.NewWithReasoningEffort(model.Provider, model.Model, model.ReasoningEffort)
+			if err != nil || !selected.Configured() {
+				return outcome.settleRefusal(ctx, protocol.ErrInvalidParams)
+			}
+			choice = &selected
+		}
+	}
+	var limit *int64
+	if value, present := in.MaxModelCalls.Get(); present {
+		if value == nil {
+			limit = new(int64)
+		} else {
+			if *value <= 0 {
+				return outcome.settleRefusal(ctx, protocol.ErrInvalidParams)
+			}
+			limit = value
+		}
+	}
+	reply := atomicReply(outcome.complete, func(saved session.Defaults) ([]byte, error) {
+		value := presentDefaults(saved)
+		return encodeAtomicResult(outcome.method, &value)
+	})
+	err = s.sessions.SetDefaults(ctx, id, in.Version, choice, limit, reply)
+	if errors.Is(err, session.ErrInvalid) {
+		return outcome.settleRefusal(ctx, protocol.ErrInvalidParams)
+	}
+	return outcome.settleRefusal(ctx, wireSessionMutationErr(err, id))
+}
+
+func (s *Handler) commitFavorite(ctx context.Context, in protocol.SetFavoriteRequest, outcome atomicOutcome) error {
+	id, err := sessionParameter(in.SessionID)
+	if err != nil {
+		return outcome.settleRefusal(ctx, err)
+	}
+	reply := atomicReply(outcome.complete, func(saved sessions.Preferences) ([]byte, error) {
+		preferences := protocol.Preferences(saved)
+		return encodeAtomicResult(outcome.method, &preferences)
+	})
+	err = s.sessions.SetFavorite(ctx, id, sessions.Preferences(in.Preferences), reply)
+	return outcome.settleRefusal(ctx, wireSessionMutationErr(err, id))
 }
 
 func (s *Handler) commitUpdateSession(ctx context.Context, in protocol.UpdateSessionRequest, outcome atomicOutcome) error {
 	return outcome.settleRefusal(ctx, s.updateSession(ctx, in, outcome.sessionView()))
 }
 
-func (s *Handler) updateSession(ctx context.Context, in protocol.UpdateSessionRequest, complete operation.Reply[sessions.View]) error {
+func (s *Handler) updateSession(ctx context.Context, in protocol.UpdateSessionRequest, complete operation.Reply[sessions.CatalogEntry]) error {
 	sessionID, parseErr := sessionParameter(in.SessionID)
 	if parseErr != nil {
 		return parseErr
 	}
-	var cwd *string
-	if in.Workspace != nil {
-		path := in.Workspace.Path
-		cwd = &path
+	patch := sessions.Patch{Title: in.Title, Version: in.Version, Isolated: in.Isolated}
+	if in.Isolated != nil && *in.Isolated && !s.features.isolation {
+		return protocol.ErrIsolationUnavailable
 	}
-	project, err := sessionProjectChange(in.Project)
-	if err != nil {
-		return err
+	if id, present := in.WorkspaceID.Get(); present {
+		var bound session.Workspace
+		if id != nil {
+			if *id == "" {
+				return protocol.ErrInvalidParams
+			}
+			observed, err := s.sessionWorkspace(ctx, *id, false)
+			if err != nil {
+				return err
+			}
+			bound = observed
+		}
+		patch.Workspace = &bound
 	}
-	err = s.sessions.Update(ctx, sessionID, sessions.Patch{
-		Title: in.Title,
-		ModelSelection: flamemodel.Patch{
-			Provider: in.Provider, Model: in.Model, ReasoningEffort: in.ReasoningEffort,
-		},
-		WorkspacePath:    cwd,
-		Project:          project,
-		Favorite:         in.Favorite,
-		Isolated:         in.Isolated,
-		ExpectedRevision: in.ExpectedRevision,
-	}, complete)
+	if id, present := in.ProjectID.Get(); present {
+		var project identity.ProjectID
+		if id != nil {
+			parsed, err := wireIdentity("projectId", *id, identity.ParseProject)
+			if err != nil {
+				return err
+			}
+			project = parsed
+		}
+		patch.Project = &project
+	}
+	if patch.Title == nil && patch.Workspace == nil && patch.Project == nil && patch.Isolated == nil {
+		return protocol.ErrInvalidParams
+	}
+	err := s.sessions.Update(ctx, sessionID, patch, complete)
+	if errors.Is(err, rundomain.ErrSessionBusy) {
+		return protocol.ErrBindingLocked
+	}
 	return wireSessionMutationErr(err, sessionID)
 }
 
-// Clearing is an explicit change so an absent field and leaving a Project cannot
-// share one wire value.
-func sessionProjectChange(change *protocol.SessionProjectChange) (*identity.ProjectID, error) {
-	if change == nil {
-		return nil, nil
+func (s *Handler) sessionWorkspace(ctx context.Context, id string, isolated bool) (session.Workspace, error) {
+	if isolated && !s.features.isolation {
+		return session.Workspace{}, protocol.ErrIsolationUnavailable
 	}
-	if change.Type == protocol.SessionProjectClear {
-		return new(identity.ProjectID{}), nil
-	}
-	id, err := wireIdentity("project.projectId", change.ProjectID, identity.ParseProject)
+	bound, err := s.workspaceDiscovery.Require(ctx, id)
 	if err != nil {
-		return nil, err
+		if errors.Is(wireWorkspaceError(err), protocol.ErrPathForbidden) {
+			return session.Workspace{}, protocol.ErrWorkspaceUnavailable
+		}
+		return session.Workspace{}, wireWorkspaceError(err)
 	}
-	return &id, nil
+	return bound, nil
 }
 
-func completeSessionView(command func(operation.Reply[sessions.View]) error) (*protocol.Session, error) {
-	var view sessions.View
+func completeSessionView(command func(operation.Reply[sessions.CatalogEntry]) error) (*protocol.Session, error) {
+	var view sessions.CatalogEntry
 	if err := command(operation.DirectReply(&view)); err != nil {
 		return nil, err
 	}
@@ -291,50 +346,24 @@ func wireSessionMutationErr(err error, sessionID identity.SessionID) error {
 	return wireSessionErr(err)
 }
 
-func presentSession(view sessions.View) protocol.Session {
-	var outcome *protocol.SessionRootOutcome
-	if last := view.LastRootOutcome; last != nil {
-		outcome = &protocol.SessionRootOutcome{
-			RunID: last.RunID.String(), Type: last.Type, FinishedAt: last.FinishedAt,
-		}
-	}
-	var failures []protocol.SessionChildFailure
-	for _, failure := range view.ChildFailures {
-		failures = append(failures, protocol.SessionChildFailure{
-			SessionRootOutcome: protocol.SessionRootOutcome{
-				RunID: failure.RunID.String(), Type: failure.Type, FinishedAt: failure.FinishedAt,
-			},
-			RootRunID: failure.RootRunID.String(),
-			TaskLabel: failure.TaskLabel,
-		})
-	}
+func presentSession(entry sessions.CatalogEntry) protocol.Session {
+	value := entry.Session
 	return protocol.Session{
-		ID:              view.ID.String(),
-		Title:           view.Title,
-		Workspace:       presentWorkspaceInfo(view.Workspace),
-		ProjectID:       view.Project.String(),
-		Provider:        view.Provider,
-		Model:           view.Model,
-		ReasoningEffort: view.ReasoningEffort,
-		Status:          presentSessionStatus(view.Activity),
-		LastRootOutcome: outcome,
-		ChildFailures:   failures,
-		CreatedAt:       view.CreatedAt,
-		UpdatedAt:       view.UpdatedAt,
-		LastActivityAt:  view.LastActivityAt,
-		Favorite:        view.Favorite,
-		Isolated:        view.Isolated,
-		Revision:        view.Revision,
+		ID: value.ID().String(), HistoryID: entry.HistoryID, Version: entry.Version(), Title: value.Title(),
+		WorkspaceID: value.Workspace().ID(), ProjectID: value.Project().String(), Isolated: value.Isolated(),
+		CreatedAt: value.CreatedAt(), UpdatedAt: value.UpdatedAt(), LastActivityAt: entry.LastActivityAt,
 	}
 }
 
-func presentSessionStatus(activity sessions.Activity) protocol.SessionStatus {
-	switch activity {
-	case sessions.ActivityRunning:
-		return protocol.SessionStatusRunning
-	case sessions.ActivityWaiting:
-		return protocol.SessionStatusWaiting
-	default:
-		return protocol.SessionStatusIdle
+func presentCard(entry sessions.CatalogEntry) protocol.SessionCard {
+	card := protocol.SessionCard{Session: presentSession(entry), Favorite: entry.Preferences.Favorite, Activity: protocol.SessionStatus(entry.Activity), HasFailedChild: entry.HasFailedChild}
+	if active := entry.ActiveRoot; active != nil {
+		card.ActiveRootID = active.ID().String()
+		card.OpenRequests = active.RequiredCount
 	}
+	if last := entry.LastRoot; last != nil {
+		card.LastRootID = last.ID().String()
+		card.LastRootOutcome = new(presentOutcome(last.Run))
+	}
+	return card
 }

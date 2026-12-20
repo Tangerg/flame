@@ -1,9 +1,22 @@
 {
+  "sessionId": "ses_01",
+  "historyId": "hist_01",
   "id": "item_15",
   "runId": "run_01",
-  "status": "completed",
+  "ordinal": "5",
+  "revision": "1",
+  "kind": "assistant",
+  "state": "settled",
   "createdAt": "2026-07-07T10:00:05Z",
-  "type": "agentMessage",
-  "phase": "finalAnswer",
-  "content": [{ "type": "text", "text": "The config is already valid." }]
+  "finishedAt": "2026-07-07T10:00:05Z",
+  "body": {
+    "type": "message",
+    "phase": "final",
+    "blocks": [
+      {
+        "kind": "text",
+        "text": "The config is already valid."
+      }
+    ]
+  }
 }

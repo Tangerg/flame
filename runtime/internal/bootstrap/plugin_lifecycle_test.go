@@ -77,7 +77,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	}
 	release := protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest}
 	staleConfiguration := fixture.invoke(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: strings.Repeat("0", 64)}, "configure-other-release")
-	if !errors.Is(staleConfiguration.Failure, protocol.ErrPluginStale) {
+	if !errors.Is(staleConfiguration.Failure, protocol.ErrSourceChanged) {
 		t.Fatalf("stale configuration: %v", staleConfiguration.Failure)
 	}
 	unboundConfiguration := fixture.invoke(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID}, "configure-unbound-release")
@@ -98,15 +98,15 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	if len(discovered.Skills) != 1 || discovered.Skills[0].Scope != protocol.SkillScopeInstallation || discovered.Skills[0].Installation == nil || discovered.Skills[0].Installation.InstallationID != installed.ID {
 		t.Fatalf("package skill provenance: %+v", discovered)
 	}
-	selected := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "action-session").(*protocol.Session)
+	selected := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "action-session").(*protocol.SessionInfo)
 	ctx := protocolLifecycleContext(t.Context())
-	started, events, err := fixture.api.StartRun(ctx, protocol.StartRunRequest{SessionID: selected.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Park with the exact package dependencies."}}})
+	started, events, err := fixture.api.startObserved(ctx, selected.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Park with the exact package dependencies."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "plugin dependency wait")
-	waiting, err := fixture.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || waiting.Status != protocol.RunStatusWaiting {
+	awaitBoundary(t, events, "plugin dependency wait")
+	waiting, err := fixture.api.GetRun(ctx, getRunRequest(t, fixture.api, started.RunID))
+	if err != nil || waiting.Run.Status != protocol.RunStatusWaiting {
 		t.Fatalf("waiting package run: %+v, %v", waiting, err)
 	}
 	if err = os.WriteFile(filepath.Join(source, "notes.txt"), []byte("next release"), 0600); err != nil {

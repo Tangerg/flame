@@ -16,7 +16,7 @@ func (m Message) ValidateAttachmentContent(attachments []protocol.InputBlock) er
 	}
 	for i, attachment := range m.Attachments {
 		block := attachments[i]
-		if block.Type != attachment.Kind || (block.Type == protocol.ContentBlockImage && block.Mime != attachment.MimeType) {
+		if block.Kind != attachment.Kind {
 			return fmt.Errorf("%w: attachment %d does not match message", ErrCommandInputUnavailable, i+1)
 		}
 		if err := protocol.ValidateWireTree(block); err != nil {
@@ -32,7 +32,7 @@ func (m Message) InputWithAttachments(attachments []protocol.InputBlock) ([]prot
 	}
 	input := make([]protocol.InputBlock, 0, 1+len(attachments))
 	if m.HasTextInput() {
-		input = append(input, protocol.InputBlock{Type: protocol.ContentBlockText, Text: m.Text})
+		input = append(input, protocol.InputBlock{Kind: protocol.InputText, Text: m.Text})
 	}
 	return append(input, attachments...), nil
 }

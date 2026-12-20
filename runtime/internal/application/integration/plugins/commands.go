@@ -20,7 +20,7 @@ import (
 
 type CommandStore interface {
 	Get(context.Context, string) (*plugin.Command, bool, error)
-	Save(context.Context, *plugin.Command) error
+	Save(context.Context, *plugin.Command, operation.Reply[struct{}]) error
 }
 
 type Commands struct {
@@ -45,7 +45,6 @@ func (c *Commands) Get(ctx context.Context, id string) (*plugin.Command, error) 
 		return nil, plugin.ErrCommandUnconfirmed
 	case plugin.CommandRetired:
 		return nil, plugin.ErrCommandRetired
-	case plugin.CommandDispatched, plugin.CommandObserved:
 	}
 	return command, nil
 }
@@ -81,7 +80,7 @@ func (c *Commands) authorized(ctx context.Context, id string) (*plugin.Command, 
 	return command, nil
 }
 
-func (c *Commands) Retire(ctx context.Context, id string) error {
+func (c *Commands) Retire(ctx context.Context, id string, receipt operation.Reply[struct{}]) error {
 	return c.admission.Admit(ctx, func(ctx context.Context) error {
 		command, err := c.authorized(ctx, id)
 		if errors.Is(err, plugin.ErrNotFound) {
@@ -89,7 +88,7 @@ func (c *Commands) Retire(ctx context.Context, id string) error {
 			if err != nil {
 				return err
 			}
-			return c.store.Save(ctx, command)
+			return c.store.Save(ctx, command, receipt)
 		}
 		if err != nil {
 			return err
@@ -97,7 +96,7 @@ func (c *Commands) Retire(ctx context.Context, id string) error {
 		if err := command.Retire(); err != nil {
 			return err
 		}
-		return c.store.Save(ctx, command)
+		return c.store.Save(ctx, command, receipt)
 	})
 }
 
@@ -166,7 +165,7 @@ func (c *Commands) Bind(ctx context.Context, id, method string, input framevalue
 		if err != nil {
 			return err
 		}
-		return c.store.Save(ctx, command)
+		return c.store.Save(ctx, command, operation.DirectReply(new(struct{})))
 	})
 	return command, err
 }
@@ -189,7 +188,7 @@ func (c *Commands) Dispatch(ctx context.Context, id string, admit func(context.C
 			return err
 		}
 		dispatched = command
-		return c.store.Save(ctx, command)
+		return c.store.Save(ctx, command, operation.DirectReply(new(struct{})))
 	})
 	if err != nil {
 		return plugin.CommandBinding{}, err
@@ -197,7 +196,7 @@ func (c *Commands) Dispatch(ctx context.Context, id string, admit func(context.C
 	return dispatched.Snapshot(), nil
 }
 
-func (c *Commands) Observe(ctx context.Context, id string) error {
+func (c *Commands) Observe(ctx context.Context, id string, outcome plugin.CommandPhase) error {
 	return c.admission.Admit(ctx, func(ctx context.Context) error {
 		command, found, err := c.store.Get(ctx, id)
 		if err != nil {
@@ -206,9 +205,9 @@ func (c *Commands) Observe(ctx context.Context, id string) error {
 		if !found {
 			return plugin.ErrNotFound
 		}
-		if err := command.Observe(); err != nil {
+		if err := command.Observe(outcome); err != nil {
 			return err
 		}
-		return c.store.Save(ctx, command)
+		return c.store.Save(ctx, command, operation.DirectReply(new(struct{})))
 	})
 }

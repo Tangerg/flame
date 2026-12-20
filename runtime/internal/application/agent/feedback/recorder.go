@@ -57,7 +57,7 @@ func (r *Recorder) Record(ctx context.Context, in Command) error {
 
 func (r *Recorder) Prepare(ctx context.Context, in Command) (func(context.Context) error, error) {
 	if operation.Identity(ctx) == "" {
-		ctx = operation.Bind(ctx, "feedback.create", "")
+		ctx = operation.Bind(ctx, "feedback.record", "")
 	}
 	source, content, err := r.source.PrepareFeedback(ctx, in.draft())
 	if err != nil {

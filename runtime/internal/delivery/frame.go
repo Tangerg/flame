@@ -19,11 +19,13 @@ func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation,
 	if !found || method.Meta.Operation == OperationExtension || (emit != nil) != (method.Meta.Kind == KindStream) {
 		return framevalue.JSON{}, frame.ErrContractMismatch
 	}
-	parameters, meta, err := protocol.SplitRequestMeta(invocation.Input().Bytes())
+	parameters, options, err := protocol.SplitRequest(invocation.Input().Bytes())
 	if err != nil {
 		return framevalue.JSON{}, refusal(protocol.ProjectError(err))
 	}
-	options := protocol.CallMetadata{RequestMeta: meta}
+	if options.IdempotencyKey != "" {
+		return framevalue.JSON{}, frame.ErrContractMismatch
+	}
 	if invocation.Kind() == frame.Command && method.Meta.Idempotency.Replays() {
 		options.IdempotencyKey = invocation.CommandID()
 	}

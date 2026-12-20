@@ -17,6 +17,11 @@ func (r Replacement) Expected() Item { return r.expected }
 
 func (r Replacement) State() Item { return r.state }
 
+func (r Replacement) WithdrawsQuestion() bool {
+	return r.expected.Kind() == QuestionItem && r.expected.decision.By == "" &&
+		r.state.decision.By != "" && r.state.decision.By != ResolutionOwnerUser
+}
+
 func (r Replacement) ToolResult() *ToolResultBlob {
 	if r.toolResult == nil {
 		return nil

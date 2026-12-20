@@ -33,6 +33,7 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 			title       TEXT    NOT NULL DEFAULT '',
 			instructions      TEXT    NOT NULL,
 			cwd         TEXT    NOT NULL DEFAULT '',
+            workspace_id TEXT NOT NULL DEFAULT '' CHECK((cwd='')=(workspace_id='')),
 			project_id  TEXT    NOT NULL DEFAULT '',
 			provider    TEXT    NOT NULL DEFAULT '',
 			model       TEXT    NOT NULL DEFAULT '',
@@ -57,24 +58,25 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 			schedule_id TEXT    NOT NULL,
 			title       TEXT    NOT NULL DEFAULT '',
 			instructions      TEXT    NOT NULL,
-			cwd         TEXT    NOT NULL DEFAULT '',
+			workspace_id TEXT NOT NULL DEFAULT '',
 			project_id  TEXT    NOT NULL DEFAULT '',
 			provider    TEXT    NOT NULL DEFAULT '',
 			model       TEXT    NOT NULL DEFAULT '',
 			reasoning_effort TEXT NOT NULL DEFAULT '',
 			due_at      INTEGER NOT NULL,
 			fired_at    INTEGER NOT NULL,
-			session_id  TEXT    NOT NULL UNIQUE,
-			run_id      TEXT    NOT NULL UNIQUE,
+			session_id  TEXT    UNIQUE,
+			run_id      TEXT    UNIQUE,
 			invocation_json TEXT NOT NULL CHECK(json_valid(invocation_json)),
 			state       TEXT    NOT NULL CHECK(state IN ('%s', '%s', '%s')),
 			refusal     TEXT,
 			CHECK ((state = '%s') = (refusal IS NOT NULL)),
+            CHECK ((state = '%s') = (session_id IS NOT NULL) AND (session_id IS NULL)=(run_id IS NULL)),
 			PRIMARY KEY(schedule_id, due_at)
-		)`, firingPending, firingAccepted, firingRefused, firingRefused),
+		)`, firingPending, firingAccepted, firingRefused, firingRefused, firingAccepted),
 		`CREATE TRIGGER IF NOT EXISTS immutable_schedule_invocation BEFORE UPDATE OF invocation_json ON schedule_firings
 		 BEGIN SELECT RAISE(ABORT,'captured invocation is immutable'); END`,
-		`CREATE TRIGGER IF NOT EXISTS immutable_manual_request BEFORE UPDATE OF run_id,captured_request_json ON manual_firings
+		`CREATE TRIGGER IF NOT EXISTS immutable_manual_request BEFORE UPDATE OF captured_request_json ON manual_firings
 		 BEGIN SELECT RAISE(ABORT,'captured request is immutable'); END`,
 		`CREATE INDEX IF NOT EXISTS idx_pending_commands ON commands(id) WHERE reply IS NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_schedule_firings_pending

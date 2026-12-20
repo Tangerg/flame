@@ -83,16 +83,20 @@ type worktreeMutationGate interface {
 	AcquireWorkingTreeRemoval(string) (func(), bool, error)
 }
 
+type boundWorkspaceReader interface {
+	BoundWorkspacePaths(context.Context) ([]string, error)
+}
+
 type TaskWorktrees struct {
 	scope         *Scope
 	backend       taskWorktreeBackend
 	gate          worktreeMutationGate
-	sessions      sessionUsageReader
+	sessions      boundWorkspaceReader
 	forkPending   func(context.Context, string) (bool, error)
 	invalidations invalidation.Publish
 }
 
-func NewTaskWorktrees(scope *Scope, backend taskWorktreeBackend, gate worktreeMutationGate, sessions sessionUsageReader, forkPending func(context.Context, string) (bool, error), invalidations invalidation.Publish) *TaskWorktrees {
+func NewTaskWorktrees(scope *Scope, backend taskWorktreeBackend, gate worktreeMutationGate, sessions boundWorkspaceReader, forkPending func(context.Context, string) (bool, error), invalidations invalidation.Publish) *TaskWorktrees {
 	return &TaskWorktrees{scope: scope, backend: backend, gate: gate, sessions: sessions, forkPending: forkPending, invalidations: invalidations}
 }
 
@@ -185,12 +189,12 @@ func (w *TaskWorktrees) Release(ctx context.Context, id string, complete operati
 	if err != nil {
 		return err
 	}
-	usage, err := w.sessions.WorkspaceUsage(ctx)
+	paths, err := w.sessions.BoundWorkspacePaths(ctx)
 	if err != nil {
 		return err
 	}
-	for _, value := range usage {
-		affected, err := w.scope.paths.RemovalAffectsDirectory(path, value.Workspace.Path())
+	for _, address := range paths {
+		affected, err := w.scope.paths.RemovalAffectsDirectory(path, address)
 		if err != nil {
 			return err
 		}

@@ -28,7 +28,10 @@ type Store interface {
 	Get(ctx context.Context, id identity.SessionID) (session.Session, error)
 	Insert(ctx context.Context, value session.Session) error
 	Save(ctx context.Context, replacement session.Replacement) error
-	SaveCatalogEntry(ctx context.Context, replacement session.Replacement) (CatalogEntry, error)
+	SetDefaults(context.Context, identity.SessionID, session.Defaults) (session.Defaults, error)
+	SetFavorite(context.Context, identity.SessionID, Preferences) (Preferences, error)
+	CheckBinding(context.Context, identity.SessionID) error
+	SaveCatalogEntry(ctx context.Context, replacement session.Replacement, historyID string) (CatalogEntry, error)
 }
 
 type projectReader interface {
@@ -74,8 +77,9 @@ type sessionSnapshots interface {
 	ReadForkMaterial(ctx context.Context, sessionID identity.SessionID) (ForkMaterial, error)
 }
 
-type MaterialSnapshotReader interface {
-	ReadMaterialSnapshot(ctx context.Context, sessionID identity.SessionID, window ItemWindow) (MaterialSnapshot, error)
+type MaterialReader interface {
+	ReadInfo(context.Context, identity.SessionID) (Info, error)
+	ReadInputs(context.Context, InputQuery) ([]InputRecord, error)
 }
 
 type transientState interface {
@@ -142,7 +146,7 @@ type Coordinator struct {
 	runs                  RunStore
 	plan                  PlanServices
 	snapshots             sessionSnapshots
-	materialSnapshots     MaterialSnapshotReader
+	material              MaterialReader
 	writes                WriteSets
 	transientState        transientState
 	executionReleaser     executionReleaser
@@ -174,7 +178,7 @@ type Dependencies struct {
 	Runs                  RunStore
 	Plan                  PlanServices
 	Snapshots             sessionSnapshots
-	MaterialSnapshots     MaterialSnapshotReader
+	Material              MaterialReader
 	Writes                WriteSets
 	TransientState        transientState
 	ExecutionReleaser     executionReleaser
@@ -211,7 +215,7 @@ func New(deps Dependencies) (*Coordinator, error) {
 		{"transcript store", deps.Transcript},
 		{"run store", deps.Runs},
 		{"snapshot reader", deps.Snapshots},
-		{"material snapshot reader", deps.MaterialSnapshots},
+		{"session views", deps.Material},
 		{"write sets", deps.Writes},
 		{"session transient state", deps.TransientState},
 		{"execution releaser", deps.ExecutionReleaser},
@@ -243,7 +247,7 @@ func New(deps Dependencies) (*Coordinator, error) {
 		runs:                  deps.Runs,
 		plan:                  deps.Plan,
 		snapshots:             deps.Snapshots,
-		materialSnapshots:     deps.MaterialSnapshots,
+		material:              deps.Material,
 		writes:                deps.Writes,
 		transientState:        deps.TransientState,
 		executionReleaser:     deps.ExecutionReleaser,

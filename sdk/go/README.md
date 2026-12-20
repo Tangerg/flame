@@ -69,6 +69,12 @@ effective mode and refresh on `protocol.TopicApprovalsChanged`.
   `protocol.DecodeRPCFailure` exposes the public problem and recorded outcome.
   Use a registered kind for `protocol.NewFailure` and pass local causes as
   diagnostics.
+- `WatchSession` returns the initial view or accepted position and a stream
+  of changes. Apply a complete replacement before saving the new cursor.
+  On a reloadable reset, subscribe again without `After`. On deletion,
+  discard the local view and its position.
+- `GetModelRole` returns the selection version that `SetModelRole` requires.
+  A nil `Model` clears a role and advances the version.
 - Follow the cursor on a page. A `protocol.List[T]` is complete. For file
   reads, continue from the actual served coordinates. For a visual diff keep
   the manifest, patch, baseline and truncation from the same response.

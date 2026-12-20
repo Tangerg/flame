@@ -45,17 +45,23 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 	writeHookSource(t, cfg.userHome, `{"hooks":[`+initializationRule+`,`+refusalRule+`]}`)
 	runtime := poMCPOpen(t, cfg)
 	activateHookProvider(t, runtime.api)
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Session startup hooks"}, "create-hook-session").(*protocol.Session)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Session startup hooks"}, "create-hook-session").(*protocol.SessionInfo)
 	start := func(key, prompt string) protocol.OperationResult {
-		return runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-			SessionID: session.ID,
-			Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: prompt}},
-		}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		watch := observeBefore(t, t.Context(), runtime.api, session.ID)
+		result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
+			Target: existingTarget(&watch.view.Info),
+			Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: prompt}},
+		}, protocol.CallMetadata{IdempotencyKey: key})
+		if result.Failure == nil {
+			watch.rootID = result.Value.(*protocol.Started).RunID
+			awaitBoundary(t, watch, "admitted model input")
+		}
+		return result
 	}
 	if rejected := start("refused-opening", "The original prompt"); !strings.Contains(fmt.Sprint(errors.Unwrap(rejected.Failure)), refusal) {
 		t.Fatalf("first opening did not reach the prompt hook: %v", rejected.Failure)
 	}
-	page := runtime.must(delivery.RunsList, protocol.ListRunsRequest{SessionID: session.ID}, "").(*protocol.Page[protocol.RunRef])
+	page := runtime.must(delivery.RunsList, protocol.ListRunsRequest{SessionID: session.ID}, "").(*protocol.Page[protocol.Run])
 	if len(page.Data) != 0 {
 		t.Fatalf("a rejected prompt opened a Run: %+v", page.Data)
 	}
@@ -76,11 +82,7 @@ func admittedModelInput(t *testing.T, result protocol.OperationResult, inputs <-
 	if result.Failure != nil {
 		t.Fatal(result.Failure)
 	}
-	for _, err := range result.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+
 	select {
 	case called := <-inputs:
 		return called

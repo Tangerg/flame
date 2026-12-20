@@ -15,6 +15,6 @@ export function requiredParams<P>(key: string, params: unknown): P {
   return params as P;
 }
 
-export function pageData<T>(request: Promise<{ data: T[] }>): Promise<T[]> {
-  return request.then((page) => page.data);
+export function pageData<T>(request: Promise<{ items: T[] }>): Promise<T[]> {
+  return request.then((page) => page.items);
 }

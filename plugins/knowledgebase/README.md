@@ -68,7 +68,7 @@ together. Changing the embedding provider, model or endpoint can yield
 revision from its stored content. Source reads remain available.
 
 Add `knowledgebase-context` to the ordered `flame.model-context.v3` composition
-using `plugins.setComposition` to enable automatic retrieval. Interaction calls
+using `bindings.compose` to enable automatic retrieval. Interaction calls
 use the last 4,096 code points of the original user message to retrieve four
 chunks. Runtime labels the material as untrusted reference data. Utility and
 independent calls perform no retrieval.

@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
 
-const protocolVersionMember = "protocolVersion"
+const protocolVersionMember = "revision"
 
 func writeSamples(source, destination string) error {
 	artifact, err := syncSampleVersion(filepath.Join(source, "session.artifact.json"), "version", jsontext.Value(strconv.Itoa(protocol.SessionArtifactVersion)))
@@ -35,7 +35,7 @@ func writeSamples(source, destination string) error {
 	for _, sample := range samples {
 		path := filepath.Join(source, sample.File)
 		var encoded []byte
-		if _, versioned := protocol.WireFieldNamed(sample.Type, protocolVersionMember); versioned {
+		if sample.File == "method.discover.resp.json" {
 			encoded, err = syncSampleVersion(path, protocolVersionMember, jsontext.Value(wiregen.Literal(protocol.Version)))
 		} else {
 			encoded, err = os.ReadFile(path)

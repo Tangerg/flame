@@ -25,7 +25,10 @@ function testDeadline(
   timeoutMilliseconds = defaultTestDeadlineMilliseconds,
 ): { promise: Promise<never>; release: () => void } {
   const { promise, reject } = Promise.withResolvers<never>();
-  const timer = setTimeout(() => reject(new Error(`timed out waiting for ${detail}`)), timeoutMilliseconds);
+  const timer = setTimeout(
+    () => reject(new Error(`timed out waiting for ${detail}`)),
+    timeoutMilliseconds,
+  );
   return { promise, release: () => clearTimeout(timer) };
 }
 
@@ -50,7 +53,7 @@ export async function waitUntilReady(
   const signal = AbortSignal.timeout(Math.max(0, readyBefore - Date.now()));
   while (Date.now() < readyBefore) {
     try {
-      const response = await fetch(`${baseUrl}/v2/health/ready`, { signal });
+      const response = await fetch(`${baseUrl}/health/ready`, { signal });
       await response.arrayBuffer();
       if (response.ok) return;
       if (response.status !== runtimeNotReadyStatus)
@@ -166,15 +169,15 @@ export async function readMCPDirectoryTarget(
   client: FlameClient,
   name: string,
 ): Promise<MCPDirectoryTarget> {
-  const { data } = await client.mcp.list();
-  const server = data.find(({ id }) => id.origin.type === "user" && id.name === name);
+  const { items } = await client.mcp.list();
+  const server = items.find(({ id }) => id.origin.type === "user" && id.name === name);
   if (!server?.revision) throw new Error(`No directory revision for MCP server ${name}`);
   return { server: server.id, expectedRevision: server.revision };
 }
 
 export async function deleteUserMCPServers(client: FlameClient, ...names: string[]) {
-  const { data } = await client.mcp.list();
-  for (const { id, revision } of data) {
+  const { items } = await client.mcp.list();
+  for (const { id, revision } of items) {
     if (id.origin.type === "user" && names.includes(id.name))
       await client.mcp.delete({ server: id, expectedRevision: revision });
   }
@@ -188,8 +191,8 @@ export function waitForUserMCPConnection(
   const matches = (id: MCPServerID) => id.origin.type === "user" && id.name === server;
   return observeRuntimeEvent(events, `MCP ${server} connection`, async (event) => {
     if (event.type !== "mcp.changed" || !event.servers?.some(matches)) return;
-    const { data } = await client.mcp.list();
-    return data.find(({ id, status }) => matches(id) && status.type === "connected");
+    const { items } = await client.mcp.list();
+    return items.find(({ id, status }) => matches(id) && status.type === "connected");
   });
 }
 

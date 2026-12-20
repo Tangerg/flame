@@ -1,7 +1,7 @@
-import { pluginContract } from "@flame/runtime-client";
+import { pluginContract, pluginSource } from "@flame/runtime-client";
 import { useEffect, useRef, useState } from "react";
 import {
-  type PluginCollaborator,
+  type Dependency,
   type PluginContribution,
   type PluginInstallation,
 } from "@flame/runtime-client/wire";
@@ -10,7 +10,7 @@ import { useT } from "@/lib/i18n/index";
 import { type PackageOperations } from "@/features/plugins/adapters/packages";
 type Read = {
   operations: PackageOperations;
-  bindings?: PluginCollaborator[];
+  bindings?: Dependency[];
   error?: string;
   pending: boolean;
 };
@@ -64,17 +64,21 @@ function RequirementBindings({
       pending: true,
     }));
     try {
-      const result = await operations.track(() =>
-        operations.resolveRequirements(
+      const result = await operations.track(async () =>
+        operations.resolve(
           {
-            installationId: installation.id,
-            digest: installation.selected.digest,
-            contribution: contribution.id,
+            kind: "requirements",
+            owner: await pluginSource({
+              installationId: installation.id,
+              digest: installation.selected.digest,
+              contribution: contribution.id,
+              contract: contribution.contract,
+            }),
           },
           signal,
         ),
       );
-      if (!signal.aborted) setRead({ operations, bindings: result.data, pending: false });
+      if (!signal.aborted) setRead({ operations, bindings: result.requirements, pending: false });
     } catch (error) {
       if (!signal.aborted)
         setRead((previous) => ({
@@ -122,10 +126,10 @@ function RequirementBindings({
                 )}
               </Metadata>
               {resolved ? (
-                resolved.bindings.length ? (
+                resolved.state === "satisfied" ? (
                   resolved.bindings.map((binding) => (
-                    <Metadata key={`${binding.installationId}/${binding.contribution}`}>
-                      {binding.installationId} · {binding.contribution} · {binding.digest}
+                    <Metadata key={`${binding.installationId}/${binding.contributionId}`}>
+                      {binding.installationId} · {binding.contributionId} · {binding.release}
                     </Metadata>
                   ))
                 ) : (

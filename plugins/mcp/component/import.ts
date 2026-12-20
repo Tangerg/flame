@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { parseJSON } from "@frame/sdk/json";
 import { validateWire } from "@flame/runtime-client/validation";
-import { MAXIMUM_MCP_HANDSHAKE_SECONDS, type MCPTransport } from "@flame/runtime-client/wire";
+import {
+  MAXIMUM_MCP_HANDSHAKE_SECONDS,
+  type MCPTransport,
+} from "@flame/runtime-client/wire";
 import { type MCPServerInput } from "./input";
 import { positiveHandshakeSeconds } from "./timeout";
 const envSchema = z
@@ -73,7 +76,11 @@ export type McpImportIssue =
   | { readonly kind: "transport"; readonly server: string }
   | { readonly kind: "command"; readonly server: string }
   | { readonly kind: "url"; readonly server: string }
-  | { readonly kind: "timeout"; readonly server: string; readonly maximum: number }
+  | {
+      readonly kind: "timeout";
+      readonly server: string;
+      readonly maximum: number;
+    }
   | { readonly kind: "empty" };
 
 export class McpImportError extends Error {
@@ -86,7 +93,7 @@ export class McpImportError extends Error {
 function transportOf(server: string, source: ParsedServer): MCPTransport {
   if (
     source.type !== undefined &&
-    validateWire("MCPTransport", source.type, "request").length
+    validateWire("MCPTransport", source.type).length
   ) {
     throw new McpImportError({ kind: "unsupportedTransport", server });
   }
@@ -120,13 +127,13 @@ export function parseMcpImport(text: string): MCPServerInput[] {
   const servers: MCPServerInput[] = [];
   for (const [name, s] of Object.entries(parsed.data.mcpServers)) {
     if (
-      validateWire("MCPServerID", { origin: { type: "user" }, name }, "request")
-        .length
+      validateWire("MCPServerID", { origin: { type: "user" }, name }).length
     ) {
       throw new McpImportError({ kind: "name", server: name });
     }
     const type = transportOf(name, s);
-    const handshakeSeconds = s.timeout === undefined ? 0 : positiveHandshakeSeconds(s.timeout);
+    const handshakeSeconds =
+      s.timeout === undefined ? 0 : positiveHandshakeSeconds(s.timeout);
     if (handshakeSeconds === undefined) {
       throw new McpImportError({
         kind: "timeout",

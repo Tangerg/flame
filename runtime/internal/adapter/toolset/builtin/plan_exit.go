@@ -8,18 +8,13 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
+
 	"github.com/samber/lo"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
-)
-
-const (
-	approveLabel = "Approve"
-	rejectLabel  = "Reject"
 )
 
 const exitDescription = "Ask the user to approve the plan and leave Plan mode.\n\n" +
@@ -81,15 +76,7 @@ func (e *exiter) request(ctx context.Context, args exitArgs) (runs.Interrupt, er
 	pending := runs.QuestionPrompt{
 		ToolName:  string(builtincontract.ExitPlanMode),
 		Arguments: arguments,
-		Fields: []transcript.QuestionField{{
-			Prompt: prompt,
-			Header: "Plan",
-			Kind:   questioncontract.Choice,
-			Options: []transcript.QuestionOption{
-				{Label: approveLabel, Description: "Approve this Plan and allow execution"},
-				{Label: rejectLabel, Description: "Keep Plan mode and revise the Plan"},
-			},
-		}},
+		Review:    &plan.Review{Proposal: committed.Snapshot(), Prompt: prompt},
 	}
 	if validateErr := pending.Validate(); validateErr != nil {
 		return nil, fmt.Errorf("%s: %w", builtincontract.ExitPlanMode, validateErr)
@@ -98,8 +85,19 @@ func (e *exiter) request(ctx context.Context, args exitArgs) (runs.Interrupt, er
 }
 
 func (e *exiter) render(ctx context.Context, args exitArgs, resolution run.InterruptResolution) (string, error) {
-	if selectedChoice(resolution.Question().Answers()) != approveLabel {
-		return "The user rejected the plan. The session stays in Plan mode: revise the plan with set_plan or keep investigating.", nil
+	decision := resolution.Question().Review()
+	if decision == nil {
+		return "", fmt.Errorf("%s: missing plan review", builtincontract.ExitPlanMode)
+	}
+	if decision.Verdict != plan.Approve {
+		outcome := "The user rejected the plan."
+		if decision.Verdict == plan.RequestChanges {
+			outcome = "The user requested changes to the plan."
+		}
+		if decision.Reason != "" {
+			outcome += " Reason: " + decision.Reason
+		}
+		return outcome + " The session stays in Plan mode: revise the plan with set_plan or keep investigating.", nil
 	}
 	sessionID := executionctx.SessionID(ctx)
 	if sessionID.IsZero() {
@@ -113,11 +111,4 @@ func (e *exiter) render(ctx context.Context, args exitArgs, resolution run.Inter
 		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the plan or Plan mode changed before the approval took effect", builtincontract.ExitPlanMode))
 	}
 	return fmt.Sprintf("The user approved the plan and Plan mode is off; approval mode is %s again. Carry out the plan.", restored), nil
-}
-
-func selectedChoice(answers [][]string) string {
-	if len(answers) == 0 || len(answers[0]) == 0 {
-		return ""
-	}
-	return answers[0][0]
 }

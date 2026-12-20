@@ -89,7 +89,7 @@ function InspectPoint({
     }));
     try {
       parseJSON(attributes);
-      const request = checkRequest("plugins.resolvePoint", {
+      const request = checkRequest("bindings.point", {
         contract: point.contract,
         target: { scope: metadata.scope, reference },
         attributes,
@@ -97,7 +97,7 @@ function InspectPoint({
       });
       const result = await operations.track(() => operations.resolvePoint(request, signal));
       if (!signal.aborted)
-        setRead({ operations, accepted: { request, bindings: result.data }, pending: false });
+        setRead({ operations, accepted: { request, bindings: result.items }, pending: false });
     } catch (error) {
       if (!signal.aborted)
         setRead((previous) => ({

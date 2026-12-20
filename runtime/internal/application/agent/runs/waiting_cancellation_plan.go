@@ -28,6 +28,7 @@ type waitingCancellationPlan struct {
 	waitingCancellationTree
 	items         map[identity.ItemID]transcript.Item
 	canceledTools []transcript.Item
+	withdrawn     []transcript.Item
 }
 
 func (c *Cancellations) planWaitingChildCancellation(ctx context.Context, runID identity.RunID) (waitingCancellationPlan, error) {

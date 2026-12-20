@@ -5,175 +5,169 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-17.1` · 125 methods
+Protocol `flame.rpc.1` · 133 methods
 
 ## Methods
 
-| method | operation | response | retry | run replay cursor | pagination | materializes | features | documented errors |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `runtime.discover` | query | unary | none | none | none | — | — | — |
-| `sessions.shells.list` | query | unary | none | none | none | — | — | `session_not_found` |
-| `sessions.shells.subscribe` | subscription | stream | none | none | none | — | — | `session_not_found`, `shell_not_found` |
-| `sessions.shells.stop` | command | unary | none | none | none | — | — | `session_not_found`, `shell_not_found` |
-| `sessions.shells.release` | command | unary | none | none | none | — | — | `session_not_found`, `shell_not_found`, `session_busy` |
-| `sessions.trajectory` | query | unary | none | none | cursor | `runs.list`, `items.list`, `modelInvocations.list`, `modelInvocations.endpoints` | `childRuns` | `session_not_found`, `capability_not_negotiated` |
-| `sessions.exportTrajectory` | query | unary | none | none | none | `sessions.get`, `runs.list`, `items.list`, `modelInvocations.list`, `plan.get` | `sessionExport` | `session_not_found`, `session_busy`, `export_too_large`, `capability_not_negotiated` |
-| `sessions.list` | query | unary | none | none | cursor | — | — | — |
-| `sessions.get` | query | unary | none | none | none | — | — | `session_not_found` |
-| `sessions.snapshot` | query | unary | none | none | none | `items.list`, `runs.list`, `interrupts.list`, `plan.get`, `goals.get` | `childRuns` | `session_not_found`, `capability_not_negotiated` |
-| `sessions.create` | command | unary | replayResponse | none | none | — | — | `plugin_unavailable`, `plugin_stale`, `workspace_unavailable`, `project_not_found` |
-| `sessions.update` | command | unary | replayResponse | none | none | — | `relocate`, `isolation` | `plugin_unavailable`, `plugin_stale`, `session_not_found`, `revision_conflict`, `workspace_unavailable`, `project_not_found`, `session_busy`, `capability_not_negotiated` |
-| `sessions.delete` | command | unary | replayResponse | none | none | — | — | `session_not_found` |
-| `sessions.fork.preview` | query | unary | none | none | none | — | `git` | `session_not_found`, `run_not_found`, `workspace_unavailable`, `revision_conflict`, `vcs_unavailable`, `capability_not_negotiated` |
-| `sessions.fork` | command | unary | requiredReplayResponse | none | none | — | `git` | `plugin_unavailable`, `plugin_stale`, `session_not_found`, `run_not_found`, `revision_conflict`, `session_busy`, `workspace_unavailable`, `vcs_unavailable`, `capability_not_negotiated` |
-| `sessions.rollback` | command | unary | requiredReplayResponse | none | none | — | `checkpoints` | `session_not_found`, `run_not_found`, `session_busy`, `revision_conflict`, `checkpoint_unavailable`, `checkpoint_conflict`, `capability_not_negotiated` |
-| `sessions.export` | query | unary | none | none | none | — | `sessionExport` | `plugin_unavailable`, `plugin_stale`, `session_not_found`, `session_busy`, `export_too_large`, `capability_not_negotiated` |
-| `sessions.import` | command | unary | replayResponse | none | none | — | `sessionExport` | `session_busy`, `export_too_large`, `workspace_unavailable`, `capability_not_negotiated` |
-| `projects.background.get` | query | unary | none | none | none | — | — | `project_not_found` |
-| `projects.background.setPolicy` | command | unary | replayResponse | none | none | — | — | `project_not_found`, `revision_conflict` |
-| `projects.list` | query | unary | none | none | cursor | — | — | — |
-| `projects.get` | query | unary | none | none | none | — | — | `project_not_found` |
-| `projects.create` | command | unary | replayResponse | none | none | — | — | — |
-| `projects.update` | command | unary | replayResponse | none | none | — | — | `project_not_found`, `revision_conflict` |
-| `modelInvocations.endpoints` | query | unary | none | none | cursor | — | — | `capability_not_negotiated` |
-| `modelInvocations.list` | query | unary | none | none | cursor | — | — | `run_not_found`, `capability_not_negotiated` |
-| `runs.start` | command | stream | ownerRun | none | none | — | — | `plugin_unavailable`, `plugin_stale`, `session_not_found`, `project_not_found`, `session_busy`, `session_has_active_run`, `workspace_unavailable`, `prompt_source_too_large`, `prompt_rejected`, `unsupported_mime`, `capability_not_negotiated`, `plugin_changed` |
-| `runs.resume` | command | stream | ownerRun | none | none | — | — | `run_not_found`, `interrupt_not_open`, `capability_not_negotiated`, `plugin_unavailable`, `plugin_changed` |
-| `runs.subscribe` | subscription | stream | none | run | none | — | — | `run_not_found`, `run_not_root`, `run_waiting`, `run_finished`, `stale_segment`, `replay_cursor_invalid`, `replay_unavailable`, `capability_not_negotiated` |
-| `runs.cancel` | command | unary | replayResponse | none | none | — | — | `run_not_found`, `run_finished`, `session_busy`, `capability_not_negotiated`, `plugin_unavailable` |
-| `runs.steer` | command | unary | ownerRun | none | none | — | — | `run_not_found`, `run_not_root`, `run_waiting`, `run_finished`, `stale_segment`, `session_busy` |
-| `runs.get` | query | unary | none | none | none | — | — | `run_not_found`, `capability_not_negotiated` |
-| `runs.getAcceptance` | query | unary | none | none | none | — | — | — |
-| `runs.list` | query | unary | none | none | cursor | — | `childRuns` | `capability_not_negotiated` |
-| `interrupts.list` | query | unary | none | none | cursor | — | — | `run_not_root`, `capability_not_negotiated` |
-| `plan.get` | query | unary | none | none | none | — | `plan` | `session_not_found`, `capability_not_negotiated` |
-| `items.list` | query | unary | none | none | cursor | — | `childRuns` | `session_not_found`, `run_not_found`, `capability_not_negotiated` |
-| `workspaces.tasks.create` | command | unary | requiredReplayResponse | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_not_negotiated` |
-| `workspaces.tasks.list` | query | unary | none | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_not_negotiated` |
-| `workspaces.tasks.handoff.preview` | query | unary | none | none | none | — | `git` | `workspace_unavailable`, `revision_conflict`, `capability_not_negotiated` |
-| `workspaces.tasks.handoff.apply` | command | unary | requiredReplayResponse | none | none | — | `git` | `workspace_unavailable`, `session_busy`, `revision_conflict`, `capability_not_negotiated` |
-| `workspaces.tasks.release` | command | unary | requiredReplayResponse | none | none | — | `git` | `workspace_unavailable`, `session_busy`, `revision_conflict`, `capability_not_negotiated` |
-| `workspaces.resolve` | query | unary | none | none | none | — | — | `workspace_unavailable` |
-| `workspaces.list` | query | unary | none | none | none | — | — | — |
-| `workspace.checkout.get` | query | unary | none | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_not_negotiated` |
-| `workspace.changes.list` | query | unary | none | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_not_negotiated` |
-| `workspace.diff.get` | query | unary | none | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `path_outside_root`, `capability_not_negotiated` |
-| `workspace.files.search` | query | unary | none | none | none | — | — | `workspace_unavailable`, `path_outside_root` |
-| `workspace.files.list` | query | unary | none | none | cursor | — | — | `workspace_unavailable`, `path_outside_root` |
-| `workspace.files.read` | query | unary | none | none | none | — | — | `workspace_unavailable`, `path_outside_root`, `workspace_file_not_found`, `unsupported_mime` |
-| `runtime.subscribe` | subscription | stream | none | none | none | — | `fileWatch` | `capability_not_negotiated` |
-| `skills.discovered.list` | query | unary | none | none | none | — | `skills` | `workspace_unavailable`, `capability_not_negotiated` |
-| `skills.discovered.get` | query | unary | none | none | none | — | `skills` | `workspace_unavailable`, `skill_not_found`, `skill_unavailable`, `capability_not_negotiated` |
-| `skills.library.list` | query | unary | none | none | none | — | `skills` | `capability_not_negotiated` |
-| `skills.library.archive` | command | unary | requiredReplayResponse | none | none | — | `skills` | `skill_not_found`, `capability_not_negotiated` |
-| `skills.library.restore` | command | unary | requiredReplayResponse | none | none | — | `skills` | `skill_not_found`, `capability_not_negotiated` |
-| `skills.proposals.list` | query | unary | none | none | none | — | `skills` | `workspace_unavailable`, `capability_not_negotiated` |
-| `skills.proposals.approve` | command | unary | requiredReplayResponse | none | none | — | `skills` | `workspace_unavailable`, `revision_conflict`, `capability_not_negotiated` |
-| `skills.proposals.reject` | command | unary | requiredReplayResponse | none | none | — | `skills` | `workspace_unavailable`, `revision_conflict`, `capability_not_negotiated` |
-| `agentDocs.list` | query | unary | none | none | none | — | — | `workspace_unavailable`, `prompt_source_too_large` |
-| `mcp.tools.exposure` | query | unary | none | none | none | — | `mcp` | `capability_not_negotiated` |
-| `mcp.tools.setExposure` | command | unary | replayResponse | none | none | — | `mcp` | `capability_not_negotiated` |
-| `mcp.servers.list` | query | unary | none | none | none | — | `mcp` | `capability_not_negotiated` |
-| `mcp.servers.create` | command | unary | requiredReplayResponse | none | none | — | `mcp` | `mcp_server_already_exists`, `plugin_unavailable`, `capability_not_negotiated` |
-| `mcp.servers.update` | command | unary | requiredReplayResponse | none | none | — | `mcp` | `mcp_server_not_found`, `mcp_owned_by_installation`, `revision_conflict`, `capability_not_negotiated` |
-| `mcp.servers.delete` | command | unary | requiredReplayResponse | none | none | — | `mcp` | `mcp_server_not_found`, `mcp_owned_by_installation`, `revision_conflict`, `capability_not_negotiated` |
-| `mcp.servers.test` | query | unary | none | none | none | — | `mcp` | `plugin_unavailable`, `capability_not_negotiated` |
-| `mcp.tools.list` | query | unary | none | none | none | — | `mcp` | `capability_not_negotiated` |
-| `mcp.servers.reconnect` | command | unary | replayResponse | none | none | — | `mcp` | `mcp_server_not_found`, `mcp_server_disabled`, `capability_not_negotiated` |
-| `mcp.authorizationAttempts.create` | command | unary | requiredReplayResponse | none | none | — | `mcp` | `mcp_server_not_found`, `mcp_server_disabled`, `plugin_unavailable`, `plugin_command_retired`, `capability_not_negotiated` |
-| `mcp.authorizationAttempts.get` | query | unary | none | none | none | — | `mcp` | `mcp_authorization_attempt_not_found`, `plugin_unavailable`, `capability_not_negotiated` |
-| `plugins.openBrowserRealm` | command | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.acquireComponent` | command | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.closeBrowserRealm` | command | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.getCommand` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.retireCommand` | command | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.stream` | extension | stream | ownerPlugin | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.notifyChange` | notice | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `capability_not_negotiated` |
-| `plugins.readResource` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.readLocale` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.resolvePoint` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.resolveRequirements` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.call` | extension | unary | ownerPlugin | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.listProviders` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.selectProvider` | command | unary | replayResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.listCompositions` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.setComposition` | command | unary | replayResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.resolveComposition` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.listBrowserRetention` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.list` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.install` | command | unary | replayResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.stage` | command | unary | replayResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.select` | command | unary | replayResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.setReleaseTracking` | command | unary | replayResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.configure` | command | unary | replayResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.setEnablement` | command | unary | replayResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.uninstall` | command | unary | replayResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `hooks.list` | query | unary | none | none | none | — | — | `plugin_unavailable`, `plugin_stale`, `workspace_unavailable` |
-| `hooks.setTrust` | command | unary | replayResponse | none | none | — | — | `workspace_unavailable` |
-| `approval.setRule` | command | unary | replayResponse | none | none | — | — | `session_not_found` |
-| `approval.getMode` | query | unary | none | none | none | — | — | — |
-| `approval.getSessionMode` | query | unary | none | none | none | — | — | `session_not_found` |
-| `approval.setPlanMode` | command | unary | replayResponse | none | none | — | `plan` | `session_not_found`, `session_busy`, `capability_not_negotiated` |
-| `approval.setMode` | command | unary | replayResponse | none | none | — | — | — |
-| `approval.listRules` | query | unary | none | none | none | — | — | `session_not_found` |
-| `approval.forgetRule` | command | unary | replayResponse | none | none | — | — | — |
-| `goals.start` | command | unary | replayResponse | none | none | — | `goals` | `plugin_unavailable`, `plugin_stale`, `session_not_found`, `revision_conflict`, `capability_not_negotiated` |
-| `goals.update` | command | unary | replayResponse | none | none | — | `goals` | `plugin_unavailable`, `plugin_stale`, `session_not_found`, `revision_conflict`, `capability_not_negotiated` |
-| `goals.clear` | command | unary | replayResponse | none | none | — | `goals` | `session_not_found`, `revision_conflict`, `capability_not_negotiated` |
-| `goals.get` | query | unary | none | none | none | — | `goals` | `session_not_found`, `capability_not_negotiated` |
-| `goals.stop` | command | unary | replayResponse | none | none | — | `goals` | `plugin_unavailable`, `plugin_stale`, `session_not_found`, `revision_conflict`, `capability_not_negotiated` |
-| `goals.resume` | command | unary | replayResponse | none | none | — | `goals` | `plugin_unavailable`, `plugin_stale`, `session_not_found`, `revision_conflict`, `capability_not_negotiated` |
-| `providers.list` | query | unary | none | none | none | — | — | `plugin_unavailable`, `plugin_stale` |
-| `providers.update` | command | unary | replayResponse | none | none | — | — | `plugin_unavailable`, `plugin_stale` |
-| `providers.test` | query | unary | none | none | none | — | — | `plugin_unavailable`, `plugin_stale` |
-| `models.list` | query | unary | none | none | none | — | — | `plugin_unavailable`, `plugin_stale`, `provider_error` |
-| `models.getUtilityRole` | query | unary | none | none | none | — | — | — |
-| `models.setUtilityRole` | command | unary | replayResponse | none | none | — | — | `plugin_unavailable`, `plugin_stale` |
-| `models.getEmbeddingRole` | query | unary | none | none | none | — | — | — |
-| `models.setEmbeddingRole` | command | unary | replayResponse | none | none | — | — | `plugin_unavailable`, `plugin_stale` |
-| `tools.list` | query | unary | none | none | none | — | — | — |
-| `tools.invoke` | query | unary | none | none | none | — | — | `workspace_unavailable`, `path_outside_root` |
-| `usage.session` | query | unary | none | none | none | — | — | `session_not_found` |
-| `usage.summary` | query | unary | none | none | none | — | — | — |
-| `feedback.create` | command | unary | replayResponse | none | none | — | — | `plugin_unavailable`, `plugin_stale` |
+Durable RPC commands require `params._command.key`. A unary command returns a `CommandDecision` with its original receipt. A provider refusal carries `failure` instead of `value`. Use `commands.get` to check a lost acknowledgement.
+
+| method | operation | response | retry | pagination | materializes | features | documented errors |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `runtime.describe` | query | unary | none | none | — | — | — |
+| `commands.get` | query | unary | none | none | — | — | — |
+| `commands.retire` | command | unary | requiredReplayResponse | none | — | — | `dispatch_unconfirmed` |
+| `shells.list` | query | unary | none | none | — | — | `session_not_found` |
+| `shells.watch` | subscription | stream | none | none | — | — | `session_not_found`, `shell_not_found` |
+| `shells.stop` | command | unary | none | none | — | — | `session_not_found`, `shell_not_found` |
+| `shells.release` | command | unary | none | none | — | — | `session_not_found`, `shell_not_found`, `session_busy` |
+| `trajectory.list` | query | unary | none | cursor | `runs.list`, `items.list`, `invocations.list`, `invocations.attempts` | `childRuns` | `session_not_found`, `capability_unavailable` |
+| `sessions.setDefaults` | command | unary | requiredReplayResponse | none | — | — | `plugin_unavailable`, `source_changed`, `session_not_found`, `version_conflict`, `model_unavailable` |
+| `sessions.setFavorite` | command | unary | requiredReplayResponse | none | — | — | `session_not_found`, `version_conflict` |
+| `sessions.exportTrajectory` | query | unary | none | none | `sessions.get`, `runs.list`, `items.list`, `invocations.list`, `plans.get` | `sessionExport` | `session_not_found`, `session_busy`, `export_too_large`, `capability_unavailable` |
+| `sessions.list` | query | unary | none | cursor | — | — | — |
+| `sessions.get` | query | unary | none | none | — | — | `session_not_found` |
+| `sessions.snapshot` | query | unary | none | none | `items.list`, `runs.list`, `requests.list`, `plans.get`, `goals.get` | `childRuns` | `session_not_found`, `capability_unavailable` |
+| `sessions.watch` | subscription | stream | none | none | — | `childRuns` | `session_not_found`, `cursor_expired`, `cursor_invalid`, `capability_unavailable` |
+| `sessions.create` | command | unary | replayResponse | none | — | — | `plugin_unavailable`, `source_changed`, `workspace_unavailable`, `binding_invalid`, `isolation_unavailable` |
+| `sessions.update` | command | unary | replayResponse | none | — | `relocate` | `plugin_unavailable`, `source_changed`, `session_not_found`, `version_conflict`, `workspace_unavailable`, `binding_invalid`, `isolation_unavailable`, `binding_locked`, `capability_unavailable` |
+| `sessions.delete` | command | unary | replayResponse | none | — | — | `session_not_found`, `history_changed`, `version_conflict`, `maintenance_pending`, `session_busy` |
+| `history.preview` | query | unary | none | none | — | `git` | `session_not_found`, `run_not_found`, `workspace_unavailable`, `version_conflict`, `vcs_unavailable`, `capability_unavailable` |
+| `history.fork` | command | unary | requiredReplayResponse | none | — | `git` | `plugin_unavailable`, `source_changed`, `session_not_found`, `run_not_found`, `version_conflict`, `session_busy`, `workspace_unavailable`, `vcs_unavailable`, `capability_unavailable` |
+| `history.rollback` | command | unary | requiredReplayResponse | none | — | `checkpoints` | `session_not_found`, `run_not_found`, `session_busy`, `version_conflict`, `checkpoint_unavailable`, `checkpoint_conflict`, `capability_unavailable` |
+| `history.export` | query | unary | none | none | — | `sessionExport` | `plugin_unavailable`, `source_changed`, `session_not_found`, `session_busy`, `export_too_large`, `capability_unavailable` |
+| `history.restore` | command | unary | replayResponse | none | — | `sessionExport` | `session_busy`, `export_too_large`, `workspace_unavailable`, `capability_unavailable` |
+| `projects.background` | query | unary | none | none | — | — | `project_not_found` |
+| `projects.setBackground` | command | unary | replayResponse | none | — | — | `project_not_found`, `version_conflict` |
+| `projects.list` | query | unary | none | cursor | — | — | — |
+| `projects.get` | query | unary | none | none | — | — | `project_not_found` |
+| `projects.create` | command | unary | replayResponse | none | — | — | — |
+| `projects.update` | command | unary | replayResponse | none | — | — | `project_not_found`, `version_conflict` |
+| `invocations.attempts` | query | unary | none | cursor | — | — | `capability_unavailable` |
+| `invocations.list` | query | unary | none | cursor | — | — | `run_not_found`, `capability_unavailable` |
+| `runs.start` | command | unary | ownerRun | none | — | — | `plugin_unavailable`, `source_changed`, `model_unavailable`, `session_not_found`, `project_not_found`, `session_busy`, `binding_invalid`, `isolation_unavailable`, `workspace_unavailable`, `prompt_source_too_large`, `prompt_rejected`, `unsupported_mime`, `capability_unavailable`, `plugin_changed`, `history_changed`, `condition_stale`, `maintenance_pending`, `input_invalid`, `input_unavailable`, `budget_exceeded`, `trigger_blocked` |
+| `runs.respond` | command | unary | ownerRun | none | — | — | `session_not_found`, `history_changed`, `run_not_found`, `run_not_root`, `run_finished`, `run_stopping`, `session_busy`, `capability_unavailable`, `plugin_changed`, `plugin_unavailable`, `condition_stale`, `request_closed`, `answers_incomplete`, `answer_invalid`, `proposal_changed`, `rule_conflict`, `input_invalid`, `preview_changed`, `preview_expired`, `edit_forbidden` |
+| `runs.cancel` | command | unary | replayResponse | none | — | — | `condition_stale`, `history_changed`, `run_not_cancellable`, `run_not_found`, `run_finished`, `session_busy`, `capability_unavailable`, `plugin_unavailable` |
+| `runs.steer` | command | unary | ownerRun | none | — | — | `run_not_found`, `run_not_root`, `run_waiting`, `run_finished`, `run_stopping`, `session_busy`, `condition_stale`, `history_changed`, `input_unavailable`, `capability_unavailable` |
+| `runs.get` | query | unary | none | none | — | — | `history_changed`, `run_not_found`, `capability_unavailable` |
+| `runs.list` | query | unary | none | cursor | — | `childRuns` | `history_changed`, `session_not_found`, `capability_unavailable` |
+| `requests.list` | query | unary | none | cursor | — | — | `session_not_found`, `history_changed`, `capability_unavailable`, `run_not_root` |
+| `requests.get` | query | unary | none | none | — | — | `session_not_found`, `history_changed`, `capability_unavailable`, `request_closed` |
+| `requests.openSet` | query | unary | none | none | — | — | `session_not_found`, `history_changed`, `capability_unavailable`, `run_finished`, `run_not_found`, `run_not_root` |
+| `requests.preview` | query | unary | none | none | — | — | `session_not_found`, `history_changed`, `capability_unavailable`, `request_closed`, `edit_forbidden`, `remember_forbidden`, `proposal_changed`, `condition_stale`, `answer_invalid`, `run_stopping`, `rule_conflict` |
+| `plans.get` | query | unary | none | none | — | `plan` | `session_not_found`, `history_changed`, `plan_unavailable`, `capability_unavailable` |
+| `items.get` | query | unary | none | none | — | — | `session_not_found`, `history_changed`, `item_not_found`, `item_not_committed` |
+| `items.list` | query | unary | none | cursor | — | `childRuns` | `session_not_found`, `history_changed`, `run_not_found`, `capability_unavailable` |
+| `items.result` | query | unary | none | none | — | — | `session_not_found`, `history_changed`, `item_not_found`, `result_unavailable` |
+| `items.results` | query | unary | none | cursor | — | `childRuns` | `session_not_found`, `history_changed`, `run_not_found`, `source_changed`, `capability_unavailable` |
+| `inputs.get` | query | unary | none | none | — | — | `session_not_found`, `history_changed`, `input_unavailable` |
+| `inputs.list` | query | unary | none | cursor | — | — | `session_not_found`, `history_changed` |
+| `tasks.create` | command | unary | requiredReplayResponse | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_unavailable` |
+| `tasks.list` | query | unary | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_unavailable` |
+| `tasks.previewHandoff` | query | unary | none | none | — | `git` | `workspace_unavailable`, `version_conflict`, `capability_unavailable` |
+| `tasks.handoff` | command | unary | requiredReplayResponse | none | — | `git` | `workspace_unavailable`, `session_busy`, `version_conflict`, `capability_unavailable` |
+| `tasks.release` | command | unary | requiredReplayResponse | none | — | `git` | `workspace_unavailable`, `session_busy`, `version_conflict`, `capability_unavailable` |
+| `workspaces.resolve` | query | unary | none | none | — | — | `workspace_unavailable`, `path_forbidden` |
+| `workspaces.list` | query | unary | none | cursor | — | — | — |
+| `workspaces.checkout` | query | unary | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_unavailable` |
+| `changes.list` | query | unary | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_unavailable` |
+| `changes.diff` | query | unary | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `path_forbidden`, `capability_unavailable` |
+| `files.search` | query | unary | none | none | — | — | `workspace_unavailable`, `path_forbidden` |
+| `files.list` | query | unary | none | cursor | — | — | `workspace_unavailable`, `path_forbidden` |
+| `files.read` | query | unary | none | none | — | — | `workspace_unavailable`, `path_forbidden`, `workspace_file_not_found`, `unsupported_mime` |
+| `runtime.watch` | subscription | stream | none | none | — | `fileWatch` | `capability_unavailable` |
+| `skills.discover` | query | unary | none | none | — | `skills` | `workspace_unavailable`, `capability_unavailable` |
+| `skills.get` | query | unary | none | none | — | `skills` | `workspace_unavailable`, `skill_not_found`, `skill_unavailable`, `capability_unavailable` |
+| `skills.library` | query | unary | none | none | — | `skills` | `capability_unavailable` |
+| `skills.library.archive` | command | unary | requiredReplayResponse | none | — | `skills` | `skill_not_found`, `capability_unavailable` |
+| `skills.library.restore` | command | unary | requiredReplayResponse | none | — | `skills` | `skill_not_found`, `capability_unavailable` |
+| `skills.proposals` | query | unary | none | none | — | `skills` | `workspace_unavailable`, `capability_unavailable` |
+| `skills.proposals.approve` | command | unary | requiredReplayResponse | none | — | `skills` | `workspace_unavailable`, `version_conflict`, `capability_unavailable` |
+| `skills.proposals.reject` | command | unary | requiredReplayResponse | none | — | `skills` | `workspace_unavailable`, `version_conflict`, `capability_unavailable` |
+| `guidance.list` | query | unary | none | none | — | — | `workspace_unavailable`, `prompt_source_too_large` |
+| `mcp.exposure` | query | unary | none | none | — | `mcp` | `capability_unavailable` |
+| `mcp.setExposure` | command | unary | replayResponse | none | — | `mcp` | `capability_unavailable` |
+| `mcp.servers` | query | unary | none | none | — | `mcp` | `capability_unavailable` |
+| `mcp.create` | command | unary | requiredReplayResponse | none | — | `mcp` | `mcp_server_already_exists`, `plugin_unavailable`, `capability_unavailable` |
+| `mcp.update` | command | unary | requiredReplayResponse | none | — | `mcp` | `mcp_server_not_found`, `mcp_owned_by_installation`, `version_conflict`, `capability_unavailable` |
+| `mcp.delete` | command | unary | requiredReplayResponse | none | — | `mcp` | `mcp_server_not_found`, `mcp_owned_by_installation`, `version_conflict`, `capability_unavailable` |
+| `mcp.test` | query | unary | none | none | — | `mcp` | `plugin_unavailable`, `capability_unavailable` |
+| `mcp.tools` | query | unary | none | none | — | `mcp` | `capability_unavailable` |
+| `mcp.reconnect` | command | unary | replayResponse | none | — | `mcp` | `mcp_server_not_found`, `mcp_server_disabled`, `capability_unavailable` |
+| `mcp.authorize` | command | unary | requiredReplayResponse | none | — | `mcp` | `mcp_server_not_found`, `mcp_server_disabled`, `plugin_unavailable`, `command_retired`, `capability_unavailable` |
+| `mcp.authorization` | query | unary | none | none | — | `mcp` | `mcp_authorization_attempt_not_found`, `plugin_unavailable`, `capability_unavailable` |
+| `host.openRealm` | command | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `host.acquire` | command | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `host.seal` | command | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.getCommand` | query | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.stream` | extension | stream | ownerPlugin | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `audience_forbidden`, `capability_unavailable` |
+| `host.invalidate` | notice | unary | none | none | — | `plugins` | `plugin_unavailable`, `capability_unavailable` |
+| `plugins.asset` | query | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.locale` | query | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `bindings.point` | query | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `bindings.resolve` | query | unary | none | none | — | `plugins` | `contract_invalid`, `source_changed`, `plugin_unavailable`, `plugin_disabled`, `capability_unavailable` |
+| `plugins.call` | extension | unary | ownerPlugin | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `audience_forbidden`, `capability_unavailable` |
+| `bindings.roles` | query | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `bindings.choose` | command | unary | replayResponse | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `bindings.compositions` | query | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `bindings.compose` | command | unary | replayResponse | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.retention` | query | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.contract` | query | unary | none | none | — | `plugins` | `source_changed`, `contract_invalid`, `capability_unavailable` |
+| `plugins.release` | query | unary | none | none | — | `plugins` | `release_unavailable`, `capability_unavailable` |
+| `plugins.list` | query | unary | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.install` | command | unary | replayResponse | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.stage` | command | unary | replayResponse | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.select` | command | unary | replayResponse | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.track` | command | unary | replayResponse | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.configure` | command | unary | replayResponse | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.setEnabled` | command | unary | replayResponse | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `plugins.uninstall` | command | unary | replayResponse | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `source_changed`, `command_retired`, `capability_unavailable` |
+| `hooks.list` | query | unary | none | none | — | — | `plugin_unavailable`, `source_changed`, `workspace_unavailable` |
+| `hooks.setTrust` | command | unary | replayResponse | none | — | — | `workspace_unavailable` |
+| `rules.put` | command | unary | replayResponse | none | — | — | `session_not_found`, `version_conflict`, `rule_conflict`, `rule_invalid`, `source_changed`, `workspace_unavailable` |
+| `policy.get` | query | unary | none | none | — | — | — |
+| `policy.effective` | query | unary | none | none | — | — | `session_not_found` |
+| `policy.setPlanMode` | command | unary | replayResponse | none | — | `plan` | `session_not_found`, `session_busy`, `version_conflict`, `mode_forbidden`, `capability_unavailable` |
+| `policy.setMode` | command | unary | replayResponse | none | — | — | `version_conflict`, `mode_forbidden` |
+| `rules.list` | query | unary | none | cursor | — | — | `session_not_found`, `rule_invalid`, `workspace_unavailable` |
+| `rules.remove` | command | unary | replayResponse | none | — | — | `version_conflict`, `rule_invalid` |
+| `goals.start` | command | unary | replayResponse | none | — | `goals` | `plugin_unavailable`, `source_changed`, `session_not_found`, `version_conflict`, `capability_unavailable` |
+| `goals.revise` | command | unary | replayResponse | none | — | `goals` | `plugin_unavailable`, `source_changed`, `session_not_found`, `version_conflict`, `capability_unavailable` |
+| `goals.clear` | command | unary | replayResponse | none | — | `goals` | `session_not_found`, `version_conflict`, `capability_unavailable` |
+| `goals.get` | query | unary | none | none | — | `goals` | `session_not_found`, `capability_unavailable` |
+| `goals.stop` | command | unary | replayResponse | none | — | `goals` | `plugin_unavailable`, `source_changed`, `session_not_found`, `version_conflict`, `capability_unavailable` |
+| `goals.resume` | command | unary | replayResponse | none | — | `goals` | `plugin_unavailable`, `source_changed`, `session_not_found`, `version_conflict`, `capability_unavailable` |
+| `providers.list` | query | unary | none | none | — | — | `plugin_unavailable`, `source_changed` |
+| `providers.update` | command | unary | replayResponse | none | — | — | `plugin_unavailable`, `source_changed` |
+| `providers.test` | query | unary | none | none | — | — | `plugin_unavailable`, `source_changed` |
+| `models.list` | query | unary | none | none | — | — | `plugin_unavailable`, `source_changed`, `provider_error` |
+| `models.role` | query | unary | none | none | — | — | — |
+| `models.setRole` | command | unary | requiredReplayResponse | none | — | — | `plugin_unavailable`, `source_changed`, `version_conflict`, `model_unavailable` |
+| `tools.list` | query | unary | none | cursor | — | — | `session_not_found`, `workspace_unavailable`, `path_forbidden` |
+| `tools.inspect` | query | unary | none | none | — | — | `workspace_unavailable`, `path_forbidden`, `source_changed`, `diagnostic_forbidden` |
+| `usage.report` | query | unary | none | cursor | — | — | `session_not_found`, `range_invalid` |
+| `feedback.record` | command | unary | replayResponse | none | — | — | `plugin_unavailable`, `source_changed` |
 
 ## HTTP endpoints
 
 | name | kind | method | path | authentication | response statuses | response |
 | --- | --- | --- | --- | --- | --- | --- |
-| `pluginControl` | pluginControl | `POST` | `/v2/frame` | pluginRealm | 200, 401, 409, 503 | — |
-| `rpc` | rpc | `POST` | `/v2/rpc` | localToken | 200, 202, 204 | — |
-| `info` | sidecar | `GET` | `/v2/info` | none | 200 | `schema.json#/$defs/RuntimeInfo` |
-| `liveness` | sidecar | `GET` | `/v2/health/live` | none | 200 | `schema.json#/$defs/LivenessStatus` |
-| `readiness` | sidecar | `GET` | `/v2/health/ready` | none | 200, 503 | `schema.json#/$defs/ReadinessStatus` |
+| `stageContent` | content | `POST` | `/content` | localToken | 201, 200 | `schema.json#/$defs/ContentDecision` |
+| `readContent` | content | `GET` | `/content/{ref}` | localToken | 200, 206, 304 | — |
+| `pluginControl` | pluginControl | `POST` | `/frame` | pluginRealm | 200, 401, 409, 503 | — |
+| `rpc` | rpc | `POST` | `/rpc` | localToken | 200 | — |
+| `info` | sidecar | `GET` | `/info` | none | 200 | `schema.json#/$defs/RuntimeInfo` |
+| `liveness` | sidecar | `GET` | `/health/live` | none | 200 | `schema.json#/$defs/LivenessStatus` |
+| `readiness` | sidecar | `GET` | `/health/ready` | none | 200, 503 | `schema.json#/$defs/ReadinessStatus` |
 
 ## Streaming methods
 
 A client reads this set instead of hardcoding names: these calls answer with
 their own event stream.
 
-- `sessions.shells.subscribe`
-- `runs.start`
-- `runs.resume`
-- `runs.subscribe`
-- `runtime.subscribe`
+- `shells.watch`
+- `sessions.watch`
+- `runtime.watch`
 - `plugins.stream`
-
-## Run event reliability
-
-Authoritativeness and replayability are protocol facts of the event type, not
-sender-controlled flags. Discard every non-authoritative event and the final
-state is still correct.
-
-| event | authoritative | replayed on reconnect |
-| --- | --- | --- |
-| `segment.started` | yes | yes |
-| `segment.progress` | no | no |
-| `segment.finished` | yes | yes |
-| `item.started` | yes | yes |
-| `item.delta` | no | no |
-| `item.completed` | yes | yes |
-| `plan.updated` | yes | yes |
 
 ## Discriminated unions
 
@@ -186,91 +180,145 @@ publish one namespaced pattern branch without weakening first-party tags.
 | tag | required | optional |
 | --- | --- | --- |
 | `agent_stuck` | — | `detail`, `docUrl` |
-| `capability_not_negotiated` | `requiredCapabilities` | `detail`, `docUrl` |
+| `answer_invalid` | — | `detail`, `docUrl` |
+| `answers_incomplete` | — | `detail`, `docUrl` |
+| `audience_forbidden` | — | `detail`, `docUrl` |
+| `binding_invalid` | — | `detail`, `docUrl` |
+| `binding_locked` | — | `detail`, `docUrl` |
+| `budget_exceeded` | — | `detail`, `docUrl` |
+| `capability_unavailable` | `requiredCapabilities` | `detail`, `docUrl` |
 | `checkpoint_conflict` | — | `detail`, `docUrl` |
 | `checkpoint_unavailable` | — | `detail`, `docUrl` |
 | `child_run_canceled` | — | `detail`, `docUrl` |
+| `command_processing` | `retryAfterSeconds` | `detail`, `docUrl` |
+| `command_retired` | — | `detail`, `docUrl` |
+| `condition_stale` | — | `detail`, `docUrl` |
+| `contract_invalid` | — | `detail`, `docUrl` |
+| `cursor_expired` | — | `detail`, `docUrl` |
+| `cursor_invalid` | — | `detail`, `docUrl` |
+| `diagnostic_forbidden` | — | `detail`, `docUrl` |
+| `dispatch_unconfirmed` | — | `detail`, `docUrl` |
+| `edit_forbidden` | — | `detail`, `docUrl` |
 | `export_too_large` | — | `detail`, `docUrl` |
-| `idempotency_conflict` | — | `detail`, `docUrl` |
-| `idempotency_in_progress` | `retryAfterSeconds` | `detail`, `docUrl` |
-| `idempotency_store_mismatch` | — | `detail`, `docUrl` |
+| `history_changed` | — | `detail`, `docUrl` |
+| `input_invalid` | — | `detail`, `docUrl` |
+| `input_unavailable` | — | `detail`, `docUrl` |
 | `internal_error` | — | `detail`, `docUrl` |
 | `interrupt_not_open` | — | `detail`, `docUrl` |
 | `invalid_credentials` | — | `detail`, `docUrl` |
 | `invalid_params` | — | `detail`, `docUrl`, `errors` |
-| `invalid_protocol_version` | — | `detail`, `docUrl` |
 | `invalid_request` | — | `detail`, `docUrl` |
+| `isolation_unavailable` | — | `detail`, `docUrl` |
+| `item_not_committed` | — | `detail`, `docUrl` |
 | `item_not_found` | — | `detail`, `docUrl` |
+| `key_conflict` | — | `detail`, `docUrl` |
+| `maintenance_pending` | — | `detail`, `docUrl` |
 | `mcp_authorization_attempt_not_found` | — | `detail`, `docUrl` |
 | `mcp_owned_by_installation` | — | `detail`, `docUrl` |
 | `mcp_server_already_exists` | — | `detail`, `docUrl` |
 | `mcp_server_disabled` | — | `detail`, `docUrl` |
 | `mcp_server_not_found` | — | `detail`, `docUrl` |
 | `method_not_found` | — | `detail`, `docUrl` |
+| `mode_forbidden` | — | `detail`, `docUrl` |
 | `model_call_limit` | — | `detail`, `docUrl` |
-| `path_outside_root` | — | `detail`, `docUrl` |
+| `model_unavailable` | — | `detail`, `docUrl` |
+| `not_resumable` | — | `detail`, `docUrl` |
+| `path_forbidden` | — | `detail`, `docUrl` |
+| `plan_unavailable` | — | `detail`, `docUrl` |
 | `plugin_changed` | — | `detail`, `docUrl` |
-| `plugin_command_retired` | — | `detail`, `docUrl` |
 | `plugin_disabled` | — | `detail`, `docUrl` |
 | `plugin_in_use` | — | `detail`, `docUrl` |
 | `plugin_not_found` | — | `detail`, `docUrl` |
-| `plugin_stale` | — | `detail`, `docUrl` |
 | `plugin_unavailable` | — | `detail`, `docUrl` |
+| `preview_changed` | — | `detail`, `docUrl` |
+| `preview_expired` | — | `detail`, `docUrl` |
 | `project_not_found` | — | `detail`, `docUrl` |
 | `prompt_rejected` | — | `detail`, `docUrl` |
 | `prompt_source_too_large` | — | `detail`, `docUrl` |
+| `proposal_changed` | — | `detail`, `docUrl` |
 | `provider_error` | — | `detail`, `docUrl` |
 | `provider_rejected` | — | `detail`, `docUrl` |
 | `provider_unavailable` | — | `detail`, `docUrl`, `retryAfterSeconds` |
+| `range_invalid` | — | `detail`, `docUrl` |
 | `rate_limited` | — | `detail`, `docUrl`, `retryAfterSeconds` |
-| `replay_cursor_invalid` | — | `detail`, `docUrl` |
-| `replay_unavailable` | — | `detail`, `docUrl` |
-| `revision_conflict` | — | `detail`, `docUrl` |
+| `release_unavailable` | — | `detail`, `docUrl` |
+| `remember_forbidden` | — | `detail`, `docUrl` |
+| `request_closed` | — | `detail`, `docUrl` |
+| `result_unavailable` | — | `detail`, `docUrl` |
+| `revision_mismatch` | — | `detail`, `docUrl` |
+| `rule_conflict` | — | `detail`, `docUrl` |
+| `rule_invalid` | — | `detail`, `docUrl` |
 | `run_finished` | — | `detail`, `docUrl` |
+| `run_not_cancellable` | — | `detail`, `docUrl` |
 | `run_not_found` | — | `detail`, `docUrl` |
 | `run_not_root` | — | `detail`, `docUrl` |
+| `run_stopping` | — | `detail`, `docUrl` |
 | `run_waiting` | — | `detail`, `docUrl` |
+| `scope_mismatch` | — | `detail`, `docUrl` |
 | `session_busy` | — | `detail`, `docUrl` |
-| `session_has_active_run` | `activeRun` | `detail`, `docUrl` |
 | `session_not_found` | — | `detail`, `docUrl` |
 | `shell_not_found` | — | `detail`, `docUrl` |
 | `skill_not_found` | — | `detail`, `docUrl` |
 | `skill_unavailable` | — | `detail`, `docUrl` |
+| `source_changed` | — | `detail`, `docUrl` |
 | `stale_segment` | — | `detail`, `docUrl` |
 | `timeout` | — | `detail`, `docUrl`, `retryAfterSeconds` |
 | `tool_canceled` | — | `detail`, `docUrl` |
 | `tool_failed` | — | `detail`, `docUrl` |
 | `tool_rejected` | — | `detail`, `docUrl` |
+| `trigger_blocked` | — | `detail`, `docUrl` |
 | `unsupported_mime` | — | `detail`, `docUrl` |
 | `vcs_unavailable` | — | `detail`, `docUrl` |
+| `version_conflict` | — | `detail`, `docUrl` |
 | `workspace_file_not_found` | — | `detail`, `docUrl` |
 | `workspace_unavailable` | — | `detail`, `docUrl` |
 | `^plugin:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$` | — | `detail`, `docUrl`, `retryAfterSeconds` |
 
-### `CancelRunResponse`
+### `StartTarget`
 
 | tag | required | optional |
 | --- | --- | --- |
-| `root` | `run` | — |
-| `child` | `run`, `rootRun` | — |
+| `existing` | `sessionId`, `historyId`, `condition` | — |
+| `new` | `opening` | — |
 
-### `RunAcceptance`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `notRecorded` | — | — |
-| `accepted` | `runId`, `segmentId`, `sessionId` | `userItemId`, `input` |
-| `retired` | `runId`, `segmentId`, `sessionId` | `userItemId`, `input` |
-
-### `RunOutcome`
+### `Cancellation`
 
 | tag | required | optional |
 | --- | --- | --- |
-| `completed` | — | `unresolvedEffects` |
-| `timedOut` | `error` | `unresolvedEffects` |
-| `failed` | `error` | `unresolvedEffects` |
-| `canceled` | — | `detail`, `unresolvedEffects` |
-| `lost` | `loss` | `unresolvedEffects` |
+| `requested` | `runId` | — |
+| `alreadyStopping` | `runId` | — |
+| `alreadyEnded` | `runId`, `outcome` | — |
+
+### `Outcome`
+
+| tag | required | optional |
+| --- | --- | --- |
+| `completed` | `unresolved` | — |
+| `timedOut` | `unresolved`, `problem` | — |
+| `failed` | `unresolved`, `problem` | — |
+| `canceled` | `unresolved` | `detail` |
+| `lost` | `unresolved`, `lossReason` | `detail` |
+
+### `Request`
+
+| tag | required | optional |
+| --- | --- | --- |
+| `approval` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `prompt`, `answer`, `requiredCount`, `options.proposal`, `options.editablePaths`, `options.allowed`, `options.remember` | `expiresAt` |
+| `question` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `prompt`, `answer`, `requiredCount`, `options.fields`, `options.canDecline` | `expiresAt` |
+| `planReview` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `prompt`, `answer`, `requiredCount`, `options.plan`, `options.digest`, `options.allowed` | `expiresAt` |
+| `unavailable` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `prompt`, `answer`, `requiredCount`, `options.reason`, `options.canReadDetail` | `expiresAt` |
+
+### `Answer`
+
+| tag | required | optional |
+| --- | --- | --- |
+| `allow` | `requestId` | `preview` |
+| `deny` | `requestId` | `preview`, `reason` |
+| `answer` | `requestId`, `values` | — |
+| `decline` | `requestId` | — |
+| `approvePlan` | `requestId` | — |
+| `requestChanges` | `requestId`, `reason` | — |
+| `rejectPlan` | `requestId` | `reason` |
 
 ### `TrajectoryEntry`
 
@@ -281,17 +329,6 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `endpoint` | `occurredAt`, `endpoint` | — |
 | `item` | `occurredAt`, `item` | — |
 
-### `Item`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `userMessage` | `id`, `runId`, `status`, `createdAt`, `inputOrigin`, `input` | — |
-| `agentMessage` | `id`, `runId`, `status`, `createdAt` | `phase`, `content` |
-| `reasoning` | `id`, `runId`, `status`, `createdAt` | `text`, `redacted` |
-| `question` | `id`, `runId`, `status`, `createdAt`, `question` | — |
-| `toolCall` | `id`, `runId`, `status`, `startedAt`, `tool` | `finishedAt`, `durationMillis`, `safetyClass`, `approvalDecision`, `error` |
-| `compaction` | `id`, `runId`, `status`, `createdAt`, `summary` | `droppedMessages` |
-
 ### `ArtifactItem`
 
 | tag | required | optional |
@@ -299,18 +336,9 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `userMessage` | `id`, `runId`, `status`, `createdAt`, `inputOrigin`, `input` | — |
 | `agentMessage` | `id`, `runId`, `status`, `createdAt`, `phase`, `content` | — |
 | `reasoning` | `id`, `runId`, `status`, `createdAt`, `text` | `redacted` |
-| `question` | `id`, `runId`, `status`, `createdAt`, `question` | — |
-| `toolCall` | `id`, `runId`, `status`, `startedAt`, `tool` | `finishedAt`, `durationMillis`, `safetyClass`, `approvalDecision`, `error` |
+| `question` | `id`, `runId`, `status`, `createdAt`, `question` | `decision` |
+| `toolCall` | `id`, `runId`, `status`, `startedAt`, `tool` | `finishedAt`, `durationMillis`, `safetyClass`, `decision`, `error` |
 | `compaction` | `id`, `runId`, `status`, `createdAt`, `summary` | `droppedMessages` |
-
-### `ItemDelta`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `content` | `text` | — |
-| `reasoning` | `text` | — |
-| `toolArguments` | `argumentsTextDelta` | — |
-| `toolOutput` | `text` | — |
 
 ### `CapabilityRequirement`
 
@@ -320,20 +348,44 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `interruptType` | `name` | — |
 | `runtimeTopic` | `name` | — |
 
-### `ItemListScope`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `session` | `sessionId` | — |
-| `run` | `runId` | `includeDescendants` |
-| `toolResults` | `tool` | `includeDescendants` |
-
 ### `InputBlock`
 
 | tag | required | optional |
 | --- | --- | --- |
 | `text` | `text` | — |
-| `image` | `mime`, `data` | — |
+| `image` | `ref`, `sha256` | `alt` |
+| `attachment` | `ref`, `sha256` | — |
+
+### `Block`
+
+| tag | required | optional |
+| --- | --- | --- |
+| `text` | `text` | — |
+| `image` | `content` | `label` |
+| `attachment` | `content` | `label` |
+| `link` | `url`, `label` | — |
+| `excerpt` | `text`, `content` | — |
+| `restricted` | `reason` | — |
+
+### `ItemBody`
+
+| tag | required | optional |
+| --- | --- | --- |
+| `message` | `blocks` | `phase`, `delivery`, `summary` |
+| `tool` | `tool`, `title`, `target`, `decisions`, `childIds`, `effects` | `arguments`, `result`, `structured`, `resultRef`, `problem` |
+| `prompt` | `prompt`, `decisions` | `plan`, `result` |
+| `notice` | `level`, `code`, `message` | `related` |
+| `compaction` | `throughItemId`, `reason` | `summary` |
+| `deferred` | `reason`, `content` | `preview` |
+| `restricted` | `reason` | — |
+
+### `ArtifactInput`
+
+| tag | required | optional |
+| --- | --- | --- |
+| `text` | `text` | — |
+| `image` | `mime`, `data` | `label`, `name` |
+| `attachment` | `mime`, `data` | `name` |
 | `reference` | `label`, `text` | — |
 
 ### `ContentBlock`
@@ -341,7 +393,8 @@ publish one namespaced pattern branch without weakening first-party tags.
 | tag | required | optional |
 | --- | --- | --- |
 | `text` | `text` | `citations` |
-| `image` | `mime`, `data` | — |
+| `image` | `mime`, `data` | `label`, `name` |
+| `attachment` | `mime`, `data` | `name` |
 | `reference` | `label`, `text` | — |
 
 ### `QuestionField`
@@ -356,13 +409,6 @@ publish one namespaced pattern branch without weakening first-party tags.
 | tag | required | optional |
 | --- | --- | --- |
 | `set` | `value` | — |
-| `clear` | — | — |
-
-### `SessionProjectChange`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `set` | `projectId` | — |
 | `clear` | — | — |
 
 ### `MCPOrigin`
@@ -477,41 +523,13 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `builtIn` | `name` | — |
 | `mcp` | `server`, `name` | — |
 
-### `ApprovalSubject`
+### `MatchSubject`
 
 | tag | required | optional |
 | --- | --- | --- |
 | `all` | — | — |
-| `exact` | `value` | — |
-| `glob` | `value` | — |
-
-### `Interrupt`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `approval` | `itemId`, `runId`, `payload.tool`, `payload.cause`, `payload.risk` | — |
-| `question` | `itemId`, `runId`, `payload.question` | — |
-
-### `InterruptResponseValue`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `approval` | `decision` | `remember`, `editedArgs`, `reason` |
-| `answer` | `answers` | — |
-
-### `StreamEvent`
-
-Forbidden on every variant: `durable`.
-
-| tag | required | optional |
-| --- | --- | --- |
-| `segment.started` | `run` | — |
-| `segment.progress` | `progress` | — |
-| `segment.finished` | `run` | `interrupts` |
-| `item.started` | `item` | — |
-| `item.delta` | `itemId`, `delta` | — |
-| `item.completed` | `item` | — |
-| `plan.updated` | `plan` | — |
+| `exact` | `field` | `workspaceId`, `value`, `names`, `digest` |
+| `glob` | `field`, `workspaceId`, `value` | — |
 
 ### `RuntimeEvent`
 
@@ -570,14 +588,21 @@ Forbidden on every variant: `durable`.
 | `added` | `code`, `rightLine` | `noNewline` |
 | `deleted` | `code`, `leftLine` | `noNewline` |
 
-### `Activity`
+### `Locator`
 
 | tag | required | optional |
 | --- | --- | --- |
-| `callingModel` | — | — |
-| `modelCallFailed` | — | — |
-| `applyingUserInput` | — | — |
-| `toolCall` | `itemId`, `tool` | — |
+| `default` | — | — |
+| `hostPath` | `path` | — |
+| `root` | `rootId` | `path` |
+
+### `ToolID`
+
+| tag | required | optional |
+| --- | --- | --- |
+| `builtin` | `name`, `version`, `fingerprint` | — |
+| `plugin` | `name`, `version`, `fingerprint`, `source` | — |
+| `mcp` | `name`, `version`, `fingerprint`, `serverId` | — |
 
 ## Value constraints
 
@@ -586,34 +611,48 @@ TypeScript validator from this single registry projection.
 
 | shape | field | constraint |
 | --- | --- | --- |
-| `InputBlock` | `text` | `pattern("\\S")` |
-| `InputBlock` | `mime` | `pattern("^image/")` |
+| `GetRequestRequest` | `requestId` | `nonEmpty` |
+| `OpenSetRequest` | `rootRunId` | `nonEmpty` |
+| `PreviewRequest` | `requestId` | `nonEmpty` |
+| `PreviewRequest` | `condition` | `nonEmpty` |
+| `RespondRunRequest` | `rootRunId` | `nonEmpty` |
+| `RespondRunRequest` | `condition` | `nonEmpty` |
+| `RespondRunRequest` | `answers` | `nonEmptyItems` |
+| `RespondRunRequest` | `input` | `nonEmptyItems` |
+| `ArtifactInput` | `text` | `pattern("\\S")` |
+| `ArtifactInput` | `mime` | `pattern("^[^/]+/[^/]+")` |
 | `ContentBlock` | `text` | `pattern("\\S")` |
-| `ContentBlock` | `mime` | `pattern("^image/")` |
-| `ItemReadWindow` | `itemByteLimit` | `positive` |
-| `ListItemsRequest` | `itemByteLimit` | `positive` |
+| `ContentBlock` | `mime` | `pattern("^[^/]+/[^/]+")` |
+| `ItemReadWindow` | `itemBytes` | `positive` |
+| `ListItemsRequest` | `itemBytes` | `positive` |
 | `GetSessionSnapshotRequest` | `sessionId` | `nonEmpty` |
 | `GetSessionSnapshotRequest` | `sessionId` | `identity` |
 | `GetSessionSnapshotRequest` | `sessionId` | `maxLength(256)` |
-| `GetSessionSnapshotRequest` | `itemByteLimit` | `positive` |
-| `PageContinuation` | `nextCursor` | `maxLength(65536)` |
+| `GetSessionSnapshotRequest` | `itemBytes` | `positive` |
+| `GetSessionSnapshotRequest` | `itemLimit` | `positive` |
+| `WatchSessionRequest` | `sessionId` | `nonEmpty` |
+| `WatchSessionRequest` | `sessionId` | `identity` |
+| `WatchSessionRequest` | `sessionId` | `maxLength(256)` |
+| `WatchSessionRequest` | `itemBytes` | `positive` |
+| `WatchSessionRequest` | `itemLimit` | `positive` |
+| `SessionView` | `cursor` | `nonEmpty` |
+| `ViewChange` | `previous` | `nonEmpty` |
+| `ViewChange` | `cursor` | `nonEmpty` |
+| `Item` | `historyId` | `nonEmpty` |
+| `Item` | `revision` | `nonEmpty` |
+| `Item` | `ordinal` | `nonEmpty` |
+| `PageContinuation` | `next` | `maxLength(65536)` |
 | `PageQuery` | `limit` | `positive` |
 | `PageQuery` | `cursor` | `maxLength(65536)` |
 | `Session` | `id` | `nonEmpty` |
 | `Session` | `id` | `identity` |
 | `Session` | `id` | `maxLength(256)` |
-| `Session` | `provider` | `nonEmpty` |
-| `Session` | `model` | `nonEmpty` |
-| `Session` | `provider` | `identity` |
-| `Session` | `provider` | `maxLength(64)` |
-| `Session` | `model` | `identity` |
-| `Session` | `model` | `maxLength(256)` |
-| `Session` | `reasoningEffort` | `identity` |
-| `Session` | `reasoningEffort` | `maxLength(32)` |
-| `Session` | `revision` | `positive` |
-| `Session` | `revision` | `maximum(9007199254740991)` |
 | `Session` | `projectId` | `identity` |
 | `Session` | `projectId` | `maxLength(256)` |
+| `Session` | `workspaceId` | `identity` |
+| `Session` | `workspaceId` | `maxLength(256)` |
+| `Session` | `version` | `nonEmpty` |
+| `Session` | `historyId` | `nonEmpty` |
 | `ListSessionsRequest` | `search` | `maxLength(1024)` |
 | `ListSessionsRequest` | `projectId` | `identity` |
 | `ListSessionsRequest` | `projectId` | `maxLength(256)` |
@@ -621,6 +660,8 @@ TypeScript validator from this single registry projection.
 | `ListSessionsRequest` | `idPrefix` | `maxLength(256)` |
 | `CreateSessionRequest` | `projectId` | `identity` |
 | `CreateSessionRequest` | `projectId` | `maxLength(256)` |
+| `CreateSessionRequest` | `workspaceId` | `identity` |
+| `CreateSessionRequest` | `workspaceId` | `maxLength(256)` |
 | `GetSessionRequest` | `sessionId` | `nonEmpty` |
 | `GetSessionRequest` | `sessionId` | `identity` |
 | `GetSessionRequest` | `sessionId` | `maxLength(256)` |
@@ -630,9 +671,6 @@ TypeScript validator from this single registry projection.
 | `ExportTrajectoryRequest` | `sessionId` | `nonEmpty` |
 | `ExportTrajectoryRequest` | `sessionId` | `identity` |
 | `ExportTrajectoryRequest` | `sessionId` | `maxLength(256)` |
-| `DeleteSessionRequest` | `sessionId` | `nonEmpty` |
-| `DeleteSessionRequest` | `sessionId` | `identity` |
-| `DeleteSessionRequest` | `sessionId` | `maxLength(256)` |
 | `ExportSessionRequest` | `sessionId` | `nonEmpty` |
 | `ExportSessionRequest` | `sessionId` | `identity` |
 | `ExportSessionRequest` | `sessionId` | `maxLength(256)` |
@@ -656,19 +694,29 @@ TypeScript validator from this single registry projection.
 | `RollbackSessionRequest` | `expectedLastRootRunId` | `identity` |
 | `RollbackSessionRequest` | `expectedLastRootRunId` | `maxLength(256)` |
 | `RollbackSessionRequest` | `expectedWorkspacePath` | `nonEmpty` |
+| `DeleteSessionRequest` | `sessionId` | `nonEmpty` |
+| `DeleteSessionRequest` | `sessionId` | `identity` |
+| `DeleteSessionRequest` | `sessionId` | `maxLength(256)` |
+| `DeleteSessionRequest` | `historyId` | `nonEmpty` |
+| `DeleteSessionRequest` | `historyId` | `identity` |
+| `DeleteSessionRequest` | `historyId` | `maxLength(256)` |
+| `DeleteSessionRequest` | `version` | `nonEmpty` |
+| `SessionModel` | `provider` | `nonEmpty` |
+| `SessionModel` | `model` | `nonEmpty` |
+| `SessionModel` | `provider` | `identity` |
+| `SessionModel` | `provider` | `maxLength(64)` |
+| `SessionModel` | `model` | `identity` |
+| `SessionModel` | `model` | `maxLength(256)` |
+| `SessionModel` | `reasoningEffort` | `identity` |
+| `SessionModel` | `reasoningEffort` | `maxLength(32)` |
+| `SetSessionDefaultsRequest` | `sessionId` | `nonEmpty` |
+| `SetSessionDefaultsRequest` | `sessionId` | `identity` |
+| `SetSessionDefaultsRequest` | `sessionId` | `maxLength(256)` |
+| `SetSessionDefaultsRequest` | `version` | `nonEmpty` |
 | `UpdateSessionRequest` | `sessionId` | `nonEmpty` |
 | `UpdateSessionRequest` | `sessionId` | `identity` |
 | `UpdateSessionRequest` | `sessionId` | `maxLength(256)` |
-| `UpdateSessionRequest` | `expectedRevision` | `positive` |
-| `UpdateSessionRequest` | `expectedRevision` | `maximum(9007199254740991)` |
-| `UpdateSessionRequest` | `provider` | `nonEmpty` |
-| `UpdateSessionRequest` | `model` | `nonEmpty` |
-| `UpdateSessionRequest` | `provider` | `identity` |
-| `UpdateSessionRequest` | `provider` | `maxLength(64)` |
-| `UpdateSessionRequest` | `model` | `identity` |
-| `UpdateSessionRequest` | `model` | `maxLength(256)` |
-| `UpdateSessionRequest` | `reasoningEffort` | `identity` |
-| `UpdateSessionRequest` | `reasoningEffort` | `maxLength(32)` |
+| `UpdateSessionRequest` | `version` | `nonEmpty` |
 | `Project` | `id` | `nonEmpty` |
 | `Project` | `id` | `identity` |
 | `Project` | `id` | `maxLength(256)` |
@@ -685,8 +733,6 @@ TypeScript validator from this single registry projection.
 | `UpdateProjectRequest` | `expectedRevision` | `positive` |
 | `UpdateProjectRequest` | `expectedRevision` | `maximum(9007199254740991)` |
 | `UpdateProjectRequest` | `name` | `nonEmpty` |
-| `SessionProjectChange` | `projectId` | `identity` |
-| `SessionProjectChange` | `projectId` | `maxLength(256)` |
 | `SetProjectBackgroundPolicyRequest` | `projectId` | `nonEmpty` |
 | `SetProjectBackgroundPolicyRequest` | `projectId` | `identity` |
 | `SetProjectBackgroundPolicyRequest` | `projectId` | `maxLength(256)` |
@@ -740,6 +786,27 @@ TypeScript validator from this single registry projection.
 | `SessionArtifact` | `version` | `maximum(35)` |
 | `ArtifactProblem` | `retryAfterSeconds` | `positive` |
 | `ArtifactProblem` | `retryAfterSeconds` | `maximum(9223372036)` |
+| `StartTarget` | `sessionId` | `nonEmpty` |
+| `StartTarget` | `sessionId` | `identity` |
+| `StartTarget` | `sessionId` | `maxLength(256)` |
+| `StartTarget` | `historyId` | `nonEmpty` |
+| `StartTarget` | `historyId` | `identity` |
+| `StartTarget` | `historyId` | `maxLength(256)` |
+| `StartTarget` | `condition` | `nonEmpty` |
+| `Started` | `sessionId` | `nonEmpty` |
+| `Started` | `sessionId` | `identity` |
+| `Started` | `sessionId` | `maxLength(256)` |
+| `Started` | `historyId` | `nonEmpty` |
+| `Started` | `historyId` | `identity` |
+| `Started` | `historyId` | `maxLength(256)` |
+| `Started` | `runId` | `nonEmpty` |
+| `Started` | `runId` | `identity` |
+| `Started` | `runId` | `maxLength(256)` |
+| `Started` | `userItemId` | `nonEmpty` |
+| `Started` | `userItemId` | `identity` |
+| `Started` | `userItemId` | `maxLength(256)` |
+| `StartRunRequest` | `input` | `nonEmptyItems` |
+| `Restrictions` | `maxModelCalls` | `positive` |
 | `RunSummary` | `id` | `nonEmpty` |
 | `RunSummary` | `id` | `identity` |
 | `RunSummary` | `id` | `maxLength(256)` |
@@ -760,33 +827,10 @@ TypeScript validator from this single registry projection.
 | `RunSummary` | `model` | `maxLength(256)` |
 | `RunSummary` | `reasoningEffort` | `identity` |
 | `RunSummary` | `reasoningEffort` | `maxLength(32)` |
-| `RunEvent` | `runId` | `nonEmpty` |
-| `RunEvent` | `runId` | `identity` |
-| `RunEvent` | `runId` | `maxLength(256)` |
-| `RunEvent` | `segmentId` | `nonEmpty` |
-| `RunEvent` | `segmentId` | `identity` |
-| `RunEvent` | `segmentId` | `maxLength(256)` |
-| `RunEvent` | `eventId` | `identity` |
-| `RunEvent` | `eventId` | `prefix("evt_")` |
-| `RunEvent` | `eventId` | `maxLength(65540)` |
-| `SubscribeRunResponse` | `runId` | `nonEmpty` |
-| `SubscribeRunResponse` | `runId` | `identity` |
-| `SubscribeRunResponse` | `runId` | `maxLength(256)` |
-| `SubscribeRunResponse` | `segmentId` | `nonEmpty` |
-| `SubscribeRunResponse` | `segmentId` | `identity` |
-| `SubscribeRunResponse` | `segmentId` | `maxLength(256)` |
-| `SubscribeRunResponse` | `headEventId` | `identity` |
-| `SubscribeRunResponse` | `headEventId` | `prefix("evt_")` |
-| `SubscribeRunResponse` | `headEventId` | `maxLength(65540)` |
-| `InterruptResponse` | `itemId` | `nonEmpty` |
-| `InterruptResponse` | `itemId` | `identity` |
-| `InterruptResponse` | `itemId` | `maxLength(256)` |
 | `RunRef` | `activeSegmentId` | `identity` |
 | `RunRef` | `activeSegmentId` | `maxLength(256)` |
 | `RunRef` | `contextTokens` | `nonNegative` |
 | `RunRef` | `maxModelCalls` | `positive` |
-| `RunProgress` | `step` | `nonNegative` |
-| `RunProgress` | `contextTokens` | `nonNegative` |
 | `RunMetrics` | `steps` | `nonNegative` |
 | `RunMetrics` | `activeDurationMillis` | `nonNegative` |
 | `RunMetrics` | `activeDurationMillis` | `maximum(9223372036854)` |
@@ -800,27 +844,9 @@ TypeScript validator from this single registry projection.
 | `Usage` | `byModel` | `maxPropertyNameLength(256)` |
 | `RunCapabilities` | `requiredFeatures` | `uniqueItems` |
 | `RunCapabilities` | `interruptTypes` | `uniqueItems` |
-| `StartRunRequest` | `sessionId` | `identity` |
-| `StartRunRequest` | `sessionId` | `maxLength(256)` |
-| `StartRunRequest` | `input` | `nonEmptyItems` |
-| `StartRunRequest` | `maxModelCalls` | `positive` |
-| `StartRunRequest` | `provider` | `identity` |
-| `StartRunRequest` | `provider` | `maxLength(64)` |
-| `StartRunRequest` | `model` | `identity` |
-| `StartRunRequest` | `model` | `maxLength(256)` |
-| `StartRunRequest` | `reasoningEffort` | `identity` |
-| `StartRunRequest` | `reasoningEffort` | `maxLength(32)` |
-| `RunSessionOpening` | `sessionId` | `nonEmpty` |
-| `RunSessionOpening` | `sessionId` | `identity` |
-| `RunSessionOpening` | `sessionId` | `maxLength(256)` |
-| `RunSessionOpening` | `runId` | `nonEmpty` |
-| `RunSessionOpening` | `runId` | `identity` |
-| `RunSessionOpening` | `runId` | `maxLength(256)` |
-| `RunSessionOpening` | `projectId` | `identity` |
-| `RunSessionOpening` | `projectId` | `maxLength(256)` |
 | `GenerationParams` | `temperature` | `nonNegative` |
 | `GenerationParams` | `temperature` | `maximum(2)` |
-| `GenerationParams` | `maxTokens` | `positive` |
+| `GenerationParams` | `maxOutputTokens` | `positive` |
 | `GenerationParams` | `topP` | `nonNegative` |
 | `GenerationParams` | `topP` | `maximum(1)` |
 | `GenerationParams` | `stop` | `nonEmptyItems` |
@@ -828,10 +854,6 @@ TypeScript validator from this single registry projection.
 | `ModelTokenLimits` | `contextWindow` | `positive` |
 | `ModelTokenLimits` | `maxInputTokens` | `positive` |
 | `ModelTokenLimits` | `maxOutputTokens` | `positive` |
-| `ResumeRunRequest` | `runId` | `nonEmpty` |
-| `ResumeRunRequest` | `runId` | `identity` |
-| `ResumeRunRequest` | `runId` | `maxLength(256)` |
-| `ResumeRunRequest` | `input` | `nonEmptyItems` |
 | `Question` | `fields` | `nonEmptyItems` |
 | `Question` | `fields` | `maxItems(4)` |
 | `QuestionField` | `prompt` | `pattern("\\S")` |
@@ -839,86 +861,56 @@ TypeScript validator from this single registry projection.
 | `QuestionField` | `options` | `minItems(2)` |
 | `QuestionField` | `options` | `maxItems(4)` |
 | `QuestionOption` | `label` | `pattern("\\S")` |
-| `InterruptResponseValue` | `answers` | `nonEmptyItems` |
-| `StartRunResponse` | `runId` | `nonEmpty` |
-| `StartRunResponse` | `runId` | `identity` |
-| `StartRunResponse` | `runId` | `maxLength(256)` |
-| `StartRunResponse` | `segmentId` | `nonEmpty` |
-| `StartRunResponse` | `segmentId` | `identity` |
-| `StartRunResponse` | `segmentId` | `maxLength(256)` |
-| `StartRunResponse` | `userItemId` | `nonEmpty` |
-| `StartRunResponse` | `userItemId` | `identity` |
-| `StartRunResponse` | `userItemId` | `maxLength(256)` |
-| `ResumeRunResponse` | `runId` | `nonEmpty` |
-| `ResumeRunResponse` | `runId` | `identity` |
-| `ResumeRunResponse` | `runId` | `maxLength(256)` |
-| `ResumeRunResponse` | `segmentId` | `nonEmpty` |
-| `ResumeRunResponse` | `segmentId` | `identity` |
-| `ResumeRunResponse` | `segmentId` | `maxLength(256)` |
-| `ResumeRunResponse` | `userItemId` | `nonEmpty` |
-| `ResumeRunResponse` | `userItemId` | `identity` |
-| `ResumeRunResponse` | `userItemId` | `maxLength(256)` |
-| `SubscribeRunRequest` | `runId` | `nonEmpty` |
-| `SubscribeRunRequest` | `runId` | `identity` |
-| `SubscribeRunRequest` | `runId` | `maxLength(256)` |
-| `SubscribeRunRequest` | `segmentId` | `nonEmpty` |
-| `SubscribeRunRequest` | `segmentId` | `identity` |
-| `SubscribeRunRequest` | `segmentId` | `maxLength(256)` |
 | `GetRunRequest` | `runId` | `nonEmpty` |
 | `GetRunRequest` | `runId` | `identity` |
 | `GetRunRequest` | `runId` | `maxLength(256)` |
-| `GetRunAcceptanceRequest` | `namespace` | `nonEmpty` |
-| `GetRunAcceptanceRequest` | `namespace` | `pattern("^idp_[0-9a-f]{32}$")` |
-| `GetRunAcceptanceRequest` | `key` | `pattern("^[!-~]+$")` |
-| `GetRunAcceptanceRequest` | `key` | `maxLength(255)` |
+| `GetRunRequest` | `sessionId` | `nonEmpty` |
+| `GetRunRequest` | `sessionId` | `identity` |
+| `GetRunRequest` | `sessionId` | `maxLength(256)` |
+| `GetRunRequest` | `historyId` | `nonEmpty` |
+| `GetRunRequest` | `historyId` | `identity` |
+| `GetRunRequest` | `historyId` | `maxLength(256)` |
+| `RunOptions` | `maxModelCalls` | `positive` |
 | `PluginCommandRequest` | `namespace` | `nonEmpty` |
 | `PluginCommandRequest` | `namespace` | `pattern("^idp_[0-9a-f]{32}$")` |
 | `PluginCommandRequest` | `key` | `pattern("^[!-~]+$")` |
 | `PluginCommandRequest` | `key` | `maxLength(255)` |
-| `RunAcceptance` | `runId` | `identity` |
-| `RunAcceptance` | `runId` | `maxLength(256)` |
-| `RunAcceptance` | `segmentId` | `identity` |
-| `RunAcceptance` | `segmentId` | `maxLength(256)` |
-| `RunAcceptance` | `sessionId` | `identity` |
-| `RunAcceptance` | `sessionId` | `maxLength(256)` |
-| `RunAcceptance` | `userItemId` | `identity` |
-| `RunAcceptance` | `userItemId` | `maxLength(256)` |
 | `CancelRunRequest` | `runId` | `nonEmpty` |
 | `CancelRunRequest` | `runId` | `identity` |
 | `CancelRunRequest` | `runId` | `maxLength(256)` |
+| `CancelRunRequest` | `sessionId` | `nonEmpty` |
+| `CancelRunRequest` | `sessionId` | `identity` |
+| `CancelRunRequest` | `sessionId` | `maxLength(256)` |
+| `CancelRunRequest` | `historyId` | `nonEmpty` |
+| `CancelRunRequest` | `historyId` | `identity` |
+| `CancelRunRequest` | `historyId` | `maxLength(256)` |
+| `CancelRunRequest` | `condition` | `nonEmpty` |
 | `CancelRunRequest` | `reason` | `maxLength(1024)` |
-| `SteerRunRequest` | `runId` | `nonEmpty` |
-| `SteerRunRequest` | `runId` | `identity` |
-| `SteerRunRequest` | `runId` | `maxLength(256)` |
-| `SteerRunRequest` | `expectedSegmentId` | `nonEmpty` |
-| `SteerRunRequest` | `expectedSegmentId` | `identity` |
-| `SteerRunRequest` | `expectedSegmentId` | `maxLength(256)` |
+| `SteerRunRequest` | `rootRunId` | `nonEmpty` |
+| `SteerRunRequest` | `rootRunId` | `identity` |
+| `SteerRunRequest` | `rootRunId` | `maxLength(256)` |
+| `SteerRunRequest` | `condition` | `nonEmpty` |
 | `SteerRunRequest` | `input` | `nonEmptyItems` |
-| `SteerRunResponse` | `userItemId` | `nonEmpty` |
-| `SteerRunResponse` | `userItemId` | `identity` |
-| `SteerRunResponse` | `userItemId` | `maxLength(256)` |
+| `Delivery` | `userItemId` | `nonEmpty` |
+| `Delivery` | `userItemId` | `identity` |
+| `Delivery` | `userItemId` | `maxLength(256)` |
+| `Delivery` | `rootRunId` | `nonEmpty` |
+| `Delivery` | `rootRunId` | `identity` |
+| `Delivery` | `rootRunId` | `maxLength(256)` |
 | `ListRunsRequest` | `sessionId` | `identity` |
 | `ListRunsRequest` | `sessionId` | `maxLength(256)` |
-| `ListRunsRequest` | `statuses` | `nonEmptyItems` |
-| `ListRunsRequest` | `statuses` | `uniqueItems` |
-| `ListInterruptsRequest` | `sessionId` | `identity` |
-| `ListInterruptsRequest` | `sessionId` | `maxLength(256)` |
-| `ListInterruptsRequest` | `rootRunId` | `identity` |
-| `ListInterruptsRequest` | `rootRunId` | `maxLength(256)` |
-| `ItemListScope` | `sessionId` | `identity` |
-| `ItemListScope` | `sessionId` | `maxLength(256)` |
-| `ItemListScope` | `runId` | `identity` |
-| `ItemListScope` | `runId` | `maxLength(256)` |
-| `StreamEvent` | `itemId` | `identity` |
-| `StreamEvent` | `itemId` | `maxLength(256)` |
-| `UsageCoverage` | `calls` | `nonNegative` |
-| `UsageCoverage` | `reportedCalls` | `nonNegative` |
-| `UsageCoverage` | `pricedCalls` | `nonNegative` |
-| `UsageCoverage` | `startedCalls` | `nonNegative` |
-| `UsageCoverage` | `completedCalls` | `nonNegative` |
-| `UsageCoverage` | `failedCalls` | `nonNegative` |
-| `UsageCoverage` | `unknownCalls` | `nonNegative` |
-| `RecordedUsage` | `recordedCostUsd` | `nonNegative` |
+| `ListRunsRequest` | `historyId` | `identity` |
+| `ListRunsRequest` | `historyId` | `maxLength(256)` |
+| `ListRunsRequest` | `rootRunId` | `identity` |
+| `ListRunsRequest` | `rootRunId` | `maxLength(256)` |
+| `ListRunsRequest` | `parentRunId` | `identity` |
+| `ListRunsRequest` | `parentRunId` | `maxLength(256)` |
+| `ListRunsRequest` | `status` | `nonEmptyItems` |
+| `ListRunsRequest` | `status` | `uniqueItems` |
+| `ListRequestsRequest` | `sessionId` | `identity` |
+| `ListRequestsRequest` | `sessionId` | `maxLength(256)` |
+| `ListRequestsRequest` | `rootRunId` | `identity` |
+| `ListRequestsRequest` | `rootRunId` | `maxLength(256)` |
 | `ListModelInvocationsRequest` | `runId` | `nonEmpty` |
 | `ListModelInvocationsRequest` | `runId` | `identity` |
 | `ListModelInvocationsRequest` | `runId` | `maxLength(256)` |
@@ -963,22 +955,23 @@ TypeScript validator from this single registry projection.
 | `GetPlanRequest` | `sessionId` | `nonEmpty` |
 | `GetPlanRequest` | `sessionId` | `identity` |
 | `GetPlanRequest` | `sessionId` | `maxLength(256)` |
+| `GetPlanRequest` | `historyId` | `nonEmpty` |
+| `GetPlanRequest` | `historyId` | `identity` |
+| `GetPlanRequest` | `historyId` | `maxLength(256)` |
+| `GetPlanRequest` | `version` | `nonEmpty` |
 | `Plan` | `sessionId` | `nonEmpty` |
 | `Plan` | `sessionId` | `identity` |
 | `Plan` | `sessionId` | `maxLength(256)` |
-| `PlanState` | `revision` | `positive` |
-| `PlanState` | `revision` | `maximum(9007199254740991)` |
 | `PlanStep` | `id` | `nonEmpty` |
 | `PlanStep` | `description` | `pattern("\\S")` |
 | `WorkspaceRef` | `path` | `nonEmpty` |
 | `FileVersion` | `path` | `pattern("^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\x00]*$")` |
 | `FileVersion` | `sha256` | `pattern("^[0-9a-f]{64}$")` |
-| `WorkspaceInfo` | `repositoryRoot` | `nonEmpty` |
 | `WorkspaceCheckout` | `root` | `nonEmpty` |
 | `WorkspaceCheckout` | `branch` | `nonEmpty` |
 | `WorkspaceCheckout` | `head` | `pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")` |
-| `WorkspaceSummary` | `name` | `nonEmpty` |
-| `WorkspaceSummary` | `sessionCount` | `nonNegative` |
+| `Workspace` | `name` | `nonEmpty` |
+| `Workspace` | `sessionCount` | `nonNegative` |
 | `FileContent` | `totalLines` | `positive` |
 | `FileContent` | `startLine` | `positive` |
 | `FileContent` | `endLine` | `positive` |
@@ -1011,13 +1004,18 @@ TypeScript validator from this single registry projection.
 | `ReadFileRequest` | `maxBytes` | `positive` |
 | `GrepRequest` | `query` | `nonEmpty` |
 | `GrepRequest` | `limit` | `positive` |
-| `UsageBucket` | `key` | `nonEmpty` |
-| `UsageSummary` | `sessions` | `nonNegative` |
-| `UsageSummary` | `runs` | `nonNegative` |
-| `SessionUsageRequest` | `sessionId` | `nonEmpty` |
-| `SessionUsageRequest` | `sessionId` | `identity` |
-| `SessionUsageRequest` | `sessionId` | `maxLength(256)` |
-| `UsageSummaryRequest` | `sinceDays` | `positive` |
+| `UsageReport` | `sessions` | `nonNegative` |
+| `UsageReport` | `runs` | `nonNegative` |
+| `UsageBucket` | `callCount` | `nonNegative` |
+| `UsageCoverage` | `possible` | `nonNegative` |
+| `UsageCoverage` | `settled` | `nonNegative` |
+| `UsageCoverage` | `failed` | `nonNegative` |
+| `UsageCoverage` | `unknown` | `nonNegative` |
+| `UsageCoverage` | `reported` | `nonNegative` |
+| `UsageCoverage` | `missing` | `nonNegative` |
+| `UsageCoverage` | `priced` | `nonNegative` |
+| `UsageCoverage` | `estimated` | `nonNegative` |
+| `UsageCoverage` | `unpriced` | `nonNegative` |
 | `SessionAnnotation` | `sessionId` | `identity` |
 | `SessionAnnotation` | `sessionId` | `maxLength(256)` |
 | `SessionAnnotation` | `runId` | `identity` |
@@ -1050,16 +1048,18 @@ TypeScript validator from this single registry projection.
 | `HookInfo` | `timeoutMillis` | `maximum(300000)` |
 | `SetHookTrustRequest` | `repositoryRoot` | `nonEmpty` |
 | `ToolRef` | `name` | `pattern("^[A-Za-z0-9_.-]{1,128}$")` |
-| `SetApprovalRuleRequest` | `sessionId` | `identity` |
-| `SetApprovalRuleRequest` | `sessionId` | `maxLength(256)` |
-| `ApprovalRule` | `id` | `nonEmpty` |
-| `ApprovalRule` | `id` | `identity` |
-| `ApprovalRule` | `id` | `maxLength(256)` |
-| `ApprovalRule` | `modelName` | `pattern("^[A-Za-z0-9_-]{1,64}$")` |
-| `ListApprovalRulesRequest` | `sessionId` | `identity` |
-| `ListApprovalRulesRequest` | `sessionId` | `maxLength(256)` |
-| `ListApprovalRulesResult` | `rules` | `maxItems(2048)` |
-| `ForgetApprovalRuleRequest` | `id` | `nonEmpty` |
+| `ListRulesRequest` | `sessionId` | `identity` |
+| `ListRulesRequest` | `sessionId` | `maxLength(256)` |
+| `MatchSubject` | `digest` | `pattern("^[0-9a-f]{64}$")` |
+| `MatchSubject` | `value` | `nonEmpty` |
+| `MatchSubject` | `workspaceId` | `nonEmpty` |
+| `RemoveRuleRequest` | `ruleId` | `nonEmpty` |
+| `RemoveRuleRequest` | `version` | `nonEmpty` |
+| `PutRuleRequest` | `rulesVersion` | `nonEmpty` |
+| `PutRuleRequest` | `ruleId` | `nonEmpty` |
+| `Rule` | `id` | `nonEmpty` |
+| `Rule` | `version` | `nonEmpty` |
+| `RuleSet` | `version` | `nonEmpty` |
 | `MCPServer` | `revision` | `nonEmpty` |
 | `MCPServer` | `revision` | `identity` |
 | `MCPServer` | `revision` | `maxLength(256)` |
@@ -1133,17 +1133,17 @@ TypeScript validator from this single registry projection.
 | `PluginPointBinding` | `contribution` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
 | `PluginPointBinding` | `digest` | `pattern("^[0-9a-f]{64}$")` |
 | `PluginPointBinding` | `value` | `nonEmpty` |
-| `ResolvePluginRequirementsRequest` | `installationId` | `pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")` |
-| `ResolvePluginRequirementsRequest` | `digest` | `pattern("^[0-9a-f]{64}$")` |
-| `ResolvePluginRequirementsRequest` | `contribution` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
-| `PluginOperationBinding` | `installationId` | `pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")` |
-| `PluginOperationBinding` | `digest` | `pattern("^[0-9a-f]{64}$")` |
-| `PluginOperationBinding` | `contribution` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
-| `PluginOperationBinding` | `contract` | `nonEmpty` |
+| `ReleaseID` | `installationId` | `pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")` |
+| `ReleaseID` | `release` | `pattern("^[0-9a-f]{64}$")` |
+| `Source` | `installationId` | `pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")` |
+| `Source` | `contributionId` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
+| `Source` | `contract` | `nonEmpty` |
+| `Source` | `contractDigest` | `pattern("^[0-9a-f]{64}$")` |
+| `Source` | `release` | `pattern("^[0-9a-f]{64}$")` |
 | `PluginChangeNotice` | `contribution` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
 | `PluginRequirement` | `id` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
 | `PluginRequirement` | `contract` | `nonEmpty` |
-| `PluginCollaborator` | `id` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
+| `Dependency` | `id` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
 | `PluginCallRoute` | `contract` | `nonEmpty` |
 | `PluginCallRoute` | `installationId` | `pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")` |
 | `PluginCallRoute` | `digest` | `pattern("^[0-9a-f]{64}$")` |
@@ -1192,7 +1192,6 @@ TypeScript validator from this single registry projection.
 | `PluginComposition` | `members` | `uniqueItems` |
 | `SetPluginCompositionRequest` | `contract` | `nonEmpty` |
 | `SetPluginCompositionRequest` | `members` | `uniqueItems` |
-| `ResolvePluginCompositionRequest` | `contract` | `nonEmpty` |
 | `StagePluginRequest` | `installationId` | `pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")` |
 | `StagePluginRequest` | `source` | `nonEmpty` |
 | `StagePluginRequest` | `source` | `maxLength(4096)` |
@@ -1227,14 +1226,11 @@ TypeScript validator from this single registry projection.
 | `ModelPriceBand` | `outputUsdPerMillionTokens` | `nonNegative` |
 | `ModelPriceBand` | `cacheReadUsdPerMillionTokens` | `nonNegative` |
 | `ModelPriceBand` | `cacheWriteUsdPerMillionTokens` | `nonNegative` |
-| `UtilityRole` | `provider` | `identity` |
-| `UtilityRole` | `provider` | `maxLength(64)` |
-| `UtilityRole` | `model` | `identity` |
-| `UtilityRole` | `model` | `maxLength(256)` |
-| `EmbeddingRole` | `provider` | `identity` |
-| `EmbeddingRole` | `provider` | `maxLength(64)` |
-| `EmbeddingRole` | `model` | `identity` |
-| `EmbeddingRole` | `model` | `maxLength(256)` |
+| `RoleModel` | `version` | `nonEmpty` |
+| `ModelChoice` | `provider` | `identity` |
+| `ModelChoice` | `provider` | `maxLength(64)` |
+| `ModelChoice` | `model` | `identity` |
+| `ModelChoice` | `model` | `maxLength(256)` |
 | `ListModelsRequest` | `provider` | `identity` |
 | `ListModelsRequest` | `provider` | `maxLength(64)` |
 | `Model` | `id` | `nonEmpty` |
@@ -1257,7 +1253,11 @@ TypeScript validator from this single registry projection.
 | `ItemFields` | `durationMillis` | `maximum(9223372036854)` |
 | `ItemFields` | `droppedMessages` | `nonNegative` |
 | `RecordedToolInvocation` | `name` | `pattern("\\S")` |
-| `InvokeToolRequest` | `name` | `nonEmpty` |
+| `InspectToolRequest` | `workspaceId` | `nonEmpty` |
+| `ToolID` | `name` | `nonEmpty` |
+| `ToolID` | `version` | `nonEmpty` |
+| `ToolID` | `serverId` | `nonEmpty` |
+| `ToolID` | `fingerprint` | `pattern("^[0-9a-f]{64}$")` |
 | `AgentDoc` | `path` | `pattern("\\S")` |
 | `GoalTarget` | `sessionId` | `nonEmpty` |
 | `GoalTarget` | `sessionId` | `identity` |
@@ -1295,15 +1295,15 @@ TypeScript validator from this single registry projection.
 | `ClientInfo` | `name` | `nonEmpty` |
 | `ClientInfo` | `version` | `nonEmpty` |
 | `ServerInfo` | `name` | `pattern("\\S")` |
-| `ServerInfo` | `version` | `pattern("\\S")` |
+| `ServerInfo` | `build` | `pattern("\\S")` |
 | `ServerInfo` | `home` | `pattern("\\S")` |
-| `ServerCapabilities` | `runEvents` | `uniqueItems` |
+| `ServerCapabilities` | `scope` | `pattern("^idp_[0-9a-f]{32}$")` |
 | `ServerCapabilities` | `runtimeTopics` | `uniqueItems` |
 | `ServerCapabilities` | `streamingMethods` | `uniqueItems` |
 | `ServerCapabilities` | `streamingMethods` | `patternItems("\\S")` |
+| `RuntimeLimits` | `receiptMs` | `positive` |
 | `RuntimeLimits` | `maxConcurrentRuns` | `positive` |
 | `ClientCapabilities` | `interruptTypes` | `uniqueItems` |
-| `ClientCapabilities` | `excludedEphemeralEvents` | `uniqueItems` |
 | `MCPAuthorizationAttemptLimits` | `retentionSeconds` | `positive` |
 | `MCPAuthorizationAttemptLimits` | `retentionSeconds` | `maximum(9223372036)` |
 | `RuntimeSubscribeRequest` | `topics` | `nonEmptyItems` |
@@ -1330,22 +1330,6 @@ TypeScript validator from this single registry projection.
 | `RuntimeEvent` | `sessionIds` | `maxItemLength(256)` |
 | `RuntimeEvent` | `runIds` | `identityItems` |
 | `RuntimeEvent` | `runIds` | `maxItemLength(256)` |
-| `PendingInterruptSet` | `rootRunId` | `nonEmpty` |
-| `PendingInterruptSet` | `rootRunId` | `identity` |
-| `PendingInterruptSet` | `rootRunId` | `maxLength(256)` |
-| `PendingInterruptSet` | `sessionId` | `nonEmpty` |
-| `PendingInterruptSet` | `sessionId` | `identity` |
-| `PendingInterruptSet` | `sessionId` | `maxLength(256)` |
-| `PendingInterruptSet` | `interrupts` | `nonEmptyItems` |
-| `Interrupt` | `itemId` | `nonEmpty` |
-| `Interrupt` | `itemId` | `identity` |
-| `Interrupt` | `itemId` | `maxLength(256)` |
-| `Interrupt` | `runId` | `nonEmpty` |
-| `Interrupt` | `runId` | `identity` |
-| `Interrupt` | `runId` | `maxLength(256)` |
-| `ActiveRunRef` | `runId` | `nonEmpty` |
-| `ActiveRunRef` | `runId` | `identity` |
-| `ActiveRunRef` | `runId` | `maxLength(256)` |
 | `CapabilityRequirement` | `name` | `nonEmpty` |
 | `FieldError` | `field` | `nonEmpty` |
 | `FieldError` | `detail` | `nonEmpty` |
@@ -1353,11 +1337,6 @@ TypeScript validator from this single registry projection.
 | `ProblemData` | `retryAfterSeconds` | `maximum(9223372036)` |
 | `ProblemData` | `requiredCapabilities` | `nonEmptyItems` |
 | `ProblemData` | `requiredCapabilities` | `uniqueItems` |
-| `RunReplayLimits` | `maxEvents` | `positive` |
-| `RunReplayLimits` | `maxBytes` | `positive` |
-| `IdempotencyLimits` | `retentionSeconds` | `positive` |
-| `IdempotencyLimits` | `retentionSeconds` | `maximum(9223372036)` |
-| `IdempotencyLimits` | `namespace` | `pattern("^idp_[0-9a-f]{32}$")` |
 | `SubscriptionLimits` | `maxTopics` | `positive` |
 | `SubscriptionLimits` | `maxWatches` | `positive` |
 | `SubscriptionLimits` | `maxPaths` | `positive` |
@@ -1367,81 +1346,83 @@ TypeScript validator from this single registry projection.
 ## Capability gating
 
 A rule with a condition gates one OPTION of a method; the method itself stays
-available. Refusal is `capability_not_negotiated` — never a silent downgrade.
+available. Refusal is `capability_unavailable` — never a silent downgrade.
 
 | method | when | requires |
 | --- | --- | --- |
-| `sessions.trajectory` | `includeDescendants` == `true` | `childRuns` |
+| `trajectory.list` | `includeDescendants` == `true` | `childRuns` |
 | `sessions.exportTrajectory` | always | `sessionExport` |
-| `sessions.snapshot` | `includeDescendants` == `true` | `childRuns` |
-| `sessions.update` | `workspace` present | `relocate` |
-| `sessions.update` | `isolated` present | `isolation` |
-| `sessions.fork.preview` | always | `git` |
-| `sessions.fork` | `worktree` present | `git` |
-| `sessions.rollback` | `restoreType` == `files` | `checkpoints` |
-| `sessions.rollback` | `restoreType` == `both` | `checkpoints` |
-| `sessions.export` | always | `sessionExport` |
-| `sessions.import` | always | `sessionExport` |
-| `runs.list` | `includeDescendants` == `true` | `childRuns` |
-| `plan.get` | always | `plan` |
-| `items.list` | `scope.includeDescendants` == `true` | `childRuns` |
-| `workspaces.tasks.create` | always | `git` |
-| `workspaces.tasks.list` | always | `git` |
-| `workspaces.tasks.handoff.preview` | always | `git` |
-| `workspaces.tasks.handoff.apply` | always | `git` |
-| `workspaces.tasks.release` | always | `git` |
-| `workspace.checkout.get` | always | `git` |
-| `workspace.changes.list` | always | `git` |
-| `workspace.diff.get` | always | `git` |
-| `runtime.subscribe` | `watches` present | `fileWatch` |
-| `skills.discovered.list` | always | `skills` |
-| `skills.discovered.get` | always | `skills` |
-| `skills.library.list` | always | `skills` |
+| `sessions.snapshot` | `includeChildren` == `true` | `childRuns` |
+| `sessions.watch` | `includeChildren` == `true` | `childRuns` |
+| `sessions.update` | `workspaceId` present | `relocate` |
+| `history.preview` | always | `git` |
+| `history.fork` | `worktree` present | `git` |
+| `history.rollback` | `restoreType` == `files` | `checkpoints` |
+| `history.rollback` | `restoreType` == `both` | `checkpoints` |
+| `history.export` | always | `sessionExport` |
+| `history.restore` | always | `sessionExport` |
+| `runs.list` | `includeChildren` == `true` | `childRuns` |
+| `runs.list` | `parentRunId` present | `childRuns` |
+| `plans.get` | always | `plan` |
+| `items.list` | `includeChildren` == `true` | `childRuns` |
+| `items.results` | `includeChildren` == `true` | `childRuns` |
+| `tasks.create` | always | `git` |
+| `tasks.list` | always | `git` |
+| `tasks.previewHandoff` | always | `git` |
+| `tasks.handoff` | always | `git` |
+| `tasks.release` | always | `git` |
+| `workspaces.checkout` | always | `git` |
+| `changes.list` | always | `git` |
+| `changes.diff` | always | `git` |
+| `runtime.watch` | `watches` present | `fileWatch` |
+| `skills.discover` | always | `skills` |
+| `skills.get` | always | `skills` |
+| `skills.library` | always | `skills` |
 | `skills.library.archive` | always | `skills` |
 | `skills.library.restore` | always | `skills` |
-| `skills.proposals.list` | always | `skills` |
+| `skills.proposals` | always | `skills` |
 | `skills.proposals.approve` | always | `skills` |
 | `skills.proposals.reject` | always | `skills` |
-| `mcp.tools.exposure` | always | `mcp` |
-| `mcp.tools.setExposure` | always | `mcp` |
-| `mcp.servers.list` | always | `mcp` |
-| `mcp.servers.create` | always | `mcp` |
-| `mcp.servers.update` | always | `mcp` |
-| `mcp.servers.delete` | always | `mcp` |
-| `mcp.servers.test` | always | `mcp` |
-| `mcp.tools.list` | always | `mcp` |
-| `mcp.servers.reconnect` | always | `mcp` |
-| `mcp.authorizationAttempts.create` | always | `mcp` |
-| `mcp.authorizationAttempts.get` | always | `mcp` |
-| `plugins.openBrowserRealm` | always | `plugins` |
-| `plugins.acquireComponent` | always | `plugins` |
-| `plugins.closeBrowserRealm` | always | `plugins` |
+| `mcp.exposure` | always | `mcp` |
+| `mcp.setExposure` | always | `mcp` |
+| `mcp.servers` | always | `mcp` |
+| `mcp.create` | always | `mcp` |
+| `mcp.update` | always | `mcp` |
+| `mcp.delete` | always | `mcp` |
+| `mcp.test` | always | `mcp` |
+| `mcp.tools` | always | `mcp` |
+| `mcp.reconnect` | always | `mcp` |
+| `mcp.authorize` | always | `mcp` |
+| `mcp.authorization` | always | `mcp` |
+| `host.openRealm` | always | `plugins` |
+| `host.acquire` | always | `plugins` |
+| `host.seal` | always | `plugins` |
 | `plugins.getCommand` | always | `plugins` |
-| `plugins.retireCommand` | always | `plugins` |
 | `plugins.stream` | always | `plugins` |
-| `plugins.notifyChange` | always | `plugins` |
-| `plugins.readResource` | always | `plugins` |
-| `plugins.readLocale` | always | `plugins` |
-| `plugins.resolvePoint` | always | `plugins` |
-| `plugins.resolveRequirements` | always | `plugins` |
+| `host.invalidate` | always | `plugins` |
+| `plugins.asset` | always | `plugins` |
+| `plugins.locale` | always | `plugins` |
+| `bindings.point` | always | `plugins` |
+| `bindings.resolve` | always | `plugins` |
 | `plugins.call` | always | `plugins` |
-| `plugins.listProviders` | always | `plugins` |
-| `plugins.selectProvider` | always | `plugins` |
-| `plugins.listCompositions` | always | `plugins` |
-| `plugins.setComposition` | always | `plugins` |
-| `plugins.resolveComposition` | always | `plugins` |
-| `plugins.listBrowserRetention` | always | `plugins` |
+| `bindings.roles` | always | `plugins` |
+| `bindings.choose` | always | `plugins` |
+| `bindings.compositions` | always | `plugins` |
+| `bindings.compose` | always | `plugins` |
+| `plugins.retention` | always | `plugins` |
+| `plugins.contract` | always | `plugins` |
+| `plugins.release` | always | `plugins` |
 | `plugins.list` | always | `plugins` |
 | `plugins.install` | always | `plugins` |
 | `plugins.stage` | always | `plugins` |
 | `plugins.select` | always | `plugins` |
-| `plugins.setReleaseTracking` | always | `plugins` |
+| `plugins.track` | always | `plugins` |
 | `plugins.configure` | always | `plugins` |
-| `plugins.setEnablement` | always | `plugins` |
+| `plugins.setEnabled` | always | `plugins` |
 | `plugins.uninstall` | always | `plugins` |
-| `approval.setPlanMode` | always | `plan` |
+| `policy.setPlanMode` | always | `plan` |
 | `goals.start` | always | `goals` |
-| `goals.update` | always | `goals` |
+| `goals.revise` | always | `goals` |
 | `goals.clear` | always | `goals` |
 | `goals.get` | always | `goals` |
 | `goals.stop` | always | `goals` |
@@ -1455,7 +1436,7 @@ enforced by a validator — a frame-local check cannot see the whole system.
 - **`session_has_at_most_one_open_run`** — Two concurrently-appending Runs would interleave one session's history, and the second would read a transcript the first had not finished writing.
   - maintained by: `runs.admission`, `runsegment.opening`
 - **`terminal_run_explains_how_it_ended`** — A Run row that claims a terminal state without the outcome — and, when that outcome is a failure, the failure itself — cannot answer why the run ended, and no later write will supply it.
-  - maintained by: `runsegment.event`, `runs.recovery`, `sessions.import`
+  - maintained by: `runsegment.event`, `runs.recovery`, `history.restore`
 - **`run_capabilities_are_immutable`** — A Run may exercise only the optional behavior enabled at admission. If a later segment could restate it, continuation and subscription checks would no longer describe the same Run.
   - maintained by: `runs.admission`
 - **`parked_tree_has_exactly_one_open_interrupt_set`** — A Run tree parked without one complete pending set cannot be resumed atomically; clients would observe only part of a barrier that can never move.
@@ -1463,8 +1444,8 @@ enforced by a validator — a frame-local check cannot see the whole system.
 - **`parked_continuation_restates_no_run_fact`** — A continuation names the parked Runs and the Items it awaits, and nothing they own. Run model, accounting, lineage, Goal incarnation and capabilities, and each Item's occurrence, Tool invocation and Question, are read from their owners, so a resume or teardown cannot write a second version.
   - maintained by: `runsegment.opening`, `runsegment.event`, `runsegment.waiting_subtree_cancel`, `runs.recovery`, `sessions.parked_terminal`
 - **`dropped_run_leaves_nothing_behind`** — A dropped Run's items, interrupts, checkpoints and admission slot must go with it, or the session keeps an invisible run holding its only slot.
-  - maintained by: `sessions.rollback`, `sessions.delete`
+  - maintained by: `history.rollback`, `sessions.delete`
 - **`imported_session_keeps_its_identity`** — Import is restore, not copy: an artifact must come back under the id it was exported with, or its runs and items reference a session that is gone.
-  - maintained by: `sessions.import`
+  - maintained by: `history.restore`
 - **`goal_never_outlives_its_session`** — A goal is session-owned. One that survives its session's deletion or rollback would keep driving runs toward an objective nobody can see or stop.
-  - maintained by: `goals.lifecycle`, `sessions.delete`, `sessions.rollback`
+  - maintained by: `goals.lifecycle`, `sessions.delete`, `history.rollback`

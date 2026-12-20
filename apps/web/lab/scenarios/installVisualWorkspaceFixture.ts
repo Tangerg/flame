@@ -38,7 +38,6 @@ import {
   WIRE_ENUMS,
   type Diff,
   type GetDiffRequest,
-  type PluginOperationBinding,
 } from "@flame/runtime-client/wire";
 import { Usage } from "../../../../plugins/usage/component/component";
 import { Memory } from "../../../../plugins/memory/component/component";
@@ -90,7 +89,7 @@ import { SHORTCUT } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW, workspaceViewDestination } from "@/features/workspace/public/views";
 import { definePlugin } from "@/extensions/definePlugin";
 import { type AnyPlugin } from "dougong";
-import { RpcError, type FlameClient } from "@flame/runtime-client";
+import { RpcError, type FlameClient, type PluginOperationBinding } from "@flame/runtime-client";
 import { WorkspaceFileFocus } from "@/features/workspace/adapters/contextDockStore";
 import {
   RUNTIME_AGENT_SESSION_SNAPSHOTS,

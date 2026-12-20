@@ -74,7 +74,7 @@ export function formatTaskHandoff(
   section(t("taskOverview.plan"), [
     ...(goal ? [singleLine(goal)] : []),
     ...(plan?.steps.length
-      ? [t("taskOverview.handoff.planVersion", { revision: plan.revision })]
+      ? [t("taskOverview.handoff.planVersion", { revision: plan.version })]
       : []),
     ...(plan?.steps.map(
       (step) => `${t(`taskOverview.step.${step.status}`)} · ${singleLine(step.text)}`,

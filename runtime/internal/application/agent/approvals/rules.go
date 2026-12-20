@@ -2,6 +2,8 @@ package approvals
 
 import (
 	"context"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -15,9 +17,12 @@ type SessionLookup interface {
 }
 
 type RuleChange struct {
-	Tool      tool.Ref
-	Scope     approval.Scope
-	SessionID identity.SessionID
-	Subject   approval.Subject
-	Decision  approval.Decision
+	ID           string
+	RulesVersion string
+	Tool         tool.Ref
+	Authority    framevalue.Digest
+	Scope        approval.RuleScope
+	ExpiresAt    time.Time
+	Subject      approval.Subject
+	Decision     approval.Decision
 }

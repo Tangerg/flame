@@ -1,7 +1,7 @@
 import type { Scheme } from "@/lib/appearance";
 import { type VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
-import { type FlameClient, type Session } from "@flame/runtime-client";
+import { type FlameClient, type SessionCard } from "@flame/runtime-client";
 import { createElement, useMemo, useRef } from "react";
 import type { ClientCommand, PluginComponent, PluginComponentProps } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
@@ -38,10 +38,7 @@ import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { SESSION_ACTION } from "@/features/navigation/public/sessionActions";
 import { definePlugin } from "@/extensions/definePlugin";
 import { type AnyPlugin } from "dougong";
-import {
-  type VisualShellOverlay,
-  type VisualWorkIndexState,
-} from "./shellFixtureStates";
+import { type VisualShellOverlay, type VisualWorkIndexState } from "./shellFixtureStates";
 import { loadPluginsForTest } from "@/test/kernel";
 import { installVisualRuntimeServiceStatusPort } from "./installVisualRuntimeServiceStatusPort";
 import { visualComponentProps } from "./installedComponentProps";
@@ -122,13 +119,24 @@ const SESSIONS: AgentSessionSummary[] = [
   session("visual-shell-adrift", "Draft a release note", "idle", "", "2026-07-24T14:30:00Z"),
 ];
 
-export function visualShellSessionCatalog(state: VisualWorkIndexState): Session[] {
+export function visualShellSessionCatalog(state: VisualWorkIndexState): SessionCard[] {
   if (state !== "populated") return [];
-  return SESSIONS.map(({ time, workspace, ...session }) => ({
-    ...session,
-    createdAt: time,
-    updatedAt: time,
-    workspace: { ref: { path: workspace.path }, availability: workspace.availability },
+  return SESSIONS.map(({ time, workspace, favorite, id, title, status, version, historyId }) => ({
+    session: {
+      id,
+      title,
+      version,
+      historyId,
+      isolated: false,
+      ...(workspace.path && { workspaceId: "workspace-" + workspace.path }),
+      lastActivityAt: time,
+      createdAt: time,
+      updatedAt: time,
+    },
+    activity: status,
+    favorite,
+    openRequests: 0,
+    hasFailedChild: false,
   }));
 }
 
@@ -142,11 +150,10 @@ function session(
 ): AgentSessionSummary {
   return {
     id,
-    revision: 7,
+    historyId: "history-" + id,
+    version: "visual_7",
     title,
     status,
-    provider: "openai",
-    model: "gpt-5.6",
     workspace: { path: cwd, availability: "available" },
     favorite,
     time: time.includes("T") ? time : `2026-07-31T${time}:00Z`,

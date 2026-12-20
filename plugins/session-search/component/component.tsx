@@ -13,7 +13,7 @@ import {
   watchRuntimeTopics,
 } from "@flame/component-sdk";
 import { Message } from "@flame/icons/react";
-import type { Session } from "@flame/runtime-client";
+import type { SessionCard, Workspace } from "@flame/runtime-client";
 import {
   Button,
   EmptyState,
@@ -90,7 +90,11 @@ const styles = {
 } satisfies Record<string, CSSProperties>;
 
 interface Catalog {
-  snapshot?: { sessions: readonly Session[]; readAt: number };
+  snapshot?: {
+    sessions: readonly SessionCard[];
+    workspaces: readonly Workspace[];
+    readAt: number;
+  };
   failure?: { detail?: string; retrying?: boolean };
 }
 
@@ -112,10 +116,15 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
   );
   const [catalog, setCatalog] = useContextState<Catalog>(context);
   const snapshot = catalog?.snapshot;
-  const sessions = snapshot?.sessions;
   const search = useMemo(
-    () => sessions && sessionSearchCatalog(sessions, t("untitled")),
-    [sessions, t],
+    () =>
+      snapshot &&
+      sessionSearchCatalog(
+        snapshot.sessions,
+        snapshot.workspaces,
+        t("untitled"),
+      ),
+    [snapshot, t],
   );
   const problem = openFailure
     ? { message: t("unavailable"), detail: openFailure.detail }
@@ -159,11 +168,16 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
       previousRead = read;
       const reading = AbortSignal.any([watching, read.signal]);
       void track(() =>
-        runtime.sessions.list(undefined, reading).autoPagingToArray(),
+        Promise.all([
+          runtime.sessions.list(undefined, reading).autoPagingToArray(),
+          runtime.workspaces.list(undefined, reading).autoPagingToArray(),
+        ]),
       ).then(
-        (values) => {
+        ([sessions, workspaces]) => {
           if (!reading.aborted)
-            setCatalog({ snapshot: { sessions: values, readAt: Date.now() } });
+            setCatalog({
+              snapshot: { sessions, workspaces, readAt: Date.now() },
+            });
         },
         (failure: unknown) => {
           if (!reading.aborted) fail(failure);

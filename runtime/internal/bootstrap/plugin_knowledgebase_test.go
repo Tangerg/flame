@@ -120,12 +120,12 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 		t.Fatal(err)
 	}
 	r.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{Contract: contextContract.Identity().String(), Members: []protocol.PluginCompositionMember{{InstallationID: installed.ID, Contribution: "knowledgebase-context"}}}, "select-knowledge-context")
-	runTask := func(project, key, task string) *protocol.Session {
+	runTask := func(project, key, task string) *protocol.SessionInfo {
 		t.Helper()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: task, ProjectID: project}, "session-"+key).(*protocol.Session)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: task, ProjectID: project}, "session-"+key).(*protocol.SessionInfo)
 		runID := r.runText(session.ID, task, "run-"+key)
-		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("knowledge Run did not complete: %+v", finished.Outcome)
 		}
 		return session
@@ -135,7 +135,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	if err != nil || toolJSON.String() != typed.Output || !kb.sawContext.Load() || !kb.embeddedUserInput.Load() {
 		t.Fatalf("installed typed/Tool/context entrances diverged: typed=%s tool=%s context=%v error=%v", typed.Output, toolJSON.String(), kb.sawContext.Load(), err)
 	}
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID}}, "")
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc}, "")
 	encoded, err := json.Marshal(items)
 	if err != nil || strings.Contains(string(encoded), "Passages from the user's documents") || strings.Contains(string(encoded), "[Reference material from") {
 		t.Fatalf("context contribution became authored history: %s, %v", encoded, err)

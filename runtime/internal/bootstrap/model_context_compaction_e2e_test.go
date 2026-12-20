@@ -36,55 +36,47 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	t.Setenv("FLAME_HOME", home)
 	model := &longContextModel{expectedInstructions: "## Decisions and constraints"}
 	host, api, stores := openLongContextRuntime(t, model)
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
-	})
+	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{})
 	activateContinuityCompaction(t, host)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "mid-run compaction",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "mid-run compaction",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, sequence, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input: []protocol.InputBlock{{
-			Type: protocol.ContentBlockText,
-			Text: "Exercise one long Tool loop without ending the Run.",
-		}},
-	})
+	started, sequence, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{
+		Kind: protocol.InputText,
+		Text: "Exercise one long Tool loop without ending the Run.",
+	}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	events := waitForRunEvents(t, collectRunEvents(sequence), "long compacting Run")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	events := awaitBoundary(t, sequence, "long compacting Run")
+	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil ||
-		finished.Outcome.Type != runoutcome.Completed {
+	if finished.Run.Status != protocol.RunStatusFinished || finished.Run.Outcome == nil ||
+		finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run = %+v, want completed", finished)
 	}
-	if summary, found := compactionSummaryFromEvents(events); !found || summary != longContextCompactionSummary {
+	if summary, found := compactionSummary(events); !found || summary != longContextCompactionSummary {
 		t.Fatalf("Run compaction summary = %q/%t, want %q", summary, found, longContextCompactionSummary)
 	}
-	second, secondSequence, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input: []protocol.InputBlock{{
-			Type: protocol.ContentBlockText,
-			Text: "Continue from the compacted history in a fresh Run.",
-		}},
-	})
+	second, secondSequence, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{
+		Kind: protocol.InputText,
+		Text: "Continue from the compacted history in a fresh Run.",
+	}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(secondSequence), "post-compaction fresh Run")
-	secondFinished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: second.RunID})
+	awaitBoundary(t, secondSequence, "post-compaction fresh Run")
+	secondFinished, err := api.GetRun(ctx, getRunRequest(t, api, second.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if secondFinished.Status != protocol.RunStatusFinished || secondFinished.Outcome == nil ||
-		secondFinished.Outcome.Type != runoutcome.Completed {
+	if secondFinished.Run.Status != protocol.RunStatusFinished || secondFinished.Run.Outcome == nil ||
+		secondFinished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("fresh Run after compaction = %+v, want completed", secondFinished)
 	}
 	mainCalls, summaryCalls, compactedMainCalls, summaryAtMainCalls := model.Snapshot()
@@ -156,45 +148,43 @@ func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) 
 	activateContinuityCompaction(t, host)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home},
+		WorkspaceID: testWorkspaceID(t, api, home),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, sequence, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Keep working until context preparation is needed."}},
-	})
+	started, sequence, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Keep working until context preparation is needed."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	events := collectRunEvents(sequence)
+	events := sequence
 	select {
 	case <-preparing:
 	case <-time.After(lifecycleWaitBudget(t)):
 		t.Fatal("the Run did not begin context preparation")
 	}
-	run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	run, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := api.SteerRun(ctx, protocol.SteerRunRequest{
-		RunID: started.RunID, ExpectedSegmentID: run.ActiveSegmentID,
-		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: steer}},
-	}); err != nil {
-		t.Fatal(err)
+	if !run.Run.Actions.Steer.Allowed {
+		t.Fatalf("active root cannot receive input: %+v", run)
+	}
+	request := protocol.SteerRunRequest{SessionKey: session.Key(), RootRunID: started.RunID, Condition: run.Run.Actions.Steer.Condition.Token, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: steer}}}
+	if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, request, protocol.CallMetadata{IdempotencyKey: "steer-before-initial-call"}).Failure; failure != nil {
+		t.Fatal(failure)
 	}
 	releasePreparation()
-	waitForRunEvents(t, events, "steering during context preparation")
-	run, err = api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	awaitBoundary(t, events, "steering during context preparation")
+	run, err = api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Outcome == nil {
+	if run.Run.Outcome == nil {
 		t.Fatal("the steered Run did not finish")
 	}
-	if run.Outcome.Type != runoutcome.Completed {
-		t.Fatalf("the steered Run ended with %s: %q, error=%+v, loss=%+v", run.Outcome.Type, run.Outcome.Detail, run.Outcome.Error, run.Outcome.Loss)
+	if run.Run.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("the steered Run ended with %s: %q, error=%+v, loss=%+v", run.Run.Outcome.Kind, run.Run.Outcome.Detail, run.Run.Outcome.Problem, run.Run.Outcome.LossReason)
 	}
 	select {
 	case <-observed:
@@ -212,7 +202,7 @@ func activateContinuityCompaction(t *testing.T, host *Instance) {
 // The long-context fixtures declare their window so the 80% trigger fires once,
 // well inside one summary portion. The unknown-model default lands where the
 // transcript straddles the portion size.
-func openLongContextRuntime(t *testing.T, model chat.Model) (*Instance, *delivery.Handler, *persistence.Bundle) {
+func openLongContextRuntime(t *testing.T, model chat.Model) (*Instance, *protocolFixture, *persistence.Bundle) {
 	t.Helper()
 	stores := openProtocolStores(t)
 	client, err := chatclient.New(model)
@@ -340,10 +330,10 @@ func completedTextResponse(text string) *chat.Response {
 	}}
 }
 
-func compactionSummaryFromEvents(events []protocol.RunEvent) (string, bool) {
-	for _, event := range events {
-		if event.Event.Item != nil && event.Event.Item.Type == protocol.ItemTypeCompaction {
-			return event.Event.Item.Summary, true
+func compactionSummary(change *protocol.ViewChange) (string, bool) {
+	for _, item := range change.Items {
+		if item.Kind == protocol.ItemCompaction {
+			return item.Body.Summary, true
 		}
 	}
 	return "", false

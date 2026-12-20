@@ -16,12 +16,12 @@
     "output": "schema.json#/$defs/DeleteV2Output"
   },
   {
-    "name": "flame.usage-reports/get.v1",
+    "name": "flame.usage-reports/get.v2",
     "kind": "query",
     "target": "installation",
     "description": "Read one saved core report verbatim, preserving missing usage, unknown prices and recorded zeros.",
-    "input": "schema.json#/$defs/GetV1Input",
-    "output": "schema.json#/$defs/GetV1Output"
+    "input": "schema.json#/$defs/GetV2Input",
+    "output": "schema.json#/$defs/GetV2Output"
   },
   {
     "name": "flame.usage-reports/list.v2",

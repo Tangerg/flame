@@ -80,7 +80,7 @@ func (t *textRenderer) renderEvent(envelope conversation.RunEvent) {
 	case conversation.BlockCompleted:
 		t.finish(event.Block)
 	case conversation.PlanChanged:
-		t.plan(event.Plan.State.Steps)
+		t.plan(event.Plan.Steps)
 	case conversation.SegmentFinished:
 		t.segmentFinished(envelope.RunID, event)
 	default:

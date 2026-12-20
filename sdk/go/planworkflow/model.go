@@ -14,11 +14,15 @@ import (
 const Reference = "flame.plan-workflow.v1"
 
 type Step struct {
+	ID          string     `json:"id,omitempty"`
 	Description string     `json:"description"`
 	Status      PlanStatus `json:"status"`
 }
 
 func (s Step) Validate() error {
+	if strings.TrimSpace(s.ID) != s.ID || s.ID == "" || len(s.ID) > 256 || strings.ContainsAny(s.ID, "\r\n\t") {
+		return errors.New("plan: invalid step identity")
+	}
 	if strings.TrimSpace(s.Description) == "" {
 		return errors.New("plan: step description is required")
 	}

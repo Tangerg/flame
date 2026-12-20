@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func awaitRuntimeState[T any](t *testing.T, parent context.Context, api *delivery.Handler, topic protocol.RuntimeTopic, target string, read func(context.Context) (T, error), ready func(T) bool) T {
+func awaitRuntimeState[T any](t *testing.T, parent context.Context, api *protocolFixture, topic protocol.RuntimeTopic, target string, read func(context.Context) (T, error), ready func(T) bool) T {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(parent, lifecycleWaitBudget(t))
 	defer cancel()
@@ -34,11 +34,42 @@ func awaitRuntimeState[T any](t *testing.T, parent context.Context, api *deliver
 	}
 }
 
-func waitForProtocolRunTerminal(t *testing.T, ctx context.Context, api *delivery.Handler, runID string) *protocol.RunRef {
+func getRunRequest(t *testing.T, api *protocolFixture, id string) protocol.GetRunRequest {
 	t.Helper()
-	return awaitRuntimeState(t, ctx, api, protocol.TopicRunsChanged, "Run "+runID, func(ctx context.Context) (*protocol.RunRef, error) {
-		return api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
-	}, func(run *protocol.RunRef) bool {
-		return run.Status == protocol.RunStatusFinished
+	req, found := findRun(t, api.ListRuns, id)
+	if !found {
+		t.Fatalf("missing run %s in catalog", id)
+	}
+	return req
+}
+
+func findRun(t *testing.T, list func(context.Context, protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error), id string) (protocol.GetRunRequest, bool) {
+	t.Helper()
+	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
+	query := protocol.ListRunsRequest{IncludeChildren: true}
+	for {
+		page, err := list(ctx, query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, work := range page.Data {
+			if work.ID == id {
+				return protocol.GetRunRequest{SessionKey: work.Key(), RunID: id}, true
+			}
+		}
+		if page.NextCursor == "" {
+			return protocol.GetRunRequest{}, false
+		}
+		query.Cursor = page.NextCursor
+	}
+}
+
+func waitForProtocolRunTerminal(t *testing.T, ctx context.Context, api *protocolFixture, runID string) *protocol.RunDetail {
+	t.Helper()
+	request := getRunRequest(t, api, runID)
+	return awaitRuntimeState(t, ctx, api, protocol.TopicRunsChanged, "Run "+runID, func(ctx context.Context) (*protocol.RunDetail, error) {
+		return api.GetRun(ctx, request)
+	}, func(run *protocol.RunDetail) bool {
+		return run.Run.Status == protocol.RunStatusFinished
 	})
 }

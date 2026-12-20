@@ -2,8 +2,6 @@ package main
 
 import (
 	"fmt"
-	"iter"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -37,19 +35,26 @@ func renderSessionItems(b *strings.Builder, items []protocol.ArtifactItem, offlo
 	for _, item := range items {
 		switch item.Type {
 		case protocol.ItemTypeUserMessage:
-			fmt.Fprintf(b, "## User\n\n%s\n\n", contentText(protocol.InputContent(item.Input)))
-		case protocol.ItemTypeAgentMessage:
-			fmt.Fprintf(b, "## Assistant\n\n%s\n\n", contentText(slices.All(item.Content)))
-		case protocol.ItemTypeReasoning:
-			if !item.Redacted && item.Text != "" {
-				fmt.Fprintf(b, "> _(reasoning)_ %s\n\n", item.Text)
+			parts := make([]protocol.ContentBlock, len(item.Input))
+			for i, block := range item.Input {
+				parts[i].ArtifactInput = block
 			}
+			fmt.Fprintf(b, "## User\n\n%s\n\n", contentText(parts))
+		case protocol.ItemTypeAgentMessage:
+			fmt.Fprintf(b, "## Assistant\n\n%s\n\n", contentText(item.Content))
 		case protocol.ItemTypeToolCall:
 			if err := renderToolMarkdown(b, item, offloads[item.ID]); err != nil {
 				return fmt.Errorf("trajectory: render tool item %q: %w", item.ID, err)
 			}
 		case protocol.ItemTypeQuestion:
-			if item.Question != nil {
+			if item.Question != nil && item.Question.Review != nil {
+				review := item.Question.Review
+				fmt.Fprintf(b, "## Plan review\n\n%s\n\n", review.Prompt)
+				for _, step := range review.Steps {
+					fmt.Fprintf(b, "- %s\n", step.Description)
+				}
+				b.WriteString("\n")
+			} else if item.Question != nil {
 				b.WriteString("## Question\n\n")
 				for _, field := range item.Question.Fields {
 					fmt.Fprintf(b, "- %s\n", field.Prompt)
@@ -68,7 +73,7 @@ func renderSessionItems(b *strings.Builder, items []protocol.ArtifactItem, offlo
 	return nil
 }
 
-func contentText(blocks iter.Seq2[int, protocol.ContentBlock]) string {
+func contentText(blocks []protocol.ContentBlock) string {
 	var parts []string
 	for _, block := range blocks {
 		switch block.Type {
@@ -86,6 +91,8 @@ func contentText(blocks iter.Seq2[int, protocol.ContentBlock]) string {
 			}
 		case protocol.ContentBlockImage:
 			parts = append(parts, "[image]")
+		case protocol.ContentBlockAttachment:
+			parts = append(parts, "[attachment] "+block.Name)
 		case protocol.ContentBlockReference:
 			parts = append(parts, block.Label+" · "+block.Text)
 		}

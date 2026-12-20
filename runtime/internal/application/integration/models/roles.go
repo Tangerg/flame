@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -10,17 +11,53 @@ import (
 )
 
 type roleStore interface {
-	Load(context.Context) (modelref.Role, bool, error)
-	Save(context.Context, modelref.Role) error
+	Read(context.Context) (modelref.RoleSetting, error)
+	Replace(context.Context, modelref.RoleSetting) (modelref.RoleSetting, error)
 }
 
-func (c *Coordinator) UtilityRole(ctx context.Context) (modelref.Role, error) {
-	role, _, err := c.utilityRole.Load(ctx)
-	return role, err
+type RoleKind string
+
+const (
+	Utility   RoleKind = "utility"
+	Embedding RoleKind = "embedding"
+)
+
+var ErrUnknownRole = errors.New("unknown model role")
+
+func (c *Coordinator) Role(ctx context.Context, kind RoleKind) (modelref.RoleSetting, error) {
+	switch kind {
+	case Utility:
+		return c.utilityRole.Read(ctx)
+	case Embedding:
+		return c.embeddingRole.Read(ctx)
+	default:
+		return modelref.RoleSetting{}, ErrUnknownRole
+	}
 }
 
-func (c *Coordinator) SetUtilityRole(ctx context.Context, role modelref.Role, complete operation.Reply[modelref.Role]) error {
-	return c.setRole(ctx, c.utilityRole, role, c.validateUtilityRole, complete)
+func (c *Coordinator) SetRole(ctx context.Context, kind RoleKind, next modelref.RoleSetting, complete operation.Reply[modelref.RoleSetting]) error {
+	var store roleStore
+	var validate func(context.Context, modelref.Role) error
+	switch kind {
+	case Utility:
+		store, validate = c.utilityRole, c.validateUtilityRole
+	case Embedding:
+		store, validate = c.embeddingRole, c.validateEmbeddingRole
+	default:
+		return ErrUnknownRole
+	}
+	if next.Role.Configured() {
+		if err := validate(ctx, next.Role); err != nil {
+			return err
+		}
+	}
+	if err := complete(ctx, func(tx context.Context) (modelref.RoleSetting, error) {
+		return store.Replace(tx, next)
+	}); err != nil {
+		return err
+	}
+	c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Models})
+	return nil
 }
 
 func (c *Coordinator) validateUtilityRole(ctx context.Context, role modelref.Role) error {
@@ -30,36 +67,6 @@ func (c *Coordinator) validateUtilityRole(ctx context.Context, role modelref.Rol
 	if err := c.utilityValidator.ValidateChatModel(ctx, role.Provider(), role.Model()); err != nil {
 		return fmt.Errorf("models: utility model %q on %q: %w", role.Model(), role.Provider(), err)
 	}
-	return nil
-}
-
-func (c *Coordinator) EmbeddingRole(ctx context.Context) (modelref.Role, error) {
-	role, _, err := c.embeddingRole.Load(ctx)
-	return role, err
-}
-
-func (c *Coordinator) SetEmbeddingRole(ctx context.Context, role modelref.Role, complete operation.Reply[modelref.Role]) error {
-	return c.setRole(ctx, c.embeddingRole, role, c.validateEmbeddingRole, complete)
-}
-
-func (c *Coordinator) setRole(
-	ctx context.Context,
-	store roleStore,
-	role modelref.Role,
-	validate func(context.Context, modelref.Role) error,
-	complete operation.Reply[modelref.Role],
-) error {
-	if role.Configured() {
-		if err := validate(ctx, role); err != nil {
-			return err
-		}
-	}
-	if err := complete(ctx, func(tx context.Context) (modelref.Role, error) {
-		return role, store.Save(tx, role)
-	}); err != nil {
-		return err
-	}
-	c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Models})
 	return nil
 }
 

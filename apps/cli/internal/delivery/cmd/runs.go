@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -122,6 +123,7 @@ func writeRunList(cmd *cobra.Command, page conversation.RunPage) error {
 
 func newRunsShowCommand(provider runtimeProvider) *cobra.Command {
 	var asJSON bool
+	var target protocol.GetRunRequest
 	command := &cobra.Command{
 		Use:          "show <run-id>",
 		Short:        "Show one authoritative run projection",
@@ -132,44 +134,64 @@ func newRunsShowCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			run, err := runtime.GetRun(cmd.Context(), args[0])
+			target.RunID = args[0]
+			run, err := runtime.GetRun(cmd.Context(), target)
 			if err != nil {
 				return err
 			}
-			if err := run.Validate(); err != nil {
-				return fmt.Errorf("show run: %w", err)
-			}
 			if asJSON {
-				return writeRunJSON(cmd.OutOrStdout(), run)
+				return writeJSONLine(cmd.OutOrStdout(), run)
 			}
-			return writeRunDetails(cmd, run)
+			return writeRunDetails(cmd, *run)
 		},
 	}
+	registerRunIdentity(command, &target.SessionKey)
+	completeFlag(command, sessionFlag, completeSessionIDs(provider))
 	command.Flags().BoolVar(&asJSON, jsonFlag, false, "Write the run as JSON")
 	command.ValidArgsFunction = completeFirstRunArgument(provider)
 	return command
 }
 
-func writeRunDetails(cmd *cobra.Command, run conversation.Run) error {
+func registerRunIdentity(command *cobra.Command, key *protocol.SessionKey) {
+	command.Flags().StringVarP(&key.SessionID, sessionFlag, "s", "", "Session ID from runs ls")
+	command.Flags().StringVar(&key.HistoryID, "history", "", "History ID from runs ls --json")
+
+	for _, name := range []string{sessionFlag, "history"} {
+		if err := command.MarkFlagRequired(name); err != nil {
+			panic(err)
+		}
+	}
+}
+
+func writeRunDetails(cmd *cobra.Command, detail protocol.RunDetail) error {
+	run := detail.Run
 	writer := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 	rows := [][2]string{
-		{"id", run.ID},
-		{"session", run.SessionID},
-		{"scope", runScope(run)},
-		{"status", string(run.Status)},
-		{"model", runModel(run)},
+		{"id", run.ID}, {"session", run.SessionID}, {"history", run.HistoryID}, {"root", run.RootRunID},
+		{"status", string(run.Status)}, {"model", run.Model.Provider + "/" + run.Model.Model},
+		{"calls", fmt.Sprint(detail.CallsUsed)}, {"steps", fmt.Sprint(detail.Steps)}, {"active ms", detail.ActiveMS},
 	}
-	if run.ActiveSegmentID != "" {
-		rows = append(rows, [2]string{"segment", run.ActiveSegmentID})
+	if run.ParentRunID != "" {
+		rows = append(rows, [2]string{"parent", run.ParentRunID})
 	}
-	if run.Status == protocol.RunStatusFinished {
-		outcome := string(run.Outcome.Status)
-		if detail := run.Outcome.Description(); detail != "" {
-			outcome += format.Separator + detail
+	if run.Outcome != nil {
+		outcome := string(run.Outcome.Kind)
+		if run.Outcome.Detail != "" {
+			outcome += format.Separator + run.Outcome.Detail
+		}
+		if problem := run.Outcome.Problem; problem != nil {
+			outcome += format.Separator + problem.Message
+		}
+		if loss := run.Outcome.LossReason; loss != "" {
+			outcome += format.Separator + string(loss)
 		}
 		rows = append(rows, [2]string{"outcome", outcome})
 	}
-	rows = append(rows, [2]string{"tokens", fmt.Sprintf("%d in · %d out · %d cached", run.Usage.InputTokens, run.Usage.OutputTokens, run.Usage.CacheReadTokens)})
+	tokens := string(detail.Usage.Completeness)
+	if detail.Usage.Completeness != protocol.UsageUnknown {
+		tokens = fmt.Sprintf("%s in · %s out · %s cached (%s)", detail.Usage.Input, detail.Usage.Output, detail.Usage.CacheRead, tokens)
+	}
+	rows = append(rows, [2]string{"tokens", tokens})
 	for _, row := range rows {
 		if _, err := fmt.Fprintf(writer, "%s\t%s\n", row[0], row[1]); err != nil {
 			return err
@@ -179,6 +201,7 @@ func writeRunDetails(cmd *cobra.Command, run conversation.Run) error {
 }
 
 func newRunsCancelCommand(provider runtimeProvider) *cobra.Command {
+	var key protocol.SessionKey
 	var (
 		reason string
 		yes    bool
@@ -198,7 +221,10 @@ func newRunsCancelCommand(provider runtimeProvider) *cobra.Command {
 				return err
 			}
 			commandID := mutation.NewCommandID()
-			request := conversation.CancelRun{CommandID: commandID, RunID: args[0], Reason: reason}
+			request, err := runworkflow.PrepareCancellation(cmd.Context(), runtime, conversation.CancelRun{SessionKey: key, CommandID: commandID, RunID: args[0], Reason: reason})
+			if err != nil {
+				return err
+			}
 			replayPolicy, err := mutation.NewReplayPolicy(runtime.IdempotencyLimits(), time.Now)
 			if err != nil {
 				return fmt.Errorf("runtime command replay policy: %w", err)
@@ -207,24 +233,25 @@ func newRunsCancelCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("prepare run cancellation replay guard: %w", err)
 			}
-			result, err := mutation.Submit(cmd.Context(), replayPolicy, replayGuard, func(ctx context.Context) (conversation.RunCancellation, error) {
+			result, err := mutation.Submit(cmd.Context(), replayPolicy, replayGuard, func(ctx context.Context) (protocol.Cancellation, error) {
 				return runtime.CancelRun(ctx, request)
 			})
 			if err != nil {
 				return err
 			}
-			if validateTargetErr := result.ValidateTarget(args[0]); validateTargetErr != nil {
-				return fmt.Errorf("cancel run: %w", validateTargetErr)
-			}
 			if asJSON {
-				return writeRunCancellationJSON(cmd.OutOrStdout(), result)
+				return writeJSONLine(cmd.OutOrStdout(), result)
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "canceled\t%s\t%s\nroot\t%s\t%s\n",
-				result.Canceled.ID, result.Canceled.Outcome.Status, result.Root.ID, result.Root.Status,
-			)
+			outcome := ""
+			if result.Outcome != nil {
+				outcome = string(result.Outcome.Kind)
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s\t%s\t%s\n", result.RunID, result.State, outcome)
 			return err
 		},
 	}
+	registerRunIdentity(command, &key)
+	completeFlag(command, sessionFlag, completeSessionIDs(provider))
 	command.Flags().StringVar(&reason, "reason", "canceled from the CLI", "Record why the run was canceled")
 	command.Flags().BoolVarP(&yes, yesFlag, "y", false, "Confirm cancellation")
 	command.Flags().BoolVar(&asJSON, jsonFlag, false, "Write the cancellation result as JSON")

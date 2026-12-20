@@ -52,14 +52,18 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 	}
 
 	result := instance.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Start new root work"}},
+		Target: existingTarget(session),
+		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "Start new root work"}},
 	}, protocol.CallMetadata{IdempotencyKey: "competing-root-start"})
-	if !errors.Is(result.Failure, protocol.ErrSessionHasActiveRun) {
+	if !errors.Is(result.Failure, protocol.ErrSessionBusy) {
 		t.Fatalf("opening did not report a conflicting Run: %+v", result)
 	}
-	active := result.Failure.Problem().ActiveRun
-	if active == nil || active.RunID != rootID.String() || active.Status != protocol.RunStatusRunning {
+	current, err := instance.api.GetSession(ctx, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active := current.Current.Active
+	if current.Current.Start.Allowed || active == nil || active.ID != rootID.String() || active.Status != protocol.RunStatusRunning {
 		t.Fatalf("opening conflict points to %+v, want the original root %s", active, rootID)
 	}
 }

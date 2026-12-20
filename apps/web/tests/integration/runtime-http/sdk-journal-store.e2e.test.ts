@@ -20,7 +20,7 @@ import { faultUnaryResponse } from "./transportFaults";
 import { within } from "./observation";
 import { METHODS } from "../../../../../plugins/memory/component/methods";
 import { CAPABILITY_JSON } from "../../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
-import { useRuntimeFixture } from "./fixture";
+import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 
 const memorySubmissions = [
@@ -71,8 +71,8 @@ describe("SDK mutation journal Runtime ownership", () => {
   it.each(memorySubmissions)(
     "scopes $name to the store that admitted it",
     async ({ name, submit }) => {
-      const namespace = original.negotiated?.limits.idempotency.namespace;
-      const replacementNamespace = replacement.negotiated?.limits.idempotency.namespace;
+      const namespace = original.negotiated?.scope;
+      const replacementNamespace = replacement.negotiated?.scope;
       expect(namespace).toEqual(expect.any(String));
       expect(replacementNamespace).toEqual(expect.any(String));
       expect(replacementNamespace).not.toBe(namespace);
@@ -86,10 +86,12 @@ describe("SDK mutation journal Runtime ownership", () => {
         });
       const author = open(original, async (url, options) => {
         const response = await fetch(url, options);
-        const { result } = (await response.clone().json()) as { result?: CallPluginResponse };
-        const key = new Headers(options?.headers).get(HTTP_HEADERS.idempotencyKey);
-        if (!key || !result?.output) return response;
-        committed.push({ key, output: parseJSON(result.output) });
+        const { result } = (await response.clone().json()) as {
+          result?: { value: CallPluginResponse };
+        };
+        const key = rpcCommandKey(options?.body);
+        if (!key || !result?.value?.output) return response;
+        committed.push({ key, output: parseJSON(result.value.output) });
         await response.arrayBuffer();
         throw new TypeError("connection lost after the original Memory was saved");
       });
@@ -134,7 +136,7 @@ describe("SDK mutation journal Runtime ownership", () => {
   );
 
   it("preserves caller-chosen keys for commands with identical input", async () => {
-    const namespace = original.negotiated.limits.idempotency.namespace;
+    const namespace = original.negotiated.scope;
     const request: CallPluginRequest = {
       route: { ...memoryBinding(original), contract: CAPABILITY_JSON, method: METHODS.add },
       input: stringifyJSON({
@@ -181,7 +183,7 @@ describe("SDK mutation journal Runtime ownership", () => {
         baseUrl: original.baseUrl,
         fetch: async (url, init) => {
           const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-          if (method === "plugins.retireCommand") retirements++;
+          if (method === "commands.retire") retirements++;
           if (holdLookup && method === "plugins.getCommand") {
             lookupStarted.resolve();
             await releaseLookup.promise;

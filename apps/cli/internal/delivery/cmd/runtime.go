@@ -34,22 +34,24 @@ type Runtime interface {
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
 	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
+	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.Session, error)
+	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession, authoring.CommandID) (conversation.Session, error)
 	DeleteSession(context.Context, conversation.DeleteSession) error
-	GetRun(context.Context, string) (conversation.Run, error)
+	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
 	GetRunAcceptance(context.Context, protocol.GetRunAcceptanceRequest) (protocol.RunAcceptance, error)
 	ListRuns(context.Context, conversation.RunQuery) (conversation.RunPage, error)
 	StartRun(context.Context, authoring.StartRun) (conversation.SegmentStream, error)
 	ResumeRun(context.Context, conversation.ResumeRun) (conversation.SegmentStream, error)
 	SubscribeRun(context.Context, conversation.SubscribeRun) (conversation.SegmentStream, error)
-	CancelRun(context.Context, conversation.CancelRun) (conversation.RunCancellation, error)
-	ListApprovalRules(context.Context, string) ([]protocol.ApprovalRule, error)
-	ForgetApprovalRule(context.Context, protocol.ForgetApprovalRuleRequest) error
-	GetApprovalMode(context.Context) (protocol.ApprovalModeResult, error)
-	GetSessionApprovalMode(context.Context, string) (protocol.SessionApprovalModeResult, error)
-	SetApprovalMode(context.Context, protocol.ApprovalMode) (protocol.ApprovalModeResult, error)
-	SetPlanMode(context.Context, protocol.SetPlanModeRequest) error
+	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
+	ListRules(context.Context, string) (protocol.RuleSet, error)
+	RemoveRule(context.Context, protocol.RemoveRuleRequest) error
+	GetApprovalMode(context.Context) (protocol.Policy, error)
+	GetSessionApprovalMode(context.Context, string) (protocol.EffectiveMode, error)
+	SetApprovalMode(context.Context, protocol.SetApprovalModeRequest) (protocol.Policy, error)
+	SetPlanMode(context.Context, protocol.SetPlanModeRequest) (protocol.EffectiveMode, error)
 }
 
 func newRuntimeCommand(provider runtimeProvider) *cobra.Command {
@@ -88,11 +90,11 @@ func newRuntimeInfoCommand(provider runtimeProvider) *cobra.Command {
 func writeRuntimeProfile(output io.Writer, profile RuntimeProfile) error {
 	writer := tabwriter.NewWriter(output, 0, 0, 2, ' ', 0)
 	discovery := profile.Discovery()
-	capabilities := discovery.Capabilities
+	capabilities := discovery.ServerCapabilities
 	client := profile.ClientCapabilities()
 	rows := [][2]string{
 		{"runtime", discovery.ServerInfo.Name + " " + discovery.ServerInfo.Version},
-		{"protocol", discovery.ProtocolVersion},
+		{"protocol", discovery.Revision},
 		{"default workspace", discovery.ServerInfo.DefaultWorkspace.Path},
 		{"home", discovery.ServerInfo.Home},
 		{"run events", joinRuntimeCatalog(capabilities.RunEvents)},
@@ -125,7 +127,7 @@ func writeRuntimeProfile(output io.Writer, profile RuntimeProfile) error {
 	limits := capabilities.Limits
 	rows = append(rows,
 		[2]string{"run concurrency", formatRunConcurrency(limits.MaxConcurrentRuns)},
-		[2]string{"command replay retention", (time.Duration(limits.Idempotency.RetentionSeconds) * time.Second).String()},
+		[2]string{"command replay retention", (time.Duration(limits.ReceiptMs) * time.Millisecond).String()},
 		[2]string{"run replay", fmt.Sprintf("%d events · %d bytes · %s", limits.RunReplay.MaxEvents, limits.RunReplay.MaxBytes, limits.RunReplay.Scope)},
 		[2]string{"MCP auth retention", fmt.Sprintf("%d seconds", limits.MCPAuthorizationAttempts.RetentionSeconds)},
 		[2]string{"runtime subscription", fmt.Sprintf("%d topics · %d watches", limits.RuntimeSubscription.MaxTopics, limits.RuntimeSubscription.MaxWatches)},

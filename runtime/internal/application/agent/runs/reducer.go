@@ -97,11 +97,6 @@ func (r *reducer) clone() *reducer {
 	cloned.text = r.text.clone()
 	cloned.reasoning = r.reasoning.clone()
 	cloned.resume = cloneResumeBinding(r.resume)
-	if r.plan != nil {
-		plan := *r.plan
-		plan.Steps = slices.Clone(r.plan.Steps)
-		cloned.plan = &plan
-	}
 	cloned.errFailure = r.errFailure
 	if cloned.errFailure != nil {
 		cloned.errFailure = new(*cloned.errFailure)
@@ -223,7 +218,7 @@ func (r *reducer) applyUserInputs(applied UserInputsApplied) (factReduction, err
 			}
 			events = append(events, r.insertItem(item))
 		}
-		message, err := MaterializeUserMessage(input.Input())
+		message, err := MaterializeUserMessage(input.ItemID(), input.Input())
 		if err != nil {
 			return factReduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
 		}

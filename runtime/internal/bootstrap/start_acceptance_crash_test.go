@@ -53,20 +53,17 @@ func TestStartAcceptanceCrashHelper(t *testing.T) {
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	endpoint := host.Endpoint()
 	if phase == "commit" {
-		session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+		session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 		if err != nil {
 			t.Fatal(err)
 		}
 		options := runCommandOptions(endpoint, startCrashKey, protocol.InterruptApproval)
 		result := endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "retain the original opening"}},
+			Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "retain the original opening"}},
 		}, options)
 		t.Fatalf("start commit crash was not reached: %v", result.Failure)
 	}
-	ack, err := endpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](t.Context(), delivery.RunsGetAcceptance, protocol.GetRunAcceptanceRequest{Namespace: stores.Idempotency.Namespace().String(), Key: startCrashKey, Operation: protocol.RunCommandStart}, protocol.CallMetadata{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ack := recordedCommand[protocol.Started](t, t.Context(), endpoint, delivery.RunsStart, startCrashKey)
 	page, err := api.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: ack.SessionID})
 	if err != nil || len(page.Data) != 1 || page.Data[0].ID != ack.RunID {
 		t.Fatalf("lookup changed original Run history: %+v,%v", page, err)
@@ -103,11 +100,11 @@ func TestStartAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ack protocol.RunAcceptance
+	var ack protocol.Started
 	if err := json.Unmarshal(encoded, &ack); err != nil {
 		t.Fatal(err)
 	}
-	if ack.Type != protocol.RunAcceptanceAccepted || ack.RunID != acceptance.RunID.String() || ack.SegmentID != acceptance.SegmentID.String() || ack.UserItemID != acceptance.UserItemID.String() || ack.SessionID != acceptance.SessionID.String() {
+	if ack.Delivery.Origin != protocol.DeliveryOpening || ack.Delivery.UserItemID != ack.UserItemID || ack.RunID != acceptance.RunID.String() || ack.HistoryID == "" || ack.UserItemID != acceptance.UserItemID.String() || ack.SessionID != acceptance.SessionID.String() {
 		t.Fatalf("fresh query changed acceptance: %+v, original=%+v", ack, acceptance)
 	}
 	if _, err := os.Stat(filepath.Join(home, "unexpected-model-call")); !errors.Is(err, os.ErrNotExist) {

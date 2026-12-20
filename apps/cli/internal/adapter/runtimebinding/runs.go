@@ -43,7 +43,11 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (co
 	if opening := input.Opening; opening != nil {
 		request.NewSession = &protocol.RunSessionOpening{SessionID: input.SessionID, RunID: opening.RunID.String()}
 		if opening.Workspace != "" {
-			request.NewSession.Workspace = &protocol.WorkspaceRef{Path: opening.Workspace}
+			resolved, err := r.Resolve(ctx, opening.Workspace)
+			if err != nil {
+				return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+			}
+			request.NewSession.WorkspaceID = resolved.ID
 		}
 	} else {
 		request.SessionID = input.SessionID
@@ -69,7 +73,7 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (co
 }
 
 func generationParamsPresent(value protocol.GenerationParams) bool {
-	return value.Temperature != nil || value.MaxTokens != nil || value.TopP != nil || len(value.Stop) != 0
+	return value.Temperature != nil || value.MaxOutputTokens != nil || value.TopP != nil || len(value.Stop) != 0
 }
 
 func (r *Connection) ResumeRun(ctx context.Context, input conversation.ResumeRun) (conversation.SegmentStream, error) {
@@ -178,69 +182,43 @@ func (r *Connection) subscribeRun(ctx context.Context, input conversation.Subscr
 	return stream, ack.Snapshot, nil
 }
 
-func (r *Connection) CancelRun(ctx context.Context, input conversation.CancelRun) (conversation.RunCancellation, error) {
+func (r *Connection) CancelRun(ctx context.Context, input conversation.CancelRun) (protocol.Cancellation, error) {
 	if err := input.Validate(); err != nil {
-		return conversation.RunCancellation{}, err
+		return protocol.Cancellation{}, err
 	}
 	options, err := r.commandOptionsFor(input.CommandID)
 	if err != nil {
-		return conversation.RunCancellation{}, err
+		return protocol.Cancellation{}, err
 	}
-	result, err := r.client.CancelRun(ctx, protocol.CancelRunRequest{RunID: input.RunID, Reason: input.Reason}, options)
+	result, err := r.client.CancelRun(ctx, input.Request(), options)
 	if err != nil {
-		return conversation.RunCancellation{}, classifyError(err)
+		return protocol.Cancellation{}, classifyError(err)
 	}
-	if result == nil {
-		return conversation.RunCancellation{}, runtimeContractViolation("cancel run returned nil")
+	if result == nil || result.RunID != input.RunID {
+		return protocol.Cancellation{}, runtimeContractViolation("cancel run did not acknowledge %q", input.RunID)
 	}
-	canceled, err := projectRun(result.Run)
-	if err != nil {
-		return conversation.RunCancellation{}, runtimeContractViolation("cancel run returned an invalid run: %v", err)
-	}
-	var root conversation.Run
-	switch result.Type {
-	case protocol.CancelRunRoot:
-		if result.RootRun != nil {
-			return conversation.RunCancellation{}, runtimeContractViolation("root cancellation carries rootRun")
-		}
-		root = canceled.Clone()
-	case protocol.CancelRunChild:
-		if result.RootRun == nil {
-			return conversation.RunCancellation{}, runtimeContractViolation("child cancellation omits rootRun")
-		}
-		root, err = projectRun(*result.RootRun)
-		if err != nil {
-			return conversation.RunCancellation{}, runtimeContractViolation("cancel run returned an invalid root: %v", err)
-		}
-	default:
-		return conversation.RunCancellation{}, runtimeContractViolation("cancel run returned unknown result type %q", result.Type)
-	}
-	projected := conversation.RunCancellation{Canceled: canceled, Root: root}
-	if err := projected.ValidateTarget(input.RunID); err != nil {
-		return conversation.RunCancellation{}, runtimeContractViolation("cancel run returned an invalid projection: %v", err)
-	}
-	return projected, nil
+	return *result, nil
 }
 
-func (r *Connection) SteerRun(ctx context.Context, input authoring.SteerRun) (protocol.SteerRunResponse, error) {
+func (r *Connection) SteerRun(ctx context.Context, input authoring.SteerRun) (protocol.Delivery, error) {
 	if err := input.Validate(); err != nil {
-		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+		return protocol.Delivery{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
 	if err := r.requireInputCapabilities(input.Input); err != nil {
-		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+		return protocol.Delivery{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
 	options, err := r.commandOptionsFor(input.CommandID)
 	if err != nil {
-		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+		return protocol.Delivery{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
 	receipt, err := r.client.SteerRun(ctx, protocol.SteerRunRequest{
-		RunID: input.RunID, ExpectedSegmentID: input.SegmentID, Input: input.Input,
+		SessionKey: protocol.SessionKey{SessionID: input.SessionID, HistoryID: input.HistoryID}, RootRunID: input.RunID, Condition: input.Condition, Input: input.Input,
 	}, options)
 	if err != nil {
-		return protocol.SteerRunResponse{}, classifyError(err)
+		return protocol.Delivery{}, classifyError(err)
 	}
-	if receipt == nil {
-		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", conversation.ErrSteerReceiptUnavailable, runtimeContractViolation("steer run returned nil"))
+	if receipt == nil || receipt.RootRunID != input.RunID || receipt.Origin != protocol.DeliverySteer || receipt.UserItemID == "" {
+		return protocol.Delivery{}, fmt.Errorf("%w: %w", conversation.ErrSteerReceiptUnavailable, runtimeContractViolation("steer returned a missing or mismatched delivery"))
 	}
 	return *receipt, nil
 }

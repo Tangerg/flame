@@ -20,8 +20,8 @@ export function inspect(unknown, failure, value) {
   return {
     unknown: mutationSettlementIsUnknown(unknown),
     failure: failure instanceof OperationFailure,
-    validTransport: validateWire("MCPTransport", "stdio", "request").length === 0,
-    refusedTransport: validateWire("MCPTransport", "unsupported", "request").length > 0,
+    validTransport: validateWire("MCPTransport", "stdio").length === 0,
+    refusedTransport: validateWire("MCPTransport", "unsupported").length > 0,
     exact: isJSONNumber(value),
     source,
     decoded: parseJSON(source).value,

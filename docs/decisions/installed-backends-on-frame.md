@@ -15,7 +15,7 @@ providers, each responsible for its own effects and receipts.
 Each backend has a dedicated host unit bound to its installation and release.
 Runtime methods share the HTTP delivery endpoint. Each public method namespace
 has its own Frame import, so descriptor limits and identities apply independently.
-For example, `sessions.list` and `sessions.shells.list` use `runtime.sessions`.
+For example, `sessions.list` and `shells.list` use `runtime.sessions`.
 The SDK binds the imports from this host into one client. The `host` import
 grants services such as model calls and document reads within their authorized
 lifetime. Isolated backends receive no host bindings.

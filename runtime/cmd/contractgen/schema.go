@@ -12,16 +12,10 @@ import (
 	"github.com/Tangerg/flame/sdk/go/wiregen"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runevent"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 )
-
-// Shared definitions deliberately omit additionalProperties: false so a result may
-// grow optional fields an older client still accepts. Required fields are never
-// widened to accept null: a nil slice marshals to null, but required already
-// states the contract and the validator rejects that defect.
 
 var (
 	timeType       = reflect.TypeFor[time.Time]()
@@ -226,11 +220,7 @@ func (s *schemaSet) reserve(t reflect.Type, body *wiregen.Schema) {
 }
 
 func (s *schemaSet) object(t reflect.Type, collections map[reflect.Type]bool) *wiregen.Schema {
-	out := &wiregen.Schema{Type: wiregen.SchemaTypeObject, Properties: make(map[string]any)}
-	list := reflect.TypeFor[protocol.List[struct{}]]()
-	if t.PkgPath() == list.PkgPath() && genericBaseOf(t) == genericBaseOf(list) {
-		out.UnevaluatedProps = new(false)
-	}
+	out := &wiregen.Schema{Type: wiregen.SchemaTypeObject, Properties: make(map[string]any), UnevaluatedProps: new(false)}
 	s.defineEmbeddedOwners(t)
 	constraints := s.valueConstraints(t)
 	for _, field := range protocol.WireFields(t) {
@@ -241,6 +231,9 @@ func (s *schemaSet) object(t reflect.Type, collections map[reflect.Type]bool) *w
 					applyValueConstraint(node, constraint)
 				}
 			}
+		}
+		if field.Nullable {
+			node = &wiregen.Schema{AnyOf: []*wiregen.Schema{node, {Type: wiregen.SchemaTypeNull}}}
 		}
 		out.Properties[field.Name] = node
 		if !field.Optional {
@@ -316,7 +309,7 @@ func (s *schemaSet) nestedConstraintBranches(t reflect.Type) []*wiregen.Schema {
 }
 
 func (s *schemaSet) variants(t reflect.Type, union dispatch.UnionSpec) []*wiregen.Schema {
-	tagValues := discriminatorValues(t)
+	tagValues := discriminatorValues(t, union.Discriminator)
 	roots := protocol.WireFieldNames(t)
 
 	out := make([]*wiregen.Schema, 0, len(union.Variants)+1)
@@ -326,10 +319,10 @@ func (s *schemaSet) variants(t reflect.Type, union dispatch.UnionSpec) []*wirege
 		}
 		claimed := slices.Concat(variant.Required, variant.Optional)
 		branch := &wiregen.Schema{
-			Properties: map[string]any{dispatch.UnionDiscriminator: &wiregen.Schema{Const: variant.Tag}},
-			Required:   []string{dispatch.UnionDiscriminator},
+			Properties: map[string]any{union.Discriminator: &wiregen.Schema{Const: variant.Tag}},
+			Required:   []string{union.Discriminator},
 		}
-		forbiddenFields := append(forbidden(t, roots, claimed), union.Forbidden...)
+		forbiddenFields := append(forbidden(t, union.Discriminator, roots, claimed), union.Forbidden...)
 		constrain(branch, t, variant.Required, forbiddenFields)
 		restrictAllowedValues(branch, t, variant.AllowedValues)
 		normalize(branch)
@@ -338,13 +331,13 @@ func (s *schemaSet) variants(t reflect.Type, union dispatch.UnionSpec) []*wirege
 	if pattern := union.PatternVariant; pattern != nil {
 		claimed := slices.Concat(pattern.Required, pattern.Optional)
 		branch := &wiregen.Schema{
-			Properties: map[string]any{dispatch.UnionDiscriminator: &wiregen.Schema{
+			Properties: map[string]any{union.Discriminator: &wiregen.Schema{
 				Type: wiregen.SchemaTypeString, Pattern: pattern.TagPattern,
 				TypeScriptType: pattern.TypeScriptType,
 			}},
-			Required: []string{dispatch.UnionDiscriminator},
+			Required: []string{union.Discriminator},
 		}
-		forbiddenFields := append(forbidden(t, roots, claimed), union.Forbidden...)
+		forbiddenFields := append(forbidden(t, union.Discriminator, roots, claimed), union.Forbidden...)
 		constrain(branch, t, pattern.Required, forbiddenFields)
 		normalize(branch)
 		out = append(out, branch)
@@ -352,8 +345,8 @@ func (s *schemaSet) variants(t reflect.Type, union dispatch.UnionSpec) []*wirege
 	return out
 }
 
-func discriminatorValues(t reflect.Type) []string {
-	field, ok := protocol.WireFieldNamed(t, dispatch.UnionDiscriminator)
+func discriminatorValues(t reflect.Type, discriminator string) []string {
+	field, ok := protocol.WireFieldNamed(t, discriminator)
 	if !ok {
 		return nil
 	}
@@ -364,8 +357,8 @@ func discriminatorValues(t reflect.Type) []string {
 	return values
 }
 
-func forbidden(t reflect.Type, roots, claimed []string) []string {
-	claimedRoots := []string{dispatch.UnionDiscriminator}
+func forbidden(t reflect.Type, discriminator string, roots, claimed []string) []string {
+	claimedRoots := []string{discriminator}
 	nested := make(map[string][]string)
 	for _, path := range claimed {
 		root, rest, dotted := strings.Cut(path, ".")
@@ -435,12 +428,8 @@ func (s *schemaSet) conditional(t reflect.Type, rule dispatch.ConditionalRule) *
 	return &wiregen.Schema{If: condition, Then: then}
 }
 
-const runEventKindSchemaName = "RunEventKind"
-
 func defName(t reflect.Type) string {
 	switch t {
-	case reflect.TypeFor[runevent.Kind]():
-		return runEventKindSchemaName
 	case reflect.TypeFor[runoutcome.Kind]():
 		return "RunOutcomeType"
 	}

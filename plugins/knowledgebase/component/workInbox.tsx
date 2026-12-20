@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ComponentContext, Translate } from "@flame/component-sdk";
-import { asRunId, asSessionId } from "@flame/runtime-client";
-import type { RunOutcome } from "@flame/runtime-client/wire";
+import { asSessionId } from "@flame/runtime-client";
+import type { Outcome } from "@flame/runtime-client/wire";
 import {
   Disclosure,
   Metadata,
@@ -32,15 +32,14 @@ import { listWork, readWork } from "./work";
 
 type InboxProps = { context: ComponentContext; t: Translate };
 
-function outcomeDetail(outcome?: RunOutcome) {
-  switch (outcome?.type) {
+function outcomeDetail(outcome?: Outcome) {
+  switch (outcome?.kind) {
     case "failed":
     case "timedOut":
-      return outcome.error.detail;
+      return outcome.problem.message;
     case "canceled":
-      return outcome.detail;
     case "lost":
-      return outcome.loss.detail;
+      return outcome.detail;
   }
 }
 
@@ -129,7 +128,7 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
             >
               <RecordSummary
                 title={<bdi>{title || run.id}</bdi>}
-                description={`${t(state)} · ${run.provider} · ${run.model}`}
+                description={`${t(state)} · ${run.model.provider} · ${run.model.model}`}
               />
             </RecordButton>
           ))}
@@ -168,7 +167,12 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
 function RunReview({ context, t, runId }: InboxProps & { runId: string }) {
   const read = useCallback(
     async (signal: AbortSignal) => {
-      const run = await context.runtime.runs.get(asRunId(runId), signal);
+      const page = await context.runtime.runs.list(
+        { rootRunId: runId },
+        signal,
+      );
+      const run = page.items.find((value) => value.id === runId);
+      if (!run) throw new Error("selected run is no longer present");
       const session = await context.runtime.sessions.get(
         asSessionId(run.sessionId),
         signal,
@@ -186,7 +190,7 @@ function RunReview({ context, t, runId }: InboxProps & { runId: string }) {
   return (
     <RecordGroup>
       <RecordBody>
-        {session.title || session.id} · {run.id}
+        {session.card.session.title || session.card.session.id} · {run.id}
       </RecordBody>
       {state && <Metadata>{t(state)}</Metadata>}
       {problem && <RecordBody>{problem}</RecordBody>}

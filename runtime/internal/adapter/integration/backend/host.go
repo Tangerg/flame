@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"errors"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -125,7 +126,11 @@ func backendActor(ctx context.Context, packages installedPackages, snapshot plug
 	}
 	for _, contribution := range snapshot.Selected.Declaration().Contributions {
 		if contribution.Server == name && contribution.Background {
-			actor = actor.WithBackgroundGrant(contribution.ID)
+			contract, err := plugincontract.ParseCapability(contribution.Contract.Bytes())
+			if err != nil {
+				return operation.Actor{}, mcpserver.Server{}, err
+			}
+			actor = actor.WithBackgroundGrant(contribution.ID, contract.Config().Reference, contribution.Contract.Digest())
 		}
 	}
 	return actor, server, nil

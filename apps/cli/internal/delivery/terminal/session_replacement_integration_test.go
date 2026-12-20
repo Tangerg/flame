@@ -36,7 +36,7 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 		BEGIN SELECT RAISE(ABORT, 'workspace write refused'); END`); err != nil {
 		t.Fatal(err)
 	}
-	if err := connection.DeleteSession(ctx, conversation.DeleteSession{SessionID: source.ID, CommandID: mutation.NewCommandID()}); err != nil {
+	if err := connection.DeleteSession(ctx, source.Deletion(mutation.NewCommandID())); err != nil {
 		t.Fatal(err)
 	}
 	var replacement conversation.Session

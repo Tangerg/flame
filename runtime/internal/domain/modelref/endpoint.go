@@ -268,6 +268,7 @@ func embeddingReportedUsage(response *embedding.Response) *chat.Usage {
 }
 
 type EndpointRecord struct {
+	ProjectID    identity.ProjectID
 	Cost         accounting.Cost
 	RunID        identity.RunID
 	SegmentID    identity.SegmentID
@@ -413,6 +414,8 @@ func (o EndpointObservation) CallerID() string           { return o.record.Invoc
 func (o EndpointObservation) HasChatResponse() bool      { return o.response != nil }
 
 type EndpointUsage struct {
+	ProjectID identity.ProjectID
+	CallerID  string
 	ID        string
 	Model     flamemodel.Selection
 	State     InvocationState
@@ -434,7 +437,7 @@ func (o EndpointObservation) Usage() (EndpointUsage, error) {
 		return EndpointUsage{}, err
 	}
 	usage := EndpointUsage{
-		ID: invocation.ID, Model: model, State: o.State(), Origin: invocation.Caller.Origin,
+		ID: invocation.ID, ProjectID: o.record.ProjectID, CallerID: invocation.Caller.ID, Model: model, State: o.State(), Origin: invocation.Caller.Origin,
 		SessionID: invocation.SessionID, RunID: o.record.RunID, StartedAt: invocation.StartedAt,
 		Cost: o.record.Cost,
 	}

@@ -32,16 +32,10 @@
           "minimum": -9223372036854775808,
           "type": "integer"
         },
-        "runId": {
-          "type": "string"
-        },
         "sequence": {
           "maximum": 18446744073709551615,
           "minimum": 0,
           "type": "integer"
-        },
-        "sessionId": {
-          "type": "string"
         },
         "trigger": {
           "$ref": "#/$defs/EventV1OutputDraft"
@@ -55,8 +49,6 @@
         "paths",
         "observedAt",
         "trigger",
-        "sessionId",
-        "runId",
         "invocation"
       ],
       "type": "object"
@@ -135,9 +127,14 @@
         "workspace": {
           "minLength": 1,
           "type": "string"
+        },
+        "workspaceId": {
+          "minLength": 1,
+          "type": "string"
         }
       },
       "required": [
+        "workspaceId",
         "title",
         "workspace",
         "paths",
@@ -219,9 +216,14 @@
         "workspace": {
           "minLength": 1,
           "type": "string"
+        },
+        "workspaceId": {
+          "minLength": 1,
+          "type": "string"
         }
       },
       "required": [
+        "workspaceId",
         "title",
         "workspace",
         "paths",
@@ -246,19 +248,31 @@
     "EventV1Output": {
       "additionalProperties": false,
       "properties": {
-        "accepted": {
-          "type": "boolean"
-        },
-        "admittedRunId": {
-          "type": "string"
-        },
         "capture": {
           "$ref": "#/$defs/Capture"
+        },
+        "destination": {
+          "$ref": "#/$defs/EventV1OutputDestination"
         }
       },
       "required": [
-        "capture",
-        "accepted"
+        "capture"
+      ],
+      "type": "object"
+    },
+    "EventV1OutputDestination": {
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "runId"
       ],
       "type": "object"
     },
@@ -319,9 +333,14 @@
         "workspace": {
           "minLength": 1,
           "type": "string"
+        },
+        "workspaceId": {
+          "minLength": 1,
+          "type": "string"
         }
       },
       "required": [
+        "workspaceId",
         "title",
         "workspace",
         "paths",
@@ -339,6 +358,22 @@
         "$ref": "#/$defs/Header"
       },
       "type": "array"
+    },
+    "EventsV1OutputDestination": {
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "runId"
+      ],
+      "type": "object"
     },
     "GetV1Input": {
       "additionalProperties": false,
@@ -419,9 +454,14 @@
         "workspace": {
           "minLength": 1,
           "type": "string"
+        },
+        "workspaceId": {
+          "minLength": 1,
+          "type": "string"
         }
       },
       "required": [
+        "workspaceId",
         "title",
         "workspace",
         "paths",
@@ -432,8 +472,8 @@
     "Header": {
       "additionalProperties": false,
       "properties": {
-        "accepted": {
-          "type": "boolean"
+        "destination": {
+          "$ref": "#/$defs/EventsV1OutputDestination"
         },
         "id": {
           "type": "string"
@@ -458,12 +498,6 @@
           "maximum": 9223372036854775807,
           "minimum": -9223372036854775808,
           "type": "integer"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
         }
       },
       "required": [
@@ -471,10 +505,7 @@
         "revision",
         "kind",
         "observedAt",
-        "pathCount",
-        "sessionId",
-        "runId",
-        "accepted"
+        "pathCount"
       ],
       "type": "object"
     },

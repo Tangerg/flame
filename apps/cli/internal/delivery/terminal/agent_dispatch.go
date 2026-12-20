@@ -236,14 +236,14 @@ func (b *sessionBrowser) checkAgentTransfer(id string) error {
 	return nil
 }
 
-func (a *app) stopAgentRun(runID, reason string) {
+func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 	b := a.sessions
 	guard, err := b.replayPolicy.NewGuard()
 	if err != nil {
 		b.catalogNotice(err.Error())
 		return
 	}
-	request := conversation.CancelRun{CommandID: mutation.NewCommandID(), RunID: runID, Reason: reason}
+	request := conversation.CancelRun{SessionKey: session.Key(), CommandID: mutation.NewCommandID(), RunID: runID, Reason: reason}
 	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, a.runs.submitCancellation(ctx, request, guard)
 	}, func(_ struct{}, err error) {
@@ -253,7 +253,7 @@ func (a *app) stopAgentRun(runID, reason string) {
 		case err != nil:
 			b.catalogNotice("could not stop run · " + err.Error())
 		default:
-			b.catalogNotice("run canceled · " + shortIdentity(runID))
+			b.catalogNotice("stop acknowledged · " + shortIdentity(runID))
 		}
 		b.refreshOpenCatalog()
 	}) {

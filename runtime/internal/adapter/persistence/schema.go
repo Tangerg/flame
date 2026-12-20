@@ -8,9 +8,11 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
@@ -69,12 +71,14 @@ func currentSchema() []string {
 			installation_id TEXT NOT NULL,
 			release_digest TEXT NOT NULL,
 			contribution TEXT NOT NULL,
+			contract TEXT NOT NULL,
+			contract_digest TEXT NOT NULL,
 			source_name TEXT NOT NULL,
 			source_id TEXT NOT NULL,
 			source_version TEXT NOT NULL,
 			title TEXT NOT NULL,
 			admitted_at INTEGER NOT NULL,
-			UNIQUE (installation_id, source_name, source_id, source_version)
+			UNIQUE (installation_id, contribution, source_name, source_id, source_version)
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_project_background_recent
 			ON project_background_runs (project_id, admitted_at DESC, run_id DESC)`,
@@ -92,31 +96,39 @@ func currentSchema() []string {
 			ON projects(` + projectCatalogOrder + `)`,
 		`CREATE INDEX IF NOT EXISTS idx_projects_archived_catalog
 			ON projects(archived, ` + projectCatalogOrder + `)`,
+		`CREATE TABLE IF NOT EXISTS workspace_roots(
+            id TEXT PRIMARY KEY CHECK(length(id)>0),
+            path TEXT NOT NULL CHECK(length(path)>0),
+            path_search TEXT NOT NULL CHECK(length(path_search)>0)
+        )`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS sessions (
+            history_id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+            plan_only INTEGER NOT NULL DEFAULT 0 CHECK(plan_only IN (0,1)),
+            plan_mode_version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+            preferences_version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))) CHECK (length(preferences_version)>0),
 			id          TEXT    PRIMARY KEY,
 			title       TEXT    NOT NULL,
 			title_search TEXT    NOT NULL,
-			workspace_path TEXT    NOT NULL CHECK (workspace_path <> ''),
-			workspace_search TEXT  NOT NULL CHECK (workspace_search <> ''),
+			workspace_id TEXT REFERENCES workspace_roots(id),
 			project_id  TEXT    REFERENCES projects(id),
 			parent_id   TEXT    NOT NULL DEFAULT '',
 			created_at  INTEGER NOT NULL,
 			updated_at  INTEGER NOT NULL,
-			provider    TEXT    NOT NULL CHECK (provider <> ''),
-			model       TEXT    NOT NULL CHECK (model <> ''),
+			defaults_version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))) CHECK(length(defaults_version)>0),
+            max_model_calls INTEGER NOT NULL DEFAULT 0 CHECK(max_model_calls BETWEEN 0 AND %[3]d),
+            provider    TEXT    NOT NULL,
+			model       TEXT    NOT NULL CHECK ((model = '') = (provider = '')),
 			reasoning_effort TEXT NOT NULL DEFAULT '',
 			favorite    INTEGER NOT NULL DEFAULT %[4]d CHECK (favorite IN (%[4]d, %[5]d)),
 			isolated    INTEGER NOT NULL DEFAULT %[4]d CHECK (isolated IN (%[4]d, %[5]d)),
 			revision    INTEGER NOT NULL DEFAULT %[1]d CHECK (revision BETWEEN %[2]d AND %[3]d)
 		)`, firstExactInteger, firstExactInteger, exactint.Maximum, storedFalse, storedTrue),
-		`CREATE INDEX IF NOT EXISTS idx_sessions_catalog
-			ON sessions(` + sessionCatalogOrder + `)`,
 		`CREATE INDEX IF NOT EXISTS idx_sessions_parent
 			ON sessions(parent_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_sessions_project_catalog
-			ON sessions(project_id, ` + sessionCatalogOrder + `) WHERE project_id IS NOT NULL`,
+			ON sessions(project_id) WHERE project_id IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_sessions_workspace_catalog
-			ON sessions(workspace_path, ` + sessionCatalogOrder + `)`,
+			ON sessions(workspace_id)`,
 		`CREATE TABLE IF NOT EXISTS execution_trees (root_id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, writer TEXT NOT NULL, sequence INTEGER NOT NULL, commit_id TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS execution_tree_commits (root_id TEXT NOT NULL REFERENCES execution_trees(root_id) ON DELETE CASCADE, sequence INTEGER NOT NULL, commit_id TEXT NOT NULL, batch BLOB NOT NULL, PRIMARY KEY(root_id,sequence), UNIQUE(root_id,commit_id))`,
 		`CREATE INDEX IF NOT EXISTS idx_execution_trees_session ON execution_trees(session_id)`,
@@ -157,15 +169,16 @@ func currentSchema() []string {
 			ending             TEXT    NOT NULL DEFAULT '',
 			steps              INTEGER NOT NULL DEFAULT 0,
 			active_duration_ns INTEGER NOT NULL DEFAULT 0,
-			usage              TEXT    NOT NULL DEFAULT '' CHECK (usage = '' OR (json_valid(usage) AND (
-				(json_type(usage,'$.total') IS 'object' AND json_remove(usage,'$.total') = '{}') OR
-				(json_type(usage,'$.byModel') IS 'object' AND json_remove(usage,'$.byModel') = '{}') OR
+			usage              TEXT    NOT NULL DEFAULT '' CHECK (usage = '' OR (json_valid(usage) AND (json_type(usage,'$.partial') IS NULL OR (json_type(usage,'$.partial') IS 'true' AND steps >= 2)) AND (
+				(json_type(usage,'$.total') IS 'object' AND json_remove(usage,'$.total','$.partial') = '{}') OR
+				(json_type(usage,'$.byModel') IS 'object' AND json_remove(usage,'$.byModel','$.partial') = '{}') OR
 				(json_type(usage,'$.unreportedModels') IS 'array' AND json_remove(usage,'$.unreportedModels') = '{}')
 			))),
 			context_tokens     INTEGER NOT NULL DEFAULT 0 CHECK (context_tokens >= 0),
 			unresolved_effects TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(unresolved_effects) AND json_type(unresolved_effects) = 'array'),
 			capabilities       TEXT    NOT NULL DEFAULT '' CHECK (capabilities = '' OR json_valid(capabilities)),
 			max_model_calls    INTEGER NOT NULL DEFAULT 0 CHECK (max_model_calls >= 0),
+			generation         TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(generation)),
 			message_mark       INTEGER CHECK (message_mark IS NULL OR message_mark >= 0),
 			created_at         INTEGER NOT NULL,
 			finished_at        INTEGER NOT NULL DEFAULT 0,
@@ -201,6 +214,8 @@ func currentSchema() []string {
 			ON runs(` + runCatalogOrder + `)`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session
 			ON runs(session_id, ` + runCatalogOrder + `)`,
+		`CREATE INDEX IF NOT EXISTS idx_runs_session_activity
+			ON runs(session_id, updated_at DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session_recent_root
 			ON runs(session_id, ` + runCatalogOrder + `) WHERE ` + rootRunPredicate,
 		`CREATE INDEX IF NOT EXISTS idx_runs_root
@@ -221,6 +236,7 @@ func currentSchema() []string {
 			%[1]s,
 			endpoint_json TEXT CHECK (endpoint_json IS NULL OR json_valid(endpoint_json)),
 			endpoint_failure TEXT NOT NULL DEFAULT '',
+			endpoint_project_id TEXT CHECK (endpoint_project_id IS NULL OR endpoint_json IS NOT NULL),
 			endpoint_cost_nano_usd INTEGER CHECK (endpoint_cost_nano_usd IS NULL OR (endpoint_cost_nano_usd >= 0 AND endpoint_json IS NOT NULL AND outcome_evidence IS NOT NULL)),
 			outcome_evidence TEXT CHECK (outcome_evidence IS NULL OR (%[6]s AND json_valid(outcome_evidence) AND json_type(outcome_evidence) = 'object')),
 			FOREIGN KEY (run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE,
@@ -310,12 +326,21 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_child_run_start_reservations_session
 			ON child_run_start_reservations(session_id)`,
 		`CREATE TABLE IF NOT EXISTS interrupts (
+			version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
 			pending      TEXT NOT NULL,
 			root_run_id  TEXT GENERATED ALWAYS AS (` + pendingRootRunSQL + `) STORED NOT NULL UNIQUE REFERENCES runs(run_id) ON DELETE CASCADE,
 			root_member_id TEXT GENERATED ALWAYS AS (json_extract(pending, '$.continuations[#-1].memberId')) STORED NOT NULL UNIQUE,
 			created_at TEXT GENERATED ALWAYS AS (rtrim(json_extract(pending, '$.createdAt'), 'Z')) STORED NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_interrupts_order ON interrupts(created_at, root_run_id)`,
+		`CREATE TABLE IF NOT EXISTS request_previews (
+            id TEXT PRIMARY KEY,
+            root_run_id TEXT NOT NULL REFERENCES interrupts(root_run_id) ON DELETE CASCADE,
+            item_id TEXT NOT NULL REFERENCES history_items(item_id) ON DELETE CASCADE,
+            expires_at INTEGER NOT NULL,
+            proposal TEXT NOT NULL
+        )`,
+		`CREATE INDEX IF NOT EXISTS idx_request_previews_expiry ON request_previews(expires_at)`,
 		`CREATE TABLE IF NOT EXISTS accepted_continuations (
 			pending     TEXT NOT NULL,
 			root_run_id TEXT GENERATED ALWAYS AS (` + pendingRootRunSQL + `) STORED NOT NULL UNIQUE,
@@ -327,6 +352,7 @@ func currentSchema() []string {
 			FOREIGN KEY (canceled_run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE
 		)`,
 		`CREATE TABLE IF NOT EXISTS pending_workspace_mutations (
+			operation_id TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
 			session_id     TEXT    PRIMARY KEY REFERENCES sessions(id) ON DELETE RESTRICT,
 			cwd            TEXT    NOT NULL,
 			to_run_id      TEXT    NOT NULL,
@@ -346,7 +372,26 @@ func currentSchema() []string {
 			retirement_id TEXT PRIMARY KEY,
 			session_id TEXT NOT NULL UNIQUE
 		)`,
+		`CREATE TABLE IF NOT EXISTS session_inputs (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id TEXT NOT NULL UNIQUE,
+            session_id TEXT NOT NULL,
+            run_id TEXT NOT NULL,
+            origin TEXT NOT NULL,
+            accepted_at INTEGER NOT NULL,
+            command_key TEXT,
+            FOREIGN KEY (run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE
+        )`,
+		`CREATE INDEX IF NOT EXISTS idx_session_inputs ON session_inputs(session_id, seq)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_run_opening ON session_inputs(run_id) WHERE origin='` + string(transcript.UserInputOpening) + `'`,
+		`CREATE TABLE IF NOT EXISTS endpoint_inputs (
+            item_id TEXT NOT NULL REFERENCES session_inputs(item_id) ON DELETE CASCADE,
+            call_id TEXT NOT NULL REFERENCES model_invocations(call_id) ON DELETE CASCADE,
+            PRIMARY KEY(item_id,call_id)
+        ) WITHOUT ROWID`,
+		`CREATE INDEX IF NOT EXISTS idx_endpoint_inputs_call ON endpoint_inputs(call_id)`,
 		`CREATE TABLE IF NOT EXISTS history_items (
+            revision INTEGER NOT NULL DEFAULT 1,
 			seq         INTEGER PRIMARY KEY AUTOINCREMENT,
 			session_id  TEXT    NOT NULL,
 			run_id      TEXT    NOT NULL,
@@ -371,6 +416,7 @@ func currentSchema() []string {
 		)`,
 		`CREATE TABLE IF NOT EXISTS utility_role (
 			id        INTEGER PRIMARY KEY CHECK (id = 1),
+			version TEXT NOT NULL,
 			provider  TEXT NOT NULL DEFAULT '',
 			model     TEXT NOT NULL DEFAULT ''
 		)`,
@@ -412,20 +458,24 @@ func currentSchema() []string {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_plugin_binding_units_source
 			ON plugin_binding_units(installation_id,release_digest,unit_id)`,
-		`CREATE TABLE IF NOT EXISTS plugin_commands (
-            id TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 256),
-            binding_json TEXT CHECK (json_valid(binding_json) AND json_type(binding_json)='object'),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_commands (
+			retired_at INTEGER,
+			id TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 256),
+			binding_json TEXT CHECK (json_valid(binding_json) AND json_type(binding_json)='object'),
 			binding_digest TEXT REFERENCES plugin_binding_records(digest),
-            phase TEXT NOT NULL CHECK (phase IN ('prepared','dispatched','observed','retired')),
+			phase TEXT NOT NULL CHECK (phase IN ('%[1]s','%[2]s','%[3]s','%[4]s','%[5]s')),
 			CHECK ((binding_json IS NULL) = (binding_digest IS NULL)),
-            CHECK (binding_json IS NOT NULL OR phase='retired')
-        )`,
+			CHECK (binding_json IS NOT NULL OR phase='%[5]s'),
+			CHECK ((retired_at IS NOT NULL) = (phase='%[5]s'))
+		)`, plugin.CommandPrepared, plugin.CommandDispatched, plugin.CommandSucceeded, plugin.CommandRefused, plugin.CommandRetired),
 		`CREATE INDEX IF NOT EXISTS idx_plugin_command_binding ON plugin_commands(binding_digest)`,
 		`CREATE TRIGGER IF NOT EXISTS immutable_plugin_command BEFORE UPDATE OF id,binding_json,binding_digest ON plugin_commands
             BEGIN SELECT RAISE(ABORT,'command binding is immutable'); END`,
-		`CREATE TRIGGER IF NOT EXISTS plugin_command_phase BEFORE UPDATE OF phase ON plugin_commands
-            WHEN NOT (NEW.phase=OLD.phase OR (OLD.phase='prepared' AND NEW.phase IN ('dispatched','retired')) OR (OLD.phase='dispatched' AND NEW.phase='observed'))
-            BEGIN SELECT RAISE(ABORT,'command phase cannot regress'); END`,
+		fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS plugin_command_phase BEFORE UPDATE OF phase ON plugin_commands
+			WHEN NOT (NEW.phase=OLD.phase OR (OLD.phase='%[1]s' AND NEW.phase IN ('%[2]s','%[5]s'))
+				OR (OLD.phase='%[2]s' AND NEW.phase IN ('%[3]s','%[4]s')))
+			BEGIN SELECT RAISE(ABORT,'command phase cannot regress'); END`,
+			plugin.CommandPrepared, plugin.CommandDispatched, plugin.CommandSucceeded, plugin.CommandRefused, plugin.CommandRetired),
 		`CREATE TABLE IF NOT EXISTS plugin_installation_values (
             installation_id TEXT NOT NULL REFERENCES plugin_installations(id) ON DELETE CASCADE,
             input_id TEXT NOT NULL CHECK (length(input_id) > 0),
@@ -523,17 +573,20 @@ func currentSchema() []string {
 			digest TEXT PRIMARY KEY NOT NULL,
 			steps TEXT NOT NULL
 		)`,
-		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS session_plans (
-			session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
-			document TEXT NOT NULL REFERENCES plan_documents(digest),
-			source TEXT NOT NULL DEFAULT '{}',
-			revision INTEGER NOT NULL CHECK (revision BETWEEN %d AND %d),
-			updated_at INTEGER NOT NULL
-		)`, firstExactInteger, exactint.Maximum),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plan_revisions (
+            session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+            history_id TEXT NOT NULL,
+            document TEXT NOT NULL REFERENCES plan_documents(digest),
+            source TEXT NOT NULL,
+            revision INTEGER NOT NULL CHECK (revision BETWEEN %d AND %d),
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (session_id, revision)
+        )`, firstExactInteger, exactint.Maximum),
+		`CREATE VIEW IF NOT EXISTS session_plans AS
+          SELECT p.* FROM plan_revisions p JOIN sessions s ON p.session_id=s.id AND p.history_id=s.history_id
+           WHERE p.revision=(SELECT MAX(revision) FROM plan_revisions WHERE session_id=p.session_id)`,
 		approvalDefaultModeSchema(),
-		`CREATE TABLE IF NOT EXISTS session_plan_modes (
-			session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE
-		)`,
+		`INSERT OR IGNORE INTO approval_policy(id) VALUES (1)`,
 		`CREATE TABLE IF NOT EXISTS plan_boundaries (
 			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE,
 			document TEXT REFERENCES plan_documents(digest),
@@ -563,6 +616,10 @@ func currentSchema() []string {
 			updated_at INTEGER NOT NULL
 		)`,
 		approvalRulesSchema(),
+		// Session and connector cascades also change the rules a caller reviewed.
+		approvalRulesChanged("INSERT"),
+		approvalRulesChanged("UPDATE"),
+		approvalRulesChanged("DELETE"),
 		`CREATE INDEX IF NOT EXISTS idx_approval_rules_scope
 			ON approval_rules(scope, scope_key)`,
 		// A cloned repository's hooks must not auto-execute (supply-chain RCE); trust is
@@ -572,14 +629,28 @@ func currentSchema() []string {
 		)`,
 		`CREATE TABLE IF NOT EXISTS runtime_identity (
 			id                    INTEGER PRIMARY KEY CHECK (id = 1),
-			idempotency_namespace TEXT NOT NULL UNIQUE
+			idempotency_namespace TEXT NOT NULL UNIQUE,
+			action_key BLOB NOT NULL DEFAULT (randomblob(32)) CHECK(length(action_key)=32)
 		)`,
 		fmt.Sprintf(`INSERT OR IGNORE INTO runtime_identity(id, idempotency_namespace)
 			VALUES (1, '%s' || lower(hex(randomblob(%d))))`, operation.ReplayNamespacePrefix, operation.ReplayNamespaceEntropyBytes),
+		`CREATE TABLE IF NOT EXISTS staged_content (
+			ref TEXT PRIMARY KEY NOT NULL,
+			purpose TEXT NOT NULL,
+			media_type TEXT NOT NULL,
+			name TEXT NOT NULL,
+			sha256 TEXT NOT NULL,
+			expires_at INTEGER NOT NULL,
+			data BLOB NOT NULL
+		)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS idempotency_records (
 			key          TEXT PRIMARY KEY,
-			kind         TEXT NOT NULL CHECK (kind IN ('%[1]s','%[2]s','%[3]s','%[8]s')),
+			kind         TEXT NOT NULL CHECK (kind IN ('%[1]s','%[2]s','%[3]s','%[8]s','%[12]s','%[13]s')),
 			fingerprint  TEXT NOT NULL,
+			method       TEXT NOT NULL,
+			request_id   TEXT NOT NULL,
+			decided_at   INTEGER NOT NULL,
+			plugin_id    TEXT UNIQUE REFERENCES plugin_commands(id),
 			payload      BLOB,
 			expires_at   INTEGER,
 			operation    TEXT,
@@ -587,8 +658,11 @@ func currentSchema() []string {
 			run_id       TEXT,
 			segment_id   TEXT,
 			user_item_id TEXT,
+			admitted_history_id TEXT,
 			steer_input BLOB,
 			material_run_id TEXT REFERENCES runs(run_id) ON DELETE SET NULL,
+			CHECK ((kind = '%[12]s') = (plugin_id IS NOT NULL)),
+			CHECK ((kind = '%[3]s') = (admitted_history_id IS NOT NULL)),
 			CHECK (kind <> '%[3]s' OR material_run_id IS NULL OR material_run_id = run_id),
 			CHECK (
 				(kind IN ('%[1]s','%[2]s','%[8]s')
@@ -597,8 +671,10 @@ func currentSchema() []string {
 					AND segment_id IS NULL AND user_item_id IS NULL AND steer_input IS NULL
 					AND (kind = '%[1]s' OR material_run_id IS NULL)
 					AND (kind <> '%[8]s' OR CAST(payload AS TEXT) IN ('%[9]s','%[10]s','%[11]s')))
-				OR
-				(kind = '%[3]s'
+				OR (kind = '%[12]s' AND payload IS NULL AND expires_at IS NULL AND operation IS NULL AND run_id IS NULL AND material_run_id IS NULL)
+				OR (kind = '%[13]s' AND payload IS NULL AND expires_at IS NULL AND material_run_id IS NULL
+					AND operation IS NULL AND run_id IS NULL AND session_id IS NULL AND steer_input IS NULL)
+				OR (kind = '%[3]s'
 					AND payload IS NULL AND expires_at IS NULL
 					AND operation IS NOT NULL AND session_id IS NOT NULL AND run_id IS NOT NULL
 					AND segment_id IS NOT NULL AND user_item_id IS NOT NULL
@@ -607,7 +683,7 @@ func currentSchema() []string {
 			)
 		)`, idempotencyPendingResponse, idempotencyResponse, idempotencyRunAcceptance,
 			runs.CommandStartOpening, runs.CommandResumeOpening, runs.CommandSteerInput, runs.CommandGoalRoundOpening,
-			idempotencyCancellationRefusal, cancellationTargetFinished, cancellationTargetMissing, cancellationUnconfirmed),
+			idempotencyCancellationRefusal, cancellationTargetFinished, cancellationTargetMissing, cancellationUnconfirmed, idempotencyPlugin, idempotencyExpired),
 		`CREATE INDEX IF NOT EXISTS idx_idempotency_records_expires_at
 			ON idempotency_records(expires_at) WHERE expires_at IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_idempotency_records_material_run
@@ -626,6 +702,7 @@ func currentSchema() []string {
 		)`,
 		`CREATE TABLE IF NOT EXISTS embedding_role (
 			id        INTEGER PRIMARY KEY CHECK (id = 1),
+			version TEXT NOT NULL,
 			provider  TEXT NOT NULL DEFAULT '',
 			model     TEXT NOT NULL DEFAULT ''
 		)`,

@@ -32,24 +32,22 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 
 	ctx := acceptedCrashContext(t)
 	session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Title: "Keep the live approval tied to its complete checkpoint", Workspace: &protocol.WorkspaceRef{Path: home},
+		Title: "Keep the live approval tied to its complete checkpoint", WorkspaceID: testWorkspaceID(t, r.api, home),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Wait before writing."}},
-	})
+	started, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Wait before writing."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "the original approval")
-	pendingRequest := protocol.ListInterruptsRequest{RootRunID: started.RunID}
-	pending, err := r.api.ListInterrupts(ctx, pendingRequest)
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+	awaitBoundary(t, events, "the original approval")
+	pendingRequest := protocol.ListRequestsRequest{RootRunID: started.RunID}
+	pending, err := r.api.ListRequests(ctx, pendingRequest)
+	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("Run did not park at its approval: %+v, %v", pending, err)
 	}
-	item := pending.Data[0].Interrupts[0].ItemID
+	item := pending.Data[0].ItemID
 
 	db, err := persistencefixture.OpenRawSQL(home)
 	if err != nil {
@@ -73,29 +71,22 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 	}
 
 	options := runCommandOptions(r.Endpoint(), acceptedCommandKey, protocol.InterruptApproval)
-	request := acceptedResumeRequest(started.RunID, item)
-	refused := r.Endpoint().Invoke(ctx, delivery.RunsResume, request, options)
+	request := acceptedResumeRequest(t, ctx, r.api, pending.Data[0])
+	refused := r.Endpoint().Invoke(ctx, delivery.RunsRespond, request, options)
 	if refused.Failure == nil {
-		for _, err := range refused.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
 		effect, err := os.ReadFile(filepath.Join(home, "effect.txt"))
 		t.Fatalf("Resume accepted a different checkpoint and produced %q, %v", effect, err)
 	}
 	if !errors.Is(refused.Failure, runs.ErrInvalidExecutorCheckpoint) {
 		t.Fatalf("different checkpoint returned %v (%v)", refused.Failure, errors.Unwrap(refused.Failure))
 	}
-	where := protocol.GetRunAcceptanceRequest{
-		Namespace: options.IdempotencyNamespace, Key: options.IdempotencyKey, Operation: protocol.RunCommandResume,
-	}
-	receipt, err := r.Endpoint().Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](ctx, delivery.RunsGetAcceptance, where, protocol.CallMetadata{})
-	if err != nil || receipt.Type != protocol.RunAcceptanceNotRecorded {
+	where := protocol.GetCommandRequest{Key: options.IdempotencyKey}
+	receipt, err := r.Endpoint().Call[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.CommandsGet, where, protocol.CallMetadata{})
+	if err != nil || receipt.State != "absent" {
 		t.Fatalf("different checkpoint consumed the original command: %+v, %v", receipt, err)
 	}
-	pending, err = r.api.ListInterrupts(ctx, pendingRequest)
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 || pending.Data[0].Interrupts[0].ItemID != item {
+	pending, err = r.api.ListRequests(ctx, pendingRequest)
+	if err != nil || len(pending.Data) != 1 || pending.Data[0].ItemID != item {
 		t.Fatalf("different checkpoint consumed the approval: %+v, %v", pending, err)
 	}
 
@@ -103,15 +94,11 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 		WHERE root_member_id=? AND installation_id=? AND digest=?`, member, installed.ID, release); err != nil {
 		t.Fatal(err)
 	}
-	resumed := r.Endpoint().Invoke(ctx, delivery.RunsResume, request, options)
+	resumed := r.Endpoint().Invoke(ctx, delivery.RunsRespond, request, options)
 	if resumed.Failure != nil {
 		t.Fatalf("Resume with the original checkpoint: %v", resumed.Failure)
 	}
-	for _, err := range resumed.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	waitForProtocolRunTerminal(t, ctx, r.api, request.RootRunID)
 	effect, err := os.ReadFile(filepath.Join(home, "effect.txt"))
 	if err != nil || string(effect) != "executed" {
 		t.Fatalf("approval produced %q, %v", effect, err)

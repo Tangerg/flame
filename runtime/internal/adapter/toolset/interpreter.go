@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -14,8 +13,6 @@ import (
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/samber/lo"
 )
-
-const shellCommandField = "command"
 
 type Interpreter struct {
 	plans planStateReader
@@ -46,34 +43,6 @@ func (Interpreter) UsesStandardPolicy(ref tool.Ref) bool {
 	return !ok || !descriptor.orchestration
 }
 
-func (Interpreter) ApprovalSubject(ref tool.Ref, arguments tool.Arguments) (string, error) {
-	var field string
-	name, ok := ref.BuiltIn()
-	if !ok {
-		return "", nil
-	}
-	switch name {
-	case builtincontract.Shell:
-		field = shellCommandField
-	case builtincontract.Read, builtincontract.Edit:
-		field = "path"
-	case builtincontract.RunScript:
-		// A remembered script approval covers exactly the Tools it named.
-		names, err := ScriptToolNames(arguments)
-		if err != nil {
-			return "", err
-		}
-		return strings.Join(names, ", "), nil
-	default:
-		return "", nil
-	}
-	subject, ok := arguments.StringField(field)
-	if !ok || strings.TrimSpace(subject) == "" {
-		return "", fmt.Errorf("toolset: tool %q requires non-empty string argument %q: %w", ref, field, tool.ErrInvalidArguments)
-	}
-	return subject, nil
-}
-
 func (Interpreter) ShellCommand(ref tool.Ref, rawArguments string) string {
 	if !ref.IsBuiltIn(builtincontract.Shell) {
 		return ""
@@ -82,7 +51,7 @@ func (Interpreter) ShellCommand(ref tool.Ref, rawArguments string) string {
 	if err != nil {
 		return ""
 	}
-	command, _ := arguments.StringField(shellCommandField)
+	command, _ := arguments.StringField(string(tool.MatchCommand))
 	return command
 }
 

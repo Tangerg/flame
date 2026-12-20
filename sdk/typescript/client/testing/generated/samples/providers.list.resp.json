@@ -1,5 +1,5 @@
 {
-  "data": [
+  "items": [
     {
       "id": "openai",
       "baseUrl": "https://api.openai.com/v1",

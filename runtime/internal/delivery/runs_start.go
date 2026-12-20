@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"iter"
-	"slices"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -20,96 +21,171 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
-	corechat "github.com/Tangerg/scope/core/chat"
 )
 
-func (s *Handler) StartRun(ctx context.Context, in protocol.StartRunRequest) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error) {
-	sessionID, parseErr := optionalSessionParameter(in.SessionID)
-	if parseErr != nil {
-		return nil, nil, parseErr
-	}
-	options := generationOptionsFromWire(in.Params)
-	selection, err := flamemodel.NewWithReasoningEffort(in.Provider, in.Model, in.ReasoningEffort)
+func (s *Handler) StartRun(ctx context.Context, in protocol.StartRunRequest) (*protocol.Started, error) {
+	evidence, err := s.admitRunCommand(ctx, runs.CommandStartOpening, func(command *runs.CommandIdentity) error {
+		return s.start(ctx, in, command)
+	})
 	if err != nil {
-		return nil, nil, wireRunStartErr(err)
+		return nil, err
 	}
-	input, err := decodeRunInput(in.Input)
+	return startAdmission(evidence)
+}
+
+func startAdmission(evidence operation.CommandEvidence) (*protocol.Started, error) {
+	input, err := inputAdmission(evidence)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	capabilities, err := s.negotiateCapabilities(ctx)
+	return &protocol.Started{
+		SessionKey: protocol.SessionKey{SessionID: evidence.SessionID, HistoryID: evidence.HistoryID},
+		RunID:      evidence.RunID, UserItemID: input.UserItemID, Delivery: input,
+	}, nil
+}
+
+func (s *Handler) start(ctx context.Context, in protocol.StartRunRequest, identity *runs.CommandIdentity) error {
+	command := runs.StartCommand{Acceptance: identity}
+	switch target := in.Target; target.Kind {
+	case protocol.StartNew:
+		if target.Opening == nil {
+			return protocol.ErrInvalidParams
+		}
+		draft, err := s.sessionDraft(ctx, *target.Opening)
+		if err != nil {
+			return err
+		}
+		command.NewSession = &draft
+	case protocol.StartExisting:
+		id, err := sessionParameter(target.SessionID)
+		if err != nil {
+			return err
+		}
+		info, err := s.sessions.Info(ctx, id)
+		if err != nil {
+			return wireSessionErr(err)
+		}
+		if info.HistoryID != target.HistoryID {
+			return protocol.ErrHistoryChanged
+		}
+		action, basis, err := s.startAction(ctx, info)
+		if err != nil {
+			return err
+		}
+		if !matchesCondition(action, target.Condition) {
+			return protocol.ErrConditionStale
+		}
+		command.SessionID = id
+		command.Basis = &basis
+	default:
+		return protocol.ErrInvalidParams
+	}
+	if options := in.Options; options != nil {
+		if model := options.Model; model != nil {
+			selection, err := flamemodel.NewWithReasoningEffort(model.Provider, model.Model, model.ReasoningEffort)
+			if err != nil || !selection.Configured() {
+				return protocol.ErrModelUnavailable
+			}
+			command.ModelSelection = selection
+		}
+		command.Options = rundomain.Generation(options.GenerationParams).Options()
+		if options.MaxModelCalls != nil {
+			command.MaxModelCalls = *options.MaxModelCalls
+		}
+	}
+	input, err := s.decodeRunInput(ctx, in.Input)
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
-	command := runs.StartCommand{
-		SessionID:      sessionID,
-		ModelSelection: selection,
-		Options:        options,
-		Capabilities:   capabilities,
-		Input:          input,
-		Acceptance:     runCommandIdentity(ctx),
+	command.Input = input
+	command.Capabilities, err = s.negotiateCapabilities(ctx)
+	if err != nil {
+		return err
 	}
-	if in.MaxModelCalls != nil {
-		command.MaxModelCalls = *in.MaxModelCalls
-	}
-	if in.NewSession != nil {
-		runID, err := wireIdentity("newSession.runId", in.NewSession.RunID, identity.ParseRun)
-		if err != nil {
-			return nil, nil, err
-		}
-		sessionID, err := wireIdentity("newSession.sessionId", in.NewSession.SessionID, identity.ParseSession)
-		if err != nil {
-			return nil, nil, err
-		}
-		project, err := wireIdentity("newSession.projectId", in.NewSession.ProjectID, identity.ParseOptionalProject)
-		if err != nil {
-			return nil, nil, err
-		}
-		command.NewSession = &runs.SessionOpening{SessionID: sessionID, RunID: runID, Title: in.NewSession.Title, CWD: s.sessionWorkspacePath(in.NewSession.Workspace), Project: project}
-	}
-	// The opening transaction still checks the initiating grant. Host-owned
-	// preparation and its service calls must use their own authority.
+	// Host-owned preparation runs with its own authority. The opening
+	// transaction rechecks the caller's grant before committing the work.
 	opening, actor := operation.DetachActor(ctx)
 	command.Actor = actor
-	if source := in.Background; source != nil {
-		projectID, err := wireIdentity("background.projectId", source.ProjectID, identity.ParseProject)
-		if err != nil {
-			return nil, nil, err
-		}
-		event := project.BackgroundEvent{
-			ProjectID: projectID, Name: source.Name, ID: source.ID, Version: source.Version, Title: source.Title,
-		}
-		dedicatedWorkspace := in.NewSession != nil && in.NewSession.Workspace != nil
-		if err := command.BindBackground(event, source.Restrictions, dedicatedWorkspace); err != nil {
-			return nil, nil, wireRunStartErr(err)
+	if trigger := in.Trigger; trigger != nil {
+		if err := bindTrigger(&command, *trigger); err != nil {
+			return err
 		}
 	}
-	result, err := s.runOpenings.Start(opening, command)
+	if _, err := s.runOpenings.Start(opening, command); err != nil {
+		return wireRunStartErr(err)
+	}
+	return nil
+}
+
+func bindTrigger(command *runs.StartCommand, trigger protocol.Trigger) error {
+	projectID, err := wireIdentity("trigger.projectId", trigger.ProjectID, identity.ParseProject)
 	if err != nil {
-		return nil, nil, wireRunStartErr(err)
+		return err
 	}
-	receipt := &protocol.StartRunResponse{
-		RunID: result.RunID.String(), SegmentID: result.SegmentID.String(), UserItemID: result.UserItemID.String(),
-	}
-	return receipt, mapRunEvents(result.Events), nil
-}
-
-func runCommandIdentity(ctx context.Context) *runs.CommandIdentity {
-	identity, ok := commandIdentityFrom(ctx)
-	if !ok {
-		return nil
-	}
-	return &runs.CommandIdentity{Key: identity.key, Fingerprint: identity.fingerprint}
-}
-
-func decodeRunInput(blocks []protocol.InputBlock) ([]transcript.ContentBlock, error) {
-	input := make([]transcript.ContentBlock, len(blocks))
-	for i, block := range blocks {
-		decoded, decodeErr := decodeContent(protocol.ContentBlock{InputBlock: block})
-		if decodeErr != nil {
-			return nil, invalidWireContentBlock(i, decodeErr.field, decodeErr.detail)
+	event := project.BackgroundEvent{ProjectID: projectID, Name: trigger.Event, ID: trigger.OccurrenceID, Version: trigger.OccurrenceVersion, Title: trigger.Title}
+	var tools *tool.Restrictions
+	var limit int64
+	if restrictions := trigger.Restrictions; restrictions != nil {
+		if restrictions.MaxModelCalls != nil {
+			limit = *restrictions.MaxModelCalls
 		}
-		input[i] = decoded
+		if restrictions.Tools != nil || restrictions.ReadOnly {
+			var names []builtin.Name
+			if restrictions.Tools != nil {
+				names = make([]builtin.Name, 0, len(*restrictions.Tools))
+				for _, id := range *restrictions.Tools {
+					ref, _, err := identifyTool(id)
+					name, ok := ref.BuiltIn()
+					if err != nil || !ok {
+						return protocol.ErrTriggerBlocked
+					}
+					names = append(names, name)
+				}
+			}
+			allowed, err := tool.NewRestrictions(names, restrictions.ReadOnly)
+			if err != nil {
+				return protocol.NewFailure(protocol.ErrTriggerBlocked, err.Error(), err)
+			}
+			tools = &allowed
+		}
+	}
+	captured, err := command.BindBackground(event, tools, limit)
+	if err != nil || presentTrigger(captured) != trigger.TriggerRef {
+		return protocol.ErrTriggerBlocked
+	}
+	return nil
+}
+
+func (s *Handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlock) ([]transcript.ContentBlock, error) {
+	input := make([]transcript.ContentBlock, len(blocks))
+	var bytes int64
+	for i, block := range blocks {
+		switch block.Kind {
+		case protocol.InputText:
+			input[i] = transcript.ContentBlock{Kind: transcript.TextContent, Text: block.Text}
+		case protocol.InputImage, protocol.InputAttachment:
+			value, err := s.readContent(ctx, block.Ref)
+			if err != nil {
+				if errors.Is(err, ErrContentGone) {
+					return nil, protocol.ErrInputInvalid
+				}
+				return nil, err
+			}
+			bytes += int64(len(value.Data))
+			if value.Purpose != "attachment" || value.SHA256 != block.SHA256 || bytes > UploadLimit("attachment") {
+				return nil, protocol.ErrInputInvalid
+			}
+			kind := transcript.AttachmentContent
+			if block.Kind == protocol.InputImage {
+				kind = transcript.ImageContent
+			}
+			input[i] = transcript.ContentBlock{Kind: kind, Name: value.Name, Label: block.Alt, MediaType: value.MediaType, Bytes: value.Data}
+		default:
+			return nil, protocol.ErrInputInvalid
+		}
+		if err := input[i].ValidateUserInput(); err != nil {
+			return nil, protocol.NewFailure(protocol.ErrInputInvalid, fmt.Sprintf("input[%d]: %v", i, err), err)
+		}
 	}
 	return input, nil
 }
@@ -122,30 +198,39 @@ func invalidWireContentBlock(index int, field, detail string) error {
 }
 
 func wireRunStartErr(err error) error {
+	if errors.Is(err, runs.ErrIsolationUnavailable) {
+		return protocol.ErrIsolationUnavailable
+	}
+	if errors.Is(err, session.ErrBindingInvalid) {
+		return protocol.ErrBindingInvalid
+	}
+	if unavailable := modelSelectionProblem(err); unavailable != nil {
+		return unavailable
+	}
 	if refusal, ok := errors.AsType[*runs.PromptRejectedError](err); ok {
 		return protocol.NewFailure(protocol.ErrPromptRejected, rundomain.Diagnostic(refusal), err)
 	}
-	if conflict, ok := errors.AsType[*runs.ActiveRunConflictError](err); ok {
-		return &ActiveRunConflictError{ActiveRun: protocol.ActiveRunRef{
-			RunID: conflict.Root.RunID.String(), Status: presentRunStatus(conflict.Root.State),
-		}}
-	}
 	switch {
+	case errors.Is(err, runs.ErrOpeningChanged):
+		return protocol.ErrConditionStale
+	case errors.Is(err, sessions.ErrMaintenancePending):
+		return protocol.ErrMaintenancePending
+	case errors.Is(err, sessions.ErrHistoryChanged):
+		return protocol.ErrHistoryChanged
 	case errors.Is(err, runs.ErrCommandKeyConflict):
 		return protocol.NewFailure(protocol.ErrIdempotencyConflict, errIdempotencyRebound.Error(), err)
 	case errors.Is(err, workspaceapp.ErrPromptSourceTooLarge), errors.Is(err, workspaceapp.ErrCWDUnavailable):
 		return wireWorkspaceError(err)
 	case errors.Is(err, runs.ErrInputRequired):
-		return protocol.NewFailure(protocol.ErrInvalidParams, "input must contain a user text or image block", err)
+		return protocol.NewFailure(protocol.ErrInputInvalid, "input must contain content", err)
 	case flamemodel.IsInvalid(err),
 		errors.Is(err, runs.ErrInvalidRunOptions),
 		errors.Is(err, runs.ErrUnsupportedMedia),
-		errors.Is(err, runs.ErrUnsupportedModelSelection),
 		errors.Is(err, runs.ErrInvalidStart),
 		errors.Is(err, session.ErrInvalid):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	case errors.Is(err, project.ErrBackgroundCapacity):
-		return protocol.NewFailure(protocol.ErrSessionBusy, err.Error(), err)
+		return protocol.NewFailure(protocol.ErrTriggerBlocked, err.Error(), err)
 	case errors.Is(err, project.ErrInvalid):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	case errors.Is(err, rundomain.ErrSessionBusy):
@@ -163,16 +248,4 @@ func wireRunStartErr(err error) error {
 
 func pluginChanged(err error) error {
 	return protocol.NewFailure(protocol.ErrPluginChanged, "a plugin installation changed while the run was being prepared; nothing was started", err)
-}
-
-func generationOptionsFromWire(in *protocol.GenerationParams) *corechat.Options {
-	if in == nil {
-		return nil
-	}
-	return &corechat.Options{
-		Temperature:     in.Temperature,
-		MaxOutputTokens: in.MaxTokens,
-		TopP:            in.TopP,
-		Stop:            slices.Clone(in.Stop),
-	}
 }

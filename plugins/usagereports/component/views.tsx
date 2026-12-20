@@ -321,7 +321,7 @@ export function SavedReport({
         ) : (
           <Facts values={capturedScope} />
         )}
-        {summary && summary.byDay.length > 0 && (
+        {summary && summary.items.length > 0 && (
           <Disclosure>
             <Disclosure.Heading>
               <Disclosure.Trigger>
@@ -332,15 +332,18 @@ export function SavedReport({
             <Disclosure.Content>
               <Disclosure.Body>
                 <RecordGroup variant="list">
-                  {summary.byDay.map((day) => (
-                    <ListRow key={day.key}>
+                  {summary.items.map((day) => (
+                    <ListRow key={day.day}>
                       <RecordHeading
-                        title={day.key}
+                        title={day.day}
                         description={t("report.breakdown.row", {
                           // Selects the plural form only; the exact JSONNumber is displayed.
-                          count: Number(day.coverage.calls.toString()),
-                          attempts: fmt.count(day.coverage.calls),
-                          cost: fmt.amount(day.recordedCostUsd),
+                          count: Number(day.coverage.possible.toString()),
+                          attempts: fmt.count(day.coverage.possible),
+                          cost: fmt.amount(
+                            day.estimated.find((m) => m.currency === "USD")
+                              ?.amount,
+                          ),
                         })}
                       />
                     </ListRow>
@@ -395,25 +398,28 @@ function ReportTotals({
   t: Translate;
   fmt: Formatters;
 }) {
-  const { coverage, total } = summary;
-  // ModelUsage omits zero fields. Coverage says whether the zero has evidence.
-  const implicitTokens = String(coverage.reportedCalls) === "0" ? undefined : 0;
-  const fullUsage = String(coverage.reportedCalls) === String(coverage.calls);
-  const fullPricing = String(coverage.pricedCalls) === String(coverage.calls);
-  const calls = fmt.count(coverage.calls);
-  const reported = fmt.count(coverage.reportedCalls);
-  const priced = fmt.count(coverage.pricedCalls);
+  const { coverage, tokens, estimated, cost } = summary.totals;
+  const estimate = estimated.find((m) => m.currency === "USD")?.amount;
+  const charged = cost.find((m) => m.currency === "USD")?.amount;
+  const fullUsage =
+    String(coverage.missing) === "0" && String(coverage.reported) !== "0";
+  const fullPricing = String(coverage.unpriced) === "0";
+  const calls = fmt.count(coverage.possible);
+  const reported = fmt.count(coverage.reported);
+  const priced = fmt.count(
+    BigInt(String(coverage.priced)) + BigInt(String(coverage.estimated)),
+  );
   return (
     <>
       <Stats
         aria-label={t("totals.label")}
         values={[
-          total.costUsd === undefined
-            ? [t("fact.knownSubtotal"), fmt.amount(summary.recordedCostUsd)]
-            : [t("fact.totalCost"), fmt.amount(total.costUsd)],
+          charged === undefined
+            ? [t("fact.knownSubtotal"), fmt.amount(estimate)]
+            : [t("fact.totalCost"), fmt.amount(charged)],
           [
             t(fullUsage ? "fact.tokens.inputTokens" : "fact.known.inputTokens"),
-            fmt.count(total.inputTokens ?? implicitTokens),
+            fmt.count(tokens.input),
           ],
           [
             t(
@@ -421,7 +427,7 @@ function ReportTotals({
                 ? "fact.tokens.outputTokens"
                 : "fact.known.outputTokens",
             ),
-            fmt.count(total.outputTokens ?? implicitTokens),
+            fmt.count(tokens.output),
           ],
         ]}
       />
@@ -429,7 +435,7 @@ function ReportTotals({
         {t(
           fullUsage && fullPricing ? "overview.attempts" : "overview.summary",
           {
-            count: Number(String(coverage.calls)),
+            count: Number(String(coverage.possible)),
             calls,
             reported,
             priced,
@@ -448,12 +454,12 @@ function ReportTotals({
             <Facts
               values={[
                 ...capturedScope,
-                [t("fact.knownSubtotal"), fmt.amount(summary.recordedCostUsd)],
-                [t("fact.totalCost"), fmt.amount(total.costUsd)],
+                [t("fact.knownSubtotal"), fmt.amount(estimate)],
+                [t("fact.totalCost"), fmt.amount(charged)],
                 [t("fact.attempts"), calls],
                 [t("fact.usageRecorded"), `${reported}/${calls}`],
                 [t("fact.pricedAttempts"), `${priced}/${calls}`],
-                [t("fact.outcomeUnknown"), fmt.count(coverage.unknownCalls)],
+                [t("fact.outcomeUnknown"), fmt.count(coverage.unknown)],
               ]}
             />
           </Disclosure.Body>

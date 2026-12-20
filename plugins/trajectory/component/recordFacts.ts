@@ -45,7 +45,7 @@ const RUN_TONE = {
   canceled: "default",
   finished: "default",
 } as const satisfies Record<
-  NonNullable<RunRow["outcome"]>["type"] | RunRow["status"],
+  NonNullable<RunRow["outcome"]>["kind"] | RunRow["status"],
   Tone
 >;
 const OBSERVATION_TONE = {
@@ -67,7 +67,7 @@ const CANCELED_TOOL_ENDS = new Set<ToolCallFailure>([
 export function statusTone(row: TrajectoryEntry): Tone {
   switch (row.type) {
     case "run":
-      return RUN_TONE[row.run.outcome?.type ?? row.run.status];
+      return RUN_TONE[row.run.outcome?.kind ?? row.run.status];
     case "model":
       return OBSERVATION_TONE[row.model.state];
     case "endpoint":
@@ -146,7 +146,7 @@ export function readable(
 } {
   const key =
     row.type === "run"
-      ? `state.${row.run.outcome?.type ?? row.run.status}`
+      ? `state.${row.run.outcome?.kind ?? row.run.status}`
       : row.type === "model"
         ? `state.${row.model.state}`
         : row.type === "endpoint"

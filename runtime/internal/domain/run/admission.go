@@ -26,6 +26,7 @@ type Draft struct {
 	// construction.
 	Capabilities  Capabilities
 	MaxModelCalls int64
+	Generation    Generation
 	CreatedAt     time.Time
 }
 
@@ -51,6 +52,9 @@ func (d Draft) Validate() error {
 	}
 	if err := d.ModelSelection.ValidateExact(); err != nil {
 		return fmt.Errorf("run: %w", err)
+	}
+	if err := d.Generation.Validate(); err != nil {
+		return fmt.Errorf("run: generation: %w", err)
 	}
 	if err := d.Capabilities.Validate(); err != nil {
 		return err

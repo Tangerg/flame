@@ -7,8 +7,8 @@ import {
   observeRuntimeSnapshot,
   type PluginComponentProps,
 } from "@flame/component-sdk";
-import { asRunId, type MutationPromise } from "@flame/runtime-client";
-import type { RunRef } from "@flame/runtime-client/wire";
+import { asSessionId, type MutationPromise } from "@flame/runtime-client";
+import type { Run } from "@flame/runtime-client/wire";
 import {
   Button,
   Form,
@@ -77,7 +77,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
   const [details, setDetails] = useState<{
     id: string;
     observation?: Observation;
-    run?: RunRef;
+    run?: Run;
     error?: string;
   }>();
   const [busy, setBusy] = useState(false);
@@ -136,14 +136,19 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
       );
       if (reader.signal.aborted) return;
       setDetails({ id: inspected, observation });
-      const runId = observation.admittedRunId;
-      if (!runId) return;
-      const run = await context.track((signal) =>
-        context.runtime.runs.get(
-          asRunId(runId),
+      if (!observation.destination) return;
+      const {runId,sessionId}=observation.destination;
+      const runs = await context.track((signal) =>
+        context.runtime.runs.list(
+          {
+            sessionId: asSessionId(sessionId),
+            rootRunId: runId,
+          },
           AbortSignal.any([reader.signal, signal]),
         ),
       );
+      const run = runs.items.find((work) => work.id === runId);
+      if (!run) throw new Error("admitted run is no longer present");
       if (!reader.signal.aborted)
         setDetails({ id: inspected, observation, run });
     };
@@ -180,21 +185,37 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
   const session = context.sessionId;
   const workspace = context.workspace?.ref.path;
   const locked = busy || !!recover;
-  const begin = () => {
+  const begin = async () => {
     if (!session || !workspace || !settings) return;
-    const same =
-      current?.targetSessionId === session && current.workspace === workspace;
-    const draft = same
-      ? { ...current, projectId: context.project?.id }
-      : {
-          title: "",
-          instructions: "",
-          paths: [],
-          targetSessionId: session,
-          projectId: context.project?.id,
-          workspace,
-        };
-    setEditor({ revision: settings.revision, draft });
+    setBusy(true);
+    try {
+      const { id: workspaceId } = await context.track((signal) =>
+        context.runtime.workspaces.resolve(
+          { kind: "hostPath", path: workspace },
+          signal,
+        ),
+      );
+      if (context.signal.aborted) return;
+      const same =
+        current?.targetSessionId === session &&
+        current.workspaceId === workspaceId;
+      const draft = same
+        ? { ...current, projectId: context.project?.id }
+        : {
+            title: "",
+            instructions: "",
+            paths: [],
+            targetSessionId: session,
+            projectId: context.project?.id,
+            workspaceId,
+            workspace,
+          };
+      setEditor({ revision: settings.revision, draft });
+    } catch (error) {
+      if (!context.signal.aborted) setMutationError(failureText(error));
+    } finally {
+      setBusy(false);
+    }
   };
   const observed = details?.id === inspected ? details : undefined;
   const time = (value: string) => new Date(value).toLocaleString(locale);
@@ -401,9 +422,9 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
             </Metadata>
             <Metadata>
               {t(
-                observed.run?.outcome?.type ??
+                observed.run?.outcome?.kind ??
                   observed.run?.status ??
-                  (observed.observation.admittedRunId ? "admitted" : "pending"),
+                  (observed.observation.destination ? "admitted" : "pending"),
               )}
             </Metadata>
             {observed.observation.capture.kind === "resync" && (
@@ -412,11 +433,11 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
             {observed.observation.capture.paths.map((path) => (
               <RecordBody key={path}>{path}</RecordBody>
             ))}
-            {context.openSession && (
+            {context.openSession && observed.observation.destination && (
               <Button
                 onClick={() => {
                   void context
-                    .openSession?.(observed.observation!.capture.sessionId)
+                    .openSession?.(observed.observation!.destination!.sessionId)
                     .catch((error) => {
                       if (!context.signal.aborted)
                         setMutationError(failureText(error));

@@ -44,7 +44,7 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 	list := makeRequest(testsupport.UsageReportsListV2Method, testsupport.UsageReportsListV2Input{})
 	loseReply := func(request protocol.CallPluginRequest, key string) {
 		t.Helper()
-		options := protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
+		options := protocol.CallMetadata{IdempotencyKey: key}
 		func() {
 			use, _ := r.reserveConnectedBackend(installed.ID)
 			defer func() {
@@ -158,7 +158,7 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	list := makeRequest(testsupport.UsageReportsListV2Method, testsupport.UsageReportsListV2Input{})
 	run := func(key string) {
 		t.Helper()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Accounting evidence"}, key+"-session").(*protocol.Session)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Accounting evidence"}, key+"-session").(*protocol.SessionInfo)
 		r.runText(session.ID, "Produce one retained model attempt.", key)
 	}
 	run("before-capture")
@@ -168,13 +168,13 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	if err := json.Unmarshal([]byte(captured), &header); err != nil {
 		t.Fatal(err)
 	}
-	get := makeRequest(testsupport.UsageReportsGetV1Method, testsupport.UsageReportsGetV1Input{Id: header.Id})
+	get := makeRequest(testsupport.UsageReportsGetV2Method, testsupport.UsageReportsGetV2Input{Id: header.Id})
 	original := r.mustPluginCall(get, "")
-	var saved testsupport.UsageReportsGetV1Output
+	var saved testsupport.UsageReportsGetV2Output
 	if err := json.Unmarshal([]byte(original), &saved); err != nil {
 		t.Fatal(err)
 	}
-	if saved.Summary == nil || saved.Summary.Coverage == nil || generatedInteger(t, saved.Summary.Coverage.Calls) == 0 || saved.Since == nil || saved.Summary.Since == nil || saved.ObservedAt != saved.Summary.ObservedAt || *saved.Since != *saved.Summary.Since {
+	if saved.Summary == nil || saved.Summary.Totals == nil || saved.Summary.Totals.Coverage == nil || generatedInteger(t, saved.Summary.Totals.Coverage.Possible) == 0 || saved.Since == nil || saved.Summary.From == nil || saved.ObservedAt != saved.Summary.ObservedAt || *saved.Since != *saved.Summary.From {
 		t.Fatalf("capture lost core evidence or range: %+v", saved)
 	}
 	run("after-capture")
@@ -195,8 +195,8 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	if remaining.Reports == nil || len(remaining.Reports) != 0 {
 		t.Fatalf("capture replay recreated removed evidence: %+v", remaining)
 	}
-	current := r.must(delivery.UsageSummary, protocol.UsageSummaryRequest{SinceDays: new(1)}, "").(*protocol.UsageSummary)
-	if uint64(current.Coverage.Calls) <= generatedInteger(t, saved.Summary.Coverage.Calls) {
+	current := r.must(delivery.UsageReport, protocol.UsageReportRequest{}, "").(*protocol.UsageReport)
+	if uint64(current.Totals.Coverage.Possible) <= generatedInteger(t, saved.Summary.Totals.Coverage.Possible) {
 		t.Fatal("archive deletion changed or replaced the core accounting ledger")
 	}
 }

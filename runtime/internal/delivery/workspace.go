@@ -9,30 +9,30 @@ import (
 const (
 	WorkspacesResolve    Name = "workspaces.resolve"
 	workspacesList       Name = "workspaces.list"
-	WorkspaceCheckoutGet Name = "workspace.checkout.get"
-	WorkspaceChangesList Name = "workspace.changes.list"
-	WorkspaceDiffGet     Name = "workspace.diff.get"
-	workspaceFilesSearch Name = "workspace.files.search"
-	workspaceFilesList   Name = "workspace.files.list"
-	workspaceFilesRead   Name = "workspace.files.read"
+	WorkspaceCheckoutGet Name = "workspaces.checkout"
+	WorkspaceChangesList Name = "changes.list"
+	WorkspaceDiffGet     Name = "changes.diff"
+	workspaceFilesSearch Name = "files.search"
+	workspaceFilesList   Name = "files.list"
+	workspaceFilesRead   Name = "files.read"
 )
 
 func registerWorkspace(registry *Registry) {
 	registerTaskWorktrees(registry)
 	registry.query(MethodMeta{
 		Name: WorkspacesResolve, GoName: "ResolveWorkspace",
-		Errors: []string{protocol.ErrWorkspaceUnavailable.Error()},
+		Errors: []string{protocol.ErrWorkspaceUnavailable.Error(), protocol.ErrPathForbidden.Error()},
 	}, func(service interface {
-		ResolveWorkspace(context.Context, protocol.ResolveWorkspaceRequest) (*protocol.WorkspaceInfo, error)
-	}, ctx context.Context, request protocol.ResolveWorkspaceRequest) (*protocol.WorkspaceInfo, error) {
+		ResolveWorkspace(context.Context, protocol.ResolveWorkspaceRequest) (*protocol.Workspace, error)
+	}, ctx context.Context, request protocol.ResolveWorkspaceRequest) (*protocol.Workspace, error) {
 		return service.ResolveWorkspace(ctx, request)
 	})
 
 	registry.query(MethodMeta{Name: workspacesList, GoName: "ListWorkspaces"},
 		func(service interface {
-			ListWorkspaces(context.Context) (*protocol.List[protocol.WorkspaceSummary], error)
-		}, ctx context.Context, _ struct{}) (*protocol.List[protocol.WorkspaceSummary], error) {
-			return service.ListWorkspaces(ctx)
+			ListWorkspaces(context.Context, protocol.ListWorkspacesRequest) (*protocol.Page[protocol.Workspace], error)
+		}, ctx context.Context, request protocol.ListWorkspacesRequest) (*protocol.Page[protocol.Workspace], error) {
+			return service.ListWorkspaces(ctx, request)
 		})
 
 	registry.query(MethodMeta{
@@ -62,7 +62,7 @@ func registerWorkspace(registry *Registry) {
 		Name: WorkspaceDiffGet, GoName: "GetWorkspaceDiff",
 		Errors: []string{protocol.ErrWorkspaceUnavailable.
 			Error(), protocol.ErrVcsUnavailable.
-			Error(), protocol.ErrPathOutsideRoot.
+			Error(), protocol.ErrPathForbidden.
 			Error(),
 		},
 		CapabilityRules: requires(protocol.FeatureGit),
@@ -75,7 +75,7 @@ func registerWorkspace(registry *Registry) {
 	registry.query(MethodMeta{
 		Name: workspaceFilesSearch, GoName: "SearchWorkspaceFiles",
 		Errors: []string{protocol.ErrWorkspaceUnavailable.
-			Error(), protocol.ErrPathOutsideRoot.
+			Error(), protocol.ErrPathForbidden.
 			Error(),
 		},
 	}, func(service interface {
@@ -87,7 +87,7 @@ func registerWorkspace(registry *Registry) {
 	registry.query(MethodMeta{
 		Name: workspaceFilesList, GoName: "ListWorkspaceFiles",
 		Errors: []string{protocol.ErrWorkspaceUnavailable.
-			Error(), protocol.ErrPathOutsideRoot.
+			Error(), protocol.ErrPathForbidden.
 			Error(),
 		},
 	}, func(service interface {
@@ -99,7 +99,7 @@ func registerWorkspace(registry *Registry) {
 	registry.query(MethodMeta{
 		Name: workspaceFilesRead, GoName: "ReadWorkspaceFile",
 		Errors: []string{protocol.ErrWorkspaceUnavailable.
-			Error(), protocol.ErrPathOutsideRoot.
+			Error(), protocol.ErrPathForbidden.
 			Error(), protocol.ErrWorkspaceFileNotFound.Error(), protocol.ErrUnsupportedMime.
 			Error(),
 		},

@@ -42,7 +42,7 @@ func seedModelSettings(ctx context.Context, stores *persistence.Bundle, settings
 			}
 		}
 		if utility.Configured() {
-			return stores.UtilityRole.Save(tx, utility)
+			return stores.UtilityRole.Seed(tx, utility)
 		}
 		return nil
 	})

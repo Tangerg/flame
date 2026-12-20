@@ -8,62 +8,42 @@ import {
   createHttpTransport,
   RpcConnectionError,
 } from "@flame/runtime-client";
-import { HTTP_HEADERS, PROTOCOL_VERSION, RPC_HTTP } from "@flame/runtime-client/wire";
-import { useRuntimeFixture } from "./fixture";
+import { RPC_HTTP } from "@flame/runtime-client/wire";
+import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { faultUnaryResponse } from "./transportFaults";
 import { MemoryMutationStorage } from "./mutationStorage";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => {
-  const fixture = useRuntimeFixture("capabilities", { packages: ["providers"], isolationUnavailable: true });
+  const fixture = useRuntimeFixture("capabilities", {
+    packages: ["providers"],
+    isolationUnavailable: true,
+  });
 
-  it("requires isolation for an explicit false patch before reserving its key", async () => {
+  it("refuses unavailable isolation without mutating the Session and permits disabling it", async () => {
     expect(fixture.negotiated.features.isolation?.enabled).toBe(false);
     const created = await fixture.client.sessions.create({ title: "Original session" });
-    const sessionId = asSessionId(created.id);
-    const headers = { [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID() };
-    const update = { sessionId, expectedRevision: created.revision, title: "Edited session" };
-
-    let dispatched = 0;
-    const client = fixture.createRuntimeClient((...args) => {
-      dispatched++;
-      return fetch(...args);
-    });
-    try {
-      expect(() => client.sessions.update({ ...update, isolated: false })).toThrow(
-        expect.objectContaining({
-          data: {
-            type: "capability_not_negotiated",
-            requiredCapabilities: [{ type: "feature", name: "isolation" }],
-          },
-        }),
-      );
-      expect(dispatched).toBe(0);
-    } finally {
-      await client.close();
-    }
-
-    const denied = await fixture.postRPC(
+    const sessionId = asSessionId(created.card.session.id);
+    const update = { sessionId, version: created.card.session.version, title: "Edited session" };
+    await expect(
+      fixture.client.sessions.update({ ...update, isolated: true }),
+    ).rejects.toMatchObject({ data: { type: "isolation_unavailable" } });
+    await expect(fixture.client.sessions.get(sessionId)).resolves.toEqual(created);
+    const headers = { commandKey: crypto.randomUUID() };
+    const accepted = await fixture.postRPC(
       "sessions.update",
       { ...update, isolated: false },
       headers,
     );
-    await expect(fixture.client.sessions.get(sessionId)).resolves.toEqual(created);
-    expect(denied.status).toBe(RPC_HTTP.callStatus);
-    await expect(denied.json()).resolves.toMatchObject({
-      error: {
-        data: {
-          problem: {
-            type: "capability_not_negotiated",
-            requiredCapabilities: [{ type: "feature", name: "isolation" }],
-          },
-        },
+    expect(accepted.status).toBe(RPC_HTTP.callStatus);
+    const reply = await accepted.json();
+    expect(reply).toMatchObject({
+      result: {
+        receipt: { key: headers.commandKey },
+        value: { id: sessionId, title: update.title, isolated: false, version: expect.any(String) },
       },
     });
-
-    const accepted = await fixture.postRPC("sessions.update", update, headers);
-    expect(accepted.status).toBe(RPC_HTTP.callStatus);
-    await expect(accepted.json()).resolves.toMatchObject({
-      result: { id: sessionId, revision: created.revision + 1, title: update.title },
+    expect(reply).not.toMatchObject({
+      result: { value: { version: created.card.session.version } },
     });
   });
 
@@ -76,9 +56,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
     await mkdir(destination);
     const original = await fixture.client.sessions.create({
       title: "original workspace",
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
     });
-    const sessionId = asSessionId(original.id);
+    const sessionId = asSessionId(original.card.session.id);
     const unavailable = {
       ...discovery,
       features: { ...discovery.features, relocate: { ...relocation, enabled: false } },
@@ -90,7 +70,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
       createHttpTransport({
         baseUrl: fixture.baseUrl,
         fetch: async (input, init) => {
-          sentKeys.push(new Headers(init?.headers).get(HTTP_HEADERS.idempotencyKey));
+          sentKeys.push(rpcCommandKey(init?.body));
           const response = await loss.fetch(input, init);
           capabilities = unavailable;
           return response;
@@ -101,17 +81,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
     try {
       const command = client.sessions.update({
         sessionId,
-        expectedRevision: original.revision,
-        workspace: { path: destination },
+        version: original.card.session.version,
+        workspaceId: await fixture.resolveWorkspaceId(destination),
       });
       await expect(command).rejects.toBeInstanceOf(RpcConnectionError);
       expect(sentKeys).toEqual([command.idempotencyKey]);
       const committed = await fixture.client.sessions.get(sessionId);
-      expect(committed).toMatchObject({
-        revision: original.revision + 1,
-        workspace: { ref: { path: await realpath(destination) } },
+      expect(committed.card.session.version).not.toBe(original.card.session.version);
+      expect(committed.card.session).toMatchObject({
+        version: expect.any(String),
+        workspaceId: await fixture.resolveWorkspaceId(destination),
       });
-      await expect(command.retry()).resolves.toEqual(committed);
+      await expect(fixture.workspacePath(committed.card.session.workspaceId)).resolves.toEqual(
+        await realpath(destination),
+      );
+      await expect(command.retry()).resolves.toEqual(committed.card.session);
       expect(sentKeys).toEqual([command.idempotencyKey, command.idempotencyKey]);
     } finally {
       await client.close();
@@ -119,15 +103,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
   });
 
   it("requires the child Run opt-in when the descendant flag is true", async () => {
-    const withoutDescendants = await fixture.postRPC("runs.list", { includeDescendants: false });
-    await expect(withoutDescendants.json()).resolves.toMatchObject({ result: { data: [] } });
+    const withoutDescendants = await fixture.postRPC("runs.list", { includeChildren: false });
+    await expect(withoutDescendants.json()).resolves.toMatchObject({ result: { items: [] } });
 
-    const withDescendants = await fixture.postRPC("runs.list", { includeDescendants: true });
+    const withDescendants = await fixture.postRPC("runs.list", { includeChildren: true });
     await expect(withDescendants.json()).resolves.toMatchObject({
       error: {
         data: {
           problem: {
-            type: "capability_not_negotiated",
+            type: "capability_unavailable",
             requiredCapabilities: [{ type: "feature", name: "childRuns" }],
           },
         },
@@ -140,7 +124,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
     const childRuns = discovery?.features.childRuns;
     if (!discovery || !childRuns?.enabled) throw new Error("expected live child Run support");
     const session = await fixture.client.sessions.create({ title: "Exact query admission" });
-    const sessionId = asSessionId(session.id);
+    const sessionId = asSessionId(session.card.session.id);
     let dispatched = 0;
     let metadataReads = 0;
     const client = createFlameClient(
@@ -159,7 +143,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
         requestMeta: () => {
           metadataReads++;
           return {
-            protocolVersion: PROTOCOL_VERSION,
             clientCapabilities: { features: { childRuns: { enabled: true } } },
           };
         },
@@ -168,32 +151,36 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
     try {
       const refusal = {
         data: {
-          type: "capability_not_negotiated",
+          type: "capability_unavailable",
           requiredCapabilities: [{ type: "feature", name: "childRuns" }],
         },
       };
-      await expect(client.sessions.snapshot({ sessionId, includeDescendants: true })).rejects.toMatchObject(refusal);
       await expect(
-        client.queryJSON("sessions.snapshot", { sessionId, includeDescendants: true }),
+        client.sessions.snapshot({ sessionId, includeChildren: true }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        client.queryJSON("sessions.snapshot", { sessionId, includeChildren: true }),
       ).rejects.toMatchObject(refusal);
       expect(dispatched).toBe(0);
 
       const snapshot = await client.queryJSON("sessions.snapshot", { sessionId });
-      expect(JSON.parse(snapshot)).toMatchObject({ session: { id: sessionId } });
+      expect(JSON.parse(snapshot)).toMatchObject({
+        info: { card: { session: { id: sessionId } } },
+      });
       expect(dispatched).toBe(1);
       expect(metadataReads).toBe(3);
     } finally {
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   });
 
   it("settles a previously dispatched command using its recorded refusal", async () => {
     const created = await fixture.client.sessions.create({ title: "Initial revision" });
-    const sessionId = asSessionId(created.id);
+    const sessionId = asSessionId(created.card.session.id);
     const edited = await fixture.client.sessions.update({
       sessionId,
-      expectedRevision: created.revision,
+      version: created.card.session.version,
       title: "Latest revision",
     });
     const loss = faultUnaryResponse("sessions.update", "afterCommit");
@@ -201,18 +188,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
     try {
       const original = client.sessions.update({
         sessionId,
-        expectedRevision: created.revision,
+        version: created.card.session.version,
         title: "Stale edit",
       });
       await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
       expect(loss.attempts()).toBe(1);
       await expect(original.retry()).rejects.toMatchObject({
         name: "RpcError",
-        data: { type: "revision_conflict" },
+        data: { type: "version_conflict" },
         recordedOutcome: true,
       });
       expect(loss.attempts()).toBe(2);
-      await expect(fixture.client.sessions.get(sessionId)).resolves.toEqual(edited);
+      expect((await fixture.client.sessions.get(sessionId)).card.session).toEqual(edited);
     } finally {
       await client.close();
     }
@@ -227,15 +214,15 @@ describe.skipIf(process.platform !== "darwin")("Runtime replay after capability 
     await fixture.startRuntimeProcess({ isolationUnavailable });
   };
 
-  it("retains the original command when Runtime refuses a replay before checking its receipt", async () => {
+  it("recovers the committed isolation setting after Runtime loses isolation", async () => {
     expect(fixture.negotiated.features.isolation?.enabled).toBe(true);
     const created = await fixture.client.sessions.create({ title: "Before capability loss" });
-    const sessionId = asSessionId(created.id);
+    const sessionId = asSessionId(created.card.session.id);
     const params = {
       sessionId,
-      expectedRevision: created.revision,
+      version: created.card.session.version,
       title: "Committed before capability loss",
-      isolated: false,
+      isolated: true,
     };
     const mutationStorage = new MemoryMutationStorage();
     const openClient = (fetch?: typeof globalThis.fetch) =>
@@ -266,7 +253,11 @@ describe.skipIf(process.platform !== "darwin")("Runtime replay after capability 
       await first.close();
     }
     const committed = await fixture.client.sessions.get(sessionId);
-    expect(committed).toMatchObject({ title: params.title, revision: created.revision + 1 });
+    expect(committed.card.session.version).not.toBe(created.card.session.version);
+    expect(committed.card.session).toMatchObject({
+      title: params.title,
+      version: expect.any(String),
+    });
 
     await restartRuntime(true);
     expect(fixture.negotiated.features.isolation?.enabled).toBe(false);
@@ -274,24 +265,10 @@ describe.skipIf(process.platform !== "darwin")("Runtime replay after capability 
     try {
       const replay = retryOriginal(restricted);
       expect(replay.idempotencyKey).toBe(original.idempotencyKey);
-      await expect(replay).rejects.toMatchObject({
-        name: "MutationLookupError",
-        cause: { data: { type: "capability_not_negotiated" }, recordedOutcome: false },
-      });
-      expect(mutationStorage.size).toBe(1);
-    } finally {
-      await restricted.close();
-    }
-
-    await restartRuntime(false);
-    const restored = openClient();
-    try {
-      const replay = retryOriginal(restored);
-      expect(replay.idempotencyKey).toBe(original.idempotencyKey);
-      await expect(replay).resolves.toEqual(committed);
+      await expect(replay).resolves.toEqual(committed.card.session);
       expect(mutationStorage.size).toBe(0);
     } finally {
-      await restored.close();
+      await restricted.close();
     }
   }, 30_000);
 });

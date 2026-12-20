@@ -23,7 +23,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	ctx := protocolLifecycleContext(t.Context())
 	meta, _ := delivery.RequestMetaFrom(ctx)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "running Goal",
+		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "running Goal",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -67,14 +67,14 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	originalRunID := runs.Data[0].ID
 
 	update := func(objective, key string) protocol.OperationResult {
-		return invoke("goals.update", protocol.UpdateGoalRequest{
+		return invoke("goals.revise", protocol.UpdateGoalRequest{
 			GoalTarget: started.GoalTarget, Objective: objective,
 		}, key)
 	}
 	assertOriginalDrive := func() {
 		t.Helper()
-		currentRun, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: originalRunID})
-		if err != nil || currentRun.Status != protocol.RunStatusRunning {
+		currentRun, err := api.GetRun(ctx, getRunRequest(t, api, originalRunID))
+		if err != nil || currentRun.Run.Status != protocol.RunStatusRunning {
 			t.Fatalf("original Run = %+v, %v, want running", currentRun, err)
 		}
 		current, err := api.GetGoal(ctx, request)
@@ -104,8 +104,8 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 		t.Fatalf("edit Goal = %+v, %v, want active replacement with no prior Runs", changed, result.Failure)
 	}
 	waitForSignal(t, model.resumedCallStarted, "replacement Goal Model call")
-	currentRun, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: originalRunID})
-	if err != nil || currentRun.Status != protocol.RunStatusFinished {
+	currentRun, err := api.GetRun(ctx, getRunRequest(t, api, originalRunID))
+	if err != nil || currentRun.Run.Status != protocol.RunStatusFinished {
 		t.Fatalf("original Run when replacement starts = %+v, %v, want finished", currentRun, err)
 	}
 	stop := func() protocol.OperationResult { return invoke("goals.stop", changed.GoalTarget, "stop-objective") }

@@ -108,14 +108,14 @@ func (b *scheduleScanner) resumeCaptured(ctx context.Context, request schedule.R
 		_, err = b.host.dispatchManual(ctx, b.server.store, run, command)
 		return err
 	case schedule.Occurrence:
-		err := b.host.admit(ctx, run)
+		ref, err := b.host.admit(ctx, run)
 		if errors.Is(err, protocol.ErrWorkspaceUnavailable) {
 			return errors.Join(err, b.server.store.RefuseOccurrence(ctx, run, err.Error()))
 		}
 		if err != nil {
 			return err
 		}
-		return b.server.store.AcceptOccurrence(ctx, run)
+		return b.server.store.AcceptOccurrence(ctx, run, ref)
 	default:
 		return errors.New("schedules: unknown firing")
 	}

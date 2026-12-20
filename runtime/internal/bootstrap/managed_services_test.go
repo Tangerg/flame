@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"os"
 	"path/filepath"
@@ -57,7 +58,7 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
 	r.poMCPTools(server, scheduleToolsReady)
 	waitForChange := watchPluginData(r)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Schedule from model"}, "session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Schedule from model"}, "session").(*protocol.SessionInfo)
 	r.runText(session.ID, "Create a recurring progress inspection.", "schedule-tool-start")
 	page := readSchedulePage(r)
 	if len(page.Rows) != 1 || page.Rows[0].Title != "model-owned schedule" {
@@ -222,7 +223,7 @@ func assertUnresolvedInstallationIsHeld(t *testing.T, r *poMCPRuntime, installed
 		t.Fatal("command fixture has no declared backend")
 	}
 	unchanged := protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: installed.Selected.Digest}
-	result := r.invoke(delivery.PluginsConfigure, unchanged, "")
+	result := r.invoke(delivery.PluginsConfigure, unchanged, rand.Text())
 	if result.Failure != nil {
 		t.Fatalf("unchanged configuration replaced the retained binding: %v", result.Failure)
 	}
@@ -238,13 +239,13 @@ func assertUnresolvedInstallationIsHeld(t *testing.T, r *poMCPRuntime, installed
 		{delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}},
 		{delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: installed.Selected.Digest, ServerChanges: map[string]protocol.PluginComponentChange{server: change}}},
 	} {
-		result := r.invoke(action.method, action.input, "")
+		result := r.invoke(action.method, action.input, rand.Text())
 		if !errors.Is(result.Failure, protocol.ErrPluginInUse) {
 			t.Fatalf("unresolved command did not pin its installation for %s: %v", action.method, result.Failure)
 		}
 	}
 	if installed.Staged != nil {
-		result := r.invoke(delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, "")
+		result := r.invoke(delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, rand.Text())
 		if !errors.Is(result.Failure, protocol.ErrPluginInUse) {
 			t.Fatalf("unresolved command did not pin its release: %v", result.Failure)
 		}
@@ -258,7 +259,7 @@ func watchPluginData(r *poMCPRuntime) func() {
 	t.Cleanup(cancel)
 	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeSubscribe, protocol.RuntimeSubscribeRequest{
 		Topics: []protocol.RuntimeTopic{protocol.TopicPluginDataChanged},
-	}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	}, protocol.CallMetadata{})
 	if subscription.Failure != nil {
 		t.Fatal(subscription.Failure)
 	}
@@ -310,7 +311,7 @@ func loseManualScheduleReply(r *poMCPRuntime, request protocol.CallPluginRequest
 		t.Fatal("withheld manual reply appeared successful")
 	}
 	accepted := withheldResult[testsupport.SchedulesRunNowV2Output](t, evidence)
-	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunId}, "").(*protocol.RunRef)
+	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunId), "").(*protocol.RunDetail).Run
 	if run.SessionID != accepted.SessionId {
 		t.Fatalf("the withheld reply did not identify the admitted Run: %+v", run)
 	}
@@ -330,7 +331,7 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
 	waitForProtocolRunTerminal(t, t.Context(), r.api, accepted.RunId)
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.must(delivery.SessionsDelete, protocol.DeleteSessionRequest{SessionID: accepted.SessionId}, "delete-accepted")
+	r.must(delivery.SessionsDelete, deletionRequest(t, r.api, accepted.SessionId), "delete-accepted")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "reenable")
 	r.poMCPTools(server, scheduleToolsReady)
@@ -344,7 +345,7 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 	if len(page.Rows) != 1 || generatedInteger(t, page.Rows[0].Revision) != generatedInteger(t, saved.Revision)+1 {
 		t.Fatalf("manual replay advanced definition: %+v", page.Rows)
 	}
-	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.Session])
+	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
 	if len(sessions.Data) != 0 {
 		t.Fatal("retired acceptance recreated its Session")
 	}
@@ -366,22 +367,22 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{Id: saved.Id, ExpectedRevision: generatedNumber(t, strconv.FormatUint(generatedInteger(t, saved.Revision)+1, 10)), Title: &title, Instructions: &instructions}), "edit-after-capture")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(&server, scheduleToolsReady)
-	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunId}, "").(*protocol.RunRef)
+	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunId), "").(*protocol.RunDetail).Run
 	if run.SessionID != accepted.SessionId {
 		t.Fatalf("startup changed the accepted Run's Session: %+v", run)
 	}
-	session := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: accepted.SessionId}, "").(*protocol.Session)
+	session := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: accepted.SessionId}, "").(*protocol.SessionInfo)
 	if session.Title != saved.Title {
 		t.Fatalf("startup rewrote captured execution: %+v", session)
 	}
 	trajectory := r.must(delivery.SessionsTrajectory, protocol.ListSessionTrajectoryRequest{SessionID: accepted.SessionId}, "").(*protocol.Page[protocol.TrajectoryEntry])
 	capturedInput := false
 	for _, entry := range trajectory.Data {
-		if entry.Item == nil || entry.Item.Type != protocol.ItemTypeUserMessage {
+		if entry.Item == nil || entry.Item.Kind != protocol.ItemUser {
 			continue
 		}
-		if len(entry.Item.Input) != 1 || entry.Item.Input[0].Text != saved.Instructions {
-			t.Fatalf("startup replaced captured instructions: %+v", entry.Item.Input)
+		if len(entry.Item.Body.Blocks) != 1 || entry.Item.Body.Blocks[0].Text != saved.Instructions {
+			t.Fatalf("startup replaced captured instructions: %+v", entry.Item.Body.Blocks)
 		}
 		capturedInput = true
 	}
@@ -392,7 +393,7 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	if *replay != accepted {
 		t.Fatalf("startup recovery repeated admission: %+v", replay)
 	}
-	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.Session])
+	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
 	if len(sessions.Data) != 1 {
 		t.Fatalf("startup recovery created extra Sessions: %+v", sessions.Data)
 	}
@@ -407,7 +408,7 @@ func TestScheduleRunNowMissingReceiptRetainsUncertaintyWithoutCreatingRun(t *tes
 	r.poMCPTools(server, scheduleToolsReady)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured", Instructions: "inspect", Cron: "0 0 1 1 *", TimeZone: "UTC"}), "create")
 	request := scheduleRunRequest(r, saved.Id)
-	options := protocol.CallMetadata{IdempotencyKey: "missing-receipt", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
+	options := protocol.CallMetadata{IdempotencyKey: "missing-receipt"}
 	if outcome := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); outcome.Failure == nil {
 		t.Fatal("withheld manual request appeared successful")
 	}
@@ -416,7 +417,7 @@ func TestScheduleRunNowMissingReceiptRetainsUncertaintyWithoutCreatingRun(t *tes
 	if outcome := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(outcome.Failure, plugin.ErrCommandUnconfirmed) {
 		t.Fatalf("missing receipt became permission to dispatch: %v", outcome.Failure)
 	}
-	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.Session])
+	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
 	if len(sessions.Data) != 0 {
 		t.Fatal("receipt reconciliation originated a Run")
 	}

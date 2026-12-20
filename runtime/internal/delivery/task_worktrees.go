@@ -13,11 +13,11 @@ import (
 )
 
 const (
-	TaskWorktreesCreate  Name = "workspaces.tasks.create"
-	TaskWorktreesList    Name = "workspaces.tasks.list"
-	TaskWorktreesPreview Name = "workspaces.tasks.handoff.preview"
-	TaskWorktreesApply   Name = "workspaces.tasks.handoff.apply"
-	TaskWorktreesRelease Name = "workspaces.tasks.release"
+	TaskWorktreesCreate  Name = "tasks.create"
+	TaskWorktreesList    Name = "tasks.list"
+	TaskWorktreesPreview Name = "tasks.previewHandoff"
+	TaskWorktreesApply   Name = "tasks.handoff"
+	TaskWorktreesRelease Name = "tasks.release"
 )
 
 func registerTaskWorktrees(registry *Registry) {

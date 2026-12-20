@@ -27,7 +27,26 @@ var (
 // business mutation committed.
 const ReplayRetention = 24 * time.Hour
 
-const replayWriteTimeout = 5 * time.Second
+const settlementTimeout = 5 * time.Second
+
+func settlementContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), settlementTimeout)
+}
+
+// Once a command has succeeded, the caller's lifetime no longer governs
+// the receipt. This read must see the same durable evidence as recovery.
+func (r *Replay) CommittedEvidence(ctx context.Context, key string) (CommandEvidence, error) {
+	readCtx, cancel := settlementContext(ctx)
+	defer cancel()
+	record, found, err := r.store.InspectCommand(readCtx, key)
+	if err != nil {
+		return CommandEvidence{}, err
+	}
+	if !found {
+		return CommandEvidence{}, ErrClaimLost
+	}
+	return record, nil
+}
 
 type ReplayRecord struct {
 	Key         string
@@ -55,6 +74,10 @@ func (a ReplayAdmission) check(ctx context.Context) error {
 }
 
 type ReplayStore interface {
+	// Publishing staged bytes and recording their receipt share a transaction.
+	ContentStore
+	CommandReader
+	CommandsChanged()
 	Namespace() ReplayNamespace
 	Lookup(context.Context, string, string) (ReplayRecord, bool, error)
 	Transact(context.Context, func(context.Context) error) error
@@ -101,7 +124,7 @@ func (r *Replay) InvokeRecoverable(ctx context.Context, key, fingerprint string,
 	workErr := execute(found)
 	// The workflow can commit after the caller stops observing it. Only its
 	// durable receipt may settle the original invocation.
-	readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), replayWriteTimeout)
+	readCtx, cancel := settlementContext(ctx)
 	defer cancel()
 	record, found, err = r.store.Lookup(readCtx, key, fingerprint)
 	if err != nil {
@@ -134,7 +157,7 @@ func (r *Replay) finishRecord(ctx context.Context, record ReplayRecord) ([]byte,
 }
 
 func (r *Replay) persistOutcome(ctx context.Context, record ReplayRecord) (ReplayRecord, error) {
-	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), replayWriteTimeout)
+	writeCtx, cancel := settlementContext(ctx)
 	defer cancel()
 	settled, err := r.store.Complete(writeCtx, record)
 	if err != nil {

@@ -78,7 +78,7 @@ func OpenPendingResume(ctx context.Context, source OpeningSource, store *workben
 }
 
 func openResumeCommand(ctx context.Context, source OpeningSource, commandID authoring.CommandID, runID string, guard authoring.ReplayGuard, policy mutation.ReplayPolicy, dispatch func(context.Context) (conversation.SegmentStream, error)) (Opening, error) {
-	return openCommand(ctx, source, protocol.RunCommandResume, commandID, guard, policy, func(receipt protocol.RunAcceptance) error {
+	return openCommand(ctx, source, protocol.RunCommandRespond, commandID, guard, policy, func(receipt protocol.RunAcceptance) error {
 		if receipt.RunID != runID || receipt.UserItemID != "" {
 			return fmt.Errorf("resume receipt does not match the submitted interrupt decisions")
 		}

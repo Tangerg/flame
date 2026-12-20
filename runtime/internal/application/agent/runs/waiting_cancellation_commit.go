@@ -189,13 +189,22 @@ func (w *waitingCancellationValidation) validateTerminalRuns() error {
 	return nil
 }
 
-func (w *waitingCancellationValidation) canceledToolOwners() (map[identity.ItemID]identity.RunID, error) {
+type canceledItemOwner struct {
+	runID identity.RunID
+	kind  transcript.ItemKind
+}
+
+func (w *waitingCancellationValidation) canceledItemOwners() (map[identity.ItemID]canceledItemOwner, error) {
 	tree := w.commit.partition
 	pending := tree.pending
-	owners := make(map[identity.ItemID]identity.RunID)
+	owners := make(map[identity.ItemID]canceledItemOwner)
 	for _, request := range pending.Interrupts {
-		if id, canceled := tree.canceledMembers[request.MemberID]; canceled && request.Type() == rundomain.InterruptApproval {
-			owners[request.ItemID] = id
+		if id, canceled := tree.canceledMembers[request.MemberID]; canceled {
+			kind := transcript.ToolCall
+			if request.Type() == rundomain.InterruptQuestion {
+				kind = transcript.QuestionItem
+			}
+			owners[request.ItemID] = canceledItemOwner{id, kind}
 		}
 	}
 	for _, continuation := range pending.Continuations {
@@ -206,7 +215,7 @@ func (w *waitingCancellationValidation) canceledToolOwners() (map[identity.ItemI
 			if _, duplicate := owners[drained.ItemID]; duplicate {
 				return nil, fmt.Errorf("runs: waiting cancellation Tool Item %q has multiple terminal roles", drained.ItemID)
 			}
-			owners[drained.ItemID] = continuation.RunID
+			owners[drained.ItemID] = canceledItemOwner{continuation.RunID, transcript.ToolCall}
 		}
 	}
 	return owners, nil
@@ -214,7 +223,7 @@ func (w *waitingCancellationValidation) canceledToolOwners() (map[identity.ItemI
 
 func (w *waitingCancellationValidation) validateTerminalItems() error {
 	c := w.commit
-	expectedByItemID, err := w.canceledToolOwners()
+	expectedByItemID, err := w.canceledItemOwners()
 	if err != nil {
 		return err
 	}
@@ -224,19 +233,24 @@ func (w *waitingCancellationValidation) validateTerminalItems() error {
 	seen := make(map[identity.ItemID]struct{}, len(c.TerminalItems))
 	for index, replacement := range c.TerminalItems {
 		expectedItem := replacement.Expected()
-		ownerRunID, expected := expectedByItemID[expectedItem.ID()]
+		owner, expected := expectedByItemID[expectedItem.ID()]
 		if !expected || expectedItem.SessionID() != c.partition.root.SessionID() ||
-			expectedItem.RunID() != ownerRunID || expectedItem.Status() != transcript.ItemRunning {
-			return fmt.Errorf("runs: waiting cancellation terminal Item[%d] is outside canceled Tools", index)
+			expectedItem.RunID() != owner.runID || expectedItem.Kind() != owner.kind {
+			return fmt.Errorf("runs: waiting cancellation terminal Item[%d] is outside the canceled subtree", index)
 		}
 		if _, duplicate := seen[expectedItem.ID()]; duplicate {
 			return fmt.Errorf("runs: waiting cancellation repeats terminal Item %q", expectedItem.ID())
 		}
 		seen[expectedItem.ID()] = struct{}{}
-		if err := validateAbandonedToolReplacement(
-			replacement,
-			w.finishedAtByRunID[ownerRunID],
-		); err != nil {
+		finishedAt := w.finishedAtByRunID[owner.runID]
+		if owner.kind == transcript.QuestionItem {
+			decision := replacement.State().Decision()
+			if !replacement.WithdrawsQuestion() || decision.By != transcript.ResolutionOwnerCancel || !decision.At.Equal(finishedAt) {
+				return fmt.Errorf("runs: question %q was not withdrawn with its Run", expectedItem.ID())
+			}
+			continue
+		}
+		if err := validateAbandonedToolReplacement(replacement, finishedAt); err != nil {
 			return fmt.Errorf("runs: waiting cancellation terminal Item %q: %w", expectedItem.ID(), err)
 		}
 	}
@@ -246,8 +260,8 @@ func (w *waitingCancellationValidation) validateTerminalItems() error {
 func validateAbandonedToolReplacement(replacement transcript.Replacement, finishedAt time.Time) error {
 	state := replacement.State()
 	call, present := state.ToolCall()
-	if !present {
-		return errors.New("tool Item is not a ToolCall")
+	if !present || replacement.Expected().Status() != transcript.ItemRunning {
+		return errors.New("tool Item is not a running ToolCall")
 	}
 	if state.Status() != transcript.ItemIncomplete {
 		return errors.New("tool replacement is not abandoned")

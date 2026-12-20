@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
+
+	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -14,52 +17,80 @@ import (
 	oteltool "github.com/Tangerg/scope/otel/tool"
 )
 
-func NewDiagnosticRegistry(directory string, files workspace.FileBrowser) (DiagnosticRegistry, error) {
-	if !filepath.IsAbs(directory) {
-		return DiagnosticRegistry{}, errors.New("toolset: diagnostic catalog directory must be absolute")
+func NewDiagnosticRegistry(resolver *Resolver, files workspace.FileBrowser) (DiagnosticRegistry, error) {
+	if resolver == nil {
+		return DiagnosticRegistry{}, errors.New("toolset: tool resolver is required")
 	}
 	telemetry, err := oteltool.NewMiddleware(oteltool.MiddlewareConfig{})
 	if err != nil {
 		return DiagnosticRegistry{}, fmt.Errorf("toolset: instrument diagnostic tool calls: %w", err)
 	}
-	return DiagnosticRegistry{directory: filepath.Clean(directory), files: files, telemetry: telemetry}, nil
+	return DiagnosticRegistry{resolver: resolver, files: files, telemetry: telemetry}, nil
 }
 
 type DiagnosticRegistry struct {
-	directory string
+	resolver  *Resolver
 	files     workspace.FileBrowser
 	telemetry oteltool.Middleware
 }
 
-func (r DiagnosticRegistry) List(context.Context) (_ []tool.Tool, err error) {
-	manifest, err := r.openDirectTools(r.directory)
+func (r DiagnosticRegistry) List(ctx context.Context, sessionID identity.SessionID, root string, diagnosticOnly bool) (_ []tool.Tool, err error) {
+	direct, err := r.openDirectTools(root)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, manifest.Close()) }()
-	registry, err := diagnosticRegistry(manifest.Visible, r.telemetry)
+	defer func() { err = errors.Join(err, direct.Close()) }()
+	registry, err := diagnosticRegistry(direct.Visible, r.telemetry)
 	if err != nil {
 		return nil, fmt.Errorf("toolset: bind diagnostic catalog: %w", err)
 	}
 	interpreter := Interpreter{}
-	out := make([]tool.Tool, 0, len(manifest.Visible))
+	out := make([]tool.Tool, 0, len(direct.Visible))
 	for _, definition := range registry.Definitions() {
 		ref, err := tool.BuiltIn(builtincontract.Name(definition.Name))
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, tool.Tool{
-			Definition:  definition,
-			SafetyClass: interpreter.SafetyClass(ref),
-		})
+		out = append(out, tool.Tool{Definition: definition, Reference: ref, SafetyClass: interpreter.SafetyClass(ref), Diagnostic: true})
+	}
+	if diagnosticOnly {
+		return out, nil
+	}
+
+	scope := executionctx.WithSessionScope(ctx, sessionID, root)
+	manifest, err := r.resolver.Manifest(scope, tool.GroupRoot, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, manifest.Close()) }()
+	for _, group := range [][]toolcontract.Tool{manifest.Visible, manifest.Deferred} {
+		for _, executable := range group {
+			ref, err := Identify(executable)
+			if err != nil {
+				return nil, err
+			}
+			definition := executable.Definition()
+			if _, builtin := ref.BuiltIn(); builtin {
+				if _, registered := registry.Resolve(definition.Name); registered {
+					continue
+				}
+			}
+			source, err := SourceFingerprint(executable, ref)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, tool.Tool{Definition: definition, Reference: ref, Authority: source, SafetyClass: interpreter.SafetyClass(ref)})
+		}
 	}
 	return out, nil
 }
 
-func (r DiagnosticRegistry) Invoke(ctx context.Context, root, name string, arguments tool.Arguments) (_ tool.Result, err error) {
-	if name == "" {
-		return tool.Result{}, errors.New("toolset: direct tool name must not be empty")
+func (r DiagnosticRegistry) Invoke(ctx context.Context, root string, ref tool.Ref, arguments tool.Arguments) (_ tool.Result, err error) {
+	builtin, ok := ref.BuiltIn()
+	if !ok || (Interpreter{}).SafetyClass(ref) != tool.SafetyClassSafe {
+		return tool.Result{}, workspaceapp.ErrDiagnosticForbidden
 	}
+	name := string(builtin)
 	direct, err := r.openDirectTools(root)
 	if err != nil {
 		return tool.Result{}, err
@@ -71,7 +102,7 @@ func (r DiagnosticRegistry) Invoke(ctx context.Context, root, name string, argum
 	}
 	binding, found := registry.Resolve(name)
 	if !found {
-		return tool.Result{}, fmt.Errorf("toolset: direct tool %q is not registered", name)
+		return tool.Result{}, workspaceapp.ErrDiagnosticForbidden
 	}
 	proposed, prepareErr := binding.Contract().Prepare(toolcontract.Request{Name: name, Arguments: arguments.Canonical()}, toolcontract.Admission{})
 	if prepareErr != nil {

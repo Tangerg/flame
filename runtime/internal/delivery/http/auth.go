@@ -51,7 +51,7 @@ func loopbackListener(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-func (s *Server) protectRPC(next http.Handler) http.Handler {
+func (s *Server) protectRuntime(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.authentication.gated() {
 			if !validBearer(r.Header.Get(headerAuthorization), s.authentication.token) {

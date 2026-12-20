@@ -91,7 +91,7 @@ func (r *Resolver) MCPTools(ctx context.Context, server *mcpserver.ID) ([]mcpapp
 		refs = append(refs, ref)
 		source, _, _ := ref.MCP()
 		if server == nil || source == *server {
-			views = append(views, mcpapp.ToolView{Reference: ref, Definition: executable.Definition()})
+			views = append(views, mcpapp.ToolView{Reference: ref, Authority: executable.SourceFingerprint(), Definition: executable.Definition()})
 		}
 	}
 	if len(views) == 0 {

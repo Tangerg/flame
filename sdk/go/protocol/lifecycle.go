@@ -1,9 +1,13 @@
 package protocol
 
+import "time"
+
 type DiscoverResponse struct {
-	ProtocolVersion string             `json:"protocolVersion"`
-	ServerInfo      ServerInfo         `json:"serverInfo"`
-	Capabilities    ServerCapabilities `json:"capabilities"`
+	Revision string `json:"revision"`
+	ServerInfo
+	ServerCapabilities
+	Methods    []string  `json:"methods"`
+	ServerTime time.Time `json:"serverTime"`
 }
 
 type ClientInfo struct {
@@ -16,7 +20,7 @@ type ClientInfo struct {
 type ServerInfo struct {
 	InstanceID       string       `json:"instanceId"`
 	Name             string       `json:"name"`
-	Version          string       `json:"version"`
+	Version          string       `json:"build"`
 	DefaultWorkspace WorkspaceRef `json:"defaultWorkspace"`
 	Home             string       `json:"home"`
 }

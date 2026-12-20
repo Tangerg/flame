@@ -96,8 +96,8 @@ func (t TerminalPlan) validate() error {
 	for index, replacement := range t.items {
 		item := replacement.State()
 		_, owned := ownedRuns[item.RunID()]
-		if item.ID().IsZero() || item.SessionID() != root.SessionID() || !owned || item.Status() != transcript.ItemIncomplete {
-			return fmt.Errorf("sessions: terminal plan Item[%d] is not an incomplete Item owned by its Run tree", index)
+		if item.ID().IsZero() || item.SessionID() != root.SessionID() || !owned || (item.Status() != transcript.ItemIncomplete && !replacement.WithdrawsQuestion()) {
+			return fmt.Errorf("sessions: terminal plan Item[%d] is not an abandoned Item or withdrawn question owned by its Run tree", index)
 		}
 		if _, duplicate := seenItems[item.ID()]; duplicate {
 			return fmt.Errorf("sessions: terminal plan repeats Item %q", item.ID())

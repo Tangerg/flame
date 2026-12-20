@@ -95,7 +95,7 @@ func (r *reducer) fenceFinalPlan(events []reduction) []reduction {
 	}
 	for i, event := range events {
 		if _, finishing := event.Event.(SegmentFinished); finishing {
-			fence := r.plan.clone()
+			fence := *r.plan
 			r.plan = nil
 			return slices.Insert(events, i, reduction{Event: fence})
 		}

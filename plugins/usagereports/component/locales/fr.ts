@@ -64,8 +64,8 @@ export const fr: Record<string, string> = {
   "fact.tokens.outputTokens": "Tokens de sortie",
   "accounting.title": "Détails comptables",
   "fact.attempts": "Tentatives de modèle",
-  "fact.knownSubtotal": "Sous-total du prix connu (USD)",
-  "fact.totalCost": "Coût total (USD)",
+  "fact.knownSubtotal": "Coût estimé (USD)",
+  "fact.totalCost": "Frais enregistrés (USD)",
   "fact.usageRecorded": "Utilisation enregistrée",
   "fact.pricedAttempts": "Tentatives tarifées",
   "fact.outcomeUnknown": "Résultat inconnu",
@@ -86,7 +86,8 @@ export const fr: Record<string, string> = {
     "Rapport principal enregistré : {{title}}. Il figure dans les archives.",
   "message.removed":
     "Rapport enregistré supprimé. La comptabilité principale est inchangée.",
-  "message.refused": "Le Runtime a refusé la modification d’origine de l’archive.",
+  "message.refused":
+    "Le Runtime a refusé la modification d’origine de l’archive.",
   "message.archiveFailed": "La modification des archives a échoué : {{error}}",
   "message.captureRejected": "La capture n’a pas pu être admise : {{error}}",
   "message.removalRejected":

@@ -1,11 +1,9 @@
 package conversation
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type RunQuery struct {
@@ -26,7 +24,7 @@ func (r RunQuery) Validate() error {
 	if len(statuses) == 0 {
 		statuses = nil
 	}
-	if err := protocol.ValidateWireTree(protocol.ListRunsRequest{PageQuery: protocol.PageQuery{Cursor: r.Cursor}, Statuses: statuses}); err != nil {
+	if err := protocol.ValidateWireTree(protocol.ListRunsRequest{PageQuery: protocol.PageQuery{Cursor: r.Cursor}, Status: statuses}); err != nil {
 		return fmt.Errorf("run query statuses %q: %w", r.Statuses, err)
 	}
 	return nil
@@ -47,54 +45,6 @@ func (r RunPage) Validate() error {
 			return fmt.Errorf("run page repeats id %q", run.ID)
 		}
 		seen[run.ID] = struct{}{}
-	}
-	return nil
-}
-
-type RunCancellation struct {
-	Canceled Run
-	Root     Run
-}
-
-func (r RunCancellation) Validate() error {
-	var problems []error
-	if err := r.Canceled.Validate(); err != nil {
-		problems = append(problems, fmt.Errorf("canceled: %w", err))
-	}
-	if err := r.Root.Validate(); err != nil {
-		problems = append(problems, fmt.Errorf("root: %w", err))
-	}
-	if r.Canceled.Status != protocol.RunStatusFinished || r.Canceled.Outcome.Status != runoutcome.Canceled {
-		problems = append(problems, errors.New("addressed run is not finished as canceled"))
-	}
-	if !r.Root.Lineage.IsRoot() {
-		problems = append(problems, errors.New("root projection is a child run"))
-	}
-	if r.Canceled.SessionID != r.Root.SessionID {
-		problems = append(problems, errors.New("canceled run and root belong to different sessions"))
-	}
-	if r.Canceled.Lineage.IsRoot() {
-		if !r.Canceled.Equal(r.Root) {
-			problems = append(problems, errors.New("root cancellation carries two different root projections"))
-		}
-	} else if r.Canceled.Lineage.RootRunID() != r.Root.ID {
-		problems = append(problems, errors.New("canceled child does not belong to the returned root"))
-	}
-	if err := errors.Join(problems...); err != nil {
-		return fmt.Errorf("run cancellation: %w", err)
-	}
-	return nil
-}
-
-func (r RunCancellation) ValidateTarget(runID string) error {
-	if err := r.Validate(); err != nil {
-		return err
-	}
-	if err := protocol.ValidateRunID(runID); err != nil {
-		return fmt.Errorf("run cancellation: %w", err)
-	}
-	if r.Canceled.ID != runID {
-		return fmt.Errorf("run cancellation: returned run %q, want %q", r.Canceled.ID, runID)
 	}
 	return nil
 }

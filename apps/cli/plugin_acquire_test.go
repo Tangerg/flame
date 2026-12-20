@@ -68,13 +68,13 @@ func TestPluginArchiveAcquisition(t *testing.T) {
 	}
 	discovered, err := invoke("search", "report", "--catalog", server.URL+"/catalog.json")
 	var listing struct {
-		Data []releasecatalog.Entry `json:"data"`
+		Items []releasecatalog.Entry `json:"items"`
 	}
-	if err != nil || json.Unmarshal(discovered, &listing) != nil || len(listing.Data) != 1 ||
-		listing.Data[0].Digest != release.Digest || listing.Data[0].ArchiveSHA256 != value.Hash(archive.Bytes()) {
+	if err != nil || json.Unmarshal(discovered, &listing) != nil || len(listing.Items) != 1 ||
+		listing.Items[0].Digest != release.Digest || listing.Items[0].ArchiveSHA256 != value.Hash(archive.Bytes()) {
 		t.Fatalf("catalog discovery lost the exact release or archive checksum: %v\n%s", err, discovered)
 	}
-	entry := listing.Data[0]
+	entry := listing.Items[0]
 	acquire := func(checksum, output string) ([]byte, error) {
 		return invoke("acquire", entry.ArchiveURL, "--sha256", checksum, "--output", output)
 	}

@@ -47,30 +47,32 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "plans"))
 	requireDisconnectedBackend(t, r, installed.ID)
 	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	run := func() {
 		t.Helper()
-		start, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "plan"}}})
+		start, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "plan"}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), "plan author")
-		terminal, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: start.RunID})
-		if err != nil || terminal.Outcome == nil || terminal.Outcome.Type != runoutcome.Completed {
+		awaitBoundary(t, events, "plan author")
+		terminal, err := api.GetRun(ctx, getRunRequest(t, api, start.RunID))
+		if err != nil || terminal.Run.Outcome == nil || terminal.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("run=%+v, %v", terminal, err)
 		}
 	}
 	run()
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+	var issued string
 	read := func() {
 		t.Helper()
-		current, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionID: session.ID})
-		if err != nil || current.State == nil || current.State.Revision != 1 || len(current.State.Steps) != 1 || current.State.Steps[0].Description != "inspect original source" {
+		current, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: session.Key()})
+		if err != nil || current == nil || current.Version == "" || (issued != "" && current.Version != issued) || current.Author.InstallationID != installed.ID || len(current.Steps) != 1 || current.Steps[0].Description != "inspect original source" {
 			t.Fatalf("current plan=%+v, %v", current, err)
 		}
+		issued = current.Version
 	}
 	read()
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "withdraw-plan")
@@ -92,23 +94,21 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 	script := &preparationFailureScript{}
 	model := delegateRestartModel{chat.ModelFunc(script.Call)}
 	host, api, _ := openProtocolRuntime(t, model)
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{ProtocolVersion: new(protocol.Version)})
+	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{})
 	activateHookProvider(t, api)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "tool preparation failure",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "tool preparation failure",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Try the tool twice, then explain the error."}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Try the tool twice, then explain the error."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "tool preparation failures")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || script.calls.Load() != 3 {
+	awaitBoundary(t, events, "tool preparation failures")
+	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed || script.calls.Load() != 3 {
 		diagnostic, _ := json.Marshal(finished)
 		t.Fatalf("preparation failure stopped continuation: calls=%d, run=%s, error=%v", script.calls.Load(), diagnostic, err)
 	}
@@ -124,11 +124,11 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	failedTools := 0
-	for _, item := range snapshot.Items {
-		if item.Type != protocol.ItemTypeToolCall {
+	for _, item := range snapshot.Items.Data {
+		if item.Kind != protocol.ItemTool {
 			continue
 		}
-		if item.Status != protocol.ItemStatusIncomplete || item.Error == nil || item.Tool == nil || item.Tool.Name != "shell" {
+		if item.State != protocol.ItemFailed || item.Body.Problem == nil || item.Body.Tool == nil || item.Body.Tool.Name != "shell" {
 			t.Fatalf("preparation failure lost its Tool Item: %+v", item)
 		}
 		failedTools++
@@ -140,17 +140,12 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, api, _ = openProtocolRuntime(t, model)
-	afterRestart, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
-	if err != nil || !reflect.DeepEqual(snapshot, afterRestart) {
-		t.Fatalf("preparation failure Items changed across restart: %+v, %v", afterRestart, err)
-	}
-	_, events, err = api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Explain the prior preparation failures."}},
-	})
+	requireRestoredSession(t, ctx, api, *snapshot)
+	_, events, err = api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Explain the prior preparation failures."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "recovered preparation failures")
+	awaitBoundary(t, events, "recovered preparation failures")
 	if script.calls.Load() != 4 || !reflect.DeepEqual(before, script.recovered.Load()) {
 		prior, _ := json.Marshal(before)
 		after, _ := json.Marshal(script.recovered.Load())

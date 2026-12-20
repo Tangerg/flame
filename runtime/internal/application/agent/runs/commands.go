@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"iter"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/hook"
@@ -25,14 +27,19 @@ import (
 
 var (
 	ErrRunAdmissionBusy         = fmt.Errorf("%w: run admission busy", run.ErrSessionBusy)
-	errIsolationUnavailable     = errors.New("runs: sandbox isolation unavailable")
+	ErrIsolationUnavailable     = errors.New("runs: sandbox isolation unavailable")
 	ErrRunNotFound              = errors.New("runs: run not found")
 	ErrChildRunNotAllowed       = errors.New("runs: child run access is not allowed")
 	ErrRunWaiting               = errors.New("runs: run is waiting for a response")
 	ErrRunFinished              = errors.New("runs: run has finished")
+	ErrRunStopping              = errors.New("runs: run is stopping")
 	ErrStaleSegment             = errors.New("runs: run is executing a different segment")
 	ErrSegmentRecovering        = errors.New("runs: running segment has no live owner yet")
 	ErrInstallationChanged      = errors.New("runs: installation changed during run assembly")
+	ErrProposalChanged          = errors.New("runs: proposal changed")
+	ErrOpeningChanged           = errors.New("runs: start condition changed")
+	ErrAnswerSetChanged         = errors.New("runs: answer set changed")
+	ErrAnswersIncomplete        = errors.New("runs: responses do not cover all requests")
 	ErrInterruptNotOpen         = errors.New("runs: interrupt not open")
 	ErrInvalidInterruptResponse = errors.New("runs: invalid interrupt response")
 	ErrExecutionClaimed         = errors.New("runs: parked execution already claimed")
@@ -42,7 +49,6 @@ var (
 
 	ErrInputRequired             = errors.New("runs: input required")
 	ErrUnsupportedMedia          = errors.New("runs: unsupported media")
-	ErrUnsupportedModelSelection = errors.New("runs: unsupported model selection")
 	ErrInvalidRunOptions         = errors.New("runs: invalid run options")
 	ErrInvalidCancellationReason = errors.New("runs: invalid cancellation reason")
 	ErrInvalidStart              = errors.New("runs: invalid start")
@@ -73,16 +79,20 @@ func invalidInputContent(index int, err error) error {
 	return &InputBlockError{Index: index, Field: invalid.Field, Detail: invalid.Detail, Cause: cause}
 }
 
-type SessionOpening struct {
-	SessionID  identity.SessionID
-	Title, CWD string
-	Project    identity.ProjectID
-	RunID      identity.RunID
+type OpeningBasis struct {
+	SessionID       identity.SessionID
+	HistoryID       string
+	LatestRoot      identity.RunID
+	WorkspaceID     string
+	Project         identity.ProjectID
+	Isolated        bool
+	DefaultsVersion string
 }
 
 type StartCommand struct {
 	SessionID         identity.SessionID
-	NewSession        *SessionOpening
+	NewSession        *session.Draft
+	Basis             *OpeningBasis
 	Actor             *operation.Actor
 	ModelSelection    flamemodel.Selection
 	Options           *corechat.Options
@@ -92,7 +102,7 @@ type StartCommand struct {
 	GoalIncarnationID goalref.IncarnationID
 	Acceptance        *CommandIdentity
 	restrictedTools   *tool.Restrictions
-	exactModel        bool
+	backgroundLimit   int64
 }
 
 func (s StartCommand) clone() StartCommand {
@@ -105,6 +115,9 @@ func (s StartCommand) clone() StartCommand {
 	if s.Acceptance != nil {
 		acceptance := *s.Acceptance
 		s.Acceptance = &acceptance
+	}
+	if s.Basis != nil {
+		s.Basis = new(*s.Basis)
 	}
 	if s.NewSession != nil {
 		s.NewSession = new(*s.NewSession)
@@ -121,7 +134,11 @@ func renderReference(block transcript.ContentBlock) string {
 	return "[Reference attached by the user: " + strconv.Quote(block.Label) + "]\n" + block.Text + "\n[End reference]"
 }
 
-func MaterializeUserMessage(input []transcript.ContentBlock) (corechat.Message, error) {
+// Correlate the exact user turn with a physical request, even when two
+// identical texts were accepted or the context has been compacted.
+const InputItemMetadata = "flame/input_item"
+
+func MaterializeUserMessage(itemID identity.ItemID, input []transcript.ContentBlock) (corechat.Message, error) {
 	parts := make([]corechat.Part, 0, len(input))
 	for index, block := range input {
 		if err := block.ValidateUserInput(); err != nil {
@@ -135,16 +152,25 @@ func MaterializeUserMessage(input []transcript.ContentBlock) (corechat.Message, 
 			parts = append(parts, corechat.NewTextPart(renderReference(block)))
 			continue
 		}
-		image, err := media.NewBytes(block.MediaType, block.Bytes)
+		file, err := media.NewBytes(block.MediaType, block.Bytes)
 		if err != nil {
 			return corechat.Message{}, &InputBlockError{Index: index, Field: transcript.ContentBytesField, Detail: err.Error(), Cause: ErrUnsupportedMedia}
 		}
-		parts = append(parts, corechat.NewMediaPart(image))
+		file.Name = block.Name
+		if block.Label != "" {
+			parts = append(parts, corechat.NewTextPart(block.Label))
+		}
+		parts = append(parts, corechat.NewMediaPart(file))
 	}
 	if len(parts) == 0 {
 		return corechat.Message{}, ErrInputRequired
 	}
 	message := corechat.NewUserMessage(parts...)
+	if !itemID.IsZero() {
+		if err := message.Metadata.Set(InputItemMetadata, itemID.String()); err != nil {
+			return corechat.Message{}, err
+		}
+	}
 	if err := message.Validate(); err != nil {
 		return corechat.Message{}, fmt.Errorf("runs: materialized user message: %w", err)
 	}
@@ -152,6 +178,9 @@ func MaterializeUserMessage(input []transcript.ContentBlock) (corechat.Message, 
 }
 
 type ResumeCommand struct {
+	SessionID          identity.SessionID
+	HistoryID          string
+	SetVersion         string
 	RunID              identity.RunID
 	Responses          []ResumeResponse
 	Acceptance         *CommandIdentity
@@ -178,7 +207,7 @@ func NewResumeInput(itemID identity.ItemID, content []transcript.ContentBlock) (
 	if err := itemID.Validate(); err != nil {
 		return ResumeInput{}, err
 	}
-	if _, err := MaterializeUserMessage(content); err != nil {
+	if _, err := MaterializeUserMessage(itemID, content); err != nil {
 		return ResumeInput{}, err
 	}
 	return ResumeInput{itemID: itemID, content: transcript.CloneContent(content)}, nil
@@ -191,8 +220,12 @@ func (i ResumeInput) Input() []transcript.ContentBlock {
 }
 
 type ResumeResponse struct {
-	ItemID     identity.ItemID
-	Resolution run.InterruptResolution
+	ProposalDigest   string
+	RulesVersion     string
+	PreviewExpiresAt time.Time
+	Declined         bool
+	ItemID           identity.ItemID
+	Resolution       run.InterruptResolution
 }
 
 type QuestionAnswerError struct {
@@ -210,7 +243,14 @@ func (q *QuestionAnswerError) Error() string {
 
 func (q *QuestionAnswerError) Unwrap() error { return ErrInvalidInterruptResponse }
 
+type CancellationAddress struct {
+	SessionID identity.SessionID
+	HistoryID string
+	Child     bool
+}
+
 type CancelCommand struct {
+	Address       *CancellationAddress
 	RunID         identity.RunID
 	Reason        string
 	AllowChildRun bool
@@ -270,18 +310,10 @@ type CancelResult struct {
 }
 
 type SteerCommand struct {
-	Identity          *CommandIdentity
+	Identity          CommandIdentity
 	RunID             identity.RunID
 	ExpectedSegmentID identity.SegmentID
 	Input             []transcript.ContentBlock
-}
-
-func (s SteerCommand) clone() SteerCommand {
-	s.Input = transcript.CloneContent(s.Input)
-	if s.Identity != nil {
-		s.Identity = new(*s.Identity)
-	}
-	return s
 }
 
 type SubscriptionTarget struct {

@@ -59,6 +59,7 @@ func assembleReadServices(
 		return readServices{}, err
 	}
 	queries, err := sessions.NewQueryCoordinator(sessions.QueryDependencies{
+		Material:         sessionStores,
 		ReadSnapshot:     cfg.stores.ReadSnapshot,
 		ModelInvocations: cfg.stores.ModelInvocations,
 		Transcript:       cfg.stores.Transcript,

@@ -90,7 +90,7 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 
 	start := runs.ToolCallStarted{
 		CallID: callID, ModelCallSequence: attribution.ModelCallSequence(),
-		ToolCallIndex: attribution.ToolCallIndex(), SourceCallID: call.ID, ToolName: call.Name, Title: o.Definition().Title, Source: o.ref,
+		ToolCallIndex: attribution.ToolCallIndex(), SourceCallID: call.ID, ToolName: call.Name, Title: o.Definition().Title, Source: o.ref, SourceFingerprint: o.sourceFingerprint,
 		Input: transcript.AdmittedInput(arguments), SafetyClass: o.interpreter.SafetyClass(o.ref),
 	}
 	if err := o.commitStart(ctx, invocation, member, start, prepared.runs()); err != nil {
@@ -381,17 +381,17 @@ func wrapInteractionTools(
 	config InteractionExecutorConfig,
 	offloadPolicy toolResultOffloadPolicy,
 	start runs.RootExecutionStart,
-) (visible []toolcontract.Tool, deferred []toolcontract.Tool, contracts map[tool.Ref]toolcontract.Contract, owners map[tool.Ref]*observedInteractionTool, err error) {
+) (visible []toolcontract.Tool, deferred []toolcontract.Tool, owners map[tool.Ref]*observedInteractionTool, err error) {
 	wrapping := toolWrapping{
 		session: session, config: config, offloadPolicy: offloadPolicy, start: start,
-		contracts: make(map[tool.Ref]toolcontract.Contract), owners: make(map[tool.Ref]*observedInteractionTool),
+		owners: make(map[tool.Ref]*observedInteractionTool),
 	}
 	visible, err = wrapping.wrapAll(ctx, manifest.Visible)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, err
 	}
 	deferred, err = wrapping.wrapAll(ctx, manifest.Deferred)
-	return visible, deferred, wrapping.contracts, wrapping.owners, err
+	return visible, deferred, wrapping.owners, err
 }
 
 type toolWrapping struct {
@@ -399,7 +399,6 @@ type toolWrapping struct {
 	config        InteractionExecutorConfig
 	offloadPolicy toolResultOffloadPolicy
 	start         runs.RootExecutionStart
-	contracts     map[tool.Ref]toolcontract.Contract
 	owners        map[tool.Ref]*observedInteractionTool
 }
 
@@ -410,7 +409,6 @@ func (w toolWrapping) wrapAll(ctx context.Context, values []toolcontract.Tool) (
 		if err != nil {
 			return nil, fmt.Errorf("execution: Interaction Tool[%d]: %w", index, err)
 		}
-		w.contracts[observed.ref] = observed.binding.Contract()
 		w.owners[observed.ref] = observed
 		wrapped[index] = observed
 	}

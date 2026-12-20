@@ -9,7 +9,9 @@ import { useRuntimeFixture } from "./fixture";
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
   const fixture = useRuntimeFixture("cli", { packages: ["providers"] });
   const sessionIDs = async () =>
-    (await fixture.client.sessions.list().autoPagingToArray()).map(({ id }) => id).sort();
+    (await fixture.client.sessions.list().autoPagingToArray())
+      .map(({ session: { id } }) => id)
+      .sort();
 
   it("leaves the Session catalog unchanged when the first Run is refused", async () => {
     const before = await sessionIDs();
@@ -24,7 +26,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     try {
       const result = await within(command.done, "refusal of the first CLI Run");
       expect(result.code).toBe(1);
-      expect(result.stderr).toContain("provider is unsupported");
+      expect(result.stderr).toContain("model_unavailable");
       await expect(sessionIDs()).resolves.toEqual(before);
     } finally {
       if (command.child.exitCode === null) command.child.kill("SIGKILL");
@@ -56,14 +58,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
           sessionId: string;
         };
         const session = await fixture.client.sessions.get(asSessionId(sessionId));
-        expect(await realpath(session.workspace.ref.path)).toEqual(
-          await realpath(expectedWorkspace),
-        );
+        expect(
+          await realpath(await fixture.workspacePath(session.card.session.workspaceId)),
+        ).toEqual(await realpath(expectedWorkspace));
         await expect(sessionIDs()).resolves.toEqual([...before, sessionId].sort());
         await expect(
           fixture.client.runs.list({ sessionId: asSessionId(sessionId) }),
         ).resolves.toMatchObject({
-          data: [{ id: runId, sessionId, status: "finished", outcome: { type: "completed" } }],
+          items: [{ id: runId, sessionId, status: "finished", outcome: { kind: "completed" } }],
         });
       } finally {
         if (command.child.exitCode === null) command.child.kill("SIGKILL");
@@ -76,24 +78,33 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
   it("completes an older Session by ID even when it is outside the first page", async () => {
     const title = "A Session older than the first catalog page";
     const workspace = { path: fixture.root };
-    const older = await fixture.client.sessions.create({ title, workspace });
+    const older = await fixture.client.sessions.create({
+      title,
+      workspaceId: await fixture.resolveWorkspaceId(workspace.path),
+    });
     const pageSize = 100;
     for (let index = 0; index < pageSize; index++) {
-      await fixture.client.sessions.create({ title: `More recent Session ${index}`, workspace });
+      await fixture.client.sessions.create({
+        title: `More recent Session ${index}`,
+        workspaceId: await fixture.resolveWorkspaceId(workspace.path),
+      });
     }
     const first = await fixture.client.sessions.list({ limit: pageSize });
-    expect(first.data).toHaveLength(pageSize);
-    expect(first.data.some(({ id }) => id === older.id)).toBe(false);
+    expect(first.items).toHaveLength(pageSize);
+    expect(first.items.some(({ session: { id } }) => id === older.card.session.id)).toBe(false);
 
-    const prefix = older.id.slice(0, -4);
+    const prefix = older.card.session.id.slice(0, -4);
     const matching = await fixture.client.sessions.list({ idPrefix: prefix });
-    expect(matching.data.map(({ id }) => id)).toEqual([older.id]);
+    expect(matching.items.map(({ session: { id } }) => id)).toEqual([older.card.session.id]);
     const differentlyCased = await fixture.client.sessions.list({ idPrefix: prefix.toUpperCase() });
-    expect(differentlyCased.data).toEqual([]);
-    const broad = await fixture.client.sessions.list({ idPrefix: older.id.slice(0, 1), limit: 1 });
-    if (!broad.nextCursor) throw new Error("expected a continuation for the broader prefix");
+    expect(differentlyCased.items).toEqual([]);
+    const broad = await fixture.client.sessions.list({
+      idPrefix: older.card.session.id.slice(0, 1),
+      limit: 1,
+    });
+    if (!broad.next) throw new Error("expected a continuation for the broader prefix");
     await expect(
-      fixture.client.sessions.list({ idPrefix: prefix, cursor: broad.nextCursor }),
+      fixture.client.sessions.list({ idPrefix: prefix, cursor: broad.next }),
     ).rejects.toSatisfy(
       (error: unknown) => error instanceof RpcError && error.data.type === "invalid_params",
     );
@@ -102,7 +113,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     try {
       const result = await within(command.done, "session ID completion");
       expect(result.code).toBe(0);
-      expect(result.stdout.split("\n")).toContain(`${older.id}\t${title}`);
+      expect(result.stdout.split("\n")).toContain(`${older.card.session.id}\t${title}`);
     } finally {
       if (command.child.exitCode === null) command.child.kill("SIGKILL");
       await command.done;
@@ -111,10 +122,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
 
   it("reads the earlier pages when asked to show a saved transcript", async () => {
     const session = await fixture.client.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "Paged CLI transcript",
     });
-    const sessionId = asSessionId(session.id);
+    const sessionId = asSessionId(session.card.session.id);
     const originalPrompt = "E2E_RUN preserve this earlier CLI input.";
     const runIds: string[] = [];
     for (const prompt of [originalPrompt, "E2E_RUN another turn.", "E2E_RUN most recent turn."]) {
@@ -164,13 +175,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     const gate = createProviderGate("E2E_SHARED_CLI");
     fixture.providerGate = gate;
     const session = await observer.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "Shared CLI run",
     });
     const command = fixture.startCLI([
       "run",
       "--session",
-      session.id,
+      session.card.session.id,
       "--output-format",
       "streaming-json",
       "E2E_SHARED_CLI complete without tools.",
@@ -185,30 +196,41 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
         ]),
         "CLI provider dispatch",
       );
-      const runs = await observer.runs.list({ sessionId: asSessionId(session.id) });
-      expect(runs.data).toHaveLength(1);
-      const run = runs.data[0];
-      if (!run?.activeSegmentId) throw new Error("CLI did not publish an active segment");
+      const runs = await observer.runs.list({ sessionId: asSessionId(session.card.session.id) });
+      expect(runs.items).toHaveLength(1);
+      const run = runs.items[0];
+      if (!run || !run.actions.steer.allowed) throw new Error("CLI run is not accepting input");
       const runId = asRunId(run.id);
-      const segmentId = asSegmentId(run.activeSegmentId);
+      const view = await observer.sessions.snapshot({ sessionId: asSessionId(run.sessionId) });
+      const position = view.runs.find((work) => work.id === runId);
+      if (!position?.activeSegmentId) throw new Error("missing observation position");
+      const segmentId = asSegmentId(position.activeSegmentId);
       const attached = await retiringView.runs.subscribe({ runId, segmentId, snapshot: {} });
       expect(attached.result.snapshot?.runs).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
             id: run.id,
-            activeSegmentId: run.activeSegmentId,
+            activeSegmentId: segmentId,
             status: "running",
           }),
         ]),
       );
       await retiringView.close();
-      await expect(observer.runs.get(runId)).resolves.toMatchObject({
+      await expect(
+        observer.runs
+          .get({
+            sessionId: session.card.session.id,
+            historyId: session.card.session.historyId,
+            runId: runId,
+          })
+          .then(({ run }) => run),
+      ).resolves.toMatchObject({
         status: "running",
-        activeSegmentId: run.activeSegmentId,
+        actions: { steer: run.actions.steer },
       });
       await expect(
         observer.runs.start({
-          sessionId: asSessionId(session.id),
+          sessionId: asSessionId(session.card.session.id),
           input: [{ type: "text", text: "must not duplicate the shared run" }],
         }),
       ).rejects.toSatisfy(
@@ -216,9 +238,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
           error instanceof RpcError && error.data.type === "session_has_active_run",
       );
       const successor = await observer.runs.subscribe({ runId, segmentId, snapshot: {} });
-      await observer.runs.steer(runId, segmentId, [
-        { type: "text", text: "Shared view steering instruction." },
-      ]);
+      await observer.runs.steer({
+        ...(await fixture.steerTarget(session.card.session, runId)),
+        input: [{ type: "text", text: "Shared view steering instruction." }],
+      });
       gate.release.resolve();
       const [events, result] = await within(
         Promise.all([collectRunEvents(successor.events), command.done]),
@@ -228,11 +251,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       expect(result.stdout).toContain(run.id);
       expect(events.at(-1)?.event).toMatchObject({
         type: "segment.finished",
-        run: { status: "finished", outcome: { type: "completed" } },
+        run: { status: "finished", outcome: { kind: "completed" } },
       });
       await expect(
-        observer.runs.list({ sessionId: asSessionId(session.id) }),
-      ).resolves.toMatchObject({ data: [{ id: run.id, status: "finished" }] });
+        observer.runs.list({ sessionId: asSessionId(session.card.session.id) }),
+      ).resolves.toMatchObject({ items: [{ id: run.id, status: "finished" }] });
       await expect(lstat(join(command.home, "runtime"))).rejects.toMatchObject({ code: "ENOENT" });
     } finally {
       gate.release.resolve();
@@ -248,11 +271,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     const observer = fixture.createSharedClient();
     const gate = createProviderGate("E2E_SHARED_CANCEL");
     fixture.providerGate = gate;
-    const session = await observer.sessions.create({ workspace: { path: fixture.root } });
+    const session = await observer.sessions.create({ workspaceId: fixture.workspaceId });
     const command = fixture.startCLI([
       "run",
       "--session",
-      session.id,
+      session.card.session.id,
       "E2E_SHARED_CANCEL wait for interruption.",
     ]);
     try {
@@ -270,17 +293,23 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       expect(result).toMatchObject({ code: 130 });
       await within(gate.closed.promise, "canceled model request");
       await expect(
-        observer.runs.list({ sessionId: asSessionId(session.id) }),
+        observer.runs.list({ sessionId: asSessionId(session.card.session.id) }),
       ).resolves.toMatchObject({
-        data: [{ status: "finished", outcome: { type: "canceled" } }],
+        items: [{ status: "finished", outcome: { kind: "canceled" } }],
       });
       const next = await observer.sessions.create({
-        workspace: { path: fixture.root },
+        workspaceId: fixture.workspaceId,
         title: "Runtime remains available",
       });
-      await expect(observer.sessions.get(asSessionId(next.id))).resolves.toMatchObject({
-        id: next.id,
-      });
+      await expect(observer.sessions.get(asSessionId(next.card.session.id))).resolves.toMatchObject(
+        {
+          card: {
+            session: {
+              id: next.card.session.id,
+            },
+          },
+        },
+      );
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;
@@ -294,26 +323,26 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     const first = fixture.createSharedClient();
     const second = fixture.createSharedClient();
     const session = await first.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "Shared CLI waiting",
     });
     const command = fixture.startCLI([
       "run",
       "--session",
-      session.id,
+      session.card.session.id,
       "E2E_HITL ask before continuing.",
     ]);
     try {
       const result = await within(command.done, "CLI waiting exit");
       expect(result).toMatchObject({ code: 1 });
-      const runs = await first.runs.list({ sessionId: asSessionId(session.id) });
-      expect(runs.data).toHaveLength(1);
-      const run = runs.data[0];
+      const runs = await first.runs.list({ sessionId: asSessionId(session.card.session.id) });
+      expect(runs.items).toHaveLength(1);
+      const run = runs.items[0];
       if (!run) throw new Error("CLI did not publish its run");
       expect(run.status).toBe("waiting");
       const runId = asRunId(run.id);
       const pending = await first.interrupts.list({ rootRunId: runId });
-      const question = pending.data[0]?.interrupts[0];
+      const question = pending.items[0]?.interrupts[0];
       if (!question || question.type !== "question")
         throw new Error("CLI question was not retained");
       const resume = {
@@ -323,8 +352,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
         ],
       };
       const attempts = await Promise.allSettled([
-        first.runs.resume(resume),
-        second.runs.resume(resume),
+        first.runs.respond(resume),
+        second.runs.respond(resume),
       ]);
       const accepted = attempts.filter((attempt) => attempt.status === "fulfilled");
       const rejected = attempts.filter((attempt) => attempt.status === "rejected");
@@ -340,13 +369,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       const events = await collectRunEvents(originalOpeningEvents(winner.value));
       expect(events.at(-1)?.event).toMatchObject({
         type: "segment.finished",
-        run: { status: "finished", outcome: { type: "completed" } },
+        run: { status: "finished", outcome: { kind: "completed" } },
       });
       await expect(first.interrupts.list({ rootRunId: runId })).resolves.toMatchObject({
-        data: [],
+        items: [],
       });
-      await expect(first.runs.list({ sessionId: asSessionId(session.id) })).resolves.toMatchObject({
-        data: [{ id: run.id, status: "finished" }],
+      await expect(
+        first.runs.list({ sessionId: asSessionId(session.card.session.id) }),
+      ).resolves.toMatchObject({
+        items: [{ id: run.id, status: "finished" }],
       });
     } finally {
       if (command.child.exitCode === null) command.child.kill("SIGKILL");

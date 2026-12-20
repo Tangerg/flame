@@ -33,23 +33,23 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: reviews.ID}, Name: "reviews"}
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Analyzer tool entry"}, "session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Analyzer tool entry"}, "session").(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Analyze the open review", "analyze-start", protocol.InterruptApproval)
-	r.resumeRun(r.reviewApproval(runID), "analyze-approved", protocol.InterruptApproval)
+	r.respond(r.reviewApproval(runID), "analyze-approved", protocol.InterruptApproval)
 
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	var analysis protocol.Item
 	found := false
 	for _, item := range items.Data {
-		if item.Tool != nil && item.Tool.Name == "reviews_analyze_review" && item.Tool.Result != nil {
+		if item.Body.Tool != nil && item.Body.Tool.Name == "analyze_review" && item.Body.Structured != nil {
 			analysis, found = item, true
 			break
 		}
 	}
-	if !found || analysis.Status != protocol.ItemStatusCompleted {
+	if !found || analysis.State != protocol.ItemSettled {
 		t.Fatalf("analyzer Tool entry did not complete through its host grant: found=%t, %+v", found, analysis)
 	}
-	encoded, err := json.Marshal(analysis.Tool.Result)
+	encoded, err := json.Marshal(analysis.Body.Structured)
 	if err != nil {
 		t.Fatal(err)
 	}

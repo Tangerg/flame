@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"strings"
 	"time"
 
@@ -20,7 +22,7 @@ const runColumns = `r.run_id, r.session_id, r.spawned_by_item_id, r.parent_run_i
 	r.active_segment_id, r.outcome,
 	r.provider, r.model, r.reasoning_effort, r.goal_incarnation_id, r.ending,
 	r.steps, r.active_duration_ns, r.usage, r.context_tokens, r.unresolved_effects,
-	r.capabilities, r.max_model_calls,
+	r.capabilities, r.max_model_calls,r.generation,
 	r.message_mark, r.created_at, r.finished_at, r.updated_at, i.root_run_id IS NOT NULL`
 const runReadJoins = `LEFT JOIN interrupts AS i
 		   ON i.root_run_id = CASE
@@ -77,22 +79,73 @@ func (r *RunStore) ActiveRoot(ctx context.Context, sessionID identity.SessionID)
 	})
 }
 
-func (r *RunStore) PageRuns(ctx context.Context, sessionID identity.SessionID, statuses []rundomain.State, includeDescendants bool, before *rundomain.PageAnchor, limit int) ([]rundomain.Run, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]rundomain.Run, error) {
-		query := `SELECT ` + runColumns + `
+// The launch item owns the task label. History rewrites remap that item
+// together with its child, so a page never needs a separately stored label.
+const runRecordJoins = runReadJoins + ` LEFT JOIN project_background_runs AS bg ON bg.run_id=r.run_id `
+const runRecordColumns = runColumns + `,
+    coalesce(bg.project_id,''),coalesce(bg.installation_id,''),coalesce(bg.release_digest,''),coalesce(bg.contribution,''),coalesce(bg.contract,''),coalesce(bg.contract_digest,''),
+    coalesce(bg.source_name,''),coalesce(bg.source_id,''),coalesce(bg.source_version,''),coalesce(bg.title,''),
+    CASE WHEN i.root_run_id=r.run_id THEN i.version ELSE '' END,
+    CASE WHEN i.root_run_id=r.run_id THEN json_array_length(i.pending, '$.interrupts') ELSE 0 END,
+    (SELECT history_id FROM sessions WHERE id=r.session_id),
+    (SELECT item_id FROM session_inputs WHERE run_id=r.run_id AND origin='` + string(transcript.UserInputOpening) + `'),
+    COALESCE((SELECT trim(json_extract(payload, '$.tool.arguments.summary')) FROM history_items
+        WHERE item_id=r.spawned_by_item_id AND json_type(payload, '$.tool.arguments.summary')='text'), '')`
+
+func scanRunRecord(row scanRow, detail ...any) (sessions.RunRecord, error) {
+	var v sessions.RunRecord
+	var err error
+	var source project.BackgroundSource
+	var projectID string
+	columns := []any{&projectID, &source.InstallationID, &source.Release, &source.Contribution, &source.Contract, &source.ContractDigest, &source.Name, &source.ID, &source.Version, &source.Title,
+		&v.RequestVersion, &v.RequiredCount, &v.HistoryID, &v.OpeningItemID, &v.TaskLabel}
+	v.Run, err = scanRunRow(row, requirePendingSet, append(columns, detail...)...)
+	if err == nil && projectID != "" {
+		source.ProjectID, err = identity.ParseProject(projectID)
+		v.Background = &source
+	}
+	return v, err
+}
+
+func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.RunDetail, error) {
+	return scopedValue(ctx, r.db.read, func(ctx context.Context) (sessions.RunDetail, error) {
+		row := r.db.connection(ctx).QueryRowContext(ctx, `SELECT `+runRecordColumns+`, `+admittedModelCalls+`, root.max_model_calls
+			FROM runs AS r `+runRecordJoins+`
+			JOIN runs AS root ON root.run_id=coalesce(nullif(r.root_run_id,''),r.run_id)
+			WHERE r.run_id=?`, id)
+		var detail sessions.RunDetail
+		var err error
+		detail.RunRecord, err = scanRunRecord(row, &detail.CallsUsed, &detail.CallLimit)
+		if errors.Is(err, sql.ErrNoRows) {
+			return sessions.RunDetail{}, runs.ErrRunNotFound
+		}
+		return detail, err
+	})
+}
+
+func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, before *rundomain.PageAnchor, limit int) ([]sessions.RunRecord, error) {
+	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunRecord, error) {
+		query := `SELECT ` + runRecordColumns + `
 		 FROM runs AS r
-		 ` + runReadJoins
+		 ` + runRecordJoins
 		var args []any
 		var conditions []string
-		if !includeDescendants {
+		if !filter.ParentRunID.IsZero() {
+			conditions = append(conditions, "r.parent_run_id = ?")
+			args = append(args, filter.ParentRunID)
+		} else if !filter.IncludeChildren {
 			conditions = append(conditions, "r."+rootRunPredicate)
 		}
-		if !sessionID.IsZero() {
-			conditions = append(conditions, `r.session_id = ?`)
-			args = append(args, sessionID)
+		if !filter.RootRunID.IsZero() {
+			conditions = append(conditions, "((r.run_id = ? AND r.root_run_id='') OR r.root_run_id = ?)")
+			args = append(args, filter.RootRunID, filter.RootRunID)
 		}
-		if len(statuses) > 0 {
-			columns, err := stateColumns(statuses)
+		if !filter.SessionID.IsZero() {
+			conditions = append(conditions, "r.session_id = ?")
+			args = append(args, filter.SessionID)
+		}
+		if len(filter.Statuses) > 0 {
+			columns, err := stateColumns(filter.Statuses)
 			if err != nil {
 				return nil, fmt.Errorf("sqlite: page runs: %w", err)
 			}
@@ -113,9 +166,9 @@ func (r *RunStore) PageRuns(ctx context.Context, sessionID identity.SessionID, s
 			return nil, fmt.Errorf("sqlite: page runs: %w", err)
 		}
 		defer rows.Close()
-		var out []rundomain.Run
+		var out []sessions.RunRecord
 		for rows.Next() {
-			run, err := scanRun(rows)
+			run, err := scanRunRecord(rows)
 			if err != nil {
 				return nil, fmt.Errorf("sqlite: page runs: %w", err)
 			}
@@ -159,6 +212,9 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 			return runs.CancellationTarget{}, false, err
 		}
 		address := runs.CancellationTarget{Run: target, Root: target}
+		if err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT history_id FROM sessions WHERE id=?`, target.SessionID()).Scan(&address.HistoryID); err != nil {
+			return runs.CancellationTarget{}, false, err
+		}
 		if !target.Lineage().IsChild() {
 			return address, true, nil
 		}
@@ -257,63 +313,6 @@ func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restricti
 			return nil, fmt.Errorf("sqlite: read tree containing run %q: %w", runID, err)
 		}
 		return runs, nil
-	})
-}
-
-func (r *RunStore) RunsForItems(ctx context.Context, items []transcript.Item) ([]rundomain.Run, error) {
-	if len(items) == 0 {
-		return nil, nil
-	}
-	seeds, args := itemRunSeeds(items)
-	return r.runsWithAncestors(ctx, seeds, args)
-}
-
-func itemRunSeeds(items []transcript.Item) (string, []any) {
-	args := make([]any, 0, 2*len(items))
-	for _, item := range items {
-		args = append(args, item.RunID(), item.ID())
-	}
-	pairs := strings.TrimSuffix(strings.Repeat("(?, ?), ", len(items)), ", ")
-	return `SELECT run_id FROM (
-		WITH page(run_id, item_id) AS (VALUES ` + pairs + `)
-		SELECT run_id FROM page
-		UNION ALL
-		SELECT child.run_id FROM page CROSS JOIN runs AS child
-		 WHERE child.parent_run_id != '' AND child.parent_run_id = page.run_id
-		   AND child.spawned_by_item_id = page.item_id
-	)`, args
-}
-
-func (r *RunStore) runsWithAncestors(ctx context.Context, seeds string, args []any) ([]rundomain.Run, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]rundomain.Run, error) {
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH RECURSIVE lineage(run_id) AS (
-			`+seeds+`
-			UNION
-			SELECT child.parent_run_id
-			  FROM lineage JOIN runs AS child ON child.run_id = lineage.run_id
-			 WHERE child.parent_run_id != ''
-		)
-		 SELECT `+runColumns+`
-		 FROM runs AS r
-		 `+runReadJoins+`
-		 WHERE r.run_id IN (SELECT run_id FROM lineage)
-		 ORDER BY r.created_at, r.run_id`, args...)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: read runs with ancestors: %w", err)
-		}
-		defer rows.Close()
-		var out []rundomain.Run
-		for rows.Next() {
-			run, err := scanRun(rows)
-			if err != nil {
-				return nil, fmt.Errorf("sqlite: read runs with ancestors: %w", err)
-			}
-			out = append(out, run)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: read runs with ancestors: %w", err)
-		}
-		return out, nil
 	})
 }
 

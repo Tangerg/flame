@@ -160,10 +160,10 @@ func TestTaskWorktreeReleaseProtectsSessionBoundThroughCaseAlias(t *testing.T) {
 	}
 
 	bound := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: alias},
-	}, "bind-session-through-case-alias").(*protocol.Session)
-	if bound.Workspace.Ref != task.Workspace {
-		t.Errorf("workspace binding = %q; want Git checkout %q", bound.Workspace.Ref.Path, task.Workspace.Path)
+		WorkspaceID: testWorkspaceID(t, r.api, alias),
+	}, "bind-session-through-case-alias").(*protocol.SessionInfo)
+	if bound.WorkspaceID != testWorkspaceID(t, r.api, task.Workspace.Path) {
+		t.Errorf("workspace binding = %q; want Git checkout %q", testWorkspace(t, r.api, bound.WorkspaceID).Root.HostPath, task.Workspace.Path)
 	}
 	refused := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesRelease,
 		protocol.TaskWorktreeRequest{ID: task.ID}, protocol.CallMetadata{IdempotencyKey: "release-worktree-with-case-alias"})
@@ -189,17 +189,19 @@ func TestTaskWorktreeReleaseProtectsSessionWhoseDirectoryWasRetargeted(t *testin
 	if err := os.Mkdir(workspace.Path, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	bound := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &workspace},
-		"bind-session-before-retargeting").(*protocol.Session)
+	bound := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, workspace.Path)},
+		"bind-session-before-retargeting").(*protocol.SessionInfo)
+	before := physicalWorkspacePath(t, workspace.Path)
 	if err := os.Rename(workspace.Path, filepath.Join(root, "moved")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(task.Workspace.Path, workspace.Path); err != nil {
 		t.Fatal(err)
 	}
-	saved := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: bound.ID}, "").(*protocol.Session)
-	if saved.Workspace.Ref != bound.Workspace.Ref || saved.Workspace.RepositoryRoot != task.Workspace.Path {
-		t.Fatalf("retargeted workspace = %+v; want saved path %q and live checkout %q", saved.Workspace, bound.Workspace.Ref.Path, task.Workspace.Path)
+	saved := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: bound.ID}, "").(*protocol.SessionInfo)
+	current := testWorkspace(t, r.api, saved.WorkspaceID)
+	if saved.WorkspaceID != bound.WorkspaceID || current.Root.HostPath != before || current.State != protocol.WorkspaceUnavailable || current.RepositoryID != "" {
+		t.Fatalf("retargeted workspace = %+v; want original binding %q with no access to the replacement", current, bound.WorkspaceID)
 	}
 
 	request := protocol.TaskWorktreeRequest{ID: task.ID}
@@ -235,8 +237,8 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
 		Source: protocol.WorkspaceRef{Path: source}, Base: "target",
 	}, "release-binding-task").(*protocol.TaskWorktree)
-	original := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &task.Source},
-		"session-outside-task").(*protocol.Session)
+	original := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, task.Source.Path)},
+		"session-outside-task").(*protocol.SessionInfo)
 	archive, err := r.api.ExportSession(t.Context(), protocol.ExportSessionRequest{SessionID: original.ID})
 	if err != nil {
 		t.Fatal(err)
@@ -262,13 +264,13 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 	})
 	awaitTaskGitBoundary(t, ctx, entered, release)
 
-	create := protocol.CreateSessionRequest{Workspace: &task.Workspace}
+	create := protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, task.Workspace.Path)}
 	const createKey = "bind-during-release"
 	opening := protocol.StartRunRequest{
-		NewSession: &protocol.RunSessionOpening{
-			SessionID: "ses_release_binding", RunID: "run_release_binding", Workspace: &task.Workspace,
+		Target: protocol.StartTarget{Kind: protocol.StartNew, Opening: &protocol.CreateSessionRequest{
+			WorkspaceID: testWorkspaceID(t, r.api, task.Workspace.Path)},
 		},
-		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Begin in the task checkout"}},
+		Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Begin in the task checkout"}},
 	}
 	for _, binding := range []struct {
 		method  delivery.Name
@@ -278,7 +280,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 	}{
 		{delivery.SessionsCreate, create, createKey, protocol.ErrWorkspaceUnavailable},
 		{delivery.SessionsUpdate, protocol.UpdateSessionRequest{
-			SessionID: original.ID, ExpectedRevision: original.Revision, Workspace: &protocol.WorkspaceRef{Path: alias},
+			SessionID: original.ID, Version: original.Version, WorkspaceID: protocol.Set(testWorkspaceID(t, r.api, alias)),
 		}, "relocate-during-release", protocol.ErrWorkspaceUnavailable},
 		{delivery.SessionsImport, protocol.ImportSessionRequest{Artifact: *archive.Artifact}, "import-during-release", protocol.ErrWorkspaceUnavailable},
 		{delivery.RunsStart, opening, "open-during-release", protocol.ErrSessionBusy},
@@ -288,7 +290,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 			t.Errorf("%s during Git removal = %+v, %v; want %v", binding.method, result.Value, result.Failure, binding.refusal)
 		}
 	}
-	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &task.Source}, "bind-independent-source")
+	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, task.Source.Path)}, "bind-independent-source")
 	if err := os.WriteFile(proceed, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +306,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 		t.Fatalf("release did not remove the checkout: %v", err)
 	}
 	surviving, err := r.api.GetSession(ctx, original.ID)
-	if err != nil || surviving.Workspace.Ref != original.Workspace.Ref || surviving.Revision != original.Revision {
+	if err != nil || surviving.WorkspaceID != original.WorkspaceID || surviving.Version != original.Version {
 		t.Fatalf("source Session after refused relocation and import = %+v, %v; want %+v", surviving, err, original)
 	}
 	replayed := r.Endpoint().Invoke(ctx, delivery.SessionsCreate, create, protocol.CallMetadata{IdempotencyKey: createKey})
@@ -343,8 +345,8 @@ func TestTaskWorktreeForkCannotInheritReleasedWorkspace(t *testing.T) {
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
 		Source: protocol.WorkspaceRef{Path: source}, Base: "target",
 	}, "fork-release-task").(*protocol.TaskWorktree)
-	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &task.Workspace},
-		"fork-release-parent").(*protocol.Session)
+	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, task.Workspace.Path)},
+		"fork-release-parent").(*protocol.SessionInfo)
 	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 	forked := make(chan protocol.OperationResult, 1)
 	var request sync.WaitGroup
@@ -352,7 +354,7 @@ func TestTaskWorktreeForkCannotInheritReleasedWorkspace(t *testing.T) {
 		cancel()
 		request.Wait()
 	}()
-	const forkMethod delivery.Name = "sessions.fork"
+	const forkMethod delivery.Name = "history.fork"
 	input := protocol.ForkSessionRequest{SessionID: parent.ID}
 	request.Go(func() {
 		paused := context.WithValue(ctx, pauseForkSnapshot{}, true)
@@ -366,7 +368,7 @@ func TestTaskWorktreeForkCannotInheritReleasedWorkspace(t *testing.T) {
 		t.Fatalf("fork did not reach its parent snapshot: %v", ctx.Err())
 	}
 	r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
-		SessionID: parent.ID, ExpectedRevision: parent.Revision, Workspace: &task.Source,
+		SessionID: parent.ID, Version: parent.Version, WorkspaceID: protocol.Set(testWorkspaceID(t, r.api, task.Source.Path)),
 	}, "relocate-fork-parent")
 	r.must(delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: task.ID}, "release-fork-workspace")
 	close(resume)
@@ -379,7 +381,7 @@ func TestTaskWorktreeForkCannotInheritReleasedWorkspace(t *testing.T) {
 		t.Fatalf("fork did not verify the committed parent workspace: %v", ctx.Err())
 	}
 	child := r.must(forkMethod, input, "fork-after-relocation").(*protocol.Session)
-	if child.Workspace.Ref != task.Source {
-		t.Fatalf("fork after relocation bound to %+v; want %+v", child.Workspace.Ref, task.Source)
+	if child.WorkspaceID != testWorkspaceID(t, r.api, task.Source.Path) {
+		t.Fatalf("fork after relocation bound to %+v; want %+v", child.WorkspaceID, task.Source)
 	}
 }

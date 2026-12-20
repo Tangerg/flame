@@ -25,7 +25,8 @@ export type OpenedReport = {
   error?: string;
 };
 export type ArchiveReturn = { opener?: HTMLElement; scroll: ScrollPosition[] };
-export type ArchiveMutation = { kind: "capture" } | { kind: "removal"; id: string };
+export type ArchiveMutation =
+  { kind: "capture" } | { kind: "removal"; id: string };
 export type Action =
   | ArchiveMutation
   | { kind: "check"; key: string }
@@ -45,17 +46,14 @@ export type Outcome =
     };
 export const PERIODS = ["daily", "weekly"] as const satisfies readonly Period[];
 export type Formatters = {
-  count: (value?: JSONNumber) => string;
-  amount: (value?: JSONNumber) => string;
+  count: (value?: JSONNumber | string) => string;
+  amount: (value?: JSONNumber | string) => string;
   time: (iso: string) => string;
   timeWithSeconds: (iso: string) => string;
   range: (since: string, end: string, seconds: boolean) => string;
 };
 export function makeFormatters(locale: string, t: Translate): Formatters {
   const number = new Intl.NumberFormat(locale);
-  const dollars = new Intl.NumberFormat(locale, { maximumFractionDigits: 6 });
-  // Six places would round a nonzero sub-micro charge into a recorded zero.
-  const tiny = new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 });
   const dateTime = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -74,11 +72,9 @@ export function makeFormatters(locale: string, t: Translate): Formatters {
         ? value.toString()
         : formatter.format(value);
   return {
-    count: (value) => format(value, number),
-    amount: (value) =>
-      typeof value === "number" && value !== 0 && Math.abs(value) < 0.000001
-        ? tiny.format(value)
-        : format(value, dollars),
+    count: (value) =>
+      format(typeof value === "string" ? BigInt(value) : value, number),
+    amount: (value) => value?.toString() ?? t("cost.notReported"),
     time: (iso) => dateTime.format(new Date(iso)),
     timeWithSeconds: (iso) => dateTimeWithSeconds.format(new Date(iso)),
     range: (since, end, seconds) =>

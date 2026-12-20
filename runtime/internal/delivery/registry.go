@@ -82,6 +82,11 @@ func (r *Registry) lookup(name Name) (*Method, bool) {
 	return method, ok
 }
 
+func (r *Registry) Streams(name Name) bool {
+	method, found := r.lookup(name)
+	return found && method.Meta.Kind == KindStream
+}
+
 func (r *Registry) HasUnaryQuery(name string) bool {
 	method, found := r.lookup(Name(name))
 	return found && method.Meta.Kind == kindUnary && method.Meta.Operation == OperationQuery
@@ -129,7 +134,6 @@ func (r *Registry) query[Capability, Params, Response any](
 	meta.Kind = kindUnary
 	meta.Operation = OperationQuery
 	meta.Idempotency = idempotencyNone
-	meta.ReplayCursor = replayCursorNone
 	r.registerUnary(meta, call)
 }
 
@@ -142,7 +146,6 @@ func (r *Registry) command[Capability, Params, Response any](
 	if meta.Idempotency == "" {
 		meta.Idempotency = idempotencyReplayResponse
 	}
-	meta.ReplayCursor = replayCursorNone
 	return r.registerUnary(meta, call)
 }
 
@@ -153,7 +156,6 @@ func (r *Registry) requiredReplayCommand[Capability, Params any](
 	meta.Kind = kindUnary
 	meta.Operation = OperationCommand
 	meta.Idempotency = idempotencyRequiredReplayResponse
-	meta.ReplayCursor = replayCursorNone
 	meta.Pagination = paginationNone
 	meta.Params = reflect.TypeFor[Params]()
 	r.add(meta, nil).withOwnedReplay(settle)
@@ -193,7 +195,6 @@ func (r *Registry) streamExtension[Capability, Params, Ack, Event any](meta Meth
 func (r *Registry) registerExtension[Capability, Params any](meta MethodMeta, prepare func(Capability, context.Context, Params) (frame.MethodKind, func(context.Context) rawResult, error)) {
 	meta.Operation = OperationExtension
 	meta.Idempotency = idempotencyOwnerPlugin
-	meta.ReplayCursor = replayCursorNone
 	meta.Pagination = paginationNone
 	meta.Params = reflect.TypeFor[Params]()
 	r.add(meta, nil)
@@ -272,7 +273,6 @@ func (r *Registry) registerAck[Capability, Params any](
 	call func(Capability, context.Context, Params) error,
 ) *Method {
 	meta.Kind = kindUnary
-	meta.ReplayCursor = replayCursorNone
 	meta.Pagination = paginationNone
 	meta.Params = reflect.TypeFor[Params]()
 	return r.add(meta, func(target any, ctx context.Context, parameters any) rawResult {
@@ -291,20 +291,6 @@ func (r *Registry) subscription[Capability, Params, Ack, Event any](
 	meta.Kind = KindStream
 	meta.Operation = OperationSubscription
 	meta.Idempotency = idempotencyNone
-	if meta.ReplayCursor == "" {
-		meta.ReplayCursor = replayCursorNone
-	}
-	r.registerStream(meta, call)
-}
-
-func (r *Registry) runStreamOwnerCommand[Capability, Params, Ack, Event any](
-	meta MethodMeta,
-	call func(Capability, context.Context, Params) (Ack, iter.Seq2[Event, error], error),
-) {
-	meta.Kind = KindStream
-	meta.Operation = OperationCommand
-	meta.Idempotency = IdempotencyOwnerRun
-	meta.ReplayCursor = replayCursorNone
 	r.registerStream(meta, call)
 }
 
@@ -365,8 +351,8 @@ func eraseEventType[Event any](events iter.Seq2[Event, error]) iter.Seq2[any, er
 const (
 	cursorField     = "cursor"
 	limitField      = "limit"
-	dataField       = "data"
-	nextCursorField = "nextCursor"
+	itemsField      = "items"
+	nextCursorField = "next"
 )
 
 func paginationOf(params, result reflect.Type) (PaginationKind, error) {
@@ -411,15 +397,17 @@ func isPageResult(result reflect.Type) (bool, error) {
 	}
 	result = protocol.WireBaseType(result)
 	nextCursor, hasNextCursor := protocol.WireFieldNamed(result, nextCursorField)
-	if !hasNextCursor {
+	items, hasItems := protocol.WireFieldNamed(result, itemsField)
+	// A next action is not a collection continuation. A cursor in the
+	// request still requires both page fields.
+	if !hasNextCursor || !hasItems {
 		return false, nil
 	}
-	data, hasData := protocol.WireFieldNamed(result, dataField)
 	switch {
-	case !hasData || data.Type.Kind() != reflect.Slice || data.Optional:
-		return false, fmt.Errorf("%s.data must be a required array", result)
+	case items.Type.Kind() != reflect.Slice || items.Optional:
+		return false, fmt.Errorf("%s.items must be a required array", result)
 	case nextCursor.Type.Kind() != reflect.String || !nextCursor.Optional:
-		return false, fmt.Errorf("%s.nextCursor must be an optional string", result)
+		return false, fmt.Errorf("%s.next must be an optional string", result)
 	default:
 		return true, nil
 	}

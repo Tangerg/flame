@@ -157,7 +157,7 @@ func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	draft := authoring.SteerDraft{
-		SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: "run_steer_attachment", SegmentID: "seg_steer_attachment"},
+		SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: "run_steer_attachment", HistoryID: "history_steer_attachment", Condition: "observed-steer-condition"},
 		Message:     message,
 	}
 	pending, err := workbench.NewPendingSteer(sessionID, draft, time.Now(), authoring.UnprotectedGuard())

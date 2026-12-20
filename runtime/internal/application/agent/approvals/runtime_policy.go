@@ -2,7 +2,13 @@ package approvals
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -15,14 +21,18 @@ import (
 )
 
 func NewRuntimePolicy(
+	subjectKey [32]byte,
 	initialDefault approval.Mode,
 	store RuleStore,
 	modeStore modeStore,
 	sessions SessionLookup,
 	authorities sourceAuthorities,
-	readSnapshot func(context.Context, func(context.Context) error) error,
+	transact func(context.Context, func(context.Context) error) error,
 	invalidations invalidation.Publish,
 ) (*RuntimePolicy, error) {
+	if subjectKey == ([32]byte{}) {
+		return nil, errors.New("approvals: subject key is required")
+	}
 	if !initialDefault.ValidDefault() {
 		return nil, fmt.Errorf("%w: %q", approval.ErrInvalidMode, initialDefault)
 	}
@@ -30,105 +40,135 @@ func NewRuntimePolicy(
 		name  string
 		value any
 	}{
-		{"source authorities", authorities}, {"rule store", store}, {"session mode store", modeStore}, {"session lookup", sessions}, {"snapshot read", readSnapshot}, {"invalidations", invalidations},
+		{"source authorities", authorities}, {"rule store", store}, {"session mode store", modeStore}, {"session lookup", sessions}, {"transaction", transact}, {"invalidations", invalidations},
 	} {
 		if lo.IsNil(required.value) {
 			return nil, fmt.Errorf("approvals: %s is required", required.name)
 		}
 	}
 	return &RuntimePolicy{
-		initialDefault: initialDefault, authorities: authorities, store: store,
-		modeStore: modeStore, sessions: sessions, readSnapshot: readSnapshot, invalidations: invalidations,
+		subjectKey: subjectKey, initialDefault: initialDefault, authorities: authorities, store: store,
+		modeStore: modeStore, sessions: sessions, transact: transact, invalidations: invalidations,
 	}, nil
 }
 
 type modeStore interface {
-	DefaultMode(ctx context.Context) (mode approval.Mode, found bool, err error)
+	Policy(context.Context, identity.SessionID) (Policy, error)
 	SetDefaultMode(ctx context.Context, mode approval.Mode) error
-	PlanModeActive(ctx context.Context, sessionID identity.SessionID) (bool, error)
 	StartPlanMode(ctx context.Context, sessionID identity.SessionID) (changed bool, err error)
 	ClearPlanMode(context.Context, identity.SessionID) error
 	EndPlanMode(ctx context.Context, sessionID identity.SessionID, revision uint64) (changed bool, err error)
 }
 
 type RuntimePolicy struct {
+	subjectKey     [32]byte
 	initialDefault approval.Mode
 	authorities    sourceAuthorities
 	modeStore      modeStore
 	store          RuleStore
 	sessions       SessionLookup
-	readSnapshot   func(context.Context, func(context.Context) error) error
+	transact       func(context.Context, func(context.Context) error) error
 	invalidations  invalidation.Publish
 }
 
-func (r *RuntimePolicy) DefaultMode(ctx context.Context) (approval.Mode, error) {
-	mode, found, err := r.modeStore.DefaultMode(ctx)
+var ErrVersionConflict = errors.New("approval policy changed after review")
+
+type Policy struct {
+	Mode         approval.Mode
+	Version      string
+	RulesVersion string
+	PlanOnly     bool
+	PlanVersion  string
+}
+
+func (p Policy) EffectiveMode() approval.Mode {
+	if p.PlanOnly {
+		return approval.ModePlan
+	}
+	return p.Mode
+}
+
+func (r *RuntimePolicy) Policy(ctx context.Context, id identity.SessionID) (Policy, error) {
+	if !id.IsZero() {
+		if err := id.Validate(); err != nil {
+			return Policy{}, fmt.Errorf("%w: %w", approval.ErrInvalidSessionMode, err)
+		}
+	}
+	current, err := r.modeStore.Policy(ctx, id)
+	if err != nil {
+		return Policy{}, err
+	}
+	return r.Resolve(current), nil
+}
+
+func (r *RuntimePolicy) Resolve(current Policy) Policy {
+	if current.Mode == "" {
+		current.Mode = r.initialDefault
+		current.Version += "." + string(current.Mode)
+	}
+	return current
+}
+
+func (r *RuntimePolicy) Mode(ctx context.Context, id identity.SessionID) (approval.Mode, error) {
+	policy, err := r.Policy(ctx, id)
 	if err != nil {
 		return "", err
 	}
-	if !found {
-		return r.initialDefault, nil
-	}
-	return mode, nil
+	return policy.EffectiveMode(), nil
 }
 
-func (r *RuntimePolicy) SetDefaultMode(ctx context.Context, mode approval.Mode, complete operation.Reply[struct{}]) error {
+func (r *RuntimePolicy) SetDefaultMode(ctx context.Context, version string, mode approval.Mode, complete operation.Reply[Policy]) error {
 	if !mode.ValidDefault() {
 		return fmt.Errorf("%w: %q", approval.ErrInvalidMode, mode)
 	}
-	return r.commitPolicyChange(ctx, complete, func(tx context.Context) error {
-		return r.modeStore.SetDefaultMode(tx, mode)
-	})
-}
-
-func (r *RuntimePolicy) Mode(ctx context.Context, sessionID identity.SessionID) (approval.Mode, error) {
-	if !sessionID.IsZero() {
-		if err := sessionID.Validate(); err != nil {
-			return "", fmt.Errorf("%w: %w", approval.ErrInvalidSessionMode, err)
-		}
-		planning, err := r.modeStore.PlanModeActive(ctx, sessionID)
-		if err != nil {
-			return "", err
-		}
-		if planning {
-			return approval.ModePlan, nil
-		}
-	}
-	return r.DefaultMode(ctx)
-}
-
-func (r *RuntimePolicy) SessionMode(ctx context.Context, sessionID identity.SessionID) (approval.Mode, error) {
-	var mode approval.Mode
-	err := r.readSnapshot(ctx, func(ctx context.Context) error {
-		if _, err := r.sessions.Get(ctx, sessionID); err != nil {
-			return err
-		}
-		var err error
-		mode, err = r.Mode(ctx, sessionID)
-		return err
-	})
-	return mode, err
+	return r.changeMode(ctx, identity.SessionID{}, version, complete, func(tx context.Context) error { return r.modeStore.SetDefaultMode(tx, mode) })
 }
 
 // Manual changes cannot release the read-only gate under a running tool or a
 // pending plan review. The agent's exit path still requires the approved revision.
-func (r *RuntimePolicy) SetPlanMode(ctx context.Context, id identity.SessionID, enabled bool,
-	claimIdle func(context.Context, identity.SessionID) (func(), error), complete operation.Reply[struct{}]) error {
+func (r *RuntimePolicy) SetPlanMode(ctx context.Context, id identity.SessionID, version string, enabled bool,
+	claimIdle func(context.Context, identity.SessionID) (func(), error), complete operation.Reply[Policy]) error {
 	release, err := claimIdle(ctx, id)
 	if err != nil {
 		return err
 	}
 	defer release()
-	if _, err := r.sessions.Get(ctx, id); err != nil {
-		return err
-	}
-	return r.commitPolicyChange(ctx, complete, func(tx context.Context) error {
+	return r.changeMode(ctx, id, version, complete, func(tx context.Context) error {
 		if !enabled {
 			return r.modeStore.ClearPlanMode(tx, id)
 		}
 		_, err := r.modeStore.StartPlanMode(tx, id)
 		return err
 	})
+}
+
+func (r *RuntimePolicy) changeMode(ctx context.Context, id identity.SessionID, version string, complete operation.Reply[Policy], apply func(context.Context) error) error {
+	err := complete(ctx, func(ctx context.Context) (Policy, error) {
+		var next Policy
+		err := r.transact(ctx, func(tx context.Context) error {
+			current, err := r.Policy(tx, id)
+			if err != nil {
+				return err
+			}
+			expected := current.Version
+			if !id.IsZero() {
+				expected = current.PlanVersion
+			}
+			if expected != version {
+				return ErrVersionConflict
+			}
+			if err := apply(tx); err != nil {
+				return err
+			}
+			next, err = r.Policy(tx, id)
+			return err
+		})
+		return next, err
+	})
+	if err == nil {
+		r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
+	}
+	return err
 }
 
 func (r *RuntimePolicy) EnterPlanMode(ctx context.Context, sessionID identity.SessionID) (changed bool, err error) {
@@ -168,7 +208,16 @@ func (r *RuntimePolicy) Decide(ctx context.Context, q approval.Query) (approval.
 	if !found || current != q.SourceFingerprint {
 		return "", false, nil
 	}
-	candidates, err := r.visibleRules(ctx, q.SessionID, q.WorkspaceDir)
+	if !q.SessionID.IsZero() {
+		sess, err := r.sessions.Get(ctx, q.SessionID)
+		if err != nil {
+			return "", false, err
+		}
+		q.WorkspaceID = sess.Workspace().ID()
+	}
+	q.At = time.Now().UTC()
+	q.Subject = r.matchValue(q.Tool, q.Subject)
+	candidates, err := r.visibleRules(ctx, q.SessionID, q.WorkspaceID)
 	if err != nil {
 		return "", false, err
 	}
@@ -179,29 +228,68 @@ func (r *RuntimePolicy) Decide(ctx context.Context, q approval.Query) (approval.
 	return d, ok, nil
 }
 
-func (r *RuntimePolicy) PrepareRule(ctx context.Context, req approval.RememberRequest) (approval.Rule, error) {
-	rule, err := req.Rule()
+func (r *RuntimePolicy) CheckSource(ctx context.Context, ref tool.Ref, expected framevalue.Digest) error {
+	current, found, err := r.authorities.Fingerprint(ctx, ref)
 	if err != nil {
-		return approval.Rule{}, err
-	}
-	current, found, err := r.authorities.Fingerprint(ctx, req.Tool)
-	if err != nil {
-		return approval.Rule{}, err
-	}
-	if !found || current != req.SourceFingerprint {
-		return approval.Rule{}, approval.ErrSourceAuthorityChanged
-	}
-	return rule, nil
-}
-
-func (r *RuntimePolicy) commitPolicyChange(ctx context.Context, complete operation.Reply[struct{}], write func(context.Context) error) error {
-	if err := complete(ctx, func(tx context.Context) (struct{}, error) {
-		return struct{}{}, write(tx)
-	}); err != nil {
 		return err
 	}
-	r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
+	if !found || current != expected {
+		return approval.ErrSourceAuthorityChanged
+	}
 	return nil
+}
+
+func (r *RuntimePolicy) PrepareRule(ctx context.Context, req approval.RememberRequest) (approval.RuleReview, error) {
+	value, err := req.Tool.ApprovalSubject(req.Arguments)
+	if err != nil {
+		return approval.RuleReview{}, err
+	}
+	candidate, err := req.Rule(newStamp(), r.InvocationSubject(req.Tool, req.WorkspaceID, value))
+	if err != nil {
+		return approval.RuleReview{}, err
+	}
+	if err := r.CheckSource(ctx, req.Tool, req.SourceFingerprint); err != nil {
+		return approval.RuleReview{}, err
+	}
+	result := approval.RuleReview{Candidate: candidate}
+	err = r.transact(ctx, func(tx context.Context) error {
+		policy, err := r.modeStore.Policy(tx, req.SessionID)
+		if err != nil {
+			return err
+		}
+		result.Version = policy.RulesVersion
+		rules, err := r.visibleRules(tx, req.SessionID, req.WorkspaceID)
+		if err != nil {
+			return err
+		}
+		result.Compare(rules)
+		return nil
+	})
+	return result, err
+}
+
+func newStamp() approval.RuleStamp {
+	return approval.RuleStamp{ID: "rule_" + rand.Text(), Version: rand.Text(), CreatedAt: time.Now().UTC()}
+}
+
+// A remembered arguments comparison must not become a readable copy of a
+// tool invocation or enable a dictionary lookup of its secret fields.
+func (r *RuntimePolicy) matchValue(ref tool.Ref, value string) string {
+	if value == "" || ref.MatchField() != tool.MatchArguments {
+		return value
+	}
+	mac := hmac.New(sha256.New, r.subjectKey[:])
+	mac.Write([]byte("approval.arguments\x00" + ref.String() + "\x00" + value))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func (r *RuntimePolicy) InvocationSubject(ref tool.Ref, workspaceID, value string) approval.Subject {
+	subject := approval.Subject{Type: approval.SubjectExact, Value: r.matchValue(ref, value)}
+	switch ref.MatchField() {
+	case tool.MatchCommand, tool.MatchPath:
+		subject.WorkspaceID = workspaceID
+	}
+	return subject
 }
 
 type sourceAuthorities interface {
@@ -209,92 +297,140 @@ type sourceAuthorities interface {
 	Fingerprints(context.Context, []tool.Ref) (map[tool.Ref]framevalue.Digest, error)
 }
 type RuleView struct {
-	ID           string
-	Scope        approval.Scope
-	WorkspaceDir string
-	Tool         tool.Ref
-	Subject      approval.Subject
-	Decision     approval.Decision
-	Stale        bool
+	approval.Rule
+	Stale bool
 }
 
-func (r *RuntimePolicy) ListRules(ctx context.Context, sessionID identity.SessionID) ([]RuleView, error) {
-	workspaceDir := ""
-	if !sessionID.IsZero() {
-		sess, err := r.sessions.Get(ctx, sessionID)
-		if err != nil {
-			return nil, err
-		}
-		workspaceDir = sess.Workspace().Path()
-	}
-	rules, err := r.visibleRules(ctx, sessionID, workspaceDir)
-	if err != nil {
-		return nil, err
-	}
-	refs := make([]tool.Ref, 0, len(rules))
-	for _, rule := range rules {
-		refs = append(refs, rule.Tool())
-	}
-	current, err := r.authorities.Fingerprints(ctx, refs)
-	if err != nil {
-		return nil, err
-	}
-	view := make([]RuleView, 0, len(rules))
-	for _, rule := range rules {
-		authority, found := current[rule.Tool()]
-		entry := RuleView{
-			ID: rule.ID(), Scope: rule.Scope().Kind(), Tool: rule.Tool(), Subject: rule.Subject(), Decision: rule.Decision(),
-			Stale: !found || authority != rule.SourceFingerprint(),
-		}
-		if rule.Scope().Kind() == approval.ScopeWorkspace {
-			entry.WorkspaceDir = rule.Scope().Key()
-		}
-		view = append(view, entry)
-	}
-	return view, nil
+type RuleSet struct {
+	Rules   []RuleView
+	Version string
 }
 
-func (r *RuntimePolicy) SetRule(ctx context.Context, change RuleChange, complete operation.Reply[struct{}]) error {
-	workspaceDir := ""
-	if change.Scope != approval.ScopeGlobal {
-		sess, err := r.sessions.Get(ctx, change.SessionID)
+func (r *RuntimePolicy) ListRules(ctx context.Context, id identity.SessionID, workspaceID string) (RuleSet, error) {
+	var set RuleSet
+	var rules []approval.Rule
+	err := r.transact(ctx, func(tx context.Context) error {
+		if !id.IsZero() {
+			sess, err := r.sessions.Get(tx, id)
+			if err != nil {
+				return err
+			}
+			if workspaceID != "" && sess.Workspace().ID() != workspaceID {
+				return approval.ErrInvalidRule
+			}
+			workspaceID = sess.Workspace().ID()
+		}
+		policy, err := r.modeStore.Policy(tx, id)
 		if err != nil {
 			return err
 		}
-		workspaceDir = sess.Workspace().Path()
+		set.Version = policy.RulesVersion
+		rules, err = r.visibleRules(tx, id, workspaceID)
+		return err
+	})
+	if err != nil {
+		return RuleSet{}, err
 	}
+	refs := make([]tool.Ref, len(rules))
+	for index, rule := range rules {
+		refs[index] = rule.Tool()
+	}
+	current, err := r.authorities.Fingerprints(ctx, refs)
+	if err != nil {
+		return RuleSet{}, err
+	}
+	now := time.Now().UTC()
+	for _, rule := range rules {
+		authority, found := current[rule.Tool()]
+		set.Rules = append(set.Rules, RuleView{Rule: rule, Stale: !found || authority != rule.SourceFingerprint() || rule.Expired(now)})
+	}
+	return set, nil
+}
+
+func (r *RuntimePolicy) SetRule(ctx context.Context, change RuleChange, complete operation.Reply[RuleView]) error {
 	authority, found, err := r.authorities.Fingerprint(ctx, change.Tool)
 	if err != nil {
 		return err
 	}
-	if !found {
-		return fmt.Errorf("%w: tool source is missing", approval.ErrInvalidRule)
+	if !found || authority != change.Authority {
+		return approval.ErrSourceAuthorityChanged
 	}
-	rule, err := approval.RememberRequest{Scope: change.Scope, SessionID: change.SessionID, WorkspaceDir: workspaceDir, Tool: change.Tool, SourceFingerprint: authority, Subject: change.Subject, Decision: change.Decision}.Rule()
-	if err != nil {
-		return err
-	}
-	return r.commitPolicyChange(ctx, complete, func(tx context.Context) error {
-		return r.store.Put(tx, rule)
+	err = complete(ctx, func(ctx context.Context) (RuleView, error) {
+		var next RuleView
+		err := r.transact(ctx, func(tx context.Context) error {
+			policy, err := r.modeStore.Policy(tx, identity.SessionID{})
+			if err != nil {
+				return err
+			}
+			if policy.RulesVersion != change.RulesVersion {
+				return ErrVersionConflict
+			}
+			if change.Scope.Kind() == approval.ScopeSession {
+				id, err := identity.ParseSession(change.Scope.Key())
+				if err != nil {
+					return approval.ErrInvalidRule
+				}
+				sess, err := r.sessions.Get(tx, id)
+				if err != nil {
+					return err
+				}
+				if w := change.Subject.WorkspaceID; w != "" && w != sess.Workspace().ID() {
+					return approval.ErrInvalidRule
+				}
+			}
+			stamp := newStamp()
+			priorVersion := ""
+			if change.ID != "" {
+				prior, err := r.store.Lookup(tx, change.ID)
+				if err != nil {
+					return err
+				}
+				stamp.ID, stamp.CreatedAt, priorVersion = prior.ID, prior.CreatedAt, prior.Version
+			}
+			if !change.ExpiresAt.IsZero() && !change.ExpiresAt.After(time.Now()) {
+				return approval.ErrInvalidRule
+			}
+			stamp.ExpiresAt = change.ExpiresAt.UTC()
+			next.Rule, err = approval.NewRule(stamp, change.Scope, change.Tool, authority, change.Subject, change.Decision)
+			if err != nil {
+				return err
+			}
+			return r.store.Save(tx, next.Rule, priorVersion)
+		})
+		return next, err
 	})
+	if err == nil {
+		r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
+	}
+	return err
 }
 
-func (r *RuntimePolicy) visibleRules(ctx context.Context, sessionID identity.SessionID, workspaceDir string) ([]approval.Rule, error) {
-	rules, err := r.store.Visible(ctx, sessionID, workspaceDir, approval.MaximumVisibleRules+1)
+func (r *RuntimePolicy) visibleRules(ctx context.Context, sessionID identity.SessionID, workspaceID string) ([]approval.Rule, error) {
+	rules, err := r.store.Visible(ctx, sessionID, workspaceID, approval.MaximumVisibleRules+1)
 	if err != nil {
 		return nil, err
 	}
-	if err := approval.ValidateVisibleRules(rules, sessionID, workspaceDir); err != nil {
+	if err := approval.ValidateVisibleRules(rules, sessionID, workspaceID); err != nil {
 		return nil, err
 	}
 	return rules, nil
 }
 
-func (r *RuntimePolicy) ForgetRule(ctx context.Context, id string, expected *approval.Decision, complete operation.Reply[struct{}]) error {
-	if id == "" {
-		return fmt.Errorf("%w: id is required", approval.ErrInvalidRule)
+func (r *RuntimePolicy) ForgetRule(ctx context.Context, id, version string, complete operation.Reply[time.Time]) error {
+	if id == "" || version == "" {
+		return approval.ErrInvalidRule
 	}
-	return r.commitPolicyChange(ctx, complete, func(tx context.Context) error {
-		return r.store.Delete(tx, id, expected)
+	err := complete(ctx, func(tx context.Context) (time.Time, error) {
+		if err := r.store.Delete(tx, id, version); err != nil {
+			if errors.Is(err, approval.ErrRuleConflict) {
+				return time.Time{}, ErrVersionConflict
+			}
+			return time.Time{}, err
+		}
+		return time.Now().UTC(), nil
 	})
+	if err == nil {
+		r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
+	}
+	return err
 }

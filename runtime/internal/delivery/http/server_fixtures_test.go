@@ -22,23 +22,24 @@ type fakeRuntime struct {
 
 func (f *fakeRuntime) Discover(context.Context) (*protocol.DiscoverResponse, error) {
 	return &protocol.DiscoverResponse{
-		ProtocolVersion: protocol.Version,
+		Revision: protocol.Version,
 		ServerInfo: protocol.ServerInfo{
 			Name: "flame-test", Version: "0.0.0", InstanceID: testRuntimeInstanceID,
 			DefaultWorkspace: protocol.WorkspaceRef{Path: "/workspace"}, Home: "/home",
 		},
-		Capabilities: validTestCapabilities(f.namespace),
+		ServerCapabilities: validTestCapabilities(f.namespace),
 	}, nil
 }
 
 func validTestCapabilities(namespace string) protocol.ServerCapabilities {
 	return protocol.ServerCapabilities{
+		Scope:            namespace,
 		RunEvents:        []runevent.Kind{},
 		RuntimeTopics:    []protocol.RuntimeTopic{},
 		StreamingMethods: []string{},
 		Features:         map[string]protocol.FeatureCapability{},
 		Limits: protocol.RuntimeLimits{
-			Idempotency: protocol.IdempotencyLimits{RetentionSeconds: 1, Namespace: namespace},
+			ReceiptMs: 1000,
 			RunReplay: protocol.RunReplayLimits{
 				Scope: protocol.ReplayScopeRuntimeInstanceRootSegment, MaxEvents: 1, MaxBytes: 1,
 			},

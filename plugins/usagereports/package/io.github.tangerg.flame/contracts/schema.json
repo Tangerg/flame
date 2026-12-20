@@ -74,7 +74,7 @@
       ],
       "type": "object"
     },
-    "GetV1Input": {
+    "GetV2Input": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -88,7 +88,7 @@
       ],
       "type": "object"
     },
-    "GetV1Output": {
+    "GetV2Output": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -110,7 +110,7 @@
           "type": "string"
         },
         "summary": {
-          "$ref": "#/$defs/UsageSummary"
+          "$ref": "#/$defs/UsageReport"
         }
       },
       "required": [
@@ -170,241 +170,214 @@
       ],
       "type": "object"
     },
-    "ModelUsage": {
+    "Money": {
       "additionalProperties": false,
       "properties": {
-        "cacheReadTokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
+        "amount": {
+          "type": "string"
         },
-        "cacheWriteTokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "costUsd": {
-          "type": "number"
-        },
-        "inputTokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "outputTokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "reasoningTokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
+        "currency": {
+          "type": "string"
         }
       },
+      "required": [
+        "amount",
+        "currency"
+      ],
+      "type": "object"
+    },
+    "TokenUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "cacheRead": {
+          "type": "string"
+        },
+        "cacheWrite": {
+          "type": "string"
+        },
+        "completeness": {
+          "$ref": "#/$defs/UsageCompleteness"
+        },
+        "cost": {
+          "$ref": "#/$defs/Money"
+        },
+        "input": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        },
+        "reasoning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "completeness"
+      ],
       "type": "object"
     },
     "UsageBucket": {
       "additionalProperties": false,
       "properties": {
+        "callCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost": {
+          "items": {
+            "$ref": "#/$defs/Money"
+          },
+          "type": "array"
+        },
         "coverage": {
           "$ref": "#/$defs/UsageCoverage"
         },
-        "key": {
+        "day": {
           "type": "string"
         },
-        "recordedCostUsd": {
-          "type": "number"
+        "estimated": {
+          "items": {
+            "$ref": "#/$defs/Money"
+          },
+          "type": "array"
         },
-        "total": {
-          "$ref": "#/$defs/ModelUsage"
+        "model": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "tokens": {
+          "$ref": "#/$defs/TokenUsage"
         }
       },
       "required": [
-        "key",
-        "total",
-        "coverage"
+        "callCount",
+        "cost",
+        "coverage",
+        "estimated",
+        "tokens"
       ],
       "type": "object"
+    },
+    "UsageCompleteness": {
+      "enum": [
+        "complete",
+        "partial",
+        "unknown"
+      ],
+      "type": "string"
     },
     "UsageCoverage": {
       "additionalProperties": false,
       "properties": {
-        "calls": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+        "estimated": {
+          "minimum": 0,
           "type": "integer"
         },
-        "completedCalls": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+        "failed": {
+          "minimum": 0,
           "type": "integer"
         },
-        "failedCalls": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+        "missing": {
+          "minimum": 0,
           "type": "integer"
         },
-        "pricedCalls": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+        "possible": {
+          "minimum": 0,
           "type": "integer"
         },
-        "reportedCalls": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+        "priced": {
+          "minimum": 0,
           "type": "integer"
         },
-        "startedCalls": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+        "reported": {
+          "minimum": 0,
           "type": "integer"
         },
-        "unknownCalls": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+        "settled": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unknown": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unpriced": {
+          "minimum": 0,
           "type": "integer"
         }
       },
       "required": [
-        "calls",
-        "reportedCalls",
-        "pricedCalls",
-        "startedCalls",
-        "completedCalls",
-        "failedCalls",
-        "unknownCalls"
+        "estimated",
+        "failed",
+        "missing",
+        "possible",
+        "priced",
+        "reported",
+        "settled",
+        "unknown",
+        "unpriced"
       ],
       "type": "object"
     },
-    "UsageSummary": {
+    "UsageReport": {
       "additionalProperties": false,
       "properties": {
-        "byDay": {
+        "from": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "items": {
           "items": {
             "$ref": "#/$defs/UsageBucket"
           },
           "type": "array"
         },
-        "byModel": {
-          "items": {
-            "$ref": "#/$defs/UsageBucket"
-          },
-          "type": "array"
-        },
-        "byOrigin": {
-          "items": {
-            "$ref": "#/$defs/UsageBucket"
-          },
-          "type": "array"
-        },
-        "byProvider": {
-          "items": {
-            "$ref": "#/$defs/UsageBucket"
-          },
-          "type": "array"
-        },
-        "byScope": {
-          "items": {
-            "$ref": "#/$defs/UsageBucket"
-          },
-          "type": "array"
-        },
-        "coverage": {
-          "$ref": "#/$defs/UsageCoverage"
+        "next": {
+          "maxLength": 65536,
+          "type": "string"
         },
         "observedAt": {
           "format": "date-time",
           "type": "string"
         },
-        "recordedCostUsd": {
-          "type": "number"
-        },
         "runs": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "minimum": 0,
           "type": "integer"
         },
         "sessions": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "minimum": 0,
           "type": "integer"
         },
-        "since": {
+        "totals": {
+          "$ref": "#/$defs/UsageBucket"
+        },
+        "until": {
           "format": "date-time",
           "type": "string"
         },
-        "total": {
-          "$ref": "#/$defs/ModelUsage"
+        "zone": {
+          "type": "string"
         }
       },
       "required": [
-        "total",
-        "coverage",
+        "items",
         "observedAt",
-        "byProvider",
-        "byModel",
-        "byDay",
-        "byOrigin",
-        "byScope",
+        "runs",
         "sessions",
-        "runs"
+        "totals",
+        "until",
+        "zone"
       ],
       "type": "object"
     }

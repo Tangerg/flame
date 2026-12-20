@@ -27,8 +27,8 @@ func corsMiddleware(origins []string) func(http.Handler) http.Handler {
 		AllowedMethods: []string{http.MethodGet, http.MethodPost, http.MethodOptions},
 		// Browser tracing injects traceparent unconditionally, so omitting the trace
 		// headers would fail preflight for every method.
-		AllowedHeaders: append(requestHeaders(), "Accept", "traceparent", "tracestate", "baggage"),
-		ExposedHeaders: []string{headerRequestID, headerServer, headerMethod, headerRuntimeStore},
+		AllowedHeaders: append(requestHeaders(), "traceparent", "tracestate", "baggage"),
+		ExposedHeaders: []string{headerRequestID, headerRevision, headerMethod, headerScope, headerSHA256, "ETag", "Content-Disposition", "Content-Range", "Accept-Ranges"},
 		// An unrestricted origin policy must not authorize ambient browser credentials.
 		AllowCredentials: !slices.Contains(origins, "*"),
 		AllowedOrigins:   origins,

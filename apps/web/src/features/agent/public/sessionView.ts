@@ -3,11 +3,10 @@ import {
   type MessagePhase as AgentMessagePhase,
   type ToolCategory,
   type RunStatus as AgentRunStatus,
-  type UnresolvedEffectCause,
 } from "@/foundation/protocolValues.generated";
 export type { AgentMessagePhase, AgentRunStatus };
 import { type CapturedToolResult, type RecordedFileChange } from "@flame/component-sdk";
-import type { Activity, Interrupt, UserInputOrigin } from "@flame/runtime-client/wire";
+import type { Activity, Effect, Interrupt, UserInputOrigin } from "@flame/runtime-client/wire";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 type MessageRole = "user" | "assistant" | "system";
 
@@ -18,7 +17,7 @@ export interface PlanStep {
 }
 
 export interface AgentPlan {
-  readonly revision: number;
+  readonly version: string;
   readonly steps: readonly PlanStep[];
 }
 
@@ -47,7 +46,6 @@ export interface Message {
   steer?: {
     runId: string;
     receipt?: "accepted" | "retired";
-    /** Only a coherent terminal Session read can prove an absent committed Item. */
     application?: "notApplied";
     delivery?: "pending" | "unknown";
   };
@@ -74,22 +72,13 @@ export interface AgentProblem {
   activeRun?: { runId: string; status: string };
 }
 
-export interface AgentUnresolvedEffect {
-  processId: string;
-  effectId: string;
-  cause: UnresolvedEffectCause;
-  reason?: string;
-  detail?: string;
-  output?: string;
-}
-
 export type AgentRunFailureOutcome =
   | {
       type: "timedOut" | "failed";
       error: AgentProblem;
-      unresolvedEffects?: AgentUnresolvedEffect[];
+      unresolvedEffects?: Effect[];
     }
-  | { type: "lost"; loss: AgentRunLoss; unresolvedEffects?: AgentUnresolvedEffect[] };
+  | { type: "lost"; loss: AgentRunLoss; unresolvedEffects?: Effect[] };
 
 interface AgentRunLoss {
   reason: LossReason;
@@ -98,9 +87,9 @@ interface AgentRunLoss {
 }
 
 export type AgentRunOutcome =
-  | { type: "completed"; unresolvedEffects?: AgentUnresolvedEffect[] }
+  | { type: "completed"; unresolvedEffects?: Effect[] }
   | AgentRunFailureOutcome
-  | { type: "canceled"; detail?: string; unresolvedEffects?: AgentUnresolvedEffect[] };
+  | { type: "canceled"; detail?: string; unresolvedEffects?: Effect[] };
 
 export interface AgentRunMetrics {
   steps: number;
@@ -146,6 +135,7 @@ export interface AwaitingInterrupt {
 }
 
 export interface AgentSessionView {
+  historyId: string | null;
   messages: Message[];
   beforeItems: string | null;
   toolCalls: Record<string, ToolCall>;
@@ -158,6 +148,7 @@ export interface AgentSessionView {
 }
 
 export const EMPTY_AGENT_SESSION_VIEW: AgentSessionView = {
+  historyId: null,
   messages: [],
   beforeItems: null,
   toolCalls: {},

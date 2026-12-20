@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 
@@ -42,11 +43,11 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	})
 	r = reopenPluginRuntime(t, r, &cfg)
 	requireDisconnectedBackend(t, r, installed.ID)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Routed work"}, "router-session").(*protocol.Session)
-	input := protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Run with the selected model."}}}
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Routed work"}, "router-session").(*protocol.SessionInfo)
+	input := protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Run with the selected model."}}}
 	start := func() protocol.OperationResult {
 		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, input, protocol.CallMetadata{IdempotencyKey: "routed-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, input, protocol.CallMetadata{IdempotencyKey: "routed-run"})
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}
@@ -61,20 +62,20 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 			t.Fatal(err)
 		}
 	}
-	started := opening.Value.(*protocol.StartRunResponse)
+	started := opening.Value.(*protocol.Started)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	replace("2", "clear-routing")
 	retried := start()
-	if retried.Events != nil || *retried.Value.(*protocol.StartRunResponse) != *started {
+	if retried.Events != nil || *retried.Value.(*protocol.Started) != *started {
 		t.Fatalf("routed Run redelivery returned %+v, want the original receipt %+v without an observation", retried.Value, started)
 	}
-	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-	preference := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: session.ID}, "").(*protocol.Session)
+	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, started.RunID), "").(*protocol.RunDetail).Run
+	preference := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: session.ID}, "").(*protocol.SessionInfo)
 	_, called := physicalCalls.Load(selected)
-	if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed || run.Provider != selected.Provider() || run.Model != selected.Model() || !called {
+	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed || run.Model.Provider != selected.Provider() || run.Model.Model != selected.Model() || !called {
 		t.Fatalf("selected identity did not reach the provider and accepted Run: %+v called=%t", run, called)
 	}
-	if preference.Provider != session.Provider || preference.Model != session.Model {
+	if !reflect.DeepEqual(preference.Defaults, session.Defaults) {
 		t.Fatal("routing changed the separately owned Session preference")
 	}
 }

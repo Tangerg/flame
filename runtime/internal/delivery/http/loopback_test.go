@@ -23,12 +23,12 @@ func TestLoopbackRPCRequiresTrustedBrowserAuthority(t *testing.T) {
 		{"127.0.0.1:17171", "wails://localhost", true},
 	} {
 		s := &Server{authentication: LoopbackOnlyAuthentication(), corsOrigins: []string{"wails://localhost", "*"}}
-		r := httptest.NewRequest(http.MethodPost, "http://"+tc.host+"/v2/rpc", nil)
+		r := httptest.NewRequest(http.MethodPost, "http://"+tc.host+"/rpc", nil)
 		if tc.origin != "" {
 			r.Header.Set("Origin", tc.origin)
 		}
 		called := false
-		s.protectRPC(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true })).ServeHTTP(httptest.NewRecorder(), r)
+		s.protectRuntime(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true })).ServeHTTP(httptest.NewRecorder(), r)
 		if called != tc.accepted {
 			t.Errorf("host=%s origin=%s accepted=%t", tc.host, tc.origin, called)
 		}

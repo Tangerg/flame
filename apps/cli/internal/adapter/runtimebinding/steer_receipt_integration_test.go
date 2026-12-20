@@ -41,7 +41,11 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	t.Setenv("FLAME_MODEL", "deepseek-chat")
 	t.Setenv("FLAME_BASEURL", provider.URL)
 	connection := openIntegrationRuntime(t, disttest.TempDirectory(t))
-	if _, err := connection.SetApprovalMode(t.Context(), mode); err != nil {
+	reviewedPolicy, policyErr := connection.GetApprovalMode(t.Context())
+	if policyErr != nil {
+		t.Fatal(policyErr)
+	}
+	if _, err := connection.SetApprovalMode(t.Context(), protocol.SetApprovalModeRequest{Mode: mode, Version: reviewedPolicy.Version}); err != nil {
 		t.Fatal(err)
 	}
 	session, err := connection.CreateSession(t.Context(), disttest.TempDirectory(t))
@@ -89,8 +93,12 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	}
 	mark("first provider entered; steer requested")
 	const instruction = "    finish with the steered marker  \n"
+	detail, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: opened.RunID})
+	if err != nil || detail.Run.Actions.Steer.Condition == nil {
+		t.Fatalf("steerable run: %+v %v", detail, err)
+	}
 	unacknowledged := dispatchSteerWithoutLocalSettlement(t, ctx, connection, session.ID, authoring.SteerDraft{
-		SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: opened.RunID, SegmentID: opened.SegmentID},
+		SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: opened.RunID, HistoryID: session.HistoryID, Condition: detail.Run.Actions.Steer.Condition.Token},
 		Message:     authoring.Message{Text: instruction},
 	})
 	receipt := unacknowledged.receipt
@@ -165,7 +173,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 		t.Fatalf("finished Run lost its applied steer Item: %v", err)
 	}
 	if recoveryType == protocol.RunAcceptanceRetired {
-		if err := connection.DeleteSession(ctx, conversation.DeleteSession{SessionID: session.ID, CommandID: mutation.NewCommandID()}); err != nil {
+		if err := connection.DeleteSession(ctx, finished.Session.Deletion(mutation.NewCommandID())); err != nil {
 			t.Fatal(err)
 		}
 		unacknowledged.checkExpiredRecovery(t, ctx, connection, recoveryType)
@@ -177,14 +185,14 @@ type steerRecoveryConnection struct {
 	dispatches int
 }
 
-func (r *steerRecoveryConnection) SteerRun(ctx context.Context, command authoring.SteerRun) (protocol.SteerRunResponse, error) {
+func (r *steerRecoveryConnection) SteerRun(ctx context.Context, command authoring.SteerRun) (protocol.Delivery, error) {
 	r.dispatches++
 	return r.Connection.SteerRun(ctx, command)
 }
 
 type unacknowledgedSteer struct {
 	pending   workbench.PendingSteer
-	receipt   protocol.SteerRunResponse
+	receipt   protocol.Delivery
 	directory string
 	policy    mutation.ReplayPolicy
 }

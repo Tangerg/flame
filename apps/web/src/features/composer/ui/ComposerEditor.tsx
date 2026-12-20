@@ -375,7 +375,7 @@ function Suggestions() {
   const fileLocations = useMemo(
     () =>
       workspaceLabels(
-        (listing.data?.data ?? []).map(({ path }) => `/${splitFilePath(path).directory}`),
+        (listing.data?.items ?? []).map(({ path }) => `/${splitFilePath(path).directory}`),
       ),
     [listing.data],
   );
@@ -384,7 +384,7 @@ function Suggestions() {
       query === null
         ? []
         : kind === "file"
-          ? (listing.data?.data ?? []).map((entry) => new Candidate("file", entry.path))
+          ? (listing.data?.items ?? []).map((entry) => new Candidate("file", entry.path))
           : commands
               .filter(({ command }) => command.toLowerCase().startsWith("/" + query.toLowerCase()))
               .map(({ command, description }) => new Candidate("slash", command, description)),

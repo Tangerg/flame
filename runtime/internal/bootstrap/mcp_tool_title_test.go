@@ -79,22 +79,20 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Create a journal entry."}},
-	})
+	started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Create a journal entry."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "the titled Tool call")
-	finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	awaitBoundary(t, events, "the titled Tool call")
+	finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run = %+v, %v", finished, err)
 	}
-	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID}}, "").(*protocol.ListItemsResponse)
+	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	for _, item := range items.Data {
-		if item.Tool != nil && item.Tool.Name == modelTool {
-			if item.Tool.Title != title {
-				t.Fatalf("recorded Tool title = %q, want %q", item.Tool.Title, title)
+		if item.Body.Tool != nil && item.Body.Tool.Name == "create" {
+			if item.Body.Title != title {
+				t.Fatalf("recorded Tool title = %q, want %q", item.Body.Title, title)
 			}
 			return
 		}

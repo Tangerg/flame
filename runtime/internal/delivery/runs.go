@@ -2,22 +2,19 @@ package delivery
 
 import (
 	"context"
-	"iter"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (
 	RunsStart                 Name = "runs.start"
-	RunsResume                Name = "runs.resume"
-	RunsSubscribe             Name = "runs.subscribe"
+	RunsRespond               Name = "runs.respond"
 	RunsCancel                Name = "runs.cancel"
 	RunsSteer                 Name = "runs.steer"
 	RunsGet                   Name = "runs.get"
-	RunsGetAcceptance         Name = "runs.getAcceptance"
 	RunsList                  Name = "runs.list"
-	modelInvocationsList      Name = "modelInvocations.list"
-	modelInvocationsEndpoints Name = "modelInvocations.endpoints"
+	modelInvocationsList      Name = "invocations.list"
+	modelInvocationsEndpoints Name = "invocations.attempts"
 )
 
 func registerRuns(registry *Registry) {
@@ -32,135 +29,81 @@ func registerRuns(registry *Registry) {
 		return service.ListModelInvocations(ctx, request)
 	})
 
-	registry.runStreamOwnerCommand(MethodMeta{
-		Name: RunsStart, GoName: "StartRun",
-		Errors: pluginProviderErrors(protocol.ErrSessionNotFound.
-			Error(), protocol.ErrProjectNotFound.
-			Error(), protocol.ErrSessionBusy.
-			Error(), protocol.ErrSessionHasActiveRun.
-			Error(), protocol.ErrWorkspaceUnavailable.
-			Error(), protocol.ErrPromptSourceTooLarge.
-			Error(), protocol.ErrPromptRejected.
-			Error(), protocol.ErrUnsupportedMime.
-			Error(), protocol.ErrCapabilityNotNeg.
-			Error(), protocol.ErrPluginChanged.
-			Error(),
-		),
+	registry.command(MethodMeta{
+		Name: RunsStart, GoName: "StartRun", Idempotency: IdempotencyOwnerRun,
+		Errors: pluginProviderErrors(protocol.ErrModelUnavailable.Error(), protocol.ErrSessionNotFound.Error(), protocol.ErrProjectNotFound.Error(),
+			protocol.ErrSessionBusy.Error(), protocol.ErrBindingInvalid.Error(), protocol.ErrIsolationUnavailable.Error(), protocol.ErrWorkspaceUnavailable.Error(),
+			protocol.ErrPromptSourceTooLarge.Error(), protocol.ErrPromptRejected.Error(), protocol.ErrUnsupportedMime.Error(), protocol.ErrCapabilityNotNeg.Error(),
+			protocol.ErrPluginChanged.Error(), protocol.ErrHistoryChanged.Error(), protocol.ErrConditionStale.Error(), protocol.ErrMaintenancePending.Error(),
+			protocol.ErrInputInvalid.Error(), protocol.ErrInputUnavailable.Error(), protocol.ErrBudgetExceeded.Error(), protocol.ErrTriggerBlocked.Error()),
 	}, func(service interface {
-		StartRun(context.Context, protocol.StartRunRequest) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error)
-	}, ctx context.Context, request protocol.StartRunRequest,
-	) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error) {
+		StartRun(context.Context, protocol.StartRunRequest) (*protocol.Started, error)
+	}, ctx context.Context, request protocol.StartRunRequest) (*protocol.Started, error) {
 		return service.StartRun(ctx, request)
 	})
 
-	registry.runStreamOwnerCommand(MethodMeta{
-		Name: RunsResume, GoName: "ResumeRun",
-		Acknowledgement: []AcknowledgementMatch{
-			{Request: runIDField, Result: runIDField, Compare: AcknowledgementEcho},
-			{Request: "input", Result: "userItemId", Compare: AcknowledgementPresence},
-		},
-		Errors: []string{protocol.ErrRunNotFound.
-			Error(), protocol.ErrInterruptNotOpen.
-			Error(), protocol.ErrCapabilityNotNeg.
-			Error(), protocol.ErrPluginUnavailable.
-			Error(), protocol.ErrPluginChanged.
-			Error(),
+	registry.command(MethodMeta{
+		Name: RunsRespond, GoName: "RespondRun", Idempotency: IdempotencyOwnerRun,
+		Acknowledgement: []AcknowledgementMatch{{Request: "rootRunId", Result: "rootRunId", Compare: AcknowledgementEcho}, {Request: "input", Result: "delivery", Compare: AcknowledgementPresence}},
+		Errors: []string{
+			protocol.ErrSessionNotFound.Error(), protocol.ErrHistoryChanged.Error(), protocol.ErrRunNotFound.Error(), protocol.ErrRunNotRoot.Error(),
+			protocol.ErrRunFinished.Error(), protocol.ErrRunStopping.Error(), protocol.ErrSessionBusy.Error(), protocol.ErrCapabilityNotNeg.Error(),
+			protocol.ErrPluginChanged.Error(), protocol.ErrPluginUnavailable.Error(), protocol.ErrConditionStale.Error(), protocol.ErrRequestClosed.Error(),
+			protocol.ErrAnswersIncomplete.Error(), protocol.ErrAnswerInvalid.Error(), protocol.ErrProposalChanged.Error(), protocol.ErrRuleConflict.Error(),
+			protocol.ErrInputInvalid.Error(), protocol.ErrPreviewChanged.Error(), protocol.ErrPreviewExpired.Error(), protocol.ErrEditForbidden.Error(),
 		},
 	}, func(service interface {
-		ResumeRun(context.Context, protocol.ResumeRunRequest) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error)
-	}, ctx context.Context, request protocol.ResumeRunRequest,
-	) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error) {
-		return service.ResumeRun(ctx, request)
-	})
-
-	registry.subscription(MethodMeta{
-		Name: RunsSubscribe, GoName: "SubscribeRun",
-		ReplayCursor: ReplayCursorRun,
-		Acknowledgement: []AcknowledgementMatch{
-			{Request: runIDField, Result: runIDField, Compare: AcknowledgementEcho},
-			{Request: segmentIDField, Result: segmentIDField, Compare: AcknowledgementEcho},
-			{Request: "snapshot", Result: "snapshot", Compare: AcknowledgementPresence},
-		},
-		Errors: []string{protocol.ErrRunNotFound.
-			Error(), protocol.ErrRunNotRoot.
-			Error(), protocol.ErrRunWaiting.
-			Error(), protocol.ErrRunFinished.
-			Error(), protocol.ErrStaleSegment.
-			Error(), protocol.ErrReplayCursorInvalid.
-			Error(), protocol.ErrReplayUnavailable.
-			Error(), protocol.ErrCapabilityNotNeg.
-			Error(),
-		},
-	}, func(service interface {
-		SubscribeRun(context.Context, protocol.SubscribeRunRequest) (*protocol.SubscribeRunResponse, iter.Seq2[protocol.RunEvent, error], error)
-	}, ctx context.Context, request protocol.SubscribeRunRequest,
-	) (*protocol.SubscribeRunResponse, iter.Seq2[protocol.RunEvent, error], error) {
-		return service.SubscribeRun(ctx, request)
+		RespondRun(context.Context, protocol.RespondRunRequest) (*protocol.Responded, error)
+	}, ctx context.Context, in protocol.RespondRunRequest) (*protocol.Responded, error) {
+		return service.RespondRun(ctx, in)
 	})
 
 	registry.command(MethodMeta{
 		Name: RunsCancel, GoName: "CancelRun",
-		Errors: []string{protocol.ErrRunNotFound.
-			Error(), protocol.ErrRunFinished.
-			Error(), protocol.ErrSessionBusy.
-			Error(), protocol.ErrCapabilityNotNeg.
-			Error(), protocol.ErrPluginUnavailable.
-			Error(),
-		},
+		Acknowledgement: []AcknowledgementMatch{{Request: "runId", Result: "runId", Compare: AcknowledgementEcho}},
+		Errors:          []string{protocol.ErrConditionStale.Error(), protocol.ErrHistoryChanged.Error(), protocol.ErrRunNotCancellable.Error(), protocol.ErrRunNotFound.Error(), protocol.ErrRunFinished.Error(), protocol.ErrSessionBusy.Error(), protocol.ErrCapabilityNotNeg.Error(), protocol.ErrPluginUnavailable.Error()},
 	}, func(service interface {
-		CancelRun(context.Context, protocol.CancelRunRequest) (*protocol.CancelRunResponse, error)
+		CancelRun(context.Context, protocol.CancelRunRequest) (*protocol.Cancellation, error)
 	}, ctx context.Context, request protocol.CancelRunRequest,
-	) (*protocol.CancelRunResponse, error) {
+	) (*protocol.Cancellation, error) {
 		return service.CancelRun(ctx, request)
 	}).withOwnedReplay((interface {
 		replayCancellation(context.Context, protocol.CancelRunRequest, keyedCall) protocol.OperationResult
 	}).replayCancellation)
 
 	registry.command(MethodMeta{
-		Name: RunsSteer, GoName: "SteerRun",
-		Idempotency: IdempotencyOwnerRun,
-		Errors: []string{protocol.ErrRunNotFound.
-			Error(), protocol.ErrRunNotRoot.
-			Error(), protocol.ErrRunWaiting.
-			Error(), protocol.ErrRunFinished.
-			Error(), protocol.ErrStaleSegment.
-			Error(), protocol.ErrSessionBusy.
-			Error(),
+		Name: RunsSteer, GoName: "SteerRun", Idempotency: IdempotencyOwnerRun,
+		Acknowledgement: []AcknowledgementMatch{{Request: "rootRunId", Result: "rootRunId", Compare: AcknowledgementEcho}},
+		Errors: []string{
+			protocol.ErrRunNotFound.Error(), protocol.ErrRunNotRoot.Error(), protocol.ErrRunWaiting.Error(), protocol.ErrRunFinished.Error(),
+			protocol.ErrRunStopping.Error(), protocol.ErrSessionBusy.Error(), protocol.ErrConditionStale.Error(), protocol.ErrHistoryChanged.Error(),
+			protocol.ErrInputUnavailable.Error(), protocol.ErrCapabilityNotNeg.Error(),
 		},
 	}, func(service interface {
-		SteerRun(context.Context, protocol.SteerRunRequest) (*protocol.SteerRunResponse, error)
+		SteerRun(context.Context, protocol.SteerRunRequest) (*protocol.Delivery, error)
 	}, ctx context.Context, request protocol.SteerRunRequest,
-	) (*protocol.SteerRunResponse, error) {
+	) (*protocol.Delivery, error) {
 		return service.SteerRun(ctx, request)
 	})
 
 	registry.query(MethodMeta{
 		Name: RunsGet, GoName: "GetRun",
-		Errors: []string{protocol.ErrRunNotFound.
-			Error(), protocol.ErrCapabilityNotNeg.
-			Error(),
-		},
+		Errors: []string{protocol.ErrHistoryChanged.Error(), protocol.ErrRunNotFound.Error(), protocol.ErrCapabilityNotNeg.Error()},
 	}, func(service interface {
-		GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunRef, error)
+		GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
 	}, ctx context.Context, request protocol.GetRunRequest,
-	) (*protocol.RunRef, error) {
+	) (*protocol.RunDetail, error) {
 		return service.GetRun(ctx, request)
-	})
-
-	registry.query(MethodMeta{Name: RunsGetAcceptance, GoName: "GetRunAcceptance"}, func(service interface {
-		GetRunAcceptance(context.Context, protocol.GetRunAcceptanceRequest) (*protocol.RunAcceptance, error)
-	}, ctx context.Context, request protocol.GetRunAcceptanceRequest,
-	) (*protocol.RunAcceptance, error) {
-		return service.GetRunAcceptance(ctx, request)
 	})
 
 	registry.query(MethodMeta{
 		Name: RunsList, GoName: "ListRuns",
-		CapabilityRules: descendantsRequireChildRuns(includeDescendantsParameter),
+		CapabilityRules: append(descendantsRequireChildRuns("includeChildren"), CapabilityRule{When: []FieldCondition{{Field: "parentRunId", Operator: OperatorPresent}}, Requires: []string{protocol.FeatureChildRuns}}),
+		Errors:          []string{protocol.ErrHistoryChanged.Error(), protocol.ErrSessionNotFound.Error()},
 	}, func(service interface {
-		ListRuns(context.Context, protocol.ListRunsRequest) (*protocol.Page[protocol.RunRef], error)
+		ListRuns(context.Context, protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error)
 	}, ctx context.Context, request protocol.ListRunsRequest,
-	) (*protocol.Page[protocol.RunRef], error) {
+	) (*protocol.Page[protocol.Run], error) {
 		return service.ListRuns(ctx, request)
 	})
 }

@@ -97,33 +97,33 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 		t.Fatal("installed search tool is missing")
 	}
 	makeRequest := installedCapabilityRequests(t, installed, "web-operations", testsupport.WebCapabilityJSON)
-	for _, invalid := range []protocol.CallPluginRequest{
+	for _, request := range []protocol.CallPluginRequest{
 		makeRequest(testsupport.WebSearchV1Method, testsupport.WebSearchV1Input{Query: "   "}),
 		makeRequest(testsupport.WebFetchV1Method, testsupport.WebFetchV1Input{Url: "abc"}),
+		makeRequest(testsupport.WebBrowseV1Method, testsupport.WebBrowseV1Input{SnapshotId: "private", Offset: generatedNumber(t, "0")}),
+		makeRequest(testsupport.WebSearchV1Method, testsupport.WebSearchV1Input{Query: "fixture query", MaxResults: generatedNumber(t, "1")}),
 	} {
-		response := r.must(delivery.PluginsCall, invalid, "").(*protocol.CallPluginResponse)
-		if response.Failure == nil || response.Failure.Code != "invalid_input" {
-			t.Fatalf("invalid Web input did not produce a definite refusal: %+v", response)
-		}
-	}
-	request := makeRequest(testsupport.WebSearchV1Method, testsupport.WebSearchV1Input{Query: "fixture query", MaxResults: generatedNumber(t, "1")})
-	typed := r.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
-	if typed.Failure == nil || typed.Failure.Code != "search_not_configured" {
-		t.Fatalf("parent credentials became installation authority: %+v", typed)
+		r.mustFail(delivery.PluginsCall, request, "", protocol.ErrAudienceForbidden)
 	}
 	httpRequest := makeRequest(testsupport.WebRequestV1Method, testsupport.WebRequestV1Input{Url: "https://example.invalid/fixture"})
-	requireReplayablePluginRefusal(t, r, httpRequest, "http_unconfigured")
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Web search"}, "web-session").(*protocol.Session)
-	runID := r.runText(session.ID, "Search for the fixture query.", "web-run")
-	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed || failureText.Load().(string) != typed.Failure.Message {
-		t.Fatalf("installed refusal parity: %+v typed=%+v model=%s", run, typed.Failure, failureText.Load())
+	const key = "web-request-without-host"
+	r.mustFail(delivery.PluginsCall, httpRequest, key, protocol.ErrAudienceForbidden)
+	lookup := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, "").(*protocol.CommandLookup)
+	if lookup.State != "absent" {
+		t.Fatalf("unauthorized HTTP request was admitted: %+v", lookup)
 	}
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: run.ID}}, "").(*protocol.ListItemsResponse)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Web search"}, "web-session").(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "Search for the fixture query.", "web-run")
+	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+	const missingCredential = "web: Tavily credentials are not configured"
+	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed || failureText.Load().(string) != missingCredential {
+		t.Fatalf("the model must see an unconfigured installation despite parent credentials: %+v model=%s", run, failureText.Load())
+	}
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: run.Key(), RunID: run.ID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	for _, item := range items.Data {
-		if item.Tool != nil && item.Tool.Name == name.Load().(string) {
-			if item.ApprovalDecision != "" || item.Error == nil || item.Error.Type != protocol.ProblemToolRejected || item.Error.Detail != typed.Failure.Message {
-				t.Fatalf("installation refusal misattributed: decision=%q error=%+v", item.ApprovalDecision, item.Error)
+		if item.Body.Tool != nil && "web_"+item.Body.Tool.Name == name.Load().(string) {
+			if len(item.Body.Decisions) != 0 || item.Body.Problem == nil || item.Body.Problem.Code != protocol.ProblemToolRejected || item.Body.Problem.Message != failureText.Load().(string) {
+				t.Fatalf("installation refusal misattributed: decisions=%+v error=%+v", item.Body.Decisions, item.Body.Problem)
 			}
 			return
 		}

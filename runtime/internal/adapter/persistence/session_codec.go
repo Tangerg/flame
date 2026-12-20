@@ -1,6 +1,7 @@
 package persistence
 
 import (
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -9,59 +10,60 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
-const sessionColumns = `id, title, title_search, workspace_path, workspace_search, project_id, parent_id, created_at, updated_at, provider, model, reasoning_effort, favorite, isolated, revision`
+const sessionInsertColumns = `id, title, title_search, workspace_id, project_id, parent_id, created_at, updated_at, provider, model, reasoning_effort, isolated, revision, max_model_calls`
+const workspaceAddress = `(SELECT path FROM workspace_roots WHERE id=workspace_id)`
+const sessionColumns = sessionInsertColumns + `, defaults_version, ` + workspaceAddress + `, (SELECT path_search FROM workspace_roots WHERE id=workspace_id)`
 
 func rowToSession(scanner interface {
 	Scan(dest ...any) error
-}) (session.Session, error) {
+}, extra ...any) (session.Session, error) {
 	var (
 		snapshot        session.Snapshot
 		createdAtNanos  int64
 		updatedAtNanos  int64
-		favoriteInt     int64
 		isolatedInt     int64
 		provider        string
 		model           string
 		reasoningEffort string
-		workspacePath   string
+		workspacePath   sql.NullString
 		titleSearch     string
-		workspaceSearch string
+		workspaceID     sql.NullString
+		workspaceSearch sql.NullString
 	)
-	if err := scanner.Scan(
-		&snapshot.ID, &snapshot.Title, &titleSearch, &workspacePath, &workspaceSearch, &snapshot.Project, &snapshot.ParentID,
+	fields := []any{
+		&snapshot.ID, &snapshot.Title, &titleSearch, &workspaceID, &snapshot.Project, &snapshot.ParentID,
 		&createdAtNanos, &updatedAtNanos, &provider, &model, &reasoningEffort,
-		&favoriteInt, &isolatedInt, &snapshot.Revision,
-	); err != nil {
+		&isolatedInt, &snapshot.Revision, &snapshot.Defaults.MaxModelCalls, &snapshot.Defaults.Version, &workspacePath, &workspaceSearch,
+	}
+	fields = append(fields, extra...)
+	if err := scanner.Scan(fields...); err != nil {
 		return session.Session{}, err
 	}
 	expectedTitleSearch, err := session.NormalizeCatalogText(snapshot.Title)
 	if err != nil || titleSearch != expectedTitleSearch {
 		return session.Session{}, fmt.Errorf("sqlite: Session %q has invalid title search material", snapshot.ID)
 	}
-	expectedWorkspaceSearch, err := session.NormalizeCatalogText(workspacePath)
-	if err != nil || workspaceSearch != expectedWorkspaceSearch {
-		return session.Session{}, fmt.Errorf("sqlite: Session %q has invalid workspace search material", snapshot.ID)
+	if workspaceID.Valid {
+		expectedWorkspaceSearch, err := session.NormalizeCatalogText(workspacePath.String)
+		if err != nil || !workspaceSearch.Valid || workspaceSearch.String != expectedWorkspaceSearch {
+			return session.Session{}, fmt.Errorf("sqlite: Session %q has invalid workspace search material", snapshot.ID)
+		}
+		snapshot.Workspace, err = session.NewWorkspace(workspaceID.String, workspacePath.String)
+		if err != nil {
+			return session.Session{}, err
+		}
 	}
 	snapshot.CreatedAt = time.Unix(0, createdAtNanos).UTC()
 	snapshot.UpdatedAt = time.Unix(0, updatedAtNanos).UTC()
-	snapshot.Favorite, err = boolFromInt(favoriteInt)
-	if err != nil {
-		return session.Session{}, fmt.Errorf("sqlite: Session favorite: %w", err)
-	}
 	snapshot.Isolated, err = boolFromInt(isolatedInt)
 	if err != nil {
 		return session.Session{}, fmt.Errorf("sqlite: Session isolation: %w", err)
 	}
-	workspace, err := session.NewWorkspace(workspacePath)
-	if err != nil {
-		return session.Session{}, err
-	}
-	snapshot.Workspace = workspace
 	selection, err := flamemodel.NewWithReasoningEffort(provider, model, reasoningEffort)
 	if err != nil {
 		return session.Session{}, err
 	}
-	snapshot.Selection = selection
+	snapshot.Defaults.Selection = selection
 	value, err := session.Restore(snapshot)
 	if err != nil {
 		return session.Session{}, err

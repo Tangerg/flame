@@ -10,6 +10,7 @@ import (
 type Run struct {
 	ID              string
 	SessionID       string
+	HistoryID       string
 	Lineage         RunLineage
 	Provider        string
 	Model           string
@@ -69,7 +70,7 @@ func (r Run) Clone() Run {
 }
 
 func (r Run) Equal(other Run) bool {
-	return r.ID == other.ID && r.SessionID == other.SessionID && r.Lineage == other.Lineage && r.Provider == other.Provider &&
+	return r.ID == other.ID && r.SessionID == other.SessionID && r.HistoryID == other.HistoryID && r.Lineage == other.Lineage && r.Provider == other.Provider &&
 		r.Model == other.Model && r.ReasoningEffort == other.ReasoningEffort &&
 		r.Status == other.Status && r.ActiveSegmentID == other.ActiveSegmentID &&
 		r.CreatedAt.Equal(other.CreatedAt) && r.FinishedAt.Equal(other.FinishedAt) &&

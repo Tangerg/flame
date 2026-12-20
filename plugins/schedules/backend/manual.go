@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	json "encoding/json/v2"
+
 	"errors"
 	"time"
 
@@ -13,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/sqlite"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/identity"
+
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
@@ -47,15 +45,11 @@ func (t toolCommands) captureManual(ctx context.Context, invocation framecall.In
 	if receipt.HasReply() {
 		return decodeRunReference(receipt.Reply)
 	}
-	sessionID, runID, err := manualRunIdentity(invocation, command.CommandID())
+	runs, err := connectRunHost(ctx, t.db, t.runtime, t.source)
 	if err != nil {
 		return result, err
 	}
-	runs, err := connectRunHost(ctx, t.db, t.runtime)
-	if err != nil {
-		return result, err
-	}
-	admission := manualAdmission{store: t.store, command: command, scheduleID: input.ID, invocation: invocation, sessionID: sessionID, runID: runID}
+	admission := manualAdmission{store: t.store, command: command, scheduleID: input.ID, invocation: invocation}
 	if err := t.db.RunInTx(ctx, func(ctx context.Context) error { return admission.admit(ctx, t.db) }); err != nil {
 		return result, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
@@ -66,43 +60,24 @@ func (t toolCommands) captureManual(ctx context.Context, invocation framecall.In
 		return admission.prepared.ReplayWith(decodeRunReference)
 	}
 	captured := admission.captured
-	if captured.Invocation() != invocation || captured.CommandID() != command.CommandID() || captured.ScheduleID() != input.ID || captured.SessionID() != sessionID {
+	if captured.Invocation() != invocation || captured.CommandID() != command.CommandID() || captured.ScheduleID() != input.ID {
 		return result, errors.New("schedules: manual request differs from its original capture")
 	}
 	return runs.dispatchManual(ctx, t.store, captured, admission.prepared)
 }
 
 func (h remoteRuns) dispatchManual(ctx context.Context, store *sqlite.ScheduleStore, request schedule.ManualRun, command *pluginstorage.Admission[schedule.RunReference]) (schedule.RunReference, error) {
-	reference := schedule.NewRunReference(request)
 	if command.Settled() {
-		original, err := command.ReplayWith(decodeRunReference)
-		if err == nil && original != reference {
-			return schedule.RunReference{}, errors.New("schedules: original manual receipt differs from capture")
-		}
-		return original, err
+		return command.ReplayWith(decodeRunReference)
 	}
-	if err := h.admit(ctx, request); err != nil {
+	reference, err := h.admit(ctx, request)
+	if err != nil {
 		return schedule.RunReference{}, err
 	}
-	if err := store.AcceptManual(ctx, request, command); err != nil {
+	if err := store.AcceptManual(ctx, request, reference, command); err != nil {
 		return schedule.RunReference{}, err
 	}
 	return reference, nil
-}
-
-func manualRunIdentity(invocation framecall.Invocation, commandID string) (identity.SessionID, identity.RunID, error) {
-	identityInput, err := json.Marshal([2]string{invocation.Target.Reference, commandID})
-	if err != nil {
-		return identity.SessionID{}, identity.RunID{}, err
-	}
-	digest := sha256.Sum256(identityInput)
-	suffix := hex.EncodeToString(digest[:])
-	sessionID, err := identity.NewSession(suffix)
-	if err != nil {
-		return identity.SessionID{}, identity.RunID{}, err
-	}
-	runID, err := identity.NewRun(suffix)
-	return sessionID, runID, err
 }
 
 type manualAdmission struct {
@@ -110,8 +85,6 @@ type manualAdmission struct {
 	command    frame.Invocation
 	scheduleID string
 	invocation framecall.Invocation
-	sessionID  identity.SessionID
-	runID      identity.RunID
 
 	captured schedule.ManualRun
 	prepared *pluginstorage.Admission[schedule.RunReference]
@@ -132,12 +105,12 @@ func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) er
 		return nil
 	}
 	if !prepared.NewlyAdmitted() {
-		m.captured, err = m.store.CapturedManual(ctx, m.runID)
+		m.captured, err = m.store.CapturedManual(ctx, m.command.CommandID())
 		return err
 	}
 	definition, err := m.store.Get(ctx, m.scheduleID)
 	if err == nil {
-		m.captured, err = definition.ManualRun(m.command.CommandID(), m.sessionID, m.runID, time.Now(), m.invocation)
+		m.captured, err = definition.ManualRun(m.command.CommandID(), time.Now(), m.invocation)
 	}
 	if err == nil {
 		return m.store.QueueManual(ctx, m.captured)

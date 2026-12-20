@@ -2,6 +2,10 @@ package delivery
 
 import (
 	"context"
+	json "encoding/json/v2"
+
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -9,16 +13,81 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ResolvePluginComposition(ctx context.Context, in protocol.ResolvePluginCompositionRequest) (*protocol.List[protocol.PluginOperationBinding], error) {
-	contract, err := plugincontract.ParseCapability([]byte(in.Contract))
+func parseContributionSource(in protocol.Source) (plugins.ContributionSource, error) {
+	installation, release, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err != nil {
-		return nil, protocol.InvalidParameters(err)
+		return plugins.ContributionSource{}, err
 	}
-	bindings, err := s.pluginCompositions.Resolve(ctx, contract)
+	contribution, err := plugin.ParseContributionID(in.ContributionID)
 	if err != nil {
-		return nil, wirePluginError(err)
+		return plugins.ContributionSource{}, protocol.InvalidParameters(err)
 	}
-	return protocol.NewList(presentOperationBindings(bindings)), nil
+	digest, err := framevalue.ParseDigest(in.ContractDigest)
+	if err != nil {
+		return plugins.ContributionSource{}, protocol.InvalidParameters(err)
+	}
+	return plugins.ContributionSource{Installation: installation, Release: release, Contribution: contribution, Contract: in.Contract, ContractDigest: digest}, nil
+}
+
+func (s *Handler) ResolveBindings(ctx context.Context, in protocol.ResolveBindingsRequest) (*protocol.Resolved, error) {
+	var result protocol.Resolved
+	switch in.Kind {
+	case protocol.BindingComposition:
+		if in.Contract == nil || in.Owner != nil {
+			return nil, protocol.InvalidParameters(plugin.ErrInvalid)
+		}
+		contract, err := plugincontract.ParseCapability([]byte(*in.Contract))
+		if err != nil || contract.Config().Composition != plugincontract.Decoration {
+			return nil, protocol.NewFailure(protocol.ErrContractInvalid, "expected a decoration contract", err)
+		}
+		bindings, err := s.pluginBindings.ResolveComposition(ctx, contract)
+		if err != nil {
+			return nil, wirePluginError(err)
+		}
+		result.Ready = true
+		result.Bindings, err = presentSources(bindings)
+		if err != nil {
+			return nil, err
+		}
+	case protocol.BindingRequirements:
+		if in.Owner == nil || in.Contract != nil {
+			return nil, protocol.InvalidParameters(plugin.ErrInvalid)
+		}
+		owner, err := parseContributionSource(*in.Owner)
+		if err != nil {
+			return nil, err
+		}
+		resolved, err := s.pluginBindings.ResolveRequirements(ctx, owner)
+		if err != nil {
+			return nil, wirePluginError(err)
+		}
+		result.Ready = resolved.Ready
+		for _, slot := range resolved.Slots {
+			bindings, err := presentSources(slot.Bindings)
+			if err != nil {
+				return nil, err
+			}
+			state := protocol.DependencySatisfied
+			if len(bindings) == 0 {
+				state = protocol.DependencyMissing
+				if slot.Optional {
+					state = protocol.DependencyOptionalEmpty
+				}
+			}
+			result.Requirements = append(result.Requirements, protocol.Dependency{ID: slot.ID.String(), State: state, Bindings: bindings})
+		}
+	default:
+		return nil, protocol.InvalidParameters(plugin.ErrInvalid)
+	}
+	hash := framevalue.NewDigester()
+	if err := json.MarshalWrite(hash, struct {
+		Request    protocol.ResolveBindingsRequest
+		Resolution protocol.Resolved
+	}{in, result}, json.Deterministic(true)); err != nil {
+		return nil, err
+	}
+	result.Version = hash.Digest().String()
+	return &result, nil
 }
 
 func presentComposition(value plugin.OrderedComposition) *protocol.PluginComposition {
@@ -31,7 +100,7 @@ func presentComposition(value plugin.OrderedComposition) *protocol.PluginComposi
 }
 
 func (s *Handler) ListPluginCompositions(ctx context.Context) (*protocol.List[protocol.PluginComposition], error) {
-	values, err := s.pluginCompositions.List(ctx)
+	values, err := s.pluginBindings.ListCompositions(ctx)
 	if err != nil {
 		return nil, wirePluginError(err)
 	}
@@ -74,5 +143,5 @@ func (s *Handler) setPluginComposition(ctx context.Context, in protocol.SetPlugi
 	if err != nil {
 		return wirePluginError(err)
 	}
-	return wirePluginError(s.pluginCompositions.Set(ctx, value, reply))
+	return wirePluginError(s.pluginBindings.SetComposition(ctx, value, reply))
 }

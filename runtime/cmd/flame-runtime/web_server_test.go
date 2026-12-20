@@ -120,9 +120,9 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 		{http.MethodGet, "/../external.txt", "*/*", "", http.StatusNotFound, ""},
 		{http.MethodGet, "/..%5cexternal.txt", "*/*", "", http.StatusNotFound, ""},
 		{http.MethodPost, "/", "*/*", "", http.StatusMethodNotAllowed, ""},
-		{http.MethodGet, "/v2/info", "text/html", "", http.StatusOK, "protocolVersion"},
-		{http.MethodPost, "/v2/rpc", "application/json", "", http.StatusUnauthorized, ""},
-		{http.MethodGet, "/v2/missing", "text/html", "web-test-token", http.StatusNotFound, ""},
+		{http.MethodGet, "/info", "text/html", "", http.StatusOK, "revision"},
+		{http.MethodPost, "/rpc", "application/json", "", http.StatusUnauthorized, ""},
+		{http.MethodGet, "/rpc/missing", "text/html", "web-test-token", http.StatusNotFound, ""},
 	}
 	if linked {
 		tests = append(tests, struct {

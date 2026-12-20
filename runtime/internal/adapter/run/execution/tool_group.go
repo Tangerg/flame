@@ -10,23 +10,21 @@ import (
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type interactionToolGroup struct {
 	manifest  toolset.Manifest
 	tools     interaction.ToolSet
 	authority string
-	contracts map[domaintool.Ref]toolcontract.Contract
 	observed  map[domaintool.Ref]*observedInteractionTool
 }
 
 func (i *InteractionExecutor) bindInteractionToolGroup(ctx context.Context, manifest toolset.Manifest, session *interactionSession, start runs.RootExecutionStart) (interactionToolGroup, error) {
-	visible, deferred, contracts, observed, err := wrapInteractionTools(ctx, manifest, session, i.config, i.policy.toolResultOffload, start)
+	visible, deferred, observed, err := wrapInteractionTools(ctx, manifest, session, i.config, i.policy.toolResultOffload, start)
 	if err != nil {
 		return interactionToolGroup{}, err
 	}
-	group := interactionToolGroup{manifest: manifest, contracts: contracts, observed: observed}
+	group := interactionToolGroup{manifest: manifest, observed: observed}
 	if len(visible)+len(deferred) == 0 {
 		return group, nil
 	}

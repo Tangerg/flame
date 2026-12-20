@@ -81,7 +81,7 @@ func presentTrajectoryExport(result sessions.TrajectoryExport) (protocol.Session
 	out := protocol.SessionTrajectory{
 		SchemaVersion: protocol.SessionTrajectoryVersion, CollectedAt: result.CollectedAt,
 		Session: presentSession(result.Session),
-		Runs:    make([]protocol.RunRef, 0, len(snapshot.Runs)), Items: make([]protocol.Item, 0, len(snapshot.Items)),
+		Runs:    make([]protocol.RunRef, 0, len(snapshot.Runs)), Items: make([]protocol.ArtifactItem, 0, len(snapshot.Items)),
 		Messages:         make([]jsontext.Value, 0, len(snapshot.Messages)),
 		ToolResults:      artifactToolResults(snapshot.Items, snapshot.ToolResults),
 		Plan:             presentPlanStepList(snapshot.Plan),
@@ -104,7 +104,7 @@ func presentTrajectoryExport(result sessions.TrajectoryExport) (protocol.Session
 		out.Runs = append(out.Runs, presentRun(run))
 	}
 	for _, item := range snapshot.Items {
-		out.Items = append(out.Items, presentItem(item))
+		out.Items = append(out.Items, artifactItemFromTranscript(item))
 	}
 	for _, message := range snapshot.Messages {
 		encoded, err := json.Marshal(message, json.Deterministic(true))

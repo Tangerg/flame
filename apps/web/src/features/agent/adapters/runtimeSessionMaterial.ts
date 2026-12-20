@@ -6,10 +6,7 @@ import {
 } from "@/features/agent/application/runtimeGateway";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { runtimePlan } from "@/features/agent/adapters/runtimePlan";
-import {
-  runtimeItem,
-  runtimeRunFact,
-} from "@/features/agent/adapters/runtimeAgentFacts";
+import { runtimeItem, runtimeRunFact } from "@/features/agent/adapters/runtimeAgentFacts";
 import { disposeAsyncIterable } from "@/lib/asyncOwnership";
 
 export function runtimeSessionMaterial(
@@ -20,16 +17,17 @@ export function runtimeSessionMaterial(
   const plan = snapshot.plan ? runtimePlan(snapshot.plan) : undefined;
   return {
     snapshot: {
+      historyId: snapshot.info.card.session.historyId,
       items: snapshot.items.map(runtimeItem),
       beforeItems: snapshot.beforeItems,
       runs: snapshot.runs.map(runtimeRunFact),
       pendingInterruptSets: snapshot.interrupts,
-      unappliedSteerInputs: snapshot.unappliedSteerInputs,
+      inputs: snapshot.inputs,
       ...(plan ? { plan } : {}),
     },
     rollbackBasis: {
       expectedLastRootRunId: snapshot.runs.findLast((run) => !run.parentRunId)?.id ?? "",
-      expectedWorkspacePath: snapshot.session.workspace.ref.path,
+      expectedWorkspaceId: snapshot.info.card.session.workspaceId,
     },
     projectAssociatedSharedMaterial: sharedMaterial.stage(sessionId, snapshot),
   };
@@ -38,8 +36,6 @@ export function runtimeSessionMaterial(
 type RecoveredSteer = Extract<RunCommandRecovery, { operation: "steer" }>;
 type RecoveredOpening = Exclude<RunCommandRecovery, { operation: "steer" }>;
 
-// An unrecorded command names its Session only through its request: a start
-// carries it, while resume and steer name a Run of the Session.
 export function recoveredCommandBelongs(
   command: RunCommandRecovery,
   sessionId: string,
@@ -49,13 +45,14 @@ export function recoveredCommandBelongs(
   if (observation.type === "recorded") return observation.acceptance.sessionId === sessionId;
   if (command.operation === "start")
     return (command.params.sessionId ?? command.params.newSession?.sessionId) === sessionId;
+  if (command.operation === "steer") return command.params.sessionId === sessionId;
   return runIds.has(command.params.runId);
 }
 
 export function unresolvedSteer(command: RecoveredSteer): AgentUnresolvedSteer {
   return {
     idempotencyKey: command.idempotencyKey,
-    runId: command.params.runId,
+    runId: command.params.rootRunId,
     input: command.params.input,
     retry: () => command.retry(),
   };
@@ -82,9 +79,7 @@ export function unresolvedOpening(
       : {
           operation: "resume" as const,
           runId: command.params.runId,
-          ...(command.params.input
-            ? { input: command.params.input }
-            : {}),
+          ...(command.params.input ? { input: command.params.input } : {}),
           responses: command.params.responses,
         };
   return {

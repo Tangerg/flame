@@ -6,10 +6,10 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const RuntimeDiscover Name = "runtime.discover"
+const RuntimeDescribe Name = "runtime.describe"
 
 func registerLifecycle(registry *Registry) {
-	registry.query(MethodMeta{Name: RuntimeDiscover, GoName: "Discover"},
+	registry.query(MethodMeta{Name: RuntimeDescribe, GoName: "Discover"},
 		func(service interface {
 			Discover(context.Context) (*protocol.DiscoverResponse, error)
 		}, ctx context.Context, _ struct{}) (*protocol.DiscoverResponse, error) {

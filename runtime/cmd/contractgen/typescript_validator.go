@@ -110,11 +110,11 @@ const checksEntryPoint = `
  * list when it satisfies it.
  *
  * Paths are rooted at the type's own name, so a report reads
- * ` + "`RunEvent.event.outcome.type`" + `.
+ * ` + "`Run.outcome.kind`" + `.
  */
-export function validateWire(type: WireTypeName, value: unknown, boundary?: "request"): WireViolation[] {
+export function validateWire(type: WireTypeName, value: unknown): WireViolation[] {
   const out: WireViolation[] = [];
-  CHECKS[type](value, type, out, boundary);
+  CHECKS[type](value, type, out);
   return distinctViolations(out);
 }
 
@@ -135,7 +135,7 @@ func (c *checkEmitter) methodParams(registry *delivery.Registry) string {
 /** Validate the request parameters carried by one registered method. */
 export function validateMethodParams(method: WireMethodName, value: unknown): WireViolation[] {
   const out: WireViolation[] = [];
-  METHOD_PARAMS[method](value, ` + "`${method}.params`" + `, out, "request");
+  METHOD_PARAMS[method](value, ` + "`${method}.params`" + `, out);
   return distinctViolations(out);
 }
 `)
@@ -332,9 +332,6 @@ func (c *checkEmitter) value(node *wiregen.Schema) string {
 			}
 			return c.call("record", c.compile(child))
 		}
-		if node.UnevaluatedProps != nil && !*node.UnevaluatedProps {
-			return c.call("object", c.properties(node), values(node.Required), "true")
-		}
 		return c.call("object", c.properties(node), values(node.Required))
 	case wiregen.SchemaTypeArray:
 		return c.call("array", c.compile(node.Items))
@@ -344,6 +341,8 @@ func (c *checkEmitter) value(node *wiregen.Schema) string {
 		return c.call("integer")
 	case wiregen.SchemaTypeNumber:
 		return c.call("numeric")
+	case wiregen.SchemaTypeNull:
+		return c.call("literal", "null")
 	case wiregen.SchemaTypeBoolean:
 		return c.call("flag")
 	case "":

@@ -7,7 +7,7 @@ import {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalModeGates,
 } from "@/features/agent/public/approvalPolicy";
-import { type ApprovalMode, type ApprovalModeResult } from "@/features/agent/public/approvalPolicy";
+import { type ApprovalMode, type Policy } from "@/features/agent/public/approvalPolicy";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
@@ -28,7 +28,7 @@ export function ModeSection({
   approval,
   generation,
 }: {
-  approval: ApprovalModeResult | undefined;
+  approval: Policy | undefined;
   generation: RuntimeConnectionGeneration;
 }) {
   const t = useT();
@@ -57,12 +57,12 @@ export function ModeSection({
 }
 
 function ModeChoices({
-  approval: { mode, modes },
+  approval: { mode, allowed, gates: currentGates, version },
   generation,
   labelId,
   scopeId,
 }: {
-  approval: ApprovalModeResult;
+  approval: Policy;
   generation: RuntimeConnectionGeneration;
   labelId: string;
   scopeId: string;
@@ -84,7 +84,7 @@ function ModeChoices({
     modeAction.run(async () => {
       setPending(next);
       try {
-        await agentAccess.setApprovalMode(next);
+        await agentAccess.setApprovalMode({ mode: next, version });
       } finally {
         setPending(null);
       }
@@ -95,7 +95,7 @@ function ModeChoices({
       <ChoiceList
         multiple={false}
         value={[mode]}
-        values={modes.map((policy) => policy.mode)}
+        values={allowed}
         labelledBy={labelId}
         describedBy={scopeId}
         pending={pending !== null}
@@ -103,18 +103,18 @@ function ModeChoices({
           if (next !== undefined) onChange(next as ApprovalMode);
         }}
       >
-        {modes.map((policy) => {
-          const label = t(APPROVAL_MODE_LABEL_KEY[policy.mode]);
-          const gates = describeApprovalModeGates(policy, t);
-          if (policy.mode === "auto") gates.push(t("approvals.mode.auto.detail"));
-          const selected = policy.mode === mode;
-          const busy = policy.mode === pending;
+        {allowed.map((option) => {
+          const label = t(APPROVAL_MODE_LABEL_KEY[option]);
+          const gates = option === mode ? describeApprovalModeGates(currentGates, t) : [];
+          if (option === "auto") gates.push(t("approvals.mode.auto.detail"));
+          const selected = option === mode;
+          const busy = option === pending;
           return (
             <ChoiceOption
-              key={policy.mode}
+              key={option}
               ref={selected ? selectedRef : undefined}
               multiple={false}
-              value={policy.mode}
+              value={option}
               selected={selected}
               label={label}
               description={gates.join(" · ")}

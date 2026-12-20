@@ -7,112 +7,123 @@ import (
 )
 
 var runtimeMethods = []func() (frame.Method, error){
-	unaryRuntimeMethod[runtimeEmptyInput, *DiscoverResponse]("runtime.discover", frame.Query),
-	unaryRuntimeMethod[runtimeGetSessionRequestInput, *List[SessionShell]]("sessions.shells.list", frame.Query),
-	streamingRuntimeMethod[runtimeReadSessionShellRequestInput, *SessionShellRequest, SessionShellOutput]("sessions.shells.subscribe", frame.Query),
-	unaryRuntimeMethod[runtimeSessionShellRequestInput, struct{}]("sessions.shells.stop", frame.Command),
-	unaryRuntimeMethod[runtimeSessionShellRequestInput, struct{}]("sessions.shells.release", frame.Command),
-	unaryRuntimeMethod[runtimeListSessionTrajectoryRequestInput, *Page[TrajectoryEntry]]("sessions.trajectory", frame.Query),
+	unaryRuntimeMethod[runtimeEmptyInput, *DiscoverResponse]("runtime.describe", frame.Query),
+	unaryRuntimeMethod[runtimeGetCommandRequestInput, *CommandLookup]("commands.get", frame.Query),
+	unaryRuntimeMethod[runtimeRetireCommandRequestInput, *Retirement]("commands.retire", frame.Command),
+	unaryRuntimeMethod[runtimeGetSessionRequestInput, *List[SessionShell]]("shells.list", frame.Query),
+	streamingRuntimeMethod[runtimeReadSessionShellRequestInput, *SessionShellRequest, SessionShellOutput]("shells.watch", frame.Query),
+	unaryRuntimeMethod[runtimeSessionShellRequestInput, struct{}]("shells.stop", frame.Command),
+	unaryRuntimeMethod[runtimeSessionShellRequestInput, struct{}]("shells.release", frame.Command),
+	unaryRuntimeMethod[runtimeListSessionTrajectoryRequestInput, *Page[TrajectoryEntry]]("trajectory.list", frame.Query),
+	unaryRuntimeMethod[runtimeSetSessionDefaultsRequestInput, *SessionDefaults]("sessions.setDefaults", frame.Command),
+	unaryRuntimeMethod[runtimeSetFavoriteRequestInput, *Preferences]("sessions.setFavorite", frame.Command),
 	unaryRuntimeMethod[runtimeExportTrajectoryRequestInput, *ExportTrajectoryResponse]("sessions.exportTrajectory", frame.Query),
-	unaryRuntimeMethod[runtimeListSessionsRequestInput, *Page[Session]]("sessions.list", frame.Query),
-	unaryRuntimeMethod[runtimeGetSessionRequestInput, *Session]("sessions.get", frame.Query),
-	unaryRuntimeMethod[runtimeGetSessionSnapshotRequestInput, *SessionSnapshot]("sessions.snapshot", frame.Query),
-	unaryRuntimeMethod[runtimeCreateSessionRequestInput, *Session]("sessions.create", frame.Command),
+	unaryRuntimeMethod[runtimeListSessionsRequestInput, *Page[SessionCard]]("sessions.list", frame.Query),
+	unaryRuntimeMethod[runtimeGetSessionRequestInput, *SessionInfo]("sessions.get", frame.Query),
+	unaryRuntimeMethod[runtimeGetSessionSnapshotRequestInput, *SessionView]("sessions.snapshot", frame.Query),
+	streamingRuntimeMethod[runtimeWatchSessionRequestInput, *WatchStart, SessionEvent]("sessions.watch", frame.Query),
+	unaryRuntimeMethod[runtimeCreateSessionRequestInput, *SessionInfo]("sessions.create", frame.Command),
 	unaryRuntimeMethod[runtimeUpdateSessionRequestInput, *Session]("sessions.update", frame.Command),
-	unaryRuntimeMethod[runtimeDeleteSessionRequestInput, struct{}]("sessions.delete", frame.Command),
-	unaryRuntimeMethod[runtimePreviewSessionForkRequestInput, *SessionForkPreview]("sessions.fork.preview", frame.Query),
-	unaryRuntimeMethod[runtimeForkSessionRequestInput, *Session]("sessions.fork", frame.Command),
-	unaryRuntimeMethod[runtimeRollbackSessionRequestInput, *RollbackSessionResponse]("sessions.rollback", frame.Command),
-	unaryRuntimeMethod[runtimeExportSessionRequestInput, *ExportSessionResponse]("sessions.export", frame.Query),
-	unaryRuntimeMethod[runtimeImportSessionRequestInput, *ImportSessionResponse]("sessions.import", frame.Command),
-	unaryRuntimeMethod[runtimeGetProjectRequestInput, *ProjectBackgroundActivity]("projects.background.get", frame.Query),
-	unaryRuntimeMethod[runtimeSetProjectBackgroundPolicyRequestInput, *ProjectBackgroundPolicy]("projects.background.setPolicy", frame.Command),
+	unaryRuntimeMethod[runtimeDeleteSessionRequestInput, *Removed]("sessions.delete", frame.Command),
+	unaryRuntimeMethod[runtimePreviewSessionForkRequestInput, *SessionForkPreview]("history.preview", frame.Query),
+	unaryRuntimeMethod[runtimeForkSessionRequestInput, *Session]("history.fork", frame.Command),
+	unaryRuntimeMethod[runtimeRollbackSessionRequestInput, *RollbackSessionResponse]("history.rollback", frame.Command),
+	unaryRuntimeMethod[runtimeExportSessionRequestInput, *ExportSessionResponse]("history.export", frame.Query),
+	unaryRuntimeMethod[runtimeImportSessionRequestInput, *ImportSessionResponse]("history.restore", frame.Command),
+	unaryRuntimeMethod[runtimeGetProjectRequestInput, *ProjectBackgroundActivity]("projects.background", frame.Query),
+	unaryRuntimeMethod[runtimeSetProjectBackgroundPolicyRequestInput, *ProjectBackgroundPolicy]("projects.setBackground", frame.Command),
 	unaryRuntimeMethod[runtimeListProjectsRequestInput, *Page[Project]]("projects.list", frame.Query),
 	unaryRuntimeMethod[runtimeGetProjectRequestInput, *Project]("projects.get", frame.Query),
 	unaryRuntimeMethod[runtimeCreateProjectRequestInput, *Project]("projects.create", frame.Command),
 	unaryRuntimeMethod[runtimeUpdateProjectRequestInput, *Project]("projects.update", frame.Command),
-	unaryRuntimeMethod[runtimeListModelEndpointsRequestInput, *Page[ModelEndpointInvocation]]("modelInvocations.endpoints", frame.Query),
-	unaryRuntimeMethod[runtimeListModelInvocationsRequestInput, *Page[ModelInvocation]]("modelInvocations.list", frame.Query),
-	streamingRuntimeMethod[runtimeStartRunRequestInput, *StartRunResponse, RunEvent]("runs.start", frame.Command),
-	streamingRuntimeMethod[runtimeResumeRunRequestInput, *ResumeRunResponse, RunEvent]("runs.resume", frame.Command),
-	streamingRuntimeMethod[runtimeSubscribeRunRequestInput, *SubscribeRunResponse, RunEvent]("runs.subscribe", frame.Query),
-	unaryRuntimeMethod[runtimeCancelRunRequestInput, *CancelRunResponse]("runs.cancel", frame.Command),
-	unaryRuntimeMethod[runtimeSteerRunRequestInput, *SteerRunResponse]("runs.steer", frame.Command),
-	unaryRuntimeMethod[runtimeGetRunRequestInput, *RunRef]("runs.get", frame.Query),
-	unaryRuntimeMethod[runtimeGetRunAcceptanceRequestInput, *RunAcceptance]("runs.getAcceptance", frame.Query),
-	unaryRuntimeMethod[runtimeListRunsRequestInput, *Page[RunRef]]("runs.list", frame.Query),
-	unaryRuntimeMethod[runtimeListInterruptsRequestInput, *Page[PendingInterruptSet]]("interrupts.list", frame.Query),
-	unaryRuntimeMethod[runtimeGetPlanRequestInput, *Plan]("plan.get", frame.Query),
-	unaryRuntimeMethod[runtimeListItemsRequestInput, *ListItemsResponse]("items.list", frame.Query),
-	unaryRuntimeMethod[runtimeCreateTaskWorktreeRequestInput, *TaskWorktree]("workspaces.tasks.create", frame.Command),
-	unaryRuntimeMethod[runtimeTaskWorktreeCatalogRequestInput, *TaskWorktreeCatalog]("workspaces.tasks.list", frame.Query),
-	unaryRuntimeMethod[runtimeTaskWorktreeRequestInput, *WorktreeHandoff]("workspaces.tasks.handoff.preview", frame.Query),
-	unaryRuntimeMethod[runtimeApplyWorktreeHandoffRequestInput, *WorktreeHandoff]("workspaces.tasks.handoff.apply", frame.Command),
-	unaryRuntimeMethod[runtimeTaskWorktreeRequestInput, struct{}]("workspaces.tasks.release", frame.Command),
-	unaryRuntimeMethod[runtimeResolveWorkspaceRequestInput, *WorkspaceInfo]("workspaces.resolve", frame.Query),
-	unaryRuntimeMethod[runtimeEmptyInput, *List[WorkspaceSummary]]("workspaces.list", frame.Query),
-	unaryRuntimeMethod[runtimeWorkspaceQueryInput, *WorkspaceCheckoutResult]("workspace.checkout.get", frame.Query),
-	unaryRuntimeMethod[runtimeWorkspaceQueryInput, *List[WorkspaceFileChange]]("workspace.changes.list", frame.Query),
-	unaryRuntimeMethod[runtimeGetDiffRequestInput, *Diff]("workspace.diff.get", frame.Query),
-	unaryRuntimeMethod[runtimeGrepRequestInput, *GrepResult]("workspace.files.search", frame.Query),
-	unaryRuntimeMethod[runtimeListFilesRequestInput, *FileListPage]("workspace.files.list", frame.Query),
-	unaryRuntimeMethod[runtimeReadFileRequestInput, *FileContent]("workspace.files.read", frame.Query),
-	streamingRuntimeMethod[runtimeRuntimeSubscribeRequestInput, *RuntimeSubscribeResponse, RuntimeEvent]("runtime.subscribe", frame.Query),
-	unaryRuntimeMethod[runtimeWorkspaceQueryInput, *SkillDiscovery]("skills.discovered.list", frame.Query),
-	unaryRuntimeMethod[runtimeSkillDetailRequestInput, *SkillDetail]("skills.discovered.get", frame.Query),
-	unaryRuntimeMethod[runtimeEmptyInput, *List[ManagedSkill]]("skills.library.list", frame.Query),
+	unaryRuntimeMethod[runtimeListModelEndpointsRequestInput, *Page[ModelEndpointInvocation]]("invocations.attempts", frame.Query),
+	unaryRuntimeMethod[runtimeListModelInvocationsRequestInput, *Page[ModelInvocation]]("invocations.list", frame.Query),
+	unaryRuntimeMethod[runtimeStartRunRequestInput, *Started]("runs.start", frame.Command),
+	unaryRuntimeMethod[runtimeRespondRunRequestInput, *Responded]("runs.respond", frame.Command),
+	unaryRuntimeMethod[runtimeCancelRunRequestInput, *Cancellation]("runs.cancel", frame.Command),
+	unaryRuntimeMethod[runtimeSteerRunRequestInput, *Delivery]("runs.steer", frame.Command),
+	unaryRuntimeMethod[runtimeGetRunRequestInput, *RunDetail]("runs.get", frame.Query),
+	unaryRuntimeMethod[runtimeListRunsRequestInput, *Page[Run]]("runs.list", frame.Query),
+	unaryRuntimeMethod[runtimeListRequestsRequestInput, *Page[Request]]("requests.list", frame.Query),
+	unaryRuntimeMethod[runtimeGetRequestRequestInput, *Request]("requests.get", frame.Query),
+	unaryRuntimeMethod[runtimeOpenSetRequestInput, *AnswerSet]("requests.openSet", frame.Query),
+	unaryRuntimeMethod[runtimePreviewRequestInput, *ApprovalPreview]("requests.preview", frame.Query),
+	unaryRuntimeMethod[runtimeGetPlanRequestInput, runtimeNullable[Plan]]("plans.get", frame.Query),
+	unaryRuntimeMethod[runtimeGetItemRequestInput, *Item]("items.get", frame.Query),
+	unaryRuntimeMethod[runtimeListItemsRequestInput, *Page[Item]]("items.list", frame.Query),
+	unaryRuntimeMethod[runtimeGetItemRequestInput, *ResultRecord]("items.result", frame.Query),
+	unaryRuntimeMethod[runtimeListResultsRequestInput, *Page[ResultRecord]]("items.results", frame.Query),
+	unaryRuntimeMethod[runtimeGetInputRequestInput, *InputRecord]("inputs.get", frame.Query),
+	unaryRuntimeMethod[runtimeListInputsRequestInput, *Page[Delivery]]("inputs.list", frame.Query),
+	unaryRuntimeMethod[runtimeCreateTaskWorktreeRequestInput, *TaskWorktree]("tasks.create", frame.Command),
+	unaryRuntimeMethod[runtimeTaskWorktreeCatalogRequestInput, *TaskWorktreeCatalog]("tasks.list", frame.Query),
+	unaryRuntimeMethod[runtimeTaskWorktreeRequestInput, *WorktreeHandoff]("tasks.previewHandoff", frame.Query),
+	unaryRuntimeMethod[runtimeApplyWorktreeHandoffRequestInput, *WorktreeHandoff]("tasks.handoff", frame.Command),
+	unaryRuntimeMethod[runtimeTaskWorktreeRequestInput, struct{}]("tasks.release", frame.Command),
+	unaryRuntimeMethod[runtimeResolveWorkspaceRequestInput, *Workspace]("workspaces.resolve", frame.Query),
+	unaryRuntimeMethod[runtimeListWorkspacesRequestInput, *Page[Workspace]]("workspaces.list", frame.Query),
+	unaryRuntimeMethod[runtimeWorkspaceQueryInput, *WorkspaceCheckoutResult]("workspaces.checkout", frame.Query),
+	unaryRuntimeMethod[runtimeWorkspaceQueryInput, *List[WorkspaceFileChange]]("changes.list", frame.Query),
+	unaryRuntimeMethod[runtimeGetDiffRequestInput, *Diff]("changes.diff", frame.Query),
+	unaryRuntimeMethod[runtimeGrepRequestInput, *GrepResult]("files.search", frame.Query),
+	unaryRuntimeMethod[runtimeListFilesRequestInput, *FileListPage]("files.list", frame.Query),
+	unaryRuntimeMethod[runtimeReadFileRequestInput, *FileContent]("files.read", frame.Query),
+	streamingRuntimeMethod[runtimeRuntimeSubscribeRequestInput, *RuntimeSubscribeResponse, RuntimeEvent]("runtime.watch", frame.Query),
+	unaryRuntimeMethod[runtimeWorkspaceQueryInput, *SkillDiscovery]("skills.discover", frame.Query),
+	unaryRuntimeMethod[runtimeSkillDetailRequestInput, *SkillDetail]("skills.get", frame.Query),
+	unaryRuntimeMethod[runtimeEmptyInput, *List[ManagedSkill]]("skills.library", frame.Query),
 	unaryRuntimeMethod[runtimeSkillNameRequestInput, struct{}]("skills.library.archive", frame.Command),
 	unaryRuntimeMethod[runtimeSkillNameRequestInput, struct{}]("skills.library.restore", frame.Command),
-	unaryRuntimeMethod[runtimeWorkspaceQueryInput, *List[SkillProposal]]("skills.proposals.list", frame.Query),
+	unaryRuntimeMethod[runtimeWorkspaceQueryInput, *List[SkillProposal]]("skills.proposals", frame.Query),
 	unaryRuntimeMethod[runtimeSkillProposalRefInput, struct{}]("skills.proposals.approve", frame.Command),
 	unaryRuntimeMethod[runtimeSkillProposalRefInput, struct{}]("skills.proposals.reject", frame.Command),
-	unaryRuntimeMethod[runtimeWorkspaceQueryInput, *List[AgentDoc]]("agentDocs.list", frame.Query),
-	unaryRuntimeMethod[runtimeMCPServerRequestInput, *MCPToolExposure]("mcp.tools.exposure", frame.Query),
-	unaryRuntimeMethod[runtimeSetMCPToolExposureRequestInput, struct{}]("mcp.tools.setExposure", frame.Command),
-	unaryRuntimeMethod[runtimeEmptyInput, *List[MCPServer]]("mcp.servers.list", frame.Query),
-	unaryRuntimeMethod[runtimeMCPServerCandidateInput, struct{}]("mcp.servers.create", frame.Command),
-	unaryRuntimeMethod[runtimeUpdateMCPServerRequestInput, struct{}]("mcp.servers.update", frame.Command),
-	unaryRuntimeMethod[runtimeMCPDirectoryTargetInput, struct{}]("mcp.servers.delete", frame.Command),
-	unaryRuntimeMethod[runtimeMCPServerCandidateInput, *MCPTestResult]("mcp.servers.test", frame.Query),
-	unaryRuntimeMethod[runtimeMCPListToolsRequestInput, *List[MCPTool]]("mcp.tools.list", frame.Query),
-	unaryRuntimeMethod[runtimeMCPServerRequestInput, struct{}]("mcp.servers.reconnect", frame.Command),
-	unaryRuntimeMethod[runtimeCreateMCPAuthorizationAttemptRequestInput, *MCPAuthorizationAttemptRef]("mcp.authorizationAttempts.create", frame.Command),
-	unaryRuntimeMethod[runtimeMCPAuthorizationAttemptRefInput, *MCPAuthorizationAttempt]("mcp.authorizationAttempts.get", frame.Query),
-	unaryRuntimeMethod[runtimeOpenPluginBrowserRealmRequestInput, *PluginBrowserSession]("plugins.openBrowserRealm", frame.Command),
-	unaryRuntimeMethod[runtimeAcquirePluginComponentRequestInput, *PluginBrowserUseGrant]("plugins.acquireComponent", frame.Command),
-	unaryRuntimeMethod[runtimeClosePluginBrowserRealmRequestInput, struct{}]("plugins.closeBrowserRealm", frame.Command),
+	unaryRuntimeMethod[runtimeWorkspaceQueryInput, *List[AgentDoc]]("guidance.list", frame.Query),
+	unaryRuntimeMethod[runtimeMCPServerRequestInput, *MCPToolExposure]("mcp.exposure", frame.Query),
+	unaryRuntimeMethod[runtimeSetMCPToolExposureRequestInput, struct{}]("mcp.setExposure", frame.Command),
+	unaryRuntimeMethod[runtimeEmptyInput, *List[MCPServer]]("mcp.servers", frame.Query),
+	unaryRuntimeMethod[runtimeMCPServerCandidateInput, struct{}]("mcp.create", frame.Command),
+	unaryRuntimeMethod[runtimeUpdateMCPServerRequestInput, struct{}]("mcp.update", frame.Command),
+	unaryRuntimeMethod[runtimeMCPDirectoryTargetInput, struct{}]("mcp.delete", frame.Command),
+	unaryRuntimeMethod[runtimeMCPServerCandidateInput, *MCPTestResult]("mcp.test", frame.Query),
+	unaryRuntimeMethod[runtimeMCPListToolsRequestInput, *List[MCPTool]]("mcp.tools", frame.Query),
+	unaryRuntimeMethod[runtimeMCPServerRequestInput, struct{}]("mcp.reconnect", frame.Command),
+	unaryRuntimeMethod[runtimeCreateMCPAuthorizationAttemptRequestInput, *MCPAuthorizationAttemptRef]("mcp.authorize", frame.Command),
+	unaryRuntimeMethod[runtimeMCPAuthorizationAttemptRefInput, *MCPAuthorizationAttempt]("mcp.authorization", frame.Query),
+	unaryRuntimeMethod[runtimeOpenPluginBrowserRealmRequestInput, *PluginBrowserSession]("host.openRealm", frame.Command),
+	unaryRuntimeMethod[runtimeAcquirePluginComponentRequestInput, *PluginBrowserUseGrant]("host.acquire", frame.Command),
+	unaryRuntimeMethod[runtimeClosePluginBrowserRealmRequestInput, struct{}]("host.seal", frame.Command),
 	unaryRuntimeMethod[runtimePluginCommandRequestInput, *CallPluginRequest]("plugins.getCommand", frame.Query),
-	unaryRuntimeMethod[runtimePluginCommandRequestInput, struct{}]("plugins.retireCommand", frame.Command),
-	unaryRuntimeMethod[runtimePluginChangeNoticeInput, struct{}]("plugins.notifyChange", frame.Command),
-	unaryRuntimeMethod[runtimeReadPluginResourceRequestInput, *PluginResource]("plugins.readResource", frame.Query),
-	unaryRuntimeMethod[runtimeReadPluginLocaleRequestInput, *PluginLocaleCatalog]("plugins.readLocale", frame.Query),
-	unaryRuntimeMethod[runtimeResolvePluginPointRequestInput, *List[PluginPointBinding]]("plugins.resolvePoint", frame.Query),
-	unaryRuntimeMethod[runtimeResolvePluginRequirementsRequestInput, *List[PluginCollaborator]]("plugins.resolveRequirements", frame.Query),
-	unaryRuntimeMethod[runtimeEmptyInput, *List[PluginProviderSelection]]("plugins.listProviders", frame.Query),
-	unaryRuntimeMethod[runtimeSelectPluginProviderRequestInput, *PluginProviderSelection]("plugins.selectProvider", frame.Command),
-	unaryRuntimeMethod[runtimeEmptyInput, *List[PluginComposition]]("plugins.listCompositions", frame.Query),
-	unaryRuntimeMethod[runtimeSetPluginCompositionRequestInput, *PluginComposition]("plugins.setComposition", frame.Command),
-	unaryRuntimeMethod[runtimeResolvePluginCompositionRequestInput, *List[PluginOperationBinding]]("plugins.resolveComposition", frame.Query),
-	unaryRuntimeMethod[runtimeEmptyInput, *List[PluginBrowserRetention]]("plugins.listBrowserRetention", frame.Query),
+	unaryRuntimeMethod[runtimePluginChangeNoticeInput, struct{}]("host.invalidate", frame.Command),
+	unaryRuntimeMethod[runtimeReadPluginResourceRequestInput, *PluginResource]("plugins.asset", frame.Query),
+	unaryRuntimeMethod[runtimeReadPluginLocaleRequestInput, *PluginLocaleCatalog]("plugins.locale", frame.Query),
+	unaryRuntimeMethod[runtimeResolvePluginPointRequestInput, *List[PluginPointBinding]]("bindings.point", frame.Query),
+	unaryRuntimeMethod[runtimeResolveBindingsRequestInput, *Resolved]("bindings.resolve", frame.Query),
+	unaryRuntimeMethod[runtimeEmptyInput, *List[PluginProviderSelection]]("bindings.roles", frame.Query),
+	unaryRuntimeMethod[runtimeSelectPluginProviderRequestInput, *PluginProviderSelection]("bindings.choose", frame.Command),
+	unaryRuntimeMethod[runtimeEmptyInput, *List[PluginComposition]]("bindings.compositions", frame.Query),
+	unaryRuntimeMethod[runtimeSetPluginCompositionRequestInput, *PluginComposition]("bindings.compose", frame.Command),
+	unaryRuntimeMethod[runtimeEmptyInput, *List[PluginBrowserRetention]]("plugins.retention", frame.Query),
+	unaryRuntimeMethod[runtimeGetPluginContractRequestInput, *ContractDoc]("plugins.contract", frame.Query),
+	unaryRuntimeMethod[runtimeReleaseIDInput, *Release]("plugins.release", frame.Query),
 	unaryRuntimeMethod[runtimeEmptyInput, *List[PluginInstallation]]("plugins.list", frame.Query),
 	unaryRuntimeMethod[runtimeInstallPluginRequestInput, *PluginReleaseRef]("plugins.install", frame.Command),
 	unaryRuntimeMethod[runtimeStagePluginRequestInput, *PluginReleaseRef]("plugins.stage", frame.Command),
 	unaryRuntimeMethod[runtimePluginReleaseRefInput, *PluginReleaseRef]("plugins.select", frame.Command),
-	unaryRuntimeMethod[runtimeSetPluginReleaseTrackingRequestInput, *PluginReleaseTracking]("plugins.setReleaseTracking", frame.Command),
+	unaryRuntimeMethod[runtimeSetPluginReleaseTrackingRequestInput, *PluginReleaseTracking]("plugins.track", frame.Command),
 	unaryRuntimeMethod[runtimeConfigurePluginRequestInput, *PluginReleaseRef]("plugins.configure", frame.Command),
-	unaryRuntimeMethod[runtimeSetPluginEnablementRequestInput, *PluginEnablement]("plugins.setEnablement", frame.Command),
+	unaryRuntimeMethod[runtimeSetPluginEnablementRequestInput, *PluginEnablement]("plugins.setEnabled", frame.Command),
 	unaryRuntimeMethod[runtimePluginRequestInput, struct{}]("plugins.uninstall", frame.Command),
 	unaryRuntimeMethod[runtimeListHooksRequestInput, *HooksListResult]("hooks.list", frame.Query),
 	unaryRuntimeMethod[runtimeSetHookTrustRequestInput, struct{}]("hooks.setTrust", frame.Command),
-	unaryRuntimeMethod[runtimeSetApprovalRuleRequestInput, struct{}]("approval.setRule", frame.Command),
-	unaryRuntimeMethod[runtimeEmptyInput, *ApprovalModeResult]("approval.getMode", frame.Query),
-	unaryRuntimeMethod[runtimeGetSessionRequestInput, *SessionApprovalModeResult]("approval.getSessionMode", frame.Query),
-	unaryRuntimeMethod[runtimeSetPlanModeRequestInput, struct{}]("approval.setPlanMode", frame.Command),
-	unaryRuntimeMethod[runtimeSetApprovalModeRequestInput, *ApprovalModeResult]("approval.setMode", frame.Command),
-	unaryRuntimeMethod[runtimeListApprovalRulesRequestInput, *ListApprovalRulesResult]("approval.listRules", frame.Query),
-	unaryRuntimeMethod[runtimeForgetApprovalRuleRequestInput, struct{}]("approval.forgetRule", frame.Command),
+	unaryRuntimeMethod[runtimePutRuleRequestInput, *Rule]("rules.put", frame.Command),
+	unaryRuntimeMethod[runtimeEmptyInput, *Policy]("policy.get", frame.Query),
+	unaryRuntimeMethod[runtimeGetSessionRequestInput, *EffectiveMode]("policy.effective", frame.Query),
+	unaryRuntimeMethod[runtimeSetPlanModeRequestInput, *EffectiveMode]("policy.setPlanMode", frame.Command),
+	unaryRuntimeMethod[runtimeSetApprovalModeRequestInput, *Policy]("policy.setMode", frame.Command),
+	unaryRuntimeMethod[runtimeListRulesRequestInput, *RuleSet]("rules.list", frame.Query),
+	unaryRuntimeMethod[runtimeRemoveRuleRequestInput, *Removed]("rules.remove", frame.Command),
 	unaryRuntimeMethod[runtimeStartGoalRequestInput, *Goal]("goals.start", frame.Command),
-	unaryRuntimeMethod[runtimeUpdateGoalRequestInput, *Goal]("goals.update", frame.Command),
+	unaryRuntimeMethod[runtimeUpdateGoalRequestInput, *Goal]("goals.revise", frame.Command),
 	unaryRuntimeMethod[runtimeGoalTargetInput, struct{}]("goals.clear", frame.Command),
 	unaryRuntimeMethod[runtimeGetGoalRequestInput, runtimeNullable[Goal]]("goals.get", frame.Query),
 	unaryRuntimeMethod[runtimeGoalTargetInput, struct{}]("goals.stop", frame.Command),
@@ -121,15 +132,12 @@ var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[runtimeUpdateProviderRequestInput, *Provider]("providers.update", frame.Command),
 	unaryRuntimeMethod[runtimeTestProviderRequestInput, *ProviderTestResult]("providers.test", frame.Query),
 	unaryRuntimeMethod[runtimeListModelsRequestInput, *List[Model]]("models.list", frame.Query),
-	unaryRuntimeMethod[runtimeEmptyInput, *UtilityRole]("models.getUtilityRole", frame.Query),
-	unaryRuntimeMethod[runtimeUtilityRoleInput, *UtilityRole]("models.setUtilityRole", frame.Command),
-	unaryRuntimeMethod[runtimeEmptyInput, *EmbeddingRole]("models.getEmbeddingRole", frame.Query),
-	unaryRuntimeMethod[runtimeEmbeddingRoleInput, *EmbeddingRole]("models.setEmbeddingRole", frame.Command),
-	unaryRuntimeMethod[runtimeEmptyInput, *List[ToolSpec]]("tools.list", frame.Query),
-	unaryRuntimeMethod[runtimeInvokeToolRequestInput, interface{}]("tools.invoke", frame.Query),
-	unaryRuntimeMethod[runtimeSessionUsageRequestInput, *SessionUsage]("usage.session", frame.Query),
-	unaryRuntimeMethod[runtimeUsageSummaryRequestInput, *UsageSummary]("usage.summary", frame.Query),
-	unaryRuntimeMethod[runtimeFeedbackRequestInput, struct{}]("feedback.create", frame.Command),
+	unaryRuntimeMethod[runtimeGetModelRoleRequestInput, *RoleModel]("models.role", frame.Query),
+	unaryRuntimeMethod[runtimeRoleModelInput, *RoleModel]("models.setRole", frame.Command),
+	unaryRuntimeMethod[runtimeListToolsRequestInput, *Page[Tool]]("tools.list", frame.Query),
+	unaryRuntimeMethod[runtimeInspectToolRequestInput, *Diagnostic]("tools.inspect", frame.Query),
+	unaryRuntimeMethod[runtimeUsageReportRequestInput, *UsageReport]("usage.report", frame.Query),
+	unaryRuntimeMethod[runtimeFeedbackRequestInput, struct{}]("feedback.record", frame.Command),
 }
 
 type runtimeAcquirePluginComponentRequestInput struct {
@@ -172,10 +180,6 @@ type runtimeDeleteSessionRequestInput struct {
 	DeleteSessionRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeEmbeddingRoleInput struct {
-	EmbeddingRole
-	Meta jsontext.Value `json:"_meta,omitzero"`
-}
 type runtimeEmptyInput struct {
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
@@ -191,12 +195,12 @@ type runtimeFeedbackRequestInput struct {
 	FeedbackRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeForgetApprovalRuleRequestInput struct {
-	ForgetApprovalRuleRequest
-	Meta jsontext.Value `json:"_meta,omitzero"`
-}
 type runtimeForkSessionRequestInput struct {
 	ForkSessionRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeGetCommandRequestInput struct {
+	GetCommandRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeGetDiffRequestInput struct {
@@ -207,16 +211,32 @@ type runtimeGetGoalRequestInput struct {
 	GetGoalRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
+type runtimeGetInputRequestInput struct {
+	GetInputRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeGetItemRequestInput struct {
+	GetItemRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeGetModelRoleRequestInput struct {
+	GetModelRoleRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
 type runtimeGetPlanRequestInput struct {
 	GetPlanRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeGetPluginContractRequestInput struct {
+	GetPluginContractRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeGetProjectRequestInput struct {
 	GetProjectRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeGetRunAcceptanceRequestInput struct {
-	GetRunAcceptanceRequest
+type runtimeGetRequestRequestInput struct {
+	GetRequestRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeGetRunRequestInput struct {
@@ -243,16 +263,12 @@ type runtimeImportSessionRequestInput struct {
 	ImportSessionRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
+type runtimeInspectToolRequestInput struct {
+	InspectToolRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
 type runtimeInstallPluginRequestInput struct {
 	InstallPluginRequest
-	Meta jsontext.Value `json:"_meta,omitzero"`
-}
-type runtimeInvokeToolRequestInput struct {
-	InvokeToolRequest
-	Meta jsontext.Value `json:"_meta,omitzero"`
-}
-type runtimeListApprovalRulesRequestInput struct {
-	ListApprovalRulesRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeListFilesRequestInput struct {
@@ -263,8 +279,8 @@ type runtimeListHooksRequestInput struct {
 	ListHooksRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeListInterruptsRequestInput struct {
-	ListInterruptsRequest
+type runtimeListInputsRequestInput struct {
+	ListInputsRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeListItemsRequestInput struct {
@@ -287,6 +303,18 @@ type runtimeListProjectsRequestInput struct {
 	ListProjectsRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
+type runtimeListRequestsRequestInput struct {
+	ListRequestsRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeListResultsRequestInput struct {
+	ListResultsRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeListRulesRequestInput struct {
+	ListRulesRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
 type runtimeListRunsRequestInput struct {
 	ListRunsRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
@@ -297,6 +325,14 @@ type runtimeListSessionTrajectoryRequestInput struct {
 }
 type runtimeListSessionsRequestInput struct {
 	ListSessionsRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeListToolsRequestInput struct {
+	ListToolsRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeListWorkspacesRequestInput struct {
+	ListWorkspacesRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeMCPAuthorizationAttemptRefInput struct {
@@ -323,6 +359,10 @@ type runtimeOpenPluginBrowserRealmRequestInput struct {
 	OpenPluginBrowserRealmRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
+type runtimeOpenSetRequestInput struct {
+	OpenSetRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
 type runtimePluginChangeNoticeInput struct {
 	PluginChangeNotice
 	Meta jsontext.Value `json:"_meta,omitzero"`
@@ -339,8 +379,16 @@ type runtimePluginRequestInput struct {
 	PluginRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
+type runtimePreviewRequestInput struct {
+	PreviewRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
 type runtimePreviewSessionForkRequestInput struct {
 	PreviewSessionForkRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimePutRuleRequestInput struct {
+	PutRuleRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeReadFileRequestInput struct {
@@ -359,24 +407,36 @@ type runtimeReadSessionShellRequestInput struct {
 	ReadSessionShellRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeResolvePluginCompositionRequestInput struct {
-	ResolvePluginCompositionRequest
+type runtimeReleaseIDInput struct {
+	ReleaseID
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeRemoveRuleRequestInput struct {
+	RemoveRuleRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeResolveBindingsRequestInput struct {
+	ResolveBindingsRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeResolvePluginPointRequestInput struct {
 	ResolvePluginPointRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeResolvePluginRequirementsRequestInput struct {
-	ResolvePluginRequirementsRequest
-	Meta jsontext.Value `json:"_meta,omitzero"`
-}
 type runtimeResolveWorkspaceRequestInput struct {
 	ResolveWorkspaceRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeResumeRunRequestInput struct {
-	ResumeRunRequest
+type runtimeRespondRunRequestInput struct {
+	RespondRunRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeRetireCommandRequestInput struct {
+	RetireCommandRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
+type runtimeRoleModelInput struct {
+	RoleModel
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeRollbackSessionRequestInput struct {
@@ -395,16 +455,12 @@ type runtimeSessionShellRequestInput struct {
 	SessionShellRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeSessionUsageRequestInput struct {
-	SessionUsageRequest
-	Meta jsontext.Value `json:"_meta,omitzero"`
-}
 type runtimeSetApprovalModeRequestInput struct {
 	SetApprovalModeRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeSetApprovalRuleRequestInput struct {
-	SetApprovalRuleRequest
+type runtimeSetFavoriteRequestInput struct {
+	SetFavoriteRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeSetHookTrustRequestInput struct {
@@ -435,6 +491,10 @@ type runtimeSetProjectBackgroundPolicyRequestInput struct {
 	SetProjectBackgroundPolicyRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
+type runtimeSetSessionDefaultsRequestInput struct {
+	SetSessionDefaultsRequest
+	Meta jsontext.Value `json:"_meta,omitzero"`
+}
 type runtimeSkillDetailRequestInput struct {
 	SkillDetailRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
@@ -461,10 +521,6 @@ type runtimeStartRunRequestInput struct {
 }
 type runtimeSteerRunRequestInput struct {
 	SteerRunRequest
-	Meta jsontext.Value `json:"_meta,omitzero"`
-}
-type runtimeSubscribeRunRequestInput struct {
-	SubscribeRunRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeTaskWorktreeCatalogRequestInput struct {
@@ -499,12 +555,12 @@ type runtimeUpdateSessionRequestInput struct {
 	UpdateSessionRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeUsageSummaryRequestInput struct {
-	UsageSummaryRequest
+type runtimeUsageReportRequestInput struct {
+	UsageReportRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
-type runtimeUtilityRoleInput struct {
-	UtilityRole
+type runtimeWatchSessionRequestInput struct {
+	WatchSessionRequest
 	Meta jsontext.Value `json:"_meta,omitzero"`
 }
 type runtimeWorkspaceQueryInput struct {

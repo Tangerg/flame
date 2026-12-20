@@ -10,12 +10,13 @@ import (
 var ErrVersionControlUnavailable = errors.New("version control unavailable")
 
 type Workspace struct {
+	ID             string
 	Path           string
 	RepositoryRoot string
-	Availability   protocol.WorkspaceAvailability
+	State          protocol.WorkspaceState
 }
 
-func (w Workspace) IsAvailable() bool { return w.Availability == protocol.WorkspaceAvailable }
+func (w Workspace) IsAvailable() bool { return w.State == protocol.WorkspaceReady }
 
 type Summary struct {
 	Workspace  Workspace

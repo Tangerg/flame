@@ -3,16 +3,13 @@ package protocol
 import (
 	"maps"
 	"slices"
-
-	"github.com/Tangerg/flame/sdk/go/runevent"
 )
 
 // There is deliberately no list of renderable event types: a client that cannot
 // follow the authoritative stream cannot be served a shortened one.
 type ClientCapabilities struct {
-	Features                map[string]FeaturePreference `json:"features,omitempty"`
-	InterruptTypes          []InterruptType              `json:"interruptTypes,omitempty"`
-	ExcludedEphemeralEvents []SuppressibleRunEventType   `json:"excludedEphemeralEvents,omitempty"`
+	Features       map[string]FeaturePreference `json:"features,omitempty"`
+	InterruptTypes []InterruptType              `json:"interruptTypes,omitempty"`
 }
 
 func (c *ClientCapabilities) Clone() *ClientCapabilities {
@@ -22,20 +19,7 @@ func (c *ClientCapabilities) Clone() *ClientCapabilities {
 	cloned := *c
 	cloned.Features = maps.Clone(c.Features)
 	cloned.InterruptTypes = slices.Clone(c.InterruptTypes)
-	cloned.ExcludedEphemeralEvents = slices.Clone(c.ExcludedEphemeralEvents)
 	return &cloned
-}
-
-type SuppressibleRunEventType string
-
-func (SuppressibleRunEventType) wireEnumValues() []string {
-	var values []string
-	for _, kind := range runevent.Kinds() {
-		if reliability, _ := kind.Reliability(); reliability == runevent.Ephemeral {
-			values = append(values, string(kind))
-		}
-	}
-	return values
 }
 
 type FeaturePreference struct {
@@ -43,7 +27,7 @@ type FeaturePreference struct {
 }
 
 type ServerCapabilities struct {
-	RunEvents        []runevent.Kind              `json:"runEvents"`
+	Scope            string                       `json:"scope"`
 	RuntimeTopics    []RuntimeTopic               `json:"runtimeTopics"`
 	StreamingMethods []string                     `json:"streamingMethods"`
 	Features         map[string]FeatureCapability `json:"features"`
@@ -84,11 +68,14 @@ func MissingFeatureRequirements(
 }
 
 type RuntimeLimits struct {
-	MaxConcurrentRuns *int `json:"maxConcurrentRuns,omitzero"`
-	// A client must not invent this window: retrying after it expires may execute the
-	// command again.
-	Idempotency              IdempotencyLimits             `json:"idempotency"`
-	RunReplay                RunReplayLimits               `json:"runReplay"`
+	WaitMs            int               `json:"waitMs"`
+	RequestBytes      int               `json:"requestBytes"`
+	UploadBytes       map[string]string `json:"uploadBytes"`
+	StagingMs         int64             `json:"stagingMs"`
+	ArchiveBytes      string            `json:"archiveBytes"`
+	MaxConcurrentRuns *int              `json:"maxConcurrentRuns,omitzero"`
+	// After this window the key stays occupied but the reply may be gone.
+	ReceiptMs                int64                         `json:"receiptMs"`
 	MCPAuthorizationAttempts MCPAuthorizationAttemptLimits `json:"mcpAuthorizationAttempts"`
 	RuntimeSubscription      SubscriptionLimits            `json:"runtimeSubscription"`
 }
@@ -100,19 +87,6 @@ type IdempotencyLimits struct {
 
 type MCPAuthorizationAttemptLimits struct {
 	RetentionSeconds int `json:"retentionSeconds"`
-}
-
-//flame:enum
-type RunReplayScope string
-
-const (
-	ReplayScopeRuntimeInstanceRootSegment RunReplayScope = "runtimeInstanceRootSegment"
-)
-
-type RunReplayLimits struct {
-	Scope     RunReplayScope `json:"scope"`
-	MaxEvents int            `json:"maxEvents"`
-	MaxBytes  int            `json:"maxBytes"`
 }
 
 type SubscriptionLimits struct {

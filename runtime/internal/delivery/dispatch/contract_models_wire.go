@@ -1,14 +1,12 @@
 package dispatch
 
 import (
-	"reflect"
-
 	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func registerProviderUnions(s *Shapes) {
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.ProviderConfigChange](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.ProviderConfigSet), Required: []string{"value"}},
@@ -44,18 +42,9 @@ func modelUsageMapIdentities(field string) []FieldConstraint {
 }
 
 func registerUsageValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.UsageBucket](),
-		Constraints: []FieldConstraint{
-			{Field: "key", Kind: ConstraintNonEmpty},
-		},
-	})
-	nonNegative[protocol.UsageSummary](s, "sessions", "runs")
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SessionUsageRequest](), Constraints: requiredResourceIdentity("sessionId")})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.UsageSummaryRequest](),
-		Constraints: []FieldConstraint{{Field: "sinceDays", Kind: ConstraintPositive}},
-	})
+	nonNegative[protocol.UsageReport](s, "sessions", "runs")
+	nonNegative[protocol.UsageBucket](s, "callCount")
+	nonNegative[protocol.UsageCoverage](s, "possible", "settled", "failed", "unknown", "reported", "missing", "priced", "estimated", "unpriced")
 }
 
 func registerProviderValues(s *Shapes) {
@@ -84,18 +73,14 @@ func registerModelValues(s *Shapes) {
 		"aboveInputTokens", "inputUsdPerMillionTokens", "outputUsdPerMillionTokens",
 		"cacheReadUsdPerMillionTokens", "cacheWriteUsdPerMillionTokens",
 	)
-	for _, roleType := range []reflect.Type{
-		typeOf[protocol.UtilityRole](),
-		typeOf[protocol.EmbeddingRole](),
-	} {
-		s.valueConstraint(FieldConstraintSpec{
-			GoType: roleType,
-			Constraints: append(
-				boundedIdentity("provider", model.MaximumProviderIdentityCharacters),
-				boundedIdentity("model", model.MaximumModelIdentityCharacters)...,
-			),
-		})
-	}
+	nonEmpty[protocol.RoleModel](s, "version")
+	s.valueConstraint(FieldConstraintSpec{
+		GoType: typeOf[protocol.ModelChoice](),
+		Constraints: append(
+			boundedIdentity("provider", model.MaximumProviderIdentityCharacters),
+			boundedIdentity("model", model.MaximumModelIdentityCharacters)...,
+		),
+	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.ListModelsRequest](),
 		Constraints: boundedIdentity("provider", model.MaximumProviderIdentityCharacters),

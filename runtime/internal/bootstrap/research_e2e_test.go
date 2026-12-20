@@ -33,8 +33,8 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	}) {
 		t.Fatal("the installed research package did not admit its workspace inbox")
 	}
-	context := func(title, key string) *protocol.Session {
-		return study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: title, ProjectID: study.project}, key).(*protocol.Session)
+	context := func(title, key string) *protocol.SessionInfo {
+		return study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: title, ProjectID: study.project}, key).(*protocol.SessionInfo)
 	}
 	started := context("Research", "research-session")
 	const old = "Overview\fLimit 30\nIndependent metric 12\f"
@@ -167,10 +167,10 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	study.provider.toolName.Store(tools[slices.IndexFunc(tools, workTool)].ModelName)
 	readThroughSession := func(project, task string) string {
 		t.Helper()
-		session := study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{ProjectID: project, Title: task}, "session-"+task).(*protocol.Session)
+		session := study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{ProjectID: project, Title: task}, "session-"+task).(*protocol.SessionInfo)
 		run := study.runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: task}},
-		}, protocol.CallMetadata{IdempotencyKey: "run-" + task, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+			Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: task}},
+		}, protocol.CallMetadata{IdempotencyKey: "run-" + task})
 		if run.Failure != nil {
 			t.Fatal(run.Failure)
 		}
@@ -179,9 +179,9 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		started := run.Value.(*protocol.StartRunResponse)
-		finished := study.runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		started := run.Value.(*protocol.Started)
+		finished := study.runtime.must(delivery.RunsGet, getRunRequest(t, study.runtime.api, started.RunID), "").(*protocol.RunDetail).Run
+		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("read research work did not complete: %+v", finished.Outcome)
 		}
 		study.provider.mu.Lock()

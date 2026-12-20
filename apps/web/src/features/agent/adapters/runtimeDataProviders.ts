@@ -13,7 +13,6 @@ import {
   APPROVAL_RULES_KEY,
   SESSION_APPROVAL_MODE_KEY,
   type ApprovalRulesQuery,
-  type ApprovalRuleSummary,
   type SessionApprovalModeQuery,
 } from "@/features/agent/application/approvalPolicyQueries";
 import {
@@ -48,7 +47,8 @@ export function registerAgentDataProviders(
       const generation = connectionGeneration();
       if (!generation) throw new GenerationRetiredError("pending_inputs_read");
       const pending = await runtimeClient().interrupts.list(undefined, signal).autoPagingToArray();
-      if (connectionGeneration() !== generation) throw new GenerationRetiredError("pending_inputs_read");
+      if (connectionGeneration() !== generation)
+        throw new GenerationRetiredError("pending_inputs_read");
       return {
         generation,
         items: pending.flatMap(({ sessionId, rootRunId, interrupts }) =>
@@ -84,18 +84,18 @@ export function registerApprovalPolicyDataProviders(
 ): void {
   async function readPolicy<T>(
     generation: RuntimeConnectionGeneration,
-    read: (approval: FlameClient["approval"]) => Promise<T>,
+    read: (client: FlameClient) => Promise<T>,
   ): Promise<T> {
     if (connectionGeneration() !== generation) throw new GenerationRetiredError("approval_read");
-    const value = await read(runtimeClient().approval);
+    const value = await read(runtimeClient());
     if (connectionGeneration() !== generation) throw new GenerationRetiredError("approval_read");
     return value;
   }
   ctx.add(DATA_PROVIDER, {
     key: APPROVAL_MODE_KEY,
     fetcher: (params, signal) =>
-      readPolicy(requiredParams<RuntimeConnectionGeneration>(APPROVAL_MODE_KEY, params), (approval) =>
-        approval.getMode(signal),
+      readPolicy(requiredParams<RuntimeConnectionGeneration>(APPROVAL_MODE_KEY, params), (client) =>
+        client.approval.getMode(signal),
       ),
   });
   ctx.add(DATA_PROVIDER, {
@@ -105,8 +105,8 @@ export function registerApprovalPolicyDataProviders(
         SESSION_APPROVAL_MODE_KEY,
         params,
       );
-      return readPolicy(generation, (approval) =>
-        approval.getSessionMode(asSessionId(sessionId), signal),
+      return readPolicy(generation, (client) =>
+        client.approval.getSessionMode(asSessionId(sessionId), signal),
       );
     },
   });
@@ -114,20 +114,9 @@ export function registerApprovalPolicyDataProviders(
     key: APPROVAL_RULES_KEY,
     fetcher: async (params, signal) => {
       const query = requiredParams<ApprovalRulesQuery>(APPROVAL_RULES_KEY, params);
-      return (
-        await readPolicy(query.generation, (approval) =>
-          approval.listRules(query.sessionId ? asSessionId(query.sessionId) : undefined, signal),
-        )
-      ).rules.map((rule): ApprovalRuleSummary => ({
-        id: rule.id,
-        scope: rule.scope,
-        tool: { ...rule.tool },
-        modelName: rule.modelName,
-        stale: rule.stale,
-        subject: rule.subject,
-        dir: rule.dir,
-        decision: rule.decision,
-      }));
+      return readPolicy(query.generation, (client) =>
+        client.rules.list({ sessionId: query.sessionId }, signal).autoPagingToArray(),
+      );
     },
   });
 }

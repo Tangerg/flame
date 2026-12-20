@@ -81,7 +81,7 @@
         {
           "id": "read",
           "title": "Read report",
-          "method": "flame.usage-reports/get.v1",
+          "method": "flame.usage-reports/get.v2",
           "target": "row",
           "input": {
             "id": {

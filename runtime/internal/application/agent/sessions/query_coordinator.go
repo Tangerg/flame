@@ -2,8 +2,9 @@ package sessions
 
 import (
 	"context"
-	"errors"
+
 	"fmt"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,7 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
@@ -21,47 +22,44 @@ import (
 )
 
 const (
-	itemPageNamespace      = "items"
-	runPageNamespace       = "runs"
-	interruptPageNamespace = "interrupts"
+	runPageNamespace     = "runs"
+	requestPageNamespace = "requests"
 )
 
 const (
-	itemPageLimit            = 200
-	runPageLimit             = 100
-	interruptPageLimit       = 100
 	modelInvocationPageLimit = 100
 	trajectoryPageLimit      = 100
 )
 
 type queryTranscriptReader interface {
 	Item(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error)
-	WalkSessionItems(ctx context.Context, sessionID identity.SessionID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
-	WalkRunItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
-	WalkRunTreeItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
-	WalkToolResults(ctx context.Context, ref tool.Ref, includeDescendants bool, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
+	WalkItems(context.Context, ItemFilter, ItemPosition, int, func(ItemRecord) (bool, error)) error
 }
 
 type queryPlanReader interface {
-	State(ctx context.Context, sessionID identity.SessionID) (plan.Current, error)
+	Version(ctx context.Context, sessionID identity.SessionID, revision uint64) (plan.Current, error)
 }
 
 type querySessionReader interface {
+	Get(context.Context, identity.SessionID) (session.Session, error)
+	HistoryID(context.Context, identity.SessionID) (string, error)
 	PageTrajectory(context.Context, identity.SessionID, bool, *TrajectoryPosition, int) ([]TrajectoryEntry, bool, error)
 	Exists(ctx context.Context, sessionID identity.SessionID) (bool, error)
 }
 
 type QueryInterruptReader interface {
-	ListPage(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID, after *run.PageAnchor, limit int) ([]runs.Pending, error)
+	Get(context.Context, identity.RunID) (runs.Pending, bool, error)
+	RequestIndex(context.Context, RequestFilter, *RequestPosition, int) ([]RequestPosition, error)
 }
 
 type queryRunReader interface {
 	Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error)
-	RunsForItems(ctx context.Context, items []transcript.Item) ([]run.Run, error)
-	PageRuns(ctx context.Context, sessionID identity.SessionID, statuses []run.State, includeDescendants bool, before *run.PageAnchor, limit int) ([]run.Run, error)
+	RunDetail(ctx context.Context, id identity.RunID) (RunDetail, error)
+	PageRuns(ctx context.Context, filter RunPageFilter, before *run.PageAnchor, limit int) ([]RunRecord, error)
 }
 
 type QueryCoordinator struct {
+	material         MaterialReader
 	readSnapshot     func(context.Context, func(context.Context) error) error
 	modelInvocations queryModelInvocationReader
 	transcript       queryTranscriptReader
@@ -72,6 +70,7 @@ type QueryCoordinator struct {
 }
 
 type QueryDependencies struct {
+	Material         MaterialReader
 	ReadSnapshot     func(context.Context, func(context.Context) error) error
 	ModelInvocations queryModelInvocationReader
 	Transcript       queryTranscriptReader
@@ -93,6 +92,7 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		{"Plan reader", deps.Plan},
 		{"model invocation reader", deps.ModelInvocations},
 		{"snapshot read", deps.ReadSnapshot},
+		{"session views", deps.Material},
 	}
 	for _, required := range required {
 		if lo.IsNil(required.value) {
@@ -101,6 +101,7 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 	}
 	return &QueryCoordinator{
 		readSnapshot:     deps.ReadSnapshot,
+		material:         deps.Material,
 		transcript:       deps.Transcript,
 		modelInvocations: deps.ModelInvocations,
 		interrupts:       deps.Interrupts,
@@ -110,175 +111,25 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 	}, nil
 }
 
-type ItemPage struct {
-	Items      []transcript.Item
-	NextCursor string
-	Runs       []run.Run
-}
-
-type itemScopeKind uint8
-
-const (
-	sessionItemScope itemScopeKind = iota + 1
-	runItemScope
-	toolResultScope
-)
-
-var errInvalidItemScope = errors.New("sessions: item query scope is invalid")
-
-type ItemScope struct {
-	kind               itemScopeKind
-	sessionID          identity.SessionID
-	run                RunQuery
-	tool               tool.Ref
-	includeDescendants bool
-}
-
 type RunQuery struct {
 	ID            identity.RunID
 	AllowChildRun bool
 }
 
-func Items(sessionID identity.SessionID) ItemScope {
-	return ItemScope{kind: sessionItemScope, sessionID: sessionID}
-}
-
-func RunItems(query RunQuery, includeDescendants bool) ItemScope {
-	return ItemScope{kind: runItemScope, run: query, includeDescendants: includeDescendants}
-}
-
-func ToolResults(ref tool.Ref, includeDescendants bool) ItemScope {
-	return ItemScope{kind: toolResultScope, tool: ref, includeDescendants: includeDescendants}
-}
-
-func (c *QueryCoordinator) ListItemPage(ctx context.Context, scope ItemScope, order transcript.SequenceOrder, cursor string, window ItemWindow) (ItemPage, error) {
-	if err := order.Validate(); err != nil {
-		return ItemPage{}, err
-	}
-	filters, err := scope.cursorFilters(order)
-	if err != nil {
-		return ItemPage{}, err
-	}
-	anchor, err := pagination.Decode(cursor, itemPageNamespace, filters)
-	if err != nil {
-		return ItemPage{}, err
-	}
-	fromSequence, err := sequenceAnchor(anchor)
-	if err != nil {
-		return ItemPage{}, err
-	}
-	var result ItemPage
-	err = c.readSnapshot(ctx, func(ctx context.Context) error {
-		if requireScopeErr := c.requireScope(ctx, scope); requireScopeErr != nil {
-			return requireScopeErr
-		}
-
-		page, err := window.read(scope, order, false, func(limit int, visit transcript.ItemVisitor) error {
-			return c.walkScope(ctx, scope, order, fromSequence, limit, visit)
-		})
-		if err != nil {
-			return err
-		}
-
-		runs, err := c.runs.RunsForItems(ctx, page.Items)
-		if err != nil {
-			return err
-		}
-		page.Runs = runs
-		result = page
-		return nil
-	})
-	if err != nil {
-		return ItemPage{}, err
-	}
-	return result, nil
-}
-
-func (c *QueryCoordinator) PlanState(ctx context.Context, sessionID identity.SessionID) (plan.Current, error) {
+func (c *QueryCoordinator) PlanState(ctx context.Context, sessionID identity.SessionID, historyID string, revision uint64) (plan.Current, error) {
 	var state plan.Current
 	err := c.readSnapshot(ctx, func(ctx context.Context) error {
-		if err := c.requireSession(ctx, sessionID); err != nil {
+		current, err := c.sessions.HistoryID(ctx, sessionID)
+		if err != nil {
 			return err
 		}
-		var err error
-		state, err = c.plan.State(ctx, sessionID)
+		if current != historyID {
+			return ErrHistoryChanged
+		}
+		state, err = c.plan.Version(ctx, sessionID, revision)
 		return err
 	})
 	return state, err
-}
-
-func (c *QueryCoordinator) requireSession(ctx context.Context, sessionID identity.SessionID) error {
-	found, err := c.sessions.Exists(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return session.ErrNotFound
-	}
-	return nil
-}
-
-func (c *QueryCoordinator) requireScope(ctx context.Context, scope ItemScope) error {
-	switch scope.kind {
-	case runItemScope:
-		_, err := c.Run(ctx, scope.run)
-		return err
-	case sessionItemScope:
-		return c.requireSession(ctx, scope.sessionID)
-	case toolResultScope:
-		return nil
-	default:
-		return errInvalidItemScope
-	}
-}
-
-func (c *QueryCoordinator) walkScope(ctx context.Context, scope ItemScope, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
-	switch scope.kind {
-	case runItemScope:
-		if scope.includeDescendants {
-			return c.transcript.WalkRunTreeItems(ctx, scope.run.ID, order, fromSequence, limit, visit)
-		}
-		return c.transcript.WalkRunItems(ctx, scope.run.ID, order, fromSequence, limit, visit)
-	case sessionItemScope:
-		return c.transcript.WalkSessionItems(ctx, scope.sessionID, order, fromSequence, limit, visit)
-	case toolResultScope:
-		return c.transcript.WalkToolResults(ctx, scope.tool, scope.includeDescendants, order, fromSequence, limit, visit)
-	default:
-		return errInvalidItemScope
-	}
-}
-
-func (i ItemScope) cursorFilters(order transcript.SequenceOrder) ([]string, error) {
-	switch i.kind {
-	case sessionItemScope:
-		if err := i.sessionID.Validate(); err != nil {
-			return nil, fmt.Errorf("%w: %w", errInvalidItemScope, err)
-		}
-		return []string{i.sessionID.String(), "", strconv.FormatBool(false), order.String()}, nil
-	case runItemScope:
-		if err := i.run.ID.Validate(); err != nil {
-			return nil, fmt.Errorf("%w: %w", errInvalidItemScope, err)
-		}
-		return []string{"", i.run.ID.String(), strconv.FormatBool(i.includeDescendants), order.String()}, nil
-	case toolResultScope:
-		if err := i.tool.Validate(); err != nil {
-			return nil, fmt.Errorf("%w: %w", errInvalidItemScope, err)
-		}
-		return []string{"tool", i.tool.String(), strconv.FormatBool(i.includeDescendants), order.String()}, nil
-	default:
-		return nil, errInvalidItemScope
-	}
-}
-
-func sequenceAnchor(anchor []string) (int64, error) {
-	if len(anchor) == 0 {
-		return 0, nil
-	}
-	sequence, err := strconv.ParseInt(anchor[0], 10, 64)
-	if err != nil || len(anchor) != 1 || sequence <= 0 {
-		return 0, pagination.ErrInvalidCursor
-	}
-	return sequence, nil
 }
 
 func (c *QueryCoordinator) Run(ctx context.Context, query RunQuery) (run.Run, error) {
@@ -295,43 +146,77 @@ func (c *QueryCoordinator) Run(ctx context.Context, query RunQuery) (run.Run, er
 }
 
 type RunPageFilter struct {
-	SessionID          identity.SessionID
-	Statuses           []run.State
-	IncludeDescendants bool
+	SessionID       identity.SessionID
+	HistoryID       string
+	RootRunID       identity.RunID
+	ParentRunID     identity.RunID
+	Statuses        []run.State
+	IncludeChildren bool
 }
 
-func (c *QueryCoordinator) ListRunPage(ctx context.Context, filter RunPageFilter, cursor string, limit pagination.RequestedLimit) (pagination.Page[run.Run], error) {
+type RunRecord struct {
+	run.Run
+	Background     *project.BackgroundSource
+	HistoryID      string
+	OpeningItemID  identity.ItemID
+	TaskLabel      string
+	RequestVersion string
+	RequiredCount  int
+}
+
+type RunDetail struct {
+	RunRecord
+	CallsUsed int64
+	CallLimit int64
+}
+
+func (c *QueryCoordinator) RunDetail(ctx context.Context, query RunQuery, sessionID identity.SessionID, historyID string) (RunDetail, error) {
+	value, err := c.runs.RunDetail(ctx, query.ID)
+	switch {
+	case err != nil:
+		return RunDetail{}, err
+	case value.SessionID() != sessionID:
+		return RunDetail{}, runs.ErrRunNotFound
+	case value.HistoryID != historyID:
+		return RunDetail{}, ErrHistoryChanged
+	case value.Lineage().IsChild() && !query.AllowChildRun:
+		return RunDetail{}, runs.ErrChildRunNotAllowed
+	}
+	return value, nil
+}
+
+func (c *QueryCoordinator) ListRunPage(ctx context.Context, filter RunPageFilter, cursor string, size int) (pagination.Page[RunRecord], error) {
 	filter.Statuses = normalizeStatuses(filter.Statuses)
 	if err := filter.validate(); err != nil {
-		return pagination.Page[run.Run]{}, err
+		return pagination.Page[RunRecord]{}, err
 	}
-	filters := []string{
-		filter.SessionID.String(),
-		statusFilter(filter.Statuses),
-		strconv.FormatBool(filter.IncludeDescendants),
-	}
-	before, err := runPageAnchor(cursor, runPageNamespace, filters)
-	if err != nil {
-		return pagination.Page[run.Run]{}, err
-	}
-	size, err := limit.Resolve(runPageLimit)
-	if err != nil {
-		return pagination.Page[run.Run]{}, err
-	}
-	rows, err := c.runs.PageRuns(
-		ctx,
-		filter.SessionID,
-		filter.Statuses,
-		filter.IncludeDescendants,
-		before,
-		size+1,
-	)
-	if err != nil {
-		return pagination.Page[run.Run]{}, err
-	}
-	return pagination.PageOf(rows, size, runPageNamespace, filters, func(run run.Run) []string {
-		return []string{strconv.FormatInt(run.CreatedAt().UnixNano(), 10), run.ID().String()}
+	var result pagination.Page[RunRecord]
+	err := c.readSnapshot(ctx, func(ctx context.Context) error {
+		if !filter.SessionID.IsZero() {
+			current, err := c.sessions.HistoryID(ctx, filter.SessionID)
+			if err != nil {
+				return err
+			}
+			if filter.HistoryID != "" && current != filter.HistoryID {
+				return ErrHistoryChanged
+			}
+			filter.HistoryID = current
+		}
+		filters := []string{filter.SessionID.String(), filter.HistoryID, filter.RootRunID.String(), filter.ParentRunID.String(), statusFilter(filter.Statuses), strconv.FormatBool(filter.IncludeChildren)}
+		before, err := runPageAnchor(cursor, runPageNamespace, filters)
+		if err != nil {
+			return err
+		}
+		rows, err := c.runs.PageRuns(ctx, filter, before, size+1)
+		if err != nil {
+			return err
+		}
+		result, err = pagination.PageOf(rows, size, runPageNamespace, filters, func(record RunRecord) []string {
+			return []string{strconv.FormatInt(record.CreatedAt().UnixNano(), 10), record.ID().String()}
+		})
+		return err
 	})
+	return result, err
 }
 
 func (f RunPageFilter) validate() error {
@@ -358,89 +243,6 @@ func statusFilter(statuses []run.State) string {
 		names = append(names, string(status))
 	}
 	return strings.Join(names, ",")
-}
-
-func (c *QueryCoordinator) answerableInterruptSet(ctx context.Context, pending runs.Pending, caller run.Capabilities) (InterruptSet, error) {
-	root, found, err := c.runs.Run(ctx, pending.Root().RunID)
-	if err != nil {
-		return InterruptSet{}, err
-	}
-	if !found {
-		return InterruptSet{}, fmt.Errorf("sessions: pending set %q has no root Run", pending.Root().RunID)
-	}
-	if gap := root.Capabilities().MissingFrom(caller); !gap.IsEmpty() {
-		return InterruptSet{}, fmt.Errorf("sessions: run %q: %w", pending.Root().RunID, &run.InsufficientCapabilitiesError{Missing: gap})
-	}
-	set, err := c.interruptSet(ctx, pending)
-	if err != nil {
-		return InterruptSet{}, err
-	}
-	set.SessionID = root.SessionID()
-	return set, nil
-}
-
-func (c *QueryCoordinator) ListPendingInterruptPage(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID, caller run.Capabilities, cursor string, limit pagination.RequestedLimit) (pagination.Page[InterruptSet], error) {
-	caller = caller.Clone()
-	if err := caller.Validate(); err != nil {
-		return pagination.Page[InterruptSet]{}, fmt.Errorf("sessions: query interrupts page caller capabilities: %w", err)
-	}
-	filters := []string{sessionID.String(), rootRunID.String()}
-	after, err := runPageAnchor(cursor, interruptPageNamespace, filters)
-	if err != nil {
-		return pagination.Page[InterruptSet]{}, err
-	}
-	size, err := limit.Resolve(interruptPageLimit)
-	if err != nil {
-		return pagination.Page[InterruptSet]{}, err
-	}
-	var result pagination.Page[InterruptSet]
-	err = c.readSnapshot(ctx, func(ctx context.Context) error {
-		if requireRootErr := c.requireRoot(ctx, rootRunID); requireRootErr != nil {
-			return requireRootErr
-		}
-		rows, err := c.interrupts.ListPage(ctx, sessionID, rootRunID, after, size+1)
-		if err != nil {
-			return err
-		}
-		page, err := pagination.PageOf(rows, size, interruptPageNamespace, filters, func(pending runs.Pending) []string {
-			return []string{strconv.FormatInt(pending.CreatedAt.UnixNano(), 10), pending.Root().RunID.String()}
-		})
-		if err != nil {
-			return err
-		}
-		sets := make([]InterruptSet, 0, len(page.Rows))
-		for _, pending := range page.Rows {
-			set, err := c.answerableInterruptSet(ctx, pending, caller)
-			if err != nil {
-				return err
-			}
-			sets = append(sets, set)
-		}
-		result = pagination.Page[InterruptSet]{Rows: sets, NextCursor: page.NextCursor}
-		return nil
-	})
-	if err != nil {
-		return pagination.Page[InterruptSet]{}, err
-	}
-	return result, nil
-}
-
-func (c *QueryCoordinator) interruptSet(ctx context.Context, pending runs.Pending) (InterruptSet, error) {
-	itemsByID := make(map[identity.ItemID]transcript.Item, len(pending.Interrupts))
-	for _, open := range pending.Interrupts {
-		item, found, err := c.transcript.Item(ctx, open.ItemID)
-		if err != nil {
-			return InterruptSet{}, err
-		}
-		if found {
-			itemsByID[open.ItemID] = item
-		}
-	}
-	interrupts, err := pending.ProjectInterrupts(itemsByID)
-	if err != nil {
-		return InterruptSet{}, fmt.Errorf("sessions: pending set %q: %w", pending.Root().RunID, err)
-	}
-	return InterruptSet{Pending: pending, Interrupts: interrupts}, nil
 }
 
 func (c *QueryCoordinator) requireRoot(ctx context.Context, runID identity.RunID) error {

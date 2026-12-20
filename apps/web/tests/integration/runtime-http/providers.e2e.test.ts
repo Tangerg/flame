@@ -28,7 +28,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     });
   });
 
-  it("keeps working models selectable when another configured catalog fails, then recovers on refresh", async ({ signal }) => {
+  it("keeps working models selectable when another configured catalog fails, then recovers on refresh", async ({
+    signal,
+  }) => {
     const client = fixture.client;
     const compatible = "openai-compatible";
     catalogFailure = signal;
@@ -49,7 +51,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
   it("applies provider credentials and model roles through the live resolvers", async () => {
     const providerId = "openai-compatible";
     await expect(fixture.client.providers.list()).resolves.toMatchObject({
-      data: expect.arrayContaining([
+      items: expect.arrayContaining([
         expect.objectContaining({
           id: providerId,
           requiresBaseUrl: true,
@@ -57,7 +59,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       ]),
     });
     await expect(fixture.client.models.list(providerId)).resolves.toMatchObject({
-      data: [expect.objectContaining({ id: "e2e-model", provider: providerId })],
+      items: [expect.objectContaining({ id: "e2e-model", provider: providerId })],
     });
     await expect(fixture.client.providers.test(providerId)).resolves.toEqual({
       outcome: "reachable",
@@ -98,42 +100,40 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       outcome: "reachable",
     });
 
-    await expect(
-      fixture.client.models.setUtilityRole({ provider: providerId, model: "e2e-model" }),
-    ).resolves.toEqual({ provider: providerId, model: "e2e-model" });
-    await expect(fixture.client.models.getUtilityRole()).resolves.toEqual({
-      provider: providerId,
-      model: "e2e-model",
-    });
-    await expect(
-      fixture.client.models.setEmbeddingRole({ provider: providerId, model: "e2e-model" }),
-    ).rejects.toSatisfy(
-      (error: unknown) => error instanceof RpcError && error.data.type === "invalid_params",
+    const { models } = fixture.client;
+    const utility = await models.role({ role: "utility" });
+    const embedding = await models.role({ role: "embedding" });
+    const choice = { provider: providerId, model: "e2e-model" };
+    const selected = await models.setRole({ ...utility, model: choice });
+    expect(selected).toEqual({ role: "utility", version: expect.any(String), model: choice });
+    expect(selected.version).not.toBe(utility.version);
+    await expect(models.role({ role: "utility" })).resolves.toEqual(selected);
+    await expect(models.setRole({ ...utility, model: null })).rejects.toSatisfy(
+      (error: unknown) => error instanceof RpcError && error.data.type === "version_conflict",
+    );
+    await expect(models.role({ role: "utility" })).resolves.toEqual(selected);
+    await expect(models.setRole({ ...embedding, model: choice })).rejects.toSatisfy(
+      (error: unknown) => error instanceof RpcError && error.data.type === "model_unavailable",
     );
     await fixture.client.providers.update({
       provider: "openai",
       apiKey: { type: "set", value: "embedding-test-key" },
       baseUrl: { type: "set", value: fixture.providerBaseUrl },
     });
-    await expect(
-      fixture.client.models.setEmbeddingRole({ provider: "openai", model: "e2e-embedding" }),
-    ).resolves.toEqual({ provider: "openai", model: "e2e-embedding" });
-    await expect(fixture.client.models.getEmbeddingRole()).resolves.toEqual({
-      provider: "openai",
-      model: "e2e-embedding",
-    });
+    const vectorModel = { provider: "openai", model: "e2e-embedding" };
+    const vector = await models.setRole({ ...embedding, model: vectorModel });
+    expect(vector).toEqual({ role: "embedding", version: expect.any(String), model: vectorModel });
+    expect(vector.version).not.toBe(embedding.version);
+    await expect(models.role({ role: "embedding" })).resolves.toEqual(vector);
 
     await fixture.client.providers.update({
       provider: "openai",
       apiKey: { type: "clear" },
     });
-    await expect(fixture.client.models.getEmbeddingRole()).resolves.toEqual({
-      provider: "openai",
-      model: "e2e-embedding",
-    });
+    await expect(models.role({ role: "embedding" })).resolves.toEqual(vector);
     const providersAfterClear = await fixture.client.providers.list();
     expect(
-      providersAfterClear.data.find((provider) => provider.id === "openai")?.credential,
+      providersAfterClear.items.find((provider) => provider.id === "openai")?.credential,
     ).toBeUndefined();
     await fixture.client.providers.update({
       provider: "openai",
@@ -141,15 +141,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       baseUrl: { type: "set", value: fixture.providerBaseUrl },
     });
 
-    await expect(fixture.client.models.setUtilityRole({})).resolves.toEqual({});
-    await expect(fixture.client.models.setEmbeddingRole({})).resolves.toEqual({});
-    await expect(fixture.client.models.getUtilityRole()).resolves.toEqual({});
-    await expect(fixture.client.models.getEmbeddingRole()).resolves.toEqual({});
+    for (const current of [selected, vector]) {
+      const cleared = await models.setRole({ ...current, model: null });
+      expect(cleared).toEqual({ role: current.role, version: expect.any(String), model: null });
+      expect(cleared.version).not.toBe(current.version);
+      await expect(models.role({ role: current.role })).resolves.toEqual(cleared);
+    }
   }, 30_000);
 
   it("carries catalog reasoning capabilities and an exact effort into provider execution", async () => {
     const anthropicModels = await fixture.client.models.list("anthropic");
-    expect(anthropicModels.data).toContainEqual(
+    expect(anthropicModels.items).toContainEqual(
       expect.objectContaining({
         id: "claude-opus-5-5",
         provider: "anthropic",
@@ -167,11 +169,25 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     fixture.providerGate = gate;
     try {
       const session = await fixture.client.sessions.create({
-        workspace: { path: fixture.root },
+        workspaceId: fixture.workspaceId,
         title: "HTTP exact reasoning selection",
       });
+      const sessionId = asSessionId(session.card.session.id);
+      const model = {
+        provider: "openai-compatible",
+        model: "e2e-model",
+        reasoningEffort: "medium",
+      };
+      const configured = await fixture.client.sessions.setDefaults({
+        sessionId,
+        version: session.defaults.version,
+        model,
+        maxModelCalls: 3,
+      });
+      expect(configured).toEqual({ version: expect.any(String), model, maxModelCalls: 3 });
+      expect(configured.version).not.toBe(session.defaults.version);
       const started = await fixture.client.runs.start({
-        sessionId: asSessionId(session.id),
+        sessionId: asSessionId(session.card.session.id),
         input: [{ type: "text", text: "E2E_REASONING_SELECTION reach the provider." }],
         provider: "openai-compatible",
         model: "e2e-model",
@@ -179,20 +195,53 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       });
       await within(gate.arrived.promise, "the exact reasoning provider request");
       expect(gate.request?.reasoning_effort).toBe("high");
+      const clearedLimit = await fixture.client.sessions.setDefaults({
+        sessionId,
+        version: configured.version,
+        maxModelCalls: null,
+      });
+      expect(clearedLimit).toEqual({ version: expect.any(String), model });
+      await expect(
+        fixture.client.sessions.setDefaults({
+          sessionId,
+          version: configured.version,
+          model: null,
+        }),
+      ).rejects.toSatisfy(
+        (error: unknown) => error instanceof RpcError && error.data.type === "version_conflict",
+      );
       gate.release.resolve();
       await expect(collectRunEvents(originalOpeningEvents(started))).resolves.toSatisfy(
         (events: RunEvent[]) => events.at(-1)?.event.type === "segment.finished",
       );
-      await expect(fixture.client.sessions.get(asSessionId(session.id))).resolves.toMatchObject({
-        provider: "openai-compatible",
-        model: "e2e-model",
-        reasoningEffort: "high",
+      await expect(fixture.client.sessions.get(sessionId)).resolves.toMatchObject({
+        defaults: { ...clearedLimit, model },
+        card: { session: { version: session.card.session.version } },
       });
-      await expect(fixture.client.runs.get(asRunId(started.result.runId))).resolves.toMatchObject({
-        provider: "openai-compatible",
-        model: "e2e-model",
-        reasoningEffort: "high",
-        status: "finished",
+      const cleared = await fixture.client.sessions.setDefaults({
+        sessionId,
+        version: clearedLimit.version,
+        model: null,
+      });
+      expect(cleared).toEqual({ version: expect.any(String) });
+      const refreshed = await fixture.client.sessions.get(sessionId);
+      expect(refreshed.defaults).toEqual(cleared);
+      expect(refreshed.defaults.model?.reasoningEffort).toBe(
+        session.defaults.model?.reasoningEffort,
+      );
+      await expect(
+        fixture.client.runs.get({
+          sessionId: session.card.session.id,
+          historyId: session.card.session.historyId,
+          runId: asRunId(started.result.runId),
+        }),
+      ).resolves.toMatchObject({
+        run: {
+          model: { provider: "openai-compatible", model: "e2e-model", reasoningEffort: "high" },
+          status: "finished",
+        },
+        options: { maxModelCalls: 3 },
+        callsUsed: 1,
       });
     } finally {
       gate.release.resolve();
@@ -208,7 +257,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       baseUrl: { type: "set", value: initialAddress },
     });
     const readProvider = async () => {
-      const provider = (await fixture.client.providers.list()).data.find(
+      const provider = (await fixture.client.providers.list()).items.find(
         (candidate) => candidate.id === providerId,
       );
       if (!provider) throw new Error(`missing provider ${providerId}`);

@@ -76,17 +76,17 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 		runtime.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == name })
 	}
 	ready("read")
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "changing tools"}, "create-session").(*protocol.Session)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "changing tools"}, "create-session").(*protocol.SessionInfo)
 	ctx := protocolLifecycleContext(t.Context())
 	execute := func(expected string) {
 		t.Helper()
-		started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Discover " + expected}}})
+		started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Discover " + expected}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), expected)
-		finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-		if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		awaitBoundary(t, events, expected)
+		finished, err := runtime.api.GetRun(ctx, getRunRequest(t, runtime.api, started.RunID))
+		if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("discovery Run = %+v, %v", finished, err)
 		}
 		if _, found := seen.Load(expected); !found {
@@ -183,13 +183,11 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-				SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read the original value."}},
-			})
+			started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Read the original value."}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			completed := collectRunEvents(events)
+			completed := events
 			waitForSignal(t, discovered, "the live Run to discover its original tool")
 			publishTool(scenario.updatedTool, scenario.description)
 			runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool {
@@ -198,9 +196,9 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 				})
 			})
 			releaseModel()
-			waitForRunEvents(t, completed, "the captured Tool call to settle")
-			finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-			if calls.Load() != scenario.wantCalls || err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+			awaitBoundary(t, completed, "the captured Tool call to settle")
+			finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			if calls.Load() != scenario.wantCalls || err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 				t.Fatalf("Run = %+v, %v; actual MCP calls = %d, want %d", finished, err, calls.Load(), scenario.wantCalls)
 			}
 		})

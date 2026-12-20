@@ -2,43 +2,83 @@ package delivery
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"strconv"
+	"time"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListTools(ctx context.Context) (*protocol.List[protocol.ToolSpec], error) {
-	internal, err := s.tools.List(ctx)
+func (s *Handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (*protocol.Page[protocol.Tool], error) {
+	id, err := optionalSessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]protocol.ToolSpec, 0, len(internal))
-	for _, t := range internal {
-		schema, err := presentToolSchema(t.Definition)
+	if !id.IsZero() {
+		view, err := s.sessions.Info(ctx, id)
 		if err != nil {
-			return nil, err
+			return nil, wireSessionErr(err)
 		}
-		out = append(out, protocol.ToolSpec{
-			Name:        t.Name,
-			Description: t.Description,
-			Parameters:  schema,
-			SafetyClass: safetyClasses.mustWire(t.SafetyClass),
-		})
+		workspaceID := view.Session.Workspace().ID()
+		if in.WorkspaceID != "" && in.WorkspaceID != workspaceID {
+			return nil, protocol.ErrWorkspaceUnavailable
+		}
+		in.WorkspaceID = workspaceID
 	}
-	return protocol.NewList(out), nil
-}
-
-func (s *Handler) InvokeTool(ctx context.Context, in protocol.InvokeToolRequest) (any, error) {
-	args, err := domaintool.ArgumentsFromMap(in.Arguments)
+	bound, err := s.sessionWorkspace(ctx, in.WorkspaceID, false)
 	if err != nil {
-		return nil, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
+		return nil, err
 	}
-	result, err := s.tools.Invoke(ctx, workspaceapp.DiagnosticToolInvocation{
-		Name: in.Name, Arguments: args, CWD: workspaceRefPath(in.Workspace),
-	})
+	tools, err := s.tools.List(ctx, id, bound.Path(), in.DiagnosticOnly)
 	if err != nil {
 		return nil, wireWorkspaceError(err)
 	}
-	return result.Any(), nil
+	rows := make([]protocol.Tool, 0, len(tools))
+	for _, t := range tools {
+		safety := toolSafeties.mustWire(t.SafetyClass)
+		if t.Reference.Kind() == tool.MCPKind {
+			safety = protocol.ToolExternal
+		}
+		rows = append(rows, protocol.Tool{
+			Identity: presentToolID(t.Reference, t.Authority), Name: t.Name, Description: t.Description,
+			Input: jsontext.Value(t.InputSchema.JSON()), Output: jsontext.Value(t.OutputSchema.JSON()),
+			Safety: safety, Diagnostic: t.Diagnostic, MatchFields: []protocol.MatchField{protocol.MatchField(t.Reference.MatchField())}, Available: true,
+		})
+	}
+	return catalogPage(rows, toolsList, in.PageQuery, []string{bound.ID(), in.SessionID, strconv.FormatBool(in.DiagnosticOnly)}, func(t protocol.Tool) string { return t.Name })
+}
+
+var toolSafeties = wireVocabulary[tool.SafetyClass, protocol.ToolSafety]{
+	{tool.SafetyClassSafe, protocol.ToolRead}, {tool.SafetyClassWrite, protocol.ToolEdit}, {tool.SafetyClassExec, protocol.ToolExec}, {tool.SafetyClassNetwork, protocol.ToolNetwork},
+}
+
+func (s *Handler) InspectTool(ctx context.Context, in protocol.InspectToolRequest) (*protocol.Diagnostic, error) {
+	ref, _, err := identifyTool(in.Tool)
+	if err != nil {
+		return nil, err
+	}
+	if in.WorkspaceID == "" {
+		return nil, protocol.ErrInvalidParams
+	}
+	bound, err := s.sessionWorkspace(ctx, in.WorkspaceID, false)
+	if err != nil {
+		return nil, err
+	}
+	args, err := tool.ParseArguments(string(in.Arguments))
+	if err != nil {
+		return nil, protocol.InvalidParameters(err)
+	}
+	result, err := s.tools.Invoke(ctx, workspaceapp.DiagnosticToolInvocation{Tool: ref, Arguments: args, CWD: bound.Path()})
+	switch {
+	case errors.Is(err, workspaceapp.ErrDiagnosticForbidden):
+		return nil, protocol.ErrDiagnosticForbidden
+	case errors.Is(err, tool.ErrInvalidArguments):
+		return nil, protocol.InvalidParameters(err)
+	case err != nil:
+		return nil, wireWorkspaceError(err)
+	}
+	return &protocol.Diagnostic{Tool: in.Tool, Output: jsontext.Value(result.Canonical()), ObservedAt: time.Now().UTC()}, nil
 }

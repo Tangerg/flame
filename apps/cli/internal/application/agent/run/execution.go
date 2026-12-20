@@ -31,10 +31,31 @@ type SessionReader interface {
 	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
 }
 
+type RunReader interface {
+	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
+}
+
+func PrepareCancellation(ctx context.Context, reader RunReader, target conversation.CancelRun) (conversation.CancelRun, error) {
+	detail, err := reader.GetRun(ctx, protocol.GetRunRequest{SessionKey: target.SessionKey, RunID: target.RunID})
+	if err != nil {
+		return conversation.CancelRun{}, err
+	}
+	action := detail.Run.Actions.Cancel
+	if !action.Allowed || action.Condition == nil {
+		if detail.Run.Status == protocol.RunStatusFinished {
+			return conversation.CancelRun{}, conversation.ErrRunFinished
+		}
+		return conversation.CancelRun{}, fmt.Errorf("run cannot be canceled: %s", action.Reason)
+	}
+	target.Condition = action.Condition.Token
+	return target, nil
+}
+
 type Lifecycle interface {
+	RunReader
 	OpeningSource
 	SubscribeRun(context.Context, conversation.SubscribeRun) (conversation.SegmentStream, error)
-	CancelRun(context.Context, conversation.CancelRun) (conversation.RunCancellation, error)
+	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
 }
 
 type Runtime interface {
@@ -111,7 +132,7 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 		}
 		return err
 	}
-	watcher := watchCancellation(ctx, invocation.Runtime, opened.RunID(), invocation.ReplayPolicy)
+	watcher := watchCancellation(ctx, invocation.Runtime, invocation.Start.SessionID, opened.RunID(), invocation.ReplayPolicy)
 	defer func() { runErr = errors.Join(runErr, watcher.Finish()) }()
 	run := conversation.Run{ID: opened.RunID(), SessionID: invocation.Start.SessionID, Lineage: conversation.RootRunLineage()}
 	if beginErr := invocation.Renderer.Begin(run, invocation.Start.Options); beginErr != nil {
@@ -131,8 +152,8 @@ type cancellationWatcher struct {
 
 func watchCancellation(
 	ctx context.Context,
-	runtime Lifecycle,
-	runID string,
+	runtime Runtime,
+	sessionID, runID string,
 	replayPolicy mutation.ReplayPolicy,
 ) *cancellationWatcher {
 	watcher := &cancellationWatcher{exit: make(chan struct{}), result: make(chan error, 1)}
@@ -145,7 +166,7 @@ func watchCancellation(
 			watcher.result <- nil
 			return
 		}
-		if err := cancelRequestedRun(ctx, runtime, runID, replayPolicy); err != nil {
+		if err := cancelRequestedRun(ctx, runtime, sessionID, runID, replayPolicy); err != nil {
 			watcher.result <- &CancellationError{cause: err}
 			return
 		}
@@ -167,8 +188,8 @@ func (c *CancellationError) Unwrap() error { return c.cause }
 
 func cancelRequestedRun(
 	ctx context.Context,
-	runtime Lifecycle,
-	runID string,
+	runtime Runtime,
+	sessionID, runID string,
 	replayPolicy mutation.ReplayPolicy,
 ) error {
 	commandID := mutation.NewCommandID()
@@ -178,21 +199,27 @@ func cancelRequestedRun(
 	if err != nil {
 		return fmt.Errorf("prepare requested run cancellation replay guard: %w", err)
 	}
-	result, err := mutation.Submit(
+	snapshot, err := runtime.GetSession(cancelCtx, sessionID)
+	if err != nil {
+		return err
+	}
+	target, err := PrepareCancellation(cancelCtx, runtime, conversation.CancelRun{
+		CommandID: commandID, SessionKey: snapshot.Session.Key(), RunID: runID, Reason: "CLI execution canceled",
+	})
+	if errors.Is(err, conversation.ErrRunFinished) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = mutation.Submit(
 		cancelCtx, replayPolicy, replayGuard,
-		func(ctx context.Context) (conversation.RunCancellation, error) {
-			return runtime.CancelRun(ctx, conversation.CancelRun{
-				CommandID: commandID, RunID: runID, Reason: "CLI execution canceled",
-			})
-		},
+		func(ctx context.Context) (protocol.Cancellation, error) { return runtime.CancelRun(ctx, target) },
 	)
 	if errors.Is(err, conversation.ErrRunFinished) {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("cancel requested run %s: %w", runID, err)
-	}
-	if err := result.ValidateTarget(runID); err != nil {
 		return fmt.Errorf("cancel requested run %s: %w", runID, err)
 	}
 	return nil

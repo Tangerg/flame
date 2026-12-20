@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/frame/sdk/go/process"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -19,18 +20,17 @@ import (
 type pluginCallUseCases interface {
 	RenderSessionMarkdown(context.Context, identity.SessionID, []byte) (string, error)
 	Command(context.Context, string) (*plugin.Command, error)
-	RetireCommand(context.Context, string) error
+	RetireCommand(context.Context, string, operation.Reply[struct{}]) error
 	NotifyChange(context.Context, plugin.ContributionID) error
 	Prepare(context.Context, plugins.CallRequest, plugins.Delivery) (plugins.Call, error)
-	Resolve(context.Context, identity.InstallationID, framevalue.Digest, plugin.ContributionID) ([]plugins.Collaborator, error)
 	ResolvePoint(context.Context, *plugincontract.Point, plugincontract.PointContext, []plugins.PointReference) ([]plugins.PointBinding, error)
 }
 
 func (s *Handler) GetPluginCommand(ctx context.Context, in protocol.PluginCommandRequest) (*protocol.CallPluginRequest, error) {
-	if in.Namespace != s.idempotency.Namespace {
+	if in.Namespace != s.scope {
 		return nil, protocol.ErrIdempotencyStoreMismatch
 	}
-	identity := operation.Identity(operation.Bind(ctx, s.idempotency.Namespace, operation.ScopedKey(ctx, in.Key)))
+	identity := operation.Identity(operation.Bind(ctx, s.scope, operation.ScopedKey(ctx, in.Key)))
 	command, err := s.pluginCalls.Command(ctx, identity)
 	if err != nil {
 		return nil, wirePluginError(err)
@@ -44,14 +44,6 @@ func (s *Handler) GetPluginCommand(ctx context.Context, in protocol.PluginComman
 		},
 		Input: record.Input.String(),
 	}, nil
-}
-
-func (s *Handler) RetirePluginCommand(ctx context.Context, in protocol.PluginCommandRequest) error {
-	if in.Namespace != s.idempotency.Namespace {
-		return protocol.ErrIdempotencyStoreMismatch
-	}
-	identity := operation.Identity(operation.Bind(ctx, s.idempotency.Namespace, operation.ScopedKey(ctx, in.Key)))
-	return wirePluginError(s.pluginCalls.RetireCommand(ctx, identity))
 }
 
 func (s *Handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.List[protocol.PluginPointBinding], error) {
@@ -82,25 +74,41 @@ func (s *Handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePlu
 	return protocol.NewList(result), nil
 }
 
-func (s *Handler) ResolvePluginRequirements(ctx context.Context, in protocol.ResolvePluginRequirementsRequest) (*protocol.List[protocol.PluginCollaborator], error) {
-	id, digest, err := parseInstallationRelease(in.InstallationID, in.Digest)
+func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginContractRequest) (*protocol.ContractDoc, error) {
+	source, err := parseContributionSource(in.Source)
 	if err != nil {
 		return nil, err
 	}
-	contribution, err := plugin.ParseContributionID(in.Contribution)
-	if err != nil {
-		return nil, protocol.InvalidParameters(err)
-	}
-	resolved, err := s.pluginCalls.Resolve(ctx, id, digest, contribution)
+	contract, err := s.plugins.Contract(ctx, source)
 	if err != nil {
 		return nil, wirePluginError(err)
 	}
-	values := make([]protocol.PluginCollaborator, 0, len(resolved))
-	for _, collaborator := range resolved {
-		value := protocol.PluginCollaborator{ID: collaborator.ID.String(), Bindings: presentOperationBindings(collaborator.Bindings)}
-		values = append(values, value)
+	doc := &protocol.ContractDoc{Source: in.Source}
+	for _, method := range contract.Methods() {
+		descriptor := method.Descriptor()
+		op := describePluginOperation(source.Contract, method)
+		doc.Signatures = append(doc.Signatures, protocol.Signature{Source: in.Source, Operation: op, Input: descriptor.Input, Output: descriptor.Output, Chunk: descriptor.Stream})
 	}
-	return protocol.NewList(values), nil
+	return doc, nil
+}
+
+func describePluginOperation(reference string, method frame.Method) protocol.PluginOperation {
+	op := protocol.PluginOperation{Name: method.Name(), Kind: string(method.Kind()), Target: method.Target(), Delivery: "single", Resume: "none"}
+	if method.Streaming() {
+		op.Delivery = "stream"
+	}
+	if plugins.HostOperation(reference, method) {
+		op.Audience = "host"
+		op.Budget = protocol.OperationBudget{Availability: "unavailable", Reason: "audience_forbidden"}
+		return op
+	}
+	op.Audience = "professional"
+	op.Callable = true
+	// Limits apply to complete encoded envelopes, including credentials,
+	// command receipts and the Frame transport's own framing bytes.
+	frameLimit := process.MaxFrameBytes()
+	op.Budget = protocol.OperationBudget{Availability: "restricted", RequestBytes: min(frameLimit, MaxRPCBodyBytes), ResponseBytes: frameLimit, FrameBytes: frameLimit, Reason: "encoded_envelope"}
+	return op
 }
 
 func (s *Handler) PreparePluginCall(ctx context.Context, in protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (*protocol.CallPluginResponse, error), error) {

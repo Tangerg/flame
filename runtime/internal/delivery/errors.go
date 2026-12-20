@@ -40,20 +40,3 @@ func (c *CapabilityGapError) Is(target error) bool { return target == protocol.E
 func (c *CapabilityGapError) Enrich(problem *protocol.ProblemData) {
 	problem.RequiredCapabilities = slices.Clone(c.Requirements)
 }
-
-type ActiveRunConflictError struct {
-	ActiveRun protocol.ActiveRunRef
-}
-
-func (a *ActiveRunConflictError) Error() string {
-	return fmt.Sprintf("run %s is %s", a.ActiveRun.RunID, a.ActiveRun.Status)
-}
-
-func (a *ActiveRunConflictError) Is(target error) bool {
-	return target == protocol.ErrSessionHasActiveRun
-}
-
-func (a *ActiveRunConflictError) Enrich(problem *protocol.ProblemData) {
-	activeRun := a.ActiveRun
-	problem.ActiveRun = &activeRun
-}

@@ -4,6 +4,8 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
@@ -14,6 +16,7 @@ import (
 )
 
 type transcriptItemPayload struct {
+	Decision               transcript.DecisionStamp   `json:"decision,omitzero"`
 	Status                 transcript.ItemStatus      `json:"status"`
 	FinishedAt             *int64                     `json:"finishedAt,omitzero"`
 	ExecutionDurationNanos *int64                     `json:"executionDurationNanos,omitzero"`
@@ -36,6 +39,7 @@ type transcriptItemPayload struct {
 }
 
 type questionPayload struct {
+	Review  *plan.Review           `json:"review,omitzero"`
 	Fields  []questionFieldPayload `json:"fields"`
 	Answers [][]string             `json:"answers,omitempty"`
 }
@@ -56,12 +60,13 @@ type questionOptionPayload struct {
 }
 
 type toolInvocationPayload struct {
-	Source        tool.Ref       `json:"source,omitzero"`
-	ArgumentsText string         `json:"argumentsText,omitempty"`
-	Name          string         `json:"name"`
-	Title         string         `json:"title,omitempty"`
-	Arguments     jsontext.Value `json:"arguments"`
-	Result        jsontext.Value `json:"result,omitzero"`
+	SourceFingerprint framevalue.Digest `json:"sourceFingerprint,omitzero"`
+	Source            tool.Ref          `json:"source,omitzero"`
+	ArgumentsText     string            `json:"argumentsText,omitempty"`
+	Name              string            `json:"name"`
+	Title             string            `json:"title,omitempty"`
+	Arguments         jsontext.Value    `json:"arguments"`
+	Result            jsontext.Value    `json:"result,omitzero"`
 }
 
 type toolFailurePayload struct {
@@ -71,7 +76,7 @@ type toolFailurePayload struct {
 }
 
 func encodeTranscriptItem(item transcript.Item) ([]byte, error) {
-	payload := transcriptItemPayload{Status: item.Status(), Kind: item.Kind()}
+	payload := transcriptItemPayload{Decision: item.Decision(), Status: item.Status(), Kind: item.Kind()}
 	switch variant := item.Body().(type) {
 	case transcript.UserMessageBody:
 		payload.InputOrigin = variant.Origin
@@ -132,7 +137,7 @@ func decodeTranscriptItem(data []byte) (transcript.ItemSnapshot, error) {
 	if !payload.Status.Valid() {
 		return transcript.ItemSnapshot{}, fmt.Errorf("unknown item status %q", payload.Status)
 	}
-	snapshot := transcript.ItemSnapshot{Status: payload.Status}
+	snapshot := transcript.ItemSnapshot{Decision: payload.Decision, Status: payload.Status}
 	switch payload.Kind {
 	case transcript.UserMessage:
 		snapshot.Body = transcript.UserMessageBody{Origin: payload.InputOrigin, Content: payload.Content.Blocks()}
@@ -196,6 +201,7 @@ func decodeToolCall(payload transcriptItemPayload) (transcript.ToolCallBody, err
 
 func encodeQuestionPayload(question transcript.Question) (questionPayload, error) {
 	encoded := questionPayload{
+		Review:  question.Review,
 		Fields:  make([]questionFieldPayload, len(question.Fields)),
 		Answers: transcript.CloneAnswers(question.Answers),
 	}
@@ -222,6 +228,7 @@ func encodeQuestionPayload(question transcript.Question) (questionPayload, error
 
 func decodeQuestionPayload(payload questionPayload) (transcript.Question, error) {
 	question := transcript.Question{
+		Review:  payload.Review,
 		Fields:  make([]transcript.QuestionField, len(payload.Fields)),
 		Answers: transcript.CloneAnswers(payload.Answers),
 	}
@@ -249,7 +256,7 @@ func decodeQuestionPayload(payload questionPayload) (transcript.Question, error)
 func encodeToolInvocationPayload(invocation transcript.ToolInvocation) toolInvocationPayload {
 	rejected, _ := invocation.Input.Rejected()
 	payload := toolInvocationPayload{
-		Name: invocation.Name, Title: invocation.Title, Source: invocation.Source, ArgumentsText: rejected, Arguments: jsontext.Value(invocation.Input.Arguments().Canonical()),
+		Name: invocation.Name, Title: invocation.Title, Source: invocation.Source, SourceFingerprint: invocation.SourceFingerprint, ArgumentsText: rejected, Arguments: jsontext.Value(invocation.Input.Arguments().Canonical()),
 	}
 	if invocation.Result != nil {
 		payload.Result = jsontext.Value(invocation.Result.Canonical())
@@ -262,7 +269,7 @@ func decodeToolInvocationPayload(payload toolInvocationPayload) (transcript.Tool
 	if err != nil {
 		return transcript.ToolInvocation{}, fmt.Errorf("tool arguments: %w", err)
 	}
-	invocation := transcript.ToolInvocation{Name: payload.Name, Title: payload.Title, Source: payload.Source, Input: transcript.AdmittedInput(arguments)}
+	invocation := transcript.ToolInvocation{Name: payload.Name, Title: payload.Title, Source: payload.Source, SourceFingerprint: payload.SourceFingerprint, Input: transcript.AdmittedInput(arguments)}
 	if payload.ArgumentsText != "" {
 		if !arguments.Equal(tool.Arguments{}) {
 			return transcript.ToolInvocation{}, errors.New("tool arguments must be empty beside rejected arguments text")

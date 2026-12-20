@@ -1,10 +1,7 @@
-import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
 import { useT } from "@/lib/i18n/index";
-import { useCodeActionLabels } from "@/ui/index";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 import {
-  CodeBlock,
   Disclosure,
   Facts,
   RecordBody,
@@ -26,7 +23,6 @@ const styles = stylex.create({
 
 export function UnresolvedRunEffects({ outcome }: { outcome?: AgentRunOutcome | null }) {
   const t = useT();
-  const codeLabels = useCodeActionLabels();
   const effects = outcome?.unresolvedEffects;
   if (!effects?.length) return null;
   const loss = outcome?.type === "lost" ? outcome.loss.reason : null;
@@ -40,7 +36,7 @@ export function UnresolvedRunEffects({ outcome }: { outcome?: AgentRunOutcome | 
       )}
       <RecordGroup variant="list">
         {effects.map((effect, index) => (
-          <ListRow key={tupleKey(effect.processId, effect.effectId)}>
+          <ListRow key={effect.id}>
             <Disclosure>
               <Disclosure.Heading>
                 <Disclosure.Trigger>
@@ -52,23 +48,18 @@ export function UnresolvedRunEffects({ outcome }: { outcome?: AgentRunOutcome | 
                 <Disclosure.Body>
                   <Facts
                     values={[
-                      [t("agent.unresolved.processId"), effect.processId],
-                      [t("agent.unresolved.effectId"), effect.effectId],
-                      [t("agent.unresolved.cause"), t(`agent.unresolved.causes.${effect.cause}`)],
-                      [t("agent.unresolved.reason"), effect.reason],
+                      [t("agent.unresolved.processId"), effect.subject?.id],
+                      [t("agent.unresolved.effectId"), effect.id],
+                      [
+                        t("agent.unresolved.cause"),
+                        effect.problem?.code === "runtimeFailure" ||
+                        effect.problem?.code === "termination"
+                          ? t(`agent.unresolved.causes.${effect.problem.code}`)
+                          : effect.problem?.code,
+                      ],
                     ]}
                   />
-                  {effect.detail && <RecordBody>{effect.detail}</RecordBody>}
-                  {effect.output && (
-                    <>
-                      <p {...stylex.props(styles.explanation, vocab.muted, typeStep.uiSm)}>
-                        {t("agent.unresolved.output")}
-                      </p>
-                      <CodeBlock label={t("agent.unresolved.output")} labels={codeLabels}>
-                        {effect.output}
-                      </CodeBlock>
-                    </>
-                  )}
+                  {effect.problem?.message && <RecordBody>{effect.problem.message}</RecordBody>}
                 </Disclosure.Body>
               </Disclosure.Content>
             </Disclosure>

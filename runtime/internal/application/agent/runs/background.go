@@ -5,36 +5,21 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/sdk/go/background"
 )
 
-func (c *StartCommand) BindBackground(event project.BackgroundEvent, limits *background.Restrictions, dedicatedWorkspace bool) error {
-	if c.Actor == nil || !c.Actor.AllowsBackground() || c.Acceptance == nil {
-		return fmt.Errorf("%w: background events require an authorized trigger and a command identity", ErrInvalidStart)
+func (c *StartCommand) BindBackground(event project.BackgroundEvent, tools *tool.Restrictions, limit int64) (project.BackgroundSource, error) {
+	if c.Actor == nil || !c.Actor.AllowsBackground() || c.Acceptance == nil || limit < 0 {
+		return project.BackgroundSource{}, fmt.Errorf("%w: invalid background invocation", ErrInvalidStart)
 	}
 	if err := event.Validate(); err != nil {
-		return err
+		return project.BackgroundSource{}, err
 	}
-	if limits != nil {
-		if !dedicatedWorkspace {
-			return fmt.Errorf("%w: restricted background work requires a new session and an explicit workspace", ErrInvalidStart)
-		}
-		tools, err := tool.NewRestrictions(limits.Tools)
-		if err != nil {
-			return fmt.Errorf("%w: %w", ErrInvalidStart, err)
-		}
-		if limits.DirectChildren && !c.Capabilities.ChildRuns {
-			return fmt.Errorf("%w: direct child runs require negotiated child run capability", ErrInvalidStart)
-		}
-		if limits.ExactModel {
-			if err := c.ModelSelection.ValidateExact(); err != nil {
-				return fmt.Errorf("%w: restricted background work requires an exact model: %w", ErrInvalidStart, err)
-			}
-		}
-		c.Capabilities.ChildRuns = limits.DirectChildren
-		c.restrictedTools = &tools
-		c.exactModel = limits.ExactModel
+	if tools != nil {
+		c.restrictedTools = tools
+		c.Capabilities.ChildRuns = false
 	}
+	c.backgroundLimit = limit
 	c.Actor = new(c.Actor.WithBackground(event))
-	return nil
+	source, _ := c.Actor.Background()
+	return source, nil
 }

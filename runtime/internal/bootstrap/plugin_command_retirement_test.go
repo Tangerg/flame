@@ -26,11 +26,11 @@ func TestUnboundInstalledCommandRetiresBeforeLateDelivery(t *testing.T) {
 	})
 	options := protocol.CallMetadata{IdempotencyKey: "delayed-schedule-create"}
 	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.Idempotency.Namespace().String(), Key: options.IdempotencyKey}
-	r.must(delivery.PluginsRetireCommand, lookup, "")
+	r.must(delivery.CommandsRetire, protocol.RetireCommandRequest{Key: lookup.Key}, "retirement-for-"+lookup.Key)
 
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server, scheduleToolsReady)
-	r.must(delivery.PluginsRetireCommand, lookup, "")
+	r.must(delivery.CommandsRetire, protocol.RetireCommandRequest{Key: lookup.Key}, "retirement-for-"+lookup.Key)
 	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsGetCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
 		t.Fatalf("unbound retirement was not retained: %+v", result)
 	}
@@ -110,11 +110,11 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.Idempotency.Namespace().String(), Key: options.IdempotencyKey}
 	wrongStore := lookup
 	wrongStore.Namespace = "idp_00000000000000000000000000000000"
-	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsRetireCommand, wrongStore, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrIdempotencyStoreMismatch) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.CommandsRetire, protocol.RetireCommandRequest{Key: wrongStore.Key}, protocol.CallMetadata{IdempotencyNamespace: wrongStore.Namespace, IdempotencyKey: "retirement-for-" + lookup.Key}); !errors.Is(result.Failure, protocol.ErrIdempotencyStoreMismatch) {
 		t.Fatalf("retirement crossed stores: %+v", result)
 	}
 	for range 2 {
-		r.must(delivery.PluginsRetireCommand, lookup, "")
+		r.must(delivery.CommandsRetire, protocol.RetireCommandRequest{Key: lookup.Key}, "retirement-for-"+lookup.Key)
 	}
 	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsGetCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
 		t.Fatalf("retirement not publicly observable: %+v", result)

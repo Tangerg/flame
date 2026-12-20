@@ -117,10 +117,24 @@ func (b *sessionBrowser) catalogNotice(label string) {
 }
 
 func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
-	desired := !session.Favorite
-	b.updateSessionFromCenter(conversation.UpdateSession{
-		SessionID: session.ID, Favorite: &desired, ExpectedRevision: session.Revision,
+	b.updateSessionFromCenter(func(ctx context.Context) (conversation.Session, error) {
+		current, err := b.runtime.GetSession(ctx, session.ID)
+		if err != nil {
+			return conversation.Session{}, err
+		}
+		if current.Session.Favorite != session.Favorite {
+			return current.Session, nil
+		}
+		return b.runtime.SetFavorite(ctx, session.ID, current.Session.PreferencesVersion, !session.Favorite)
 	}, "updating favorite", nil)
+}
+
+func (b *sessionBrowser) renameFromCenter(session conversation.Session, title string, settled func(error)) bool {
+	return b.updateSessionFromCenter(func(ctx context.Context) (conversation.Session, error) {
+		return b.runtime.UpdateSession(ctx, conversation.UpdateSession{
+			SessionID: session.ID, Title: &title, Version: session.Version,
+		})
+	}, "renaming session", settled)
 }
 
 func (b *sessionBrowser) openSessionRename(session conversation.Session) {
@@ -148,9 +162,7 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 			b.renameDialog = nil
 			return scene.Unchanged, nil
 		}
-		started := b.updateSessionFromCenter(conversation.UpdateSession{
-			SessionID: session.ID, Title: &trimmed, ExpectedRevision: session.Revision,
-		}, "renaming session", func(err error) {
+		started := b.renameFromCenter(session, trimmed, func(err error) {
 			if b.renameDialog != dialog {
 				return
 			}
@@ -219,7 +231,7 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 		dialog.Dismiss()
 		b.deleteDialog = nil
 		if selected, ok := choice.Chosen(); ok && selected.Value {
-			b.deleteSessionFromCenter(session.ID)
+			b.deleteSessionFromCenter(session)
 		}
 		return scene.Applied, nil
 	}
@@ -243,11 +255,9 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 	dialog.Show()
 }
 
-func (b *sessionBrowser) updateSessionFromCenter(request conversation.UpdateSession, label string, settled func(error)) bool {
+func (b *sessionBrowser) updateSessionFromCenter(write func(context.Context) (conversation.Session, error), label string, settled func(error)) bool {
 	started := b.tasks.application(sessionCenterOperation,
-		func(ctx context.Context) (conversation.Session, error) {
-			return b.runtime.UpdateSession(ctx, request)
-		},
+		write,
 		func(updated conversation.Session, err error) {
 			if err != nil {
 				if settled != nil {
@@ -272,11 +282,12 @@ func (b *sessionBrowser) updateSessionFromCenter(request conversation.UpdateSess
 	return started
 }
 
-func (b *sessionBrowser) deleteSessionFromCenter(id string) {
+func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) {
+	id := reviewed.ID
 	started := b.tasks.application(sessionCenterOperation,
 		func(ctx context.Context) (session.ConfirmedDeletion, error) {
 			return session.Delete(
-				ctx, b.runtime, b.workbench, id, b.replayPolicy,
+				ctx, b.runtime, b.workbench, reviewed, b.replayPolicy,
 			)
 		},
 		func(result session.ConfirmedDeletion, err error) {

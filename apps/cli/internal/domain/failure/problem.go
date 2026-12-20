@@ -15,9 +15,6 @@ func Clone(problem *protocol.ProblemData) *protocol.ProblemData {
 	cloned := *problem
 	cloned.RequiredCapabilities = slices.Clone(problem.RequiredCapabilities)
 	cloned.Errors = slices.Clone(problem.Errors)
-	if problem.ActiveRun != nil {
-		cloned.ActiveRun = new(*problem.ActiveRun)
-	}
 	return &cloned
 }
 
@@ -27,10 +24,10 @@ func Equal(left, right *protocol.ProblemData) bool {
 	}
 	if left.Type != right.Type || left.Detail != right.Detail || left.DocURL != right.DocURL ||
 		left.RetryAfterSeconds != right.RetryAfterSeconds || !slices.Equal(left.RequiredCapabilities, right.RequiredCapabilities) ||
-		!slices.Equal(left.Errors, right.Errors) || (left.ActiveRun == nil) != (right.ActiveRun == nil) {
+		!slices.Equal(left.Errors, right.Errors) {
 		return false
 	}
-	return left.ActiveRun == nil || *left.ActiveRun == *right.ActiveRun
+	return true
 }
 
 func Message(problem *protocol.ProblemData, fallback string) string {
@@ -66,9 +63,6 @@ func String(problem *protocol.ProblemData) string {
 			required = append(required, string(capability.Type)+":"+capability.Name)
 		}
 		parts = append(parts, "requires "+strings.Join(required, ", "))
-	}
-	if problem.ActiveRun != nil {
-		parts = append(parts, fmt.Sprintf("active run %s (%s)", problem.ActiveRun.RunID, problem.ActiveRun.Status))
 	}
 	if len(problem.Errors) > 0 {
 		fields := make([]string, 0, len(problem.Errors))

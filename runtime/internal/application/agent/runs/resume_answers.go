@@ -15,6 +15,7 @@ func settleResumeAnswers(
 	interrupts []transcript.Interrupt,
 	items map[identity.ItemID]transcript.Item,
 	responses []ResumeResponse,
+	stamps map[identity.ItemID]transcript.DecisionStamp,
 ) ([]transcript.Replacement, error) {
 	open := make(map[identity.ItemID]transcript.Interrupt, len(interrupts))
 	for _, interrupt := range interrupts {
@@ -29,14 +30,14 @@ func settleResumeAnswers(
 		if _, duplicate := settled[response.ItemID]; duplicate {
 			return nil, fmt.Errorf("%w: duplicate response for item %q", ErrInvalidInterruptResponse, response.ItemID)
 		}
-		change, err := settleResumeAnswer(items[request.ItemID], request.Prompt, response)
+		change, err := settleResumeAnswer(items[request.ItemID], request.Prompt, response, stamps[response.ItemID])
 		if err != nil {
 			return nil, fmt.Errorf("%w: item %q: %w", ErrInvalidInterruptResponse, response.ItemID, err)
 		}
 		settled[response.ItemID] = change
 	}
 	if len(settled) != len(interrupts) {
-		return nil, fmt.Errorf("%w: responses cover %d of %d open items", ErrInvalidInterruptResponse, len(settled), len(interrupts))
+		return nil, fmt.Errorf("%w: responses cover %d of %d open items", ErrAnswersIncomplete, len(settled), len(interrupts))
 	}
 	changes := make([]transcript.Replacement, len(interrupts))
 	for index, interrupt := range interrupts {
@@ -45,20 +46,20 @@ func settleResumeAnswers(
 	return changes, nil
 }
 
-func settleResumeAnswer(item transcript.Item, prompt transcript.Prompt, response ResumeResponse) (transcript.Replacement, error) {
+func settleResumeAnswer(item transcript.Item, prompt transcript.Prompt, response ResumeResponse, stamp transcript.DecisionStamp) (transcript.Replacement, error) {
 	switch prompt.(type) {
 	case transcript.Approval:
 		answer := response.Resolution.Approval()
 		if answer == nil {
 			return transcript.Replacement{}, errors.New("approval response is required")
 		}
-		return item.ResolveToolApproval(*answer)
+		return item.ResolveToolApproval(*answer, stamp)
 	case transcript.Question:
 		answer := response.Resolution.Question()
 		if answer == nil {
 			return transcript.Replacement{}, errors.New("question response is required")
 		}
-		change, err := item.AnswerQuestion(answer.Answers())
+		change, err := item.AnswerQuestion(*answer, stamp)
 		if err == nil {
 			return change, nil
 		}
@@ -90,7 +91,16 @@ func (p Pending) settledAnswers(sessionID identity.SessionID, items map[identity
 		if resolution.Type() != open.Type() {
 			return nil, fmt.Errorf("runs: accepted continuation Item %q has a resolution of another kind", open.ItemID)
 		}
+		var approval *ApprovalPrompt
+		if open.Approval != nil {
+			prompt, err := open.Approval.Prompt(item)
+			if err != nil {
+				return nil, err
+			}
+			approval = &prompt
+		}
 		answers = append(answers, InterruptAnswer{
+			Approval:        approval,
 			InterruptItemID: open.ItemID,
 			MemberID:        open.MemberID,
 			RequestID:       open.RequestID,
@@ -104,6 +114,9 @@ func settledItemResolution(item transcript.Item) (run.InterruptResolution, error
 	if question, ok := item.Question(); ok {
 		if !question.Answered() {
 			return run.InterruptResolution{}, errors.New("question Item is not answered")
+		}
+		if question.Review != nil {
+			return run.NewPlanReviewAnswer(*question.Review.Decision)
 		}
 		return run.NewQuestionAnswer(question.Answers)
 	}

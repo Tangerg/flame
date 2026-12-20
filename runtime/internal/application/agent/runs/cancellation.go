@@ -23,10 +23,13 @@ func (e *CancellationSettlementError) Error() string {
 
 func (e *CancellationSettlementError) Unwrap() error { return e.Cause }
 
+var ErrCancellationTargetChanged = errors.New("runs: cancellation history changed")
+
 type CancellationTarget struct {
-	Run      rundomain.Run
-	Root     rundomain.Run
-	MemberID string
+	HistoryID string
+	Run       rundomain.Run
+	Root      rundomain.Run
+	MemberID  string
 }
 
 type cancellationProjection interface {
@@ -130,11 +133,19 @@ func (c *Cancellations) Cancel(ctx context.Context, cmd CancelCommand) (CancelRe
 		return CancelResult{}, fmt.Errorf("%w: %q", ErrRunNotFound, cmd.RunID)
 	}
 	child := target.Run.Lineage().IsChild()
+	if address := cmd.Address; address != nil {
+		if target.Run.SessionID() != address.SessionID || address.Child != child {
+			return CancelResult{}, ErrRunNotFound
+		}
+		if target.HistoryID != address.HistoryID {
+			return CancelResult{}, ErrCancellationTargetChanged
+		}
+	}
 	if child && !cmd.AllowChildRun {
 		return CancelResult{}, fmt.Errorf("%w: %q", ErrChildRunNotAllowed, cmd.RunID)
 	}
-	if target.Run.State().IsTerminal() {
-		return CancelResult{}, fmt.Errorf("%w: %q", ErrRunFinished, cmd.RunID)
+	if target.Run.State().IsTerminal() || c.segments.ControlState(target.Run).Stopping {
+		return CancelResult{Run: target.Run}, nil
 	}
 	if target.Run.State() != target.Root.State() {
 		return CancelResult{}, fmt.Errorf(
@@ -271,6 +282,8 @@ func (c *Cancellations) settleLiveChildCancellation(
 	if err != nil {
 		return CancelResult{}, err
 	}
+	c.segments.publications.publishRunMoved(ref.SessionID, cmd.RunID)
+	defer c.segments.publications.publishRunMoved(ref.SessionID, cmd.RunID)
 	requestErr := c.runningSubtreeCanceler.CancelRunningSubtree(
 		ctx,
 		ref,

@@ -162,10 +162,9 @@ export function createParameterizedDataQuery<P, T>(
   };
 }
 
-export function createPagedDataQuery<
-  P extends { cursor?: string },
-  T extends { nextCursor?: string },
->(key: string) {
+export function createPagedDataQuery<P extends { cursor?: string }, T extends { next?: string }>(
+  key: string,
+) {
   return (params: P | undefined, subscribed = true) =>
     useInfiniteQuery({
       queryKey: [key, params, "pages"],
@@ -176,7 +175,7 @@ export function createPagedDataQuery<
           params === undefined ? undefined : { ...params, cursor: pageParam },
           signal,
         ),
-      getNextPageParam: (page) => page.nextCursor,
+      getNextPageParam: (page) => page.next,
       enabled: params !== undefined && subscribed,
       subscribed,
       ...STATIC_QUERY_OPTIONS,

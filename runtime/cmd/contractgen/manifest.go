@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runevent"
 )
 
 type manifest struct {
@@ -25,7 +24,6 @@ type manifest struct {
 	HTTPEndpoints       []httpEndpointEntry           `json:"httpEndpoints"`
 	Errors              errorRegistry                 `json:"errors"`
 	CapabilityPolicy    []capabilityEntry             `json:"capabilityPolicy"`
-	RunEventPolicy      []eventEntry                  `json:"runEventPolicy"`
 	RuntimeTopics       []topicEntry                  `json:"runtimeTopics"`
 	CarriedShapes       []carriedEntry                `json:"carriedShapes"`
 	ResultPresentations []toolResultPresentationEntry `json:"toolResultPresentations"`
@@ -52,7 +50,6 @@ type methodEntry struct {
 	Kind         string   `json:"kind"`
 	Operation    string   `json:"operation"`
 	Idempotency  string   `json:"idempotency"`
-	ReplayCursor string   `json:"replayCursor"`
 	Pagination   string   `json:"pagination"`
 	Errors       []string `json:"errors,omitempty"`
 	Features     []string `json:"features,omitempty"`
@@ -92,12 +89,6 @@ type conditionRow struct {
 	Field    string                     `json:"field"`
 	Operator delivery.ConditionOperator `json:"operator"`
 	Value    string                     `json:"value,omitempty"`
-}
-
-type eventEntry struct {
-	Type          string `json:"type"`
-	Authoritative bool   `json:"authoritative"`
-	Replayable    bool   `json:"replayable"`
 }
 
 type topicEntry struct {
@@ -188,7 +179,6 @@ func build(walked *schemaSet) (manifest, error) {
 		HTTPEndpoints:       httpEndpoints(walked),
 		Errors:              manifestErrors(registry),
 		CapabilityPolicy:    capabilities(registry),
-		RunEventPolicy:      runEvents(),
 		RuntimeTopics:       topics(shapes),
 		CarriedShapes:       carriedShapes(shapes, walked),
 		ResultPresentations: presentations,
@@ -248,7 +238,6 @@ func methods(registry *delivery.Registry) ([]methodEntry, error) {
 			Kind:         meta.Kind.String(),
 			Operation:    meta.Operation.String(),
 			Idempotency:  meta.Idempotency.String(),
-			ReplayCursor: meta.ReplayCursor.String(),
 			Pagination:   meta.Pagination.String(),
 			Errors:       meta.ProblemTypes(),
 			Features:     meta.Features(),
@@ -259,7 +248,7 @@ func methods(registry *delivery.Registry) ([]methodEntry, error) {
 }
 
 func manifestErrors(registry *delivery.Registry) errorRegistry {
-	codes := dispatch.ProblemCodes()
+	codes := protocol.ProblemCodes()
 	return errorRegistry{
 		Types:    errorTypes(registry, codes),
 		RunTypes: runProblemTypes(),
@@ -309,18 +298,6 @@ func conditions(in []delivery.FieldCondition) []conditionRow {
 	for _, condition := range in {
 		out = append(out, conditionRow{
 			Field: condition.Field, Operator: condition.Operator, Value: condition.Value,
-		})
-	}
-	return out
-}
-
-func runEvents() []eventEntry {
-	kinds := runevent.Kinds()
-	out := make([]eventEntry, 0, len(kinds))
-	for _, kind := range kinds {
-		replayable := kind.Replayable()
-		out = append(out, eventEntry{
-			Type: string(kind), Authoritative: replayable, Replayable: replayable,
 		})
 	}
 	return out
@@ -388,7 +365,7 @@ func unions(shapes *dispatch.Shapes) []unionEntry {
 			}
 		}
 		out = append(out, unionEntry{
-			Type: spec.GoType.Name(), Discriminator: dispatch.UnionDiscriminator,
+			Type: spec.GoType.Name(), Discriminator: spec.Discriminator,
 			Variants: variants, PatternVariant: pattern, Forbidden: spec.Forbidden,
 		})
 	}

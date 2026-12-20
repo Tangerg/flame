@@ -5,7 +5,7 @@ import (
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
@@ -54,21 +54,12 @@ func presentRun(run rundomain.Run) protocol.RunRef {
 	return ref
 }
 
-func presentCancelResult(result runs.CancelResult) *protocol.CancelRunResponse {
-	run := presentRun(result.Run)
-	if result.RootRun == nil {
-		if result.Run.Lineage().IsChild() {
-			panic("delivery: child cancel result has no root run")
-		}
-		return &protocol.CancelRunResponse{Type: protocol.CancelRunRoot, Run: run}
+func presentCancelResult(result runs.CancelResult) *protocol.Cancellation {
+	id := result.Run.ID().String()
+	if result.Run.State().IsTerminal() {
+		return &protocol.Cancellation{RunID: id, State: protocol.CancellationAlreadyEnded, Outcome: new(presentOutcome(result.Run))}
 	}
-	if result.Run.Lineage().IsRoot() {
-		panic("delivery: root cancel result unexpectedly carries a root run")
-	}
-	root := presentRun(*result.RootRun)
-	return &protocol.CancelRunResponse{
-		Type: protocol.CancelRunChild, Run: run, RootRun: &root,
-	}
+	return &protocol.Cancellation{RunID: id, State: protocol.CancellationAlreadyStopping}
 }
 
 func presentRunCapabilities(capabilities rundomain.Capabilities) protocol.RunCapabilities {
@@ -85,24 +76,24 @@ func presentRunCapabilities(capabilities rundomain.Capabilities) protocol.RunCap
 	return out
 }
 
-func presentOutcome(run rundomain.Run) protocol.RunOutcome {
+func presentOutcome(run rundomain.Run) protocol.Outcome {
 	ending, terminal := run.Ending()
 	if !terminal {
 		panic("delivery: terminal run has no outcome")
 	}
-	outcome := protocol.RunOutcome{UnresolvedEffects: presentUnresolvedEffects(run.UnresolvedEffects())}
+	outcome := protocol.Outcome{Unresolved: presentEffects(run)}
 	switch ending := ending.(type) {
 	case rundomain.Completed:
-		outcome.Type = runoutcome.Completed
+		outcome.Kind = runoutcome.Completed
 	case rundomain.Canceled:
-		outcome.Type, outcome.Detail = runoutcome.Canceled, ending.Detail
+		outcome.Kind, outcome.Detail = runoutcome.Canceled, ending.Detail
 	case rundomain.TimedOut:
-		outcome.Type = runoutcome.TimedOut
-		outcome.Error = &protocol.ProblemData{Type: protocol.ProblemTimeout, Detail: ending.Detail}
+		outcome.Kind = runoutcome.TimedOut
+		outcome.Problem = &protocol.FailureData{Code: protocol.ProblemTimeout, Message: ending.Detail, Recovery: protocol.RecoverReview}
 	case rundomain.Failed:
-		outcome.Type, outcome.Error = runoutcome.Failed, presentRunFailure(&ending.Failure)
+		outcome.Kind, outcome.Problem = runoutcome.Failed, presentRunFailure(ending.Failure)
 	case rundomain.Lost:
-		outcome.Type, outcome.Loss = runoutcome.Lost, presentLoss(ending.Loss)
+		outcome.Kind, outcome.LossReason, outcome.Detail = runoutcome.Lost, lossReasons.mustWire(ending.Loss.Reason), ending.Loss.Detail
 	default:
 		panic("delivery: unknown run ending")
 	}
@@ -163,32 +154,10 @@ func presentMetrics(metrics rundomain.Metrics) protocol.RunMetrics {
 		usageRef = &usage
 	}
 	return protocol.RunMetrics{
+		Partial:              metrics.Partial(),
 		Usage:                presentUsage(usageRef),
 		Steps:                metrics.Steps(),
 		ActiveDurationMillis: metrics.ActiveDuration().Milliseconds(),
-	}
-}
-
-func presentProgress(progress runs.Progress) protocol.RunProgress {
-	return protocol.RunProgress{
-		Step:  progress.Step,
-		Usage: presentUsage(progress.Usage), ContextTokens: progress.ContextTokens,
-		Activity: presentActivity(progress.Activity),
-	}
-}
-
-func presentActivity(activity runs.Activity) *protocol.Activity {
-	switch activity := activity.(type) {
-	case runs.CallingModelActivity:
-		return &protocol.Activity{Type: protocol.ActivityCallingModel}
-	case runs.FailedModelCallActivity:
-		return &protocol.Activity{Type: protocol.ActivityModelCallFailed}
-	case runs.ApplyingUserInputActivity:
-		return &protocol.Activity{Type: protocol.ActivityApplyingUserInput}
-	case runs.ToolCallActivity:
-		return &protocol.Activity{Type: protocol.ActivityToolCall, ItemID: activity.ItemID.String(), Tool: activity.Tool}
-	default:
-		return nil
 	}
 }
 
@@ -214,41 +183,16 @@ func presentModelUsage(usage accounting.Totals) protocol.ModelUsage {
 	}
 }
 
-func presentRunFailure(problem *rundomain.Failure) *protocol.ProblemData {
-	if problem == nil {
-		return nil
+func presentRunFailure(problem rundomain.Failure) *protocol.FailureData {
+	failure := &protocol.FailureData{
+		Code: string(runFailureKinds.mustWire(problem.Kind)), Message: problem.Detail, Recovery: protocol.RecoverReview,
+		RetryAfterMS: int64(problem.RetryAfterSeconds()) * 1000,
 	}
-	return &protocol.ProblemData{
-		Type: string(runFailureKinds.mustWire(problem.Kind)), Detail: problem.Detail, DocURL: problem.DocURL,
-		RetryAfterSeconds: problem.RetryAfterSeconds(),
+	switch {
+	case problem.Kind == rundomain.FailureInvalidCredentials:
+		failure.Recovery = protocol.RecoverReauthorize
+	case failure.RetryAfterMS > 0:
+		failure.Recovery = protocol.RecoverWait
 	}
-}
-
-func presentToolFailure(failure *tool.Failure) *protocol.ProblemData {
-	if failure == nil {
-		return nil
-	}
-	return &protocol.ProblemData{
-		Type: string(toolFailureKinds.mustWire(failure.Kind)), Detail: failure.Detail, DocURL: failure.DocURL,
-	}
-}
-
-func presentInterrupts(interrupts []transcript.Interrupt) []protocol.Interrupt {
-	out := make([]protocol.Interrupt, 0, len(interrupts))
-	for _, request := range interrupts {
-		entry := protocol.Interrupt{ItemID: request.ItemID.String(), RunID: request.RunID.String()}
-		entry.Type = presentInterruptType(request.Type())
-		switch prompt := request.Prompt.(type) {
-		case transcript.Approval:
-			entry.Payload = &protocol.InterruptPayload{
-				Tool:  new(presentTool(prompt.Tool)),
-				Cause: approvalCauses.mustWire(prompt.Cause),
-				Risk:  approvalRisks.mustWire(prompt.Cause.Risk()),
-			}
-		case transcript.Question:
-			entry.Payload = &protocol.InterruptPayload{Question: new(presentQuestion(prompt))}
-		}
-		out = append(out, entry)
-	}
-	return out
+	return failure
 }

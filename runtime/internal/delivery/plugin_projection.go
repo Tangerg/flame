@@ -7,18 +7,24 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func presentOperationBindings(bindings []plugins.ContributionBinding) []protocol.PluginOperationBinding {
-	rows := make([]protocol.PluginOperationBinding, len(bindings))
+func presentSources(bindings []plugins.ContributionBinding) ([]protocol.Source, error) {
+	rows := make([]protocol.Source, len(bindings))
 	for i, binding := range bindings {
-		rows[i] = protocol.PluginOperationBinding{
-			InstallationID: binding.InstallationID().String(), Digest: binding.Digest.String(),
-			Contribution: binding.ContributionID.String(), Contract: binding.Contract.String(),
+		contract, err := plugincontract.ParseCapability(binding.Contract.Bytes())
+		if err != nil {
+			return nil, err
+		}
+		rows[i] = protocol.Source{
+			InstallationID: binding.InstallationID().String(), Release: binding.Digest.String(),
+			ContributionID: binding.ContributionID.String(), Contract: contract.Config().Reference,
+			ContractDigest: binding.Contract.Digest().String(),
 		}
 	}
-	return rows
+	return rows, nil
 }
 
 func presentPluginInput(v plugin.Input) protocol.PluginInput {
@@ -86,24 +92,25 @@ func presentPluginRelease(release plugin.Release) (protocol.PluginRelease, error
 		return protocol.PluginRelease{}, err
 	}
 	return protocol.PluginRelease{
-		Digest: release.Digest().String(), Name: v.Name, Version: v.Version, Description: v.Description, Isolated: v.Isolated,
-		Components:    presentAll(v.Components, presentClientComponent),
-		TerminalViews: presentAll(v.TerminalViews, presentTerminalView),
-		Points: presentAll(v.Points, func(value plugin.Point) protocol.PluginPoint {
-			return protocol.PluginPoint{ID: value.ID.String(), Contract: value.Contract.String()}
-		}),
-		PointValues: presentAll(v.PointValues, func(value plugin.PointValue) protocol.PluginPointValue {
-			return protocol.PluginPointValue{ID: value.ID.String(), Contract: value.Contract.String(), Value: value.Value.String()}
-		}),
-		Contributions: presentAll(v.Contributions, presentContribution),
-		Servers:       presentAll(v.Servers, presentPluginServerDeclaration),
-		Inputs:        presentAll(v.Inputs, presentPluginInput),
-		Themes:        presentAll(v.Themes, presentPluginTheme),
-		Locales: presentAll(v.Locales, func(item plugin.Locale) protocol.PluginLocale {
-			return protocol.PluginLocale{Tag: item.Tag, Title: item.Title}
-		}),
-		Skills:      presentAll(v.Skills, presentPluginSkill),
-		Diagnostics: diagnostics,
+		ReleaseSummary: protocol.ReleaseSummary{Digest: release.Digest().String(), Name: v.Name, PackageVersion: v.Version, Description: v.Description, Isolated: v.Isolated},
+		ReleaseDeclarations: protocol.ReleaseDeclarations{
+			Components:    presentAll(v.Components, presentClientComponent),
+			TerminalViews: presentAll(v.TerminalViews, presentTerminalView),
+			Points: presentAll(v.Points, func(value plugin.Point) protocol.PluginPoint {
+				return protocol.PluginPoint{ID: value.ID.String(), Contract: value.Contract.String()}
+			}),
+			PointValues: presentAll(v.PointValues, func(value plugin.PointValue) protocol.PluginPointValue {
+				return protocol.PluginPointValue{ID: value.ID.String(), Contract: value.Contract.String(), Value: value.Value.String()}
+			}),
+			Contributions: presentAll(v.Contributions, presentContribution),
+			Servers:       presentAll(v.Servers, presentPluginServerDeclaration),
+			Inputs:        presentAll(v.Inputs, presentPluginInput),
+			Themes:        presentAll(v.Themes, presentPluginTheme),
+			Locales: presentAll(v.Locales, func(item plugin.Locale) protocol.PluginLocale {
+				return protocol.PluginLocale{Tag: item.Tag, Title: item.Title}
+			}),
+			Skills:      presentAll(v.Skills, presentPluginSkill),
+			Diagnostics: diagnostics},
 	}, nil
 }
 

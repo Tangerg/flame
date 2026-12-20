@@ -41,7 +41,7 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 			if err := os.WriteFile(filepath.Join(home, "input.txt"), []byte("content"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}, Title: test.name}, "session").(*protocol.Session)
+			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, home), Title: test.name}, "session").(*protocol.SessionInfo)
 			id := testsupport.MustSessionID(session.ID)
 			test.history = func(ctx context.Context) ([]chat.Message, error) { return stores.Conversations.Read(ctx, id) }
 			if test.planMode {
@@ -51,38 +51,45 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 			}
 			for _, key := range []string{"initial", "continue"} {
 				run := r.runText(session.ID, "continue", key)
-				finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: run}, "").(*protocol.RunRef)
-				if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+				finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, run), "").(*protocol.RunDetail).Run
+				if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 					t.Fatalf("Run failed after rejection: %+v", finished.Outcome)
 				}
 			}
-			snapshot, err := r.api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
+			page, err := r.api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
 			if err != nil {
 				t.Fatal(err)
 			}
 			rejected := 0
-			for _, item := range snapshot.Items {
-				if item.Tool == nil || item.Error == nil {
+			for _, item := range page.Data {
+				if item.Kind != protocol.ItemTool {
 					continue
 				}
-				if rejected >= len(test.calls) || item.Error.Type != protocol.ProblemToolRejected || item.ApprovalDecision != "" {
+				if rejected >= len(test.calls) || item.State != protocol.ItemFailed || len(item.Body.Decisions) != 0 {
 					t.Fatalf("unexpected Tool failure: %+v", item)
 				}
 				call := test.calls[rejected]
 				rejected++
-				if item.Tool.Name != call.Name {
-					t.Fatalf("wrong rejected Tool: %+v", item.Tool)
+				if call.Name == "unavailable" {
+					if item.Body.Type != protocol.BodyRestricted || item.Body.Tool != nil || len(item.Body.Arguments) != 0 {
+						t.Fatalf("unavailable tool was exposed: %+v", item)
+					}
+					continue
+				}
+				if item.Body.Problem == nil || item.Body.Problem.Code != protocol.ProblemToolRejected || item.Body.Tool == nil || item.Body.Tool.Name != call.Name {
+					t.Fatalf("wrong rejected Tool: %+v", item.Body.Tool)
 				}
 				if test.planMode {
 					var accepted map[string]any
 					if err := json.Unmarshal([]byte(call.Arguments), &accepted); err != nil {
 						t.Fatal(err)
 					}
-					if item.Tool.ArgumentsText != "" || !reflect.DeepEqual(item.Tool.Arguments, accepted) {
-						t.Fatalf("Plan refusal lost its accepted arguments: %+v", item.Tool)
+					var stored map[string]any
+					if err := json.Unmarshal(item.Body.Arguments, &stored); err != nil || !reflect.DeepEqual(stored, accepted) {
+						t.Fatalf("Plan refusal lost its accepted arguments: %+v", item.Body.Tool)
 					}
-				} else if item.Tool.ArgumentsText != call.Arguments {
-					t.Fatalf("lost rejected input for %s: %+v", call.ID, item.Tool)
+				} else if len(item.Body.Arguments) != 0 {
+					t.Fatalf("published rejected arguments for %s: %+v", call.ID, item.Body.Tool)
 				}
 			}
 			if rejected != len(test.calls) {

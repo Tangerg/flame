@@ -20,7 +20,7 @@ type DroppedRun struct {
 }
 
 type RollbackResult struct {
-	Session View
+	Session CatalogEntry
 	Dropped []DroppedRun
 }
 
@@ -125,7 +125,7 @@ func (c *Coordinator) completeRollback(ctx context.Context, sessionID identity.S
 }
 
 func (c *Coordinator) rollbackResult(ctx context.Context, sessionID identity.SessionID, dropped []DroppedRun) (RollbackResult, error) {
-	view, err := c.View(ctx, sessionID)
+	view, err := c.sessions.CatalogEntry(ctx, sessionID)
 	if err != nil {
 		return RollbackResult{}, err
 	}

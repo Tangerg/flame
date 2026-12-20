@@ -3,6 +3,7 @@ package transcript
 import (
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -34,13 +35,35 @@ func (i ItemIdentity) Validate() error {
 	return instant.Validate(i.OccurredAt)
 }
 
+type ResolutionOwner string
+
+const (
+	ResolutionOwnerUser       ResolutionOwner = "owner"
+	ResolutionOwnerCancel     ResolutionOwner = "cancel"
+	ResolutionOwnerTimeout    ResolutionOwner = "timeout"
+	ResolutionOwnerSuperseded ResolutionOwner = "superseded"
+)
+
+// One accepted continuation can answer multiple items. Its private identity
+// links a command receipt to the decisions that were committed with it.
+type DecisionStamp struct {
+	SegmentID      flameidentity.SegmentID `json:"segmentId,omitzero"`
+	By             ResolutionOwner         `json:"by"`
+	At             time.Time               `json:"at"`
+	RuleID         string                  `json:"ruleId,omitempty"`
+	ProposalDigest string                  `json:"proposalDigest,omitempty"`
+	Declined       bool                    `json:"declined,omitzero"`
+}
+
 type Item struct {
+	decision DecisionStamp
 	identity ItemIdentity
 	status   ItemStatus
 	body     Body
 }
 
 type ItemSnapshot struct {
+	Decision DecisionStamp
 	Identity ItemIdentity
 	Status   ItemStatus
 	Body     Body
@@ -107,7 +130,7 @@ func RestoreItem(snapshot ItemSnapshot) (Item, error) {
 		return Item{}, errors.New("transcript: Item body must be a value variant")
 	}
 	snapshot.Identity.OccurredAt = snapshot.Identity.OccurredAt.UTC()
-	item := Item{identity: snapshot.Identity, status: snapshot.Status, body: snapshot.Body.clone()}
+	item := Item{decision: snapshot.Decision, identity: snapshot.Identity, status: snapshot.Status, body: snapshot.Body.clone()}
 	if err := item.validate(); err != nil {
 		return Item{}, err
 	}
@@ -115,7 +138,7 @@ func RestoreItem(snapshot ItemSnapshot) (Item, error) {
 }
 
 func (i Item) Snapshot() ItemSnapshot {
-	return ItemSnapshot{Identity: i.identity, Status: i.status, Body: i.Body()}
+	return ItemSnapshot{Decision: i.decision, Identity: i.identity, Status: i.status, Body: i.Body()}
 }
 
 func (i Item) Fork(sessionID flameidentity.SessionID, runID flameidentity.RunID, itemID flameidentity.ItemID) (Item, error) {
@@ -123,6 +146,7 @@ func (i Item) Fork(sessionID flameidentity.SessionID, runID flameidentity.RunID,
 		return Item{}, errors.New("transcript: only a terminal Item can be forked")
 	}
 	snapshot := i.Snapshot()
+	snapshot.Decision.SegmentID = flameidentity.SegmentID{}
 	snapshot.Identity.SessionID = sessionID
 	snapshot.Identity.RunID = runID
 	snapshot.Identity.ItemID = itemID
@@ -165,7 +189,7 @@ func (i Item) AbandonStartedToolCall(
 	return i.settleToolCall(invocation, nil, failure, ItemIncomplete, executionStartedAt, finishedAt)
 }
 
-func (i Item) ResolveToolApproval(resolution approval.Resolution) (Replacement, error) {
+func (i Item) ResolveToolApproval(resolution approval.Resolution, stamp DecisionStamp) (Replacement, error) {
 	call, ok := i.body.(ToolCallBody)
 	if !ok || i.status != ItemRunning {
 		return Replacement{}, errors.New("transcript: only a running ToolCall can resolve approval")
@@ -174,10 +198,10 @@ func (i Item) ResolveToolApproval(resolution approval.Resolution) (Replacement, 
 		return Replacement{}, errors.New("transcript: ToolCall approval is already resolved")
 	}
 	call.Approval = &resolution
-	return i.replacedBy(i.with(i.status, call))
+	return i.decided(call, stamp)
 }
 
-func (i Item) AnswerQuestion(answers [][]string) (Replacement, error) {
+func (i Item) AnswerQuestion(answer run.QuestionAnswer, stamp DecisionStamp) (Replacement, error) {
 	prompt, ok := i.body.(QuestionBody)
 	if !ok {
 		return Replacement{}, errors.New("transcript: only a Question can be answered")
@@ -185,11 +209,45 @@ func (i Item) AnswerQuestion(answers [][]string) (Replacement, error) {
 	if prompt.Question.Answered() {
 		return Replacement{}, errors.New("transcript: Question is already answered")
 	}
-	if answers == nil {
-		return Replacement{}, errors.New("transcript: accepted Question answers are required")
+	if prompt.Question.Review != nil {
+		decision := answer.Review()
+		if decision == nil {
+			return Replacement{}, errors.New("transcript: plan review decision is required")
+		}
+		prompt.Question.Review = prompt.Question.Review.Clone()
+		prompt.Question.Review.Decision = decision
+	} else {
+		if answer.Review() != nil {
+			return Replacement{}, errors.New("transcript: question fields are required")
+		}
+		prompt.Question.Answers = answer.Answers()
 	}
-	prompt.Question.Answers = answers
-	return i.replacedBy(i.with(i.status, prompt))
+	return i.decided(prompt, stamp)
+}
+
+func (i Item) Decision() DecisionStamp { return i.decision }
+
+func (i Item) decided(body Body, stamp DecisionStamp) (Replacement, error) {
+	if i.decision.By != "" || stamp.By != ResolutionOwnerUser || stamp.SegmentID.IsZero() {
+		return Replacement{}, errors.New("transcript: decision requires an unresolved request and accepted continuation")
+	}
+	return i.replacedBy(RestoreItem(ItemSnapshot{Identity: i.identity, Status: i.status, Body: body, Decision: stamp}))
+}
+
+func (i Item) Withdraw(by ResolutionOwner, at time.Time, failure *tool.Failure) (Replacement, error) {
+	if i.decision.By != "" || by == ResolutionOwnerUser || by == "" {
+		return Replacement{}, errors.New("transcript: invalid withdrawal")
+	}
+	stamp := DecisionStamp{By: by, At: at.UTC()}
+	if prompt, ok := i.Question(); ok && !prompt.Answered() {
+		return i.replacedBy(RestoreItem(ItemSnapshot{Identity: i.identity, Status: i.status, Body: i.body, Decision: stamp}))
+	}
+	change, err := i.AbandonToolCall(failure, at)
+	if err != nil {
+		return Replacement{}, err
+	}
+	change.state.decision = stamp
+	return change, change.state.validate()
 }
 
 func (i Item) settleToolCall(
@@ -204,10 +262,7 @@ func (i Item) settleToolCall(
 	if !ok || i.status != ItemRunning {
 		return Replacement{}, errors.New("transcript: only a running ToolCall can settle")
 	}
-	if invocation.Source == (tool.Ref{}) {
-		invocation.Source = call.Invocation.Source
-	}
-	if !call.Invocation.MatchesSource(invocation.Name, invocation.Source) {
+	if !call.Invocation.MatchesSource(invocation.Name, invocation.Source, invocation.SourceFingerprint) {
 		return Replacement{}, errors.New("transcript: ToolCall settlement changes tool identity")
 	}
 	if finishedAt.IsZero() || finishedAt.Before(i.identity.OccurredAt) {
@@ -234,6 +289,11 @@ func (i Item) settleToolCall(
 		}
 		blob = &body
 	}
+	// Settlement carries the executor's effective arguments. The transcript keeps
+	// the original proposal and records any approved replacement in its decision.
+	if call.Approval != nil {
+		invocation.Input = call.Invocation.Input
+	}
 	call.Invocation = invocation
 	call.FinishedAt = finishedAt.UTC()
 	call.ExecutionDuration = executionDuration
@@ -250,10 +310,38 @@ func (i Item) settleToolCall(
 }
 
 func (i Item) with(status ItemStatus, body Body) (Item, error) {
-	return RestoreItem(ItemSnapshot{Identity: i.identity, Status: status, Body: body})
+	return RestoreItem(ItemSnapshot{Decision: i.decision, Identity: i.identity, Status: status, Body: body})
 }
 
 func (i Item) validate() error {
+	if stamp := i.decision; stamp != (DecisionStamp{}) {
+		if stamp.At.Before(i.identity.OccurredAt) || stamp.At.IsZero() {
+			return errors.New("transcript: invalid request decision time")
+		}
+		switch stamp.By {
+		case ResolutionOwnerUser:
+			// Only a live decision links a command to its continuation.
+			// An imported or forked history cannot acquire that authority.
+		case ResolutionOwnerCancel, ResolutionOwnerTimeout, ResolutionOwnerSuperseded:
+			if !stamp.SegmentID.IsZero() || stamp.RuleID != "" || stamp.Declined {
+				return errors.New("transcript: withdrawal cannot carry a user decision")
+			}
+		default:
+			return errors.New("transcript: invalid request decision owner")
+		}
+		switch value := i.body.(type) {
+		case ToolCallBody:
+			if (stamp.By == ResolutionOwnerUser) != (value.Approval != nil) || stamp.Declined {
+				return errors.New("transcript: inconsistent tool decision")
+			}
+		case QuestionBody:
+			if (stamp.By == ResolutionOwnerUser) != value.Question.Answered() || stamp.RuleID != "" || value.Question.Review != nil && stamp.Declined {
+				return errors.New("transcript: inconsistent question decision")
+			}
+		default:
+			return errors.New("transcript: unexpected decision")
+		}
+	}
 	if err := i.identity.Validate(); err != nil {
 		return err
 	}
@@ -308,6 +396,6 @@ func (i Item) Equal(other Item) bool {
 		i.identity.RunID == other.identity.RunID &&
 		i.identity.ItemID == other.identity.ItemID &&
 		i.identity.OccurredAt.Equal(other.identity.OccurredAt) &&
-		i.status == other.status &&
+		i.status == other.status && i.decision == other.decision &&
 		i.body.equal(other.body)
 }

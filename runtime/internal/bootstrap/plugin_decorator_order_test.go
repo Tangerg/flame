@@ -77,10 +77,10 @@ func TestInstalledModelDecoratorsObserveFrozenBeforeAfterOrder(t *testing.T) {
 		r.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{Contract: contract.Identity().String(), Members: members}, key)
 	}
 	setOrder([]protocol.PluginCompositionMember{first, second}, "original-order")
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "remote order"}, "session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "remote order"}, "session").(*protocol.SessionInfo)
 	start := func(key string) <-chan error {
 		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: key}}}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: key}}}, protocol.CallMetadata{IdempotencyKey: key})
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}

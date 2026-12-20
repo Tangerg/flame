@@ -69,6 +69,8 @@ func (r *trajectoryExportReader) ReadTrajectoryExport(ctx context.Context, sessi
 			return err
 		}
 		evidence.RunOverview = entry.RunOverview
+		evidence.Preferences = entry.Preferences
+		evidence.HistoryID = entry.HistoryID
 		evidence.ModelInvocations, err = r.modelInvocations.ListSessionInvocations(ctx, sessionID)
 		if err != nil {
 			return err

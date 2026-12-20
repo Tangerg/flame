@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
@@ -36,7 +36,7 @@ type TrajectoryModel struct {
 
 type TrajectoryEndpoint struct{ Observation modelref.EndpointObservation }
 
-type TrajectoryItem struct{ Item transcript.Item }
+type TrajectoryItem struct{ Item ItemRecord }
 
 func (s TrajectoryRun) Position() TrajectoryPosition {
 	return TrajectoryPosition{OccurredAt: s.Run.CreatedAt(), Kind: TrajectoryKindRun, ID: s.Run.ID().String()}

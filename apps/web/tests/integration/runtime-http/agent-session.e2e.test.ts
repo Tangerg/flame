@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   RpcProtocolError,
   asRunId,
-  asSegmentId,
   asSessionId,
   createFlameClient,
   createHttpTransport,
@@ -30,11 +29,13 @@ import {
 import { openWebSession } from "./webSessionFixture";
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
-  const fixture = useRuntimeFixture("agent-session-recovery", { packages: ["providers", "trajectory"] });
+  const fixture = useRuntimeFixture("agent-session-recovery", {
+    packages: ["providers", "trajectory"],
+  });
 
   it("restores ordered user content and the provider's cited answer", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const question = "E2E_CITED_ANSWER report the measurement.";
     const reference = { label: "Lab note", text: "Use the second reading." };
     const instruction = "Compare it with the image above.";
@@ -50,11 +51,13 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const events = await collectRunEvents(originalOpeningEvents(run));
     expect(events.at(-1)?.event).toMatchObject({
       type: "segment.finished",
-      run: { outcome: { type: "completed" } },
+      run: { outcome: { kind: "completed" } },
     });
-    const web = openWebSession(fixture.client, fixture.baseUrl, session.id);
+    const web = openWebSession(fixture.client, session.card.session.id);
     try {
-      expect(await web.agent.access.synchronizeRewrittenSessionView(session.id)).toBe(true);
+      expect(await web.agent.access.synchronizeRewrittenSessionView(session.card.session.id)).toBe(
+        true,
+      );
       const { messages } = web.agent.dependencies.view.getCurrentView();
       expect(
         messages.find((message) => message.id === run.result.userItemId)?.blocks,
@@ -81,12 +84,14 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
 
       const output = events.flatMap(({ event }) =>
         event.type === "item.completed" && event.item.type === "agentMessage"
-          ? event.item.content ?? []
+          ? (event.item.content ?? [])
           : [],
       );
       expect(output.some((part) => part.type === "text" && part.citations?.length)).toBe(true);
-      expect(() => fixture.client.runs.start({ sessionId, input: output })).toThrow(RpcProtocolError);
-      expect((await fixture.client.runs.list({ sessionId })).data.map(({ id }) => id)).toEqual([
+      expect(() => fixture.client.runs.start({ sessionId, input: output })).toThrow(
+        RpcProtocolError,
+      );
+      expect((await fixture.client.runs.list({ sessionId })).items.map(({ id }) => id)).toEqual([
         run.result.runId,
       ]);
     } finally {
@@ -95,13 +100,13 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
   }, 30_000);
 
   it("keeps the submitted message and failure beside their own run after a later run", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const original = "E2E_TRANSCRIPT_FAILURE answer this before the follow-up.";
     const gate = createProviderGate("E2E_TRANSCRIPT_FAILURE", { failureStatus: 401 });
     const followUp = createProviderGate("E2E_LATER_REPLY");
     fixture.providerGate = gate;
-    const web = openWebSession(fixture.client, fixture.baseUrl, session.id);
+    const web = openWebSession(fixture.client, session.card.session.id);
     try {
       const first = await fixture.client.runs.start({
         sessionId,
@@ -112,21 +117,30 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       const failed = await collectRunEvents(originalOpeningEvents(first));
       expect(failed.at(-1)?.event).toMatchObject({
         type: "segment.finished",
-        run: { outcome: { type: "failed" } },
+        run: { outcome: { kind: "failed" } },
       });
-      const failedReceipt = await fixture.client.runs.get(asRunId(first.result.runId));
+      const failedReceipt = await fixture.client.runs
+        .get({
+          sessionId: session.card.session.id,
+          historyId: session.card.session.historyId,
+          runId: asRunId(first.result.runId),
+        })
+        .then(({ run }) => run);
       const failedSession = await fixture.client.sessions.list({ idPrefix: sessionId });
-      expect(failedSession.data[0]?.lastRootOutcome).toEqual({
-        runId: failedReceipt.id,
-        type: "failed",
-        finishedAt: failedReceipt.finishedAt,
+      expect(failedSession.items[0]).toMatchObject({
+        lastRootId: failedReceipt.id,
+        lastRootOutcome: failedReceipt.outcome,
       });
 
-      expect(await web.agent.access.synchronizeRewrittenSessionView(session.id)).toBe(true);
+      expect(await web.agent.access.synchronizeRewrittenSessionView(session.card.session.id)).toBe(
+        true,
+      );
       const failedView = web.agent.dependencies.view.getCurrentView();
       const problems = ProblemPresentation.empty;
-      expect(problems.displayed(session.id, failedView)).toBeNull();
-      expect(problems.displayed(session.id, { ...failedView, messages: [] })).toMatchObject({
+      expect(problems.displayed(session.card.session.id, failedView)).toBeNull();
+      expect(
+        problems.displayed(session.card.session.id, { ...failedView, messages: [] }),
+      ).toMatchObject({
         kind: "run",
         runId: first.result.runId,
       });
@@ -138,21 +152,32 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       });
       await within(followUp.arrived.promise, "the second provider request");
       const running = await fixture.client.sessions.get(sessionId);
-      expect(running.status).toBe("running");
-      expect(running).not.toHaveProperty("lastRootOutcome");
+      expect(running.card.activity).toBe("running");
+      expect(running.card).toMatchObject({
+        activeRootId: later.result.runId,
+        lastRootId: failedReceipt.id,
+        lastRootOutcome: failedReceipt.outcome,
+      });
       followUp.release.resolve();
       const succeeded = await collectRunEvents(originalOpeningEvents(later));
       expect(succeeded.at(-1)?.event).toMatchObject({
         type: "segment.finished",
-        run: { outcome: { type: "completed" } },
+        run: { outcome: { kind: "completed" } },
       });
-      const completed = await fixture.client.runs.get(asRunId(later.result.runId));
-      expect((await fixture.client.sessions.get(sessionId)).lastRootOutcome).toEqual({
-        runId: completed.id,
-        type: "completed",
-        finishedAt: completed.finishedAt,
+      const completed = await fixture.client.runs
+        .get({
+          sessionId: session.card.session.id,
+          historyId: session.card.session.historyId,
+          runId: asRunId(later.result.runId),
+        })
+        .then(({ run }) => run);
+      expect((await fixture.client.sessions.get(sessionId)).card).toMatchObject({
+        lastRootId: completed.id,
+        lastRootOutcome: completed.outcome,
       });
-      expect(await web.agent.access.synchronizeRewrittenSessionView(session.id)).toBe(true);
+      expect(await web.agent.access.synchronizeRewrittenSessionView(session.card.session.id)).toBe(
+        true,
+      );
       const view = web.agent.dependencies.view.getCurrentView();
       const { rows } = buildTranscriptRows(view, EMPTY_TRANSCRIPT_ROW_CACHE);
       const failedRows = rows.filter((row) => row.terminalRun?.outcome.type === "failed");
@@ -182,9 +207,18 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
   it("keeps the newest Session opening when an older lookup returns first", async () => {
     const workspace = { path: fixture.root };
     const [current, older, newest] = await Promise.all([
-      fixture.client.sessions.create({ workspace, title: "Current selection" }),
-      fixture.client.sessions.create({ workspace, title: "Older link" }),
-      fixture.client.sessions.create({ workspace, title: "Newest link" }),
+      fixture.client.sessions.create({
+        workspaceId: await fixture.resolveWorkspaceId(workspace.path),
+        title: "Current selection",
+      }),
+      fixture.client.sessions.create({
+        workspaceId: await fixture.resolveWorkspaceId(workspace.path),
+        title: "Older link",
+      }),
+      fixture.client.sessions.create({
+        workspaceId: await fixture.resolveWorkspaceId(workspace.path),
+        title: "Newest link",
+      }),
     ]);
     const holdLookup = () => ({
       issued: Promise.withResolvers<AbortSignal | null | undefined>(),
@@ -205,25 +239,27 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       }
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, current.id);
+    const web = openWebSession(client, current.card.session.id);
     const { access } = web.agent;
     const lifetime = new AbortController();
     const pending: Promise<unknown>[] = [];
     try {
-      const first = access.openExistingAgentSession(older.id, lifetime.signal);
+      const first = access.openExistingAgentSession(older.card.session.id, lifetime.signal);
       pending.push(first);
       const earlierRead = await within(olderLookup.issued.promise, "the older Session lookup");
-      const second = access.openExistingAgentSession(newest.id, lifetime.signal);
+      const second = access.openExistingAgentSession(newest.card.session.id, lifetime.signal);
       pending.push(second);
       await within(latestLookup.issued.promise, "the newest Session lookup");
       expect(await within(first, "settlement of the superseded lookup")).toBe("superseded");
-      expect(access.getActiveSessionId()).toBe(current.id);
+      expect(access.getActiveSessionId()).toBe(current.card.session.id);
       expect(earlierRead?.aborted).toBe(true);
       olderLookup.release.resolve();
       latestLookup.release.resolve();
       expect(await within(second, "the newest Session opening")).toBe("opened");
-      expect(access.getActiveSessionId()).toBe(newest.id);
-      expect(access.getAgentSessionLifecycleSnapshot().openSessionIds).not.toContain(older.id);
+      expect(access.getActiveSessionId()).toBe(newest.card.session.id);
+      expect(access.getAgentSessionLifecycleSnapshot().openSessionIds).not.toContain(
+        older.card.session.id,
+      );
       expect(lookups).toBe(reads.length);
     } finally {
       lifetime.abort();
@@ -236,12 +272,14 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
 
   it("opens live notification targets without displacing newer Session selections", async () => {
     const [current, deleted, live, manual] = await Promise.all([
-      fixture.client.sessions.create({ workspace: { path: fixture.root }, title: "Current" }),
-      fixture.client.sessions.create({ workspace: { path: fixture.root }, title: "Deleted" }),
-      fixture.client.sessions.create({ workspace: { path: fixture.root }, title: "Live target" }),
-      fixture.client.sessions.create({ workspace: { path: fixture.root }, title: "Manual choice" }),
+      fixture.client.sessions.create({ workspaceId: fixture.workspaceId, title: "Current" }),
+      fixture.client.sessions.create({ workspaceId: fixture.workspaceId, title: "Deleted" }),
+      fixture.client.sessions.create({ workspaceId: fixture.workspaceId, title: "Live target" }),
+      fixture.client.sessions.create({ workspaceId: fixture.workspaceId, title: "Manual choice" }),
     ]);
-    await fixture.client.sessions.delete(asSessionId(deleted.id));
+    await fixture.client.sessions.delete(
+      await fixture.deletionTarget(asSessionId(deleted.card.session.id)),
+    );
     const firstRead = Promise.withResolvers<void>();
     const heldRead = Promise.withResolvers<AbortSignal | null | undefined>();
     const releaseHeldRead = Promise.withResolvers<void>();
@@ -258,7 +296,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       }
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, current.id);
+    const web = openWebSession(client, current.card.session.id);
     const agent = web.agent.access;
     const native: { open?: (target: string) => void } = {};
     const notifier = createSystemNotifier({
@@ -277,23 +315,25 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const selected: string[] = [];
     const unsubscribe = agent.subscribeActiveSessionId((id) => {
       selected.push(id);
-      if (id === live.id) opened.resolve();
+      if (id === live.card.session.id) opened.resolve();
     });
     try {
       if (!native.open) throw new Error("notification activation was not registered");
-      native.open(deleted.id);
-      expect(agent.getActiveSessionId()).toBe(current.id);
+      native.open(deleted.card.session.id);
+      expect(agent.getActiveSessionId()).toBe(current.card.session.id);
       await within(firstRead.promise, "the deleted Session lookup");
-      native.open(live.id);
+      native.open(live.card.session.id);
       const delayed = await within(heldRead.promise, "the live Session lookup");
-      expect(agent.getActiveSessionId()).toBe(current.id);
-      agent.selectAgentSession(manual.id);
+      expect(agent.getActiveSessionId()).toBe(current.card.session.id);
+      agent.selectAgentSession(manual.card.session.id);
       expect(delayed?.aborted).toBe(true);
       releaseHeldRead.resolve();
-      native.open(live.id);
+      native.open(live.card.session.id);
       await within(opened.promise, "the live notification target opening");
-      expect(selected).toEqual([manual.id, live.id]);
-      expect(agent.getAgentSessionLifecycleSnapshot().openSessionIds).not.toContain(deleted.id);
+      expect(selected).toEqual([manual.card.session.id, live.card.session.id]);
+      expect(agent.getAgentSessionLifecycleSnapshot().openSessionIds).not.toContain(
+        deleted.card.session.id,
+      );
       expect(targetReads).toBe(3);
     } finally {
       releaseHeldRead.resolve();
@@ -306,8 +346,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
   }, 30_000);
 
   it("commits the original input after its Session observer retires", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const dispatched = Promise.withResolvers<void>();
     const releaseDispatch = Promise.withResolvers<void>();
     let starts = 0;
@@ -320,7 +360,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       }
       return fetch(url, init);
     });
-    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const web = openWebSession(client, sessionId);
     let unbind: (() => void) | undefined = bindAgentSession(
       web.agent.sessionDependencies(),
       () => client,
@@ -358,11 +398,17 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         "the original Run to finish",
         async (event) => {
           if (event.type !== "runs.changed" && event.type !== "resync") return;
-          const run = await fixture.client.runs.get(runId);
+          const run = await fixture.client.runs
+            .get({
+              sessionId: session.card.session.id,
+              historyId: session.card.session.historyId,
+              runId: runId,
+            })
+            .then(({ run }) => run);
           if (run.status === "finished") return run;
         },
       );
-      expect(finished.outcome?.type).toBe("completed");
+      expect(finished.outcome?.kind).toBe("completed");
       const items = await fixture.client.items
         .list({ scope: { type: "run", runId } })
         .autoPagingToArray();
@@ -379,8 +425,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
   }, 30_000);
 
   it("publishes one response lifecycle and persists its original answer", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const opening = await fixture.client.runs.start({
       sessionId,
       input: [{ type: "text", text: "E2E_HITL ask before continuing." }],
@@ -392,14 +438,14 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       run: { status: "waiting" },
     });
     const durable = await fixture.client.interrupts.list({ rootRunId });
-    const question = durable.data[0]?.interrupts[0];
+    const question = durable.items[0]?.interrupts[0];
     if (question?.type !== "question") throw new Error("Runtime did not park the question");
 
     const dispatching = Promise.withResolvers<void>();
     const releaseDispatch = Promise.withResolvers<void>();
     let resumeRequests = 0;
     const client = fixture.createRuntimeClient(async (url, init) => {
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "runs.resume")
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "runs.respond")
         return fetch(url, init);
       resumeRequests++;
       dispatching.resolve();
@@ -409,7 +455,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       return new Response(body, { status: response.status, headers: response.headers });
     });
 
-    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const web = openWebSession(client, sessionId);
     const unbind = bindAgentSession(
       web.agent.sessionDependencies(),
       () => client,
@@ -450,7 +496,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       const answered = items.find(({ id }) => id === question.itemId);
       if (answered?.type !== "question") throw new Error("Runtime lost the original question");
       expect(answered.question.answers).toEqual(answers);
-      await expect(client.interrupts.list({ rootRunId })).resolves.toMatchObject({ data: [] });
+      await expect(client.interrupts.list({ rootRunId })).resolves.toMatchObject({ items: [] });
     } finally {
       releaseDispatch.resolve();
       stopResponse();
@@ -464,8 +510,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
   it.each(["refresh", "explicit retry"] as const)(
     "retires the displayed Start retry when %s confirms the original Run",
     async (settlement) => {
-      const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-      const sessionId = asSessionId(session.id);
+      const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+      const sessionId = asSessionId(session.card.session.id);
       let loseAcknowledgement = true;
       let runFinished = false;
       const client = fixture.createRuntimeClient(async (url, init) => {
@@ -480,7 +526,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         }
         return response;
       });
-      const web = openWebSession(client, fixture.baseUrl, sessionId);
+      const web = openWebSession(client, sessionId);
       const unbind = bindAgentSession(
         web.agent.sessionDependencies(),
         () => client,
@@ -525,8 +571,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         const staleRetry = entry.retryOpening(pending);
         expect(staleRetry).toBeNull();
         const runs = await fixture.client.runs.list({ sessionId });
-        expect(runs.data).toHaveLength(1);
-        expect(runs.data[0]?.status).toBe("finished");
+        expect(runs.items).toHaveLength(1);
+        expect(runs.items[0]?.status).toBe("finished");
       } finally {
         unbind();
         web.dispose();
@@ -570,9 +616,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       try {
         const session = await fixture.client.sessions.create({
           title: "Steer recovery ordering",
-          workspace: { path: fixture.root },
+          workspaceId: fixture.workspaceId,
         });
-        const sessionId = asSessionId(session.id);
+        const sessionId = asSessionId(session.card.session.id);
         const opening = await fixture.client.runs.start({
           sessionId,
           input: [{ type: "text", text: "E2E_STEER_RECOVERY hold the provider boundary." }],
@@ -580,9 +626,10 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         await within(gate.arrived.promise, "the held provider request");
         const runId = asRunId(opening.result.runId);
         const instruction = "Apply this instruction while the Session is loading.";
-        const submitted = original.runs.steer(runId, asSegmentId(opening.result.segmentId), [
-          { type: "text", text: instruction },
-        ]);
+        const submitted = original.runs.steer({
+          ...(await fixture.steerTarget(session.card.session, runId)),
+          input: [{ type: "text", text: instruction }],
+        });
         void submitted.catch(() => {});
         await within(reachedDispatch.promise, "the held Steer dispatch");
         const events = collectRunEvents(originalOpeningEvents(opening));
@@ -599,7 +646,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
             await fixture.client.sessions.rollback({
               sessionId,
               expectedLastRootRunId: runId,
-              expectedWorkspacePath: session.workspace.ref.path,
+              expectedWorkspacePath: await fixture.workspacePath(session.card.session.workspaceId),
               restoreType: "history",
             });
           }
@@ -609,7 +656,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         let snapshots = 0;
         const recovering = openClient(async (input, init) => {
           const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-          if (method === "runs.getAcceptance") await settle();
+          if (method === "commands.get") await settle();
           const response = await fetch(input, init);
           if (method === "sessions.snapshot") {
             snapshots++;
@@ -617,20 +664,16 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           }
           return response;
         });
-        const web = openWebSession(recovering, fixture.baseUrl, session.id);
+        const web = openWebSession(recovering, session.card.session.id);
         try {
           expect(mutationStorage.size).toBe(1);
-          await expect(web.agent.access.synchronizeRewrittenSessionView(session.id)).resolves.toBe(
-            true,
-          );
-          const receipt = await fixture.client.runs.getAcceptance({
-            namespace: fixture.negotiated.limits.idempotency.namespace,
-            key: submitted.idempotencyKey,
-            operation: "steer",
-          });
-          if (receipt.type === "notRecorded" || !receipt.userItemId)
-            throw new Error("missing committed Steer identity");
-          const userItemId = receipt.userItemId;
+          await expect(
+            web.agent.access.synchronizeRewrittenSessionView(session.card.session.id),
+          ).resolves.toBe(true);
+          const proof = await fixture.client.commands.get({ key: submitted.idempotencyKey });
+          const userItemId = proof.receipt?.refs.find((ref) => ref.type === "Item")?.id;
+          if (!userItemId || proof.state !== "accepted" || proof.receipt?.method !== "runs.steer")
+            throw new Error("missing committed steering identity");
           const view = web.agent.dependencies.view.getCurrentView();
           if (retire) {
             expect(view.runsById.has(runId)).toBe(false);

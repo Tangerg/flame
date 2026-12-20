@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
-	"github.com/Tangerg/flame/sdk/go/background"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -94,12 +94,11 @@ func (a availability) admits(ctx context.Context, planAvailable bool) bool {
 }
 
 type staticSpec struct {
-	tool             toolcontract.Tool
-	audience         audience
-	placement        placement
-	availability     availability
-	deferred         bool
-	restrictedAccess background.ToolAccess
+	tool         toolcontract.Tool
+	audience     audience
+	placement    placement
+	availability availability
+	deferred     bool
 }
 
 type resolverDeps struct {
@@ -161,10 +160,10 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 		resolveScript: d.ResolveScript,
 		planAvailable: d.PlanAvailable,
 		staticSpecs: []staticSpec{
-			{tool: d.AskUser, audience: audienceBoth, placement: interactionTail, restrictedAccess: background.AskUser},
+			{tool: d.AskUser, audience: audienceBoth, placement: interactionTail},
 			{tool: d.EnterPlan, audience: audienceRoot, placement: interactionTail, availability: whenPlanAvailable},
 			{tool: d.ExitPlan, audience: audienceRoot, placement: interactionTail, availability: whenPlanAvailable},
-			{tool: d.Plan, audience: audienceRoot, placement: afterSkill, availability: whenPlanAvailable, restrictedAccess: background.Plan},
+			{tool: d.Plan, audience: audienceRoot, placement: afterSkill, availability: whenPlanAvailable},
 			{tool: d.ToolResult, audience: audienceBoth, placement: afterSkill},
 			{tool: d.ProposeSkill, audience: audienceRoot, placement: afterSkill, deferred: true},
 			{tool: d.GoalGet, audience: audienceRoot, placement: rootTail},
@@ -244,7 +243,7 @@ func (r *Resolver) workflowOffers(ctx context.Context, restrictions *domaintool.
 		return retained.Workflows, nil
 	}
 	var offers workflowOffers
-	if restrictions == nil || restrictions.Allows(background.Plan) {
+	if restrictions == nil || restrictions.Allows(builtincontract.SetPlan) {
 		available, err := r.planAvailable(ctx)
 		if err != nil {
 			return workflowOffers{}, err
@@ -297,17 +296,29 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	tools := manifestBuilder{
 		close: localTools.close, workflows: offers, codingWorkspaceTools: codingWorkspaceTools,
 	}
-	tools.direct(localTools.readSearch...)
-	if codingWorkspaceTools && (restrictions == nil || restrictions.Allows(background.EditWorkspace)) {
-		tools.direct(localTools.edit, localTools.applyPatch)
-	}
 	if restrictions != nil {
+		offer := func(candidate toolcontract.Tool) {
+			if candidate != nil && restrictions.Allows(builtincontract.Name(candidate.Definition().Name)) {
+				tools.direct(candidate)
+			}
+		}
+		for _, candidate := range localTools.readSearch {
+			offer(candidate)
+		}
+		if codingWorkspaceTools {
+			offer(localTools.edit)
+			offer(localTools.applyPatch)
+		}
 		for _, spec := range r.staticSpecs {
-			if restrictions.Allows(spec.restrictedAccess) && spec.audience.includes(group) && spec.availability.admits(ctx, tools.workflows.Plan) {
-				tools.direct(spec.tool)
+			if spec.audience.includes(group) && spec.availability.admits(ctx, tools.workflows.Plan) {
+				offer(spec.tool)
 			}
 		}
 		return tools, tools.bindDiscovery()
+	}
+	tools.direct(localTools.readSearch...)
+	if codingWorkspaceTools {
+		tools.direct(localTools.edit, localTools.applyPatch)
 	}
 	mcpTools, closeMCP, err := r.resolveMCPTools(ctx, retained)
 	if err != nil {

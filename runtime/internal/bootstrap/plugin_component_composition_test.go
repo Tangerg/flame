@@ -86,7 +86,7 @@ func TestIndependentComponentPackagesComposeThroughInstallationLifecycle(t *test
 	if resolve(consumer, "panels", 1).Data[0].Digest != selected.Digest {
 		t.Fatal("selected upgrade did not replace the binding")
 	}
-	r.mustFail(delivery.PluginsReadResource, resource, "", protocol.ErrPluginStale)
+	r.mustFail(delivery.PluginsReadResource, resource, "", protocol.ErrSourceChanged)
 	resource.Digest = selected.Digest
 	r.must(delivery.PluginsReadResource, resource, "")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: consumer.ID}, "disable-consumer")

@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from "@flame/runtime-client";
 import { type VisualClient } from "./client";
 import { type RuntimeServiceSnapshot } from "@/features/connection/application/runtimeService";
 export function installVisualRuntimeServiceStatusPort(
@@ -8,9 +9,8 @@ export function installVisualRuntimeServiceStatusPort(
     phase,
     observation: {
       server: { name: "flame-runtime", version: "0.0.0-visual" },
-      protocolVersion: "2",
+      revision: PROTOCOL_VERSION,
       health: "ready",
-      checks: {},
     },
     failure: null,
   } satisfies RuntimeServiceSnapshot;

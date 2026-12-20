@@ -35,8 +35,8 @@ func (r RunOptions) Clone() RunOptions {
 	if r.Generation.Temperature != nil {
 		r.Generation.Temperature = new(*r.Generation.Temperature)
 	}
-	if r.Generation.MaxTokens != nil {
-		r.Generation.MaxTokens = new(*r.Generation.MaxTokens)
+	if r.Generation.MaxOutputTokens != nil {
+		r.Generation.MaxOutputTokens = new(*r.Generation.MaxOutputTokens)
 	}
 	if r.Generation.TopP != nil {
 		r.Generation.TopP = new(*r.Generation.TopP)
@@ -49,7 +49,7 @@ func (r RunOptions) Equal(other RunOptions) bool {
 	return r.Provider == other.Provider && r.Model == other.Model && r.ReasoningEffort == other.ReasoningEffort &&
 		r.MaxModelCalls == other.MaxModelCalls &&
 		equalOptional(r.Generation.Temperature, other.Generation.Temperature) &&
-		equalOptional(r.Generation.MaxTokens, other.Generation.MaxTokens) &&
+		equalOptional(r.Generation.MaxOutputTokens, other.Generation.MaxOutputTokens) &&
 		equalOptional(r.Generation.TopP, other.Generation.TopP) &&
 		slices.Equal(r.Generation.Stop, other.Generation.Stop)
 }

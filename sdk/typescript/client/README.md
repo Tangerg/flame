@@ -21,7 +21,7 @@ export async function withRuntime<T>(
     capabilities: () => capabilities,
   });
   try {
-    capabilities = (await client.runtime.discover()).capabilities;
+    capabilities = await client.runtime.describe();
     return await run(client);
   } finally {
     await client.close();
@@ -34,10 +34,15 @@ Use the [public API](src/index.ts) for typed calls. The package also exports
 Runtime registry, protocol types or original samples and run `make generate`
 in the Flame repository to change generated contracts.
 
+A client without previously negotiated capabilities checks `GET /info` before
+authenticated discovery. A saved scope restricts the expected store and cannot
+substitute for discovery. Supply a capability set only for the same endpoint
+and principal that returned it.
+
 ## Read and observe
 
-- A complete catalog returns `data`. On a cursor query, continue while the
-  response has a cursor. For directory listings keep the same root, path
+- Catalogs return `items`. On a cursor query, pass `next` back as `cursor`
+  until `next` is absent, even when a page is empty. For directory listings keep the same root, path
   and ignore options. A changed directory invalidates the continuation.
 - Use `client.queryJSON(method, params, { signal })` for unary evidence that
   must preserve numeric lexemes, wide integers and absent fields. Read and
@@ -51,6 +56,12 @@ in the Flame repository to change generated contracts.
   Filtered events retain their source sequence numbers, so gaps can be
   expected. The client verifies continuity before filtering. File watches
   have dedicated connections. Abort or return the iterator to unsubscribe.
+- `sessions.watch({ sessionId, after }, signal)` returns `result` and `events`.
+  Omit `after` for a snapshot. Each `change` replaces the bounded window
+  atomically and carries its previous cursor. Clear cached data on deletion.
+  After a reloadable `reset`, request a fresh baseline.
+- `models.role({ role })` returns a versioned selection. Supply that version
+  to `models.setRole` even when clearing the choice with `model: null`.
 - A Run stream ends at `segment.finished` for **both** the acknowledged
   root Run and Segment. Live previews may be discarded under pressure.
   Keyed redelivery can return just the original acknowledgement. Use
@@ -75,6 +86,18 @@ number of milliseconds within the platform timer range. Timeout, cancellation
 after dispatch and a refused replay without a recorded outcome leave the
 original delivery unconfirmed. A consumer that receives an observation owns
 closing it.
+
+Use `client.commands.get({ key })` on the original connection to read the
+receipt. Set `includeResult` to false for metadata or use `waitMs` for a bounded
+wait. A lookup can return `absent` before a late delivery reaches Runtime.
+`client.commands.retire({ key })` uses its own journal entry to prevent a
+future dispatch only where Runtime can prove no dispatch has occurred.
+
+The HTTP transport exposes `stageContent(upload, signal)` and
+`readContent(ref, signal)` after discovery. Retain the upload key and the
+exact bytes until acknowledgement. The transport checks the scope, revision
+and digest on the response. Downloading a reference is subject to expiry
+even when its receipt remains readable.
 
 ## Control approvals and Plan mode
 

@@ -33,26 +33,24 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
 	id := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
 	r.poMCPTools(id, memoryToolsReady)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Finish an admitted checkpoint"}, "checkpoint-session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Finish an admitted checkpoint"}, "checkpoint-session").(*protocol.SessionInfo)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
+	openingChanges := observeBefore(t, t.Context(), r.api, session.ID)
 	result := r.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Finish this Run."}},
-	}, protocol.CallMetadata{IdempotencyKey: "checkpoint-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Finish this Run."}},
+	}, protocol.CallMetadata{IdempotencyKey: "checkpoint-run"})
 	if result.Failure != nil {
 		t.Fatalf("Run opening failed: %+v", result.Failure)
 	}
-	started := result.Value.(*protocol.StartRunResponse)
-	for _, err := range result.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	started := result.Value.(*protocol.Started)
+	openingChanges.rootID = result.Value.(*protocol.Started).RunID
+	awaitBoundary(t, openingChanges, "original opening")
 	if !interrupted.Load() {
 		t.Fatal("the installed Run did not reach a reserved binding checkpoint")
 	}
-	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, started.RunID), "").(*protocol.RunDetail).Run
+	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("cancellation interrupted an already reserved checkpoint: %+v", finished.Outcome)
 	}
 	r.close()

@@ -8,9 +8,9 @@ import (
 )
 
 func runCommandFingerprint(name Name, parameters any, capabilities *protocol.ClientCapabilities) (string, error) {
-	if request, ok := parameters.(protocol.ResumeRunRequest); ok {
-		request.Responses = slices.Clone(request.Responses)
-		slices.SortFunc(request.Responses, func(a, b protocol.InterruptResponse) int { return cmp.Compare(a.ItemID, b.ItemID) })
+	if request, ok := parameters.(protocol.RespondRunRequest); ok {
+		request.Answers = slices.Clone(request.Answers)
+		slices.SortFunc(request.Answers, func(a, b protocol.Answer) int { return cmp.Compare(a.RequestID, b.RequestID) })
 		parameters = request
 	}
 	identity := struct {

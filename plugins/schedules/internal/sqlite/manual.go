@@ -8,13 +8,12 @@ import (
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/identity"
+
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
 const manualSchema = `CREATE TABLE IF NOT EXISTS manual_firings (
-	run_id TEXT PRIMARY KEY,
 	` + runtimeTargetReference + `,
 	captured_request_json TEXT NOT NULL CHECK(json_valid(captured_request_json))
 		CHECK(json_type(captured_request_json,'$.commandId') IS 'text' AND length(json_extract(captured_request_json,'$.commandId')) > 0)
@@ -29,22 +28,25 @@ func (s *ScheduleStore) QueueManual(ctx context.Context, request schedule.Manual
 		if err != nil {
 			return err
 		}
-		_, err = s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO manual_firings(run_id,captured_request_json) VALUES(?,?)`, request.RunID(), string(encoded))
+		_, err = s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO manual_firings(captured_request_json) VALUES(?)`, string(encoded))
 		return err
 	})
 }
 
 // Only the transaction that first settles the original command may advance the catalog.
-func (s *ScheduleStore) AcceptManual(ctx context.Context, request schedule.ManualRun, command *pluginstorage.Admission[schedule.RunReference]) error {
+func (s *ScheduleStore) AcceptManual(ctx context.Context, request schedule.ManualRun, ref schedule.RunReference, command *pluginstorage.Admission[schedule.RunReference]) error {
 	if !command.BelongsTo(s.db, wire.RunNow, request.CommandID()) {
 		return errors.New("schedule: manual firing belongs to a different command")
 	}
-	reply, err := pluginsdk.EncodeReply(schedule.NewRunReference(request), nil, nil)
+	if err := ref.Validate(); err != nil {
+		return err
+	}
+	reply, err := pluginsdk.EncodeReply(ref, nil, nil)
 	if err != nil {
 		return err
 	}
 	return command.SettleExternal(ctx, reply, func(ctx context.Context) error {
-		return s.recordAcceptedRun(ctx, request)
+		return s.recordAcceptedRun(ctx, request, ref)
 	})
 }
 
@@ -54,7 +56,7 @@ func (s *ScheduleStore) PendingManual(ctx context.Context, afterCommandID string
 		if limit <= 0 || limit > schedule.MaximumDispatchBatch {
 			return errors.New("schedule: invalid manual dispatch limit")
 		}
-		rows, err := s.db.Executor(ctx).QueryContext(ctx, `SELECT f.run_id, f.captured_request_json
+		rows, err := s.db.Executor(ctx).QueryContext(ctx, `SELECT f.captured_request_json
 			FROM commands c JOIN manual_firings f ON f.command_id = c.id
 			WHERE c.reply IS NULL AND c.id > ? ORDER BY c.id LIMIT ?`, afterCommandID, limit)
 		if err != nil {
@@ -62,12 +64,11 @@ func (s *ScheduleStore) PendingManual(ctx context.Context, afterCommandID string
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var id identity.RunID
 			var encoded string
-			if err := rows.Scan(&id, &encoded); err != nil {
+			if err := rows.Scan(&encoded); err != nil {
 				return err
 			}
-			request, err := restoreManual(id, encoded)
+			request, err := restoreManual(encoded)
 			if err != nil {
 				return err
 			}
@@ -78,18 +79,18 @@ func (s *ScheduleStore) PendingManual(ctx context.Context, afterCommandID string
 	return result, err
 }
 
-func (s *ScheduleStore) CapturedManual(ctx context.Context, id identity.RunID) (schedule.ManualRun, error) {
+func (s *ScheduleStore) CapturedManual(ctx context.Context, id string) (schedule.ManualRun, error) {
 	var encoded string
-	if err := s.db.Executor(ctx).QueryRowContext(ctx, `SELECT captured_request_json FROM manual_firings WHERE run_id=?`, id).Scan(&encoded); err != nil {
+	if err := s.db.Executor(ctx).QueryRowContext(ctx, `SELECT captured_request_json FROM manual_firings WHERE command_id=?`, id).Scan(&encoded); err != nil {
 		return schedule.ManualRun{}, fmt.Errorf("sqlite: load captured manual Run %q: %w", id, err)
 	}
-	return restoreManual(id, encoded)
+	return restoreManual(encoded)
 }
 
-func restoreManual(id identity.RunID, encoded string) (schedule.ManualRun, error) {
+func restoreManual(encoded string) (schedule.ManualRun, error) {
 	var snapshot schedule.ManualSnapshot
 	if err := json.Unmarshal([]byte(encoded), &snapshot, json.RejectUnknownMembers(true)); err != nil {
 		return schedule.ManualRun{}, err
 	}
-	return schedule.RestoreManual(id, snapshot)
+	return schedule.RestoreManual(snapshot)
 }

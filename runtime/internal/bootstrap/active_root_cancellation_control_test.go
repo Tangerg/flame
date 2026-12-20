@@ -46,21 +46,19 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	gate.install(t, home)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "cancel a live root after delayed control acknowledgement",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel a live root after delayed control acknowledgement",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "begin an active turn"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "begin an active turn"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	terminal := collectRunEvents(events)
+	terminal := events
 	waitForSignal(t, modelStarted, "the original model invocation")
 
-	request := protocol.CancelRunRequest{RunID: started.RunID, Reason: activeRootCancelReason}
+	request := cancelRequest(t, api, started.RunID, activeRootCancelReason)
 	originalKey := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
 	original := make(chan protocol.OperationResult, 1)
 	go func() {
@@ -85,7 +83,8 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	}()
 	select {
 	case reply := <-competing:
-		if !errors.Is(reply.Failure, protocol.ErrSessionBusy) {
+		stopping, ok := reply.Value.(*protocol.Cancellation)
+		if reply.Failure != nil || !ok || stopping.RunID != request.RunID || stopping.State != protocol.CancellationAlreadyStopping || stopping.Outcome != nil {
 			t.Errorf("a different command took the original cancellation's place: %+v", reply)
 		}
 	case <-gate.repeated:
@@ -94,7 +93,7 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 		t.Fatal("the competing request did not reach cancellation arbitration")
 	}
 	releaseModel()
-	waitForRunEvents(t, terminal, "settlement of the original Run")
+	awaitBoundary(t, terminal, "settlement of the original Run")
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -104,13 +103,13 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	}
 	gate.drop(t, home)
 	restarted, _, _ := openProtocolRuntime(t, newReplyStub("the canceled Run must remain settled"))
-	reply, err := restarted.Endpoint().Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, originalKey)
+	reply, err := restarted.Endpoint().Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, originalKey)
 	if err != nil {
 		t.Fatalf("the original cancellation receipt did not survive restart: %v", err)
 	}
-	if reply.Run.ID != started.RunID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
-		reply.Run.Outcome.Detail != request.Reason {
-		t.Fatalf("the original request replayed a different terminal Run: %+v", reply.Run)
+	if reply.RunID != started.RunID || reply.Outcome == nil || reply.Outcome.Kind != runoutcome.Canceled ||
+		reply.Outcome.Detail != request.Reason {
+		t.Fatalf("the original request replayed a different terminal Run: %+v", reply)
 	}
 }
 
@@ -136,7 +135,7 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
 	installParkCommitGate(t, home)
 	competing := cancellationReservationGate{stores.Idempotency, competingCancelKey, competingReserved, continueCompeting}
-	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
+	endpoint, err := delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
 		IdempotencyStore: cancellationReservationGate{competing, activeRootCancelKey, reserved, continueCancellation},
 		ValidateStorage:  stores.ValidateDirectory,
@@ -167,13 +166,13 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 	assertCompetingCancellationRefused(t, ctx, host.Endpoint(), request, key)
 	releaseCompeting()
 	waitForCompetingCancellationRefusal(t, competitor)
-	reply, err := endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, key)
+	reply, err := endpoint.Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, key)
 	if err != nil {
 		t.Fatalf("the live request lost its parked cancellation receipt: %v", err)
 	}
-	if reply.Run.ID != request.RunID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
-		reply.Run.Outcome.Detail != request.Reason {
-		t.Fatalf("the live request did not cancel its original parked Run: %+v", reply.Run)
+	if reply.RunID != request.RunID || reply.Outcome == nil || reply.Outcome.Kind != runoutcome.Canceled ||
+		reply.Outcome.Detail != request.Reason {
+		t.Fatalf("the live request did not cancel its original parked Run: %+v", reply)
 	}
 	history := readWaitingChildScopeLog(t, home)
 	if controls := waitingChildHostControls(history, history.Root.String()); controls != 0 {
@@ -195,21 +194,19 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 	})
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "cancel after the Run parks",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel after the Run parks",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Begin a turn with a question."}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Begin a turn with a question."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	parked := collectRunEvents(events)
+	parked := events
 	waitForSignal(t, model.firstCallStarted, "the first model call")
 
-	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
+	endpoint, err := delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
 		IdempotencyStore: cancellationReservationGate{stores.Idempotency, activeRootCancelKey, reserved, continueCancellation},
 		ValidateStorage:  stores.ValidateDirectory,
@@ -217,27 +214,27 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	original := protocol.CancelRunRequest{RunID: started.RunID, Reason: activeRootCancelReason}
+	original := cancelRequest(t, api, started.RunID, activeRootCancelReason)
 	originalKey := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
 	firstReply := make(chan protocol.OperationResult, 1)
 	go func() { firstReply <- endpoint.Invoke(ctx, delivery.RunsCancel, original, originalKey) }()
 	waitForSignal(t, reserved, "the committed live cancellation reservation")
 	releaseModel()
-	waitForRunEvents(t, parked, "the Run's parked Segment")
-	waiting, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || waiting.Status != protocol.RunStatusWaiting {
+	awaitBoundary(t, parked, "the Run's parked Segment")
+	waiting, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || waiting.Run.Status != protocol.RunStatusWaiting {
 		t.Fatalf("expected the original Run to park: %+v, %v", waiting, err)
 	}
 
-	winner := protocol.CancelRunRequest{RunID: started.RunID, Reason: "Cancel while waiting for an answer"}
+	winner := cancelRequest(t, api, started.RunID, "Cancel while waiting for an answer")
 	winnerKey := protocol.CallMetadata{IdempotencyKey: competingCancelKey}
-	canceled, err := host.Endpoint().Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, winner, winnerKey)
+	canceled, err := host.Endpoint().Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, winner, winnerKey)
 	if err != nil {
 		t.Fatalf("the parked cancellation could not settle: %v", err)
 	}
-	if canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != runoutcome.Canceled ||
-		canceled.Run.Outcome.Detail != winner.Reason {
-		t.Fatalf("the parked cancellation did not own the terminal Run: %+v", canceled.Run)
+	if canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled ||
+		canceled.Outcome.Detail != winner.Reason {
+		t.Fatalf("the parked cancellation did not own the terminal Run: %+v", canceled)
 	}
 	releaseCancellation()
 	select {

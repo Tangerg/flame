@@ -29,47 +29,42 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	server := r.registerContinuationMCP(upstream.url)
 	ctx := acceptedCrashContext(t)
 	session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Title:     "Resume with the original MCP catalog",
-		Workspace: &protocol.WorkspaceRef{Path: home},
+		Title:       "Resume with the original MCP catalog",
+		WorkspaceID: testWorkspaceID(t, r.api, home),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Pause for the approval."}},
-	})
+	run, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Pause for the approval."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "the original Run to pause")
-	pending, err := r.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: run.RunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+	awaitBoundary(t, events, "the original Run to pause")
+	pending, err := r.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: run.RunID})
+	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("Run has no approval to resume: %+v, %v", pending, err)
 	}
-	itemID := pending.Data[0].Interrupts[0].ItemID
-	request := acceptedResumeRequest(run.RunID, itemID)
+	itemID := pending.Data[0].ItemID
+	request := acceptedResumeRequest(t, ctx, r.api, pending.Data[0])
 	r.close()
 	upstream.cold.Store(true)
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitForSignal(t, upstream.connecting, "the original MCP source to reach the held connection")
 	options := runCommandOptions(r.Endpoint(), acceptedCommandKey, protocol.InterruptApproval)
-	where := protocol.GetRunAcceptanceRequest{
-		Namespace: options.IdempotencyNamespace, Key: options.IdempotencyKey, Operation: protocol.RunCommandResume,
-	}
+	where := protocol.GetCommandRequest{Key: options.IdempotencyKey}
 	requireDeferred := func(phase string) {
 		t.Helper()
-		refused := r.Endpoint().Invoke(ctx, delivery.RunsResume, request, options)
+		refused := r.Endpoint().Invoke(ctx, delivery.RunsRespond, request, options)
 		if !errors.Is(refused.Failure, protocol.ErrPluginUnavailable) {
-			state, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: run.RunID})
+			state, err := r.api.GetRun(ctx, getRunRequest(t, r.api, run.RunID))
 			t.Fatalf("%s: Resume = %v (%v), want a temporary refusal; Run = %+v, %v", phase, refused.Failure, errors.Unwrap(refused.Failure), state, err)
 		}
-		receipt, err := r.Endpoint().Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](ctx, delivery.RunsGetAcceptance, where, protocol.CallMetadata{})
-		if err != nil || receipt.Type != protocol.RunAcceptanceNotRecorded {
+		receipt, err := r.Endpoint().Call[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.CommandsGet, where, protocol.CallMetadata{})
+		if err != nil || receipt.State != "absent" {
 			t.Fatalf("%s: temporary source wait committed an acceptance: %+v, %v", phase, receipt, err)
 		}
-		pending, err := r.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: run.RunID})
-		if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 || pending.Data[0].Interrupts[0].ItemID != itemID {
+		pending, err := r.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: run.RunID})
+		if err != nil || len(pending.Data) != 1 || pending.Data[0].ItemID != itemID {
 			t.Fatalf("%s: temporary source wait consumed the original approval: %+v, %v", phase, pending, err)
 		}
 	}
@@ -82,17 +77,13 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	upstream.refusing.Store(false)
 	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: server}, "reconnect-after-temporary-failure")
 	r.poMCPTools(&server, continuationMCPToolReady)
-	resumed := r.Endpoint().Invoke(ctx, delivery.RunsResume, request, options)
+	resumed := r.Endpoint().Invoke(ctx, delivery.RunsRespond, request, options)
 	if resumed.Failure != nil {
 		t.Fatalf("Resume after the original source connects: %v", resumed.Failure)
 	}
-	for _, err := range resumed.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: run.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	waitForProtocolRunTerminal(t, ctx, r.api, request.RootRunID)
+	finished, err := r.api.GetRun(ctx, getRunRequest(t, r.api, run.RunID))
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("the original Run did not complete: %+v, %v", finished, err)
 	}
 	effect, err := os.ReadFile(filepath.Join(home, "effect.txt"))

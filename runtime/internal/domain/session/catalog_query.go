@@ -3,6 +3,7 @@ package session
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -22,20 +23,36 @@ const (
 // A filtered catalog carries at least one criterion; the closed kind keeps the
 // zero value from reading as "all entries".
 type CatalogFilter struct {
-	kind      catalogFilterKind
-	search    string
-	idPrefix  string
-	workspace string
-	project   identity.ProjectID
+	favorite       *bool
+	activity       Activity
+	hasFailedChild *bool
+	kind           catalogFilterKind
+	search         string
+	idPrefix       string
+	workspace      string
+	project        identity.ProjectID
 }
 
 func AllCatalogEntries() CatalogFilter { return CatalogFilter{kind: allCatalogEntries} }
 
+type Activity string
+
+const (
+	ActivityRunning    Activity = "running"
+	ActivityWaiting    Activity = "waiting"
+	ActivityIdle       Activity = "idle"
+	ActivityStopping   Activity = "stopping"
+	ActivityRecovering Activity = "recovering"
+)
+
 type CatalogCriteria struct {
-	Search    string
-	IDPrefix  string
-	Workspace *Workspace
-	Project   identity.ProjectID
+	Favorite       *bool
+	Activity       Activity
+	HasFailedChild *bool
+	Search         string
+	IDPrefix       string
+	WorkspaceID    string
+	Project        identity.ProjectID
 }
 
 func NewCatalogFilter(criteria CatalogCriteria) (CatalogFilter, error) {
@@ -54,19 +71,25 @@ func NewCatalogFilter(criteria CatalogCriteria) (CatalogFilter, error) {
 			return CatalogFilter{}, fmt.Errorf("session: catalog identity prefix: %w", err)
 		}
 	}
-	workspacePath := ""
-	if criteria.Workspace != nil {
-		if err := criteria.Workspace.Validate(); err != nil {
-			return CatalogFilter{}, fmt.Errorf("session: catalog workspace: %w", err)
+	workspaceID := criteria.WorkspaceID
+	if workspaceID != "" {
+		if err := identity.ValidateText(workspaceID, identity.MaximumResourceCharacters); err != nil {
+			return CatalogFilter{}, err
 		}
-		workspacePath = criteria.Workspace.Path()
 	}
-	if normalizedSearch == "" && criteria.IDPrefix == "" && workspacePath == "" && criteria.Project.IsZero() {
+	switch criteria.Activity {
+	case "", ActivityIdle, ActivityWaiting, ActivityRunning, ActivityStopping, ActivityRecovering:
+	default:
+		return CatalogFilter{}, errors.New("session: unknown catalog activity")
+	}
+	if normalizedSearch == "" && criteria.IDPrefix == "" && workspaceID == "" && criteria.Project.IsZero() &&
+		criteria.Favorite == nil && criteria.Activity == "" && criteria.HasFailedChild == nil {
 		return CatalogFilter{}, errors.New("session: filtered catalog requires a criterion")
 	}
 	return CatalogFilter{
 		kind: filteredCatalogEntries, search: normalizedSearch, idPrefix: criteria.IDPrefix,
-		workspace: workspacePath, project: criteria.Project,
+		workspace: workspaceID, project: criteria.Project, activity: criteria.Activity,
+		favorite: copyCriterion(criteria.Favorite), hasFailedChild: copyCriterion(criteria.HasFailedChild),
 	}, nil
 }
 
@@ -93,40 +116,57 @@ func (f CatalogFilter) Search() (string, bool) { return f.search, f.search != ""
 
 func (f CatalogFilter) IDPrefix() (string, bool) { return f.idPrefix, f.idPrefix != "" }
 
-func (f CatalogFilter) WorkspacePath() (string, bool) { return f.workspace, f.workspace != "" }
+func (f CatalogFilter) WorkspaceID() (string, bool) { return f.workspace, f.workspace != "" }
 
 func (f CatalogFilter) Project() (identity.ProjectID, bool) { return f.project, !f.project.IsZero() }
 
+func copyCriterion(value *bool) *bool {
+	if value == nil {
+		return nil
+	}
+	return new(*value)
+}
+
+func (f CatalogFilter) Favorite() *bool       { return copyCriterion(f.favorite) }
+func (f CatalogFilter) Activity() Activity    { return f.activity }
+func (f CatalogFilter) HasFailedChild() *bool { return copyCriterion(f.hasFailedChild) }
+
 func (f CatalogFilter) CursorIdentity() []string {
-	return []string{f.search, f.idPrefix, f.workspace, f.project.String()}
+	boolean := func(value *bool) string {
+		if value == nil {
+			return ""
+		}
+		return strconv.FormatBool(*value)
+	}
+	return []string{f.search, f.idPrefix, f.workspace, f.project.String(), boolean(f.favorite), string(f.activity), boolean(f.hasFailedChild)}
 }
 
 type CatalogAnchor struct {
-	favorite  bool
-	updatedAt time.Time
-	id        identity.SessionID
+	favorite       bool
+	lastActivityAt time.Time
+	id             identity.SessionID
 }
 
-func NewCatalogAnchor(favorite bool, updatedAt time.Time, id identity.SessionID) (CatalogAnchor, error) {
-	if updatedAt.IsZero() {
-		return CatalogAnchor{}, errors.New("session: catalog anchor update time is required")
+func NewCatalogAnchor(favorite bool, lastActivityAt time.Time, id identity.SessionID) (CatalogAnchor, error) {
+	if lastActivityAt.IsZero() {
+		return CatalogAnchor{}, errors.New("session: catalog anchor activity time is required")
 	}
 	if err := id.Validate(); err != nil {
 		return CatalogAnchor{}, fmt.Errorf("session: catalog anchor: %w", err)
 	}
-	return CatalogAnchor{favorite: favorite, updatedAt: updatedAt.UTC(), id: id}, nil
+	return CatalogAnchor{favorite: favorite, lastActivityAt: lastActivityAt.UTC(), id: id}, nil
 }
 
 func (a CatalogAnchor) Validate() error {
-	if a.updatedAt.IsZero() {
-		return errors.New("session: catalog anchor update time is required")
+	if a.lastActivityAt.IsZero() {
+		return errors.New("session: catalog anchor activity time is required")
 	}
 	return nil
 }
 
-func (a CatalogAnchor) Favorite() bool         { return a.favorite }
-func (a CatalogAnchor) UpdatedAt() time.Time   { return a.updatedAt }
-func (a CatalogAnchor) ID() identity.SessionID { return a.id }
+func (a CatalogAnchor) Favorite() bool            { return a.favorite }
+func (a CatalogAnchor) LastActivityAt() time.Time { return a.lastActivityAt }
+func (a CatalogAnchor) ID() identity.SessionID    { return a.id }
 
 type CatalogRead struct {
 	filter CatalogFilter

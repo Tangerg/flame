@@ -3,15 +3,14 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	"iter"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runevent"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -23,44 +22,78 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 	model := delegateRestartModel{chat.ModelFunc(completeAllDelegatesScript{calls: &calls}.Call)}
 	ctx := t.Context()
 	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{
 			Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 		},
 	}}
-	host, _, _ := openProtocolRuntime(t, model)
+	host, api, _ := openProtocolRuntime(t, model)
 	endpoint := host.Endpoint()
+	createOptions := options
+	createOptions.IdempotencyKey = "delegate-completion-create"
 	created := endpoint.Invoke(ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "independent child completion",
-	}, options)
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "independent child completion",
+	}, createOptions)
 	if created.Failure != nil {
 		t.Fatal(created.Failure)
 	}
-	session := created.Value.(*protocol.Session)
+	session := created.Value.(*protocol.SessionInfo)
 	startOptions := options
 	startOptions.IdempotencyKey = "delegate-completion-start"
+	observing := observeBefore(t, delivery.WithRequestMeta(ctx, options.RequestMeta), api, session.ID)
 	started := endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate both tasks"}},
+		Target: existingTarget(session),
+		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate both tasks"}},
 	}, startOptions)
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
 	}
-	rootRunID := started.Value.(*protocol.StartRunResponse).RunID
-	streamed, answers := streamedDelegateOutcomes(t, started.Events)
+	rootRunID := started.Value.(*protocol.Started).RunID
+	observing.rootID = rootRunID
+	change := awaitBoundary(t, observing, "completed tree")
+	if change.Info.Current.Latest == nil || change.Info.Current.Latest.Outcome == nil || change.Info.Current.Latest.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("missing tree outcome: %+v", change.Info.Current)
+	}
 	listed := endpoint.Invoke(ctx, delivery.RunsList, protocol.ListRunsRequest{
-		SessionID: session.ID, IncludeDescendants: true,
+		SessionID: session.ID, IncludeChildren: true,
 	}, options)
 	if listed.Failure != nil {
 		t.Fatal(listed.Failure)
 	}
-	finished := listed.Value.(*protocol.Page[protocol.RunRef])
+	finished := listed.Value.(*protocol.Page[protocol.Run])
 	if len(finished.Data) != 3 || calls.Load() != 4 {
 		t.Fatalf("tree = %d Runs, %d provider calls; want 3 Runs using 4 calls", len(finished.Data), calls.Load())
 	}
+	window := endpoint.Invoke(ctx, delivery.Name("sessions.snapshot"), protocol.GetSessionSnapshotRequest{
+		SessionID: session.ID, IncludeChildren: new(false), ItemLimit: new(2),
+	}, options)
+	if window.Failure != nil {
+		t.Fatal(window.Failure)
+	}
+	view := window.Value.(*protocol.SessionView)
+	if len(view.Items.Data) != 2 || view.Items.NextCursor == "" {
+		t.Fatalf("root history did not fill the bounded window: %d items, cursor %q", len(view.Items.Data), view.Items.NextCursor)
+	}
+	query := protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: view.Items.NextCursor}}
+	if changed := endpoint.Invoke(ctx, delivery.ItemsList, query, options); !errors.Is(changed.Failure, protocol.ErrInvalidParams) {
+		t.Fatalf("child-inclusive history accepted a root-only cursor: %v", changed.Failure)
+	}
+	query.IncludeChildren = new(false)
+	older := endpoint.Invoke(ctx, delivery.ItemsList, query, options)
+	if older.Failure != nil {
+		t.Fatal(older.Failure)
+	}
+	page := older.Value.(*protocol.Page[protocol.Item])
+	if len(page.Data) == 0 || page.NextCursor != "" {
+		t.Fatalf("unexpected remainder of root history: %d items, cursor %q", len(page.Data), page.NextCursor)
+	}
+	for _, item := range slices.Concat(view.Items.Data, page.Data) {
+		if item.RunID != rootRunID {
+			t.Fatalf("root history contained child item %s from %s", item.ID, item.RunID)
+		}
+	}
 	completedChildren := 0
 	for _, value := range finished.Data {
-		read := endpoint.Invoke(ctx, delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: value.ID}}, options)
+		read := endpoint.Invoke(ctx, delivery.ItemsList, protocol.ListItemsRequest{SessionKey: value.Key(), RunID: value.ID, Order: protocol.ItemOrderAsc, IncludeChildren: new(false)}, options)
 		if read.Failure != nil {
 			t.Fatal(read.Failure)
 		}
@@ -68,20 +101,23 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 		if value.ID == rootRunID {
 			want = "all done"
 		}
-		page := read.Value.(*protocol.ListItemsResponse)
-		for _, related := range finished.Data {
-			inPage := slices.ContainsFunc(page.Runs, func(run protocol.RunRef) bool { return run.ID == related.ID })
-			wantRelated := value.ID == rootRunID || related.ID == rootRunID || related.ID == value.ID
-			if inPage != wantRelated {
-				t.Fatalf("Items for Run %q include Run %q = %t, want %t", value.ID, related.ID, inPage, wantRelated)
+		page := read.Value.(*protocol.Page[protocol.Item])
+		for _, item := range page.Data {
+			if item.RunID != value.ID {
+				t.Fatalf("item %s escaped filter for run %s", item.ID, value.ID)
 			}
+		}
+		if value.ID != rootRunID && !slices.ContainsFunc(change.Items, func(item protocol.Item) bool {
+			return item.ID == value.SpawnedByItemID && item.RunID == rootRunID && slices.Contains(item.Body.ChildIDs, value.ID)
+		}) {
+			t.Fatalf("child %s missing from delegation %s", value.ID, value.SpawnedByItemID)
 		}
 		if value.ID != rootRunID {
 			limited := protocol.CallMetadata{}
 			for _, reply := range []protocol.OperationResult{
-				endpoint.Invoke(ctx, delivery.RunsGet, protocol.GetRunRequest{RunID: value.ID}, limited),
-				endpoint.Invoke(ctx, delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: value.ID}}, limited),
-				endpoint.Invoke(ctx, delivery.Name("modelInvocations.list"), protocol.ListModelInvocationsRequest{RunID: value.ID}, limited),
+				endpoint.Invoke(ctx, delivery.RunsGet, protocol.GetRunRequest{SessionKey: session.Key(), RunID: value.ID}, limited),
+				endpoint.Invoke(ctx, delivery.ItemsList, protocol.ListItemsRequest{SessionKey: value.Key(), RunID: value.ID, Order: protocol.ItemOrderAsc}, limited),
+				endpoint.Invoke(ctx, delivery.Name("invocations.list"), protocol.ListModelInvocationsRequest{RunID: value.ID}, limited),
 			} {
 				if !errors.Is(reply.Failure, protocol.ErrCapabilityNotNeg) {
 					t.Fatalf("child history without negotiated access: %+v", reply)
@@ -89,8 +125,9 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 			}
 		}
 		persistedAnswers := committedAnswers(t, value.ID, page.Data, want)
-		if persistedAnswers != 1 || answers[value.ID] != 1 {
-			t.Fatalf("Run %s has %d durable and %d streamed answers, want one each", value.ID, persistedAnswers, answers[value.ID])
+		streamedAnswers := committedAnswers(t, value.ID, change.Items, want)
+		if persistedAnswers != 1 || streamedAnswers != 1 {
+			t.Fatalf("Run %s has %d durable and %d streamed answers, want one each", value.ID, persistedAnswers, streamedAnswers)
 		}
 		if value.Status != protocol.RunStatusFinished || value.Outcome == nil {
 			t.Fatalf("unfinished Run: %+v", value)
@@ -99,40 +136,44 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 		if value.ID == rootRunID {
 			wantInput = 4
 		}
-		if value.Metrics.Usage == nil || value.Metrics.Usage.InputTokens != wantInput {
-			t.Fatalf("Run usage includes another process: %+v, want %d input tokens", value.Metrics.Usage, wantInput)
+		detail, err := endpoint.Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet, protocol.GetRunRequest{SessionKey: value.Key(), RunID: value.ID}, options)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if streamed[value.ID] != value.Outcome.Type {
-			t.Fatalf("Run %s stream outcome %s differs from durable %s", value.ID, streamed[value.ID], value.Outcome.Type)
+		if detail.Usage.Input != strconv.FormatInt(wantInput, 10) {
+			t.Fatalf("Run usage includes another process: %+v, want %d input tokens", detail.Usage, wantInput)
 		}
-		if value.ID != rootRunID && value.Outcome.Type == runoutcome.Completed {
-			if value.Metrics.Steps != 1 {
-				t.Fatalf("completed child used %d calls, want 1", value.Metrics.Steps)
+		if detail.Run.Outcome == nil || detail.Run.Outcome.Kind != value.Outcome.Kind {
+			t.Fatalf("run %s has inconsistent outcome: %+v", value.ID, detail.Run)
+		}
+		if value.ID != rootRunID && value.Outcome.Kind == runoutcome.Completed {
+			if detail.Steps != 1 {
+				t.Fatalf("completed child used %d calls, want 1", detail.Steps)
 			}
 			completedChildren++
 			continue
 		}
-		if value.Outcome.Type != runoutcome.Completed {
-			t.Fatalf("Run %s ended as %s, want completed", value.ID, value.Outcome.Type)
+		if value.Outcome.Kind != runoutcome.Completed {
+			t.Fatalf("Run %s ended as %s, want completed", value.ID, value.Outcome.Kind)
 		}
 	}
 	if completedChildren != 2 {
 		t.Fatalf("completed children = %d, want both children", completedChildren)
 	}
-	usageRead := endpoint.Invoke(ctx, delivery.UsageSession, protocol.SessionUsageRequest{SessionID: session.ID}, options)
+	usageRead := endpoint.Invoke(ctx, delivery.UsageReport, protocol.UsageReportRequest{SessionID: session.ID}, options)
 	if usageRead.Failure != nil {
 		t.Fatal(usageRead.Failure)
 	}
-	usage := usageRead.Value.(*protocol.SessionUsage)
-	if usage.Total.InputTokens != 8 || usage.Total.OutputTokens != 4 {
+	usage := usageRead.Value.(*protocol.UsageReport)
+	if usage.Totals.Tokens.Input != "8" || usage.Totals.Tokens.Output != "4" {
 		t.Fatalf("session lost process-owned usage: %+v, want 8 input and 4 output tokens", usage)
 	}
-	summaryRead := endpoint.Invoke(ctx, delivery.UsageSummary, protocol.UsageSummaryRequest{}, options)
+	summaryRead := endpoint.Invoke(ctx, delivery.UsageReport, protocol.UsageReportRequest{}, options)
 	if summaryRead.Failure != nil {
 		t.Fatal(summaryRead.Failure)
 	}
-	summary := summaryRead.Value.(*protocol.UsageSummary)
-	if summary.Total.InputTokens != 8 || summary.Total.OutputTokens != 4 || summary.Runs != 3 || summary.Sessions != 1 {
+	summary := summaryRead.Value.(*protocol.UsageReport)
+	if summary.Totals.Tokens.Input != "8" || summary.Totals.Tokens.Output != "4" || summary.Runs != 3 || summary.Sessions != 1 {
 		t.Fatalf("summary lost process-owned usage: %+v", summary)
 	}
 }
@@ -171,39 +212,17 @@ func completedWithUsage(text string) *chat.Response {
 // streamedDelegateOutcomes drains the tree's stream, requiring each Run to emit
 // exactly one assistant answer before its terminal, and returns every Run's
 // streamed outcome and answer count.
-func streamedDelegateOutcomes(t *testing.T, events iter.Seq2[any, error]) (map[string]runoutcome.Kind, map[string]int) {
-	t.Helper()
-	streamed := make(map[string]runoutcome.Kind)
-	answers := make(map[string]int)
-	for value, err := range events {
-		if err != nil {
-			t.Fatal(err)
-		}
-		event := value.(protocol.RunEvent)
-		if event.Event.Type == runevent.ItemCompleted && event.Event.Item.Type == protocol.ItemTypeAgentMessage {
-			answers[event.RunID]++
-		}
-		if event.Event.Type == runevent.SegmentFinished && event.Event.Run.Outcome != nil {
-			if answers[event.RunID] != 1 {
-				t.Fatalf("Run %s ended with %d assistant answers, want one before its terminal", event.RunID, answers[event.RunID])
-			}
-			streamed[event.RunID] = event.Event.Run.Outcome.Type
-		}
-	}
-	return streamed, answers
-}
-
 // committedAnswers counts a Run's durable assistant answers, each of which must
 // be the completed text the Run produced.
 func committedAnswers(t *testing.T, runID string, items []protocol.Item, want string) int {
 	t.Helper()
 	answers := 0
 	for _, item := range items {
-		if item.Type != protocol.ItemTypeAgentMessage {
+		if item.RunID != runID || item.Kind != protocol.ItemAssistant {
 			continue
 		}
 		answers++
-		if item.Status != protocol.ItemStatusCompleted || len(item.Content) != 1 || item.Content[0].Text != want {
+		if item.State != protocol.ItemSettled || len(item.Body.Blocks) != 1 || item.Body.Blocks[0].Text != want {
 			t.Fatalf("Run %s lost its committed answer: %+v", runID, item)
 		}
 	}

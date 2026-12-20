@@ -57,8 +57,7 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 		BEGIN SELECT test_connector_selection_ack_crash(NEW.payload); END`)
 	request := protocol.SelectPluginProviderRequest{Role: mcpconnector.Reference, InstallationID: replacement.ID, Contribution: mcpconnector.Export}
 	result := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelectProvider, request, protocol.CallMetadata{
-		IdempotencyKey: selectionAckKey, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	})
+		IdempotencyKey: selectionAckKey})
 	t.Fatalf("selection did not stop before acknowledgement: %v", result.Failure)
 }
 
@@ -119,8 +118,7 @@ func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
 	request := protocol.SelectPluginProviderRequest{Role: mcpconnector.Reference, InstallationID: replacement.ID, Contribution: mcpconnector.Export}
 	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelectProvider, request, protocol.CallMetadata{
-		IdempotencyKey: "refused-connector-selection", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	})
+		IdempotencyKey: "refused-connector-selection"})
 	allowReceipt()
 	if failed.Failure == nil {
 		t.Fatal("connector selection succeeded without its receipt")
