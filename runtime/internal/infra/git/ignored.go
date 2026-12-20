@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
+
+	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
 
 const (
@@ -21,36 +24,52 @@ func (w Workspace) IgnoredChildren(ctx context.Context, dir string, names []stri
 		return nil, ErrNotRepo
 	}
 	var input strings.Builder
-	// A leading colon is pathspec syntax, and check-ignore rejects literal pathspecs.
 	for _, name := range names {
 		input.WriteString(workingDirectoryPrefix)
 		input.WriteString(name)
 		input.WriteByte(0)
 	}
-	result, err := w.Command.CheckIgnore(ctx, dir, strings.NewReader(input.String()))
-	output, err := readCommandOutput([]string{"check-ignore"}, result, err, noIgnoredPaths)
-	if err != nil {
+
+	// check-ignore treats names such as "cache*" as patterns when matching
+	// the index and rejects literal pathspecs. Consult the same private index
+	// explicitly so only the named child or its tracked descendants count.
+	ignored := make(map[string]bool)
+	result, err := w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
+		result, err := query(strings.NewReader(input.String()), "check-ignore", "--no-index", "--stdin", "-z")
+		if err != nil || result.ExitCode != 0 {
+			return result, err
+		}
+		var candidates []string
+		for value := range bytes.SplitSeq(result.Stdout, []byte{0}) {
+			if len(value) == 0 {
+				continue
+			}
+			name, ok := strings.CutPrefix(string(value), workingDirectoryPrefix)
+			if !ok {
+				return process.Result{}, fmt.Errorf("git check-ignore: unqualified path %q", value)
+			}
+			ignored[name] = true
+			candidates = append(candidates, name)
+		}
+		// ls-files takes pathspecs in argv. Keep batches below the OS argument
+		// budget even when a page contains thousands of long names.
+		const batchSize = 256
+		for batch := range slices.Chunk(candidates, batchSize) {
+			args := append([]string{"--literal-pathspecs", "ls-files", "--cached", "-z", "--"}, batch...)
+			tracked, err := query(nil, args...)
+			output, err := readCommandOutput([]string{"ls-files"}, tracked, err, 0)
+			if err != nil {
+				return process.Result{}, err
+			}
+			for entry := range bytes.SplitSeq(output, []byte{0}) {
+				child, _, _ := bytes.Cut(entry, []byte{'/'})
+				delete(ignored, string(child))
+			}
+		}
+		return process.Result{}, nil
+	})
+	if _, err := readCommandOutput([]string{"check-ignore"}, result, err, noIgnoredPaths); err != nil {
 		return nil, err
 	}
-	ignored := make(map[string]bool)
-	for value := range bytes.SplitSeq(output, []byte{0}) {
-		if len(value) == 0 {
-			continue
-		}
-		name, ok := strings.CutPrefix(string(value), workingDirectoryPrefix)
-		if !ok {
-			return nil, fmt.Errorf("git check-ignore: unqualified path %q", value)
-		}
-		ignored[name] = true
-	}
 	return ignored, nil
-}
-
-func (w Workspace) HasTrackedFiles(ctx context.Context, root, selected string) (bool, error) {
-	scope, err := workspacePathspec(root, selected)
-	if err != nil {
-		return false, err
-	}
-	output, err := w.run(ctx, root, "ls-files", "--cached", "-z", "--", scope)
-	return len(output) > 0, err
 }

@@ -139,10 +139,7 @@ export function CodeArtifact({
         plainOutput && styles.outputFrame,
         scrollLabel !== undefined && styles.embedded,
       ]}
-      className={clsx(
-        "code-artifact",
-        (isPreview || plainOutput) && stylex.props(reveal.host).className,
-      )}
+      className={clsx("code-artifact", plainOutput && stylex.props(reveal.host).className)}
     >
       {plainOutput ? (
         <>
@@ -165,11 +162,6 @@ export function CodeArtifact({
             labels={labels}
             wrappable={!isPreview}
             copyable={copyable}
-            copyReveal={
-              isPreview
-                ? { "data-reveal": "hover", className: stylex.props(reveal.shown).className ?? "" }
-                : undefined
-            }
           />
           {body}
         </>

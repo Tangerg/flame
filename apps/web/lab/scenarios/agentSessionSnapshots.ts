@@ -14,14 +14,13 @@ import {
   runtimeRunFact,
 } from "@/features/agent/adapters/runtimeAgentFacts";
 import { type AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
-import { BUILTIN_TOOL_NAMES } from "@/foundation/protocolValues.generated";
-import { toolPresentationForName as builtinPresentation } from "@/test/toolCategory.generated";
+import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
+import { BUILTIN_TOOLS, DEFAULT_TOOL_SAFETY } from "./toolCatalog.generated";
 import { type GoalReadModel } from "@/features/goal/application/goalReadModel";
 import { VISUAL_CONTEXT_TOKENS, VISUAL_COMPONENT_INSTALLATION } from "./agentFixtureFacts";
 import { GENUI_REPORT } from "./genuiReport";
 import WEB_PAGES from "./web-pages.json" with { type: "json" };
 import { type VisualAgentState } from "./agentFixtureStates";
-export { VISUAL_AGENT_STATES, type VisualAgentState } from "./agentFixtureStates";
 
 function installedSource(server: string, name: string) {
   const source: ToolID = {
@@ -34,21 +33,26 @@ function installedSource(server: string, name: string) {
   return { modelName: `${server}_${name}`, source };
 }
 
-const recordedTools = [
-  installedSource("web", "search"),
-  installedSource("web", "read_page"),
-  installedSource("web", "fetch"),
-  installedSource("web", "request"),
-  installedSource("memory", "search"),
-  installedSource("codeintel", "lsp"),
-];
+type FixtureTool = BuiltinToolName | ReturnType<typeof installedSource>;
 
-function toolPresentationForName(name: string) {
-  const builtin = BUILTIN_TOOL_NAMES.find((value) => name === value);
-  const source: ToolID | undefined = builtin
-    ? { origin: "builtin", name: builtin, version: "builtin/1", fingerprint: "2".repeat(64) }
-    : recordedTools.find((tool) => tool.modelName === name)?.source;
-  return { ...builtinPresentation(name), source };
+function toolCall(
+  tool: FixtureTool,
+  fields: { arguments: Record<string, unknown>; result?: unknown },
+) {
+  if (typeof tool !== "string") {
+    return {
+      safetyClass: DEFAULT_TOOL_SAFETY,
+      tool: { name: tool.modelName, source: tool.source, ...fields },
+    };
+  }
+  const { safetyClass, ...presentation } = BUILTIN_TOOLS[tool];
+  const source: ToolID = {
+    origin: "builtin",
+    name: tool,
+    version: "builtin/1",
+    fingerprint: "2".repeat(64),
+  };
+  return { safetyClass, tool: { name: tool, source, ...presentation, ...fields } };
 }
 
 const SESSION_ID = "ses_visual";
@@ -81,44 +85,6 @@ export type RuntimeAgentSessionSnapshot = Omit<
   runs: RunRef[];
   earlierPage?: { cursor: string; items: Item[] };
 };
-
-const SAFETY_CLASS: Record<string, "safe" | "write" | "exec" | "network"> = {
-  read: "safe",
-  grep: "safe",
-  glob: "safe",
-  codeintel_lsp: "exec",
-  inspect_workspace: "safe",
-  read_shell_output: "safe",
-  schedules_list: "exec",
-  list_skills: "safe",
-  load_skill: "safe",
-  read_skill_resource: "safe",
-  propose_skill: "safe",
-  memory_search: "safe",
-  search_tools: "safe",
-  read_tool_result: "safe",
-  ask_user: "safe",
-  enter_plan_mode: "safe",
-  set_plan: "safe",
-  delegate_task: "safe",
-  get_goal: "safe",
-  report_goal_outcome: "safe",
-  apply_patch: "write",
-  shell: "exec",
-  stop_shell: "exec",
-  web_search: "exec",
-  web_fetch: "exec",
-  web_read_page: "exec",
-  web_request: "exec",
-};
-
-function safetyClassOf(name: string): "safe" | "write" | "exec" | "network" {
-  const safetyClass = SAFETY_CLASS[name];
-  if (safetyClass === undefined) {
-    throw new Error(`no Runtime safety class recorded for the tool '${name}'`);
-  }
-  return safetyClass;
-}
 
 function run(status: RunRef["status"], patch: Partial<RunRef> = {}): RunRef {
   return {
@@ -254,20 +220,17 @@ const RUNNING_REASONING = {
 
 const RUNNING_SET_PLAN: Item = {
   type: "toolCall",
-  safetyClass: "safe",
   id: "item_running_set_plan",
   runId: ROOT_RUN_ID,
   status: "completed",
   startedAt: CREATED_AT,
   durationMillis: 12,
   finishedAt: "2026-07-31T08:00:00.012Z",
-  tool: {
-    name: "set_plan",
-    ...toolPresentationForName("set_plan"),
+  ...toolCall("set_plan", {
     arguments: {
       steps: ["Verify boundary ownership", "Review visual evidence", "Run quality gates"],
     },
-  },
+  }),
 };
 
 const READ_STORE_RESULT = {
@@ -286,73 +249,63 @@ const READ_STORE_RESULT = {
 
 const RUNNING_READ: Item = {
   type: "toolCall",
-  safetyClass: "safe",
   id: "item_running_read",
   runId: ROOT_RUN_ID,
   status: "completed",
   startedAt: CREATED_AT,
   durationMillis: 36,
   finishedAt: "2026-07-31T08:00:00.036Z",
-  tool: {
-    name: "read",
-    ...toolPresentationForName("read"),
+  ...toolCall("read", {
     arguments: {
       path: "/Users/visual/scope/runtime/internal/session/atomicity_and_idempotency.go",
     },
     result: READ_STORE_RESULT,
-  },
+  }),
 };
 
 const RUNNING_TOOL = {
   type: "toolCall",
-  safetyClass: "safe",
   id: "item_running_tool",
   runId: ROOT_RUN_ID,
   status: "running",
   startedAt: CREATED_AT,
-  tool: {
-    name: "grep",
-    ...toolPresentationForName("grep"),
+  ...toolCall("grep", {
     arguments: {
       pattern: "idempotency|atomicity",
       path: "runtime",
     },
-  },
+  }),
 } satisfies Item;
 
 const PENDING_APPROVAL_TOOL: Item = {
   type: "toolCall",
-  safetyClass: "exec",
   id: "item_approval",
   runId: ROOT_RUN_ID,
   status: "running",
   startedAt: CREATED_AT,
-  tool: {
-    name: "shell",
-    ...toolPresentationForName("shell"),
+  ...toolCall("shell", {
     arguments: {
       description: "Run the race detector",
       command: "go test -race ./...",
     },
-  },
+  }),
 };
 
 function settledTool(
   id: string,
-  name: string,
+  tool: FixtureTool,
   args: Record<string, unknown>,
   result: unknown,
 ): Item {
   return {
     type: "toolCall",
-    safetyClass: safetyClassOf(name),
     id,
     runId: ROOT_RUN_ID,
     status: "completed",
     startedAt: CREATED_AT,
     durationMillis: 120,
     finishedAt: "2026-07-31T08:00:00.120Z",
-    tool: { name, ...toolPresentationForName(name), arguments: args, result },
+    ...toolCall(tool, { arguments: args, result }),
   };
 }
 
@@ -371,7 +324,7 @@ const GLOB_CALL = settledTool(
 
 const MEMORY_CALL = settledTool(
   "item_search_memory",
-  "memory_search",
+  installedSource("memory", "search"),
   { query: "compaction cutpoint" },
   [
     "1. The compaction cutpoint is chosen by the Runtime, never by the client.",
@@ -395,7 +348,7 @@ const TOOL_SEARCH_CALL = settledTool(
 
 const WEB_SEARCH_CALL = settledTool(
   "item_remote_web_search",
-  "web_search",
+  installedSource("web", "search"),
   { query: "sqlite wal checkpoint starvation" },
   JSON.stringify({
     query: "sqlite wal checkpoint starvation",
@@ -429,28 +382,28 @@ const WEB_PAGE_FINAL = capturedWebPage(2);
 
 const WEB_FETCH_CALL = settledTool(
   "item_remote_web_fetch",
-  "web_fetch",
+  installedSource("web", "fetch"),
   { url: WEB_PAGE_FIRST.url, format: "markdown" },
   JSON.stringify(WEB_PAGE_FIRST),
 );
 
 const WEB_BROWSE_MIDDLE_CALL = settledTool(
   "item_remote_web_browse_middle",
-  "web_read_page",
+  installedSource("web", "read_page"),
   { snapshot_id: WEB_PAGE_FIRST.snapshot_id, offset: 8192, limit: 128 },
   JSON.stringify(WEB_PAGE_MIDDLE),
 );
 
 const WEB_BROWSE_FINAL_CALL = settledTool(
   "item_remote_web_browse_final",
-  "web_read_page",
+  installedSource("web", "read_page"),
   { snapshot_id: WEB_PAGE_FIRST.snapshot_id, offset: 8320, limit: 8192 },
   JSON.stringify(WEB_PAGE_FINAL),
 );
 
 const HTTP_CALL = settledTool(
   "item_remote_http",
-  "web_request",
+  installedSource("web", "request"),
   { method: "GET", url: "http://127.0.0.1:17171/health/ready" },
   JSON.stringify({
     status: 200,
@@ -467,7 +420,7 @@ const HTTP_CALL = settledTool(
 
 const SCHEDULES_CALL = settledTool(
   "item_remote_schedules",
-  "schedules_list",
+  installedSource("schedules", "list"),
   {},
   JSON.stringify({
     rows: [
@@ -647,7 +600,7 @@ const READ_SHELL_CALL = settledTool(
 
 const LSP_CALL = settledTool(
   "item_agentic_lsp",
-  "codeintel_lsp",
+  installedSource("codeintel", "lsp"),
   { operation: "references", path: "runtime/internal/session/store.go", line: 214, character: 6 },
   [
     "runtime/internal/session/store.go:214:6",
@@ -658,7 +611,7 @@ const LSP_CALL = settledTool(
 
 const WORKSPACE_INSPECTION_CALL = settledTool(
   "item_agentic_inspect_workspace",
-  "inspect_workspace",
+  installedSource("inspect", "workspace"),
   {
     workspace: {
       root: `/Users/visual/Flame workspaces/${"application-boundary-".repeat(12)}review`,
@@ -727,33 +680,27 @@ const ASK_USER_CALL = settledTool(
 
 const SHELL_READ: Item = {
   type: "toolCall",
-  safetyClass: "safe",
   id: "item_shells_read",
   runId: ROOT_RUN_ID,
   status: "completed",
   startedAt: CREATED_AT,
   durationMillis: 42,
   finishedAt: "2026-07-31T08:00:00.042Z",
-  tool: {
-    name: "read",
-    ...toolPresentationForName("read"),
+  ...toolCall("read", {
     arguments: { path: "runtime/internal/session/store.go" },
     result: READ_STORE_RESULT,
-  },
+  }),
 };
 
 const SHELL_COMMAND: Item = {
   type: "toolCall",
-  safetyClass: "exec",
   id: "item_shells_command",
   runId: ROOT_RUN_ID,
   status: "completed",
   startedAt: CREATED_AT,
   durationMillis: 8400,
   finishedAt: "2026-07-31T08:00:08.400Z",
-  tool: {
-    name: "shell",
-    ...toolPresentationForName("shell"),
+  ...toolCall("shell", {
     arguments: {
       description: "Run the session suite",
       command: "go test ./internal/session/...",
@@ -773,61 +720,50 @@ const SHELL_COMMAND: Item = {
         "FAIL",
       ].join("\n"),
     },
-  },
+  }),
 };
 
 // Abbreviated patch inputs have no parseable line counts; these captured
 // receipts retain the Runtime presenter's explicit zero counts.
 const PATCH_NEW_FILE: Item = {
   type: "toolCall",
-  safetyClass: "write",
   id: "item_shells_write",
   runId: ROOT_RUN_ID,
   status: "completed",
   startedAt: CREATED_AT,
   durationMillis: 40,
   finishedAt: "2026-07-31T08:00:00.040Z",
-  tool: {
-    name: "apply_patch",
-    ...toolPresentationForName("apply_patch"),
+  ...toolCall("apply_patch", {
     arguments: { patch: "*** Begin Patch\n*** Add File: atomicity.md\n…\n*** End Patch" },
     result: {
       changes: [
         { path: "runtime/internal/session/atomicity.md", status: "added", added: 0, removed: 0 },
       ],
     },
-  },
+  }),
 };
 
 const SHELL_FAILED: Item = {
   type: "toolCall",
-  safetyClass: "write",
   id: "item_shells_failed",
   runId: ROOT_RUN_ID,
   status: "incomplete",
   startedAt: CREATED_AT,
   durationMillis: 120,
   finishedAt: "2026-07-31T08:00:00.120Z",
-  tool: {
-    name: "apply_patch",
-    ...toolPresentationForName("apply_patch"),
-    arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
-  },
+  ...toolCall("apply_patch", { arguments: { patch: "*** Begin Patch\n…\n*** End Patch" } }),
   error: { type: "tool_rejected", detail: "store.go changed on disk after it was read." },
 };
 
 const SHELL_PATCH: Item = {
   type: "toolCall",
-  safetyClass: "write",
   id: "item_shells_edit",
   runId: ROOT_RUN_ID,
   status: "completed",
   startedAt: CREATED_AT,
   durationMillis: 64,
   finishedAt: "2026-07-31T08:00:00.064Z",
-  tool: {
-    name: "apply_patch",
-    ...toolPresentationForName("apply_patch"),
+  ...toolCall("apply_patch", {
     arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
     result: {
       changes: [
@@ -852,23 +788,18 @@ const SHELL_PATCH: Item = {
         },
       ],
     },
-  },
+  }),
 };
 
 const SHELL_DENIED: Item = {
   type: "toolCall",
-  safetyClass: "write",
   id: "item_shells_denied",
   runId: ROOT_RUN_ID,
   status: "incomplete",
   startedAt: CREATED_AT,
   durationMillis: 15,
   finishedAt: "2026-07-31T08:00:00.015Z",
-  tool: {
-    name: "apply_patch",
-    ...toolPresentationForName("apply_patch"),
-    arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
-  },
+  ...toolCall("apply_patch", { arguments: { patch: "*** Begin Patch\n…\n*** End Patch" } }),
   approvalDecision: "deny",
   error: { type: "tool_rejected" },
 };
@@ -884,33 +815,27 @@ const WAVE_REASONING_ONE: Item = {
 
 const WAVE_READ: Item = {
   type: "toolCall",
-  safetyClass: "safe",
   id: "item_w_read",
   runId: ROOT_RUN_ID,
   status: "completed",
   startedAt: CREATED_AT,
   durationMillis: 31,
   finishedAt: "2026-07-31T08:00:00.031Z",
-  tool: {
-    name: "read",
-    ...toolPresentationForName("read"),
+  ...toolCall("read", {
     arguments: { path: "runtime/internal/session/store.go" },
     result: READ_STORE_RESULT,
-  },
+  }),
 };
 
 const WAVE_GREP: Item = {
   type: "toolCall",
-  safetyClass: "safe",
   id: "item_w_grep",
   runId: ROOT_RUN_ID,
   status: "completed",
   startedAt: CREATED_AT,
   durationMillis: 88,
   finishedAt: "2026-07-31T08:00:00.088Z",
-  tool: {
-    name: "grep",
-    ...toolPresentationForName("grep"),
+  ...toolCall("grep", {
     arguments: { pattern: "RunInTx", path: "runtime" },
     result: {
       hits: [
@@ -926,7 +851,7 @@ const WAVE_GREP: Item = {
         },
       ],
     },
-  },
+  }),
 };
 
 const WAVE_ANSWER_ONE = message(
@@ -948,23 +873,20 @@ const WAVE_REASONING_TWO: Item = {
 
 const WAVE_PATCH: Item = {
   type: "toolCall",
-  safetyClass: "write",
   id: "item_w_edit",
   runId: ROOT_RUN_ID,
   status: "completed",
   startedAt: CREATED_AT,
   durationMillis: 57,
   finishedAt: "2026-07-31T08:00:00.057Z",
-  tool: {
-    name: "apply_patch",
-    ...toolPresentationForName("apply_patch"),
+  ...toolCall("apply_patch", {
     arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
     result: {
       changes: [
         { path: "runtime/internal/session/store.go", status: "modified", added: 0, removed: 0 },
       ],
     },
-  },
+  }),
 };
 
 const WAVE_ANSWER_TWO = message(
@@ -986,19 +908,16 @@ const WAVE_LIVE_REASONING: Item = {
 
 const WAVE_LIVE_TOOL: Item = {
   type: "toolCall",
-  safetyClass: "exec",
   id: "item_w_live",
   runId: ROOT_RUN_ID,
   status: "running",
   startedAt: CREATED_AT,
-  tool: {
-    name: "shell",
-    ...toolPresentationForName("shell"),
+  ...toolCall("shell", {
     arguments: {
       description: "Run the session suite",
       command: "go test ./internal/session/...",
     },
-  },
+  }),
 };
 
 interface TailFrame {
@@ -1569,7 +1488,7 @@ const NARRATIVE_REASONING: Item = {
 
 function narrativeTool(
   id: string,
-  name: string,
+  tool: FixtureTool,
   args: Record<string, unknown>,
   result?: unknown,
 ): Item {
@@ -1581,13 +1500,7 @@ function narrativeTool(
     startedAt: "2026-07-31T08:01:04.000Z",
     durationMillis: 120,
     finishedAt: "2026-07-31T08:01:04.120Z",
-    safetyClass: safetyClassOf(name),
-    tool: {
-      name,
-      ...toolPresentationForName(name),
-      arguments: args,
-      ...(result === undefined ? {} : { result }),
-    },
+    ...toolCall(tool, { arguments: args, ...(result === undefined ? {} : { result }) }),
   };
 }
 
@@ -1754,15 +1667,12 @@ const FANOUT_DELEGATE: Item = {
   startedAt: "2026-07-31T08:00:07.000Z",
   durationMillis: 5_000,
   finishedAt: "2026-07-31T08:00:12.000Z",
-  safetyClass: "safe",
-  tool: {
-    name: "delegate_task",
-    ...toolPresentationForName("delegate_task"),
+  ...toolCall("delegate_task", {
     arguments: {
       summary: "Audit persistence boundaries across Runtime, Framework and delegated agents",
       instructions: "…",
     },
-  },
+  }),
 };
 
 export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
@@ -1842,14 +1752,12 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
             itemId: "item_approval",
             runId: ROOT_RUN_ID,
             payload: {
-              tool: {
-                name: "shell",
-                ...toolPresentationForName("shell"),
+              tool: toolCall("shell", {
                 arguments: {
                   description: "Run the race detector",
                   command: "go test -race ./...",
                 },
-              },
+              }).tool,
               cause: "workspaceCommand",
               risk: "high",
             },
@@ -2085,12 +1993,9 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         startedAt: "2026-07-31T08:00:02.000Z",
         durationMillis: 940,
         finishedAt: "2026-07-31T08:00:02.940Z",
-        safetyClass: "safe",
-        tool: {
-          name: "delegate_task",
-          ...toolPresentationForName("delegate_task"),
+        ...toolCall("delegate_task", {
           arguments: { summary: "Audit Agent Framework ownership", instructions: "…" },
-        },
+        }),
       },
       message(
         "agentMessage",
@@ -2107,12 +2012,9 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         startedAt: "2026-07-31T08:00:04.000Z",
         durationMillis: 610,
         finishedAt: "2026-07-31T08:00:04.610Z",
-        safetyClass: "safe",
-        tool: {
-          name: "delegate_task",
-          ...toolPresentationForName("delegate_task"),
+        ...toolCall("delegate_task", {
           arguments: { summary: "Verify package dependencies", instructions: "…" },
-        },
+        }),
       },
       message(
         "agentMessage",
@@ -2129,12 +2031,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         runId: "run_nested",
         status: "running",
         startedAt: "2026-07-31T08:00:06.000Z",
-        safetyClass: "safe",
-        tool: {
-          name: "grep",
-          ...toolPresentationForName("grep"),
-          arguments: { pattern: "grid-cols-subgrid", path: "runtime" },
-        },
+        ...toolCall("grep", { arguments: { pattern: "grid-cols-subgrid", path: "runtime" } }),
       },
     ],
     pendingInterruptSets: [
@@ -2148,11 +2045,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
             itemId: "item_child_approval",
             runId: "run_child",
             payload: {
-              tool: {
-                name: "shell",
-                ...toolPresentationForName("shell"),
-                arguments: { command: "go list -deps ./..." },
-              },
+              tool: toolCall("shell", { arguments: { command: "go list -deps ./..." } }).tool,
               cause: "workspaceCommand",
               risk: "high",
             },
@@ -2342,7 +2235,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       NARRATIVE_COMPACTION,
       narrativeTool(
         "item_n_search",
-        "web_search",
+        installedSource("web", "search"),
         { query: "stripe idempotency key retry" },
         {
           results: [
@@ -2373,11 +2266,9 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
             itemId: "item_n_approval",
             runId: ROOT_RUN_ID,
             payload: {
-              tool: {
-                name: "shell",
-                ...toolPresentationForName("shell"),
+              tool: toolCall("shell", {
                 arguments: { command: "rm -rf node_modules .next && pnpm install" },
-              },
+              }).tool,
               cause: "workspaceCommand",
               risk: "high",
             },
@@ -2535,16 +2426,13 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         id: "item_genui_report",
         runId: ROOT_RUN_ID,
         status: "completed",
-        safetyClass: "safe",
         startedAt: CREATED_AT,
         finishedAt: "2026-07-31T08:00:00.069Z",
         durationMillis: 38,
-        tool: {
-          name: "genui_present",
-          source: installedSource("genui", "present").source,
+        ...toolCall(installedSource("genui", "present"), {
           arguments: GENUI_REPORT,
           result: GENUI_REPORT,
-        },
+        }),
       },
       message("agentMessage", "item_genui_answer", "The captured delivery review is ready."),
     ],

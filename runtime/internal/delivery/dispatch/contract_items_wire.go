@@ -144,17 +144,9 @@ func registerItemConditions(s *Shapes) {
 	nonEmpty[protocol.Item](s, "historyId", "revision", "ordinal")
 }
 
-func builtInNames() []string {
-	names := make([]string, 0, len(builtincontract.Names()))
-	for _, name := range builtincontract.Names() {
-		names = append(names, string(name))
-	}
-	return names
-}
-
 func registerToolRefUnion(s *Shapes) {
 	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.ToolRef](), Variants: []VariantSpec{
-		{Tag: string(protocol.ToolRefBuiltIn), Required: []string{"name"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtInNames()}}},
+		{Tag: string(protocol.ToolRefBuiltIn), Required: []string{"name"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtincontract.Name("").Values()}}},
 		{Tag: string(protocol.ToolRefMCP), Required: []string{"server", "name"}},
 	}})
 
@@ -181,7 +173,7 @@ func registerToolValues(s *Shapes) {
 	})
 	nonEmpty[protocol.InspectToolRequest](s, "workspaceId")
 	s.union(UnionSpec{Discriminator: "origin", GoType: typeOf[protocol.ToolID](), Variants: []VariantSpec{
-		{Tag: string(protocol.ToolBuiltin), Required: []string{"name", "version", "fingerprint"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtInNames()}}},
+		{Tag: string(protocol.ToolBuiltin), Required: []string{"name", "version", "fingerprint"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtincontract.Name("").Values()}}},
 		{Tag: string(protocol.ToolPlugin), Required: []string{"name", "version", "fingerprint", "source"}},
 		{Tag: string(protocol.ToolMCP), Required: []string{"name", "version", "fingerprint", "serverId"}},
 	}})

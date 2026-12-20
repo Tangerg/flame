@@ -35,7 +35,7 @@ func TestTerminalCancelsAnAcceptedOpeningBeforeItsFirstEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host, runID := startUnobservedTerminalRun(t, connection, session, runtimefixture.ChildApprovalProbe, nil)
+	host, runID := startUnobservedTerminalRun(t, connection, session, runtimefixture.ChildApprovalProbe)
 	for _, err := range changes {
 		if err != nil {
 			t.Fatal(err)
@@ -45,25 +45,17 @@ func TestTerminalCancelsAnAcceptedOpeningBeforeItsFirstEvent(t *testing.T) {
 			t.Fatal(err)
 		}
 		if run.Run.Status == protocol.RunStatusWaiting {
-			if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
-				t.Fatal("terminal refused the cancel key")
-			}
-			host.Shows(t, "canceled")
-			finished, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: runID})
-			if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Canceled {
-				t.Fatalf("acknowledged Run after cancellation = %+v, %v", finished, err)
-			}
+			cancelUnobservedTerminalRun(t, ctx, host, connection, session.Key(), runID)
 			return
 		}
 	}
 	t.Fatalf("acknowledged Run %s did not reach approval: %v", runID, context.Cause(ctx))
 }
 
-func TestTerminalKeepsCancellationWhenTheModelReplyIsAbandoned(t *testing.T) {
+func TestTerminalCancelsAnInFlightModelCallBeforeItsFirstEvent(t *testing.T) {
 	provider, dispatched := runtimefixture.HoldModelCall(t)
 	connection, session := openTerminalIntegrationRuntime(t, provider)
-	releaseSnapshot := make(chan struct{})
-	host, runID := startUnobservedTerminalRun(t, connection, session, "cancel the in-flight model call", releaseSnapshot)
+	host, runID := startUnobservedTerminalRun(t, connection, session, "cancel the in-flight model call")
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	select {
@@ -71,22 +63,26 @@ func TestTerminalKeepsCancellationWhenTheModelReplyIsAbandoned(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("model provider did not receive the Run request")
 	}
+	cancelUnobservedTerminalRun(t, ctx, host, connection, session.Key(), runID)
+}
+
+func cancelUnobservedTerminalRun(t *testing.T, ctx context.Context, host *uitest.Host, connection *runtimebinding.Connection, key protocol.SessionKey, runID string) {
+	t.Helper()
 	if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused the cancel key")
 	}
 	host.Shows(t, "canceled")
-	run, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: runID})
-	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Canceled || run.Run.Outcome.LossReason != "" {
-		t.Fatalf("dispatched Run after cancellation = %+v, %v", run, err)
+	host.Shows(t, "enter send")
+	run, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: runID})
+	if err != nil || run.Run.Status != protocol.RunStatusFinished || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Canceled || run.Run.Outcome.LossReason != "" {
+		t.Fatalf("acknowledged Run after cancellation = %+v, %v", run, err)
 	}
-	close(releaseSnapshot)
-	host.Shows(t, "canceled")
 }
 
-func startUnobservedTerminalRun(t *testing.T, connection *runtimebinding.Connection, session conversation.Session, prompt string, releaseSnapshot <-chan struct{}) (*uitest.Host, string) {
+func startUnobservedTerminalRun(t *testing.T, connection *runtimebinding.Connection, session conversation.Session, prompt string) (*uitest.Host, string) {
 	t.Helper()
 	observing := make(chan string, 1)
-	backend := &heldOpeningEvents{Connection: connection, observing: observing, releaseSnapshot: releaseSnapshot}
+	backend := &heldOpeningEvents{Connection: connection, observing: observing}
 	host, _, store := runUIFromConfig(t, sessionNavigationConfig(backend, session))
 	host.Shows(t, "Ask flame")
 	if !host.Type(prompt) || !host.Press(input.Enter) {
@@ -108,8 +104,7 @@ func startUnobservedTerminalRun(t *testing.T, connection *runtimebinding.Connect
 
 type heldOpeningEvents struct {
 	*runtimebinding.Connection
-	observing       chan<- string
-	releaseSnapshot <-chan struct{}
+	observing chan<- string
 }
 
 func (r *heldOpeningEvents) StartRun(ctx context.Context, request authoring.StartRun) (conversation.SegmentStream, error) {
@@ -123,18 +118,4 @@ func (r *heldOpeningEvents) StartRun(ctx context.Context, request authoring.Star
 		<-ctx.Done()
 	}
 	return stream, nil
-}
-
-func (r *heldOpeningEvents) GetSession(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
-	snapshot, err := r.Connection.GetSession(ctx, id)
-	if err == nil && r.releaseSnapshot != nil {
-		if latest, ok := snapshot.LatestRun(); ok && latest.Status == protocol.RunStatusFinished {
-			select {
-			case <-r.releaseSnapshot:
-			case <-ctx.Done():
-				return conversation.SessionSnapshot{}, context.Cause(ctx)
-			}
-		}
-	}
-	return snapshot, err
 }

@@ -13,15 +13,15 @@ import {
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import {
   LightboxDialog,
-  Button,
-  CopyButton,
+  CodeCaption,
+  CodeFrame,
   Icon,
   ScrollFrame,
   Tooltip,
   useContentVisible,
 } from "@flame/ui";
 import { CodeArtifact } from "@/ui/index";
-import { reveal } from "@/ui/index";
+import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
 import { measureMermaidRender } from "@/lib/metrics";
 import { useReadingTypography, type ReadingTypography } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
@@ -34,23 +34,6 @@ import {
   type RenderedMermaidSvg,
 } from "@/features/chat/message/ui/markdown/mermaid";
 const mb = stylex.create({
-  frame: {
-    position: "relative",
-    isolation: "isolate",
-    minHeight: "calc(var(--spacing) * 25)",
-    width: "100%",
-  },
-  tools: {
-    position: "absolute",
-    top: space.s1_5,
-    right: space.s4,
-    zIndex: 1,
-    display: "flex",
-    gap: space.s1,
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
-  },
   sourceText: { whiteSpace: "pre-wrap" },
   loading: {
     position: "relative",
@@ -63,7 +46,7 @@ const mb = stylex.create({
   },
   // A tall diagram scrolls within its block like code, so the reply after it stays near.
   stage: { maxHeight: "min(36rem, 70dvh)", overscrollBehavior: "contain auto" },
-  canvas: { padding: space.s4 },
+  canvas: { paddingInline: space.s4, paddingBlockStart: space.s1, paddingBlockEnd: space.s4 },
   viewerShell: {
     width: "min(92vw, 1400px)",
     height: "min(85dvh, 900px)",
@@ -96,6 +79,7 @@ export function isMermaidDiagramText(element: Element): element is SVGTextElemen
 
 export function MermaidBlock({ code }: Props) {
   const t = useT();
+  const labels = useCodeActionLabels();
   const typography = useReadingTypography();
   const visible = useContentVisible();
   const fencedCode = useMemo(() => `\`\`\`mermaid\n${code}\n\`\`\``, [code]);
@@ -165,17 +149,45 @@ export function MermaidBlock({ code }: Props) {
   if (rendered?.status === "rendered") {
     const svg = rendered.svg;
     return (
-      <div
+      <CodeFrame
         ref={presentationRef}
         onFocusCapture={({ currentTarget, target }) => {
           // Portal events bubble through the diagram frame even though the dialog lives elsewhere.
           portalFocus.current = currentTarget.contains(target) ? null : target;
         }}
-        {...stylex.props(reveal.host, artifactFrame.frame, mb.frame)}
+        styles={artifactFrame.frame}
+        data-focus-unit=""
         data-markdown-copy="code-block"
         data-markdown-copy-text={fencedCode}
         data-wide-markdown-block="true"
       >
+        <CodeCaption
+          data-markdown-copy="exclude"
+          language="mermaid"
+          code={fencedCode}
+          labels={{ ...labels, copy: t("message.mermaid.copy") }}
+          wrappable={false}
+        >
+          <LightboxDialog
+            open={zoomed}
+            onOpenChange={setZoomed}
+            title={t("markdown.diagram")}
+            styles={mb.viewerShell}
+            trigger={
+              <Tooltip.Button
+                aria-label={t("message.mermaid.enlarge")}
+                aria-haspopup="dialog"
+                variant="ghost"
+                isIconOnly
+                size="sm"
+              >
+                <Icon glyph={iconGlyph("maximize")} />
+              </Tooltip.Button>
+            }
+          >
+            <MermaidViewer svg={svg} onClose={() => setZoomed(false)} />
+          </LightboxDialog>
+        </CodeCaption>
         <ScrollFrame
           ref={stage}
           role="img"
@@ -187,42 +199,9 @@ export function MermaidBlock({ code }: Props) {
         >
           <div {...stylex.props(mb.canvas)} dangerouslySetInnerHTML={{ __html: svg }} />
         </ScrollFrame>
-        <div
-          data-reveal="hover"
-          {...stylex.props(mb.tools, reveal.shown)}
-          data-markdown-copy="exclude"
-        >
-          <LightboxDialog
-            open={zoomed}
-            onOpenChange={setZoomed}
-            title={t("markdown.diagram")}
-            styles={mb.viewerShell}
-            trigger={
-              <Tooltip>
-                <Button
-                  aria-label={t("message.mermaid.enlarge")}
-                  aria-haspopup="dialog"
-                  variant="ghost"
-                  isIconOnly
-                  size="sm"
-                >
-                  <Icon glyph={iconGlyph("maximize")} size="xs" />
-                </Button>
-                <Tooltip.Content>{t("message.mermaid.enlarge")}</Tooltip.Content>
-              </Tooltip>
-            }
-          >
-            <MermaidViewer svg={svg} onClose={() => setZoomed(false)} />
-          </LightboxDialog>
-          <CopyButton
-            material={fencedCode}
-            label={t("message.mermaid.copy")}
-            copiedLabel={t("common.copied")}
-          />
-        </div>
         <span className="sr-only">{t("message.mermaid.source")}</span>
         <pre className={clsx("sr-only", stylex.props(mb.sourceText).className)}>{code}</pre>
-      </div>
+      </CodeFrame>
     );
   }
 

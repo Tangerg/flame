@@ -1,6 +1,9 @@
 package builtin
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 type Name string
 
@@ -31,13 +34,18 @@ const (
 	StopShell         Name = "stop_shell"
 )
 
-var names = []Name{
-	ApplyPatch, AskUser, CreateGoal, DelegateTask, Edit,
-	EnterPlanMode, ExitPlanMode, GetGoal, Glob, Grep, ListSkills,
-	LoadSkill, ProposeSkill, Read, ReadShellOutput, ReadSkillResource, ReadToolResult, ReleaseShell,
-	ReportGoalOutcome, RunScript, SearchTools, SetPlan, Shell, StopShell,
+func Names() []Name { return slices.Sorted(maps.Keys(presentations)) }
+
+func (Name) Values() []string {
+	names := Names()
+	values := make([]string, len(names))
+	for index, name := range names {
+		values[index] = string(name)
+	}
+	return values
 }
 
-func Names() []Name { return slices.Clone(names) }
-
-func (n Name) Valid() bool { return slices.Contains(names, n) }
+func (n Name) Valid() bool {
+	_, known := presentations[n]
+	return known
+}

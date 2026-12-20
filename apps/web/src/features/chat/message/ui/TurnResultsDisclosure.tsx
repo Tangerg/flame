@@ -14,6 +14,7 @@ import {
 } from "@flame/ui";
 import { radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { fileIconGlyph } from "@/ui/icons/fileIcon";
 import { useT } from "@/lib/i18n/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
@@ -158,6 +159,7 @@ function TurnResultsDetails({
                 >
                   <RecordSummary
                     size="sm"
+                    icon={fileIconGlyph(path)}
                     title={<PathLabel suffix={fileLabels.get(`/${path}`) ?? path} />}
                   />
                 </RecordButton>

@@ -1,3 +1,4 @@
+import { ChevronDown } from "@flame/icons/react";
 import { Collapsible as BaseCollapsible } from "@base-ui/react/collapsible";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -9,7 +10,6 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
-import { IconChevronDown } from "./icons";
 import { disclosureVariants } from "./disclosure.styles";
 import { layout, space, weight } from "./tokens.stylex";
 
@@ -154,7 +154,7 @@ function DisclosureIndicator({
       </span>
     );
   return (
-    <IconChevronDown
+    <ChevronDown
       {...state}
       {...props}
       className={clsx(slots.indicator(expanded), className)}

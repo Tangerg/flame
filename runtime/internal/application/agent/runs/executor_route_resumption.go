@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
 func (c *Segments) resumedExecutorRoutes(spec segmentSpec, resumption treeResumption) (*executorRoutes, error) {
@@ -126,14 +125,14 @@ func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executo
 		}
 		resumed, opened = &replacement, replacement.State()
 	}
-	userInput := []transcript.ContentBlock(nil)
-	if continuationState.RunID == r.resumption.Continuation.rootRunID {
-		userInput = r.resumption.Input
+	binding, err := resumeBindingFrom(r.resumption.Continuation, continuationState)
+	if err != nil {
+		return nil, fmt.Errorf("runs: bind tools for Run %q: %w", opened.ID(), err)
 	}
 	reducer := newReducer(reducerConfig{
-		Opened: opened, WorkspaceCWD: r.spec.WorkspaceCWD, Isolated: r.spec.Isolated,
-		UserInput: userInput, Continuation: r.resumption.Continuation, Now: r.now,
+		Opened: opened, WorkspaceCWD: r.spec.WorkspaceCWD, Isolated: r.spec.Isolated, Now: r.now,
 	})
+	reducer.resume = binding
 	if r.spec.restoresSegments() {
 		if err := r.restoreSegment(reducer, opened.ID(), segmentID); err != nil {
 			return nil, err

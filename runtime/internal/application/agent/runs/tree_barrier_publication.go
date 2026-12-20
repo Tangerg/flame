@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 )
 
 type treeBarrierReduction struct {
-	route *executorRoute
-	next  *reducer
-	batch reductionBatch
+	route  *executorRoute
+	next   *reducer
+	events []ProjectionEvent
 }
 
 type treeBarrierProjection struct {
@@ -34,11 +33,12 @@ func (t treePublisher) publishTreeBarrier(
 		}
 		projection = prepared
 		commit, err := newTreeBarrierCommit(
-			newRunCommitID(), projection.pending, projection.commits, barrier.Checkpoint(),
+			newRunCommitID(), projection.pending, projection.commits, barrier.checkpoint,
 		)
 		if err != nil {
 			return err
 		}
+		t.rootSpec.admission.BeginSettlement()
 		return t.publications.barriers.CommitTreeBarrier(interruptCtx, commit)
 	})
 	if err != nil {
@@ -52,8 +52,8 @@ func (t treePublisher) publishTreeBarrier(
 		projected.route.boundary = boundaryParked
 	}
 	for _, projected := range projection.reductions {
-		for _, reduced := range projected.batch.events {
-			if err := t.append(projected.route, reduced); err != nil {
+		for _, event := range projected.events {
+			if err := t.append(projected.route, event); err != nil {
 				return err
 			}
 		}
@@ -75,7 +75,7 @@ func (t treePublisher) reduceTreeBarrier(
 	if err := barrier.validateFor(routes.root.member.MemberID, t.rootSpec.SessionID); err != nil {
 		return treeBarrierProjection{}, err
 	}
-	interruptionsByMemberID, err := activeInterruptionsByMemberID(routes, barrier.Interruptions())
+	interruptionsByMemberID, err := activeInterruptionsByMemberID(routes, barrier.interruptions)
 	if err != nil {
 		return treeBarrierProjection{}, err
 	}
@@ -92,21 +92,25 @@ func (t treePublisher) reduceTreeBarrier(
 		commits:    make([]EventCommit, 0, len(activeRoutes)),
 	}
 	for _, route := range activeRoutes {
-		directInterruptions := interruptionsByMemberID[route.member.MemberID]
-		reduction, open, continuation, err := t.reduceInterruptedRoute(
-			route,
-			directInterruptions,
-			boundaryAt,
-		)
+		next := route.reducer.clone()
+		memberID := route.member.MemberID
+		parked, err := next.park(interruptionsByMemberID[memberID], route.activeDuration(boundaryAt))
 		if err != nil {
+			return treeBarrierProjection{}, fmt.Errorf("runs: park Run %q: %w", route.runID, err)
+		}
+		if err := parked.validateRoute(route, t.rootSpec.SessionID); err != nil {
 			return treeBarrierProjection{}, err
 		}
-		projection.pending.Interrupts = append(projection.pending.Interrupts, open...)
-		projection.pending.Continuations = append(projection.pending.Continuations, continuation)
-		projection.reductions = append(projection.reductions, reduction)
-		projection.commits = append(projection.commits, *reduction.batch.parkCommit)
+		projection.pending.Interrupts = append(projection.pending.Interrupts, parked.interrupts...)
+		projection.pending.Continuations = append(projection.pending.Continuations, Continuation{
+			RunID: route.runID, MemberID: memberID, DrainedTools: parked.drained,
+		})
+		projection.reductions = append(projection.reductions, treeBarrierReduction{
+			route: route, next: next, events: parked.events,
+		})
+		projection.commits = append(projection.commits, *parked.commit)
 	}
-	if err := projection.pending.ValidateForRoot(routes.root.runID); err != nil {
+	if err := projection.pending.requireRoot(routes.root.runID); err != nil {
 		return treeBarrierProjection{}, fmt.Errorf("runs: build pending interrupt set: %w", err)
 	}
 	return projection, nil
@@ -131,76 +135,4 @@ func activeInterruptionsByMemberID(
 		)
 	}
 	return interruptionsByMemberID, nil
-}
-
-func (t treePublisher) reduceInterruptedRoute(
-	route *executorRoute,
-	directInterruptions []MemberInterruption,
-	boundaryAt time.Time,
-) (treeBarrierReduction, []OpenInterrupt, Continuation, error) {
-	next := route.reducer.clone()
-	var reduced factReduction
-	var err error
-	if len(directInterruptions) > 0 {
-		interrupts := make([]Interrupt, len(directInterruptions))
-		for index, interruption := range directInterruptions {
-			interrupts[index] = interruption.Interrupt
-		}
-		reduced, err = next.interrupt(interrupts, route.activeDuration(boundaryAt))
-	} else {
-		reduced, err = next.suspend(route.activeDuration(boundaryAt))
-	}
-	if err != nil {
-		return treeBarrierReduction{}, nil, Continuation{}, fmt.Errorf(
-			"runs: reduce tree barrier for run %q: %w",
-			route.runID,
-			err,
-		)
-	}
-	batch, err := next.projectFact(reduced)
-	if err != nil {
-		return treeBarrierReduction{}, nil, Continuation{}, fmt.Errorf(
-			"runs: project tree barrier for run %q: %w",
-			route.runID,
-			err,
-		)
-	}
-	if err := validateRouteReductionBatch(route, t.rootSpec.SessionID, batch); err != nil {
-		return treeBarrierReduction{}, nil, Continuation{}, err
-	}
-	if batch.parkCommit == nil || batch.parkCommit.Run == nil {
-		return treeBarrierReduction{}, nil, Continuation{}, fmt.Errorf(
-			"runs: tree barrier for run %q produced no suspend commit",
-			route.runID,
-		)
-	}
-	projectedInterrupts := batch.events[len(batch.events)-1].Event.(SegmentFinished).Interrupts
-	if len(projectedInterrupts) != len(directInterruptions) {
-		return treeBarrierReduction{}, nil, Continuation{}, fmt.Errorf(
-			"runs: run %q projected %d interrupts from %d input requests",
-			route.runID,
-			len(projectedInterrupts),
-			len(directInterruptions),
-		)
-	}
-	open := make([]OpenInterrupt, len(directInterruptions))
-	for index, interruption := range directInterruptions {
-		request := OpenInterrupt{
-			ItemID:   projectedInterrupts[index].ItemID,
-			MemberID: interruption.MemberID, RequestID: interruption.RequestID,
-		}
-		if approval, ok := interruption.Interrupt.(ApprovalPrompt); ok {
-			request.Approval = &ApprovalReview{
-				ToolCallID: approval.CallID, InputSchema: approval.InputSchema,
-				Cause: approval.Cause,
-			}
-		}
-		open[index] = request
-	}
-	continuation := Continuation{
-		RunID:        route.runID,
-		MemberID:     route.member.MemberID,
-		DrainedTools: slices.Clone(next.drained),
-	}
-	return treeBarrierReduction{route: route, next: next, batch: batch}, open, continuation, nil
 }

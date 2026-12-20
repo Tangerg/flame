@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -47,9 +48,10 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 	}
 
 	request := cancelRequest(t, api, started.RunID, "stop the whole tree")
+	cancelAt := time.Now()
 	canceled, err := api.CancelRun(ctx, request)
 	if err != nil || canceled == nil || canceled.Outcome == nil || canceled.Outcome.Detail != request.Reason {
-		t.Fatalf("the canceled delegation did not settle: %+v, %v", canceled, err)
+		t.Fatalf("the canceled delegation did not settle after %s: %+v, %v (%v)", time.Since(cancelAt), canceled, err, errors.Unwrap(err))
 	}
 	observed := awaitBoundary(t, events, "canceled delegation tree")
 
@@ -96,6 +98,9 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 			t.Fatalf("item %q (%s) is still running after the tree was canceled", item.ID, item.Kind)
 		}
 		if item.Body.Tool != nil && item.Body.Tool.Name == "delegate_task" {
+			if item.FinishedAt.IsZero() || item.FinishedAt.After(root.Run.FinishedAt) {
+				t.Fatalf("delegation %q finished at %v, outside the root Run ending at %v", item.ID, item.FinishedAt, root.Run.FinishedAt)
+			}
 			delegateSettled++
 		}
 	}

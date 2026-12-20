@@ -90,14 +90,6 @@ type runtimePathSearchResponse struct {
 	Complete  bool     `json:"complete"`
 }
 
-type concurrentSearchTool struct{ toolcontract.Tool }
-
-func (source concurrentSearchTool) Unwrap() toolcontract.Tool { return source.Tool }
-
-func (concurrentSearchTool) ConcurrencyPolicy() func(toolcontract.Invocation) (string, bool) {
-	return func(toolcontract.Invocation) (string, bool) { return "", true }
-}
-
 type runtimeSearchTools struct {
 	glob toolcontract.Tool
 	grep toolcontract.Tool
@@ -127,8 +119,8 @@ func newRuntimeSearchTools(root string, files workspaceadapter.FileBrowser) runt
 		},
 	)
 	return runtimeSearchTools{
-		glob: concurrentSearchTool{Tool: glob},
-		grep: concurrentSearchTool{Tool: grep},
+		glob: glob,
+		grep: grep,
 	}
 }
 

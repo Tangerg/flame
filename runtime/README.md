@@ -336,15 +336,21 @@ capability, `policy.setPlanMode` takes `sessionId` and `enabled`.
 An idle session can enter read-only Plan before any steps exist. Manual
 exit removes the restriction without accepting a proposal, editing the
 steps or starting work. Agent-initiated exit still requires approval of
-the current revision. Both paths resume the latest Runtime default.
+the current revision. Skipping review keeps Plan mode active and leaves the
+proposal undecided. Both exit paths resume the latest Runtime default.
 Clients refresh their projections on `approvals.changed`.
 
-The default mode constraint now includes `auto`. Use a fresh `FLAME_HOME`
-for this schema and keep the previous directory separate.
+Use a fresh `FLAME_HOME` for the current schema. The stored transcript and
+waiting checkpoints carry argument objects and grouped approval decisions.
+A waiting checkpoint now keys its progress by the Scope process path. Finish
+pending work with its original distribution and keep the previous directory
+separate.
 
 An approval interrupt carries the original tool invocation, a required `cause`
 and its derived `risk`. Clients localize the cause. Every approval accepts an
-optional remember scope. Only a denial response can include the user's `reason`.
+optional remember scope. An approval's `editedArgs` replaces the proposed
+arguments in full. Omit it to keep the proposal. Only a denial response can
+include the user's `reason`.
 A decision settles the original tool Item. The pending prompt ends with the
 interrupt and the Item retains the verdict.
 

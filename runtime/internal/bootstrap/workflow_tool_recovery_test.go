@@ -7,6 +7,7 @@ import (
 	"iter"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -38,7 +39,16 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 				return nil, fmt.Errorf("%s returned an error: %+v", next.Name, result)
 			}
 		}
-		return completedTextResponse("Plan approved"), nil
+		for _, result := range clonedToolResults(request.Messages) {
+			if result.ID == "second-review" {
+				return completedTextResponse("Plan approved"), nil
+			}
+		}
+		review := toolResultNamed(request, string(builtin.ExitPlanMode))
+		if len(review.Output.Content) != 1 || !strings.Contains(review.Output.Content[0].Text, "check the notes first") {
+			t.Errorf("request for changes lost the user's intent: %+v", review.Output)
+		}
+		return toolCallResponse(chat.ToolCall{ID: "second-review", Name: string(builtin.ExitPlanMode), Arguments: `{"revision":1}`}), nil
 	})})
 	if err != nil {
 		t.Fatal(err)
@@ -112,15 +122,23 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 	checkMode(planning, protocol.ApprovalModeSafe, true)
 	checkMode(regular, protocol.ApprovalModeSafe, false)
 
-	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: opened.RunID})
-	if err != nil || len(pending.Data) != 1 {
-		t.Fatalf("Plan approval was not pending: %+v, %v", pending, err)
+	resumeReview := func(verdict protocol.AnswerDecision, reason string) *sessionObservation {
+		t.Helper()
+		pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: opened.RunID})
+		if err != nil || len(pending.Data) != 1 || pending.Data[0].Kind != protocol.RequestPlanReview {
+			t.Fatalf("Plan review was not pending: %+v, %v", pending, err)
+		}
+		answer := decision(pending.Data[0], verdict)
+		answer.Answers[0].Reason = reason
+		_, replies, err := api.respondObserved(ctx, answer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return replies
 	}
-	_, events, err = api.respondObserved(ctx, decision(pending.Data[0], protocol.DecisionApprovePlan))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resumedEvents := events
+	awaitBoundary(t, resumeReview(protocol.DecisionRequestChanges, "check the notes first"), "request Plan changes")
+	checkMode(planning, protocol.ApprovalModeSafe, true)
+	resumedEvents := resumeReview(protocol.DecisionApprovePlan, "")
 	awaitChange()
 	checkMode(planning, protocol.ApprovalModeSafe, false)
 	awaitBoundary(t, resumedEvents, "complete Plan approval")

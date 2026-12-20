@@ -188,21 +188,11 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if !modelOnlyInput {
 		userItemID = userMessageItemID(segmentID)
 	}
-	// The Session can expose its durable terminal record while its previous
-	// executor still holds the workspace for finalization. Only a start basis
-	// for an idle Session identifies a predecessor we can safely join.
-	if cmd.Basis != nil && !cmd.Basis.LatestRoot.IsZero() {
-		if previous, ok := c.segments.registry.Get(cmd.Basis.LatestRoot); ok {
-			if err := previous.owner.wait(ctx); err != nil {
-				return StartResult{}, err
-			}
-		}
-	}
 	runAdmission, preparation, err := c.admitRootStart(ctx, cmd, userItemID)
 	if err != nil {
 		return StartResult{}, err
 	}
-	defer runAdmission.Release()
+	defer runAdmission.Discard()
 
 	cmd = preparation.command
 	draft := preparation.draft
@@ -294,7 +284,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 			MaxModelCalls:     cmd.MaxModelCalls, Generation: run.GenerationFrom(draft.Options),
 		},
 		CommandAcceptance: cmd.Acceptance,
-		admission:         &runAdmission,
+		admission:         runAdmission,
 		staged:            staged,
 		DetachActivation:  true,
 		BeginExecution: func(beginCtx context.Context) error {
@@ -332,13 +322,13 @@ func (c *Openings) admitRootStart(
 		}
 		committed, err := c.sessionReader.Get(ctx, preparation.session.ID())
 		if err != nil {
-			runAdmission.Release()
+			runAdmission.Discard()
 			return ownership.RunAdmission{}, rootStartPreparation{}, err
 		}
 		if committed.Revision() == preparation.session.Revision() && committed.Defaults().Version == preparation.session.Defaults().Version {
 			return runAdmission, preparation, nil
 		}
-		runAdmission.Release()
+		runAdmission.Discard()
 	}
 }
 
@@ -438,11 +428,11 @@ func (c *Openings) claimFreshRun(ctx context.Context, sessionID identity.Session
 	}
 	conflict, err := c.activeRootConflict(ctx, sessionID)
 	if err != nil {
-		runAdmission.Release()
+		runAdmission.Discard()
 		return ownership.RunAdmission{}, err
 	}
 	if conflict != nil {
-		runAdmission.Release()
+		runAdmission.Discard()
 		return ownership.RunAdmission{}, conflict
 	}
 	if !ok {

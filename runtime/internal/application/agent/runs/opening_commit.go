@@ -197,11 +197,10 @@ func (o OpeningCommit) validateEvents() error {
 }
 
 func validateOpeningProjection(commit EventCommit) error {
-	if commit.State != StateUnchanged || commit.Run != nil ||
-		commit.ObsoleteCheckpointRootID != "" {
+	if commit.Run != nil || commit.ObsoleteCheckpointRootID != "" {
 		return errors.New("opening projection carries lifecycle facts")
 	}
-	if len(commit.ModelInvocations) != 0 || len(commit.ToolInvocations) != 0 || commit.Progress != nil {
+	if len(commit.ModelInvocations) != 0 || len(commit.ToolInvocations) != 0 {
 		return errors.New("opening projection carries execution observations")
 	}
 	if len(commit.Items) == 0 && len(commit.ConversationMessages) == 0 {

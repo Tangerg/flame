@@ -36,7 +36,7 @@ export function AgentCompactSidebar({
       trigger={
         covered ? null : (
           <Button aria-label={expandLabel} variant="ghost" isIconOnly size="sm">
-            <Icon glyph={iconGlyph("panel-l")} size="md" />
+            <Icon glyph={iconGlyph("sidebar-open")} size="md" />
           </Button>
         )
       }

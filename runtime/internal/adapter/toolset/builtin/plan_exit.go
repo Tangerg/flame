@@ -5,9 +5,9 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -30,65 +30,55 @@ type exiter struct {
 	plan  planStateReader
 }
 
-func newExit(modes planExitPolicy, plan planStateReader, interrupt runs.InterruptFunc) (toolcontract.Tool, error) {
+func newExit(modes planExitPolicy, plan planStateReader) (toolcontract.Tool, error) {
 	if lo.IsNil(modes) || lo.IsNil(plan) {
 		return nil, fmt.Errorf("%s: Plan mode policy and Plan state are required", builtincontract.ExitPlanMode)
 	}
 	e := &exiter{modes: modes, plan: plan}
-	return newInterruptTool[exitArgs](
+	return newQuestionTool(
 		toolcontract.FuncConfig{Name: string(builtincontract.ExitPlanMode), Description: exitDescription},
-		interrupt,
 		e.request,
-		e.render,
 	)
 }
 
-func (e *exiter) request(ctx context.Context, args exitArgs) (runs.Interrupt, error) {
+func (e *exiter) request(ctx context.Context, args exitArgs) (questionPlan, error) {
 	sessionID := executionctx.SessionID(ctx)
 	if sessionID.IsZero() {
-		return nil, fmt.Errorf("%s: no active session", builtincontract.ExitPlanMode)
+		return questionPlan{}, fmt.Errorf("%s: no active session", builtincontract.ExitPlanMode)
 	}
 	mode, err := e.modes.Mode(ctx, sessionID)
 	if err != nil {
-		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.ExitPlanMode, err))
+		return questionPlan{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.ExitPlanMode, err))
 	}
 	if mode != approval.ModePlan {
-		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the session is not in Plan mode", builtincontract.ExitPlanMode))
+		return questionPlan{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the session is not in Plan mode", builtincontract.ExitPlanMode))
 	}
 	state, err := e.plan.State(ctx, sessionID)
 	if err != nil {
-		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.ExitPlanMode, err))
+		return questionPlan{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.ExitPlanMode, err))
 	}
 	steps := state.Steps()
 	if len(steps) == 0 {
-		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the plan is empty; write it with set_plan first", builtincontract.ExitPlanMode))
+		return questionPlan{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the plan is empty; write it with set_plan first", builtincontract.ExitPlanMode))
 	}
 
 	committed, ok := state.State()
 	if !ok || committed.Revision() != args.Revision {
-		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: revision %d is not the current plan; pass the revision your last set_plan call returned", builtincontract.ExitPlanMode, args.Revision))
+		return questionPlan{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: revision %d is not the current plan; pass the revision your last set_plan call returned", builtincontract.ExitPlanMode, args.Revision))
 	}
 	prompt, err := e.plan.Review(ctx, committed)
 	if err != nil {
-		return nil, pluginsdk.DefiniteToolFailure(err)
+		return questionPlan{}, pluginsdk.DefiniteToolFailure(err)
 	}
-	arguments := fmt.Sprintf(`{"revision":%d}`, args.Revision)
-	pending := runs.QuestionPrompt{
-		ToolName:  string(builtincontract.ExitPlanMode),
-		Arguments: arguments,
-		Review:    &plan.Review{Proposal: committed.Snapshot(), Prompt: prompt},
-	}
-	if validateErr := pending.Validate(); validateErr != nil {
-		return nil, fmt.Errorf("%s: %w", builtincontract.ExitPlanMode, validateErr)
-	}
-	return pending, nil
+	return questionPlan{
+		question: transcript.Question{Review: &plan.Review{Proposal: committed.Snapshot(), Prompt: prompt}},
+		answer: func(answer run.QuestionAnswer) (string, error) {
+			return e.render(ctx, args, answer.Review())
+		},
+	}, nil
 }
 
-func (e *exiter) render(ctx context.Context, args exitArgs, resolution run.InterruptResolution) (string, error) {
-	decision := resolution.Question().Review()
-	if decision == nil {
-		return "", fmt.Errorf("%s: missing plan review", builtincontract.ExitPlanMode)
-	}
+func (e *exiter) render(ctx context.Context, args exitArgs, decision *plan.Decision) (string, error) {
 	if decision.Verdict != plan.Approve {
 		outcome := "The user rejected the plan."
 		if decision.Verdict == plan.RequestChanges {

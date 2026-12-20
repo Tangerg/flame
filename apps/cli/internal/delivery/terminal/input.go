@@ -115,7 +115,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			return true
 		}
 		// A parked decision must not be answered from the transcript or its overlays.
-		if a.prompts.parked() != nil {
+		if a.prompts.parked() {
 			return true
 		}
 		if a.queueEditor.dialog.Foreground() {
@@ -140,7 +140,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		}
 		return a.sessions.dashboardOpen() && a.sessions.dialog.Foreground() && a.sessions.pane.handleDashboardAction(action)
 	}
-	if a.prompts.parked() != nil {
+	if a.prompts.parked() {
 		switch action {
 		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, jumpTurn, toggleSidebar, showPlan, approvalMode, searchTranscript, nextMatch, previousMatch, toggleDetails, showShortcuts:
 			return a.handleSessionAction(action)
@@ -178,7 +178,7 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 	if a.stack.hasModal() {
 		return false
 	}
-	if a.shell.TranscriptFocused() || a.prompts.parked() != nil {
+	if a.shell.TranscriptFocused() || a.prompts.parked() {
 		return a.handleTranscriptInput(event)
 	}
 	if a.shell.PromptFocused() && a.prompt.handlePaste(event) {
@@ -244,9 +244,9 @@ func (a *app) handleTranscriptInput(event input.Event) bool {
 			return a.handleTranscriptAction(action)
 		}
 	}
-	if parked := a.prompts.parked(); parked != nil {
+	if a.prompts.parked() {
 		if key, ok := event.(input.Key); ok && key.Down() && key.Is(input.Tab, input.Shift) {
-			a.prompts.returnToForm(parked)
+			a.prompt.resumeReview()
 			return true
 		}
 		return isPromptTextEvent(event)
@@ -269,14 +269,14 @@ func (a *app) handleTranscriptAction(action keymap.Action) bool {
 	case searchTranscript, nextMatch, previousMatch, clearSearch:
 		return a.handleSessionAction(action)
 	case transcriptPrompt:
-		if parked == nil {
+		if !parked {
 			a.focusPrompt()
 			return true
 		}
-		a.prompts.returnToForm(parked)
+		a.prompt.resumeReview()
 		return true
 	case commandPalette:
-		if parked == nil {
+		if !parked {
 			a.showCommandPalette()
 		}
 		return true
@@ -284,12 +284,12 @@ func (a *app) handleTranscriptAction(action keymap.Action) bool {
 		a.OpenReader()
 		return true
 	case quoteSelection:
-		if parked == nil {
+		if !parked {
 			a.quoteSelection()
 		}
 		return true
 	case reusePrompt:
-		if parked == nil {
+		if !parked {
 			if user, ok := a.transcript.userTurn(a.transcript.selectedID()); ok && user.prompt != "" && a.focusPrompt() {
 				a.composer.Controller().Insert(user.prompt)
 			}
@@ -360,7 +360,7 @@ func (a *app) handleEscape() bool {
 		a.search.clear()
 		return true
 	}
-	if a.prompts.parked() != nil {
+	if a.prompts.parked() {
 		return true
 	}
 	if a.runs.blocksAdmission() || a.operations.Active(inputPreparationOperation) {

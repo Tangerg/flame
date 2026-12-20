@@ -33,14 +33,6 @@ func (i *InteractionExecutor) bindInteractionToolGroup(ctx context.Context, mani
 		return interactionToolGroup{}, err
 	}
 	group.authority = scoperun.ComputeDigest(configuration).String()
-	// Scope requires a ToolSet Revision exactly when a Tool declares a concurrency policy.
-	var revision string
-	for _, observedTool := range observed {
-		if observedTool.concurrent != nil {
-			revision = i.buildID.String() + ":" + group.authority
-			break
-		}
-	}
 	entries := make([]interaction.ToolEntry, 0, len(visible)+len(deferred))
 	for _, executable := range visible {
 		entries = append(entries, interaction.ToolEntry{Tool: executable, Loading: chat.ToolLoadingEager})
@@ -48,11 +40,7 @@ func (i *InteractionExecutor) bindInteractionToolGroup(ctx context.Context, mani
 	for _, executable := range deferred {
 		entries = append(entries, interaction.ToolEntry{Tool: executable, Loading: chat.ToolLoadingDeferred})
 	}
-	group.tools, err = interaction.NewToolSet(interaction.ToolSetConfig{
-		Revision:           revision,
-		Entries:            entries,
-		MaxConcurrentCalls: i.policy.maxConcurrentToolCalls,
-	})
+	group.tools, err = interaction.NewToolSet(interaction.ToolSetConfig{Entries: entries})
 	if err != nil {
 		return interactionToolGroup{}, err
 	}

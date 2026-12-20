@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { controlStyles } from "./control.styles";
+import { checkmarkClass, controlStyles } from "./control.styles";
 export const checkbox = stylex.defineMarker();
 // Focus reaches the control by descent; an ancestor `:has()` restyles the page on every insertion.
 export const checkboxFocus = stylex.defineMarker();
@@ -209,38 +209,16 @@ const styles = stylex.create({
       },
     },
   },
-  checkmark: {
-    "@layer components": {
-      width: "0.625rem",
-      height: "0.625rem",
-      strokeWidth: "2.5px",
-      color: "var(--accent-foreground)",
-      transition: "stroke-dashoffset 200ms cubic-bezier(0.4, 0, 0.2, 1)",
-    },
-  },
-  visibleCheckmark: {
-    "@layer components": {
-      transition: "stroke-dashoffset 150ms linear 15ms",
-    },
-  },
   indeterminateMark: {
     "@layer components": {
       position: "absolute",
-      width: "0.75rem",
-      height: "0.75rem",
       opacity: 0,
-      color: "var(--accent-foreground)",
-      transition: "opacity 200ms linear",
+      transition: "opacity 100ms var(--ease-out)",
     },
   },
   visibleIndeterminateMark: {
     "@layer components": {
       opacity: 1,
-    },
-  },
-  invalidIcon: {
-    "@layer components": {
-      color: "var(--danger-foreground)",
     },
   },
 });
@@ -267,18 +245,11 @@ export function checkboxVariants({ variant }: CheckboxVariants = {}) {
       ).className;
     },
     indicator: () => stylex.props(styles.indicator).className,
-    checkmark: (visible: boolean, invalid?: boolean) =>
-      stylex.props(
-        styles.checkmark,
-        visible && styles.visibleCheckmark,
-        invalid && styles.invalidIcon,
-        controlStyles.reduceTransition,
-      ).className,
-    indeterminateMark: (visible?: boolean, invalid?: boolean) =>
+    checkmark: checkmarkClass,
+    indeterminateMark: (visible?: boolean) =>
       stylex.props(
         styles.indeterminateMark,
         visible && styles.visibleIndeterminateMark,
-        invalid && styles.invalidIcon,
         controlStyles.reduceTransition,
       ).className,
   };

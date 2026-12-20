@@ -10,11 +10,7 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (i *interactionSession) terminalFacts(tree scoperun.Log) ([]runs.ExecutorEvent, []*managedDelegateCall, error) {
-	inspection, err := i.logCache.inspect(tree)
-	if err != nil {
-		return nil, nil, err
-	}
+func (i *interactionSession) terminalFacts(inspection scoperun.TreeInspection) ([]runs.ExecutorEvent, []*managedDelegateCall, error) {
 	var facts []runs.ExecutorEvent
 	var children []*managedDelegateCall
 	unknown, err := i.unknownExecutionEffects(inspection)
@@ -25,7 +21,7 @@ func (i *interactionSession) terminalFacts(tree scoperun.Log) ([]runs.ExecutorEv
 		if !snapshot.Status.Terminal() {
 			continue
 		}
-		if snapshot.ID != tree.Root {
+		if snapshot.ID != inspection.Root {
 			i.state.mu.Lock()
 			managed := i.state.delegateChildren[snapshot.ID]
 			i.state.mu.Unlock()

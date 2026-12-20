@@ -186,6 +186,18 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 
 func assertPartialRoundAfterCancellation(t *testing.T, artifact *protocol.SessionArtifact, expected []string) {
 	t.Helper()
+	results := archivedToolResults(t, artifact)
+	if len(results) != 2 || results[0].ID != expected[0] || !results[0].IsError || results[1].ID != expected[1] || results[1].IsError {
+		t.Fatalf("root cancellation lost or duplicated the ordered Tool results: %+v", results)
+	}
+	text, _ := results[1].Output.Text()
+	if !strings.Contains(text, "sibling B completed") {
+		t.Fatalf("root cancellation replaced the completed sibling's result: %q", text)
+	}
+}
+
+func archivedToolResults(t *testing.T, artifact *protocol.SessionArtifact) []chat.ToolResult {
+	t.Helper()
 	var results []chat.ToolResult
 	for _, raw := range artifact.Messages {
 		var message chat.Message
@@ -198,13 +210,7 @@ func assertPartialRoundAfterCancellation(t *testing.T, artifact *protocol.Sessio
 			}
 		}
 	}
-	if len(results) != 2 || results[0].ID != expected[0] || !results[0].IsError || results[1].ID != expected[1] || results[1].IsError {
-		t.Fatalf("root cancellation lost or duplicated the ordered Tool results: %+v", results)
-	}
-	text, _ := results[1].Output.Text()
-	if !strings.Contains(text, "sibling B completed") {
-		t.Fatalf("root cancellation replaced the completed sibling's result: %q", text)
-	}
+	return results
 }
 
 // siblingRestartScript is the parent and child model of the sibling restart

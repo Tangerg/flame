@@ -37,11 +37,16 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 	if prompt == nil {
 		return nil, protocol.ErrAnswerInvalid
 	}
-	initial, err := tool.ParseArguments(prompt.Arguments)
-	if err != nil {
-		return nil, err
+	initial := prompt.Arguments
+	var edit *tool.Arguments
+	if len(in.Arguments) > 0 {
+		parsed, err := tool.ParseArguments(string(in.Arguments))
+		if err != nil {
+			return nil, protocol.NewFailure(protocol.ErrAnswerInvalid, "invalid replacement arguments", err)
+		}
+		edit = &parsed
 	}
-	arguments, err := prompt.EffectiveArguments(string(in.Arguments))
+	arguments, err := prompt.EffectiveArguments(edit)
 	if errors.Is(err, runs.ErrEditForbidden) {
 		return nil, protocol.ErrEditForbidden
 	}
@@ -58,7 +63,7 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 			return nil, protocol.ErrEditForbidden
 		}
 		if !initial.Equal(arguments) {
-			value.EditedArguments = arguments.Canonical()
+			value.EditedArguments = edit
 		}
 	}
 	if in.RememberID != "" {

@@ -418,7 +418,7 @@ func (a *app) statusPanel() scene.Element {
 				return event.Result(false)
 			}
 			panel, ok := event.Read(&shown)
-			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() != nil {
+			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() {
 				return event.Result(true)
 			}
 			if mouse.Pos.In(panel.shells) {

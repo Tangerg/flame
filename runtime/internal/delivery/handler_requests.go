@@ -175,10 +175,7 @@ func (s *Handler) presentRequest(row sessions.RequestRow, action protocol.Action
 		return out, nil
 	}
 	if a := row.Request.Approval; a != nil {
-		arguments, err := tool.ParseArguments(a.Arguments)
-		if err != nil {
-			return protocol.Request{}, err
-		}
+		arguments := a.Arguments
 		proposed := proposal(row, arguments)
 		choices, err := s.rememberChoices(row, arguments, proposed.Digest)
 		if err != nil {
@@ -259,9 +256,9 @@ func proposal(row sessions.RequestRow, args tool.Arguments) protocol.Proposal {
 	if cause == approval.PromptCatastrophicCommand {
 		level = protocol.RiskCritical
 	}
-	risk := protocol.Risk{Level: level, Reasons: []string{string(cause)}, Reversible: a.SafetyClass == tool.SafetyClassSafe}
-	digest := identity.DigestStrings("proposal", row.Request.Item.ID().String(), ref.Fingerprint, row.Set.WorkspaceID, target.Type, target.ID, label, a.InputSchema, args.Canonical(), string(a.SafetyClass), string(cause))
-	return protocol.Proposal{Tool: ref, Target: target, TargetLabel: label, Arguments: jsontext.Value(args.Canonical()), Schema: jsontext.Value(a.InputSchema), Digest: digest.String(), Risk: risk, Effects: []string{string(a.SafetyClass)}}
+	risk := protocol.Risk{Level: level, Reasons: []string{string(cause)}, Reversible: a.Tool.SafetyClass() == tool.SafetyClassSafe}
+	digest := identity.DigestStrings("proposal", row.Request.Item.ID().String(), ref.Fingerprint, row.Set.WorkspaceID, target.Type, target.ID, label, a.InputSchema, args.Canonical(), string(a.Tool.SafetyClass()), string(cause))
+	return protocol.Proposal{Tool: ref, Target: target, TargetLabel: label, Arguments: jsontext.Value(args.Canonical()), Schema: jsontext.Value(a.InputSchema), Digest: digest.String(), Risk: risk, Effects: []string{string(a.Tool.SafetyClass())}}
 }
 
 func (s *Handler) rememberChoices(row sessions.RequestRow, args tool.Arguments, digest string) ([]protocol.RememberChoice, error) {

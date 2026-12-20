@@ -69,7 +69,7 @@ func (a *app) queuePanel() scene.Element {
 				return event.Result(false)
 			}
 			panel, ok := event.Read(&shown)
-			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() != nil {
+			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() {
 				return event.Result(true)
 			}
 			if i := mouse.Pos.Y - 1; i >= 0 && i < len(panel.rows) {

@@ -7,14 +7,19 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 const (
@@ -186,7 +191,57 @@ func testActiveRootCancellationReceiptRefusal(t *testing.T, waitForTimeout bool)
 	_, api, stores := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
-	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_live_cancel_receipt BEFORE UPDATE OF payload ON idempotency_records
+	invoke, result := refuseRootCancellationReceipt(t, ctx, api, stores, request)
+	current, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: request.SessionKey, RunID: request.RunID})
+	if err != nil || current.Run.Status != protocol.RunStatusRunning || current.Run.Outcome != nil {
+		t.Fatalf("terminal Run escaped its rolled-back receipt transaction: %+v, %v", current, err)
+	}
+	if hasConfirmedScopeRootCancellation(readWaitingChildScopeLog(t, home)) {
+		t.Fatal("the Scope Exit escaped the refused receipt transaction")
+	}
+	if waitForTimeout {
+		if original := awaitCancelReply(t, result); !errors.Is(original.Failure, protocol.ErrInternalError) {
+			t.Fatalf("the first request acknowledged an unsettled Run: %+v", original)
+		}
+		if pending := invoke(); !errors.Is(pending.Failure, protocol.ErrIdempotencyInProgress) {
+			t.Fatalf("the first request replaced the pending operation with a reply: %+v", pending)
+		}
+	}
+	waitForRunOutcomeAfter(t, ctx, api, request.RunID, runoutcome.Canceled, func() {
+		questionCrashDatabase(t, home, "DROP TRIGGER refuse_live_cancel_receipt")
+	})
+	var reply protocol.OperationResult
+	if waitForTimeout {
+		reply = invoke()
+	} else {
+		reply = awaitCancelReply(t, result)
+	}
+	if reply.Failure != nil {
+		t.Fatal(reply.Failure)
+	}
+	original := reply.Value.(*protocol.Cancellation)
+	if original.RunID != request.RunID || original.Outcome == nil ||
+		original.Outcome.Kind != runoutcome.Canceled || original.Outcome.Detail != request.Reason {
+		t.Fatalf("the original Run lost its cancellation after retry: %+v", original)
+	}
+}
+
+func awaitCancelReply(t *testing.T, result <-chan protocol.OperationResult) protocol.OperationResult {
+	t.Helper()
+	select {
+	case reply := <-result:
+		return reply
+	case <-time.After(lifecycleWaitBudget(t)):
+		t.Fatal("the cancellation did not settle")
+		return protocol.OperationResult{}
+	}
+}
+
+func refuseRootCancellationReceipt(
+	t *testing.T, ctx context.Context, api *protocolFixture, stores *persistence.Bundle, request protocol.CancelRunRequest,
+) (func() protocol.OperationResult, <-chan protocol.OperationResult) {
+	t.Helper()
+	questionCrashDatabase(t, stores.DataDirectory, `CREATE TRIGGER refuse_live_cancel_receipt BEFORE UPDATE OF payload ON idempotency_records
 		WHEN NEW.kind = OLD.kind AND length(NEW.payload) > 0
 		BEGIN SELECT RAISE(ABORT, 'active cancellation receipt refused'); END`)
 	refusal := &cancellationReceiptRefusalStore{ReplayStore: stores.Idempotency, refused: make(chan struct{})}
@@ -198,49 +253,69 @@ func testActiveRootCancellationReceiptRefusal(t *testing.T, waitForTimeout bool)
 		t.Fatal(err)
 	}
 	options := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
+	invoke := func() protocol.OperationResult {
+		return endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
+	}
 	result := make(chan protocol.OperationResult, 1)
-	go func() {
-		result <- endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
-	}()
+	go func() { result <- invoke() }()
 	waitForSignal(t, refusal.refused, "SQLite refusal of the original cancellation receipt")
-	current, err := api.GetRun(ctx, getRunRequest(t, api, request.RunID))
-	if err != nil || current.Run.Status != protocol.RunStatusRunning || current.Run.Outcome != nil {
-		t.Fatalf("terminal Run escaped its rolled-back receipt transaction: %+v, %v", current, err)
+	return invoke, result
+}
+
+func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	model := newLifecycleModel()
+	host, api, stores := openProtocolRuntime(t, model)
+	ctx := protocolLifecycleContext(t.Context())
+	request := startCancelableActiveRoot(t, ctx, api, model, home)
+	_, result := refuseRootCancellationReceipt(t, ctx, api, stores, request)
+
+	active, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: request.SessionKey, RunID: request.RunID})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if hasConfirmedScopeRootCancellation(readWaitingChildScopeLog(t, home)) {
-		t.Fatal("the Scope Exit escaped the refused receipt transaction")
+	sessionID, err := identity.ParseSession(active.Run.SessionID)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if waitForTimeout {
-		select {
-		case original := <-result:
-			if !errors.Is(original.Failure, protocol.ErrInternalError) {
-				t.Fatalf("the first request acknowledged an unsettled Run: %+v", original)
-			}
-		case <-time.After(lifecycleWaitBudget(t)):
-			t.Fatal("the first request did not reach its cleanup deadline")
-		}
-		if pending := endpoint.Invoke(ctx, delivery.RunsCancel, request, options); !errors.Is(pending.Failure, protocol.ErrIdempotencyInProgress) {
-			t.Fatalf("the first request replaced the pending operation with a reply: %+v", pending)
-		}
+	store := stores.ExecutorCheckpoints
+	history := readWaitingChildScopeLog(t, home)
+	previous, ok, err := store.LoadExecutionTree(ctx, sessionID, history.Root.String())
+	if err != nil || !ok {
+		t.Fatalf("load original execution head: %+v, %v", previous, err)
 	}
-	waitForRunOutcomeAfter(t, ctx, api, request.RunID, runoutcome.Canceled, func() {
-		questionCrashDatabase(t, home, "DROP TRIGGER refuse_live_cancel_receipt")
-	})
-	if waitForTimeout {
-		result <- endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
+	nextEpoch := history.Epoch() + 1
+	batch := scoperun.Batch{
+		Root: history.Root, Epoch: history.Epoch(), After: history.Head(),
+		Records: []scoperun.Record{scoperun.Activated{Epoch: nextEpoch}},
 	}
-	select {
-	case reply := <-result:
-		if reply.Failure != nil {
-			t.Fatal(reply.Failure)
-		}
-		original := reply.Value.(*protocol.Cancellation)
-		if original.RunID != request.RunID || original.Outcome == nil ||
-			original.Outcome.Kind != runoutcome.Canceled || original.Outcome.Detail != request.Reason {
-			t.Fatalf("the original Run lost its cancellation after retry: %+v", original)
-		}
-	case <-time.After(lifecycleWaitBudget(t)):
-		t.Fatal("the original cancellation did not settle after SQLite accepted its receipt")
+	activation, err := runs.NewExecutionTreeUpdate(sessionID, previous, batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveExecutionTree(ctx, activation); err != nil {
+		t.Fatal(err)
+	}
+	questionCrashDatabase(t, home, "DROP TRIGGER refuse_live_cancel_receipt")
+
+	final := waitForProtocolRunTerminal(t, ctx, api, request.RunID)
+	if final.Run.Outcome == nil || final.Run.Outcome.Kind == runoutcome.Canceled || final.Run.Outcome.Kind == runoutcome.Completed {
+		t.Fatalf("stale writer published an uncommitted outcome: %+v", final.Run.Outcome)
+	}
+	if reply := awaitCancelReply(t, result); reply.Failure == nil {
+		t.Fatalf("uncommitted cancellation was acknowledged: %+v", reply.Value)
+	}
+	if current, found, err := store.LoadExecutionTree(ctx, sessionID, history.Root.String()); err != nil || !found || current != activation.Head() {
+		t.Fatalf("stale writer changed the new head: %+v, %v", current, err)
+	}
+	if err := host.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, cold, _ := openProtocolRuntime(t, newReplyStub("must not replay"))
+	recovered, err := cold.GetRun(ctx, protocol.GetRunRequest{SessionKey: request.SessionKey, RunID: request.RunID})
+	if err != nil || !reflect.DeepEqual(recovered, final) {
+		t.Fatalf("restart changed the stale writer outcome: %+v, %v", recovered, err)
 	}
 }
 

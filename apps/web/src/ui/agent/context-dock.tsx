@@ -113,7 +113,7 @@ export interface AgentDockTab {
   id: string;
   title: string;
   icon?: IconName;
-  fileLabel?: { name: string; directory?: string; path: string };
+  fileLabel?: { name: string; directory?: string; path: string; pinned?: boolean };
   badge?: ReactNode;
   description?: string;
   pin?: { label: string; action: () => void };
@@ -347,6 +347,9 @@ function DockTab({
               <bdi dir="ltr" {...stylex.props(styles.fileDirectory, vocab.truncate)}>
                 {fileLabel.directory}
               </bdi>
+            )}
+            {fileLabel?.pinned && (
+              <Icon glyph={iconGlyph("pin")} size="xs" {...stylex.props(vocab.muted)} />
             )}
             {tab.badge != null && (
               <span {...stylex.props(styles.badge, type.ui2xs)}>{tab.badge}</span>

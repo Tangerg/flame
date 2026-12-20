@@ -70,10 +70,9 @@ func (o *observedInteractionTool) scriptRequiresApproval(ctx context.Context, ar
 		if !found {
 			return false, fmt.Errorf("%w: %q is not a read-only tool a script can call", tool.ErrInvalidArguments, name)
 		}
-		class := o.interpreter.SafetyClass(target.ref)
 		asks, err := o.authorizer.AsksForTool(ctx, ToolApprovalScope{
 			SessionID: o.start.SessionID, WorkspaceCWD: o.start.WorkspaceCWD,
-			Tool: target.ref, SourceFingerprint: target.sourceFingerprint, SafetyClass: class,
+			Tool: target.ref, SourceFingerprint: target.sourceFingerprint,
 		})
 		if err != nil {
 			return false, err

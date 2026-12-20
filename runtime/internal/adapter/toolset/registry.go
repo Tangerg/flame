@@ -44,14 +44,13 @@ func (r DiagnosticRegistry) List(ctx context.Context, sessionID identity.Session
 	if err != nil {
 		return nil, fmt.Errorf("toolset: bind diagnostic catalog: %w", err)
 	}
-	interpreter := Interpreter{}
 	out := make([]tool.Tool, 0, len(direct.Visible))
 	for _, definition := range registry.Definitions() {
 		ref, err := tool.BuiltIn(builtincontract.Name(definition.Name))
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, tool.Tool{Definition: definition, Reference: ref, SafetyClass: interpreter.SafetyClass(ref), Diagnostic: true})
+		out = append(out, tool.Tool{Definition: definition, Reference: ref, SafetyClass: ref.SafetyClass(), Diagnostic: true})
 	}
 	if diagnosticOnly {
 		return out, nil
@@ -79,7 +78,7 @@ func (r DiagnosticRegistry) List(ctx context.Context, sessionID identity.Session
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, tool.Tool{Definition: definition, Reference: ref, Authority: source, SafetyClass: interpreter.SafetyClass(ref)})
+			out = append(out, tool.Tool{Definition: definition, Reference: ref, Authority: source, SafetyClass: ref.SafetyClass()})
 		}
 	}
 	return out, nil
@@ -87,7 +86,7 @@ func (r DiagnosticRegistry) List(ctx context.Context, sessionID identity.Session
 
 func (r DiagnosticRegistry) Invoke(ctx context.Context, root string, ref tool.Ref, arguments tool.Arguments) (_ tool.Result, err error) {
 	builtin, ok := ref.BuiltIn()
-	if !ok || (Interpreter{}).SafetyClass(ref) != tool.SafetyClassSafe {
+	if !ok || ref.SafetyClass() != tool.SafetyClassSafe {
 		return tool.Result{}, workspaceapp.ErrDiagnosticForbidden
 	}
 	name := string(builtin)

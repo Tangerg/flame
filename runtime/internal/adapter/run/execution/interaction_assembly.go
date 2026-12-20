@@ -230,7 +230,6 @@ func (i *InteractionExecutor) interactionConfiguration(
 		Provider               string                    `json:"provider"`
 		Model                  string                    `json:"model"`
 		Streaming              bool                      `json:"streaming"`
-		MaxConcurrentToolCalls int                       `json:"maxConcurrentToolCalls"`
 		Group                  domaintool.Group          `json:"group"`
 		ToolAuthority          string                    `json:"toolAuthority,omitempty"`
 		Depth                  uint32                    `json:"depth"`
@@ -243,9 +242,8 @@ func (i *InteractionExecutor) interactionConfiguration(
 		ToolProposals          []contributionBindingWire `json:"toolProposals"`
 	}{
 		Provider: session.start.ModelSelection.Provider(), Model: session.start.ModelSelection.Model(),
-		Streaming:              i.config.StreamModelResponses,
-		MaxConcurrentToolCalls: i.policy.maxConcurrentToolCalls,
-		Group:                  group, ToolAuthority: toolAuthority, Depth: depth,
+		Streaming: i.config.StreamModelResponses,
+		Group:     group, ToolAuthority: toolAuthority, Depth: depth,
 		Instructions: cloneChatMessages(instructions), DelegateOptions: delegatedExecutionOptions(session.start),
 		ModelObservers:         contributionBindingsWire(session.modelObservers),
 		CompositionActivations: activationIdentities(session.compositionActivations),

@@ -44,8 +44,8 @@ func NewQuestionAnswer(answers [][]string) (InterruptResolution, error) {
 }
 
 func NewApprovalAnswer(answer approval.Resolution) (InterruptResolution, error) {
-	if err := answer.Validate(); err != nil {
-		return InterruptResolution{}, err
+	if !answer.Decision().Valid() {
+		return InterruptResolution{}, errors.New("interrupt: approval answer requires a decision")
 	}
 	return InterruptResolution{approval: new(answer)}, nil
 }

@@ -25,7 +25,13 @@ import { WorkspaceWindowHeader } from "@/features/shell/workbench/panel/Workspac
 import { useT } from "@/lib/i18n/index";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 
-function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: string }) {
+interface ConversationContentProps {
+  ready: boolean;
+  sessionId: string;
+  fullWidth: boolean;
+}
+
+function ConversationContent({ ready, sessionId, fullWidth }: ConversationContentProps) {
   const t = useT();
   const summary = useAgentSessionSummary(sessionId || undefined);
   const { data: sessions } = useAgentSessions();
@@ -50,7 +56,7 @@ function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: 
         {ready ? (
           <>
             <Slot name="chat.search" className={stylex.props(rc.box, rc.gutter).className} />
-            <ChatStream />
+            <ChatStream fullWidth={fullWidth} />
             <RunAnnouncer />
           </>
         ) : (
@@ -67,14 +73,11 @@ export function ConversationPane({
   ref,
   hidden,
   fallbackFocus,
-  ready,
-  sessionId,
-}: {
+  ...content
+}: ConversationContentProps & {
   ref: Ref<HTMLDivElement>;
   hidden: boolean;
   fallbackFocus: RefObject<HTMLElement | null>;
-  ready: boolean;
-  sessionId: string;
 }) {
   const t = useT();
   return (
@@ -98,7 +101,7 @@ export function ConversationPane({
     >
       <ContentVisibility visible={!hidden} fallbackFocus={fallbackFocus}>
         <Tooltip.Provider>
-          <ConversationContent ready={ready} sessionId={sessionId} />
+          <ConversationContent {...content} />
         </Tooltip.Provider>
       </ContentVisibility>
     </div>

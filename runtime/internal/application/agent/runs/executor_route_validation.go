@@ -9,25 +9,18 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
-func validateRouteReductionBatch(
-	route *executorRoute,
-	sessionID identity.SessionID,
-	batch reductionBatch,
-) error {
-	if route.runID.IsZero() || route.segmentID.IsZero() {
+func (p reduction) validateRoute(route *executorRoute, sessionID identity.SessionID) error {
+	if route == nil || route.runID.IsZero() || route.segmentID.IsZero() {
 		return fmt.Errorf("%w: executor route has incomplete run or segment identity", errReducerInvariant)
 	}
 	if err := route.lineage.Validate(route.runID); err != nil {
 		return fmt.Errorf("%w: executor route %q lineage: %w", errReducerInvariant, route.runID, err)
 	}
-	if err := validateRouteCommit(route, sessionID, batch.parkCommit); err != nil {
+	if err := validateRouteCommit(route, sessionID, p.commit); err != nil {
 		return err
 	}
-	for _, reduced := range batch.events {
-		if err := validateRouteCommit(route, sessionID, reduced.Commit); err != nil {
-			return err
-		}
-		if err := validateRoutedEvent(route, sessionID, reduced.Event); err != nil {
+	for _, event := range p.events {
+		if err := validateRoutedEvent(route, sessionID, event); err != nil {
 			return err
 		}
 	}

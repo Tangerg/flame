@@ -11,53 +11,64 @@ import (
 )
 
 func (i *InteractionExecutor) PrepareContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) error {
-	if err := ctx.Err(); err != nil {
+	release, err := i.checkContinuation(ctx, continuation, answers)
+	if err != nil {
 		return err
+	}
+	for _, planned := range release.answers {
+		if !planned.wait.Valid() {
+			return fmt.Errorf("%w: new answer has no current wait", runs.ErrExecutorStateLost)
+		}
+	}
+	return nil
+}
+
+func (i *InteractionExecutor) ValidateAcceptedContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) error {
+	_, err := i.checkContinuation(ctx, continuation, answers)
+	return err
+}
+
+func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) (continuationRelease, error) {
+	if err := ctx.Err(); err != nil {
+		return continuationRelease{}, err
 	}
 	if err := continuation.Validate(); err != nil {
-		return err
+		return continuationRelease{}, err
 	}
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
-		return fmt.Errorf("%w: continuation belongs to another build", runs.ErrExecutorStateLost)
+		return continuationRelease{}, fmt.Errorf("%w: continuation belongs to another build", runs.ErrExecutorStateLost)
 	}
 	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
 	if _, err := i.session(ref); errors.Is(err, runs.ErrExecutorNotLive) {
 		if err := validateRestoreWorkspace(continuation); err != nil {
-			return err
+			return continuationRelease{}, err
 		}
 	} else if err != nil {
-		return err
+		return continuationRelease{}, err
 	}
 	checkpoint, err := i.loadCheckpointTree(ctx, continuation)
 	if err != nil {
-		return err
+		return continuationRelease{}, err
 	}
-	tree := checkpoint.tree
-	retired, err := continuationRetiredProcesses(checkpoint.handoff, tree, continuation.Members)
+	retired, err := continuationRetiredProcesses(checkpoint.handoff, continuation.Members)
 	if err != nil {
-		return err
+		return continuationRelease{}, err
 	}
-	inspection, err := tree.Inspect()
-	if err != nil {
-		return err
-	}
-	_, err = planContinuationRelease(checkpoint.handoff, inspection, retired, answers)
-	return err
+	return planContinuationRelease(checkpoint.handoff, checkpoint.tree.inspection, retired, answers)
 }
 
-func continuationRetiredProcesses(cut interactionHandoff, head scoperun.Log, members []runs.ExecutionMember) (map[scoperun.ProcessID]bool, error) {
+func continuationRetiredProcesses(cut interactionHandoff, members []runs.ExecutionMember) (retiredSubtrees, error) {
 	survivors, err := continuationSurvivors(cut, members)
 	if err != nil {
 		return nil, err
 	}
-	retiredRoots := make(map[scoperun.ProcessID]bool)
+	retired := make(retiredSubtrees)
 	for id, progress := range cut.progress {
-		if progress.OwnerID == id.String() && id != cut.rootID {
-			_, survives := survivors[id]
-			retiredRoots[id] = !survives
+		if _, survives := survivors[id]; !survives && progress.Member && id != cut.rootID {
+			retired[id] = struct{}{}
 		}
 	}
-	return retiredHandoffProcesses(cut, head, retiredRoots), nil
+	return retired, nil
 }
 
 func continuationSurvivors(cut interactionHandoff, members []runs.ExecutionMember) (map[scoperun.ProcessID]runs.ExecutionMember, error) {
@@ -68,7 +79,7 @@ func continuationSurvivors(cut interactionHandoff, members []runs.ExecutionMembe
 			return nil, err
 		}
 		captured := cut.progress[id]
-		if captured.Status != scoperun.StatusPaused || captured.OwnerID != member.MemberID {
+		if captured.Status != scoperun.StatusPaused || !captured.Member {
 			return nil, fmt.Errorf("%w: continuation member has no captured paused owner", runs.ErrExecutorStateLost)
 		}
 		survivors[id] = member
@@ -81,10 +92,8 @@ func continuationSurvivors(cut interactionHandoff, members []runs.ExecutionMembe
 			}
 			continue
 		}
-		for child && cut.progress[parent].OwnerID != parent.String() {
-			parent, child = parent.Parent()
-		}
-		if !child || survivors[parent].RunID != member.ParentRunID {
+		owner, found := cut.progress.member(parent)
+		if !found || survivors[owner].RunID != member.ParentRunID {
 			return nil, fmt.Errorf("%w: child lineage changed", runs.ErrExecutorStateLost)
 		}
 	}

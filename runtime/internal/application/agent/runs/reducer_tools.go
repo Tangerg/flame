@@ -1,8 +1,11 @@
 package runs
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -19,7 +22,6 @@ type openTool struct {
 	attemptInvocation transcript.ToolInvocation
 	attemptStartedAt  time.Time
 	streamedOutput    bool
-	finishedAt        time.Time
 }
 
 func (t *openTool) startedAs(start ToolCallStarted) bool {
@@ -34,30 +36,27 @@ type toolPosition struct {
 	toolCallIndex     uint32
 }
 
-func (r *reducer) prepareToolCall(prepared ToolCallPrepared) (factReduction, error) {
+func (r *reducer) prepareToolCall(prepared ToolCallPrepared) (reduction, error) {
 	if err := prepared.Caller.Validate(); err != nil {
-		return factReduction{}, err
+		return reduction{}, err
 	}
 	caller := prepared.Caller.Snapshot()
 	if caller.Invocation.ID != prepared.Start.CallID || !prepared.Start.MatchesCapturedRef(caller.Tool) {
-		return factReduction{}, fmt.Errorf("%w: prepared Tool caller differs from execution", errExecutorContract)
+		return reduction{}, fmt.Errorf("%w: prepared Tool caller differs from execution", errExecutorContract)
 	}
 	prepared.Start.Source = caller.Tool
-	reduced, err := r.startToolCall(prepared.Start)
+	out, err := r.startToolCall(prepared.Start)
 	if err != nil {
-		return reduced, err
+		return reduction{}, err
 	}
-	if len(reduced.toolInvocations) != 1 {
-		return factReduction{}, fmt.Errorf("%w: prepared Tool has no invocation", errExecutorContract)
-	}
-	reduced.toolInvocations[0].Caller = new(prepared.Caller)
-	reduced.executionContext = new(prepared.Context.Clone())
-	return reduced, nil
+	out.commit.ToolInvocations[0].Caller = new(prepared.Caller)
+	out.commit.ExecutionContext = new(prepared.Context.Clone())
+	return out, nil
 }
 
 func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OpenToolInvocation) error {
-	if r.resume == nil || attempt.CallID != started.CallID || r.resume.callItems[started.CallID].ID() != attempt.ItemID ||
-		attempt.SessionID != r.cfg.Opened.SessionID() || started.ModelCallSequence == 0 {
+	if attempt.CallID != started.CallID || r.resume.callItems[started.CallID].ID() != attempt.ItemID ||
+		attempt.SessionID != r.cfg.Opened.SessionID() {
 		return fmt.Errorf("%w: restored Tool attempt %q differs from its durable Item", errExecutorContract, started.CallID)
 	}
 	ref, _, err := r.toolStart(started)
@@ -69,98 +68,98 @@ func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OpenToolInvo
 	return nil
 }
 
-func (r *reducer) startToolCall(started ToolCallStarted) (factReduction, error) {
+func (r *reducer) startToolCall(started ToolCallStarted) (reduction, error) {
 	ref, events, err := r.toolStart(started)
 	if err != nil {
-		return factReduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
+		return reduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
 	}
-	reduced := factReduction{events: events, items: []transcript.Item{ref.item}}
-	if ref.modelCallSequence > 0 {
-		reduced.toolInvocations = []ToolInvocationCommit{{
-			ToolAttempt: ref.attempt(r.cfg.Opened.ActiveSegmentID(), ToolInvocationStarted),
-		}}
-	}
-	return reduced, nil
+	out := r.durable()
+	out.events = events
+	commit := out.commit
+	commit.Items = []ItemWrite{{item: ref.item}}
+	commit.ToolInvocations = []ToolInvocationCommit{{
+		ToolAttempt: ref.attempt(commit.SegmentID, ToolInvocationStarted, time.Time{}),
+	}}
+	return out, nil
 }
 
-func (t *openTool) attempt(segmentID identity.SegmentID, state ToolInvocationState) ToolAttempt {
+func (t *openTool) attempt(segmentID identity.SegmentID, state ToolInvocationState, finishedAt time.Time) ToolAttempt {
 	return ToolAttempt{
 		CallID: t.callID, ItemID: t.item.ID(), SegmentID: segmentID,
-		State: state, StartedAt: t.attemptStartedAt, FinishedAt: t.finishedAt,
+		State: state, StartedAt: t.attemptStartedAt, FinishedAt: finishedAt,
 	}
 }
 
-func closedToolInvocationCommits(segmentID identity.SegmentID, tools []*openTool) []ToolInvocationCommit {
-	commits := make([]ToolInvocationCommit, 0, len(tools))
-	for _, ref := range tools {
-		if ref == nil || ref.modelCallSequence == 0 || ref.finishedAt.IsZero() {
-			continue
+func (r *reducer) takeTools() []*openTool {
+	ordered := slices.SortedFunc(maps.Values(r.tools), func(a, b *openTool) int {
+		if byModelCall := cmp.Compare(a.modelCallSequence, b.modelCallSequence); byModelCall != 0 {
+			return byModelCall
 		}
-		commits = append(commits, ToolInvocationCommit{ToolAttempt: ref.attempt(segmentID, ToolInvocationIncomplete)})
-	}
-	return commits
+		return cmp.Compare(a.toolCallIndex, b.toolCallIndex)
+	})
+	clear(r.tools)
+	return ordered
 }
 
-func (r *reducer) abandonUnconsumedResumeTools() ([]reduction, error) {
-	if r.resume == nil {
-		return nil, nil
-	}
-	remaining := r.resume.remainingDrainedTools()
-	events := make([]reduction, 0, len(remaining))
-	for _, drained := range remaining {
-		resumed := r.resume.callItems[drained.CallID]
-		ref := &openTool{
-			callID:       drained.CallID,
-			sourceCallID: drained.SourceCallID,
-			item:         resumed,
-		}
-		completed, err := r.abandonUnstartedToolItem(ref)
+func (r *reducer) abandonTools(out *reduction) error {
+	for _, drained := range r.resume.remainingDrainedTools() {
+		item := r.resume.callItems[drained.CallID]
+		settlement, err := item.AbandonToolCall(nil, r.now())
 		if err != nil {
-			return nil, err
+			return fmt.Errorf("abandon resumed tool call %q: %w", drained.CallID, err)
 		}
-		events = append(events, completed)
-		r.resume.consumeToolCall(drained.CallID)
+		r.settleItem(out, settlement, nil)
+		delete(r.resume.callItems, drained.CallID)
 	}
-	return events, nil
+	for _, ref := range r.takeTools() {
+		finishedAt := r.now()
+		settlement, err := ref.item.AbandonStartedToolCall(ref.attemptInvocation, nil, ref.attemptStartedAt, finishedAt)
+		if err != nil {
+			return err
+		}
+		r.settleItem(out, settlement, nil)
+		out.commit.ToolInvocations = append(out.commit.ToolInvocations, ToolInvocationCommit{
+			ToolAttempt: ref.attempt(r.cfg.Opened.ActiveSegmentID(), ToolInvocationIncomplete, finishedAt),
+		})
+	}
+	return nil
 }
 
-func (r *reducer) finishToolResult(result ToolResultCommitted) (factReduction, error) {
+func (r *reducer) finishToolResult(result ToolResultCommitted) (reduction, error) {
 	start := result.Start
 	if start.ModelCallSequence == 0 {
-		return factReduction{}, errors.New("runs: result publication requires model attribution")
+		return reduction{}, errors.New("runs: result publication requires model attribution")
 	}
 	exact := result.Publication.ModelResult
 	if exact.ID != start.SourceCallID || exact.Name != start.ToolName {
-		return factReduction{}, errors.New("runs: model-attributed Tool result differs from its source call")
+		return reduction{}, errors.New("runs: model-attributed Tool result differs from its source call")
 	}
 
-	var reduced factReduction
-	ref, open := r.tools.get(start.CallID)
+	out := r.durable()
+	ref, open := r.tools[start.CallID]
 	if open {
 		if !ref.startedAs(start) {
-			return factReduction{}, errors.New("runs: result publication differs from its open call")
+			return reduction{}, errors.New("runs: result publication differs from its open call")
 		}
 	} else {
 		// Rejected calls can settle without a separate dispatch admission.
 		var err error
-		ref, reduced.events, err = r.toolStart(start)
+		ref, out.events, err = r.toolStart(start)
 		if err != nil {
-			return factReduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
+			return reduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
 		}
 	}
-	r.endToolAttempt(ref)
-	events, err := r.completeTool(ref, result.Presentation)
-	if err != nil {
-		return factReduction{}, fmt.Errorf("%w: tool call end: %w", errExecutorContract, err)
+	finishedAt := r.now()
+	if err := r.completeTool(&out, ref, result.Presentation, finishedAt); err != nil {
+		return reduction{}, fmt.Errorf("%w: tool call end: %w", errExecutorContract, err)
 	}
-	r.tools.remove(ref.callID)
-	reduced.events = append(reduced.events, events...)
-	reduced.toolInvocations = []ToolInvocationCommit{{
-		ToolAttempt: ref.attempt(r.cfg.Opened.ActiveSegmentID(), ToolInvocationCompleted),
+	delete(r.tools, ref.callID)
+	out.commit.ToolInvocations = []ToolInvocationCommit{{
+		ToolAttempt: ref.attempt(r.cfg.Opened.ActiveSegmentID(), ToolInvocationCompleted, finishedAt),
 		Publication: &result.Publication,
 	}}
-	if len(result.RoundResults) > 0 {
-		reduced.conversationMessages = r.rootConversationMessages(corechat.NewToolMessage(result.RoundResults...))
+	if len(result.RoundResults) > 0 && r.cfg.Opened.Lineage().IsRoot() {
+		out.commit.ConversationMessages = []corechat.Message{corechat.NewToolMessage(result.RoundResults...)}
 	}
-	return reduced, nil
+	return out, nil
 }

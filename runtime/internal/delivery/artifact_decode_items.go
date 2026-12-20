@@ -81,7 +81,11 @@ func restoreDecision(snapshot *transcript.ItemSnapshot, archived *protocol.Artif
 	}
 	switch value := snapshot.Body.(type) {
 	case transcript.ToolCallBody:
-		value.Approval = &approval.Resolution{Decision: approval.Decision(archived.Verdict), Reason: archived.Reason}
+		resolution, err := approval.Resolve(approval.Decision(archived.Verdict), "", nil, archived.Reason)
+		if err != nil {
+			return err
+		}
+		value.Approval = &resolution
 		snapshot.Body = value
 	case transcript.QuestionBody:
 		if review := value.Question.Review; review != nil {

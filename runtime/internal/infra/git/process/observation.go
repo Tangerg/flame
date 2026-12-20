@@ -50,12 +50,6 @@ func (q repositoryQuery) path(args ...string) (string, error) {
 	return strings.TrimSuffix(string(r.Stdout), "\n"), nil
 }
 
-func (g Executable) CheckIgnore(ctx context.Context, dir string, names io.Reader) (Result, error) {
-	return g.ObserveWorktree(ctx, dir, func(query WorktreeQuery) (Result, error) {
-		return query(names, "check-ignore", "--stdin", "-z")
-	})
-}
-
 // ObserveWorktree lets related queries share a private index and object store.
 func (g Executable) ObserveWorktree(ctx context.Context, dir string, inspect func(WorktreeQuery) (Result, error)) (_ Result, err error) {
 	prefix, env := worktreeInvocation(dir)

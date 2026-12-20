@@ -73,11 +73,7 @@ func argumentNodes(args tool.Arguments) map[string]argumentNode {
 }
 
 func (a ApprovalPrompt) validateEdits(changed tool.Arguments) error {
-	initial, err := tool.ParseArguments(a.Arguments)
-	if err != nil {
-		return err
-	}
-	before, after := argumentNodes(initial), argumentNodes(changed)
+	before, after := argumentNodes(a.Arguments), argumentNodes(changed)
 	if len(before) != len(after) {
 		return ErrEditForbidden
 	}
@@ -93,7 +89,7 @@ func (a ApprovalPrompt) validateEdits(changed tool.Arguments) error {
 func (a ApprovalPrompt) Risk(arguments tool.Arguments) approval.PromptCause {
 	if a.Tool.MatchField() == tool.MatchCommand {
 		command, _ := arguments.StringField("command")
-		return (approval.ToolCallInput{Mode: approval.ModeSafe, Tool: a.Tool, RequireApproval: true, SafetyClass: a.SafetyClass, FileMutation: tool.FileMutationNone, ShellCommand: command}).Plan().PromptCause()
+		return (approval.ToolCallInput{Mode: approval.ModeSafe, Tool: a.Tool, RequireApproval: true, FileMutation: tool.FileMutationNone, ShellCommand: command}).Plan().PromptCause()
 	}
 	return a.Cause
 }
@@ -113,7 +109,7 @@ type ApprovalPreview struct {
 	ProposalDigest  string            `json:"proposalDigest"`
 	Decision        approval.Decision `json:"decision"`
 	Scope           approval.Scope    `json:"scope,omitempty"`
-	EditedArguments string            `json:"editedArguments,omitempty"`
+	EditedArguments *tool.Arguments   `json:"editedArguments,omitzero"`
 	HasConflicts    bool              `json:"hasConflicts,omitzero"`
 }
 

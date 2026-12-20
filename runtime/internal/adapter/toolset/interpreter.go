@@ -29,20 +29,6 @@ func NewInterpreter(plans planStateReader) (Interpreter, error) {
 	return Interpreter{plans: plans}, nil
 }
 
-// Unknown tools fail closed: an extension can execute arbitrary work even when its
-// name suggests a read.
-func (Interpreter) SafetyClass(ref tool.Ref) tool.SafetyClass {
-	if descriptor, ok := descriptorFor(ref); ok {
-		return descriptor.safety
-	}
-	return tool.SafetyClassExec
-}
-
-func (Interpreter) UsesStandardPolicy(ref tool.Ref) bool {
-	descriptor, ok := descriptorFor(ref)
-	return !ok || !descriptor.orchestration
-}
-
 func (Interpreter) ShellCommand(ref tool.Ref, rawArguments string) string {
 	if !ref.IsBuiltIn(builtincontract.Shell) {
 		return ""
@@ -60,8 +46,7 @@ func (i Interpreter) ProjectOutcome(
 	sessionID identity.SessionID, ref tool.Ref,
 	succeeded bool,
 ) (runs.ExecutionFact, error) {
-	descriptor, known := descriptorFor(ref)
-	if !succeeded || !known || descriptor.outcome != planOutcomeProjection {
+	if !succeeded || !ref.IsBuiltIn(builtincontract.SetPlan) {
 		return nil, nil
 	}
 	current, err := i.plans.State(ctx, sessionID)

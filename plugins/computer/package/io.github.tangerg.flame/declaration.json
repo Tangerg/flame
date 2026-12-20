@@ -62,7 +62,7 @@
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "Computer",
       "contribution": "computer-control",
-      "material": "terminal"
+      "material": "computer-control"
     }
   ]
 }

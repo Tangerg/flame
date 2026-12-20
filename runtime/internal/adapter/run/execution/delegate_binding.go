@@ -4,11 +4,11 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -56,11 +56,12 @@ func (s *interactionState) projectedDelegate(processID scoperun.ProcessID) bool 
 }
 
 func (m *managedDelegateCall) toolStart() runs.ToolCallStarted {
+	name, _ := m.source.BuiltIn()
 	return runs.ToolCallStarted{
 		CallID: m.callID.String(), ModelCallSequence: m.modelCallSequence,
 		ToolCallIndex: m.toolCallIndex, SourceCallID: m.call.ID,
-		ToolName: m.call.Name, Title: toolset.BuiltInTitle(m.source), Source: m.source,
-		Input: transcript.AdmittedInput(m.arguments), SafetyClass: tool.SafetyClassExec,
+		ToolName: m.call.Name, Title: name.Title(), Source: m.source,
+		Input: transcript.AdmittedInput(m.arguments), SafetyClass: m.source.SafetyClass(),
 	}
 }
 
@@ -68,32 +69,34 @@ func (m *managedDelegateCall) toolStart() runs.ToolCallStarted {
 // admitProcess again.
 func (i *interactionSession) continuedDelegateTools() []runs.ExecutorEvent {
 	i.state.mu.Lock()
-	var canceled []scoperun.ProcessID
+	var canceled scoperun.ProcessID
 	switch i.state.boundary {
 	case interactionBoundaryAccepted:
 	case interactionBoundarySubtreePrepared:
-		canceled = i.state.subtreeChange.canceled
+		canceled = i.state.subtreeChange.control.Target
 	default:
 		i.state.mu.Unlock()
 		return nil
 	}
-	calls := make([]*managedDelegateCall, 0, len(i.state.delegateChildren))
-	for _, managed := range i.state.delegateChildren {
-		// A canceled member's own spawning Tool is still owed to its surviving
-		// parent, so it reopens with its siblings. Only a Tool owned by a canceled
-		// member has nobody left to answer to.
-		if slices.Contains(canceled, managed.identity.parentID) {
-			continue
-		}
-		calls = append(calls, managed)
-	}
+	children := maps.Clone(i.state.delegateChildren)
 	i.state.mu.Unlock()
+
+	retired := projectedSubtrees(children)
+	if canceled.Valid() {
+		retired[canceled] = struct{}{}
+	}
 	type reopenedTool struct {
 		member runs.ExecutorMember
 		start  runs.ToolCallStarted
 	}
 	var reopened []reopenedTool
-	for _, managed := range calls {
+	for _, managed := range children {
+		// The surviving parent is still owed the canceled child's result.
+		// Skip only calls whose owner is inside a retired subtree, including
+		// calls issued by the member's internal Interaction process.
+		if retired.contains(managed.parentRelation) {
+			continue
+		}
 		managed.mu.Lock()
 		finished := managed.parentToolFinished
 		parent, start := managed.parentRelation, managed.toolStart()
@@ -204,7 +207,7 @@ func decodeDelegateCall(call corechat.ToolCall, descriptor scoperun.Descriptor) 
 	if _, err := erased.Decode[delegateInput](); err != nil {
 		return tool.Arguments{}, err
 	}
-	return tool.ParseArguments(string(erased.JSON()))
+	return tool.TakeArguments(erased.JSON())
 }
 
 func (i *interactionSession) executorMember(processID scoperun.ProcessID) runs.ExecutorMember {

@@ -68,7 +68,6 @@ type InteractionExecutorConfig struct {
 	CallComposition        interactionCallComposition
 	StreamModelResponses   bool
 	DeltaBufferCapacity    *int
-	MaxConcurrentToolCalls *int
 	ToolResolver           interactionToolResolver
 	RestoreUserTools       func(context.Context, []mcp.UserToolBinding) (map[domaintool.Ref]toolcontract.Tool, error)
 	ToolInterpreter        interactionToolInterpreter

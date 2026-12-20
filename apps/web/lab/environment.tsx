@@ -1,14 +1,11 @@
 import { type ReactNode } from "react";
 import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
-import { MotionConfig } from "motion/react";
-import { FontScaleProvider } from "@flame/ui";
-import { type Scheme, useMotionScale, useUiFontSize } from "@/lib/appearance";
+import { ApplicationSurface } from "@/app/ApplicationSurface";
+import { type Scheme } from "@/lib/appearance";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { createAppearancePlugins } from "@/features/theme/index";
 import { ThemeProvider } from "@/features/theme/public/theme";
 import { defaultAppearance } from "@/features/theme/kit/appearance";
-import { ApplicationCalloutLabels } from "@/app/calloutLabels";
-import { CodeHighlighting } from "@/lib/highlight/CodeHighlighting";
 import { i18nPlugin } from "@/features/i18n/index";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
@@ -55,7 +52,7 @@ export async function createLabEnvironment(initial: LabAppearance) {
     Wrapper({ children }: { children: ReactNode }) {
       return (
         <ThemeProvider value={theme.access}>
-          <LabPresentation>{children}</LabPresentation>
+          <ApplicationSurface>{children}</ApplicationSurface>
         </ThemeProvider>
       );
     },
@@ -70,17 +67,3 @@ export async function createLabEnvironment(initial: LabAppearance) {
 }
 
 export type LabEnvironment = Awaited<ReturnType<typeof createLabEnvironment>>;
-
-function LabPresentation({ children }: { children: ReactNode }) {
-  const fontSize = useUiFontSize();
-  const motionScale = useMotionScale();
-  return (
-    <MotionConfig reducedMotion={motionScale === 0 ? "always" : "user"}>
-      <FontScaleProvider fontSize={fontSize}>
-        <CodeHighlighting>
-          <ApplicationCalloutLabels>{children}</ApplicationCalloutLabels>
-        </CodeHighlighting>
-      </FontScaleProvider>
-    </MotionConfig>
-  );
-}

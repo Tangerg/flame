@@ -3,7 +3,6 @@ import { useId, useRef } from "react";
 import {
   color,
   corner,
-  font,
   motion,
   radius,
   space,
@@ -12,7 +11,6 @@ import {
   weight,
 } from "@flame/ui/tokens.stylex";
 import { ButtonPrimitive, Chip as UIChip, Tooltip, useClampedText, vocab } from "@flame/ui";
-import { reveal } from "@/ui/atoms/reveal";
 import { Icon, type IconName } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
 
@@ -31,7 +29,6 @@ const chipStyles = stylex.create({
   },
   value: {
     maxWidth: "220px",
-    fontFamily: font.mono,
   },
   closeBox: {
     display: "grid",
@@ -46,7 +43,7 @@ const chipStyles = stylex.create({
       "@media (hover: hover)": { ":hover": surface.defaultHover },
     },
     color: { default: color.muted, "@media (hover: hover)": { ":hover": color.foreground } },
-    transitionProperty: "opacity, background-color, color",
+    transitionProperty: "background-color, color",
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeState,
   },
@@ -100,7 +97,7 @@ export function Chip({
   const removeLabel = closeLabel ?? t("common.remove");
   const face = (
     <>
-      {icon && <Icon name={icon} size="xs" />}
+      {icon && <Icon name={icon} size="sm" />}
       <UIChip.Label ref={valueRef} id={valueId} {...stylex.props(chipStyles.value, vocab.truncate)}>
         {children}
       </UIChip.Label>
@@ -111,7 +108,7 @@ export function Chip({
       variant={kind === "reference" ? "soft" : "secondary"}
       color={kind === "reference" ? "accent" : "default"}
       data-kind={kind}
-      {...stylex.props(reveal.host, chipStyles.chip, type.uiSm)}
+      {...stylex.props(chipStyles.chip, type.uiSm)}
     >
       <Tooltip disabled={!tooltipLabel}>
         {onOpen ? (
@@ -133,13 +130,12 @@ export function Chip({
       {onClose && (
         <Tooltip>
           <ButtonPrimitive
-            data-reveal="hover"
             type="button"
-            {...stylex.props(reveal.shown, chipStyles.closeBox, corner.pill)}
+            {...stylex.props(chipStyles.closeBox, corner.pill)}
             onClick={onClose}
             aria-labelledby={`${closeLabelId} ${valueId}`}
           >
-            <Icon name="x" size="xs" />
+            <Icon name="x" size="sm" />
             <span id={closeLabelId} className="sr-only">
               {removeLabel}
             </span>

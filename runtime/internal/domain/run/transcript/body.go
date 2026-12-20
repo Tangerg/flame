@@ -113,10 +113,8 @@ func (p ToolCallBody) validate(status ItemStatus, occurredAt time.Time) error {
 	if p.SafetyClass != "" && !p.SafetyClass.Valid() {
 		return fmt.Errorf("transcript: unknown Tool safety class %q", p.SafetyClass)
 	}
-	if p.Approval != nil {
-		if err := p.Approval.Validate(); err != nil {
-			return err
-		}
+	if p.Approval != nil && !p.Approval.Decision().Valid() {
+		return errors.New("transcript: Tool approval requires a decision")
 	}
 	if p.Failure != nil {
 		if err := p.Failure.Validate(); err != nil {
@@ -205,7 +203,7 @@ func (p AgentMessageBody) clone() Body {
 func (p ReasoningBody) clone() Body { return p }
 
 func (p QuestionBody) clone() Body {
-	return QuestionBody{Question: cloneQuestion(p.Question)}
+	return QuestionBody{Question: p.Question.Clone()}
 }
 
 func (p ToolCallBody) clone() Body { return p.cloned() }
@@ -298,7 +296,7 @@ func (t ToolInvocation) clone() ToolInvocation {
 	return t
 }
 
-func cloneQuestion(question Question) Question {
+func (question Question) Clone() Question {
 	cloned := Question{
 		Review:  question.Review.Clone(),
 		Fields:  make([]QuestionField, len(question.Fields)),

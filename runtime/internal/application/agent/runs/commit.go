@@ -15,14 +15,6 @@ import (
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
-type StateChange string
-
-const (
-	StateUnchanged   StateChange = ""
-	StateSuspend     StateChange = "suspend"
-	StateTerminalize StateChange = "terminalize"
-)
-
 // StartedAt repeats on terminal transitions so persistence compares the exact
 // attempt rather than any row sharing CallID.
 type ModelInvocationCommit struct {
@@ -192,12 +184,10 @@ type EventCommit struct {
 	// Nested opening and tree-barrier projections leave it empty: their parent commit
 	// owns the transaction identity.
 	CommitID                 CommitID
-	State                    StateChange
 	Items                    []ItemWrite
 	ConversationMessages     []corechat.Message
 	ModelInvocations         []ModelInvocationCommit
 	ToolInvocations          []ToolInvocationCommit
-	Progress                 *run.Run
 	Run                      *run.Run
 	rootCancellation         *rootCancellationCommit
 	childCancellation        *childCancellationCommit
@@ -234,9 +224,6 @@ func (e EventCommit) clone() EventCommit {
 			e.ToolInvocations[index].Caller = new(*e.ToolInvocations[index].Caller)
 		}
 	}
-	if e.Progress != nil {
-		e.Progress = new(*e.Progress)
-	}
 	if e.Run != nil {
 		e.Run = new(*e.Run)
 	}
@@ -256,11 +243,10 @@ func (e EventCommit) Validate() error {
 		e.validateCompaction,
 		e.validateEnvelope,
 		e.validateCancellationEvidence,
-		e.validateItems,
+		e.validateItemsAndTools,
 		e.validateChildCancellation,
 		e.validateConversationMessages,
-		e.validateInvocations,
-		e.validateProgress,
+		e.validateModelInvocations,
 		e.validateLifecycle,
 	} {
 		if err := validate(); err != nil {
@@ -288,14 +274,14 @@ func (e EventCommit) validateCompaction() error {
 	if err := e.Compaction.validateOwner(e.RunID, e.SegmentID); err != nil {
 		return err
 	}
-	if e.State != StateUnchanged || len(e.Items) != 1 || e.Items[0].Item().Kind() != transcript.Compaction || len(e.ConversationMessages) != 0 {
+	if e.Run != nil || len(e.Items) != 1 || e.Items[0].Item().Kind() != transcript.Compaction || len(e.ConversationMessages) != 0 {
 		return errors.New("runs: compaction requires one Compaction Item in its history transaction")
 	}
 	return nil
 }
 
 func (e EventCommit) validateCancellationEvidence() error {
-	canceledTerminal := e.State == StateTerminalize && e.Run != nil && e.Run.Canceled()
+	canceledTerminal := e.Run != nil && e.Run.Canceled()
 	switch {
 	case !e.cancellation.IsZero() && !canceledTerminal:
 		return errors.New("runs: cancellation evidence requires a canceled terminal")
@@ -312,22 +298,6 @@ func (e EventCommit) validateChildCancellation() error {
 		return nil
 	}
 	return e.childCancellation.validate(e)
-}
-
-func (e EventCommit) validateProgress() error {
-	if e.Progress == nil {
-		return nil
-	}
-	if e.Progress.ID() != e.RunID || e.Progress.SessionID() != e.SessionID {
-		return fmt.Errorf("runs: event commit progress belongs to Run %q in Session %q", e.Progress.ID(), e.Progress.SessionID())
-	}
-	if !e.Progress.Executes(e.SegmentID) {
-		return fmt.Errorf(
-			"runs: event commit progress is %s in Segment %q, want running Segment %q",
-			e.Progress.State(), e.Progress.ActiveSegmentID(), e.SegmentID,
-		)
-	}
-	return nil
 }
 
 func (e EventCommit) validateConversationMessages() error {
@@ -347,7 +317,7 @@ func (e EventCommit) validateEnvelope() error {
 		return fmt.Errorf("runs: event commit: %w", err)
 	}
 	if e.ExecutionContext != nil {
-		if e.State != StateUnchanged {
+		if e.Run != nil {
 			return errors.New("runs: execution context cannot accompany a lifecycle transition")
 		}
 		if err := e.ExecutionContext.ValidateOwnership(e.ExecutionContext.RootMemberID, e.SessionID); err != nil {
@@ -363,28 +333,17 @@ func (e EventCommit) validateEnvelope() error {
 	return nil
 }
 
-func (e EventCommit) validateItems() error {
-	seenItems := make(map[identity.ItemID]struct{}, len(e.Items))
+func (e EventCommit) validateItemsAndTools() error {
+	items := make(map[identity.ItemID]transcript.Item, len(e.Items))
 	for index, write := range e.Items {
 		item := write.Item()
 		if item.ID().IsZero() || item.RunID() != e.RunID || item.SessionID() != e.SessionID {
 			return fmt.Errorf("runs: event commit Item[%d] is not owned by Run %q", index, e.RunID)
 		}
-		if _, duplicate := seenItems[item.ID()]; duplicate {
+		if _, duplicate := items[item.ID()]; duplicate {
 			return fmt.Errorf("runs: event commit repeats Item %q", item.ID())
 		}
-		seenItems[item.ID()] = struct{}{}
-	}
-	return nil
-}
-
-func (e EventCommit) validateInvocations() error {
-	items := make(map[identity.ItemID]transcript.Item, len(e.Items))
-	for _, write := range e.Items {
-		items[write.Item().ID()] = write.Item()
-	}
-	if err := e.validateModelInvocations(); err != nil {
-		return err
+		items[item.ID()] = item
 	}
 	return e.validateToolInvocations(items)
 }
@@ -413,7 +372,7 @@ func (e EventCommit) validateToolInvocations(items map[identity.ItemID]transcrip
 		if err := invocation.Validate(); err != nil {
 			return fmt.Errorf("runs: event commit Tool invocation[%d]: %w", index, err)
 		}
-		if invocation.Publication != nil && (e.State != StateUnchanged || len(e.ToolInvocations) != 1) {
+		if invocation.Publication != nil && (e.Run != nil || len(e.ToolInvocations) != 1) {
 			return errors.New("runs: a Tool result must settle exactly one invocation in its own commit")
 		}
 		if _, duplicate := seenTools[invocation.CallID]; duplicate {
@@ -465,68 +424,47 @@ func validateToolInvocationItem(invocation ToolInvocationCommit, item transcript
 	return nil
 }
 
-func (e EventCommit) validateSuspend() error {
-	if e.Run == nil || e.Run.State() != run.Waiting {
-		return errors.New("runs: suspend event commit has no waiting Run")
-	}
-	if e.ObsoleteCheckpointRootID != "" {
-		return errors.New("runs: suspend event commit carries terminal facts")
-	}
-	return nil
-}
-
-func (e EventCommit) validateTerminalize() error {
-	if e.CommitID.IsZero() {
-		return errors.New("runs: terminal event commit has no commit identity")
-	}
-	if e.Run == nil || !e.Run.State().IsTerminal() {
-		return errors.New("runs: terminal event commit has no matching terminal Run")
-	}
-	if e.ObsoleteCheckpointRootID != "" && !e.Run.Lineage().IsRoot() {
+func (e EventCommit) validateLifecycle() error {
+	if e.ObsoleteCheckpointRootID != "" && !e.endsRoot() {
 		return errors.New("runs: only a root terminal retires execution checkpoints")
 	}
-	return nil
-}
-
-func (e EventCommit) validateLifecycle() error {
-	switch e.State {
-	case StateUnchanged:
-		if e.Run != nil || e.ObsoleteCheckpointRootID != "" {
-			return errors.New("runs: unchanged event commit carries lifecycle facts")
-		}
+	if e.Run == nil {
 		return nil
-	case StateSuspend:
-		if err := e.validateSuspend(); err != nil {
-			return err
-		}
-	case StateTerminalize:
-		if err := e.validateTerminalize(); err != nil {
-			return err
-		}
-	default:
-		return fmt.Errorf("runs: event commit has unknown state change %q", e.State)
 	}
-
 	if e.Run.ID() != e.RunID || e.Run.SessionID() != e.SessionID {
 		return errors.New("runs: event commit Run ownership differs from its envelope")
 	}
+	switch e.Run.State() {
+	case run.Running:
+		if e.CommitID.IsZero() {
+			return errors.New("runs: progress commit has no commit identity")
+		}
+		if !e.Run.Executes(e.SegmentID) {
+			return fmt.Errorf("runs: progress targets segment %q, want %q", e.Run.ActiveSegmentID(), e.SegmentID)
+		}
+	case run.Waiting:
+	case run.Finished:
+		if e.CommitID.IsZero() {
+			return errors.New("runs: terminal event commit has no commit identity")
+		}
+	default:
+		return fmt.Errorf("runs: event commit has invalid Run state %q", e.Run.State())
+	}
 	return nil
 }
 
-func (e EventCommit) ChargesGoal() bool {
-	return e.State == StateTerminalize && e.Run != nil && !e.Run.GoalIncarnationID().IsZero()
+func (e EventCommit) EndsRun() bool {
+	return e.Run != nil && e.Run.State().IsTerminal()
 }
 
-func (e EventCommit) isEmpty() bool {
-	return e.ExecutionContext == nil && len(e.Items) == 0 &&
-		len(e.ConversationMessages) == 0 &&
-		len(e.ModelInvocations) == 0 &&
-		len(e.ToolInvocations) == 0 &&
-		e.Progress == nil &&
-		e.Run == nil &&
-		e.rootCancellation == nil &&
-		e.childCancellation == nil &&
-		e.cancellation.IsZero() &&
-		e.ObsoleteCheckpointRootID == "" &&
-		e.State == StateUnchanged
+func (e EventCommit) endsRoot() bool {
+	return e.EndsRun() && e.Run.Lineage().IsRoot()
+}
+
+func (e EventCommit) SuspendsRun() bool {
+	return e.Run != nil && e.Run.State() == run.Waiting
+}
+
+func (e EventCommit) ChargesGoal() bool {
+	return e.EndsRun() && !e.Run.GoalIncarnationID().IsZero()
 }

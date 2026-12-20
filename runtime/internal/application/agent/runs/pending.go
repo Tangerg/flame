@@ -34,11 +34,11 @@ type memberToolCallIdentity struct {
 }
 
 type InterruptAnswer struct {
-	InterruptItemID identity.ItemID
-	MemberID        string
-	RequestID       string
-	Resolution      run.InterruptResolution
-	Approval        *ApprovalPrompt
+	ItemID     identity.ItemID
+	MemberID   string
+	RequestID  string
+	Resolution run.InterruptResolution
+	Approval   *ApprovalPrompt
 }
 
 type OpenInterrupt struct {

@@ -100,11 +100,11 @@ func (p Pending) settledAnswers(sessionID identity.SessionID, items map[identity
 			approval = &prompt
 		}
 		answers = append(answers, InterruptAnswer{
-			Approval:        approval,
-			InterruptItemID: open.ItemID,
-			MemberID:        open.MemberID,
-			RequestID:       open.RequestID,
-			Resolution:      resolution,
+			Approval:   approval,
+			ItemID:     open.ItemID,
+			MemberID:   open.MemberID,
+			RequestID:  open.RequestID,
+			Resolution: resolution,
 		})
 	}
 	return answers, nil

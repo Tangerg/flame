@@ -1,4 +1,5 @@
 import { VISUAL_USAGE } from "./componentSnapshots";
+import type { VisualAgentState } from "./agentFixtureStates";
 import { createElement } from "react";
 import { type PluginComponent } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
@@ -85,7 +86,6 @@ import {
   VISUAL_GOALS,
   VISUAL_ROOT_RUN_ID,
   VISUAL_SESSION_ID,
-  type VisualAgentState,
 } from "./agentSessionSnapshots";
 import { installVisualRuntimeServiceStatusPort } from "./installVisualRuntimeServiceStatusPort";
 import { VISUAL_MODELS } from "./runtimeSnapshots";

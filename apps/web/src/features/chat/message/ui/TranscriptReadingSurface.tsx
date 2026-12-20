@@ -1,8 +1,9 @@
-import { Component, type ComponentPropsWithoutRef, type SyntheticEvent } from "react";
+import { Component, type ComponentPropsWithoutRef, type Ref, type SyntheticEvent } from "react";
 import { readingRow, type ReadingListHandle } from "@flame/ui";
 
 interface Props extends ComponentPropsWithoutRef<"div"> {
   reader: ReadingListHandle | null;
+  containerRef?: Ref<HTMLDivElement>;
   visible: boolean;
   fullWidth: boolean;
 }
@@ -26,6 +27,8 @@ interface PresentationSnapshot {
 
 function captureAnchor(reader: ReadingListHandle, viewport: HTMLElement): ReadingAnchor | null {
   const view = viewport.getBoundingClientRect();
+  // Anchor the first readable line, outside the transcript's fading edge.
+  const start = view.top + (parseFloat(getComputedStyle(viewport).scrollPaddingTop) || 0);
   const blocks = viewport.querySelectorAll<HTMLElement>(
     ".md :is(p,h1,h2,h3,h4,h5,h6,li,pre,figure,table)",
   );
@@ -33,22 +36,22 @@ function captureAnchor(reader: ReadingListHandle, viewport: HTMLElement): Readin
     const bounds = node.getBoundingClientRect();
     if (
       !bounds.height ||
-      bounds.bottom <= view.top ||
+      bounds.bottom <= start ||
       bounds.top >= view.bottom ||
       node.closest("[hidden], [inert]")
     )
       continue;
 
-    let top = Math.max(bounds.top, view.top);
+    let top = Math.max(bounds.top, start);
     let line: BlockAnchor["line"] = null;
-    if (bounds.top < view.top) {
+    if (bounds.top < start) {
       const caret = node.ownerDocument.caretRangeFromPoint?.(
         Math.max(bounds.left, view.left) + 2,
-        Math.min(bounds.bottom - 1, view.top + 3),
+        Math.min(bounds.bottom - 1, start + 3),
       );
       if (caret && caret.startContainer instanceof Text && node.contains(caret.startContainer)) {
         const rect = caret.getBoundingClientRect();
-        if (rect.height && rect.bottom >= view.top) {
+        if (rect.height && rect.bottom >= start) {
           line = { text: caret.startContainer, offset: caret.startOffset };
           top = rect.top;
         }
@@ -130,7 +133,11 @@ function anchoredTop(
   return rowBounds && row ? rowBounds.top + row.offset : undefined;
 }
 
-export class SubagentReadingSurface extends Component<Props, unknown, PresentationSnapshot | null> {
+export class TranscriptReadingSurface extends Component<
+  Props,
+  unknown,
+  PresentationSnapshot | null
+> {
   private anchor: ReadingAnchor | null = null;
   private stopSettling: (() => void) | undefined;
 
@@ -189,6 +196,7 @@ export class SubagentReadingSurface extends Component<Props, unknown, Presentati
 
     const { row } = snapshot.anchor;
     let queued = false;
+    let frame: number | undefined;
     const settle = () => {
       queued = false;
       if (this.stopSettling !== stop) return;
@@ -216,11 +224,21 @@ export class SubagentReadingSurface extends Component<Props, unknown, Presentati
         return;
       }
 
+      const { width, top } = viewport.getBoundingClientRect();
       const offset = Math.max(
         0,
-        viewport.scrollTop + desiredTop - viewport.getBoundingClientRect().top,
+        Math.min(
+          viewport.scrollTop + desiredTop - top,
+          viewport.scrollHeight - viewport.clientHeight,
+        ),
       );
-      stop();
+      // An animated split has several valid intermediate layouts. Keep the
+      // same paragraph anchored until the viewport stops changing width.
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        if (viewport.getBoundingClientRect().width === width) stop();
+      });
       if (Math.abs(offset - viewport.scrollTop) > 1)
         void reader.scrollToOffset({ offset, animated: false });
     };
@@ -235,6 +253,7 @@ export class SubagentReadingSurface extends Component<Props, unknown, Presentati
     const stopSize = state.listen("totalSize", schedule);
     const stopPosition = state.listen("lastPositionUpdate", schedule);
     const stop = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
       observer.disconnect();
       stopSize();
       stopPosition();
@@ -253,9 +272,16 @@ export class SubagentReadingSurface extends Component<Props, unknown, Presentati
   }
 
   override render() {
-    const { reader: _reader, visible: _visible, fullWidth: _fullWidth, ...props } = this.props;
+    const {
+      reader: _reader,
+      visible: _visible,
+      fullWidth: _fullWidth,
+      containerRef,
+      ...props
+    } = this.props;
     return (
       <div
+        ref={containerRef}
         {...props}
         onClickCapture={this.retireOnInput}
         onWheelCapture={this.retireOnInput}

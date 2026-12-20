@@ -11,10 +11,7 @@ import (
 
 type Gate struct {
 	mu                sync.Mutex
-	runs              map[identity.RunID]reservedRun
-	pending           map[*runAdmissionLease]reservedRun
-	maintenance       map[*maintenanceReservation]struct{}
-	claims            map[identity.SessionID]sessionClaimKind
+	claims            map[identity.SessionID]*sessionClaim
 	treeMutations     map[string]treeMutationKind
 	workspaceBindings map[*workspaceBinding]struct{}
 	changed           chan struct{}
@@ -54,10 +51,7 @@ func NewGate(cfg GateConfig) (*Gate, error) {
 		treesOverlap:      cfg.TreesOverlap,
 		settleRetirement:  cfg.SettleRetirement,
 		rollbackPending:   cfg.WorkspaceRollbackPending,
-		runs:              make(map[identity.RunID]reservedRun),
-		pending:           make(map[*runAdmissionLease]reservedRun),
-		maintenance:       make(map[*maintenanceReservation]struct{}),
-		claims:            make(map[identity.SessionID]sessionClaimKind),
+		claims:            make(map[identity.SessionID]*sessionClaim),
 		treeMutations:     make(map[string]treeMutationKind),
 		workspaceBindings: make(map[*workspaceBinding]struct{}),
 		changed:           make(chan struct{}),
@@ -75,29 +69,48 @@ func (g *Gate) ReportUnsettled() {
 	}
 }
 
-type reservedRun struct {
-	sessionID identity.SessionID
-	cwd       string
-}
-
-type maintenanceReservation struct {
-	run reservedRun
-}
-
-type RunAdmission struct {
-	lease *runAdmissionLease
-}
-
-type runAdmissionLease struct {
-	gate *Gate
-}
-
 type sessionClaimKind uint8
 
 const (
 	sessionMutation sessionClaimKind = iota
 	sessionRecovery
+	runOpening
+	runActive
+	runSettling
 )
+
+type sessionClaim struct {
+	gate *Gate
+	id   identity.SessionID
+	kind sessionClaimKind
+	cwd  string
+}
+
+func (g *Gate) claimLocked(id identity.SessionID, kind sessionClaimKind, cwd string) *sessionClaim {
+	claim := &sessionClaim{gate: g, id: id, kind: kind, cwd: cwd}
+	g.claims[id] = claim
+	return claim
+}
+
+func (c *sessionClaim) release() {
+	c.gate.mu.Lock()
+	defer c.gate.mu.Unlock()
+	c.releaseLocked()
+}
+
+func (c *sessionClaim) releaseLocked() {
+	g := c.gate
+	if g.claims[c.id] != c {
+		return
+	}
+	delete(g.claims, c.id)
+	// A fenced Session must not make recovery request its own next pass.
+	if _, deferred := g.recoveryDeferred[c.id]; deferred && c.kind != sessionRecovery {
+		delete(g.recoveryDeferred, c.id)
+		g.ReportUnsettled()
+	}
+	g.notifyLocked()
+}
 
 type treeMutationKind uint8
 
@@ -110,40 +123,47 @@ type workspaceBinding struct {
 	cwd string
 }
 
-func (r RunAdmission) Admit(runID identity.RunID) bool {
-	if r.lease == nil {
-		return false
-	}
-	if err := runID.Validate(); err != nil {
-		return false
-	}
-	g := r.lease.gate
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	pending, exists := g.pending[r.lease]
-	if !exists {
-		return false
-	}
-	if _, exists := g.runs[runID]; exists {
-		return false
-	}
-	delete(g.pending, r.lease)
-	g.runs[runID] = pending
-	return true
+type RunAdmission struct {
+	claim *sessionClaim
 }
 
-func (r RunAdmission) Release() {
-	if r.lease == nil {
+// Admit transfers the opening claim to the Segment. A deferred Discard
+// from its caller can no longer release the Session or its working tree.
+func (r RunAdmission) Admit(id identity.SessionID) {
+	c := r.claim
+	c.gate.mu.Lock()
+	defer c.gate.mu.Unlock()
+	if c.gate.claims[id] != c || c.kind != runOpening {
+		panic("session admission: committed opening without its pending claim")
+	}
+	c.kind = runActive
+}
+
+func (r RunAdmission) Discard() {
+	c := r.claim
+	if c == nil {
 		return
 	}
-	g := r.lease.gate
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if run, exists := g.pending[r.lease]; exists {
-		delete(g.pending, r.lease)
-		g.releaseSessionLocked(run.sessionID)
-		g.notifyLocked()
+	c.gate.mu.Lock()
+	defer c.gate.mu.Unlock()
+	if c.kind == runOpening {
+		c.releaseLocked()
 	}
+}
+
+// BeginSettlement precedes the write that can make an idle or waiting
+// Session visible. The Segment still owns its final checkpoint until Finish.
+func (r RunAdmission) BeginSettlement() {
+	c := r.claim
+	c.gate.mu.Lock()
+	defer c.gate.mu.Unlock()
+	if c.kind == runActive {
+		c.kind = runSettling
+	}
+}
+
+func (r RunAdmission) Finish() {
+	r.claim.release()
 }
 
 func (g *Gate) AcquireSession(ctx context.Context, sessionID identity.SessionID) (release func(), ok bool, err error) {
@@ -212,17 +232,11 @@ func (g *Gate) acquireSessionLocked(sessionID identity.SessionID, kind sessionCl
 	if sessionID.IsZero() {
 		return nil, false, errors.New("session admission: session identity is required")
 	}
-	if g.activeSessionLocked(sessionID) {
+	if g.claims[sessionID] != nil {
 		return nil, false, nil
 	}
-	g.claims[sessionID] = kind
-	return g.releaseReservation(func() {
-		delete(g.claims, sessionID)
-		// A fenced Session would otherwise make every recovery pass due again.
-		if kind != sessionRecovery {
-			g.releaseSessionLocked(sessionID)
-		}
-	}), true, nil
+	claim := g.claimLocked(sessionID, kind, "")
+	return claim.release, true, nil
 }
 
 func (g *Gate) AcquireRun(ctx context.Context, sessionID identity.SessionID, cwd string) (RunAdmission, bool, error) {
@@ -248,7 +262,7 @@ func (g *Gate) AcquireRun(ctx context.Context, sessionID identity.SessionID, cwd
 		return RunAdmission{}, false, err
 	}
 	if err := errors.Join(g.settleRetirement(ctx, sessionID), frame.ContextError(ctx)); err != nil {
-		admission.Release()
+		admission.Discard()
 		return RunAdmission{}, false, err
 	}
 	return admission, true, nil
@@ -258,25 +272,7 @@ func (g *Gate) acquireRunLocked(sessionID identity.SessionID, cwd string) (RunAd
 	if ready, err := g.runStartableLocked(sessionID, cwd); err != nil || !ready {
 		return RunAdmission{}, false, err
 	}
-	admission := &runAdmissionLease{gate: g}
-	g.pending[admission] = reservedRun{sessionID: sessionID, cwd: cwd}
-	return RunAdmission{lease: admission}, true, nil
-}
-
-func (g *Gate) BeginMaintenance(runID identity.RunID) (release func(), ok bool) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	run, ok := g.runs[runID]
-	if !ok {
-		return nil, false
-	}
-	delete(g.runs, runID)
-	reservation := &maintenanceReservation{run: run}
-	g.maintenance[reservation] = struct{}{}
-	return g.releaseReservation(func() {
-		delete(g.maintenance, reservation)
-		g.releaseSessionLocked(run.sessionID)
-	}), true
+	return RunAdmission{claim: g.claimLocked(sessionID, runOpening, cwd)}, true, nil
 }
 
 func (g *Gate) AcquireWorkspaceBinding(cwd string) (release func(), ok bool, err error) {
@@ -335,38 +331,18 @@ func (g *Gate) acquireTreeMutation(cwd string, kind treeMutationKind) (release f
 		}
 	}
 	g.treeMutations[cwd] = kind
-	return g.releaseReservation(func() { delete(g.treeMutations, cwd) }), true, nil
-}
-
-func (g *Gate) ActiveSessions() map[identity.SessionID]bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	set := make(map[identity.SessionID]bool, len(g.runs)+len(g.pending)+len(g.maintenance)+len(g.claims))
-	for id := range g.activeSessionsLocked {
-		set[id] = true
-	}
-	return set
+	return sync.OnceFunc(func() {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		delete(g.treeMutations, cwd)
+		g.notifyLocked()
+	}), true, nil
 }
 
 func (g *Gate) Changes() <-chan struct{} {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.changed
-}
-
-// Admission and observers both read this so a session cannot be busy for one
-// question and idle for the other.
-func (g *Gate) activeSessionsLocked(yield func(identity.SessionID) bool) {
-	for id := range g.claims {
-		if !yield(id) {
-			return
-		}
-	}
-	for run := range g.reservedRunsLocked {
-		if !yield(run.sessionID) {
-			return
-		}
-	}
 }
 
 // Callers must acquire admission before acting because the probe holds no reservation.
@@ -384,7 +360,7 @@ func (g *Gate) RunStartable(sessionID identity.SessionID, cwd string) (bool, err
 }
 
 func (g *Gate) runStartableLocked(sessionID identity.SessionID, cwd string) (bool, error) {
-	if g.activeSessionLocked(sessionID) {
+	if g.claims[sessionID] != nil {
 		return false, nil
 	}
 	busy, err := g.treeMutationLocked(cwd)
@@ -400,7 +376,8 @@ func (g *Gate) lockForegroundSession(ctx context.Context, sessionID identity.Ses
 			g.mu.Unlock()
 			return err
 		}
-		if kind, held := g.claims[sessionID]; !held || kind != sessionRecovery {
+		claim := g.claims[sessionID]
+		if claim == nil || (claim.kind != sessionRecovery && claim.kind != runSettling) {
 			return nil
 		}
 		changed := g.changed
@@ -409,33 +386,6 @@ func (g *Gate) lockForegroundSession(ctx context.Context, sessionID identity.Ses
 		case <-ctx.Done():
 			return frame.ContextError(ctx)
 		case <-changed:
-		}
-	}
-}
-
-func (g *Gate) activeSessionLocked(sessionID identity.SessionID) bool {
-	for id := range g.activeSessionsLocked {
-		if id == sessionID {
-			return true
-		}
-	}
-	return false
-}
-
-func (g *Gate) reservedRunsLocked(yield func(reservedRun) bool) {
-	for _, run := range g.pending {
-		if !yield(run) {
-			return
-		}
-	}
-	for _, run := range g.runs {
-		if !yield(run) {
-			return
-		}
-	}
-	for reservation := range g.maintenance {
-		if !yield(reservation.run) {
-			return
 		}
 	}
 }
@@ -453,7 +403,7 @@ func (g *Gate) treeMutationLocked(cwd string) (bool, error) {
 }
 
 func (g *Gate) treeReservedLocked(cwd string) (bool, error) {
-	for run := range g.reservedRunsLocked {
+	for _, run := range g.claims {
 		if run.cwd == "" {
 			continue
 		}
@@ -462,25 +412,6 @@ func (g *Gate) treeReservedLocked(cwd string) (bool, error) {
 		}
 	}
 	return false, nil
-}
-
-// Releasing a reservation wakes startability observers once. A stale release must
-// never remove the next reservation for the same Session or working tree.
-func (g *Gate) releaseReservation(remove func()) func() {
-	return sync.OnceFunc(func() {
-		g.mu.Lock()
-		defer g.mu.Unlock()
-		remove()
-		g.notifyLocked()
-	})
-}
-
-func (g *Gate) releaseSessionLocked(sessionID identity.SessionID) {
-	if _, deferred := g.recoveryDeferred[sessionID]; !deferred || g.activeSessionLocked(sessionID) {
-		return
-	}
-	delete(g.recoveryDeferred, sessionID)
-	g.ReportUnsettled()
 }
 
 func (g *Gate) notifyLocked() {

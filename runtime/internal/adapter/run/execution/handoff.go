@@ -10,24 +10,21 @@ import (
 )
 
 type interactionHandoffWire struct {
-	RootID    string                       `json:"rootId"`
-	Processes []interactionProgressWire    `json:"processes"`
-	Inputs    []interactionInputTargetWire `json:"inputs"`
+	Processes handoffProgress              `json:"processes"`
+	Inputs    []interactionInputTargetWire `json:"inputs,omitempty"`
 }
 
-type interactionProgressWire struct {
-	ProcessID       string          `json:"processId"`
-	ParentID        string          `json:"parentId,omitempty"`
-	OwnerID         string          `json:"ownerId"`
+type handoffProgress map[scoperun.ProcessID]processProgress
+
+type processProgress struct {
+	Member          bool            `json:"member"`
 	Status          scoperun.Status `json:"status"`
 	PreparedEffects uint64          `json:"preparedEffects"`
 }
 
 type interactionInputTargetWire struct {
-	MemberID  string `json:"memberId"`
-	ProcessID string `json:"processId"`
-	RequestID string `json:"requestId"`
-	WaitKey   string `json:"waitKey"`
+	ProcessID scoperun.ProcessID `json:"processId"`
+	WaitKey   scoperun.WaitKey   `json:"waitKey"`
 }
 
 type interactionInputTarget struct {
@@ -38,139 +35,102 @@ type interactionInputTarget struct {
 
 type interactionHandoff struct {
 	rootID   scoperun.ProcessID
-	progress map[scoperun.ProcessID]interactionProgressWire
+	progress handoffProgress
 	inputs   map[string]interactionInputTarget
 }
 
-func (i *interactionSession) encodeInteractionHandoff(tree scoperun.Log) (*interactionHandoffWire, error) {
-	inspection, err := tree.Inspect()
-	if err != nil {
-		return nil, err
-	}
-	wire := &interactionHandoffWire{RootID: tree.Root.String()}
-	for _, snapshot := range inspection.Processes {
-		parent, _ := snapshot.ID.Parent()
-		owner := i.executorMember(snapshot.ID)
-		if owner.MemberID == "" {
-			return nil, errors.New("execution: handoff Process has no product owner")
+// Internal Interaction processes belong to their nearest product member.
+// Scope embeds the full parent path in each process identity.
+func (p handoffProgress) member(id scoperun.ProcessID) (scoperun.ProcessID, bool) {
+	for id.Valid() {
+		progress, found := p[id]
+		if !found {
+			break
 		}
-		wire.Processes = append(wire.Processes, interactionProgressWire{ProcessID: snapshot.ID.String(), ParentID: parent.String(),
-			OwnerID: owner.MemberID, Status: snapshot.Status, PreparedEffects: snapshot.Usage.PreparedEffects})
+		if progress.Member {
+			return id, true
+		}
+		id, _ = id.Parent()
 	}
-	slices.SortFunc(wire.Processes, func(a, b interactionProgressWire) int { return strings.Compare(a.ProcessID, b.ProcessID) })
+	return scoperun.ProcessID{}, false
+}
+
+func (i *interactionSession) encodeInteractionHandoff(inspection scoperun.TreeInspection) (*interactionHandoffWire, error) {
+	progress := make(handoffProgress, len(inspection.Processes))
+	for _, snapshot := range inspection.Processes {
+		progress[snapshot.ID] = processProgress{
+			Member: !i.state.deployments.interactionChild(snapshot.Program),
+			Status: snapshot.Status, PreparedEffects: snapshot.Usage.PreparedEffects,
+		}
+	}
+	wire := &interactionHandoffWire{Processes: progress}
 	for _, input := range i.pendingInputs(inspection) {
 		target, found := inspection.Process(input.ProcessID())
-		member, owned := i.toolCallMember(input.ProcessID())
-		if !found || !owned || target.Status != scoperun.StatusPaused {
+		if !found || target.Status != scoperun.StatusPaused {
 			continue
 		}
-		ownerID, err := scoperun.ParseProcessID(member.MemberID)
-		if err != nil {
-			return nil, err
-		}
-		owner, found := inspection.Process(ownerID)
-		if !found || owner.Status != scoperun.StatusPaused {
+		member, owned := progress.member(target.ID)
+		if !owned || progress[member].Status != scoperun.StatusPaused || i.state.projectedDelegate(member) {
 			continue
 		}
-		value := interactionInputTargetWire{ProcessID: input.ProcessID().String(), MemberID: member.MemberID,
-			RequestID: inputRequestID(input.ProcessID(), input.WaitKey()), WaitKey: input.WaitKey().String()}
+		value := interactionInputTargetWire{ProcessID: target.ID, WaitKey: input.WaitKey()}
 		wire.Inputs = append(wire.Inputs, value)
 	}
-	slices.SortFunc(wire.Inputs, func(a, b interactionInputTargetWire) int { return strings.Compare(a.RequestID, b.RequestID) })
+	slices.SortFunc(wire.Inputs, compareInputTargets)
 	return wire, nil
 }
 
-func decodeHandoffProgress(values []interactionProgressWire) (map[scoperun.ProcessID]interactionProgressWire, map[scoperun.ProcessID]struct{}, error) {
-	progress := make(map[scoperun.ProcessID]interactionProgressWire, len(values))
-	processes := make(map[scoperun.ProcessID]struct{}, len(values))
-	for index, value := range values {
-		id, err := scoperun.ParseProcessID(value.ProcessID)
-		if err != nil {
-			return nil, nil, err
-		}
-		if index > 0 && value.ProcessID <= values[index-1].ProcessID {
-			return nil, nil, errors.New("handoff progress is not canonical")
-		}
-		if !value.Status.Valid() {
-			return nil, nil, fmt.Errorf("invalid handoff status %q", value.Status)
-		}
-		owner, err := scoperun.ParseProcessID(value.OwnerID)
-		if err != nil || !owner.Contains(id) {
-			return nil, nil, errors.New("handoff Process has an invalid product owner")
-		}
-		progress[id], processes[id] = value, struct{}{}
+func compareInputTargets(a, b interactionInputTargetWire) int {
+	if order := strings.Compare(a.ProcessID.String(), b.ProcessID.String()); order != 0 {
+		return order
 	}
-	return progress, processes, nil
+	return strings.Compare(a.WaitKey.String(), b.WaitKey.String())
 }
 
-func validateHandoffTree(root scoperun.ProcessID, progress map[scoperun.ProcessID]interactionProgressWire, processes map[scoperun.ProcessID]struct{}) error {
-	if _, found := processes[root]; !found {
-		return errors.New("handoff root is absent")
-	}
-	for id, value := range progress {
-		if id == root {
-			if value.ParentID != "" {
-				return errors.New("handoff root has a parent")
+func (p handoffProgress) root() (scoperun.ProcessID, error) {
+	var root scoperun.ProcessID
+	for id, progress := range p {
+		if !progress.Status.Valid() {
+			return scoperun.ProcessID{}, fmt.Errorf("invalid handoff status %q", progress.Status)
+		}
+		if parent, child := id.Parent(); child {
+			if _, found := p[parent]; !found {
+				return scoperun.ProcessID{}, errors.New("handoff parent is absent")
 			}
 			continue
 		}
-		parent, err := scoperun.ParseProcessID(value.ParentID)
-		if err != nil {
-			return err
+		if root.Valid() || !progress.Member {
+			return scoperun.ProcessID{}, errors.New("handoff requires one root member")
 		}
-		if _, found := processes[parent]; !found {
-			return errors.New("handoff parent is absent")
-		}
+		root = id
 	}
-	return nil
+	if !root.Valid() {
+		return scoperun.ProcessID{}, errors.New("handoff root is absent")
+	}
+	return root, nil
 }
 
-func decodeInteractionHandoff(wire *interactionHandoffWire) (interactionHandoff, map[scoperun.ProcessID]struct{}, error) {
-	if wire == nil || len(wire.Processes) == 0 {
-		return interactionHandoff{}, nil, errors.New("handoff progress is required")
+func decodeInteractionHandoff(wire *interactionHandoffWire) (interactionHandoff, error) {
+	if wire == nil {
+		return interactionHandoff{}, errors.New("handoff progress is required")
 	}
-	root, err := scoperun.ParseProcessID(wire.RootID)
+	root, err := wire.Processes.root()
 	if err != nil {
-		return interactionHandoff{}, nil, err
+		return interactionHandoff{}, err
 	}
-	progress, processes, err := decodeHandoffProgress(wire.Processes)
-	if err != nil {
-		return interactionHandoff{}, nil, err
+	handoff := interactionHandoff{rootID: root, progress: wire.Processes, inputs: make(map[string]interactionInputTarget, len(wire.Inputs))}
+	for index, value := range wire.Inputs {
+		if !value.WaitKey.Valid() || index > 0 && compareInputTargets(wire.Inputs[index-1], value) >= 0 {
+			return interactionHandoff{}, errors.New("handoff inputs are not canonical")
+		}
+		process := value.ProcessID
+		member, found := handoff.progress.member(process)
+		if !found || handoff.progress[member].Status != scoperun.StatusPaused || handoff.progress[process].Status != scoperun.StatusPaused {
+			return interactionHandoff{}, errors.New("handoff input target is outside the paused members")
+		}
+		handoff.inputs[inputRequestID(process, value.WaitKey)] = interactionInputTarget{
+			memberID: member, processID: process, waitKey: value.WaitKey,
+		}
 	}
-	if err := validateHandoffTree(root, progress, processes); err != nil {
-		return interactionHandoff{}, nil, err
-	}
-	handoff := interactionHandoff{rootID: root, progress: progress, inputs: make(map[string]interactionInputTarget)}
-	if err := handoff.decodeInputs(wire.Inputs); err != nil {
-		return interactionHandoff{}, nil, err
-	}
-	return handoff, processes, nil
-}
-
-func (handoff *interactionHandoff) decodeInputs(inputs []interactionInputTargetWire) error {
-	for index, value := range inputs {
-		waitID, err := scoperun.ParseWaitKey(value.WaitKey)
-		if err != nil {
-			return err
-		}
-		member, err := scoperun.ParseProcessID(value.MemberID)
-		if err != nil {
-			return err
-		}
-		process, err := scoperun.ParseProcessID(value.ProcessID)
-		if err != nil {
-			return err
-		}
-		if index > 0 && value.RequestID <= inputs[index-1].RequestID {
-			return errors.New("handoff inputs are not canonical")
-		}
-		if handoff.progress[member].Status != scoperun.StatusPaused || handoff.progress[process].Status != scoperun.StatusPaused || handoff.progress[process].OwnerID != member.String() {
-			return errors.New("handoff input target is outside the paused members")
-		}
-		if value.RequestID != inputRequestID(process, waitID) {
-			return errors.New("handoff input identity differs from its process and wait")
-		}
-		handoff.inputs[value.RequestID] = interactionInputTarget{memberID: member, processID: process, waitKey: waitID}
-	}
-	return nil
+	return handoff, nil
 }

@@ -55,7 +55,7 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 			if answer == nil || stamp.ProposalDigest == "" {
 				return ResumeAcceptance{}, ErrInvalidInterruptResponse
 			}
-			if answer.EditedArguments != "" || answer.RememberScope != "" {
+			if answer.EditedArguments() != nil || answer.RememberScope() != "" {
 				if response.PreviewExpiresAt.IsZero() {
 					return ResumeAcceptance{}, ErrPreviewChanged
 				}
@@ -63,12 +63,9 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 					result.validUntil = response.PreviewExpiresAt
 				}
 			}
-			if answer.RememberScope != "" {
-				args, err := prompt.EffectiveArguments(answer.EditedArguments)
-				if err != nil {
-					return ResumeAcceptance{}, err
-				}
-				review, err := c.approvalRules.PrepareRule(ctx, prompt.Remember(cmd.SessionID, workspaceID, args, answer.RememberScope, answer.Decision))
+			if answer.RememberScope() != "" {
+				args := answer.EffectiveArguments(prompt.Arguments)
+				review, err := c.approvalRules.PrepareRule(ctx, prompt.Remember(cmd.SessionID, workspaceID, args, answer.RememberScope(), answer.Decision()))
 				if err != nil {
 					return ResumeAcceptance{}, fmt.Errorf("runs: prepare remembered approval rule: %w", err)
 				}
@@ -91,7 +88,7 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 					result.rememberedRules = append(result.rememberedRules, rule)
 				}
 				stamp.RuleID = rule.ID()
-			} else if answer.Decision == approval.Allow {
+			} else if answer.Decision() == approval.Allow {
 				if err := c.approvalRules.CheckSource(ctx, prompt.Tool, prompt.SourceFingerprint); err != nil {
 					return ResumeAcceptance{}, err
 				}

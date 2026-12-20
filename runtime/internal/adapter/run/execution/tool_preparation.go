@@ -46,11 +46,14 @@ func (o *observedInteractionTool) prepare(
 	ctx context.Context,
 	bound toolcontract.Invocation,
 	callID string,
-	arguments tool.Arguments,
 ) (preparedCall, error) {
 	admission := toolcontract.Admission{IdempotencyKey: bound.IdempotencyKey()}
 	if continued, ok := bound.Continuation(); ok {
 		return o.resumePreparedTool(ctx, callID, continued, admission)
+	}
+	arguments, err := tool.TakeArguments(bound.Arguments())
+	if err != nil {
+		return preparedCall{}, err
 	}
 	if len(o.session.toolProposals) > 0 {
 		proposed, err := o.proposedArguments(ctx, callID, o.binding.Contract().Name(), arguments)
@@ -98,13 +101,9 @@ func (o *observedInteractionTool) resumePreparedTool(ctx context.Context, callID
 	if err != nil {
 		return preparedCall{}, err
 	}
-	storedName, storedArguments := interrupt.ToolCall()
+	storedName, arguments := interrupt.ToolCall()
 	if storedName != o.binding.Contract().Name() {
 		return preparedCall{}, errors.New("execution: continued Tool input belongs to another Tool")
-	}
-	arguments, err := tool.ParseArguments(storedArguments)
-	if err != nil {
-		return preparedCall{}, fmt.Errorf("execution: parse continued Tool arguments: %w", err)
 	}
 	switch prompt := interrupt.(type) {
 	case runs.QuestionPrompt:
@@ -129,16 +128,10 @@ func (o *observedInteractionTool) resolveToolApproval(arguments tool.Arguments, 
 	if verdict == nil {
 		return preparedCall{}, errors.New("execution: expected Tool approval answer")
 	}
-	if verdict.Decision != approval.Allow {
-		return refuseCall(arguments, refusalReason(verdict.Reason, userRefusal))
+	if verdict.Decision() != approval.Allow {
+		return refuseCall(arguments, refusalReason(verdict.Reason(), userRefusal))
 	}
-	if verdict.EditedArguments != "" {
-		edited, err := tool.ParseArguments(verdict.EditedArguments)
-		if err != nil {
-			return preparedCall{}, fmt.Errorf("execution: parse approved Tool arguments: %w", err)
-		}
-		arguments = edited
-	}
+	arguments = verdict.EffectiveArguments(arguments)
 	call, err := o.bindCall(arguments, admission)
 	if err != nil || call.failure != nil {
 		return call, err

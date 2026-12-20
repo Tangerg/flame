@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { motion, radius, space } from "@flame/ui/tokens.stylex";
-import { type ComponentPropsWithoutRef, type ReactNode, type Ref } from "react";
+import { type ComponentPropsWithoutRef, type MouseEvent, type ReactNode, type Ref } from "react";
 import { clsx } from "clsx";
 import { Tooltip } from "@flame/ui";
 
@@ -52,6 +52,18 @@ const styles = stylex.create({
     gap: { default: space.s2, [compactComposer]: space.s1 },
   },
 });
+
+export function focusedDraft(trigger: HTMLButtonElement) {
+  const active = trigger.ownerDocument.activeElement;
+  return active instanceof HTMLElement && active.matches('[data-slot="composer-input"]')
+    ? active
+    : null;
+}
+
+// Keep the editor selection through a pointer action without changing keyboard navigation.
+export function retainDraftFocus(event: MouseEvent<HTMLButtonElement>) {
+  if (event.button === 0 && focusedDraft(event.currentTarget)) event.preventDefault();
+}
 
 export function AgentComposerSurface({
   className,

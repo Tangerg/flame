@@ -72,13 +72,45 @@ a tree. A logical invocation identifies the model or Tool operation in Runtime.
 A physical provider attempt records one actual call. Keep those identities
 separate when tracing a retry or computing [usage](../internal/domain/run/accounting).
 
+Each execution fact produces ordered events and at most one durable write.
+When a write carries a Run, its state selects the operation. A running Run
+advances progress with its receipt, a waiting Run belongs to the tree barrier,
+and a finished Run closes its segment. Publication follows the commit.
+Validate the entire write before retrying a terminal transaction. A newer
+execution writer or a different predecessor permanently rejects the batch.
+Return that conflict to Scope so it can stop the displaced writer.
+
+The [admission gate](../internal/application/ownership/admission.go) keeps
+one claim on a Session through opening, execution and settlement. A root
+completion or pause can become visible while the Segment still holds its
+workspace. Foreground commands arriving during settlement wait for that
+claim to be released or their context to end. A competing active Run still
+reports a conflict. The closing stream event follows admission release.
+
+An execution tree's durable head identifies the exact committed batch. Two
+writers can propose different records at the same position in one epoch.
+[Readers](../internal/adapter/run/execution/log_cache.go) use the log and
+inspection from a single matching head. An append may compute the next
+inspection privately, but only the commit makes it visible. Recovery checks
+that same head before activating the bindings it inspected.
+
+Approval requests arrive before dispatch. Tools already in progress at the
+barrier retain their Item identities for resumption, including tools that
+asked a question. The live prompt and the restored prompt both come from
+the same open request and Item.
+
 - **Before dispatch** prepare the complete imminent request, including applicable
   instructions, Tool definitions and output allowance. Use the selected model's
   capacity to decide whether to compact. Capture the provider, model, options
   and source that will execute the operation.
 - **While waiting** retain the tree, its build identity, members, input requests,
   Items and approvals. Resume and subtree cancellation address the captured
-  requests. The [build identity](../internal/bootstrap/build_identity.go)
+  requests. The [handoff](../internal/adapter/run/execution/handoff.go) stores
+  progress by Scope process ID. Each path defines its ancestors. The nearest
+  member on that path owns a wait, and the process and wait key identify its
+  request. Subtree cancellation closes the calls made inside that path.
+  The surviving parent still receives its own delegate result.
+  The [build identity](../internal/bootstrap/build_identity.go)
   depends on executable bytes. Keep the original distribution until waiting
   work settles.
 - **After a crash** inspect the retained tree and durable evidence before

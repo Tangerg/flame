@@ -5,18 +5,9 @@ const styles = stylex.create({
       position: "var(--close-button-position, relative)",
       isolation: "isolate",
       display: "inline-flex",
-      height: {
-        default: "var(--close-button-size, 1.5rem)",
-        ":where(*) svg": "var(--close-button-icon-size, 1rem)",
-      },
-      width: {
-        default: "var(--close-button-size, 1.5rem)",
-        ":where(*) svg": "var(--close-button-icon-size, 1rem)",
-      },
-      flexShrink: {
-        default: 0,
-        ":where(*) svg": 0,
-      },
+      height: "var(--close-button-size, 1.5rem)",
+      width: "var(--close-button-size, 1.5rem)",
+      flexShrink: 0,
       transformOrigin: "center",
       alignItems: "center",
       justifyContent: "center",

@@ -51,7 +51,7 @@ func (i *interactionSession) prepareWaitingSubtreeCancellation(
 		)
 	}
 	targetID := control.Target
-	rootID, preparedSignal, err := i.claimSubtreePreparation(expectedCheckpoint, targetID)
+	preparedSignal, err := i.claimSubtreePreparation(expectedCheckpoint, targetID)
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}
@@ -70,19 +70,12 @@ func (i *interactionSession) prepareWaitingSubtreeCancellation(
 	if _, found := i.engine.Process(targetID); !found {
 		return runs.PreparedWaitingSubtreeCancellation{}, errors.New("execution: waiting subtree target is unavailable")
 	}
-	stagedTree, err := i.stagedTree(ctx)
-	if err != nil {
-		return runs.PreparedWaitingSubtreeCancellation{}, err
-	}
-	canceled, err := i.canceledSubtree(stagedTree, targetID)
-	if err != nil {
-		return runs.PreparedWaitingSubtreeCancellation{}, err
-	}
-	resultingTree, err := i.committedTree(ctx, rootID)
+	tree, err := i.committedTree(ctx)
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, fmt.Errorf("execution: capture waiting Interaction subtree: %w", err)
 	}
-	checkpoint, err := i.executorCheckpoint(resultingTree)
+	canceled := i.canceledSubtree(tree.inspection, targetID)
+	checkpoint, err := i.executorCheckpoint(tree.inspection)
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}
@@ -90,7 +83,7 @@ func (i *interactionSession) prepareWaitingSubtreeCancellation(
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}
-	interruptions, err := i.pendingInterruptions(resultingTree)
+	interruptions, err := i.memberInterruptions(tree.inspection)
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}
@@ -116,28 +109,28 @@ func (i *interactionSession) prepareWaitingSubtreeCancellation(
 func (i *interactionSession) claimSubtreePreparation(
 	expectedCheckpoint runs.ExecutorCheckpoint,
 	targetID scoperun.ProcessID,
-) (scoperun.ProcessID, chan struct{}, error) {
+) (chan struct{}, error) {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
 	switch {
 	case i.state.phase == interactionFinished || i.state.process == nil:
-		return scoperun.ProcessID{}, nil, runs.ErrExecutorNotLive
+		return nil, runs.ErrExecutorNotLive
 	case i.state.boundary != interactionBoundaryWaiting:
-		return scoperun.ProcessID{}, nil, fmt.Errorf("%w: Interaction tree is crossing another execution boundary", runs.ErrExecutionClaimed)
+		return nil, fmt.Errorf("%w: Interaction tree is crossing another execution boundary", runs.ErrExecutionClaimed)
 	case i.state.observer != nil:
-		return scoperun.ProcessID{}, nil, fmt.Errorf("%w: Interaction tree has an active observer", runs.ErrExecutionClaimed)
+		return nil, fmt.Errorf("%w: Interaction tree has an active observer", runs.ErrExecutionClaimed)
 	case !i.state.waitingCheckpoint.Equal(expectedCheckpoint):
-		return scoperun.ProcessID{}, nil, fmt.Errorf(
+		return nil, fmt.Errorf(
 			"%w: live Interaction checkpoint differs from the waiting subtree request",
 			runs.ErrInvalidExecutorCheckpoint,
 		)
 	case i.state.delegateChildren[targetID] == nil:
-		return scoperun.ProcessID{}, nil, errors.New("execution: waiting subtree target has no delegate binding")
+		return nil, errors.New("execution: waiting subtree target has no delegate binding")
 	}
 	preparedSignal := make(chan struct{})
 	i.state.boundary = interactionBoundarySubtreePreparing
 	i.state.subtreePrepared = preparedSignal
-	return i.state.process.ID().Root(), preparedSignal, nil
+	return preparedSignal, nil
 }
 
 func (i *interactionSession) executorMemberIDs(
@@ -190,17 +183,12 @@ func (i *interactionSession) completeSubtreePreparation(
 }
 
 func (i *interactionSession) canceledSubtree(
-	tree scoperun.Log,
+	inspection scoperun.TreeInspection,
 	targetID scoperun.ProcessID,
-) ([]scoperun.ProcessID, error) {
+) []scoperun.ProcessID {
 	i.state.mu.Lock()
 	deployments := i.state.deployments
 	i.state.mu.Unlock()
-	parents := capturedParents(tree)
-	inspection, err := tree.Inspect()
-	if err != nil {
-		return nil, err
-	}
 	canceled := make([]scoperun.ProcessID, 0)
 	for _, snapshot := range inspection.Processes {
 		if snapshot.Status.Terminal() ||
@@ -208,42 +196,12 @@ func (i *interactionSession) canceledSubtree(
 			continue
 		}
 		processID := snapshot.ID
-		if descendsFrom(parents, processID, targetID) {
+		if targetID.Contains(processID) {
 			canceled = append(canceled, processID)
 		}
 	}
 	slices.SortFunc(canceled, func(left, right scoperun.ProcessID) int {
 		return strings.Compare(left.String(), right.String())
 	})
-	return canceled, nil
-}
-
-func capturedParents(tree scoperun.Log) map[scoperun.ProcessID]scoperun.ProcessID {
-	parents := make(map[scoperun.ProcessID]scoperun.ProcessID)
-	for _, entry := range tree.Entries {
-		if started, ok := entry.Record.(scoperun.Started); ok {
-			if parent, child := started.Process.Parent(); child {
-				parents[started.Process] = parent
-			}
-		}
-	}
-	return parents
-}
-
-func descendsFrom(
-	parents map[scoperun.ProcessID]scoperun.ProcessID,
-	processID scoperun.ProcessID,
-	ancestorID scoperun.ProcessID,
-) bool {
-	for range len(parents) + 1 {
-		if processID == ancestorID {
-			return true
-		}
-		parentID, child := parents[processID]
-		if !child {
-			return false
-		}
-		processID = parentID
-	}
-	return false
+	return canceled
 }

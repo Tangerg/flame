@@ -2,10 +2,7 @@ package runs
 
 import (
 	"context"
-	"errors"
 	"fmt"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type treePublisher struct {
@@ -14,170 +11,92 @@ type treePublisher struct {
 	owner        *runTreeOwner
 }
 
-func (t treePublisher) publishIncremental(
-	ctx context.Context,
-	route *executorRoute,
-	batch reductionBatch,
-) error {
-	if err := t.validateIncrementalPublication(route, batch); err != nil {
-		return err
-	}
-	for _, reduced := range batch.events {
-		if err := t.commitIncrementalReduction(ctx, route, reduced); err != nil {
-			return err
-		}
-		if err := t.append(route, reduced); err != nil {
-			return err
-		}
-	}
-	return nil
+type routedProjection struct {
+	route *executorRoute
+	next  *reducer
+	reduction
 }
 
-func (t treePublisher) validateIncrementalPublication(
-	route *executorRoute,
-	batch reductionBatch,
-) error {
-	if route == nil {
-		return errors.New("runs: publish reductions without an executor route")
-	}
-	if err := validateRouteReductionBatch(route, t.rootSpec.SessionID, batch); err != nil {
+func (t treePublisher) prepareFact(p routedProjection, cancellation CancellationID, prior []EventCommit) error {
+	if err := p.validateRoute(p.route, t.rootSpec.SessionID); err != nil {
 		return err
 	}
-	if batch.parkCommit != nil {
-		return fmt.Errorf(
-			"runs: run %q produced a per-Run park outside the tree barrier",
-			route.runID,
-		)
-	}
-	for index, reduced := range batch.events {
-		if reduced.Event.Kind().Terminal() {
-			return fmt.Errorf(
-				"runs: terminal reduction[%d] requires atomic publication",
-				index,
-			)
-		}
-	}
-	return nil
-}
-
-func (t treePublisher) commitIncrementalReduction(
-	ctx context.Context,
-	route *executorRoute,
-	reduced reduction,
-) error {
-	if reduced.Commit == nil {
+	commit := p.commit
+	if commit == nil {
 		return nil
 	}
-	// Every durable projection lands before its event is delivered or retained for
-	// replay.
-	commit := *reduced.Commit
+	if commit.endsRoot() {
+		commit.ObsoleteCheckpointRootID = p.route.member.MemberID
+	}
+	if commit.EndsRun() {
+		if commit.Run.Canceled() {
+			commit.cancellation = cancellation
+		}
+		t.bindTerminalCancellation(commit)
+	}
+	t.owner.bindChildCancellationReceipt(commit, prior)
 	if commit.CommitID.IsZero() {
-		commit.CommitID = newRunCommitID()
+		return fmt.Errorf("%w: execution fact has no commit identity", errReducerInvariant)
 	}
-	t.owner.bindChildCancellationReceipt(&commit, nil)
-	write := func() error { return t.publications.events.CommitEvent(ctx, commit) }
-	if err := commitRunBoundary(ctx, commit.SessionID, commit.RunID, write, commit.durability()); err != nil {
-		return fmt.Errorf("runs: commit %T: %w", reduced.Event, err)
+	if commit.SuspendsRun() {
+		return fmt.Errorf("%w: only the tree barrier can suspend a Run", errReducerInvariant)
 	}
-	for _, write := range commit.Items {
-		t.owner.recordChildCancellationItem(route.runID, write.Item())
+	if err := commit.Validate(); err != nil {
+		return fmt.Errorf("runs: validate execution fact: %w", err)
 	}
 	return nil
 }
 
-func (t treePublisher) publishAuthoritativeAtomically(
-	ctx context.Context,
-	route *executorRoute,
-	batch reductionBatch,
-) error {
-	if route == nil {
-		return errors.New("runs: publish authoritative fact without an executor route")
-	}
-	if err := validateRouteReductionBatch(route, t.rootSpec.SessionID, batch); err != nil {
+func (t treePublisher) publishFact(ctx context.Context, p routedProjection, ending boundaryDurability, cancellation CancellationID) error {
+	if err := t.prepareFact(p, cancellation, nil); err != nil {
 		return err
 	}
-	if batch.parkCommit != nil {
-		return errors.New("runs: authoritative fact unexpectedly produced a park boundary")
-	}
-	combined, err := combineAuthoritativeCommit(route, t.rootSpec.SessionID, batch)
-	if err != nil {
-		return err
-	}
-	t.owner.bindChildCancellationReceipt(&combined, nil)
-	if !combined.isEmpty() {
-		if err := combined.Validate(); err != nil {
-			return fmt.Errorf("runs: validate authoritative fact: %w", err)
+	if commit := p.commit; commit != nil {
+		durability := commit.durability()
+		if ending == retryUntilCommitted {
+			durability = retryUntilCommitted
 		}
-		write := func() error { return t.publications.events.CommitEvent(ctx, combined) }
-		if err := commitRunBoundary(ctx, combined.SessionID, combined.RunID, write, combined.durability()); err != nil {
-			return fmt.Errorf("runs: commit authoritative fact: %w", err)
+		if commit.endsRoot() {
+			t.rootSpec.admission.BeginSettlement()
 		}
-		for _, write := range combined.Items {
-			t.owner.recordChildCancellationItem(route.runID, write.Item())
+		write := func() error { return t.publications.events.CommitEvent(ctx, *commit) }
+		if err := commitRunBoundary(ctx, commit.SessionID, commit.RunID, write, durability); err != nil {
+			return fmt.Errorf("runs: commit execution fact for Run %q: %w", commit.RunID, err)
 		}
 	}
-	for _, reduced := range batch.events {
-		if err := t.append(route, reduced); err != nil {
-			return err
-		}
-	}
-	return nil
+	return t.publishCommitted(p)
 }
 
-func (t treePublisher) publishTerminalAtomically(
-	ctx context.Context,
-	route *executorRoute,
-	next *reducer,
-	batch reductionBatch,
-	ending boundaryDurability,
-	cancellation CancellationID,
-) error {
-	if route == nil {
-		return errors.New("runs: publish atomic terminal without an executor route")
+func (t treePublisher) publishCommitted(p routedProjection) error {
+	p.route.reducer = p.next
+	commit := p.commit
+	if commit != nil {
+		// Item closures precede the terminal Run in both standalone and tree
+		// transactions. A parent Item can settle an earlier child cancellation.
+		if len(commit.Items) != 0 {
+			t.publications.publishView(t.rootSpec.SessionID)
+		}
+		for _, write := range commit.Items {
+			t.owner.recordChildCancellationItem(p.route.runID, write.Item())
+		}
+		if commit.EndsRun() {
+			p.route.boundary = boundaryTerminal
+			t.owner.recordTerminalRun(*commit.Run, commit.cancellation)
+		}
 	}
-	if err := validateRouteReductionBatch(route, t.rootSpec.SessionID, batch); err != nil {
-		return err
-	}
-	combined, err := combineTerminalEventCommit(batch)
-	if err != nil {
-		return err
-	}
-	if route.member.ParentID == "" {
-		combined.ObsoleteCheckpointRootID = route.member.MemberID
-	}
-	if combined.Run.Canceled() {
-		combined.cancellation = cancellation
-	}
-	t.bindTerminalCancellation(&combined)
-	t.owner.bindChildCancellationReceipt(&combined, nil)
-	if err := combined.Validate(); err != nil {
-		return fmt.Errorf("runs: validate atomic terminal: %w", err)
-	}
-	durability := combined.durability()
-	if ending == retryUntilCommitted {
-		durability = retryUntilCommitted
-	}
-	write := func() error { return t.publications.events.CommitEvent(ctx, combined) }
-	if err := commitRunBoundary(ctx, combined.SessionID, combined.RunID, write, durability); err != nil {
-		return fmt.Errorf("runs: commit atomic terminal: %w", err)
-	}
-	route.reducer = next
-	route.boundary = boundaryTerminal
-	// The database owns one indivisible write-set, while the live tree still
-	// applies its facts in causal reduction order. Register Item closures before
-	// the terminal Run so process-local ownership observes the same ordering.
-	for _, write := range combined.Items {
-		t.owner.recordChildCancellationItem(route.runID, write.Item())
-	}
-	t.owner.recordTerminalRun(*combined.Run, combined.cancellation)
-	for _, reduced := range batch.events {
-		if err := t.append(route, reduced); err != nil {
+	for _, event := range p.events {
+		if err := t.append(p.route, event); err != nil {
 			return err
 		}
 	}
-	t.publications.publishRunMoved(t.rootSpec.SessionID, route.runID)
-	if combined.ChargesGoal() {
-		t.publications.publishGoalMoved(t.rootSpec.SessionID)
+	if p.fileChange != nil {
+		t.publications.fileChanges(*p.fileChange)
+	}
+	if commit != nil && commit.EndsRun() {
+		t.publications.publishRunMoved(t.rootSpec.SessionID, p.route.runID)
+		if commit.ChargesGoal() {
+			t.publications.publishGoalMoved(t.rootSpec.SessionID)
+		}
 	}
 	return nil
 }
@@ -198,64 +117,10 @@ func (t treePublisher) bindTerminalCancellation(commit *EventCommit) {
 	commit.rootCancellation = &rootCancellationCommit{executor: t.rootSpec.executorRef(), receipt: cancellation.receipt}
 }
 
-func combineTerminalEventCommit(batch reductionBatch) (EventCommit, error) {
-	combined := EventCommit{}
-	envelopeSet := false
-	terminalCommits := 0
-	for index, reduced := range batch.events {
-		commit := reduced.Commit
-		if commit == nil {
-			continue
-		}
-		if !envelopeSet {
-			combined.RunID = commit.RunID
-			combined.SessionID = commit.SessionID
-			combined.SegmentID = commit.SegmentID
-			envelopeSet = true
-		} else if commit.RunID != combined.RunID || commit.SessionID != combined.SessionID ||
-			commit.SegmentID != combined.SegmentID {
-			return EventCommit{}, fmt.Errorf(
-				"runs: atomic terminal event[%d] changes commit ownership",
-				index,
-			)
-		}
-		combined.Items = append(combined.Items, commit.Items...)
-		combined.ConversationMessages = appendClonedMessages(
-			combined.ConversationMessages,
-			commit.ConversationMessages...,
-		)
-		combined.ModelInvocations = append(combined.ModelInvocations, commit.ModelInvocations...)
-		combined.ToolInvocations = append(combined.ToolInvocations, commit.ToolInvocations...)
-		if commit.Progress != nil {
-			if combined.Progress != nil {
-				return EventCommit{}, errors.New("runs: atomic terminal batch repeats Run progress")
-			}
-			progress := *commit.Progress
-			combined.Progress = &progress
-		}
-		if commit.State == StateTerminalize {
-			terminalCommits++
-			combined.CommitID = commit.CommitID
-			combined.State = commit.State
-			combined.Run = commit.Run
-		}
-	}
-	if terminalCommits != 1 || combined.Run == nil {
-		return EventCommit{}, fmt.Errorf(
-			"runs: atomic terminal batch has %d terminal commits",
-			terminalCommits,
-		)
-	}
-	return combined, nil
-}
-
-func (t treePublisher) append(route *executorRoute, reduced reduction) error {
-	if reduced.Commit != nil && len(reduced.Commit.Items) != 0 {
-		t.publications.publishView(t.rootSpec.SessionID)
-	}
-	event := t.publications.event(route.runID, route.segmentID, reduced)
+func (t treePublisher) append(route *executorRoute, payload ProjectionEvent) error {
+	event := t.publications.event(route.runID, route.segmentID, payload)
 	t.publications.previews.publish(t.rootSpec.SessionID, route.lineage.IsChild(), event)
-	if route.runID == t.rootSpec.RunID && reduced.Event.Kind().Terminal() {
+	if route.runID == t.rootSpec.RunID && payload.Kind().Terminal() {
 		// Root segment.finished is the client's completion boundary, so publication must
 		// not outrun terminal maintenance and admission release or an immediate next
 		// command sees busy.
@@ -265,65 +130,5 @@ func (t treePublisher) append(route *executorRoute, reduced reduction) error {
 			return fmt.Errorf("runs: publish replay position: %w", err)
 		}
 	}
-	if reduced.FileChange != nil {
-		t.publications.fileChanges(*reduced.FileChange)
-	}
 	return nil
-}
-
-func combineAuthoritativeCommit(route *executorRoute, sessionID identity.SessionID, batch reductionBatch) (EventCommit, error) {
-	combined := EventCommit{
-		RunID: route.runID, SessionID: sessionID, SegmentID: route.segmentID,
-		CommitID: newRunCommitID(),
-	}
-	for index, reduced := range batch.events {
-		if reduced.Event.Kind().Terminal() {
-			return EventCommit{}, fmt.Errorf(
-				"runs: authoritative fact unexpectedly produced terminal event[%d]",
-				index,
-			)
-		}
-		if reduced.Commit == nil {
-			continue
-		}
-		if reduced.Commit.State != StateUnchanged || reduced.Commit.Run != nil {
-			return EventCommit{}, fmt.Errorf(
-				"runs: authoritative fact event[%d] carries a lifecycle transition",
-				index,
-			)
-		}
-		if reduced.Commit.Compaction != nil {
-			if combined.Compaction != nil {
-				return EventCommit{}, errors.New("runs: repeated conversation compaction")
-			}
-			combined.Compaction = reduced.Commit.Compaction
-		}
-		if reduced.Commit.ExecutionContext != nil {
-			if combined.ExecutionContext != nil {
-				return EventCommit{}, errors.New("runs: repeated execution context")
-			}
-			combined.ExecutionContext = new(reduced.Commit.ExecutionContext.Clone())
-		}
-		combined.Items = append(combined.Items, reduced.Commit.Items...)
-		combined.ConversationMessages = appendClonedMessages(
-			combined.ConversationMessages,
-			reduced.Commit.ConversationMessages...,
-		)
-		combined.ModelInvocations = append(
-			combined.ModelInvocations,
-			reduced.Commit.ModelInvocations...,
-		)
-		combined.ToolInvocations = append(
-			combined.ToolInvocations,
-			reduced.Commit.ToolInvocations...,
-		)
-		if reduced.Commit.Progress != nil {
-			if combined.Progress != nil {
-				return EventCommit{}, errors.New("runs: authoritative fact repeats Run progress")
-			}
-			progress := *reduced.Commit.Progress
-			combined.Progress = &progress
-		}
-	}
-	return combined, combined.Validate()
 }

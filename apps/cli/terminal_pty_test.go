@@ -353,10 +353,16 @@ func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
 	clickTerminalLabel(t, session, screen, "[stop]")
 	waitForVisibleTerminalText(t, session, "canceled", "❯ unfinished text", "enter send")
 	snapshot := readPTYSession(t, connection)
-	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Status != runoutcome.Canceled || snapshot.Runs[0].Outcome.Loss != nil {
-		t.Fatalf("expected only the canceled run, got %v", snapshot.Runs)
-	}
+	requireSingleCanceledRun(t, snapshot.Runs)
 	quitInteractiveSession(t, session)
+}
+
+func requireSingleCanceledRun(t *testing.T, runs []conversation.Run) {
+	t.Helper()
+	if len(runs) != 1 || runs[0].Status != protocol.RunStatusFinished ||
+		runs[0].Outcome.Status != runoutcome.Canceled || runs[0].Outcome.Loss != nil {
+		t.Fatalf("expected only the canceled run, got %+v", runs)
+	}
 }
 
 func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *testing.T) {
@@ -489,16 +495,9 @@ func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 
 func startPausedInteractiveModel(t *testing.T) (hostedTestRuntime, func()) {
 	t.Helper()
-	respond := make(chan struct{})
-	hosted := startPTYRuntime(t, func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case <-respond:
-			runtimefixture.ServeInteractiveModel(w, r)
-		case <-r.Context().Done():
-		case <-t.Context().Done():
-		}
-	})
-	return hosted, func() { close(respond) }
+	requirePTY(t)
+	provider, respond := runtimefixture.PausedInteractiveModel(t)
+	return startTestRuntime(t, provider), respond
 }
 
 func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
@@ -527,8 +526,8 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Find in the reader", "❯ shell branch", "1/1", "tab approval")
 	writeTerminalInput(t, session, "\r")
-	screen := waitForVisibleTerminalText(t, session, "Reader", "/shell branch", "1 match", "tab approval")
-	clickTerminalLabel(t, session, screen, "tab approval")
+	waitForVisibleTerminalText(t, session, "Reader", "/shell branch", "1 match", "tab approval")
+	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "Deny once", "read only")
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Pending · Deny once", "printf original", "esc close")
@@ -569,8 +568,8 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	writeTerminalInput(t, session, "exercise")
 	waitForVisibleTerminalText(t, session, "❯ exercise", "1/1")
 	respond()
-	screen := waitForVisibleTerminalText(t, session, "Find in the live transcript", "tab question", "❯ exercise")
-	clickTerminalLabel(t, session, screen, "tab question")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript", "tab question", "❯ exercise")
+	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "Describe intent", "esc back")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "❯ exercise", "tab question", "esc cancel")
@@ -640,8 +639,8 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	clickTerminalLabel(t, session, reader, "Checklist")
 	waitForVisibleTerminalText(t, session, "enter quote", "esc clear")
 	writeTerminalInput(t, session, "\x1b[27u")
-	reader = waitForVisibleTerminalText(t, session, "Reader", "v select", "/ find")
-	clickTerminalLabel(t, session, reader, "/ find")
+	waitForVisibleTerminalText(t, session, "Reader", "v select", "/ find")
+	writeTerminalInput(t, session, "/")
 	waitForVisibleTerminalText(t, session, "Find in the reader")
 	writeTerminalInput(t, session, "item\rn")
 	waitForVisibleTerminalText(t, session, "match 2/2", "item two")
@@ -922,9 +921,10 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "1 running", "canceled", "You · "+other)
 	stopped, err := connection.GetSession(t.Context(), agents[other])
-	if err != nil || len(stopped.Runs) != 1 || stopped.Runs[0].Outcome.Status != runoutcome.Canceled || stopped.Runs[0].Outcome.Loss != nil {
-		t.Fatalf("stopped agent with an in-flight model call = %+v, %v", stopped.Runs, err)
+	if err != nil {
+		t.Fatal(err)
 	}
+	requireSingleCanceledRun(t, stopped.Runs)
 	writeTerminalInput(t, session, "\x06\x1b[H")
 	waitForVisibleTerminalText(t, session, "3/3 loaded sessions", "You · "+target, "2 queued")
 	close(resume)

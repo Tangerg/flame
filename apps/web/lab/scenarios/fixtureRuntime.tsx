@@ -1,3 +1,4 @@
+import { isVisualAgentState } from "./agentFixtureStates";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { WindowNotifications } from "@/features/notifications/toaster/window";
 import { bindClientPageLifecycle } from "@/app/pageLifecycle";
@@ -22,12 +23,8 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { createRoot } from "react-dom/client";
 import { type ReactNode } from "react";
 import { FIXTURE_DEFAULT_LOCALE, fixtureColors, fixtureTheme } from "../selection";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { MotionConfig } from "motion/react";
+import { ApplicationSurface } from "@/app/ApplicationSurface";
 import "@flame/ui/styles.css";
-import { FontScaleProvider } from "@flame/ui";
-import { CodeHighlighting } from "@/lib/highlight/CodeHighlighting";
-import { queryClient } from "@/lib/queryClient";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
@@ -35,10 +32,8 @@ import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
 import { APP_LAYOUTS, STREAM_REVEALS, UI_DENSITY_MODES } from "@/features/theme/kit/appearance";
 import { VisualFoundationFixture } from "./VisualFoundationFixture";
 import {
-  VISUAL_AGENT_STATES,
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
   type RuntimeAgentSessionSnapshot,
-  type VisualAgentState,
   delegatedApprovalSnapshot,
 } from "./agentSessionSnapshots";
 import {
@@ -103,9 +98,7 @@ function fixtureSelection(query: URLSearchParams) {
 
   const requestedState = query.get("state");
 
-  const state: VisualAgentState = VISUAL_AGENT_STATES.includes(requestedState as VisualAgentState)
-    ? (requestedState as VisualAgentState)
-    : "running";
+  const state = isVisualAgentState(requestedState) ? requestedState : "running";
 
   const workIndexState: VisualWorkIndexState = VISUAL_WORK_INDEX_STATES.includes(
     requestedState as VisualWorkIndexState,
@@ -381,11 +374,10 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           import("./VisualWorkspaceFixture"),
           import("./installVisualWorkspaceFixture"),
         ]);
+        const agentState = query.get("agent-state");
         const runtimeInput = visualWorkspaceRuntime(
           workspaceState,
-          VISUAL_AGENT_STATES.includes(query.get("agent-state") as VisualAgentState)
-            ? (query.get("agent-state") as VisualAgentState)
-            : undefined,
+          isVisualAgentState(agentState) ? agentState : undefined,
           requestedReviewFiles,
           query.get("review-path") ?? undefined,
         );
@@ -518,13 +510,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
     function FixturePresentation({ children }: { children: ReactNode }) {
       return (
         <visualClient.Wrapper>
-          <QueryClientProvider client={queryClient}>
-            <MotionConfig reducedMotion="user">
-              <FontScaleProvider fontSize={visualClient.theme.store.getState().fontSize ?? 14}>
-                <CodeHighlighting>{children}</CodeHighlighting>
-              </FontScaleProvider>
-            </MotionConfig>
-          </QueryClientProvider>
+          <ApplicationSurface>{children}</ApplicationSurface>
         </visualClient.Wrapper>
       );
     }

@@ -25,7 +25,6 @@ type toolCallCapture struct {
 
 type toolCallCaptureWire struct {
 	Receipt           *toolReceiptEvidence `json:"receipt,omitzero"`
-	MemberID          string               `json:"memberId"`
 	ProcessID         scoperun.ProcessID   `json:"processId"`
 	CallID            string               `json:"callId"`
 	ModelCallSequence uint64               `json:"modelCallSequence"`
@@ -42,16 +41,16 @@ type toolCallCaptureWire struct {
 func (t toolCallCapture) wire() toolCallCaptureWire {
 	start := t.Start
 	return toolCallCaptureWire{
-		Receipt: t.Receipt, MemberID: t.MemberID, ProcessID: t.ProcessID,
+		Receipt: t.Receipt, ProcessID: t.ProcessID,
 		CallID: start.CallID, ModelCallSequence: start.ModelCallSequence, ToolCallIndex: start.ToolCallIndex,
 		SourceCallID: start.SourceCallID, Source: start.Source, SourceFingerprint: start.SourceFingerprint, ToolName: start.ToolName, Title: start.Title,
 		Arguments: start.Input.Arguments(), SafetyClass: start.SafetyClass,
 	}
 }
 
-func (w toolCallCaptureWire) capture() toolCallCapture {
+func (w toolCallCaptureWire) capture(member scoperun.ProcessID) toolCallCapture {
 	return toolCallCapture{
-		Receipt: w.Receipt, MemberID: w.MemberID, ProcessID: w.ProcessID,
+		Receipt: w.Receipt, MemberID: member.String(), ProcessID: w.ProcessID,
 		Start: runs.ToolCallStarted{
 			CallID: w.CallID, ModelCallSequence: w.ModelCallSequence, ToolCallIndex: w.ToolCallIndex,
 			SourceCallID: w.SourceCallID, Source: w.Source, SourceFingerprint: w.SourceFingerprint, ToolName: w.ToolName, Title: w.Title,
@@ -243,20 +242,17 @@ func (i *interactionSession) retireToolReceiptPrefix(memberID string) {
 	}
 }
 
-func decodeToolCalls(values []toolCallCaptureWire, processes map[scoperun.ProcessID]struct{}) (map[string]toolCallMetadata, error) {
+func decodeToolCalls(values []toolCallCaptureWire, processes handoffProgress) (map[string]toolCallMetadata, error) {
 	metadata := make(map[string]toolCallMetadata, len(values))
 	previous := ""
 	for _, encoded := range values {
-		value := encoded.capture()
-		if err := value.validate(); err != nil {
-			return nil, err
-		}
-		processID, _ := scoperun.ParseProcessID(value.MemberID)
-		if _, found := processes[processID]; !found || value.Start.CallID <= previous {
+		member, found := processes.member(encoded.ProcessID)
+		if !found || encoded.CallID <= previous {
 			return nil, errors.New("execution: noncanonical or foreign Tool metadata")
 		}
-		if _, found := processes[value.ProcessID]; !found {
-			return nil, errors.New("execution: Tool metadata source is outside the execution tree")
+		value := encoded.capture(member)
+		if err := value.validate(); err != nil {
+			return nil, err
 		}
 		previous = value.Start.CallID
 		metadata[previous] = toolCallMetadata{toolCallCapture: value}

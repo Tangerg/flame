@@ -1,0 +1,98 @@
+package bootstrap
+
+import (
+	"context"
+	json "encoding/json/v2"
+	"testing"
+
+	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
+	"github.com/Tangerg/scope/core/chat"
+)
+
+func nestedQuestionModel() chat.Model {
+	return delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		child, answered := delegatedChildOf(request)
+		if answered {
+			return completedTextResponse("finished"), nil
+		}
+		// Both levels reuse the same provider call ID. Only the full process
+		// path separates their calls and the question belongs to the leaf.
+		switch child {
+		case "child work A":
+			return toolCallResponse(chat.ToolCall{ID: "branch", Name: string(builtin.DelegateTask), Arguments: `{"summary":"B","instructions":"child work B"}`}), nil
+		case "child work B":
+			return toolCallResponse(chat.ToolCall{ID: "question", Name: string(builtin.AskUser), Arguments: `{"questions":[{"question":"Continue the grandchild?"}]}`}), nil
+		default:
+			return toolCallResponse(chat.ToolCall{ID: "branch", Name: string(builtin.DelegateTask), Arguments: `{"summary":"A","instructions":"child work A"}`}), nil
+		}
+	})}
+}
+
+func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
+	for _, branch := range []runoutcome.Kind{runoutcome.Completed, runoutcome.Canceled} {
+		t.Run(string(branch), func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("FLAME_HOME", home)
+			ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
+			first, api, _ := openProtocolRuntime(t, nestedQuestionModel())
+			session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			root, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "start nested work"}}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			awaitBoundary(t, events, "grandchild question")
+			query := protocol.ListRequestsRequest{RootRunID: root.RunID}
+			pending, err := api.ListRequests(ctx, query)
+			if err != nil || len(pending.Data) != 1 || pending.Data[0].Kind != protocol.RequestQuestion {
+				t.Fatalf("grandchild did not park the tree: %+v, %v", pending, err)
+			}
+			question := pending.Data[0]
+			leaf, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: question.SessionKey, RunID: question.RunID})
+			if err != nil || leaf.Run.ParentRunID == "" || leaf.Run.ParentRunID == root.RunID || leaf.Run.RootRunID != root.RunID {
+				t.Fatalf("question belongs to the wrong Run: %+v, %v", leaf, err)
+			}
+			if err := first.Close(); err != nil {
+				t.Fatal(err)
+			}
+			_, api, _ = openProtocolRuntime(t, nestedQuestionModel())
+			if branch == runoutcome.Canceled {
+				if _, err := api.CancelRun(ctx, cancelRequest(t, api, leaf.Run.ParentRunID, "cancel the entire branch")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				_, result, err := api.respondObserved(ctx, replyTo(question, "Yes"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				awaitBoundary(t, result, "answering the grandchild")
+			}
+			for _, id := range []string{root.RunID, leaf.Run.ParentRunID, leaf.Run.ID} {
+				expected := branch
+				if id == root.RunID {
+					expected = runoutcome.Completed
+				}
+				final := waitForProtocolRunTerminal(t, ctx, api, id)
+				if final.Run.Outcome == nil || final.Run.Outcome.Kind != expected {
+					data, _ := json.Marshal(final)
+					t.Fatalf("Run %s should be %s: %s", id, expected, data)
+				}
+			}
+			// CancelRun can complete before root maintenance. Export should
+			// join that work as soon as the terminal Run is observable.
+			archive, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			results := archivedToolResults(t, archive.Artifact)
+			if len(results) != 1 || results[0].ID != "branch" || results[0].IsError != (branch == runoutcome.Canceled) {
+				t.Fatalf("unexpected root Tool results after nested delegation: %+v", results)
+			}
+		})
+	}
+}

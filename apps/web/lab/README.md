@@ -20,6 +20,11 @@ captured link:
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
 - `/lab/fixture.html?fixture=agent&state=long-content&stream-arrival&motion=full&stream-reveal=smooth&sidebar=open`
 
+Use the Agent or Workspace sidebar to switch scenarios. In the inspector,
+both themes follow the same selection. Standalone links keep the current
+appearance and drop inputs specific to the previous snapshot. Open a link
+in a new tab to keep the current scenario in view.
+
 In the last fixture, choose **Stream a reply in 3 seconds** to review uneven
 delivery of mixed-language prose, a table and code. Set `stream-reveal=typewriter`
 to compare the two reading modes, or `motion=off` to check reduced motion.

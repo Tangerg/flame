@@ -53,6 +53,7 @@ export function ComponentLab({
   const [log] = useState(() => new ObservationLog());
   const entries = useSyncExternalStore(log.subscribe, log.snapshot);
   const main = useRef<HTMLElement>(null);
+  const scenarioTrigger = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const galleryScroll = useRef<HTMLDivElement>(null);
   const handoff = useRef<Element | null>(null);
@@ -114,11 +115,26 @@ export function ComponentLab({
     if (node) galleryReturn.current = { context: galleryContext, top: node.scrollTop };
   }
 
-  function choose(next: LabStory, opener?: Element) {
+  function choose(next: LabStory, opener?: Element, variantId?: string) {
     rememberGallery();
     handoff.current = opener ?? null;
-    setSelection((previous) => ({ ...selectStory(previous, next), mode: "inspect" }));
+    setSelection((previous) => ({ ...selectStory(previous, next, variantId), mode: "inspect" }));
     setNotice("");
+  }
+
+  function chooseScenario(fixture: string, state: string) {
+    const next = catalog.stories.find(
+      (candidate) =>
+        candidate.kind === "fixture" &&
+        candidate.variants.some(
+          ({ id, target }) => target.fixture === fixture && target.state === state && id === state,
+        ),
+    );
+    if (!next) return;
+    // The link that initiated this change disappears with the old preview.
+    const opener = inspecting ? undefined : (document.activeElement ?? undefined);
+    scenarioTrigger.current?.focus();
+    choose(next, opener, state);
   }
 
   function turnPage(next: number, opener: Element) {
@@ -376,6 +392,7 @@ export function ComponentLab({
                       </Tooltip>
                     </div>
                     <GalleryPreview
+                      onScenario={chooseScenario}
                       story={entry}
                       selection={previewSelection}
                       width={entry.width}
@@ -450,6 +467,7 @@ export function ComponentLab({
                   <span {...stylex.props(previewStyles.boardTheme)}>{t(selection.theme)}</span>
                 </div>
                 <PreviewFrame
+                  onScenario={chooseScenario}
                   story={story}
                   selection={selection}
                   width={width}
@@ -471,6 +489,7 @@ export function ComponentLab({
                     <span {...stylex.props(previewStyles.boardTheme)}>{t(opposite)}</span>
                   </div>
                   <PreviewFrame
+                    onScenario={chooseScenario}
                     story={story}
                     selection={{ ...selection, theme: opposite }}
                     width={width}
@@ -517,7 +536,7 @@ export function ComponentLab({
                   label: localize(variant.title, selection.locale),
                 }))}
               >
-                <Select.Trigger aria-label={t("variants")}>
+                <Select.Trigger ref={scenarioTrigger} aria-label={t("variants")}>
                   <Select.Value />
                   <Select.Indicator />
                 </Select.Trigger>

@@ -51,11 +51,6 @@ func (e ExecutionFactCommit) validate() error {
 	return nil
 }
 
-func (e ExecutionFactCommit) Fact() ExecutionFact {
-	fact, _ := cloneExecutionFact(e.fact)
-	return fact
-}
-
 func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	switch value := fact.(type) {
 	case MessageDelta, ReasoningDelta, ToolOutputDelta, ModelCallStarted, ToolCallStarted, PlanUpdated:

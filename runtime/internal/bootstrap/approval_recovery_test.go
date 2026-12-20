@@ -358,6 +358,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 		remember bool
 		reason   string
 	}{
+		{name: "empty object replaces the original command", args: map[string]any{}, remember: true},
 		{name: "invalid approved arguments", args: map[string]any{"command": true, "description": "Invalid command type"}},
 		{name: "invalid remembered arguments", args: map[string]any{"command": true, "description": "Invalid command type"}, remember: true},
 		{name: "invalid remembered schema", args: map[string]any{"command": "printf approved", "description": true}, remember: true},
@@ -411,7 +412,11 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := api.PreviewApproval(ctx, previewApprovalRequest(t, pending.Data[0], protocol.DecisionAllow, test.args, test.remember)); !errors.Is(err, protocol.ErrAnswerInvalid) {
+				expected := protocol.ErrAnswerInvalid
+				if len(test.args) == 0 {
+					expected = protocol.ErrEditForbidden
+				}
+				if _, err := api.PreviewApproval(ctx, previewApprovalRequest(t, pending.Data[0], protocol.DecisionAllow, test.args, test.remember)); !errors.Is(err, expected) {
 					t.Fatalf("invalid edited approval was accepted: %v", err)
 				}
 				after, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
@@ -419,7 +424,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 					t.Fatalf("invalid edited approval changed the prompt or executed work: %v", err)
 				}
 				current, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, testsupport.MustSessionID(session.ID), member.MemberID)
-				if err != nil || !found || !head.SameCommit(current) {
+				if err != nil || !found || head != current {
 					t.Fatalf("rejected preflight changed the writer or paused head: %t,%v", found, err)
 				}
 			}

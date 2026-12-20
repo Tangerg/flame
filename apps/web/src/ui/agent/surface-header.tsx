@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { iconGlyph } from "@/ui/icons/index";
-import { type ComponentPropsWithoutRef, type MouseEvent } from "react";
+import { type ComponentPropsWithoutRef } from "react";
+import { focusedDraft, retainDraftFocus } from "@/ui/agent/composer-surface";
 import { clsx } from "clsx";
 import { Tooltip, Icon, GlyphSwap } from "@flame/ui";
 type AgentHeaderCorner = "window" | "drawer";
@@ -37,15 +38,6 @@ export function AgentSurfaceHeader({
   );
 }
 
-// Changing the available writing space should not end an editor selection.
-function retainDraftFocus(event: MouseEvent<HTMLButtonElement>) {
-  if (
-    event.button === 0 &&
-    event.currentTarget.ownerDocument.activeElement?.matches('[data-slot="composer-input"]')
-  )
-    event.preventDefault();
-}
-
 export function AgentDockToggle({
   open,
   onToggle,
@@ -54,7 +46,7 @@ export function AgentDockToggle({
   shortcut,
 }: {
   open: boolean;
-  onToggle: (origin: HTMLButtonElement) => void;
+  onToggle: (origin: HTMLElement) => void;
   showLabel: string;
   hideLabel: string;
   shortcut?: string;
@@ -66,25 +58,21 @@ export function AgentDockToggle({
       aria-expanded={open}
       aria-label={open ? hideLabel : showLabel}
       onMouseDown={retainDraftFocus}
-      onClick={(event) => onToggle(event.currentTarget)}
+      onClick={({ currentTarget }) => onToggle(focusedDraft(currentTarget) ?? currentTarget)}
       variant="ghost"
       isIconOnly
       size="sm"
     >
-      {open ? (
-        <GlyphSwap
-          rest={<Icon glyph={iconGlyph("panel-r")} size="md" />}
-          hover={
-            <Icon
-              glyph={iconGlyph("sidebar-close")}
-              size="md"
-              {...stylex.props(styles.rightEdge)}
-            />
-          }
-        />
-      ) : (
-        <Icon glyph={iconGlyph("panel-r")} size="md" />
-      )}
+      <GlyphSwap
+        rest={<Icon glyph={iconGlyph("panel-r")} size="md" />}
+        hover={
+          <Icon
+            glyph={iconGlyph(open ? "sidebar-close" : "sidebar-open")}
+            size="md"
+            {...stylex.props(styles.rightEdge)}
+          />
+        }
+      />
     </Tooltip.Button>
   );
 }
@@ -114,14 +102,10 @@ export function AgentDrawerToggle({
       isIconOnly
       size="sm"
     >
-      {collapsed ? (
-        <Icon glyph={iconGlyph("panel-l")} size="md" />
-      ) : (
-        <GlyphSwap
-          rest={<Icon glyph={iconGlyph("panel-l")} size="md" />}
-          hover={<Icon glyph={iconGlyph("sidebar-close")} size="md" />}
-        />
-      )}
+      <GlyphSwap
+        rest={<Icon glyph={iconGlyph("panel-l")} size="md" />}
+        hover={<Icon glyph={iconGlyph(collapsed ? "sidebar-open" : "sidebar-close")} size="md" />}
+      />
     </Tooltip.Button>
   );
 }

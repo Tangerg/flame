@@ -11,11 +11,8 @@ import (
 )
 
 func (e *Effects) CommitExecutionTree(ctx context.Context, tree runs.ExecutionTreeCommit) error {
-	if err := tree.Validate(); err != nil {
-		return err
-	}
 	var applyErr error
-	err := e.runCheckpointTx(ctx, tree.Update.Head.CommitID, tree.Context, func(ctx context.Context) (err error) {
+	err := e.runCheckpointTx(ctx, tree.Update.Head().CommitID, tree.Context, func(ctx context.Context) (err error) {
 		defer func() { applyErr = err }()
 		return e.applyExecutionTree(ctx, tree)
 	})
@@ -70,9 +67,9 @@ func (e *Effects) applyExecutionTree(ctx context.Context, tree runs.ExecutionTre
 }
 
 func (e *Effects) reconcileExecutionTree(readCtx context.Context, tree runs.ExecutionTreeCommit, err error) error {
-	update, commits := tree.Update, tree.Events
-	head, found, readErr := e.executionTrees.LoadExecutionTree(readCtx, update.Head.SessionID, update.Head.RootID)
-	if readErr != nil || !found || !head.SameCommit(update.Head) {
+	expected, commits := tree.Update.Head(), tree.Events
+	head, found, readErr := e.executionTrees.LoadExecutionTree(readCtx, expected.SessionID, expected.RootID)
+	if readErr != nil || !found || head != expected {
 		return errors.Join(err, readErr)
 	}
 	for _, acceptance := range tree.InputAcceptances {
@@ -122,7 +119,7 @@ func (e *Effects) reconcileExecutionTreeEvents(readCtx context.Context, commits 
 		}
 		var confirmed bool
 		var lookupErr error
-		if last[commit.RunID].State == runs.StateTerminalize {
+		if last[commit.RunID].EndsRun() {
 			confirmed, lookupErr = e.executionTrees.ExecutionResultCommitted(readCtx, commit.SessionID, receipt)
 		} else {
 			confirmed, lookupErr = e.runState.ResultPublicationCommitted(readCtx, commit.SessionID, commit.RunID, commit.SegmentID, receipt)

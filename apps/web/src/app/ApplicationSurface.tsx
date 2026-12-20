@@ -1,5 +1,11 @@
 import { type ReactNode } from "react";
-import { ClipboardReceiptProvider, type CopyReceipt, FontScaleProvider } from "@flame/ui";
+import {
+  ClipboardReceiptProvider,
+  type CopyReceipt,
+  FileIconContext,
+  FontScaleProvider,
+} from "@flame/ui";
+import { fileIconGlyph } from "@/ui/icons/fileIcon";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { CodeHighlighting } from "@/lib/highlight/CodeHighlighting";
@@ -28,7 +34,9 @@ export function ApplicationSurface({
       <MotionConfig reducedMotion={motionScale === 0 ? "always" : "user"}>
         <FontScaleProvider fontSize={fontSize}>
           <CodeHighlighting>
-            <ApplicationCalloutLabels>{content}</ApplicationCalloutLabels>
+            <FileIconContext value={fileIconGlyph}>
+              <ApplicationCalloutLabels>{content}</ApplicationCalloutLabels>
+            </FileIconContext>
           </CodeHighlighting>
         </FontScaleProvider>
       </MotionConfig>

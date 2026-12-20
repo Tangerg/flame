@@ -13,9 +13,9 @@ import (
 )
 
 func (i *interactionSession) executorCheckpoint(
-	tree scoperun.Log,
+	inspection scoperun.TreeInspection,
 ) (runs.ExecutorCheckpoint, error) {
-	payload, err := i.captureCheckpointPayload(tree)
+	payload, err := i.captureCheckpointPayload(inspection)
 	if err != nil {
 		return runs.ExecutorCheckpoint{}, err
 	}
@@ -23,7 +23,7 @@ func (i *interactionSession) executorCheckpoint(
 	checkpoint := runs.ExecutorCheckpoint{
 		Bindings:     bindings,
 		Resources:    resources,
-		RootMemberID: tree.Root.String(), SessionID: i.scope.SessionID,
+		RootMemberID: inspection.Root.String(), SessionID: i.scope.SessionID,
 		Payload: payload, BuildID: i.buildID.String(),
 	}
 	if err := checkpoint.Validate(); err != nil {
@@ -33,7 +33,7 @@ func (i *interactionSession) executorCheckpoint(
 }
 
 func (i *interactionSession) captureCheckpointPayload(
-	tree scoperun.Log,
+	inspection scoperun.TreeInspection,
 ) ([]byte, error) {
 	i.state.mu.Lock()
 	pendingInputs := maps.Clone(i.state.pendingInputs)
@@ -56,7 +56,7 @@ func (i *interactionSession) captureCheckpointPayload(
 	if err != nil {
 		return nil, err
 	}
-	handoff, err := i.encodeInteractionHandoff(tree)
+	handoff, err := i.encodeInteractionHandoff(inspection)
 	if err != nil {
 		return nil, err
 	}

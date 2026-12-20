@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { controlStyles } from "./control.styles";
+import { checkmarkClass, controlStyles } from "./control.styles";
 const styles = stylex.create({
   item: {
     "@layer components": {
@@ -131,39 +131,14 @@ const styles = stylex.create({
     "@layer components": {
       insetInlineEnd: "0.5rem",
       color: "var(--muted)",
-      width: {
-        ":where(*) svg": "0.875rem",
-      },
-      height: {
-        ":where(*) svg": "0.875rem",
-      },
-    },
-  },
-  checkmark: {
-    "@layer components": {
-      width: "0.625rem",
-      height: "0.625rem",
-    },
-  },
-  listCheckmark: {
-    "@layer components": {
-      transition: "stroke-dashoffset 250ms linear",
-    },
-  },
-  leavingCheckmark: {
-    "@layer components": {
-      transition: "stroke-dashoffset 300ms cubic-bezier(0.4, 0, 0.2, 1)",
-    },
-  },
-  menuCheckmark: {
-    "@layer components": {
-      transition: "stroke-dashoffset 100ms linear",
     },
   },
   dot: {
     "@layer components": {
-      width: "0.5rem",
-      height: "0.5rem",
+      width: "0.4375rem",
+      height: "0.4375rem",
+      backgroundColor: "currentColor",
+      borderRadius: "50%",
       scale: 0.7,
       opacity: 0,
     },
@@ -208,12 +183,7 @@ export function listboxItemVariants({ variant }: OptionItemVariants = {}) {
         danger && styles.danger,
         controlStyles.reduceTransition,
       ).className,
-    checkmark: (selected: boolean) =>
-      stylex.props(
-        styles.checkmark,
-        selected ? styles.listCheckmark : styles.leavingCheckmark,
-        controlStyles.reduceTransition,
-      ).className,
+    checkmark: checkmarkClass,
   };
 }
 export function menuItemVariants({ variant }: OptionItemVariants = {}) {
@@ -242,12 +212,7 @@ export function menuItemVariants({ variant }: OptionItemVariants = {}) {
         styles.submenuIndicator,
         controlStyles.reduceTransition,
       ).className,
-    checkmark: (selected: boolean, multiple: boolean) =>
-      stylex.props(
-        styles.checkmark,
-        selected ? styles.menuCheckmark : multiple && styles.leavingCheckmark,
-        controlStyles.reduceTransition,
-      ).className,
+    checkmark: checkmarkClass,
     dot: (selected: boolean, multiple: boolean) =>
       stylex.props(
         styles.dot,

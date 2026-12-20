@@ -139,12 +139,3 @@ func (t *treeContinuation) validate() error {
 	}
 	return nil
 }
-
-func (t *treeContinuation) forRun(runID identity.RunID) (Continuation, bool) {
-	for _, member := range t.continuations {
-		if member.RunID == runID {
-			return member, true
-		}
-	}
-	return Continuation{}, false
-}

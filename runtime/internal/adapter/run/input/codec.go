@@ -6,21 +6,17 @@ import (
 	"fmt"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 func encodePrompt(prompt runs.Interrupt) (jsontext.Value, error) {
-	if err := prompt.Validate(); err != nil {
-		return nil, err
-	}
 	encoded, err := scoperun.EncodePayload(promptWireFrom(prompt))
 	if err != nil {
 		return nil, fmt.Errorf("run input codec: encode prompt: %w", err)
@@ -58,8 +54,7 @@ func EncodeResolution(resolution run.InterruptResolution) (scoperun.Payload, err
 		value := resolution.Question()
 		wire.Question = &questionAnswerPayload{Answers: value.Answers(), Review: value.Review()}
 	case run.InterruptApproval:
-		value := resolution.Approval()
-		wire.Approval = &approvalAnswerPayload{Decision: value.Decision, Arguments: value.EditedArguments, Reason: value.Reason, RememberScope: value.RememberScope}
+		wire.Approval = new(transcriptjson.CaptureApproval(*resolution.Approval()))
 	default:
 		return scoperun.Payload{}, errors.New("run input codec: answer is required")
 	}
@@ -80,9 +75,9 @@ func decode[T any](raw []byte) (T, error) {
 }
 
 type interruptWire struct {
-	Kind     run.InterruptType   `json:"kind"`
-	Approval *approvalPromptWire `json:"approval,omitzero"`
-	Question *questionPromptWire `json:"question,omitzero"`
+	Arguments *tool.Arguments     `json:"arguments"`
+	Approval  *approvalPromptWire `json:"approval,omitzero"`
+	Question  *questionPromptWire `json:"question,omitzero"`
 }
 
 type approvalPromptWire struct {
@@ -92,112 +87,56 @@ type approvalPromptWire struct {
 	SourceFingerprint framevalue.Digest    `json:"sourceFingerprint,omitzero"`
 	InputSchema       string               `json:"inputSchema"`
 	CallID            string               `json:"callId"`
-	Arguments         string               `json:"arguments"`
-	SafetyClass       tool.SafetyClass     `json:"safetyClass"`
 	Cause             approval.PromptCause `json:"cause"`
 }
 
 type questionPromptWire struct {
-	Review    *plan.Review        `json:"review,omitzero"`
-	ToolName  string              `json:"toolName"`
-	Arguments string              `json:"arguments"`
-	Fields    []questionFieldWire `json:"fields"`
-}
-
-type questionFieldWire struct {
-	Prompt      string                `json:"prompt"`
-	Header      string                `json:"header,omitempty"`
-	Kind        questioncontract.Kind `json:"kind"`
-	Options     []questionOptionWire  `json:"options,omitempty"`
-	Multiple    bool                  `json:"multiple,omitzero"`
-	AllowCustom bool                  `json:"allowCustom,omitzero"`
-}
-
-type questionOptionWire struct {
-	Label       string `json:"label"`
-	Description string `json:"description,omitempty"`
-	Preview     string `json:"preview,omitempty"`
+	Review   *plan.Review                  `json:"review,omitzero"`
+	ToolName string                        `json:"toolName"`
+	Fields   transcriptjson.QuestionFields `json:"fields"`
 }
 
 func promptWireFrom(interrupt runs.Interrupt) interruptWire {
-	result := interruptWire{Kind: interrupt.Type()}
+	_, args := interrupt.ToolCall()
+	result := interruptWire{Arguments: &args}
 	switch prompt := interrupt.(type) {
 	case runs.ApprovalPrompt:
-		result.Approval = new(approvalPromptWire(prompt))
-	case runs.QuestionPrompt:
-		result.Question = &questionPromptWire{
-			Review:   prompt.Review,
-			ToolName: prompt.ToolName, Arguments: prompt.Arguments,
-			Fields: questionFieldWiresFrom(prompt.Fields),
+		result.Approval = &approvalPromptWire{
+			InputSchema: prompt.InputSchema, Tool: prompt.Tool, Title: prompt.Title, QualifiedName: prompt.QualifiedName,
+			SourceFingerprint: prompt.SourceFingerprint, CallID: prompt.CallID, Cause: prompt.Cause,
 		}
+	case runs.QuestionPrompt:
+		result.Question = &questionPromptWire{Review: prompt.Review, ToolName: prompt.ToolName, Fields: transcriptjson.CaptureFields(prompt.Fields)}
 	}
 	return result
 }
 
 func (i interruptWire) interrupt() (runs.Interrupt, error) {
+	if i.Arguments == nil {
+		return nil, errors.New("tool arguments are required")
+	}
 	switch {
-	case i.Kind == run.InterruptApproval && i.Approval != nil && i.Question == nil:
-		return runs.ApprovalPrompt(*i.Approval), nil
-	case i.Kind == run.InterruptQuestion && i.Question != nil && i.Approval == nil:
-		return runs.QuestionPrompt{
-			Review:   i.Question.Review,
-			ToolName: i.Question.ToolName, Arguments: i.Question.Arguments,
-			Fields: questionFieldsFrom(i.Question.Fields),
+	case i.Approval != nil && i.Question == nil:
+		a := i.Approval
+		return runs.ApprovalPrompt{
+			InputSchema: a.InputSchema, Tool: a.Tool, Title: a.Title, QualifiedName: a.QualifiedName, Arguments: *i.Arguments,
+			SourceFingerprint: a.SourceFingerprint, CallID: a.CallID, Cause: a.Cause,
 		}, nil
+	case i.Question != nil && i.Approval == nil:
+		return runs.QuestionPrompt{Review: i.Question.Review, ToolName: i.Question.ToolName, Arguments: *i.Arguments, Fields: i.Question.Fields.Decode()}, nil
 	default:
-		return nil, fmt.Errorf("interrupt kind %q does not name its one prompt", i.Kind)
+		return nil, errors.New("exactly one prompt is required")
 	}
-}
-
-func questionFieldWiresFrom(fields []transcript.QuestionField) []questionFieldWire {
-	if fields == nil {
-		return nil
-	}
-	result := make([]questionFieldWire, len(fields))
-	for index, field := range fields {
-		result[index] = questionFieldWire{
-			Prompt: field.Prompt, Header: field.Header, Kind: field.Kind,
-			Multiple: field.Multiple, AllowCustom: field.AllowCustom,
-		}
-		for _, option := range field.Options {
-			result[index].Options = append(result[index].Options, questionOptionWire(option))
-		}
-	}
-	return result
-}
-
-func questionFieldsFrom(wires []questionFieldWire) []transcript.QuestionField {
-	if len(wires) == 0 {
-		return nil
-	}
-	result := make([]transcript.QuestionField, len(wires))
-	for index, wire := range wires {
-		result[index] = transcript.QuestionField{
-			Prompt: wire.Prompt, Header: wire.Header, Kind: wire.Kind,
-			Multiple: wire.Multiple, AllowCustom: wire.AllowCustom,
-		}
-		for _, option := range wire.Options {
-			result[index].Options = append(result[index].Options, transcript.QuestionOption(option))
-		}
-	}
-	return result
 }
 
 type resolutionPayload struct {
-	Question *questionAnswerPayload `json:"question,omitempty" jsonschema:"oneof_required=question"`
-	Approval *approvalAnswerPayload `json:"approval,omitempty" jsonschema:"oneof_required=approval"`
+	Question *questionAnswerPayload   `json:"question,omitempty" jsonschema:"oneof_required=question"`
+	Approval *transcriptjson.Approval `json:"approval,omitempty" jsonschema:"oneof_required=approval"`
 }
 
 type questionAnswerPayload struct {
 	Answers [][]string     `json:"answers,omitempty" jsonschema:"minItems=1,oneof_required=answers"`
 	Review  *plan.Decision `json:"review,omitempty" jsonschema:"oneof_required=review"`
-}
-
-type approvalAnswerPayload struct {
-	Decision      approval.Decision `json:"decision" jsonschema:"enum=allow,enum=deny"`
-	Arguments     string            `json:"arguments,omitempty"`
-	Reason        string            `json:"reason,omitempty"`
-	RememberScope approval.Scope    `json:"rememberScope,omitempty"`
 }
 
 func (r resolutionPayload) resolution() (run.InterruptResolution, error) {
@@ -213,8 +152,9 @@ func (r resolutionPayload) resolution() (run.InterruptResolution, error) {
 		}
 		return run.NewQuestionAnswer(r.Question.Answers)
 	}
-	return run.NewApprovalAnswer(approval.Resolution{
-		Decision: r.Approval.Decision, EditedArguments: r.Approval.Arguments,
-		Reason: r.Approval.Reason, RememberScope: r.Approval.RememberScope,
-	})
+	answer, err := r.Approval.Resolution()
+	if err != nil {
+		return run.InterruptResolution{}, err
+	}
+	return run.NewApprovalAnswer(answer)
 }

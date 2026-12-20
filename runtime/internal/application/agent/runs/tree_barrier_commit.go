@@ -117,7 +117,7 @@ func (t treeBarrierValidator) validateRun(index int, runCommit EventCommit) erro
 	if err := runCommit.Validate(); err != nil {
 		return fmt.Errorf("runs: tree barrier Run[%d]: %w", index, err)
 	}
-	if runCommit.State != StateSuspend || runCommit.Run == nil || runCommit.Run.State() != run.Waiting {
+	if !runCommit.SuspendsRun() {
 		return fmt.Errorf("runs: tree barrier Run[%d] is not a waiting Run projection", index)
 	}
 	sessionID := t.barrier.SessionID()

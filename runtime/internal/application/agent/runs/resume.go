@@ -28,7 +28,7 @@ func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) (StartResul
 	if err != nil {
 		return StartResult{}, err
 	}
-	defer runAdmission.Release()
+	defer runAdmission.Discard()
 	if sess.ID() != cmd.SessionID {
 		return StartResult{}, ErrRunNotFound
 	}
@@ -40,7 +40,7 @@ func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) (StartResul
 	if err != nil {
 		return StartResult{}, err
 	}
-	return c.openResumedSegment(ctx, sess, &runAdmission, parked, prepared, cmd)
+	return c.openResumedSegment(ctx, sess, runAdmission, parked, prepared, cmd)
 }
 
 type parkedTree struct {
@@ -137,7 +137,7 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 func (c *Coordinator) openResumedSegment(
 	ctx context.Context,
 	sess session.Session,
-	runAdmission *ownership.RunAdmission,
+	runAdmission ownership.RunAdmission,
 	parked parkedTree,
 	prepared preparedResume,
 	cmd ResumeCommand,
@@ -205,20 +205,12 @@ func (c *Coordinator) openResumedSegment(
 }
 
 func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (session.Session, ownership.RunAdmission, error) {
-	// Capture the possible predecessor before reading the durable state.
-	// A concurrent answer can start another executor under the same Run ID.
-	previous, active := c.segments.registry.Running(runID)
 	addressed, found, err := c.runs.Run(ctx, runID)
 	if err != nil {
 		return session.Session{}, ownership.RunAdmission{}, err
 	}
 	if !found {
 		return session.Session{}, ownership.RunAdmission{}, ErrInterruptNotOpen
-	}
-	if active && addressed.State() == run.Waiting {
-		if err := previous.owner.wait(ctx); err != nil {
-			return session.Session{}, ownership.RunAdmission{}, err
-		}
 	}
 	sessionID := addressed.SessionID()
 	sess, err := c.sessionReader.Get(ctx, sessionID)
@@ -233,7 +225,7 @@ func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (se
 		return session.Session{}, ownership.RunAdmission{}, fmt.Errorf("%w: session %q or working tree %q has a run or mutation in flight", run.ErrSessionBusy, sessionID, sess.Workspace().Path())
 	}
 	if err := c.sessionReader.RequireWorkspace(sess.Workspace()); err != nil {
-		runAdmission.Release()
+		runAdmission.Discard()
 		return session.Session{}, ownership.RunAdmission{}, err
 	}
 	return sess, runAdmission, nil

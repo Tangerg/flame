@@ -10,6 +10,7 @@ import {
   type,
 } from "./tokens.stylex";
 import { Check } from "@flame/icons/react";
+import { checkmarkClass } from "./control.styles";
 import { CHOICE_SURFACE } from "./control-surface";
 import { ButtonPrimitive } from "./button-primitive";
 import { Icon } from "./font-scale";
@@ -116,14 +117,6 @@ const styles = stylex.create({
       [motionOff]: 1,
       [reducedMotion]: 1,
     },
-  },
-  checkmark: {
-    clipPath: "inset(0 100% 0 0)",
-    transition: "clip-path 200ms cubic-bezier(0.4, 0, 0.2, 1)",
-  },
-  checkmarkChecked: {
-    clipPath: "inset(0)",
-    transition: "clip-path 150ms linear 15ms",
   },
   reduceTransition: {
     transitionProperty: { [motionOff]: "none", [reducedMotion]: "none" },
@@ -277,13 +270,7 @@ export function ChoiceOption({
           {multiple ? (
             <CheckboxPrimitive.Indicator
               keepMounted
-              className={({ checked }) =>
-                stylex.props(
-                  styles.checkmark,
-                  checked && styles.checkmarkChecked,
-                  styles.reduceTransition,
-                ).className ?? ""
-              }
+              className={({ checked }) => checkmarkClass(checked) ?? ""}
             >
               <Icon glyph={Check} size="xs" />
             </CheckboxPrimitive.Indicator>

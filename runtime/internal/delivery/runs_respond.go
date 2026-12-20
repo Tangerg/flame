@@ -132,7 +132,8 @@ func (s *Handler) answer(ctx context.Context, row sessions.RequestRow, action pr
 		if answer.Decision != protocol.DecisionAllow && answer.Decision != protocol.DecisionDeny {
 			return response, protocol.ErrAnswerInvalid
 		}
-		verdict := approval.Resolution{Decision: approval.Decision(answer.Decision), Reason: answer.Reason}
+		var scope approval.Scope
+		var edit *tool.Arguments
 		if answer.Preview != nil {
 			captured, err := s.confirmedApproval(ctx, row, action.Condition.Token, answer)
 			if err != nil {
@@ -141,14 +142,14 @@ func (s *Handler) answer(ctx context.Context, row sessions.RequestRow, action pr
 			response.ProposalDigest = captured.ProposalDigest
 			response.PreviewExpiresAt = captured.ExpiresAt
 			response.RulesVersion = captured.RulesVersion
-			verdict.EditedArguments = captured.EditedArguments
-			verdict.RememberScope = captured.Scope
+			edit = captured.EditedArguments
+			scope = captured.Scope
 		} else {
-			args, err := tool.ParseArguments(row.Request.Approval.Arguments)
-			if err != nil {
-				return response, err
-			}
-			response.ProposalDigest = proposal(row, args).Digest
+			response.ProposalDigest = proposal(row, row.Request.Approval.Arguments).Digest
+		}
+		verdict, resolveErr := approval.Resolve(approval.Decision(answer.Decision), scope, edit, strings.TrimSpace(answer.Reason))
+		if resolveErr != nil {
+			return response, protocol.ErrAnswerInvalid
 		}
 		response.Resolution, err = run.NewApprovalAnswer(verdict)
 	default:
@@ -272,8 +273,8 @@ func presentResolution(item transcript.Item) protocol.Resolution {
 		return resolution
 	}
 	if call, ok := item.ToolCall(); ok {
-		resolution.Decision = string(call.Approval.Decision)
-		resolution.Reason = call.Approval.Reason
+		resolution.Decision = string(call.Approval.Decision())
+		resolution.Reason = call.Approval.Reason()
 		return resolution
 	}
 	prompt, _ := item.Question()

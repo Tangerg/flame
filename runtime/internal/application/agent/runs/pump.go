@@ -88,7 +88,7 @@ func (s *segmentPump) commitAuthoritative(member ExecutorMember, commit Executio
 		s.fail(err)
 		return false
 	}
-	fact := commit.Fact()
+	fact := commit.fact
 	err := s.handleAuthoritativeFact(member, fact)
 	commit.Complete(err)
 	if err == nil && s.routes.root.boundary.closed() {
@@ -238,18 +238,15 @@ func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, fact Execut
 		return err
 	}
 	if compacted, ok := fact.(CompactionBoundary); ok && compacted.Rewrite != nil {
-		if err := s.attachCompactionPlan(*compacted.Rewrite, &batch); err != nil {
+		if err := s.attachCompactionPlan(*compacted.Rewrite, batch); err != nil {
 			return err
 		}
 	}
-	if err := s.publisher.publishAuthoritativeAtomically(s.ownerCtx, route, batch); err != nil {
-		return err
-	}
-	route.reducer = speculative
-	return nil
+	p := routedProjection{route: route, next: speculative, reduction: batch}
+	return s.publisher.publishFact(s.ownerCtx, p, abortOnFailure, CancellationID{})
 }
 
-func (s *segmentPump) attachCompactionPlan(rewrite conversation.Compaction, batch *reductionBatch) error {
+func (s *segmentPump) attachCompactionPlan(rewrite conversation.Compaction, batch reduction) error {
 	current, err := s.segments.runs.ListRuns(s.ownerCtx, s.spec.SessionID)
 	if err != nil {
 		return err
@@ -258,10 +255,10 @@ func (s *segmentPump) attachCompactionPlan(rewrite conversation.Compaction, batc
 	if err != nil {
 		return err
 	}
-	if len(batch.events) != 1 || batch.events[0].Commit == nil {
+	if batch.commit == nil || len(batch.commit.Items) != 1 {
 		return errors.New("runs: compaction has no Item commit")
 	}
-	batch.events[0].Commit.Compaction = new(plan)
+	batch.commit.Compaction = new(plan)
 	return nil
 }
 
@@ -321,12 +318,8 @@ func (s *segmentPump) projectFact(route *executorRoute, executionFact ExecutionF
 	if err != nil {
 		return false, err
 	}
-	if terminalFact {
-		err = s.publisher.publishTerminalAtomically(s.ownerCtx, route, projecting, reductions, endingDurability(executionFact), cancellation)
-	} else {
-		err = s.publisher.publishIncremental(s.ownerCtx, route, reductions)
-	}
-	if err != nil {
+	p := routedProjection{route: route, next: projecting, reduction: reductions}
+	if err := s.publisher.publishFact(s.ownerCtx, p, endingDurability(executionFact), cancellation); err != nil {
 		return false, err
 	}
 	if route != s.routes.root {

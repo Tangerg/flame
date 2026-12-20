@@ -68,8 +68,10 @@ discards work from a retired observation when the user switches Sessions.
   session preview. Only attaching changes the active Session.
   The dashboard can observe other Sessions and submit to
   their queues. [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
-  advances queues submitted in this terminal. Saved queues from earlier visits
-  require review.
+  advances queues submitted in this terminal. Runtime waits for a closing
+  Segment to release its Session. If a competing Run wins admission, the
+  dashboard observes that Run before dispatching again. Other refusals keep
+  the prompt for review, as do saved queues from earlier visits.
 - Oolong owns editor elements, completion tokens, undo, reading anchors and
   transcript selection. The [composer](internal/delivery/terminal/composer.go)
   translates edits to authoring values. A completion belongs to its original
@@ -147,8 +149,11 @@ discards work from a retired observation when the user switches Sessions.
   the interrupt open. A rule deletion carries the decision seen during review.
 - [Interrupt forms](internal/delivery/terminal/interrupt_prompts.go) wait
   behind an active dialog until the user opens the pending request. The
-  reader and search bar bind that action to the displayed review. Oolong
-  restores focus when the form pauses. The request details use a separate
+  reader, search bar and prompt bind that action to the displayed item and
+  dialog. Oolong restores focus when the form pauses. Its form submission
+  checks the current field before the questionnaire advances. The review
+  accepts an answer and advances to the next interrupt in one operation.
+  The request details use a separate
   reader so opening them preserves the original search, scroll position
   and live output subscription.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
@@ -176,4 +181,7 @@ start a packaged Runtime with private roots and a loopback provider. For a
 delivery failure, inspect the original command and resulting Session through
 the Runtime binding. For terminal input, resize and restoration, drive the
 [standalone binary through a PTY](terminal_pty_test.go) and check the resulting
-interaction and terminal modes.
+interaction and terminal modes. To target a newly displayed review, use
+[Oolong's acknowledged repaint and pointer capture](internal/delivery/terminal/review_shortcut_integration_test.go)
+with the same Runtime. A PTY can read the last byte of a frame before the
+terminal event loop has committed its hit map.
